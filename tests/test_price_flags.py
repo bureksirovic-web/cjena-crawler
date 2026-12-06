@@ -116,8 +116,9 @@ def test_tie_with_history_min_is_not_genuine():
 def test_not_genuine_when_special_at_or_above_regular_needs_no_history():
     """In-row fact: sale price >= regular price is fake whatever the history.
 
-    Mirrors a measured live shape (Studenac 'Akcijska prodaja',
-    regular == special == 2.59, 2026-12-06): the label adds no discount.
+    Mirrors a measured live shape (konzum 'Akcijska prodaja',
+    regular == special == 2.59, 4,624 rows; petrol same pattern, 261 rows —
+    measured 2026-12-07): the label adds no discount.
     """
     row = PriceRow(
         price_date=ROW_DATE,
