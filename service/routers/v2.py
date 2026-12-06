@@ -1264,3 +1264,109 @@ async def basket(
         "cheapest": ranking[0] if ranking else None,
         "rule": "Incomplete stores (missing_count > 0) never enter the ranking; total is null.",
     }
+
+
+# --------------------------------------------------------------------------
+# Issue #17 (GOAL F1/F2) — town + radius store filter over the
+# stores.earth_point GiST index (idx_stores_earth_point). Additive hunk:
+# town membership comes from the real cjena.store_town mapping (issue #15),
+# the optional radius narrows it with earth_box() + earth_distance(), the
+# documented GiST-compatible form (measured: Bitmap Index Scan on
+# idx_stores_earth_point; the bare `<->` distance predicate does not use it).
+# --------------------------------------------------------------------------
+
+MAX_RADIUS_KM = 50.0
+
+
+@router.get(
+    "/stores/",
+    summary="Stores in a town, optionally within a radius (public)",
+)
+async def stores_by_town(
+    town: str = Query(
+        ...,
+        min_length=1,
+        max_length=100,
+        description="Town slug (from GET /v2/towns/)",
+    ),
+    radius_km: float | None = Query(
+        None,
+        gt=0,
+        le=MAX_RADIUS_KM,
+        description="Keep only stores within this many km of the town centre "
+        "(uses the stores.earth_point GiST index; stores without coordinates "
+        "are excluded when a radius is given)",
+    ),
+    chains: str | None = Query(None, description="Comma-separated chain codes"),
+    limit: int = Query(200, ge=1, le=MAX_STORES_PER_TOWN),
+) -> dict[str, Any]:
+    """GET /v2/stores/?town=<slug>[&radius_km=<km>] — issue #17.
+
+    Returns only stores mapped to the requested town via `cjena.store_town`
+    (the real mapping, never upstream's substring city match). With
+    `radius_km`, the result is further narrowed to stores within that many
+    kilometres of the town centre, computed with `earth_distance` and bounded
+    by `earth_box` so the planner can use the GiST index on
+    `stores.earth_point`. Stores with a NULL `earth_point` cannot be verified
+    inside the radius and are excluded when a radius is given (same rule as
+    upstream's geolocation filter). `distance_m` is the great-circle distance
+    to the town centre in metres (null only when no radius was requested).
+    """
+    town_row = await _resolve_town(town)
+    if town_row is None:
+        raise HTTPException(status_code=404, detail=f"Town '{town}' not found")
+    town_lat = _f(town_row["lat"])
+    town_lon = _f(town_row["lon"])
+    if radius_km is not None and (town_lat is None or town_lon is None):
+        raise HTTPException(
+            status_code=422,
+            detail=f"Town '{town}' has no coordinates; radius_km needs lat/lon",
+        )
+    chain_filter = _parse_chain_param(chains)
+    radius_m = radius_km * 1000.0 if radius_km is not None else None
+    rows = await _v2db().fetch(
+        """
+        SELECT s.id AS store_id,
+               c.code AS chain_code,
+               s.code AS store_code,
+               s.type AS store_type,
+               s.address, s.city, s.zipcode, s.lat, s.lon,
+               earth_distance(s.earth_point, ll_to_earth($4, $5)) AS distance_m
+        FROM cjena.store_town st
+        JOIN cjena.towns t ON t.slug = st.town_slug
+        JOIN public.chains c ON c.code::text = st.chain_code
+        JOIN public.stores s ON s.chain_id = c.id AND s.code::text = st.store_code
+        WHERE st.town_slug = $1
+          AND ($2::text[] IS NULL OR st.chain_code = ANY($2::text[]))
+          AND ($3::double precision IS NULL OR (
+                s.earth_point IS NOT NULL
+                AND s.earth_point && earth_box(ll_to_earth($4, $5), $3)
+                AND earth_distance(s.earth_point, ll_to_earth($4, $5)) <= $3))
+        ORDER BY (earth_distance(s.earth_point, ll_to_earth($4, $5)) IS NULL),
+                 earth_distance(s.earth_point, ll_to_earth($4, $5)),
+                 c.code, s.code
+        LIMIT $6
+        """,
+        town,
+        chain_filter,
+        radius_m,
+        town_lat,
+        town_lon,
+        limit,
+    )
+    stores = []
+    for r in rows:
+        d = dict(r)
+        d["chain_name"] = chain_display_name(d["chain_code"])
+        d["lat"] = _f(d["lat"])
+        d["lon"] = _f(d["lon"])
+        d["distance_m"] = _f(d["distance_m"])
+        stores.append(d)
+    return {
+        "town": town,
+        "town_name": town_row["name"],
+        "radius_km": radius_km,
+        "count": len(stores),
+        "limit": limit,
+        "stores": stores,
+    }
