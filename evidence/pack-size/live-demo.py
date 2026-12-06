@@ -100,21 +100,42 @@ demo_a = [
 ]
 
 result_a = compare_pack_sizes(demo_a)
+
+
+def _label(offer: ProductOffer | None) -> str:
+    """Render a possibly-None offer as 'name (chain)', typed safely."""
+    if offer is None:
+        return "None"
+    chain = offer.chain if offer.chain is not None else "?"
+    return f"{offer.name} (chain {chain})"
+
+
 print("Demo A — product_id=530 (identity confirmed via product_id)")
 print("  comparable:", result_a.comparable)
 print("  family:", result_a.family)
 if result_a.comparable:
-    print("  best:", result_a.best.name, "(chain", result_a.best.chain + ")")
+    print("  best:", _label(result_a.best))
     print("  best unit price:", result_a.best_unit_price, "EUR/piece")
-    print("  dearest:", result_a.dearest.name, "(chain", result_a.dearest.chain + ")")
+    print("  dearest:", _label(result_a.dearest))
     print("  dearest unit price:", result_a.dearest_unit_price, "EUR/piece")
-    print("  saving:", result_a.saving_per_unit, "EUR/piece =",
-          result_a.saving_percent, "%")
+    print(
+        "  saving:",
+        result_a.saving_per_unit,
+        "EUR/piece =",
+        result_a.saving_percent,
+        "%",
+    )
 for evaluation in result_a.evaluations:
     print(
-        "  row:", evaluation.offer.chain, evaluation.offer.quantity,
-        evaluation.offer.unit, "->", evaluation.unit_price,
-        "EUR/piece", "compared:", evaluation.compared,
+        "  row:",
+        evaluation.offer.chain,
+        evaluation.offer.quantity,
+        evaluation.offer.unit,
+        "->",
+        evaluation.unit_price,
+        "EUR/piece",
+        "compared:",
+        evaluation.compared,
     )
 
 # --- Demo B: generic name, 31 distinct product_ids -> refuse ------------
