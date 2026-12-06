@@ -1,0 +1,16 @@
+Measured fastapi/starlette boundaries (wheel source inspection, 2026-12-07):
+
+1. HTTPBearer auto_error status for MISSING credentials:
+   - fastapi 0.121.0 security/http.py:91  -> HTTP_403_FORBIDDEN "Not authenticated"
+   - fastapi 0.122.0 security/http.py:88  -> make_not_authenticated_error() = HTTP_401_UNAUTHORIZED + WWW-Authenticate headers (RFC 6750 alignment)
+   => test_v1_still_requires_auth (asserts 403) passes only on fastapi <= 0.121.0
+
+2. on_startup forwarding to starlette Router.__init__:
+   - fastapi 0.116.0 / 0.121.0 / 0.122.0 routing.py: APIRouter.__init__ forwards on_startup=on_startup to super().__init__() (starlette Router)
+   - starlette >= 1.0.0 Router.__init__ signature: no on_startup parameter (removed)
+   - fastapi 0.124.0 / 0.126.0 / 0.128.0 routing.py: still forwarding (0 occurrences of "locally since Starlette")
+   - fastapi 0.129.0 routing.py: FIRST version with local handling ("locally since Starlette removed support", routing.py:1023 area)
+   - fastapi 0.132.0 / 0.133.0: local handling confirmed
+   => fastapi <= 0.128.x + starlette >= 1.0 = TypeError: Router.__init__() got an unexpected keyword argument 'on_startup' (measured earlier with 0.115.12 + starlette 1.10.0 override: 53 collection errors)
+
+3. Conclusion: no fastapi version satisfies BOTH (403 test -> <=0.121.0) AND (starlette >=1.3.1 advisory fix -> requires no on_startup forwarding -> >=0.129.0). The windows [<=0.121] and [>=0.129] are disjoint. The override-only path (keep old fastapi, force starlette up) fails at app startup. Chosen resolution: fastapi >=0.133,<0.137 window + [tool.uv] override-dependencies starlette>=1.3.1 floor pin; test_v1_still_requires_auth (403) is the one unavoidable failure under the owner directive (bump, never allow-list).

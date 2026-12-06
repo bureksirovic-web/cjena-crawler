@@ -7,7 +7,14 @@ requires-python = ">=3.13"
 dependencies = [
     "asyncpg>=0.30.0",
     "beautifulsoup4>=4.13.4",
-    "fastapi[standard]>=0.115.12",
+    # Upper bound <0.137: fastapi 0.137.0 replaced flat app.routes with lazy
+    # _IncludedRouter wrappers (measured 2026-12-07, dep-bump lane;
+    # test_v2_has_no_write_routes introspects app.routes and would see an
+    # empty set). Lower bound >=0.133 is forced by the starlette advisory
+    # fixes (#95): starlette >=1.3.1 requires fastapi >=0.133.0 metadata
+    # (only then is the starlette bound unbounded). See [tool.uv] below and
+    # dep-bump-report.md for the measured 403->401 blocker at >=0.122.
+    "fastapi[standard]>=0.133,<0.137",
     "httpx>=0.28.1",
     "lxml>=5.4.0",
     "openpyxl>=3.1.5",
@@ -27,3 +34,16 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv]
+# starlette >=1.3.1 is the floor that clears all 7 starlette advisories
+# (#95). fastapi >=0.133 already allows starlette unbounded in its metadata,
+# so this override is a belt-and-braces floor pin: it guarantees the advisory
+# fix survives even if a future fastapi re-bounds starlette. Measured
+# constraint (2026-12-07, dep-bump lane): do NOT pair this override with
+# fastapi <0.133 — starlette >=1.0.0 removed Router.__init__(on_startup=...),
+# which fastapi <=0.132 passes unconditionally, and the app dies at startup
+# with "TypeError: Router.__init__() got an unexpected keyword argument
+# 'on_startup'" (53 collection errors, measured with fastapi 0.115.12 +
+# starlette 1.10.0). See dep-bump-report.md.
+override-dependencies = ["starlette>=1.3.1"]
