@@ -1,0 +1,68 @@
+# Falsification of P2 fix 2 (30-day history window) — 2026-12-07T00:52:37+01:00
+# Without the fix: every strictly-earlier row counted, so a cheap price
+# from months ago could become history_min / pass the depth gate.
+
+## Run WITHOUT the fix (2 new window tests fail):
+...........................FF.                                           [100%]
+=================================== FAILURES ===================================
+____________ test_history_outside_30_day_window_is_not_a_reference _____________
+
+    def test_history_outside_30_day_window_is_not_a_reference():
+        """A stale cheap price 60 days ago must not become history_min.
+    
+        The 30-day floor semantics (best_price_30) require the fallback
+        history window to be limited to the preceding 30 days. Here the only
+        cheap row is 60 days old; within the window the floor is 3.99. The
+        verdict must be genuine (2.99 below the 30-day floor 3.99), not
+        not-genuine driven by the stale 0.99.
+        """
+        row = PriceRow(
+            price_date=ROW_DATE,
+            regular_price=Decimal("4.99"),
+            special_price=Decimal("2.99"),
+        )
+        history = (
+            HistoryRow(price_date=date(2026, 10, 7), price=Decimal("0.99")),  # 60 days old
+            HistoryRow(price_date=date(2026, 12, 5), price=Decimal("3.99")),  # in window
+            HistoryRow(price_date=date(2026, 12, 4), price=Decimal("4.99")),  # in window
+        )
+        result = classify_akcija(row, history)
+>       assert result.verdict is Verdict.GENUINE
+E       AssertionError: assert <Verdict.NOT_GENUINE: 'not-genuine'> is <Verdict.GENUINE: 'genuine'>
+E        +  where <Verdict.NOT_GENUINE: 'not-genuine'> = FlagResult(verdict=<Verdict.NOT_GENUINE: 'not-genuine'>, reason='akcija price 2.99 is not below the lowest known refer...e=Decimal('4.99'), history_min=Decimal('0.99'), history_days=3, reference_min=Decimal('0.99'), reference='history_min').verdict
+E        +  and   <Verdict.GENUINE: 'genuine'> = Verdict.GENUINE
+
+tests/test_price_flags.py:450: AssertionError
+______________ test_stale_history_alone_does_not_pass_depth_gate _______________
+
+    def test_stale_history_alone_does_not_pass_depth_gate():
+        """Only stale rows: no usable history in the 30-day window at all.
+    
+        Without the window limit these two rows would pass the depth gate
+        (2 distinct earlier days) and drive history_min to 0.99; with it,
+        history is empty inside the window -> insufficient-history.
+        """
+        row = PriceRow(
+            price_date=ROW_DATE,
+            regular_price=Decimal("4.99"),
+            special_price=Decimal("2.99"),
+        )
+        history = (
+            HistoryRow(price_date=date(2026, 9, 1), price=Decimal("0.99")),
+            HistoryRow(price_date=date(2026, 10, 1), price=Decimal("1.99")),
+        )
+        result = classify_akcija(row, history)
+>       assert result.verdict is Verdict.INSUFFICIENT_HISTORY
+E       AssertionError: assert <Verdict.NOT_GENUINE: 'not-genuine'> is <Verdict.INSUFFICIENT_HISTORY: 'insufficient-history'>
+E        +  where <Verdict.NOT_GENUINE: 'not-genuine'> = FlagResult(verdict=<Verdict.NOT_GENUINE: 'not-genuine'>, reason='akcija price 2.99 is not below the lowest known refer...e=Decimal('4.99'), history_min=Decimal('0.99'), history_days=2, reference_min=Decimal('0.99'), reference='history_min').verdict
+E        +  and   <Verdict.INSUFFICIENT_HISTORY: 'insufficient-history'> = Verdict.INSUFFICIENT_HISTORY
+
+tests/test_price_flags.py:473: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_price_flags.py::test_history_outside_30_day_window_is_not_a_reference
+FAILED tests/test_price_flags.py::test_stale_history_alone_does_not_pass_depth_gate
+2 failed, 28 passed in 0.07s
+
+## Run WITH the fix (all pass):
+..............................                                           [100%]
+30 passed in 0.03s

@@ -427,6 +427,54 @@ def test_future_row_cannot_lower_history_min_or_pass_depth_gate():
     assert result.history_min == Decimal("5.00")
 
 
+def test_history_outside_30_day_window_is_not_a_reference():
+    """A stale cheap price 60 days ago must not become history_min.
+
+    The 30-day floor semantics (best_price_30) require the fallback
+    history window to be limited to the preceding 30 days. Here the only
+    cheap row is 60 days old; within the window the floor is 3.99. The
+    verdict must be genuine (2.99 below the 30-day floor 3.99), not
+    not-genuine driven by the stale 0.99.
+    """
+    row = PriceRow(
+        price_date=ROW_DATE,
+        regular_price=Decimal("4.99"),
+        special_price=Decimal("2.99"),
+    )
+    history = (
+        HistoryRow(price_date=date(2026, 10, 7), price=Decimal("0.99")),  # 60 days old
+        HistoryRow(price_date=date(2026, 12, 5), price=Decimal("3.99")),  # in window
+        HistoryRow(price_date=date(2026, 12, 4), price=Decimal("4.99")),  # in window
+    )
+    result = classify_akcija(row, history)
+    assert result.verdict is Verdict.GENUINE
+    assert result.reference == "history_min"
+    assert result.history_min == Decimal("3.99")
+    assert result.history_days == 2
+
+
+def test_stale_history_alone_does_not_pass_depth_gate():
+    """Only stale rows: no usable history in the 30-day window at all.
+
+    Without the window limit these two rows would pass the depth gate
+    (2 distinct earlier days) and drive history_min to 0.99; with it,
+    history is empty inside the window -> insufficient-history.
+    """
+    row = PriceRow(
+        price_date=ROW_DATE,
+        regular_price=Decimal("4.99"),
+        special_price=Decimal("2.99"),
+    )
+    history = (
+        HistoryRow(price_date=date(2026, 9, 1), price=Decimal("0.99")),
+        HistoryRow(price_date=date(2026, 10, 1), price=Decimal("1.99")),
+    )
+    result = classify_akcija(row, history)
+    assert result.verdict is Verdict.INSUFFICIENT_HISTORY
+    assert result.history_days == 0
+    assert result.history_min is None
+
+
 def test_result_is_a_frozen_flagresult():
     row = PriceRow(price_date=ROW_DATE, special_price=Decimal("2.99"))
     result = classify_akcija(row, HIST4)

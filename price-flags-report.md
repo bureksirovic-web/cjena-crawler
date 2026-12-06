@@ -15,7 +15,7 @@ demonstrated against measured live data. Repo-wide gate is green.
 | File | Role |
 |---|---|
 | `service/price_flags.py` | Pure module: `classify_akcija()` + frozen dataclasses `PriceRow`, `HistoryRow`, `FlagResult`; `Verdict` enum (`genuine` / `not-genuine` / `insufficient-history`); `MIN_HISTORY_DATES = 2`. |
-| `tests/test_price_flags.py` | 28 unit tests over synthetic fixtures; no DB, no network. |
+| `tests/test_price_flags.py` | 30 unit tests over synthetic fixtures; no DB, no network. |
 | `evidence/price-flags/` | Falsification (both directions), live demo script + recorded output, final gate log. |
 
 Pure functions only: `classify_akcija(row, history, *, best_price_30=None,
@@ -32,7 +32,8 @@ every verdict, as the acceptance criteria require. Inputs are never mutated
    history needed (the "akcija" price is at or above the row's own regular
    price).
 3. `best_price_30` missing **and** fewer than `min_history_dates` distinct
-   days with a usable price, where "earlier" means **strictly before**
+   days with a usable price, where usable history means rows dated within
+   the `HISTORY_WINDOW_DAYS` (30)-day window immediately **before**
    `row.price_date` → **insufficient-history**.
 4. Otherwise compare against the lowest available reference (`best_price_30`
    first, then the history minimum, excluding same-day rows as the same
@@ -63,6 +64,20 @@ Falsification recorded in `evidence/price-flags/falsification-future-rows.txt`:
 (28 passed). Suite total now 28 lane tests; repo gate green (345 passed,
 3 deselected).
 
+### P2 review fix 2 (30-day history window)
+
+Codex re-review at a534f85: the strictly-before filter kept EVERY earlier
+price, so a cheap price from months ago could become `history_min` and mark a
+genuine sale not-genuine — the fallback reference must mirror the 30-day
+floor semantics of `best_price_30`. Fixed: only rows dated within
+`HISTORY_WINDOW_DAYS` (30) days immediately before `row.price_date` count as
+history (window `[price_date - 30d, price_date)`; the filter is idempotent,
+so callers passing a prefiltered window are safe). Two regression tests;
+falsification recorded in
+`evidence/price-flags/falsification-30day-window.txt`: both fail without the
+fix (2 failed, 28 passed) and pass with it (30 passed). Suite total now 30
+lane tests; repo gate green.
+
 ## Live demo — measured values only (no invented numbers)
 
 `evidence/price-flags/live_demo.py` runs read-only via `cjena_ro` (DSN from
@@ -92,7 +107,7 @@ never printed). Recorded output in `live-demo-output.txt`. Measured facts
   row (stability re-run 346 passed).
 - Exact lane-check command (`ruff check && pytest -q` with the three known
   baseline deselections): **343 passed, 3 deselected**, exit 0.
-- My 28 tests: **28 passed** in isolation and within the full run (26 original + 2 P2-fix tests).
+- My 30 tests: **30 passed** in isolation and within the full run (26 original + 2 future-row + 2 window tests).
 
 ### Note on the deselected baseline tests
 
@@ -107,7 +122,7 @@ files and were not edited. My own tests pass regardless.
 ## Acceptance criteria — status
 
 1. Pure function, three verdicts, numbers shown — **done** (`FlagResult.numbers()` / `.explain()`).
-2. Unit tests prove all three verdicts + falsification both ways — **done** (28 pass; 20 fail without logic; 2 future-row tests fail without the P2 fix).
+2. Unit tests prove all three verdicts + falsification both ways — **done** (30 pass; 20 fail without logic; 2 future-row tests fail without P2 fix 1; 2 window tests fail without P2 fix 2).
 3. No invented numbers — live demo quotes measured values via cjena_ro read-only — **done** (`live-demo-output.txt`).
 4. ruff/format/ty/pytest green, private `--basetemp`, zero accidental skips — **done** (gate log above).
 

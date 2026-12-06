@@ -21,12 +21,15 @@ Decision rule (strict, so tests can falsify it; order matters):
    valid), the akcija label adds no discount: NOT_GENUINE. This is an
    in-row fact — it needs no history.
 3. If ``best_price_30`` is missing (or non-positive) AND fewer than
-   ``min_history_dates`` distinct EARLIER days have a usable price, the
-   data cannot prove the claim either way: INSUFFICIENT_HISTORY. History
-   rows dated the same day as the checked row are excluded — they are the
-   same observation, and including them would compare the price with
-   itself. A single observed day proves nothing (it may be one store's
-   outlier), hence the default of 2 distinct earlier days.
+   ``min_history_dates`` distinct days within the 30-day window
+   (HISTORY_WINDOW_DAYS) before the checked row have a usable price, the
+   data cannot prove the claim either way: INSUFFICIENT_HISTORY. Rows
+   dated the same day as the checked row are excluded (same observation —
+   comparing them would compare the price with itself), future-dated rows
+   cannot prove anything about the checked day, and rows older than the
+   window fall outside the 30-day floor semantics best_price_30 expresses.
+   A single observed day proves nothing (it may be one store's outlier),
+   hence the default of 2 distinct days.
 4. Otherwise the verdict compares the current price against the lowest
    usable reference (``best_price_30`` and ``history_min``): strictly
    below every reference is GENUINE; a tie or anything higher is
@@ -48,13 +51,14 @@ price-flags-report.md and evidence/price-flags/ for the measured state.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from enum import Enum
 from typing import Sequence
 
 __all__ = [
     "FlagResult",
+    "HISTORY_WINDOW_DAYS",
     "HistoryRow",
     "MIN_HISTORY_DATES",
     "PriceRow",
@@ -64,6 +68,14 @@ __all__ = [
 
 MIN_HISTORY_DATES = 2
 """Distinct earlier days with a usable price needed when best_price_30 is missing."""
+
+HISTORY_WINDOW_DAYS = 30
+"""Own-history reference window: only rows dated within the HISTORY_WINDOW_DAYS
+days immediately BEFORE the checked row count as history. The fallback
+reference (history_min / history_days) mirrors the 30-day floor semantics of
+best_price_30: a cheap price from months ago is not the product's current
+floor, and letting it decide would mark a genuine sale not-genuine. Callers
+passing a prefiltered window are safe either way — the filter is idempotent."""
 
 
 class Verdict(Enum):
@@ -115,8 +127,9 @@ class FlagResult:
         current_price: The checked akcija price (row's special_price).
         best_price_30: The chain 30-day lowest used (None if missing/invalid).
         regular_price: The row's regular price used (None if missing/invalid).
-        history_min: Lowest usable own-history price (None if none).
-        history_days: Distinct earlier days with a usable price.
+        history_min: Lowest usable own-history price within the
+            HISTORY_WINDOW_DAYS-day window (None if none).
+        history_days: Distinct days within that window with a usable price.
         reference_min: The lowest usable reference the verdict compared against.
         reference: Which reference that was ("best_price_30" / "history_min").
     """
@@ -173,10 +186,13 @@ def classify_akcija(
     Args:
         row: The price row carrying the akcija claim.
         history: Our own observed prices for the same chain product. Only
-            rows dated STRICTLY BEFORE ``row.price_date`` count as history:
-            same-day rows are the same observation (comparing them would
-            compare the price with itself), and future-dated rows cannot
-            prove anything about the checked day.
+            rows dated within the HISTORY_WINDOW_DAYS-day window
+            immediately BEFORE ``row.price_date`` count as history:
+            same-day rows are the same observation, future-dated rows
+            cannot prove anything about the checked day, and older rows
+            fall outside the 30-day floor semantics best_price_30
+            expresses. The filter is idempotent, so callers passing a
+            prefiltered window are safe.
         best_price_30: The chain's published 30-day lowest; overrides the
             row's own ``best_price_30`` when given (a chain-level figure
             from chain stats wins over a per-row snapshot).
@@ -194,14 +210,18 @@ def classify_akcija(
     )
 
     # History usable as a reference: valid prices, dated STRICTLY BEFORE the
-    # checked row. Same-day rows are the same observation (comparing them
-    # would compare the price with itself); future-dated rows are later
-    # observations that cannot prove anything about the checked day, and must
-    # not count toward the depth gate or lower history_min.
+    # checked row AND within the HISTORY_WINDOW_DAYS-day window immediately
+    # before it. Same-day rows are the same observation (comparing them would
+    # compare the price with itself); future-dated rows are later observations
+    # that cannot prove anything about the checked day; and older rows are
+    # outside the 30-day floor semantics best_price_30 expresses — a cheap
+    # price from months ago is not the product's current floor. The window is
+    # inclusive of its first day: [price_date - 30 days, price_date).
+    window_start = row.price_date - timedelta(days=HISTORY_WINDOW_DAYS)
     usable_history: list[Decimal] = []
     earlier_days: set[date] = set()
     for h in history:
-        if h.price_date >= row.price_date:
+        if not (window_start <= h.price_date < row.price_date):
             continue
         p = _positive(h.price)
         if p is not None:
