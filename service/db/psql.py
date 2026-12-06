@@ -129,6 +129,26 @@ class PostgresDatabase(Database):
             )
             return {row["code"]: row["id"] for row in rows}
 
+    async def get_chain_products(self, chain_id: int) -> dict[str, dict[str, Any]]:
+        """Existing chain_products rows for a chain, as ``{code: row-dict}``.
+
+        Added for issue #43: the products importer needs the *stored metadata*
+        to tell whether an incoming row is new or **changed** — the old
+        ``ON CONFLICT DO NOTHING`` silently discarded corrections, so the
+        importer must detect changed rows itself and hand them to
+        ``add_many_chain_products``, which now does a guarded DO UPDATE.
+        Additive: ``get_chain_product_map`` is unchanged for existing callers.
+        """
+        async with self._get_conn() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT code, product_id, name, brand, category, unit, quantity
+                FROM chain_products WHERE chain_id = $1
+                """,
+                chain_id,
+            )
+            return {row["code"]: dict(row) for row in rows}
+
     async def add_chain(self, chain: Chain) -> int:
         async with self._atomic() as conn:
             chain_id = await conn.fetchval(
@@ -767,7 +787,24 @@ class PostgresDatabase(Database):
                     quantity
                 )
                 SELECT * from temp_chain_products
-                ON CONFLICT DO NOTHING
+                -- Issue #43: bare DO NOTHING silently discarded corrected rows
+                -- on re-import. DO UPDATE applies the correction; the WHERE
+                -- guard makes an unchanged row a no-op (no row version, no
+                -- index churn, and not counted in the returned rowcount, so
+                -- the caller's "expected N rows" warning stays meaningful).
+                ON CONFLICT (chain_id, code) DO UPDATE SET
+                    product_id = EXCLUDED.product_id,
+                    name = EXCLUDED.name,
+                    brand = EXCLUDED.brand,
+                    category = EXCLUDED.category,
+                    unit = EXCLUDED.unit,
+                    quantity = EXCLUDED.quantity
+                WHERE chain_products.product_id IS DISTINCT FROM EXCLUDED.product_id
+                   OR chain_products.name IS DISTINCT FROM EXCLUDED.name
+                   OR chain_products.brand IS DISTINCT FROM EXCLUDED.brand
+                   OR chain_products.category IS DISTINCT FROM EXCLUDED.category
+                   OR chain_products.unit IS DISTINCT FROM EXCLUDED.unit
+                   OR chain_products.quantity IS DISTINCT FROM EXCLUDED.quantity
                 """
             )
             await conn.execute("DROP TABLE temp_chain_products")

@@ -77,6 +77,28 @@ async def process_stores(stores_path: Path, chain_id: int) -> dict[str, int]:
     return store_map
 
 
+def _norm(value: Any) -> str | None:
+    """Normalize a metadata value the way the importer stores it (issue #43)."""
+    return (value or "").strip() or None
+
+
+def _metadata_differs(stored: dict[str, Any], incoming: dict[str, Any]) -> bool:
+    """True when incoming metadata differs from the stored row (issue #43).
+
+    Compares exactly the fields ``add_many_chain_products`` writes. Stored
+    values are already normalized on the way in; incoming raw values get the
+    same normalization, so plain ``!=`` is correct. ``name`` is stored raw
+    (the importer does not strip it), so it compares raw-vs-raw.
+    """
+    return (
+        stored["name"] != incoming["name"]
+        or _norm(stored["brand"]) != _norm(incoming["brand"])
+        or _norm(stored["category"]) != _norm(incoming["category"])
+        or _norm(stored["unit"]) != _norm(incoming["unit"])
+        or _norm(stored["quantity"]) != _norm(incoming["quantity"])
+    )
+
+
 async def process_products(
     products_path: Path,
     chain_id: int,
@@ -126,22 +148,57 @@ async def process_products(
         data["barcode"] = f"{chain_code}:{product_id}"
         return data
 
-    new_products = [
-        clean_barcode(p)
-        for p in products_data
-        if p["product_id"] not in chain_product_map
-    ]
-    new_products = [p for p in new_products if len(p["barcode"]) <= MAX_BARCODE_LENGTH]
+    # Issue #43: hand the database NEW-OR-CHANGED rows, not only new ones.
+    # The old filter (``product_id not in chain_product_map``) dropped every
+    # row whose code already existed, so a corrected name/brand/unit/quantity
+    # in a re-imported archive was silently discarded before the database ever
+    # saw it. add_many_chain_products now does a guarded DO UPDATE, so changed
+    # rows land and unchanged rows are no-ops.
+    existing = await db.get_chain_products(chain_id)
 
-    if not new_products:
+    to_write: list[dict[str, Any]] = []
+    for p in products_data:
+        cp = clean_barcode(p)
+        if len(cp["barcode"]) > MAX_BARCODE_LENGTH:
+            continue
+
+        code = cp["product_id"]  # the CSV "product_id" column is the chain code
+        cur = existing.get(code)
+        if cur is None:
+            to_write.append(cp)
+            continue
+
+        incoming_product_id = barcodes.get(cp["barcode"])
+        if incoming_product_id is None or incoming_product_id != cur["product_id"]:
+            # The barcode changed (or is new): this code now points at a
+            # different global product, so the row must be updated.
+            to_write.append(cp)
+            continue
+
+        if _metadata_differs(cur, cp):
+            to_write.append(cp)
+
+    # Safety net for duplicate codes WITHIN the file (issue #65 territory):
+    # ON CONFLICT DO UPDATE errors when two rows of the same statement affect
+    # the same conflict key ("cannot affect row a second time"), which the old
+    # bare DO NOTHING silently tolerated. Keep the LAST row per code —
+    # deterministic; cjena_etl/dedupe.py (issue #65) provides the evidence-based
+    # winner rule once it is wired into the import path, and this becomes a
+    # no-op then (it only fires on duplicates the wrapper did not remove).
+    by_code: dict[str, dict[str, Any]] = {}
+    for cp in to_write:
+        by_code[cp["product_id"]] = cp
+    to_write = list(by_code.values())
+
+    if not to_write:
         return chain_product_map
 
     logger.debug(
-        f"Found {len(new_products)} new products out of {len(products_data)} total"
+        f"Found {len(to_write)} new-or-changed products out of {len(products_data)} total"
     )
 
     n_new_barcodes = 0
-    for product in new_products:
+    for product in to_write:
         barcode = product["barcode"]
         if barcode in barcodes:
             continue
@@ -154,7 +211,7 @@ async def process_products(
         logger.debug(f"Added {n_new_barcodes} new barcodes to global products")
 
     products_to_create = []
-    for product in new_products:
+    for product in to_write:
         barcode = product["barcode"]
         code = product["product_id"]
         global_product_id = barcodes[barcode]
@@ -173,11 +230,15 @@ async def process_products(
         )
 
     n_inserts = await db.add_many_chain_products(products_to_create)
-    if n_inserts != len(new_products):
+    if n_inserts != len(to_write):
+        # to_write holds only new-or-changed rows (no-ops were filtered out),
+        # so any shortfall is a real anomaly: rows that should have been
+        # written but were not.
         logger.warning(
-            f"Expected to insert {len(new_products)} products, but inserted {n_inserts}."
+            f"Expected to write {len(to_write)} chain products (new or changed), "
+            f"but {n_inserts} rows were inserted or updated."
         )
-    logger.debug(f"Imported {len(new_products)} new chain products")
+    logger.debug(f"Imported {len(to_write)} new-or-changed chain products")
 
     chain_product_map = await db.get_chain_product_map(chain_id)
     return chain_product_map
