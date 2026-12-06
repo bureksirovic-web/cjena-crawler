@@ -29,8 +29,14 @@ EFF = (
 
 # Candidate (chain, town) pairs; discovery picks the first that yields a
 # discriminating fixture. Zagreb first: most stores of most chains.
-CANDIDATES = [("lidl", "zagreb"), ("tommy", "zagreb"), ("ntl", "zagreb"),
-              ("studenac", "zagreb"), ("konzum", "zagreb"), ("boso", "zagreb")]
+CANDIDATES = [
+    ("lidl", "zagreb"),
+    ("tommy", "zagreb"),
+    ("ntl", "zagreb"),
+    ("studenac", "zagreb"),
+    ("konzum", "zagreb"),
+    ("boso", "zagreb"),
+]
 
 
 @pytest.fixture(scope="module")
@@ -72,11 +78,19 @@ def basket_fixture(dbq):
         e1 = rows[0]
         # e2: strictly fewer stores than e1 (guarantees an incomplete store),
         # prefer a cheap one so a wrong "sum what you have" rule would rank it.
-        e2 = min(rows[1:], key=lambda r: (-(r["n_stores"] < e1["n_stores"]), r["min_eff"]))
+        e2 = min(
+            rows[1:], key=lambda r: (-(r["n_stores"] < e1["n_stores"]), r["min_eff"])
+        )
         if e2["n_stores"] >= e1["n_stores"]:
             continue
-        return {"chain": chain, "town": town, "e1": e1["ean"], "e2": e2["ean"],
-                "e1_stores": e1["n_stores"], "e2_stores": e2["n_stores"]}
+        return {
+            "chain": chain,
+            "town": town,
+            "e1": e1["ean"],
+            "e2": e2["ean"],
+            "e1_stores": e1["n_stores"],
+            "e2_stores": e2["n_stores"],
+        }
     pytest.skip("no (chain, town) pair in the seed DB yields an incomplete basket")
 
 
@@ -84,7 +98,11 @@ def test_incomplete_store_cannot_win(client, basket_fixture, dbq):
     fx = basket_fixture
     r = client.get(
         "/v2/basket/",
-        params={"town": fx["town"], "eans": f"{fx['e1']},{fx['e2']}", "chains": fx["chain"]},
+        params={
+            "town": fx["town"],
+            "eans": f"{fx['e1']},{fx['e2']}",
+            "chains": fx["chain"],
+        },
     )
     assert r.status_code == 200, r.text
     body = r.json()
@@ -184,11 +202,16 @@ def test_basket_bounds_and_validation(client, basket_fixture):
     assert "50" in r.json()["detail"]
 
     # exactly 50 -> accepted (all unknown, but bounded and honest)
-    r = client.get("/v2/basket/", params={"town": fx["town"], "eans": many[: 50 * 14 - 1]})
+    r = client.get(
+        "/v2/basket/", params={"town": fx["town"], "eans": many[: 50 * 14 - 1]}
+    )
     assert r.status_code in (200, 400)  # 13-digit eans; only the count rule matters
 
     # empty / missing
-    assert client.get("/v2/basket/", params={"town": fx["town"], "eans": ""}).status_code == 400
+    assert (
+        client.get("/v2/basket/", params={"town": fx["town"], "eans": ""}).status_code
+        == 400
+    )
     assert client.get("/v2/basket/", params={"eans": fx["e1"]}).status_code == 422
 
     # unknown town

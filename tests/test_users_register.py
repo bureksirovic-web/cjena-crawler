@@ -105,12 +105,12 @@ def _run_as_role(dsn: str, sql: str):
 
 def test_role_can_insert_into_users(reg_dsn, reg_role):
     """cjena_reg INSERTs into users — the one write the feature needs."""
+
     async def _go():
         conn = await asyncpg.connect(reg_dsn)
         try:
             row = await conn.fetchrow(
-                "INSERT INTO users (name, api_key) VALUES ($1, $2) "
-                "RETURNING id",
+                "INSERT INTO users (name, api_key) VALUES ($1, $2) RETURNING id",
                 "role-probe-insert",
                 "role-probe-key-" + reg_role,
             )
@@ -136,6 +136,7 @@ def test_role_select_on_prices_denied(reg_dsn):
 
 def test_role_update_on_chains_denied(reg_dsn):
     """cjena_reg CANNOT write chains — SQLSTATE 42501 (basket-plan AC5)."""
+
     async def _go():
         conn = await asyncpg.connect(reg_dsn)
         try:
@@ -150,6 +151,7 @@ def test_role_update_on_chains_denied(reg_dsn):
 
 def test_role_update_on_users_denied(reg_dsn):
     """INSERT-only: even UPDATE on users itself is refused (42501)."""
+
     async def _go():
         conn = await asyncpg.connect(reg_dsn)
         try:
@@ -164,6 +166,7 @@ def test_role_update_on_users_denied(reg_dsn):
 
 def test_role_delete_on_users_denied(reg_dsn):
     """INSERT-only: DELETE on users is refused (42501)."""
+
     async def _go():
         conn = await asyncpg.connect(reg_dsn)
         try:
@@ -272,12 +275,14 @@ def test_current_user_guard_fires_on_mismatch(monkeypatch):
 
 def test_keys_are_unique_over_many_generations():
     from service.routers import users as users_router
+
     keys = [users_router.generate_api_key() for _ in range(1000)]
     assert len(set(keys)) == 1000, "key collision in 1000 generations"
 
 
 def test_key_shape_is_256_bits_urlsafe():
     from service.routers import users as users_router
+
     key = users_router.generate_api_key()
     assert len(key) == 43  # token_urlsafe(32): 43 chars, no padding
     alphabet = set(string.ascii_letters + string.digits + "-_")
@@ -298,6 +303,7 @@ def test_keys_not_derived_from_name_town_or_time():
     that two registrations of the SAME name+town yield different keys.
     """
     from service.routers import users as users_router
+
     k1 = users_router.generate_api_key()
     k2 = users_router.generate_api_key()
     assert k1 != k2
@@ -490,7 +496,10 @@ def test_no_fallback_to_writer_dsn(reg_client, monkeypatch):
         r = reg_client.post("/v2/users/", json={"name": "fallback-probe"})
         assert r.status_code == 503
         assert "REG_DB_DSN" in r.json()["detail"]
-        assert "cjena_rw" not in r.json()["detail"] or "never falls back" in r.json()["detail"]
+        assert (
+            "cjena_rw" not in r.json()["detail"]
+            or "never falls back" in r.json()["detail"]
+        )
     finally:
         # reg_client fixture teardown restores; ensure the module-level reg
         # DSN is back for later tests in this module.
@@ -519,6 +528,7 @@ def test_api_key_never_in_logs(reg_client, reg_dsn, caplog):
     not the credential).
     """
     from service.routers import users as users_router
+
     with caplog.at_level(logging.INFO):
         r = reg_client.post("/v2/users/", json={"name": "Log-Leak Probe"})
     assert r.status_code == 201
@@ -553,6 +563,7 @@ def test_key_not_in_git_tracked_files():
     service wrote one to disk.)
     """
     from service.routers import users as users_router
+
     key = users_router.generate_api_key()
     result = subprocess.run(
         ["git", "grep", "-c", "--fixed-strings", key],
@@ -561,4 +572,6 @@ def test_key_not_in_git_tracked_files():
         cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     )
     # git grep exits 1 when there are no matches — that is the PASS state.
-    assert result.returncode == 1, f"generated key found in tracked files:\n{result.stdout}"
+    assert result.returncode == 1, (
+        f"generated key found in tracked files:\n{result.stdout}"
+    )

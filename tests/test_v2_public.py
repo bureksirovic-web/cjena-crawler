@@ -41,6 +41,15 @@ EFF = (
 def seeded(dbq):
     """Find real (ean, chain, town) fixtures by probing the seeded DB."""
     # A Lidl EAN with a bazna/sidrena cijena (anchor_price) — demand 4.
+    # Issue #83: the plain "ORDER BY count(*) DESC LIMIT 1" had an arbitrary
+    # tie-break and could pick an EAN whose NON-lidl chains carry anchor rows
+    # WITHOUT anchor_price_date; the endpoint then correctly exposes
+    # reference_price_date=None and test_reference_price_exposed fails.
+    # Measured 2026-12-06: the tie is 8-way at count=63, and the tied EAN
+    # 11210000018 has ALL 63 of its lidl anchor rows dated (the 636 undated
+    # anchor rows sit on konzum/ntl/studenac), so a lidl-only HAVING filter
+    # would not exclude it. Exclude any EAN with an undated anchor row on ANY
+    # chain, and make the tie-break deterministic (count DESC, then ean).
     anchor = dbq(
         """
         SELECT pr.ean
@@ -49,8 +58,16 @@ def seeded(dbq):
         JOIN public.prices p ON p.chain_product_id = cp.id
         JOIN public.chains c ON c.id = cp.chain_id
         WHERE c.code = 'lidl' AND p.anchor_price IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1
+              FROM public.chain_products cp2
+              JOIN public.prices p2 ON p2.chain_product_id = cp2.id
+              WHERE cp2.product_id = pr.id
+                AND p2.anchor_price IS NOT NULL
+                AND p2.anchor_price_date IS NULL
+          )
         GROUP BY pr.ean
-        ORDER BY count(*) DESC
+        ORDER BY count(*) DESC, pr.ean
         LIMIT 1
         """
     )
@@ -94,7 +111,10 @@ def seeded(dbq):
         """.format(eff=EFF),
         TOWN,
     )
-    assert anchor, "seed DB has no lidl anchor_price rows — was the import run?"
+    assert anchor, (
+        "seed DB has no lidl anchor_price EAN whose anchor rows are all "
+        "dated (issue #83 filter) — was the import run?"
+    )
     assert popular, "seed DB has no lidl Zagreb-sold products — was the import run?"
     # Prefer a product where the town min differs from the national min, so
     # town scoping is PROVEN, not just asserted-equal.
@@ -288,7 +308,6 @@ def test_reference_price_exposed(client, dbq, seeded):
 
 def test_product_detail_town_scoping(client, dbq, seeded):
     ean = seeded["town_ean"]
-    row = seeded["town_ean_row"]
 
     national = client.get(f"/v2/products/{ean}/").json()
     town = client.get(f"/v2/products/{ean}/", params={"town": TOWN}).json()
@@ -386,14 +405,23 @@ def test_search_typo_tolerance_and_chain_filter(client):
 def test_search_town_scope(client, dbq, seeded):
     """Search honours town scope: per-chain n_stores shrinks to the town."""
     ean = seeded["town_ean"]
-    name = dbq("SELECT name FROM public.chain_products WHERE product_id = (SELECT id FROM public.products WHERE ean = $1) LIMIT 1", ean)[0]["name"]
+    name = dbq(
+        "SELECT name FROM public.chain_products WHERE product_id = (SELECT id FROM public.products WHERE ean = $1) LIMIT 1",
+        ean,
+    )[0]["name"]
     q = name.split()[0]
-    nat = client.get("/v2/search/", params={"q": q, "chains": "lidl", "limit": 20}).json()
-    tow = client.get("/v2/search/", params={"q": q, "chains": "lidl", "town": TOWN, "limit": 20}).json()
+    nat = client.get(
+        "/v2/search/", params={"q": q, "chains": "lidl", "limit": 20}
+    ).json()
+    tow = client.get(
+        "/v2/search/", params={"q": q, "chains": "lidl", "town": TOWN, "limit": 20}
+    ).json()
     assert nat["products"] and tow["products"]
     nat_ids = {p["ean"]: p for p in nat["products"]}
     for p in tow["products"]:
-        nat_chains = {c["chain"]: c for c in nat_ids.get(p["ean"], {}).get("chains", [])}
+        nat_chains = {
+            c["chain"]: c for c in nat_ids.get(p["ean"], {}).get("chains", [])
+        }
         for ch in p["chains"]:
             assert ch["n_stores"] <= nat_chains[ch["chain"]]["n_stores"]
 
@@ -435,9 +463,9 @@ def test_products_list_keyset_pagination(client, dbq):
 
 
 def test_products_list_limit_capped(client):
-    assert client.get(
-        "/v2/products/list/", params={"limit": 100_000}
-    ).status_code == 422
+    assert (
+        client.get("/v2/products/list/", params={"limit": 100_000}).status_code == 422
+    )
 
 
 # --------------------------------------------------------------------------
@@ -458,9 +486,7 @@ def test_freshness_from_fold_runs(client, dbq):
     assert folded, "no folded fold_runs — was fold_seed.py run?"
     for row in folded:
         assert by_chain[row["code"]]["latest_price_date"] == row["d"].isoformat()
-    assert body["latest_price_date"] == max(
-        r["d"].isoformat() for r in folded
-    )
+    assert body["latest_price_date"] == max(r["d"].isoformat() for r in folded)
     # The seed day is today (2026-12-06), so nothing is stale.
     assert by_chain["lidl"]["stale_days"] == 0
 
@@ -484,9 +510,7 @@ def test_history_town_scope_matches_prices(client, dbq, seeded):
     """Town history from folded spans must equal an independent computation
     from public.prices for the same day (the only folded day)."""
     ean = seeded["town_ean"]
-    body = client.get(
-        "/v2/history/", params={"product": ean, "town": TOWN}
-    ).json()
+    body = client.get("/v2/history/", params={"product": ean, "town": TOWN}).json()
     assert body["scope"] == "town"
     assert body["points"], "town history returned no daily points"
     assert body["weekly"], "town history returned no weekly rollup"
@@ -566,7 +590,9 @@ def test_history_national_scope(client, dbq, seeded):
         ean,
         DATA_DAY,
     )
-    api_by_chain = {p["chain"]: p for p in body["points"] if p["date"] == DATA_DAY.isoformat()}
+    api_by_chain = {
+        p["chain"]: p for p in body["points"] if p["date"] == DATA_DAY.isoformat()
+    }
     assert api_by_chain, "no national point for the data day"
     for r in exp:
         if r["code"] in api_by_chain:
@@ -627,7 +653,5 @@ def test_history_validation(client, seeded):
     )
     assert r.status_code == 400
     # chain filter narrows the response
-    body = client.get(
-        "/v2/history/", params={"product": ean, "chains": "lidl"}
-    ).json()
+    body = client.get("/v2/history/", params={"product": ean, "chains": "lidl"}).json()
     assert {p["chain"] for p in body["points"]} <= {"lidl"}

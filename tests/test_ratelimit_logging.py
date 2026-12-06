@@ -88,6 +88,7 @@ def test_logging_is_additive_return_values_unchanged(caplog):
     """#56 owns limiter semantics; this lane adds logging only. The same
     sequence must produce the same (allowed, retry_after) results whether
     or not a log handler is attached."""
+
     def run(with_handler: bool):
         lim = SlidingWindowRateLimiter(2, window_seconds=10.0)
         out = []

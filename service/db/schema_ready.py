@@ -88,9 +88,7 @@ REQUIRED_COLUMNS: tuple[tuple[str, str], ...] = (
 )
 
 # Columns psql.sql forces to NOT NULL with ALTER TABLE ... SET NOT NULL.
-REQUIRED_NOT_NULL: tuple[tuple[str, str], ...] = (
-    ("prices", "regular_price"),
-)
+REQUIRED_NOT_NULL: tuple[tuple[str, str], ...] = (("prices", "regular_price"),)
 
 # Indexes psql.sql creates. idx_chain_products_name_trgm is created by
 # ops/apply_schema.sh step 3 because upstream's own statement fails on the

@@ -23,7 +23,6 @@ Run (from fork/):
 from __future__ import annotations
 
 import asyncio
-import math
 
 import asyncpg
 import pytest
@@ -93,9 +92,7 @@ def test_statement_timeout_is_enforced_on_v2_pool(client):
             mode = await db.fetchval("SHOW default_transaction_read_only")
             timeout = await db.fetchval("SHOW statement_timeout")
             try:
-                await db.fetchval(
-                    "SELECT count(*) FROM generate_series(1, 1000000000)"
-                )
+                await db.fetchval("SELECT count(*) FROM generate_series(1, 1000000000)")
                 killed = None
             except Exception as exc:  # asyncpg.QueryCanceledError expected
                 killed = exc
@@ -166,7 +163,9 @@ def test_v2_refuses_writer_and_empty_dsn():
         asyncio.run(ReadOnlyDatabase("").connect())
     with pytest.raises(RuntimeError, match="cjena_rw"):
         asyncio.run(
-            ReadOnlyDatabase("postgresql://cjena_rw:secret@127.0.0.1:5432/cjena").connect()
+            ReadOnlyDatabase(
+                "postgresql://cjena_rw:secret@127.0.0.1:5432/cjena"
+            ).connect()
         )
     with pytest.raises(RuntimeError, match="postgres"):
         assert_public_safe_dsn("postgresql://postgres:postgres@127.0.0.1:5432/cjena")
@@ -194,14 +193,21 @@ def test_v2_refuses_writer_and_empty_dsn():
 
 
 def test_list_endpoints_are_capped(client):
-    assert client.get("/v2/products/list/", params={"limit": 100_000}).status_code == 422
+    assert (
+        client.get("/v2/products/list/", params={"limit": 100_000}).status_code == 422
+    )
     assert client.get("/v2/products/list/", params={"limit": 0}).status_code == 422
-    assert client.get("/v2/towns/", params={"q": "zagreb", "limit": 50}).status_code == 422
+    assert (
+        client.get("/v2/towns/", params={"q": "zagreb", "limit": 50}).status_code == 422
+    )
     assert (
         client.get("/v2/towns/zagreb/stores/", params={"limit": 5_000}).status_code
         == 422
     )
-    assert client.get("/v2/search/", params={"q": "mlijeko", "limit": 1_001}).status_code == 422
+    assert (
+        client.get("/v2/search/", params={"q": "mlijeko", "limit": 1_001}).status_code
+        == 422
+    )
 
 
 def test_history_range_is_capped(client, seeded_ean):

@@ -30,6 +30,13 @@ class _FakeDatabase:
     async def get_chain_product_map(self, chain_id):
         return {p.code: i for i, p in enumerate(self.chain_products, 1)}
 
+    async def get_chain_products(self, chain_id):
+        # Mirrors PostgresDatabase.get_chain_products: {code: row-dict} of the
+        # stored chain_products for this chain (issue #43 new-or-changed check).
+        return {
+            p.code: p.to_dict() for p in self.chain_products if p.chain_id == chain_id
+        }
+
     async def add_ean(self, ean):
         self.eans.append(ean)
         return len(self.eans)

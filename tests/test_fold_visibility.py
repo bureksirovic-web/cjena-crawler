@@ -81,7 +81,7 @@ def _resolve_rw_dsn() -> str | None:
             timeout=15,
             check=False,
         )
-    except (OSError, subprocess.TimeoutError):
+    except (OSError, TimeoutError):
         return None
     if pw.returncode == 0 and pw.stdout.strip():
         db = os.environ.get("TEST_DB", "cjena_api_test")
