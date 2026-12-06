@@ -270,6 +270,11 @@ def test_chart_split_at_90_day_boundary():
 # --------------------------------------------------------------------------
 
 
+class FakeDbArgumentError(RuntimeError):
+    """Emulates asyncpg's error when an int parameter exceeds the PostgreSQL
+    integer (int32) range — the P2 review finding (Codex, PR #6)."""
+
+
 class FakeDb:
     """Routes queries by substring; records every call for assertions."""
 
@@ -337,7 +342,12 @@ class FakeDb:
         if "FROM public.products WHERE ean" in q:
             return self.products.get(("ean", args[0]))
         if "FROM public.products WHERE id" in q:
-            return self.products.get(("id", args[0]))
+            val = args[0]
+            # Emulate PostgreSQL: integer parameters outside int32 raise a
+            # DB argument error, not an empty result.
+            if not (-(2**31) <= val <= 2**31 - 1):
+                raise FakeDbArgumentError(f"value {val} is out range for type integer")
+            return self.products.get(("id", val))
         if "FROM cjena.towns" in q:
             return self.towns.get(args[0])
         raise AssertionError(f"unexpected query: {q}")
@@ -379,6 +389,19 @@ def test_compute_history_product_not_found():
     # fallback casts the digits to int.
     keys = [a[0] for q, a in db.calls if "FROM public.products" in q]
     assert keys == ["0000000000000", 0]
+
+
+def test_compute_history_unknown_13digit_ean_raises_not_found():
+    # P2 review finding (Codex, PR #6): a real 13-digit EAN exceeds the
+    # PostgreSQL integer range, so the product-id fallback must be guarded.
+    # Without the guard the DB argument error propagates instead of the
+    # promised ProductNotFoundError; the fake db emulates that error, so
+    # this test fails on an unguarded module and passes on the guarded one.
+    db = FakeDb()
+    with pytest.raises(ProductNotFoundError):
+        asyncio.run(compute_history(db, "3850334000781", today=TODAY))
+    # The guarded fallback never sent the out-of-range value to the DB.
+    assert not any("WHERE id = $1" in q for q, _ in db.calls)
 
 
 def test_compute_history_product_id_fallback():

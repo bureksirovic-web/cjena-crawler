@@ -16,7 +16,7 @@ follow in phase 2** (a later PR, after #89 and #17 merge — those lanes edit
 | File | What |
 |---|---|
 | `service/price_history.py` | The pure module. No router wiring, no imports of FastAPI. |
-| `tests/test_price_history.py` | 22 unit tests, no DB, no network — synthetic rows + a fake injected `db`. |
+| `tests/test_price_history.py` | 23 unit tests, no DB, no network — synthetic rows + a fake injected `db`. |
 | `evidence/history-module/` | `gates.log`, `falsification-stub.log`, `falsification-real.log`, `live-demo.log`. |
 | `history-module-report.md` | This file. |
 
@@ -147,6 +147,23 @@ inside the most recent 90 days, and `chart_split` correctly returns
 `weekly=[]` for all live data. The weekly-beyond-90d rule is covered by unit
 tests (`test_chart_split_at_90_day_boundary`,
 `test_aggregate_weekly_buckets_by_iso_week_weighted`) instead.
+
+## P2 review fix (Codex, PR #6, head 33a65b3)
+
+Finding: when an all-digit EAN has no match, the `public.products.id`
+fallback sent the whole value to a PostgreSQL `integer` column; a real
+13-digit EAN (e.g. `3850334000781`) exceeds int32 and raises a DB argument
+error instead of the promised `ProductNotFoundError`.
+
+Fix: guard the fallback with `int(key) <= _INT32_MAX` (2^31 − 1) — the
+out-of-range value never reaches the DB, so `ProductNotFoundError` is raised.
+New test `test_compute_history_unknown_13digit_ean_raises_not_found`; its
+fake db emulates PostgreSQL's int32 argument error, so falsification is
+genuine: unguarded module → test fails with the DB error
+(`evidence/history-module/p2-falsification-unguarded.log`), guarded module →
+passes (`evidence/history-module/p2-falsification-guarded.log`). Re-checked
+gates after the fix: ruff/format/ty exit 0, full pytest **343 passed**,
+zero skips (appended to `gates.log`).
 
 ## Rollback
 

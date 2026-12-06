@@ -76,6 +76,7 @@ from service.chain_names import chain_display_name
 # phase-2 wiring keeps ONE cap for the endpoint and the module).
 MAX_HISTORY_DAYS = 1095  # ~3 years; beyond that the UI uses weekly-only views
 DAILY_WINDOW_DAYS = 90  # daily points cover the most recent 90 days
+_INT32_MAX = 2**31 - 1  # PostgreSQL integer range, for the product-id fallback
 
 # Named ranges from the issue #19 brief -> window length in days.
 RANGE_DAYS: dict[str, int] = {
@@ -368,9 +369,13 @@ async def compute_history(
         "SELECT id, ean, brand, name, quantity, unit FROM public.products WHERE ean = $1",
         key,
     )
-    if prod is None and key.isdigit():
+    if prod is None and key.isdigit() and int(key) <= _INT32_MAX:
         # EAN-or-product_id: a bare numeric identifier that is not an EAN
         # is retried as a product id (documented precedence: EAN first).
+        # The guard matters: public.products.id is PostgreSQL integer
+        # (int32), and a real 13-digit EAN (e.g. 3850334000781) exceeds it —
+        # sending it would raise a DB argument error instead of the promised
+        # ProductNotFoundError (P2 review finding, Codex, PR #6).
         prod = await db.fetchrow(
             "SELECT id, ean, brand, name, quantity, unit FROM public.products WHERE id = $1",
             int(key),
