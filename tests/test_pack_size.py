@@ -15,8 +15,6 @@ runs are recorded in evidence/pack-size/.
 
 from decimal import Decimal
 
-import pytest
-
 from service.pack_size import (
     OfferEvaluation,
     PackComparison,
@@ -28,7 +26,9 @@ from service.pack_size import (
 # Synthetic stand-ins for crawled rows. Values are INVENTED except the
 # unit strings "bez (1 kom.)", "g (1kg)", "ml (1 L)", "KG", "KOM", "ko",
 # "L", "l", "LT", "PZ", which are quoted from the live unit distribution
-# (measured 2026-12-07, read-only on cjena).
+# (measured 2026-12-07, read-only on cjena). product_id/code defaults
+# stand in for the live stable identity fields (product_id is populated
+# on 254,871/254,871 rows; code is NOT NULL — measured 2026-12-07).
 
 
 def offer(
@@ -36,12 +36,18 @@ def offer(
     quantity: str | None,
     unit: str | None,
     name: str = "MLIJEKO 2,8% DUKAT 1 l",
+    product_id: int | None = 101,
+    code: str | None = "SKU-101",
+    brand: str | None = "DUKAT",
 ) -> ProductOffer:
     return ProductOffer(
         name=name,
         price=Decimal(price),
         quantity=quantity,
         unit=unit,
+        brand=brand,
+        product_id=product_id,
+        code=code,
     )
 
 
@@ -130,6 +136,19 @@ def test_quantity_with_embedded_unit_suffix():
     assert result.best is b
 
 
+def test_quantity_unit_disagrees_with_unit_field_is_excluded():
+    # quantity says "1.00 l" but the unit field says "ml": the two crawl
+    # fields contradict each other; the module must refuse to pick a side
+    # (the reviewer reproduced a 1100 EUR/l nonsense result without this)
+    good = offer("1.99", "2", "L")
+    contradiction = offer("1.10", "1.00 l", "ml")
+    result = compare_pack_sizes([good, contradiction])
+    assert result.comparable is False
+    excluded = [e for e in result.evaluations if e.excluded_reason]
+    assert len(excluded) == 1
+    assert excluded[0].excluded_reason == "quantity unit 'l' disagrees with unit 'ml'"
+
+
 def test_unit_casing_variants_land_in_the_same_family():
     # live units include KG/kg, L/l/LT, KOM/ko (measured 2026-12-07)
     a = offer("2.00", "1", "KG")
@@ -140,15 +159,65 @@ def test_unit_casing_variants_land_in_the_same_family():
     assert result.best is b
 
 
+def test_punctuated_units_are_split_off():
+    # "kom." is the punctuated form the reviewer verified was previously
+    # dropped; punctuation now splits like whitespace
+    a = offer("2.50", "1", "kom.")
+    b = offer("6.90", "3", "KOM")
+    result = compare_pack_sizes([a, b])
+    assert result.comparable is True
+    assert result.family is QuantityFamily.PIECE
+    assert result.best is b
+
+
+def test_punctuated_unit_with_suffix_token():
+    # "g/1kg": the leading token "g" resolves; the trailing "1kg" is a
+    # suffix annotation, not a contradiction (same family, different
+    # spelling of the same base unit is allowed inside annotations)
+    a = offer("2.00", "1", "g/1kg")
+    b = offer("3.50", "2", "kg")
+    result = compare_pack_sizes([a, b])
+    assert result.comparable is True
+    assert result.family is QuantityFamily.MASS
+
+
+def test_metric_prefixes_dag_dl_mg_are_known():
+    # dag/dl/mg occur 0 times in today's crawl (measured 2026-12-07) but
+    # are standard metric prefixes; they must resolve, not be guessed
+    dag = offer("3.00", "100", "dag")  # 100 dag = 1 kg -> 3.00 EUR/kg
+    kg = offer("2.00", "1", "kg")  # 2.00 EUR/kg
+    result = compare_pack_sizes([dag, kg])
+    assert result.comparable is True
+    assert result.best is kg
+    assert result.evaluations[0].unit_price == Decimal("3")
+    dl = offer("1.50", "10", "dl")  # 10 dl = 1 l
+    litre = offer("1.20", "1", "l")
+    assert compare_pack_sizes([dl, litre]).best is litre
+    mg = offer("0.50", "1000", "mg")  # 1000 mg = 1 g
+    assert compare_pack_sizes([mg, offer("2.00", "1", "g")]).comparable is True
+
+
 def test_annotated_live_unit_strings_are_normalised():
     # "bez (1 kom.)", "g (1kg)", "ml (1 L)" occur in the live data
-    # (measured 2026-12-07)
+    # (measured 2026-12-07; "bez (1 kom.)" alone occurs 7,164 times)
     a = offer("2.50", "1", "bez (1 kom.)")
     b = offer("6.90", "3", "bez (1 kom.)")
     result = compare_pack_sizes([a, b])
     assert result.comparable is True
     assert result.family is QuantityFamily.PIECE
     assert result.best is b
+
+
+def test_bare_bez_is_unknown_not_guessed():
+    # bare "bez" occurs 0 times today (measured 2026-12-07); the module
+    # resolves annotated "bez (1 kom.)" through the annotation but must
+    # not guess the bare form
+    good = offer("1.99", "2", "L")
+    bare = offer("1.10", "1", "bez")
+    result = compare_pack_sizes([good, bare])
+    assert result.comparable is False
+    excluded = [e for e in result.evaluations if e.excluded_reason]
+    assert excluded[0].excluded_reason == "unknown unit 'bez'"
 
 
 # --- edge cases: missing / zero / negative / unparseable ----------------
@@ -206,7 +275,12 @@ def test_non_numeric_quantity_is_excluded():
 def test_missing_or_non_positive_price_is_excluded():
     good = offer("1.99", "2", "L")
     no_price = ProductOffer(
-        name="MLIJEKO 2,8% DUKAT 1 l", price=None, quantity="1", unit="L"
+        name="MLIJEKO 2,8% DUKAT 1 l",
+        price=None,
+        quantity="1",
+        unit="L",
+        product_id=101,
+        code="SKU-101",
     )
     zero_price = offer("0", "1", "L")
     result = compare_pack_sizes([good, no_price, zero_price])
@@ -214,6 +288,41 @@ def test_missing_or_non_positive_price_is_excluded():
     reasons = [e.excluded_reason for e in result.evaluations]
     assert "missing price" in reasons
     assert "non-positive price" in reasons
+
+
+def test_price_accepts_str_int_float_and_croatian_comma():
+    # the reviewer verified float/str prices crashed with TypeError;
+    # coercion must be lossless and honest
+    good = offer("1.99", "2", "L")
+    str_offer = ProductOffer(
+        name="MLIJEKO 2,8% DUKAT 1 l",
+        price="1,10",
+        quantity="1",
+        unit="L",
+        product_id=101,
+        code="SKU-101",
+    )
+    int_offer = ProductOffer(
+        name="MLIJEKO 2,8% DUKAT 1 l",
+        price=2,
+        quantity="2",
+        unit="L",
+        product_id=101,
+        code="SKU-101",
+    )
+    float_offer = ProductOffer(
+        name="MLIJEKO 2,8% DUKAT 1 l",
+        price=1.1,
+        quantity="1",
+        unit="L",
+        product_id=101,
+        code="SKU-101",
+    )
+    result = compare_pack_sizes([good, str_offer])
+    assert result.comparable is True
+    assert result.evaluations[1].unit_price == Decimal("1.10")
+    assert compare_pack_sizes([good, int_offer]).comparable is True
+    assert compare_pack_sizes([good, float_offer]).comparable is True
 
 
 def test_unknown_unit_is_excluded_not_guessed():
@@ -251,6 +360,112 @@ def test_single_offer_is_not_a_comparison():
     assert result.evaluations[0].compared is False
 
 
+# --- product identity: name alone is never enough -----------------------
+
+
+def test_ambiguous_identity_different_product_ids_refuse():
+    # THE ambiguous-identity case: the same generic display name can be
+    # shared by different products (the live demo's "Kuhinjsko pomagalo"
+    # spans 22 rows with ambiguous quantity semantics). Same name, two
+    # product_ids -> refuse to recommend, do not report a saving.
+    a = offer("1.10", "1", "L", name="KUHINJSKO POMAGALO")
+    b = offer("1.99", "2", "L", name="KUHINJSKO POMAGALO", product_id=202)
+    result = compare_pack_sizes([a, b])
+    assert result.comparable is False
+    assert "different product ids" in (result.reason or "")
+    assert result.best is None
+    assert result.saving_percent is None
+
+
+def test_brand_mismatch_refuses():
+    a = offer("1.10", "1", "L", brand="DUKAT")
+    b = offer("1.99", "2", "L", brand="PLODOC")  # same product_id...
+    # ...but different brands: identity not confirmed
+    result = compare_pack_sizes([a, b])
+    assert result.comparable is False
+    assert "different brands" in (result.reason or "")
+
+
+def test_missing_identity_refuses():
+    # no product_id and no code anywhere: a name alone cannot confirm
+    # that these rows are pack sizes of one product
+    a = offer("1.10", "1", "L", product_id=None, code=None)
+    b = offer("1.99", "2", "L", product_id=None, code=None)
+    result = compare_pack_sizes([a, b])
+    assert result.comparable is False
+    assert "display name alone" in (result.reason or "")
+
+
+def test_partial_product_id_refuses():
+    a = offer("1.10", "1", "L")  # has product_id
+    b = offer("1.99", "2", "L", product_id=None)  # missing it
+    result = compare_pack_sizes([a, b])
+    assert result.comparable is False
+    assert "product_id missing" in (result.reason or "")
+
+
+def test_code_fallback_confirms_identity():
+    # no product_id anywhere, but every row carries the same code
+    a = offer("1.10", "1", "L", product_id=None, code="EAN123")
+    b = offer("1.99", "2", "L", product_id=None, code="EAN123")
+    result = compare_pack_sizes([a, b])
+    assert result.comparable is True
+    assert result.best is b
+
+
+def test_different_codes_refuse():
+    a = offer("1.10", "1", "L", product_id=None, code="AAA")
+    b = offer("1.99", "2", "L", product_id=None, code="BBB")
+    result = compare_pack_sizes([a, b])
+    assert result.comparable is False
+    assert "different product codes" in (result.reason or "")
+
+
+def test_missing_product_name_does_not_crash():
+    # the reviewer verified name=None crashed with AttributeError; it
+    # must not raise — identity is confirmed via product_id and the
+    # comparison proceeds
+    a = ProductOffer(
+        name=None,
+        price=Decimal("1.10"),
+        quantity="1",
+        unit="L",
+        product_id=101,
+        code="SKU-101",
+    )
+    b = ProductOffer(
+        name=None,
+        price=Decimal("1.99"),
+        quantity="2",
+        unit="L",
+        product_id=101,
+        code="SKU-101",
+    )
+    result = compare_pack_sizes([a, b])
+    assert result.comparable is True  # identity confirmed via product_id
+
+
+def test_different_names_tolerated_when_identity_confirmed():
+    # the live reality: every chain spells the same product differently
+    # (measured: product_id=530 carries six display names). When the
+    # stable FK confirms identity, differing names must NOT refuse.
+    a = offer("6.89", "4", "kom", name="BAT.DURACELL BASIC AA 4/1 DURAL")
+    b = offer("6.29", "4,0000", "kom", name="BATERIJE DURACELL BASIC AA K4")
+    result = compare_pack_sizes([a, b])
+    assert result.comparable is True
+    assert result.family is QuantityFamily.PIECE
+
+
+def test_different_names_without_identity_refuse():
+    # no product_id/code anywhere: differing names plus a generic name
+    # cannot confirm pack sizes of one product
+    a = offer("1.00", "1", "L", name="MLIJEKO", product_id=None, code=None)
+    b = offer("2.00", "2", "L", name="KAVA", product_id=None, code=None)
+    result = compare_pack_sizes([a, b])
+    assert result.comparable is False
+    assert "display name alone" in (result.reason or "")
+
+
 # --- family discipline ---------------------------------------------------
 
 
@@ -281,24 +496,43 @@ def test_family_with_most_offers_wins_and_others_are_marked():
     assert volume_eval.unit_price == Decimal("3")
 
 
-def test_ties_resolve_to_the_first_offer():
+def test_family_parameter_restricts_comparison():
+    # caller knows the dimension: only volume offers are compared, the
+    # mass offers keep their unit price but are excluded, not dropped
+    mass_a = offer("5.00", "1", "kg")
+    mass_b = offer("9.00", "2", "kg")
+    volume = offer("3.00", "1", "L")
+    result = compare_pack_sizes([mass_a, mass_b, volume], family=QuantityFamily.VOLUME)
+    assert result.comparable is False
+    assert "only 1 comparable offer" in (result.reason or "")
+    assert result.evaluations[0].excluded_reason is not None
+    assert "different unit family" in result.evaluations[0].excluded_reason
+
+
+def test_all_equal_unit_prices_is_not_a_better_buy():
+    # the reviewer verified best is dearest with saving 0.00 was reported
+    # as comparable; identical unit prices mean no better buy exists
     a = offer("1.00", "1", "L")
     b = offer("2.00", "2", "L")
     result = compare_pack_sizes([a, b])
+    assert result.comparable is False
+    assert result.best is None
+    assert "same unit price" in (result.reason or "")
+    # both offers still carry their unit price
+    assert result.evaluations[0].unit_price == Decimal("1")
+    assert result.evaluations[1].unit_price == Decimal("1")
+
+
+def test_ties_on_the_best_resolve_to_the_first_offer():
+    # a real tie-break test: three offers, two share the cheapest price
+    a = offer("1.00", "1", "L")  # 1.00 EUR/l
+    b = offer("3.00", "2", "L")  # 1.50 EUR/l (dearest)
+    c = offer("2.00", "2", "L")  # 1.00 EUR/l (ties with a)
+    result = compare_pack_sizes([a, b, c])
     assert result.comparable is True
-    assert result.best is a
-    assert result.saving_per_unit == Decimal("0")
-    assert result.saving_percent == Decimal("0.00")
-
-
-def test_different_product_names_raise():
-    with pytest.raises(ValueError, match="same product"):
-        compare_pack_sizes(
-            [
-                offer("1.00", "1", "L", name="MLIJEKO"),
-                offer("2.00", "2", "L", name="KAVA"),
-            ]
-        )
+    assert result.best is a  # first of the tied cheapest, not c
+    assert result.dearest is b
+    assert result.saving_per_unit == Decimal("0.50")
 
 
 # --- result shape --------------------------------------------------------

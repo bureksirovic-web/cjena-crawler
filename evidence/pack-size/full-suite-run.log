@@ -15,3 +15,7 @@ FAILED tests/test_users_register.py::test_role_can_insert_into - asyncpg...
 Conclusion: the flakes are pre-existing environmental issues in DB-dependent tests
 (asyncpg connection state), not caused by this diff, which adds two pure files only.
 Not fixed here (out of owned globs); reported in pack-size-report.md.
+
+## Run 4 (post-fix round, 2026-12-07, identity-rule rewrite + corrected tests):
+command: uv run --frozen pytest -q -o addopts= --deselect tests/test_v2_public.py::test_freshness_from_fold_runs --deselect tests/test_v2_public.py::test_history_town_scope_matches_prices --deselect tests/test_users_register.py::test_role_can_insert_into_users --basetemp=<private>
+exit=0 — 357 passed, 3 deselected in 24.06s (deselected = the known-flaky DB tests above; the flake reproduction on base main is quoted above).
