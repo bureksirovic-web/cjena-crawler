@@ -21,7 +21,19 @@ class Settings:
         self.archive_dir: str = os.getenv("ARCHIVE_DIR", "data")
         self.root_path: str = os.getenv("ROOT_PATH", "/")
         self.base_url: str = os.getenv("BASE_URL", "https://api.cijene.dev")
-        self.host: str = os.getenv("HOST", "0.0.0.0")
+        # Bind address (issue #57). Default is LOOPBACK ONLY: this project's
+        # authorised scope is a rig demo (no VPS, no public launch), and a
+        # 0.0.0.0 default would expose uvicorn directly to the whole
+        # tailnet/LAN — no edge proxy means no rate limiting at the edge, no
+        # TLS termination, and access logs wherever stdout goes. The intended
+        # rig shape is loopback behind Caddy. TRADE-OFF: if the demo is
+        # currently reached from another machine via the rig's LAN/tailnet IP
+        # with a bare `uvicorn service.main:app` launch, that access STOPS
+        # working after this change; the operator must then either put Caddy
+        # in front (preferred) or widen explicitly with HOST=0.0.0.0 (or a
+        # specific interface address). Loopback access on the rig itself is
+        # unchanged.
+        self.host: str = os.getenv("HOST", "127.0.0.1")
         self.port: int = int(os.getenv("PORT", "8000"))
         self.debug: bool = os.getenv("DEBUG", "false").lower() == "true"
         self.timezone: str = os.getenv("TIMEZONE", "Europe/Zagreb")
@@ -69,6 +81,32 @@ class Settings:
         self.skip_create_tables: bool = (
             os.getenv("SKIP_CREATE_TABLES", "false").lower() == "true"
         )
+
+        # --- CORS (issue #57) ---
+        # Comma-separated list of allowed origins; "*" permits any origin.
+        # The public API is unauthenticated (/v2) or authenticates with an
+        # Authorization HEADER, not cookies (/v1), so it needs NO credentialed
+        # CORS: credentials default OFF. With allow_credentials=True and a
+        # wildcard origin, Starlette reflects the request's Origin whenever
+        # the request carries a cookie — effectively "any website on the
+        # internet may make credentialed cross-origin requests" (measured
+        # against Starlette 0.46.2, issue #57). Wildcard + credentials is
+        # refused at boot below; an explicit CORS_ORIGINS list is required to
+        # turn credentials on.
+        self.cors_origins: list[str] = [
+            o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()
+        ]
+        self.cors_allow_credentials: bool = (
+            os.getenv("CORS_ALLOW_CREDENTIALS", "false").lower() == "true"
+        )
+        if self.cors_allow_credentials and "*" in self.cors_origins:
+            raise ValueError(
+                "CORS_ALLOW_CREDENTIALS=true requires an explicit CORS_ORIGINS "
+                "list: wildcard '*' + credentials is the issue-#57 "
+                "misconfiguration (any website could make credentialed "
+                "cross-origin requests). Set CORS_ORIGINS to the deploying "
+                "site(s), or leave credentials off (default)."
+            )
 
     def get_v2_db(self) -> "ReadOnlyDatabase":
         """Get the read-only database pool used by the /v2 router."""

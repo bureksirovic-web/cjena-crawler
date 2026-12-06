@@ -43,13 +43,20 @@ app = FastAPI(
     },
 )
 
-# Add CORS middleware to allow all origins
+# CORS (issue #57): the API is public and unauthenticated — credentialed CORS
+# is OFF by default (service/config.py). Origins are configurable via
+# CORS_ORIGINS; methods and headers are limited to what the routes actually
+# use (every route is GET; /v1 authenticates with an Authorization header).
+# The previous wildcard-everything + allow_credentials=True combination let
+# any website make credentialed cross-origin requests the moment a cookie
+# ever appeared (Starlette reflects the Origin for cookie-bearing requests —
+# measured on Starlette 0.46.2, see cors-fix-report.md).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=settings.cors_origins,
+    allow_credentials=settings.cors_allow_credentials,
+    allow_methods=["GET"],
+    allow_headers=["Authorization"],
 )
 
 # Include versioned routers
