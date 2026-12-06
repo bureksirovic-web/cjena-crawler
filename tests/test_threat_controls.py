@@ -259,10 +259,15 @@ def test_cjena_ro_cannot_write(v2_dsn):
 
 
 def test_v2_router_has_no_mutating_routes(client):
+    # Issue #66 changed the invariant: POST /v2/users/ (registration) is the
+    # single sanctioned mutating /v2 route. Any new one must be listed here
+    # deliberately — the assertion fails closed on surprises.
     import service.main as main
 
     for route in main.app.routes:
         path = getattr(route, "path", "")
         if path.startswith("/v2"):
             methods = getattr(route, "methods", set()) or set()
-            assert methods <= {"GET", "HEAD", "OPTIONS"}, (path, methods)
+            assert methods <= {"GET", "HEAD", "OPTIONS", "POST"}, (path, methods)
+            if "POST" in methods:
+                assert path == "/v2/users/", (path, methods)

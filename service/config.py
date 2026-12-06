@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 
 if TYPE_CHECKING:
     from service.db.base import Database
+    from service.db.reg import RegisterDatabase
     from service.db.ro import ReadOnlyDatabase
 
 load_dotenv()
@@ -15,6 +16,7 @@ class Settings:
 
     _db: "Database | None" = None
     _v2_db: "ReadOnlyDatabase | None" = None
+    _reg_db: "RegisterDatabase | None" = None
 
     def __init__(self):
         self.version: str = os.getenv("VERSION", "0.1.0")
@@ -73,6 +75,30 @@ class Settings:
         self.trust_x_forwarded_for: bool = (
             os.getenv("TRUST_X_FORWARDED_FOR", "false").lower() == "true"
         )
+
+        # --- Cjena.hr registration (issues #66/#67) — additive ---
+        # Dedicated INSERT-only DSN for the registration endpoint, the
+        # project's first unauthenticated WRITE surface. It MUST point at
+        # the narrow cjena_reg role (INSERT + SELECT on users only); never
+        # cjena_rw — a silent fallback would put the full writer credential
+        # behind a public form (the #54 shape, from the other direction).
+        # NO fallback to db_dsn: an unset REG_DB_DSN makes the endpoint
+        # answer 503 naming this variable (and RegisterDatabase.connect()
+        # refuses at startup when the variable IS set but unsafe).
+        self.reg_db_dsn: str = os.getenv("REG_DB_DSN", "")
+        # The role the registration DSN must connect as; verified again
+        # post-connect via SELECT current_user (#51 pattern, #66 fix 3).
+        self.reg_db_role: str = os.getenv("REG_DB_ROLE", "cjena_reg")
+        self.reg_db_statement_timeout_ms: int = int(
+            os.getenv("REG_DB_STATEMENT_TIMEOUT_MS", "2000")
+        )
+        self.reg_db_min_connections: int = int(
+            os.getenv("REG_DB_MIN_CONNECTIONS", "1")
+        )
+        self.reg_db_max_connections: int = int(
+            os.getenv("REG_DB_MAX_CONNECTIONS", "5")
+        )
+
         # The upstream lifespan re-executes psql.sql via db.create_tables() on
         # every boot. A SELECT-only role cannot run DDL (infra-config hand-off
         # #1), and the schema is applied out-of-band by ops/apply_schema.sh, so
@@ -121,6 +147,21 @@ class Settings:
             )
 
         return self._v2_db
+
+    def get_reg_db(self) -> "RegisterDatabase":
+        """Get the INSERT-only registration pool (issues #66/#67)."""
+        from service.db.reg import RegisterDatabase
+
+        if self._reg_db is None:
+            self._reg_db = RegisterDatabase(
+                self.reg_db_dsn,
+                expected_role=self.reg_db_role,
+                statement_timeout_ms=self.reg_db_statement_timeout_ms,
+                min_size=self.reg_db_min_connections,
+                max_size=self.reg_db_max_connections,
+            )
+
+        return self._reg_db
 
     def get_db(self) -> "Database":
         """

@@ -142,12 +142,23 @@ def test_preflight_get_with_authorization_succeeds(health_client):
 
 
 def test_preflight_rejects_methods_the_routes_do_not_have(health_client):
-    """Every route in the app is GET. A preflight asking for POST must be
-    refused by the middleware (400), not waved through with allow-methods: *
-    as it was pre-fix."""
+    """The middleware refuses methods the app does not serve (400), not
+    waved through with allow-methods: * as it was pre-fix.
+
+    Since issue #66 the app serves GET and POST (POST only on the
+    registration route /v2/users/), so a POST preflight is now ALLOWED;
+    PUT/DELETE/PATCH remain refused — the allow-list is still bounded by
+    what the routes actually use."""
     r = health_client.options(
         "/health",
         headers={"Origin": EVIL, "Access-Control-Request-Method": "POST"},
     )
-    assert r.status_code == 400
-    assert "Disallowed CORS method" in r.text
+    assert r.status_code == 200  # POST is a served method since #66
+    assert "POST" in r.headers.get("access-control-allow-methods", "")
+    for method in ("PUT", "DELETE", "PATCH"):
+        r = health_client.options(
+            "/health",
+            headers={"Origin": EVIL, "Access-Control-Request-Method": method},
+        )
+        assert r.status_code == 400, method
+        assert "Disallowed CORS method" in r.text

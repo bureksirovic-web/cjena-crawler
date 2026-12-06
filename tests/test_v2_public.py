@@ -126,15 +126,24 @@ def test_v1_still_requires_auth(client):
 
 
 def test_v2_has_no_write_routes(client):
-    """Structural proof: every /v2 route accepts GET/HEAD only."""
+    """Structural proof: every /v2 route accepts GET/HEAD only — except the
+    single sanctioned write route POST /v2/users/ (registration, issue
+    #66). Any NEW mutating /v2 route must be added to the allow-list below
+    deliberately, with its own threat review."""
     import service.main as main
 
     methods = set()
+    mutating = set()
     for route in main.app.routes:
         path = getattr(route, "path", "")
         if path.startswith("/v2"):
-            methods |= getattr(route, "methods", set()) or set()
-    assert methods <= {"GET", "HEAD", "OPTIONS"}, methods
+            route_methods = getattr(route, "methods", set()) or set()
+            methods |= route_methods
+            extra = route_methods - {"GET", "HEAD", "OPTIONS"}
+            if extra:
+                mutating.add((path, tuple(sorted(extra))))
+    assert methods <= {"GET", "HEAD", "OPTIONS", "POST"}, methods
+    assert mutating == {("/v2/users/", ("POST",))}, mutating
 
 
 # --------------------------------------------------------------------------
