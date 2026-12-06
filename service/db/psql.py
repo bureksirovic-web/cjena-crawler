@@ -12,6 +12,7 @@ from typing import (
 
 import asyncpg
 
+from . import schema_ready
 from .base import Database
 from .models import (
     Chain,
@@ -74,6 +75,16 @@ class PostgresDatabase(Database):
             await self.pool.close()
 
     async def create_tables(self) -> None:
+        """Ensure the schema psql.sql describes is present.
+
+        Upstream executes psql.sql unconditionally, which requires DDL rights
+        the importer's role deliberately does not have (issue #58). This fork
+        keeps upstream's behaviour whenever the connecting role *can* run the
+        DDL, and only when PostgreSQL refuses it for privilege reasons does it
+        verify that the schema is already current. See
+        ``service/db/schema_ready.py`` for the measurement behind the change
+        and for why the alternatives are worse.
+        """
         schema_path = os.path.join(os.path.dirname(__file__), "psql.sql")
 
         try:
@@ -81,7 +92,19 @@ class PostgresDatabase(Database):
                 schema_sql = f.read()
 
             async with self._get_conn() as conn:
-                await conn.execute(schema_sql)
+                try:
+                    await conn.execute(schema_sql)
+                except asyncpg.exceptions.InsufficientPrivilegeError as exc:
+                    # Privilege refused, not a syntax or constraint problem.
+                    # Verify instead of skipping: a schema that is not already
+                    # current re-raises, so a missing bootstrap still fails loud.
+                    await schema_ready.assert_schema_current(conn, cause=exc)
+                    self.logger.info(
+                        "Schema DDL refused for privilege reasons (the connecting "
+                        "role is not the schema owner); schema verified already "
+                        "current, bootstrap satisfied without DDL"
+                    )
+                    return
                 self.logger.info("Database tables created successfully")
         except Exception as e:
             self.logger.error(f"Error creating tables: {e}")
