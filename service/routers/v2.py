@@ -52,6 +52,7 @@ from service.chain_names import chain_display_name
 from service.config import settings
 from service.ratelimit import SlidingWindowRateLimiter
 
+
 def _v2db():
     """Resolve the v2 pool lazily, on FIRST USE — never freeze it at import.
 
@@ -62,6 +63,7 @@ def _v2db():
     per-request cost is one attribute hit.
     """
     return settings.get_v2_db()
+
 
 # --------------------------------------------------------------------------
 # Rate limiting (control: plan-v2 §11 "rate limits"; abuse path: enumeration)
@@ -183,7 +185,9 @@ async def _product_chain_products(product_id: int) -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
-async def _chain_products_ids(product_ids: list[int], chain_ids: list[int] | None) -> list[int]:
+async def _chain_products_ids(
+    product_ids: list[int], chain_ids: list[int] | None
+) -> list[int]:
     if not product_ids:
         return []
     rows = await _v2db().fetch(
@@ -272,9 +276,7 @@ def _aggregate_chains(
         stores = {r["store_id"] for r in rows}
         # reference_price (demand 4): the sidrena/bazna cijena — the anchor of
         # the most recent anchor_price_date seen among the stores.
-        anchored = [
-            r for r in rows if r.get("anchor_price") is not None
-        ]
+        anchored = [r for r in rows if r.get("anchor_price") is not None]
         ref_price = ref_date = None
         if anchored:
             best = max(
@@ -301,9 +303,7 @@ def _aggregate_chains(
                 "base_quantity": parse_base_quantity(head["quantity"]),
                 "min_price": _f(min(effs)) if effs else None,
                 "max_price": _f(max(effs)) if effs else None,
-                "avg_price": (
-                    _f(sum(effs) / len(effs)) if effs else None
-                ),
+                "avg_price": (_f(sum(effs) / len(effs)) if effs else None),
                 "unit_price_min": _f(min(unit_prices)) if unit_prices else None,
                 "price_date": max(dates).isoformat() if dates else None,
                 "n_stores": len(stores),
@@ -347,7 +347,9 @@ async def _latest_prices(
     return [dict(r) for r in rows]
 
 
-def _product_payload(product: dict[str, Any], chains_rows: list[dict[str, Any]]) -> dict[str, Any]:
+def _product_payload(
+    product: dict[str, Any], chains_rows: list[dict[str, Any]]
+) -> dict[str, Any]:
     return {
         "ean": product["ean"],
         "name": product["name"],
@@ -382,7 +384,9 @@ async def list_chains() -> dict[str, Any]:
 
 @router.get("/towns/", summary="Search the town register (public)")
 async def search_towns(
-    q: str = Query(..., min_length=1, max_length=100, description="Name prefix/substring"),
+    q: str = Query(
+        ..., min_length=1, max_length=100, description="Name prefix/substring"
+    ),
     limit: int = Query(10, ge=1, le=MAX_TOWN_SUGGESTIONS),
 ) -> dict[str, Any]:
     """Diacritic-insensitive town search over `cjena.towns` (6,789 settlements).
@@ -421,9 +425,7 @@ async def town_detail(slug: str) -> dict[str, Any]:
     }
 
 
-@router.get(
-    "/towns/{slug}/stores/", summary="Stores in a town (public, real mapping)"
-)
+@router.get("/towns/{slug}/stores/", summary="Stores in a town (public, real mapping)")
 async def town_stores(
     slug: str,
     chains: str | None = Query(None, description="Comma-separated chain codes"),
@@ -567,7 +569,9 @@ async def _build_products_response(
         cps = [cp for cp in cp_rows if cp["product_id"] == pid]
         if not cps:
             continue
-        grouped = _aggregate_chains(cps, latest_by_product.get(pid, []), chain_id_to_code)
+        grouped = _aggregate_chains(
+            cps, latest_by_product.get(pid, []), chain_id_to_code
+        )
         # flatten {chain: [rows]} to a list sorted by chain code
         chains_rows = [row for code in sorted(grouped) for row in grouped[code]]
         payload = _product_payload(product, chains_rows)
@@ -623,7 +627,12 @@ async def search_products(
     `town` when given, else national.
     """
     if not q.strip():
-        return {"query": q, "town": town, "date": (date or dt.date.today()).isoformat(), "products": []}
+        return {
+            "query": q,
+            "town": town,
+            "date": (date or dt.date.today()).isoformat(),
+            "products": [],
+        }
     if len(q.strip()) < _MIN_SEARCH_CHARS:
         raise HTTPException(
             status_code=422,
@@ -796,7 +805,9 @@ async def price_history(
         key,
     )
     if prod is None:
-        raise HTTPException(status_code=404, detail=f"Product with EAN {product} not found")
+        raise HTTPException(
+            status_code=404, detail=f"Product with EAN {product} not found"
+        )
 
     chain_id_to_code = await _chain_id_to_code()
     chain_codes = _parse_chain_param(chains)
@@ -940,7 +951,9 @@ async def price_history(
                 m["_min"] = min(m["_min"], r["min_price"])
                 m["_max"] = max(m["_max"], r["max_price"])
                 m["_n"] += 1
-                m["avg_price"] = _f((m["avg_price"] * (m["_n"] - 1) + float(r["avg_price"])) / m["_n"])
+                m["avg_price"] = _f(
+                    (m["avg_price"] * (m["_n"] - 1) + float(r["avg_price"])) / m["_n"]
+                )
         points = []
         for m in merged.values():
             m["min_price"] = _f(m["_min"])

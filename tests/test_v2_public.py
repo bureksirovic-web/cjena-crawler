@@ -405,14 +405,23 @@ def test_search_typo_tolerance_and_chain_filter(client):
 def test_search_town_scope(client, dbq, seeded):
     """Search honours town scope: per-chain n_stores shrinks to the town."""
     ean = seeded["town_ean"]
-    name = dbq("SELECT name FROM public.chain_products WHERE product_id = (SELECT id FROM public.products WHERE ean = $1) LIMIT 1", ean)[0]["name"]
+    name = dbq(
+        "SELECT name FROM public.chain_products WHERE product_id = (SELECT id FROM public.products WHERE ean = $1) LIMIT 1",
+        ean,
+    )[0]["name"]
     q = name.split()[0]
-    nat = client.get("/v2/search/", params={"q": q, "chains": "lidl", "limit": 20}).json()
-    tow = client.get("/v2/search/", params={"q": q, "chains": "lidl", "town": TOWN, "limit": 20}).json()
+    nat = client.get(
+        "/v2/search/", params={"q": q, "chains": "lidl", "limit": 20}
+    ).json()
+    tow = client.get(
+        "/v2/search/", params={"q": q, "chains": "lidl", "town": TOWN, "limit": 20}
+    ).json()
     assert nat["products"] and tow["products"]
     nat_ids = {p["ean"]: p for p in nat["products"]}
     for p in tow["products"]:
-        nat_chains = {c["chain"]: c for c in nat_ids.get(p["ean"], {}).get("chains", [])}
+        nat_chains = {
+            c["chain"]: c for c in nat_ids.get(p["ean"], {}).get("chains", [])
+        }
         for ch in p["chains"]:
             assert ch["n_stores"] <= nat_chains[ch["chain"]]["n_stores"]
 
@@ -454,9 +463,9 @@ def test_products_list_keyset_pagination(client, dbq):
 
 
 def test_products_list_limit_capped(client):
-    assert client.get(
-        "/v2/products/list/", params={"limit": 100_000}
-    ).status_code == 422
+    assert (
+        client.get("/v2/products/list/", params={"limit": 100_000}).status_code == 422
+    )
 
 
 # --------------------------------------------------------------------------
@@ -477,9 +486,7 @@ def test_freshness_from_fold_runs(client, dbq):
     assert folded, "no folded fold_runs — was fold_seed.py run?"
     for row in folded:
         assert by_chain[row["code"]]["latest_price_date"] == row["d"].isoformat()
-    assert body["latest_price_date"] == max(
-        r["d"].isoformat() for r in folded
-    )
+    assert body["latest_price_date"] == max(r["d"].isoformat() for r in folded)
     # The seed day is today (2026-12-06), so nothing is stale.
     assert by_chain["lidl"]["stale_days"] == 0
 
@@ -503,9 +510,7 @@ def test_history_town_scope_matches_prices(client, dbq, seeded):
     """Town history from folded spans must equal an independent computation
     from public.prices for the same day (the only folded day)."""
     ean = seeded["town_ean"]
-    body = client.get(
-        "/v2/history/", params={"product": ean, "town": TOWN}
-    ).json()
+    body = client.get("/v2/history/", params={"product": ean, "town": TOWN}).json()
     assert body["scope"] == "town"
     assert body["points"], "town history returned no daily points"
     assert body["weekly"], "town history returned no weekly rollup"
@@ -585,7 +590,9 @@ def test_history_national_scope(client, dbq, seeded):
         ean,
         DATA_DAY,
     )
-    api_by_chain = {p["chain"]: p for p in body["points"] if p["date"] == DATA_DAY.isoformat()}
+    api_by_chain = {
+        p["chain"]: p for p in body["points"] if p["date"] == DATA_DAY.isoformat()
+    }
     assert api_by_chain, "no national point for the data day"
     for r in exp:
         if r["code"] in api_by_chain:
@@ -646,7 +653,5 @@ def test_history_validation(client, seeded):
     )
     assert r.status_code == 400
     # chain filter narrows the response
-    body = client.get(
-        "/v2/history/", params={"product": ean, "chains": "lidl"}
-    ).json()
+    body = client.get("/v2/history/", params={"product": ean, "chains": "lidl"}).json()
     assert {p["chain"] for p in body["points"]} <= {"lidl"}

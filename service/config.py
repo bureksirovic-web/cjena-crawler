@@ -66,9 +66,7 @@ class Settings:
             os.getenv("V2_STATEMENT_TIMEOUT_MS", "2000")
         )
         # Per-IP sliding-window budget for /v2 (plan-v2 §11 "rate limits").
-        self.v2_rate_limit_per_min: int = int(
-            os.getenv("V2_RATE_LIMIT_PER_MIN", "120")
-        )
+        self.v2_rate_limit_per_min: int = int(os.getenv("V2_RATE_LIMIT_PER_MIN", "120"))
         # Honour X-Forwarded-For for the rate-limit key. Off by default so a
         # directly-bound client cannot spoof the header; the edge proxy must
         # set it (see service/ratelimit.py).
@@ -92,12 +90,8 @@ class Settings:
         self.reg_db_statement_timeout_ms: int = int(
             os.getenv("REG_DB_STATEMENT_TIMEOUT_MS", "2000")
         )
-        self.reg_db_min_connections: int = int(
-            os.getenv("REG_DB_MIN_CONNECTIONS", "1")
-        )
-        self.reg_db_max_connections: int = int(
-            os.getenv("REG_DB_MAX_CONNECTIONS", "5")
-        )
+        self.reg_db_min_connections: int = int(os.getenv("REG_DB_MIN_CONNECTIONS", "1"))
+        self.reg_db_max_connections: int = int(os.getenv("REG_DB_MAX_CONNECTIONS", "5"))
 
         # The upstream lifespan re-executes psql.sql via db.create_tables() on
         # every boot. A SELECT-only role cannot run DDL (infra-config hand-off
