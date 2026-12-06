@@ -7,18 +7,27 @@ from fastapi.exceptions import HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 
-from service.routers import v0, v1
+from service.routers import v0, v1, v2
 from service.config import settings
 
 db = settings.get_db()
+v2_db = settings.get_v2_db()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Lifespan context manager to handle startup and shutdown events."""
     await db.connect()
-    await db.create_tables()
+    if settings.skip_create_tables:
+        # Cjena.hr fork: the schema is applied out-of-band (ops/apply_schema.sh)
+        # and the API may run as the SELECT-only role, which cannot execute
+        # DDL. SKIP_CREATE_TABLES=1 skips the upstream boot-time psql.sql run.
+        logging.info("SKIP_CREATE_TABLES set: not running db.create_tables()")
+    else:
+        await db.create_tables()
+    await v2_db.connect()
     yield
+    await v2_db.close()
     await db.close()
 
 
@@ -46,6 +55,8 @@ app.add_middleware(
 # Include versioned routers
 app.include_router(v0.router, prefix="/v0")
 app.include_router(v1.router, prefix="/v1")
+# Cjena.hr public read-only API (unauthenticated, cjena_ro, rate-limited).
+app.include_router(v2.router, prefix="/v2")
 
 
 @app.exception_handler(404)

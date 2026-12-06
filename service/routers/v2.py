@@ -1,0 +1,1191 @@
+"""Public read-only v2 API for Cjena.hr (fork addition — additive, upstream-PR-able).
+
+Nine frontend demands closed by this router (web-scaffold-report.md §f):
+
+1. Public read access — every route here is unauthenticated (no RequireAuth).
+   `/v1` keeps its API-key auth untouched; the public surface is `/v2` only.
+2. Town-scoped prices — stores resolve through the real `cjena.store_town` →
+   `cjena.towns` mapping (issue #15), never upstream's substring `city` match.
+3. Price history — daily points + weekly rollup, town-scoped from
+   `cjena.price_spans` (via `cjena.spans_to_days`, half-open convention) and
+   national from `public.chain_prices` / `cjena.chain_weekly`. Weekly averages
+   are weighted averages over per-store-day observations, computed from spans
+   (chain_prices has no `n` to weight by).
+4. `reference_price` — the bazna/sidrena cijena (`prices.anchor_price` +
+   `anchor_price_date`), required for display by NN 132/2026 docs 1583/1584.
+5. Chain display names — `service/chain_names.py`.
+6. Freshness — newest folded price date per chain from `cjena.fold_runs`
+   (the publication gate; `v_chain_freshness` was withdrawn by
+   schema-reconcile-report §0b — fold_runs is the source of truth) plus the
+   latest ingest attempt from `cjena.ingest_runs`.
+7. Full product list — keyset-paginated `/v2/products/list/` for the sitemap.
+8. `unit` + `base_quantity` — on product and per-chain responses, parsed from
+   the crawler unit strings ("ml (1 L)" → base "L", quantity 1.5), so the UI
+   can render €/kg and €/l.
+9. Basket — `/v2/basket/`: stores × items with totals; an incomplete store
+   gets `total: null` + `missing_count` and can NEVER appear in `ranking`.
+
+Security properties (plan-v2 §11, P14 threat sketch):
+- Read-only by construction: queries run on `service.db.ro.ReadOnlyDatabase`,
+  which exposes fetch/fetchrow/fetchval only and sets
+  `default_transaction_read_only=on` per connection.
+- The DSN must be the SELECT-only role (`cjena_ro`, scram-sha-256); it is a
+  separate setting (`V2_DB_DSN`) from the writer DSN.
+- Every query is parameterised (`$n`); no string interpolation of user input.
+- Every endpoint is bounded: query limits, basket ≤ 50 items, history range
+  ≤ 1095 days, keyset pagination, plus a server-side `statement_timeout`
+  (default 2 s) and a per-IP sliding-window rate limit (default 120 req/min).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import math
+import re
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+
+from common.barcodes import normalize_barcode
+from service.chain_names import chain_display_name
+from service.config import settings
+from service.ratelimit import SlidingWindowRateLimiter
+
+def _v2db():
+    """Resolve the v2 pool lazily, on FIRST USE — never freeze it at import.
+
+    A collection-time import (or a Settings pool cache built from default
+    env — e.g. service/db/import.py calling settings.get_db() at import) can
+    no longer pin the pool object the endpoints query through: every call
+    goes through settings.get_v2_db(), which caches inside Settings, so the
+    per-request cost is one attribute hit.
+    """
+    return settings.get_v2_db()
+
+# --------------------------------------------------------------------------
+# Rate limiting (control: plan-v2 §11 "rate limits"; abuse path: enumeration)
+# --------------------------------------------------------------------------
+
+_limiter = SlidingWindowRateLimiter(settings.v2_rate_limit_per_min)
+
+
+def _client_key(request: Request) -> str:
+    if settings.trust_x_forwarded_for:
+        xff = request.headers.get("x-forwarded-for")
+        if xff:
+            return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+async def enforce_rate_limit(request: Request) -> None:
+    allowed, retry_after = _limiter.allow(_client_key(request))
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Rate limit exceeded — try again later.",
+            headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
+        )
+
+
+router = APIRouter(
+    tags=["Public v2 (Cjena.hr)"],
+    dependencies=[Depends(enforce_rate_limit)],
+)
+
+# --------------------------------------------------------------------------
+# Bounds (every unbounded-result-set endpoint is capped here)
+# --------------------------------------------------------------------------
+
+MAX_BASKET_ITEMS = 50
+MAX_HISTORY_DAYS = 1095  # ~3 years; beyond that the UI uses weekly-only views
+MAX_LIST_LIMIT = 1000
+MAX_STORES_PER_TOWN = 500
+MAX_TOWN_SUGGESTIONS = 20
+
+# The effective-price rule, byte-identical to upstream compute_chain_prices():
+# the lesser of (regular falling back to special, special falling back to
+# regular); unavailable items are not payable and are excluded by default.
+_EFF = (
+    "LEAST(COALESCE({a}.regular_price, {a}.special_price), "
+    "COALESCE({a}.special_price, {a}.regular_price))"
+)
+
+
+# --------------------------------------------------------------------------
+# Small helpers
+# --------------------------------------------------------------------------
+
+
+def _f(x: Any) -> float | None:
+    """Decimal/numeric → float for JSON (None passes through)."""
+    return None if x is None else float(x)
+
+
+def _s(x: Any) -> str | None:
+    return None if x is None else str(x)
+
+
+def _parse_chain_param(chains: str | None) -> list[str] | None:
+    if not chains:
+        return None
+    out = [c.strip().lower() for c in chains.split(",") if c.strip()]
+    return out or None
+
+
+def _parse_eans(eans: str) -> list[str]:
+    """Parse, strip, dedupe (order-preserving) and normalise a comma list."""
+    seen: dict[str, None] = {}
+    for raw in eans.split(","):
+        s = raw.strip()
+        if not s:
+            continue
+        seen[normalize_barcode(s) or s] = None
+    return list(seen)
+
+
+async def _chain_id_to_code() -> dict[int, str]:
+    rows = await _v2db().fetch("SELECT id, code FROM public.chains")
+    return {r["id"]: r["code"] for r in rows}
+
+
+async def _resolve_town(slug: str) -> dict[str, Any] | None:
+    row = await _v2db().fetchrow(
+        """
+        SELECT id, slug, name, municipality, county, lat, lon
+        FROM cjena.towns WHERE slug = $1
+        """,
+        slug,
+    )
+    return dict(row) if row else None
+
+
+async def _town_store_ids(town_id: int) -> list[int]:
+    rows = await _v2db().fetch(
+        """
+        SELECT store_id FROM cjena.v_store_town
+        WHERE town_id = $1 AND store_id IS NOT NULL
+        """,
+        town_id,
+    )
+    return [r["store_id"] for r in rows]
+
+
+async def _product_chain_products(product_id: int) -> list[dict[str, Any]]:
+    rows = await _v2db().fetch(
+        """
+        SELECT id, chain_id, product_id, code, name, brand, category, unit, quantity
+        FROM public.chain_products
+        WHERE product_id = $1
+        """,
+        product_id,
+    )
+    return [dict(r) for r in rows]
+
+
+async def _chain_products_ids(product_ids: list[int], chain_ids: list[int] | None) -> list[int]:
+    if not product_ids:
+        return []
+    rows = await _v2db().fetch(
+        """
+        SELECT id FROM public.chain_products
+        WHERE product_id = ANY($1) AND ($2::int[] IS NULL OR chain_id = ANY($2::int[]))
+        """,
+        product_ids,
+        chain_ids,
+    )
+    return [r["id"] for r in rows]
+
+
+# Unit normalisation (demand 8): crawler unit strings look like "ml (1 L)",
+# "g (1kg)", "bez (1 kom.)", or bare tokens "kom", "KG", "ko", "l". The
+# quantity column is already expressed in the BASE unit named in parentheses
+# (verified: lidl unit_price = price / quantity for "g (1kg)" rows).
+_UNIT_PAREN_RE = re.compile(r"\(\s*1\s*([A-Za-zÅµ.\s]+?)\s*\)\s*$")
+_UNIT_ALIASES = {
+    "l": "L",
+    "kg": "kg",
+    "g": "g",
+    "m": "m",
+    "kom": "kom",
+    "kom.": "kom",
+    "ko": "kom",
+    "komad": "kom",
+    "prs": "kom",
+    "bez": "kom",
+    "pcs": "kom",
+}
+
+
+def parse_base_unit(raw: str | None) -> tuple[str | None, float | None, str | None]:
+    """Return (base_unit, base_quantity, raw_unit) for a crawler unit string."""
+    if not raw:
+        return None, None, None
+    s = raw.strip()
+    m = _UNIT_PAREN_RE.search(s)
+    token = (m.group(1) if m else s).strip().rstrip(".").lower()
+    base = _UNIT_ALIASES.get(token)
+    if base is None:
+        # Not a unit we can normalise (chains also dump category text here,
+        # e.g. tommy "PAKIRANA HRANA I PIĆE") — expose nothing rather than lie.
+        return None, None, s
+    return base, None, s
+
+
+def parse_base_quantity(raw: str | None) -> float | None:
+    """Crawler quantities use a comma decimal separator ("1,5" → 1.5)."""
+    if not raw:
+        return None
+    s = raw.strip().replace(",", ".")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _aggregate_chains(
+    cps: list[dict[str, Any]],
+    latest_rows: list[dict[str, Any]],
+    chain_id_to_code: dict[int, str],
+) -> dict[str, list[dict[str, Any]]]:
+    """Group per-chain-product latest-price rows into per-chain response rows.
+
+    A chain may list the same global product under several codes; the response
+    is one row per chain (upstream `/v1` shape), merged with min-of-mins,
+    max-of-maxs and a mean-of-means over the store rows (each row is one
+    store's latest observation).
+    """
+    cp_by_id = {cp["id"]: cp for cp in cps}
+    by_chain: dict[int, list[dict[str, Any]]] = {}
+    for row in latest_rows:
+        cp = cp_by_id.get(row["chain_product_id"])
+        if cp is None:
+            continue
+        by_chain.setdefault(cp["chain_id"], []).append(dict(row))
+
+    out: dict[str, list[dict[str, Any]]] = {}
+    for chain_id, rows in by_chain.items():
+        code = chain_id_to_code.get(chain_id, "unknown")
+        effs = [r["eff_price"] for r in rows if r["eff_price"] is not None]
+        unit_prices = [r["unit_price"] for r in rows if r["unit_price"] is not None]
+        dates = [r["price_date"] for r in rows if r["price_date"] is not None]
+        stores = {r["store_id"] for r in rows}
+        # reference_price (demand 4): the sidrena/bazna cijena — the anchor of
+        # the most recent anchor_price_date seen among the stores.
+        anchored = [
+            r for r in rows if r.get("anchor_price") is not None
+        ]
+        ref_price = ref_date = None
+        if anchored:
+            best = max(
+                anchored,
+                key=lambda r: (r["anchor_price_date"] or dt.date.min),
+            )
+            ref_price = best["anchor_price"]
+            ref_date = best["anchor_price_date"]
+        # Display fields from the longest chain-product name (upstream heuristic).
+        chain_cps = [cp for cp in cps if cp["chain_id"] == chain_id]
+        head = max(chain_cps, key=lambda cp: len(cp["name"] or ""))
+        base_unit, _, raw_unit = parse_base_unit(head["unit"])
+        out.setdefault(code, []).append(
+            {
+                "chain": code,
+                "chain_name": chain_display_name(code),
+                "code": head["code"],
+                "name": head["name"],
+                "brand": head["brand"],
+                "category": head["category"],
+                "unit": base_unit or head["unit"],
+                "raw_unit": raw_unit,
+                "quantity": _s(head["quantity"]),
+                "base_quantity": parse_base_quantity(head["quantity"]),
+                "min_price": _f(min(effs)) if effs else None,
+                "max_price": _f(max(effs)) if effs else None,
+                "avg_price": (
+                    _f(sum(effs) / len(effs)) if effs else None
+                ),
+                "unit_price_min": _f(min(unit_prices)) if unit_prices else None,
+                "price_date": max(dates).isoformat() if dates else None,
+                "n_stores": len(stores),
+                "reference_price": _f(ref_price),
+                "reference_price_date": ref_date.isoformat() if ref_date else None,
+            }
+        )
+    return out
+
+
+_LATEST_PRICES_SQL = """
+    SELECT DISTINCT ON (p.chain_product_id, p.store_id)
+           p.chain_product_id, p.store_id, p.price_date,
+           {eff} AS eff_price,
+           p.regular_price, p.special_price, p.unit_price,
+           p.anchor_price, p.anchor_price_date, p.special_sale_type
+    FROM public.prices p
+    WHERE p.chain_product_id = ANY($1::int[])
+      AND p.price_date <= $2::date
+      AND ($3::int[] IS NULL OR p.store_id = ANY($3::int[]))
+      AND ($4::bool OR p.available IS DISTINCT FROM FALSE)
+    ORDER BY p.chain_product_id, p.store_id, p.price_date DESC
+"""
+
+
+async def _latest_prices(
+    chain_product_ids: list[int],
+    date: dt.date,
+    store_ids: list[int] | None,
+    include_unavailable: bool = False,
+) -> list[dict[str, Any]]:
+    if not chain_product_ids:
+        return []
+    rows = await _v2db().fetch(
+        _LATEST_PRICES_SQL.format(eff=_EFF.format(a="p")),
+        chain_product_ids,
+        date,
+        store_ids,
+        include_unavailable,
+    )
+    return [dict(r) for r in rows]
+
+
+def _product_payload(product: dict[str, Any], chains_rows: list[dict[str, Any]]) -> dict[str, Any]:
+    base_units = {c["unit"] for c in chains_rows if c.get("unit")}
+    return {
+        "ean": product["ean"],
+        "name": product["name"],
+        "brand": product["brand"],
+        "unit": product["unit"],
+        "quantity": _f(product["quantity"]),
+        "base_quantity": None,  # filled per chain below; product-level in base units:
+        "chains": chains_rows,
+    }
+
+
+# --------------------------------------------------------------------------
+# Demand 5 — chains with display names
+# --------------------------------------------------------------------------
+
+
+@router.get("/chains/", summary="List retail chains with display names (public)")
+async def list_chains() -> dict[str, Any]:
+    """Chain codes present in the database, with Croatian display names."""
+    rows = await _v2db().fetch("SELECT code FROM public.chains ORDER BY code")
+    return {
+        "chains": [
+            {"code": r["code"], "name": chain_display_name(r["code"])} for r in rows
+        ]
+    }
+
+
+# --------------------------------------------------------------------------
+# Demand 2 — towns and town-scoped stores
+# --------------------------------------------------------------------------
+
+
+@router.get("/towns/", summary="Search the town register (public)")
+async def search_towns(
+    q: str = Query(..., min_length=1, max_length=100, description="Name prefix/substring"),
+    limit: int = Query(10, ge=1, le=MAX_TOWN_SUGGESTIONS),
+) -> dict[str, Any]:
+    """Diacritic-insensitive town search over `cjena.towns` (6,789 settlements).
+
+    Exact > prefix > substring ordering, mirroring the frontend's own matcher.
+    """
+    folded = await _v2db().fetchval("SELECT cjena.f_unaccent(lower($1))", q)
+    rows = await _v2db().fetch(
+        """
+        SELECT slug, name, municipality, county
+        FROM cjena.towns
+        WHERE name_norm LIKE '%' || $1 || '%'
+        ORDER BY (name_norm = $1) DESC,
+                 (name_norm LIKE $1 || '%') DESC,
+                 name
+        LIMIT $2
+        """,
+        folded,
+        limit,
+    )
+    return {"towns": [dict(r) for r in rows]}
+
+
+@router.get("/towns/{slug}", summary="Town detail (public)")
+async def town_detail(slug: str) -> dict[str, Any]:
+    town = await _resolve_town(slug)
+    if town is None:
+        raise HTTPException(status_code=404, detail=f"Town '{slug}' not found")
+    return {
+        "slug": town["slug"],
+        "name": town["name"],
+        "municipality": town["municipality"],
+        "county": town["county"],
+        "lat": _f(town["lat"]),
+        "lon": _f(town["lon"]),
+    }
+
+
+@router.get(
+    "/towns/{slug}/stores/", summary="Stores in a town (public, real mapping)"
+)
+async def town_stores(
+    slug: str,
+    chains: str | None = Query(None, description="Comma-separated chain codes"),
+    limit: int = Query(200, ge=1, le=MAX_STORES_PER_TOWN),
+) -> dict[str, Any]:
+    """Stores in a town via `cjena.store_town` (issue #15 mapping), NOT
+    upstream's substring city match. Works from the mapping alone; `store_type`
+    and `imported` reflect `public.stores` once the import has run."""
+    town = await _resolve_town(slug)
+    if town is None:
+        raise HTTPException(status_code=404, detail=f"Town '{slug}' not found")
+    chain_filter = _parse_chain_param(chains)
+    rows = await _v2db().fetch(
+        """
+        SELECT st.chain_code, st.store_code,
+               COALESCE(st.address, st.city) AS address,
+               st.city, st.zipcode, st.lat, st.lon,
+               s.type AS store_type,
+               (s.id IS NOT NULL) AS imported
+        FROM cjena.store_town st
+        LEFT JOIN public.chains c ON c.code = st.chain_code
+        LEFT JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
+        WHERE st.town_slug = $1
+          AND ($2::text[] IS NULL OR st.chain_code = ANY($2::text[]))
+        ORDER BY st.chain_code, st.store_code
+        LIMIT $3
+        """,
+        slug,
+        chain_filter,
+        limit,
+    )
+    stores = []
+    for r in rows:
+        d = dict(r)
+        d["chain_name"] = chain_display_name(d["chain_code"])
+        d["lat"] = _f(d["lat"])
+        d["lon"] = _f(d["lon"])
+        stores.append(d)
+    return {"town": slug, "town_name": town["name"], "stores": stores}
+
+
+# --------------------------------------------------------------------------
+# Demands 2/4/5/7/8 — search and product detail (town-scoped)
+# --------------------------------------------------------------------------
+
+
+async def _search_matched_product_ids(
+    q: str,
+    limit: int,
+    chain_ids: list[int] | None,
+    fuzzy: bool,
+) -> list[tuple[int, float]]:
+    """Trigram/substring match over chain_products names, ranked by similarity."""
+    expr = "lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))"
+    if fuzzy:
+        predicate = f"{expr} % immutable_unaccent($1)"
+    else:
+        predicate = f"{expr} LIKE '%' || lower(immutable_unaccent($1)) || '%'"
+    # $2 is ALWAYS referenced (asyncpg sends all args; PG must be able to
+    # infer the type of every $n in the statement text).
+    chain_clause = "AND ($2::int[] IS NULL OR cp.chain_id = ANY($2::int[]))"
+    rows = await _v2db().fetch(
+        f"""
+        SELECT cp.product_id,
+               MAX(1 - ({expr} <-> immutable_unaccent($1))) AS score
+        FROM public.chain_products cp
+        WHERE cp.product_id IS NOT NULL
+          AND {predicate}
+          {chain_clause}
+        GROUP BY cp.product_id
+        ORDER BY score DESC, cp.product_id
+        LIMIT $3
+        """,
+        q,
+        chain_ids,
+        limit,
+    )
+    return [(r["product_id"], float(r["score"])) for r in rows]
+
+
+async def _build_products_response(
+    product_ids: list[int],
+    date: dt.date,
+    town_slug: str | None,
+    chain_codes: list[str] | None,
+    include_unavailable: bool = False,
+) -> list[dict[str, Any]]:
+    """Assemble product payloads with per-chain town-scoped prices."""
+    if not product_ids:
+        return []
+
+    store_ids: list[int] | None = None
+    if town_slug is not None:
+        town = await _resolve_town(town_slug)
+        if town is None:
+            raise HTTPException(status_code=404, detail=f"Town '{town_slug}' not found")
+        store_ids = await _town_store_ids(town["id"])
+
+    chain_ids: list[int] | None = None
+    if chain_codes is not None:
+        rows = await _v2db().fetch(
+            "SELECT id FROM public.chains WHERE code = ANY($1::text[])", chain_codes
+        )
+        chain_ids = [r["id"] for r in rows]
+
+    products = await _v2db().fetch(
+        "SELECT id, ean, brand, name, quantity, unit FROM public.products WHERE id = ANY($1::int[])",
+        product_ids,
+    )
+    products = [dict(p) for p in products]
+    cp_rows = await _v2db().fetch(
+        """
+        SELECT id, chain_id, product_id, code, name, brand, category, unit, quantity
+        FROM public.chain_products
+        WHERE product_id = ANY($1::int[])
+          AND ($2::int[] IS NULL OR chain_id = ANY($2::int[]))
+        """,
+        product_ids,
+        chain_ids,
+    )
+    cp_rows = [dict(r) for r in cp_rows]
+    latest = await _latest_prices(
+        [cp["id"] for cp in cp_rows], date, store_ids, include_unavailable
+    )
+    chain_id_to_code = await _chain_id_to_code()
+
+    # group latest rows per product via cp map
+    cp_product = {cp["id"]: cp["product_id"] for cp in cp_rows}
+    latest_by_product: dict[int, list[dict[str, Any]]] = {}
+    for row in latest:
+        pid = cp_product.get(row["chain_product_id"])
+        if pid is not None:
+            latest_by_product.setdefault(pid, []).append(row)
+
+    product_by_id = {p["id"]: p for p in products}
+    out: list[dict[str, Any]] = []
+    for pid in product_ids:  # preserve ranking order
+        product = product_by_id.get(pid)
+        if product is None:
+            continue
+        cps = [cp for cp in cp_rows if cp["product_id"] == pid]
+        if not cps:
+            continue
+        grouped = _aggregate_chains(cps, latest_by_product.get(pid, []), chain_id_to_code)
+        # flatten {chain: [rows]} to a list sorted by chain code
+        chains_rows = [row for code in sorted(grouped) for row in grouped[code]]
+        payload = _product_payload(product, chains_rows)
+        # The crawler only fills names on chain_products rows —
+        # public.products.name is NULL for every imported row (measured:
+        # 121,591/121,591). Fall back to the first chain-level name so the
+        # public payload always carries a display name.
+        if not payload.get("name"):
+            payload["name"] = next((cp["name"] for cp in cps if cp.get("name")), None)
+        # product-level base unit/quantity: first chain row that has one
+        for row in chains_rows:
+            if row.get("base_quantity") is not None:
+                payload["base_quantity"] = row["base_quantity"]
+                if not payload.get("unit"):
+                    payload["unit"] = row["unit"]
+                break
+        out.append(payload)
+    return out
+
+
+@router.get("/search/", summary="Search products by name (public)")
+async def search_products(
+    q: str = Query(..., min_length=1, max_length=200, description="Search query"),
+    town: str | None = Query(None, description="Town slug; prices scoped to that town"),
+    chains: str | None = Query(None, description="Comma-separated chain codes"),
+    date: dt.date | None = Query(None, description="Price date, defaults to today"),
+    limit: int = Query(20, ge=1, le=100),
+    fuzzy: bool = Query(True, description="Trigram fuzzy match (default) or substring"),
+    include_unavailable: bool = Query(False),
+) -> dict[str, Any]:
+    """Public product search (diacritic-insensitive trigram, upstream's index).
+
+    Prices are the latest published per store on or before `date`, scoped to
+    `town` when given, else national.
+    """
+    if not q.strip():
+        return {"query": q, "town": town, "date": (date or dt.date.today()).isoformat(), "products": []}
+    effective_date = date or dt.date.today()
+    chain_codes = _parse_chain_param(chains)
+    chain_ids: list[int] | None = None
+    if chain_codes is not None:
+        rows = await _v2db().fetch(
+            "SELECT id FROM public.chains WHERE code = ANY($1::text[])", chain_codes
+        )
+        chain_ids = [r["id"] for r in rows]
+    matched = await _search_matched_product_ids(q.strip(), limit, chain_ids, fuzzy)
+    products = await _build_products_response(
+        [pid for pid, _ in matched],
+        effective_date,
+        town,
+        chain_codes,  # re-applied to the per-chain price rows, not just the match
+        include_unavailable,
+    )
+    return {
+        "query": q,
+        "town": town,
+        "date": effective_date.isoformat(),
+        "products": products,
+    }
+
+
+# --------------------------------------------------------------------------
+# Demand 7 — full product list for the sitemap (keyset pagination)
+#
+# Registered BEFORE "/products/{ean}/": Starlette matches routes in
+# registration order, so a static "/products/list/" defined after the
+# "{ean}" route would be swallowed by it (ean="list" -> 404).
+# --------------------------------------------------------------------------
+
+
+@router.get(
+    "/products/list/",
+    summary="Paginated full product list for the sitemap (public)",
+)
+async def products_list(
+    cursor: int = Query(0, ge=0, description="Keyset cursor: last product id seen"),
+    limit: int = Query(500, ge=1, le=MAX_LIST_LIMIT),
+) -> dict[str, Any]:
+    """Keyset pagination over `public.products` (id-ordered).
+
+    Keyset (not OFFSET) so deep pages stay index probes; `limit` is capped at
+    1000 so no request can dump the table. Sitemap `lastmod` = the global
+    latest published price date from `/v2/freshness/`.
+    """
+    rows = await _v2db().fetch(
+        """
+        SELECT id, ean, name, brand, unit, quantity
+        FROM public.products
+        WHERE id > $1
+        ORDER BY id
+        LIMIT $2
+        """,
+        cursor,
+        limit,
+    )
+    products = [
+        {
+            "id": r["id"],
+            "ean": r["ean"],
+            "name": r["name"],
+            "brand": r["brand"],
+            "unit": r["unit"],
+            "quantity": _f(r["quantity"]),
+        }
+        for r in rows
+    ]
+    next_cursor = products[-1]["id"] if products else None
+    return {
+        "products": products,
+        "next_cursor": next_cursor,
+        "has_more": len(products) == limit,
+    }
+
+
+@router.get(
+    "/products/{ean}/",
+    summary="Product detail with town-scoped per-chain prices (public)",
+)
+async def product_detail(
+    ean: str,
+    town: str | None = Query(None, description="Town slug; prices scoped to that town"),
+    chains: str | None = Query(None, description="Comma-separated chain codes"),
+    date: dt.date | None = Query(None, description="Price date, defaults to today"),
+    include_unavailable: bool = Query(False),
+) -> dict[str, Any]:
+    """Product by EAN (leading zeros stripped, `chain:code` pseudo-EANs as-is).
+
+    Per chain: min/max/avg effective price across the town's stores (or all
+    stores when no town), newest price date, `unit`/`base_quantity` for €/kg
+    and €/l rendering, and `reference_price`/`reference_price_date` — the
+    bazna (sidrena) cijena required by NN 132/2026.
+    """
+    effective_date = date or dt.date.today()
+    key = normalize_barcode(ean) or ean
+    product = await _v2db().fetchrow(
+        "SELECT id, ean, brand, name, quantity, unit FROM public.products WHERE ean = $1",
+        key,
+    )
+    if product is None:
+        raise HTTPException(status_code=404, detail=f"Product with EAN {ean} not found")
+    products = await _build_products_response(
+        [product["id"]],
+        effective_date,
+        town,
+        _parse_chain_param(chains),
+        include_unavailable,
+    )
+    if not products:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No priced product information found for EAN {ean}",
+        )
+    return products[0]
+
+
+# --------------------------------------------------------------------------
+# Demand 3 — price history: daily points + weekly rollup
+# --------------------------------------------------------------------------
+
+
+@router.get(
+    "/history/",
+    summary="Price history: daily points + weekly rollup (public)",
+)
+async def price_history(
+    product: str = Query(..., description="EAN barcode of the product"),
+    town: str | None = Query(None, description="Town slug; omit for national scope"),
+    chains: str | None = Query(None, description="Comma-separated chain codes"),
+    date_from: dt.date | None = Query(None, alias="from", description="YYYY-MM-DD"),
+    date_to: dt.date | None = Query(None, alias="to", description="YYYY-MM-DD"),
+) -> dict[str, Any]:
+    """Daily points and a weekly rollup for one product.
+
+    - `town` given → town scope, computed from `cjena.price_spans` through
+      `cjena.spans_to_days()` (half-open `[valid_from, valid_to)`), so history
+      survives the 45-day `prices` retention. Weekly averages are weighted
+      averages over per-store-day observations, computed from the spans.
+    - town omitted → national scope from `public.chain_prices` (daily) and
+      `cjena.chain_weekly` (weekly, correctly weighted by construction).
+      The UI must label this "nacionalno" (plan-v2 A7).
+    - Range is capped at 1095 days; `statement_timeout` bounds the work.
+    """
+    today = dt.date.today()
+    to_date = date_to or today
+    from_date = date_from or (to_date - dt.timedelta(days=90))
+    if from_date > to_date:
+        raise HTTPException(status_code=400, detail="'from' must be <= 'to'")
+    if (to_date - from_date).days > MAX_HISTORY_DAYS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Range capped at {MAX_HISTORY_DAYS} days",
+        )
+
+    key = normalize_barcode(product) or product
+    prod = await _v2db().fetchrow(
+        "SELECT id, ean, brand, name, quantity, unit FROM public.products WHERE ean = $1",
+        key,
+    )
+    if prod is None:
+        raise HTTPException(status_code=404, detail=f"Product with EAN {product} not found")
+
+    chain_id_to_code = await _chain_id_to_code()
+    chain_codes = _parse_chain_param(chains)
+    chain_ids: list[int] | None = None
+    if chain_codes is not None:
+        rows = await _v2db().fetch(
+            "SELECT id FROM public.chains WHERE code = ANY($1::text[])", chain_codes
+        )
+        chain_ids = [r["id"] for r in rows]
+
+    def _code(chain_id: int) -> str:
+        code = chain_id_to_code.get(chain_id, "unknown")
+        return code
+
+    scope = "town" if town is not None else "national"
+    points: list[dict[str, Any]] = []
+    weekly: list[dict[str, Any]] = []
+
+    if town is not None:
+        t = await _resolve_town(town)
+        if t is None:
+            raise HTTPException(status_code=404, detail=f"Town '{town}' not found")
+        store_ids = await _town_store_ids(t["id"])
+        cp_rows = await _v2db().fetch(
+            """
+            SELECT id FROM public.chain_products
+            WHERE product_id = $1 AND ($2::int[] IS NULL OR chain_id = ANY($2::int[]))
+            """,
+            prod["id"],
+            chain_ids,
+        )
+        cp_ids = [r["id"] for r in cp_rows]
+        if store_ids and cp_ids:
+            days_cte = """
+                WITH days AS (
+                    SELECT d.chain_id, d.day, d.store_id,
+                           LEAST(COALESCE(d.regular_price, d.special_price),
+                                 COALESCE(d.special_price, d.regular_price)) AS eff_price
+                    FROM cjena.spans_to_days($1::date, $2::date, NULL, $3::int[], $4::int[]) d
+                    WHERE d.available IS DISTINCT FROM FALSE
+                )
+            """
+            daily_rows = await _v2db().fetch(
+                days_cte
+                + """
+                SELECT day, chain_id,
+                       min(eff_price) AS min_price,
+                       round(avg(eff_price), 2) AS avg_price,
+                       max(eff_price) AS max_price,
+                       count(DISTINCT store_id) AS n_stores,
+                       count(*) AS n_observations
+                FROM days GROUP BY day, chain_id ORDER BY day, chain_id
+                """,
+                from_date,
+                to_date,
+                cp_ids,
+                store_ids,
+            )
+            points = [
+                {
+                    "date": r["day"].isoformat(),
+                    "chain": _code(r["chain_id"]),
+                    "chain_name": chain_display_name(_code(r["chain_id"])),
+                    "min_price": _f(r["min_price"]),
+                    "avg_price": _f(r["avg_price"]),
+                    "max_price": _f(r["max_price"]),
+                    "n_stores": r["n_stores"],
+                    "n_observations": r["n_observations"],
+                }
+                for r in daily_rows
+            ]
+            weekly_rows = await _v2db().fetch(
+                days_cte
+                + """
+                SELECT cjena.week_start_of(day) AS week_start, chain_id,
+                       min(eff_price) AS min_price,
+                       round(avg(eff_price), 2) AS avg_price,
+                       max(eff_price) AS max_price,
+                       count(DISTINCT store_id) AS n_stores,
+                       count(*) AS n_observations,
+                       count(DISTINCT day) AS n_days
+                FROM days GROUP BY 1, 2 ORDER BY 1, 2
+                """,
+                from_date,
+                to_date,
+                cp_ids,
+                store_ids,
+            )
+            weekly = [
+                {
+                    "week_start": r["week_start"].isoformat(),
+                    "chain": _code(r["chain_id"]),
+                    "chain_name": chain_display_name(_code(r["chain_id"])),
+                    "min_price": _f(r["min_price"]),
+                    "avg_price": _f(r["avg_price"]),
+                    "max_price": _f(r["max_price"]),
+                    "n_stores": r["n_stores"],
+                    "n_days": r["n_days"],
+                    "n_observations": r["n_observations"],
+                }
+                for r in weekly_rows
+            ]
+    else:
+        # National scope: precomputed aggregates, no span expansion.
+        # $4 always referenced so PG can infer its type (asyncpg sends it).
+        chain_clause = "AND ($4::int[] IS NULL OR cp.chain_id = ANY($4::int[]))"
+        daily_rows = await _v2db().fetch(
+            f"""
+            SELECT cp.chain_id, cpr.price_date,
+                   cpr.min_price, cpr.max_price, cpr.avg_price
+            FROM public.chain_prices cpr
+            JOIN public.chain_products cp ON cp.id = cpr.chain_product_id
+            WHERE cp.product_id = $1
+              AND cpr.price_date BETWEEN $2::date AND $3::date
+              {chain_clause}
+            ORDER BY cpr.price_date, cp.chain_id
+            """,
+            prod["id"],
+            from_date,
+            to_date,
+            chain_ids,
+        )
+        # merge the (rare) case of several chain_products per chain-day
+        merged: dict[tuple[str, str], dict[str, Any]] = {}
+        for r in daily_rows:
+            k = (_code(r["chain_id"]), r["price_date"].isoformat())
+            m = merged.get(k)
+            if m is None:
+                merged[k] = {
+                    "date": k[1],
+                    "chain": k[0],
+                    "chain_name": chain_display_name(k[0]),
+                    "min_price": _f(r["min_price"]),
+                    "avg_price": _f(r["avg_price"]),
+                    "max_price": _f(r["max_price"]),
+                    "_min": r["min_price"],
+                    "_max": r["max_price"],
+                    "_n": 1,
+                }
+            else:
+                m["_min"] = min(m["_min"], r["min_price"])
+                m["_max"] = max(m["_max"], r["max_price"])
+                m["_n"] += 1
+                m["avg_price"] = _f((m["avg_price"] * (m["_n"] - 1) + float(r["avg_price"])) / m["_n"])
+        points = []
+        for m in merged.values():
+            m["min_price"] = _f(m["_min"])
+            m["max_price"] = _f(m["_max"])
+            del m["_min"], m["_max"], m["_n"]
+            points.append(m)
+        points.sort(key=lambda p: (p["date"], p["chain"]))
+
+        weekly_rows = await _v2db().fetch(
+            """
+            SELECT chain_id, week_start, min_price, max_price, avg_price, n_stores, n_days
+            FROM cjena.chain_weekly
+            WHERE product_id = $1
+              AND week_start >= cjena.week_start_of($2::date)
+              AND week_start <= $3::date
+              AND ($4::int[] IS NULL OR chain_id = ANY($4::int[]))
+            ORDER BY week_start, chain_id
+            """,
+            prod["id"],
+            from_date,
+            to_date,
+            chain_ids,
+        )
+        weekly = [
+            {
+                "week_start": r["week_start"].isoformat(),
+                "chain": _code(r["chain_id"]),
+                "chain_name": chain_display_name(_code(r["chain_id"])),
+                "min_price": _f(r["min_price"]),
+                "avg_price": _f(r["avg_price"]),
+                "max_price": _f(r["max_price"]),
+                "n_stores": r["n_stores"],
+                "n_days": r["n_days"],
+            }
+            for r in weekly_rows
+        ]
+
+    return {
+        "product": {
+            "ean": prod["ean"],
+            "name": prod["name"],
+            "brand": prod["brand"],
+            "unit": prod["unit"],
+            "quantity": _f(prod["quantity"]),
+        },
+        "scope": scope,
+        "town": town,
+        "label": "cijene u Hrvatskoj" if scope == "national" else None,
+        "from": from_date.isoformat(),
+        "to": to_date.isoformat(),
+        "points": points,
+        "weekly": weekly,
+    }
+
+
+# --------------------------------------------------------------------------
+# Demand 6 — freshness (newest price date per chain)
+# --------------------------------------------------------------------------
+
+
+@router.get(
+    "/freshness/",
+    summary="Newest published price date per chain (public)",
+)
+async def freshness() -> dict[str, Any]:
+    """Per-chain freshness for the UI's "Podaci od DD.MM." badges.
+
+    Source of truth is `cjena.fold_runs` (the publication gate —
+    schema-reconcile §0b withdrew `v_chain_freshness`). Deliberately
+    consumer-safe per the lead's ratification (2026-12-06): NO operational
+    state (`fold_runs.verdict`, `n_stores`, ingest status) is exposed here.
+    Under NN 132/2026 a chain that published nothing on a day it changed
+    nothing is LAWFUL — a quiet day renders as the ordinary staleness badge,
+    never as an alarm. Ops reads fold_runs directly; this endpoint answers
+    exactly one consumer question: "what is the newest price date I can trust
+    for this chain?" (verdict='folded' only).
+    """
+    rows = await _v2db().fetch(
+        """
+        SELECT c.code,
+               max(fr.price_date) FILTER (WHERE fr.verdict = 'folded')
+                   AS latest_folded_date
+        FROM public.chains c
+        LEFT JOIN cjena.fold_runs fr ON fr.chain_id = c.id
+        GROUP BY c.code
+        ORDER BY c.code
+        """
+    )
+    chains_out = []
+    global_latest: dt.date | None = None
+    today = dt.date.today()
+    for r in rows:
+        latest = r["latest_folded_date"]
+        if latest is not None and (global_latest is None or latest > global_latest):
+            global_latest = latest
+        chains_out.append(
+            {
+                "chain": r["code"],
+                "chain_name": chain_display_name(r["code"]),
+                "latest_price_date": latest.isoformat() if latest else None,
+                "stale_days": (today - latest).days if latest else None,
+            }
+        )
+    return {
+        "generated_at": today.isoformat(),
+        "latest_price_date": global_latest.isoformat() if global_latest else None,
+        "chains": chains_out,
+    }
+
+
+# --------------------------------------------------------------------------
+# Demand 9 — basket (stores × items, incomplete never wins)
+# --------------------------------------------------------------------------
+
+
+@router.get(
+    "/basket/",
+    summary="Basket comparison across a town's stores (public)",
+)
+async def basket(
+    town: str = Query(..., description="Town slug (required)"),
+    eans: str = Query(..., description="Comma-separated EAN barcodes"),
+    chains: str | None = Query(None, description="Comma-separated chain codes"),
+    include_unavailable: bool = Query(False),
+) -> dict[str, Any]:
+    """Basket prices per store in one town.
+
+    Guarantees the UI relies on (AC13 / web-scaffold §e):
+    - a store missing ANY basket item gets `total: null`, `complete: false`
+      and `missing_count`/`missing_eans`;
+    - `ranking` contains COMPLETE stores only, sorted by total asc — an
+      incomplete store can never win the cheapest ranking;
+    - `cheapest` is the first complete store or null.
+
+    Bounded: at most 50 items (400 beyond), one town, per-store latest price
+    on or before today, `statement_timeout` applies.
+    """
+    ean_list = _parse_eans(eans)
+    if not ean_list:
+        raise HTTPException(status_code=400, detail="At least one EAN is required")
+    if len(ean_list) > MAX_BASKET_ITEMS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Basket is limited to {MAX_BASKET_ITEMS} items",
+        )
+
+    t = await _resolve_town(town)
+    if t is None:
+        raise HTTPException(status_code=404, detail=f"Town '{town}' not found")
+
+    chain_filter = _parse_chain_param(chains)
+    store_rows = await _v2db().fetch(
+        """
+        SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
+               COALESCE(s.address, st.address) AS address
+        FROM cjena.store_town st
+        JOIN public.chains c ON c.code = st.chain_code
+        JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
+        WHERE st.town_slug = $1
+          AND ($2::text[] IS NULL OR c.code = ANY($2::text[]))
+        ORDER BY c.code, s.code
+        """,
+        town,
+        chain_filter,
+    )
+    store_rows = [dict(r) for r in store_rows]
+    if not store_rows:
+        return {
+            "town": town,
+            "town_name": t["name"],
+            "items_requested": len(ean_list),
+            "stores": [],
+            "ranking": [],
+            "cheapest": None,
+            "note": "No stores mapped to this town (or no stores imported yet).",
+        }
+
+    # Resolve EANs → product ids; report unknown EANs instead of failing.
+    prod_rows = await _v2db().fetch(
+        "SELECT id, ean FROM public.products WHERE ean = ANY($1::text[])", ean_list
+    )
+    ean_by_product = {r["id"]: r["ean"] for r in prod_rows}
+    found_eans = {r["ean"] for r in prod_rows}
+    unknown_eans = [e for e in ean_list if e not in found_eans]
+
+    cp_rows = await _v2db().fetch(
+        """
+        SELECT id, chain_id, product_id FROM public.chain_products
+        WHERE product_id = ANY($1::int[])
+        """,
+        list(ean_by_product.keys()),
+    )
+    ean_by_cp = {r["id"]: ean_by_product.get(r["product_id"]) for r in cp_rows}
+
+    today = dt.date.today()
+    store_ids = [r["store_id"] for r in store_rows]
+    price_rows: list[dict[str, Any]] = []
+    if ean_by_cp:
+        price_rows = await _latest_prices(
+            list(ean_by_cp.keys()), today, store_ids, include_unavailable
+        )
+
+    # (store_id, ean) → price row
+    price_index: dict[tuple[int, str], dict[str, Any]] = {}
+    for row in price_rows:
+        ean = ean_by_cp.get(row["chain_product_id"])
+        if ean:
+            price_index[(row["store_id"], ean)] = row
+
+    stores_out = []
+    for sr in store_rows:
+        items = []
+        missing: list[str] = []
+        total = Decimal("0")
+        complete = True
+        for ean in ean_list:
+            row = price_index.get((sr["store_id"], ean))
+            if row is None:
+                missing.append(ean)
+                items.append({"ean": ean, "price": None})
+                complete = False
+            else:
+                eff = row["eff_price"]
+                total += eff
+                items.append(
+                    {
+                        "ean": ean,
+                        "price": _f(eff),
+                        "unit_price": _f(row["unit_price"]),
+                        "regular_price": _f(row["regular_price"]),
+                        "special_price": _f(row["special_price"]),
+                        "price_date": row["price_date"].isoformat(),
+                    }
+                )
+        stores_out.append(
+            {
+                "chain": sr["chain_code"],
+                "chain_name": chain_display_name(sr["chain_code"]),
+                "store_code": sr["store_code"],
+                "address": sr["address"],
+                "complete": complete,
+                "missing_count": len(missing),
+                "missing_eans": missing,
+                # CRITICAL: an incomplete basket has NO total — it cannot win.
+                "total": (
+                    float(total.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+                    if complete
+                    else None
+                ),
+                "items": items,
+            }
+        )
+
+    ranking = [
+        {
+            "chain": s["chain"],
+            "chain_name": s["chain_name"],
+            "store_code": s["store_code"],
+            "total": s["total"],
+        }
+        for s in sorted(
+            (s for s in stores_out if s["complete"]),
+            key=lambda s: (s["total"], s["chain"], s["store_code"]),
+        )
+    ]
+    return {
+        "town": town,
+        "town_name": t["name"],
+        "as_of": today.isoformat(),
+        "items_requested": len(ean_list),
+        "unknown_eans": unknown_eans,
+        "stores": stores_out,
+        "ranking": ranking,
+        "cheapest": ranking[0] if ranking else None,
+        "rule": "Incomplete stores (missing_count > 0) never enter the ranking; total is null.",
+    }
