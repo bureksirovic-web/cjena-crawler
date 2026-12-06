@@ -1,6 +1,6 @@
 # town-filter lane report — issue #17 (GOAL F1/F2)
 
-Branch `lane/town-filter`, base `5b8c829` (= gh/main at dispatch). Implementation commit `8c12fa5`, report+evidence commit `ff1151d`.
+Branch `lane/town-filter`, base `5b8c829` (= gh/main at dispatch). Implementation commit `8c12fa5`; report+evidence in the second commit on the branch (this file).
 
 ## What shipped
 - `service/routers/v2.py`: additive endpoint `GET /v2/stores/` (appended at end of file, no other hunks touched — basket-endpoint's concurrent edits preserved).
