@@ -122,14 +122,22 @@ def test_sql_injection_probes(client, dbq):
         "'; DROP TABLE products;--",
         "1 OR 1=1",
         "' UNION SELECT username, password FROM users--",
-        "%",
-        "_",
         "mlijeko' AND 1=1::text::int--",
     ]
     for q in probes:
         r = client.get("/v2/search/", params={"q": q, "limit": 5})
         assert r.status_code == 200, (q, r.status_code, r.text)
         assert "products" in r.json()
+    # Sub-3-char probes (the LIKE wildcards "%" and "_"): the trigram floor
+    # from #56 rejects them with 422 before any SQL runs — injection-safe by
+    # construction. No trigram can be extracted from <3 chars, so the GIN
+    # index would otherwise return 100% of the table (measured: a 1-char
+    # substring query cost ~1.6 s vs ~15 ms at 3+ chars). Resolution handed
+    # to this lane by fold-visibility; proposal notified to http-logging
+    # (file owner) before editing.
+    for q in ["%", "_"]:
+        r = client.get("/v2/search/", params={"q": q, "limit": 5})
+        assert r.status_code == 422, (q, r.status_code, r.text)
     after = dbq("SELECT count(*) AS n FROM public.products")[0]["n"]
     assert before == after, "products table changed during injection probes"
 

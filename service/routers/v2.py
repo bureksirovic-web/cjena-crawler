@@ -589,9 +589,28 @@ async def _build_products_response(
     return out
 
 
+# Minimum non-whitespace characters for /v2/search/ (issue #56, search-perf,
+# 2026-12-06). Measured on cjena_api_test (155,588 chain_products rows):
+# pg_trgm produces no trigram for patterns < 3 chars, so the GIN trigram
+# index degenerates to returning 100% of the table — a 1-char substring query
+# took 1,596 ms as cjena_ro (index scan rows=155588) vs 15 ms for 3+ chars.
+# Measured while cjena_ro's statement_timeout was 2 s (one request consumed
+# 80% of that budget); the timeout is since 30 s (ro-hardening), which only
+# widens the window a degenerate pattern can hold a pool connection. The
+# floor converts the degenerate case into an instant 422 before any DB work.
+# Query(min_length=1) is unchanged: the whitespace-only case keeps the legacy
+# empty-200 behaviour below.
+_MIN_SEARCH_CHARS = 3
+
+
 @router.get("/search/", summary="Search products by name (public)")
 async def search_products(
-    q: str = Query(..., min_length=1, max_length=200, description="Search query"),
+    q: str = Query(
+        ...,
+        min_length=1,
+        max_length=200,
+        description=f"Search query; at least {_MIN_SEARCH_CHARS} non-whitespace characters (shorter -> 422)",
+    ),
     town: str | None = Query(None, description="Town slug; prices scoped to that town"),
     chains: str | None = Query(None, description="Comma-separated chain codes"),
     date: dt.date | None = Query(None, description="Price date, defaults to today"),
@@ -606,6 +625,16 @@ async def search_products(
     """
     if not q.strip():
         return {"query": q, "town": town, "date": (date or dt.date.today()).isoformat(), "products": []}
+    if len(q.strip()) < _MIN_SEARCH_CHARS:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"Search query must contain at least {_MIN_SEARCH_CHARS} non-whitespace "
+                "characters: the trigram index needs >=3 characters to produce trigrams; "
+                "shorter patterns make the index scan the whole table (measured: a 1-char "
+                "substring query cost ~1.6 s vs ~15 ms at 3+ chars)."
+            ),
+        )
     effective_date = date or dt.date.today()
     chain_codes = _parse_chain_param(chains)
     chain_ids: list[int] | None = None
