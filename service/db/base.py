@@ -179,6 +179,25 @@ class Database(ABC):
         """
 
     @abstractmethod
+    async def get_chain_products(self, chain_id: int) -> dict[str, dict[str, Any]]:
+        """
+        Get existing chain_products rows for a chain, as ``{code: row-dict}``.
+
+        Added for issue #43: the products importer needs the *stored metadata*
+        to tell whether an incoming row is new or **changed** (see
+        ``service.db.import``). Additive: ``get_chain_product_map`` is
+        unchanged for existing callers.
+
+        Args:
+            chain_id: The ID of the chain to fetch products for.
+
+        Returns:
+            A dictionary mapping chain product codes to row dicts with keys
+            code, product_id, name, brand, category, unit, quantity.
+        """
+        pass
+
+    @abstractmethod
     async def add_ean(self, ean: str) -> int:
         """
         Add empty product with only EAN.

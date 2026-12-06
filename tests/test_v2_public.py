@@ -41,6 +41,15 @@ EFF = (
 def seeded(dbq):
     """Find real (ean, chain, town) fixtures by probing the seeded DB."""
     # A Lidl EAN with a bazna/sidrena cijena (anchor_price) — demand 4.
+    # Issue #83: the plain "ORDER BY count(*) DESC LIMIT 1" had an arbitrary
+    # tie-break and could pick an EAN whose NON-lidl chains carry anchor rows
+    # WITHOUT anchor_price_date; the endpoint then correctly exposes
+    # reference_price_date=None and test_reference_price_exposed fails.
+    # Measured 2026-12-06: the tie is 8-way at count=63, and the tied EAN
+    # 11210000018 has ALL 63 of its lidl anchor rows dated (the 636 undated
+    # anchor rows sit on konzum/ntl/studenac), so a lidl-only HAVING filter
+    # would not exclude it. Exclude any EAN with an undated anchor row on ANY
+    # chain, and make the tie-break deterministic (count DESC, then ean).
     anchor = dbq(
         """
         SELECT pr.ean
@@ -49,8 +58,16 @@ def seeded(dbq):
         JOIN public.prices p ON p.chain_product_id = cp.id
         JOIN public.chains c ON c.id = cp.chain_id
         WHERE c.code = 'lidl' AND p.anchor_price IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1
+              FROM public.chain_products cp2
+              JOIN public.prices p2 ON p2.chain_product_id = cp2.id
+              WHERE cp2.product_id = pr.id
+                AND p2.anchor_price IS NOT NULL
+                AND p2.anchor_price_date IS NULL
+          )
         GROUP BY pr.ean
-        ORDER BY count(*) DESC
+        ORDER BY count(*) DESC, pr.ean
         LIMIT 1
         """
     )
@@ -94,7 +111,10 @@ def seeded(dbq):
         """.format(eff=EFF),
         TOWN,
     )
-    assert anchor, "seed DB has no lidl anchor_price rows — was the import run?"
+    assert anchor, (
+        "seed DB has no lidl anchor_price EAN whose anchor rows are all "
+        "dated (issue #83 filter) — was the import run?"
+    )
     assert popular, "seed DB has no lidl Zagreb-sold products — was the import run?"
     # Prefer a product where the town min differs from the national min, so
     # town scoping is PROVEN, not just asserted-equal.
@@ -288,7 +308,6 @@ def test_reference_price_exposed(client, dbq, seeded):
 
 def test_product_detail_town_scoping(client, dbq, seeded):
     ean = seeded["town_ean"]
-    row = seeded["town_ean_row"]
 
     national = client.get(f"/v2/products/{ean}/").json()
     town = client.get(f"/v2/products/{ean}/", params={"town": TOWN}).json()

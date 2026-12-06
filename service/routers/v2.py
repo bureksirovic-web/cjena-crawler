@@ -348,7 +348,6 @@ async def _latest_prices(
 
 
 def _product_payload(product: dict[str, Any], chains_rows: list[dict[str, Any]]) -> dict[str, Any]:
-    base_units = {c["unit"] for c in chains_rows if c.get("unit")}
     return {
         "ean": product["ean"],
         "name": product["name"],
