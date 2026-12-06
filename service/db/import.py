@@ -61,6 +61,11 @@ async def process_stores(stores_path: Path, chain_id: int) -> dict[str, int]:
     store_map = {}
 
     for store_row in stores_data:
+        # issue #82: coordinates are optional per row. The 2026-12-06 crawl
+        # archive carries no lat/lon columns at all (absent -> None); the
+        # enrichment CSV carries them for 2,619 of 2,635 rows.
+        lat_raw = (store_row.get("lat") or "").strip()
+        lon_raw = (store_row.get("lon") or "").strip()
         store = Store(
             chain_id=chain_id,
             code=store_row["store_id"],
@@ -68,6 +73,8 @@ async def process_stores(stores_path: Path, chain_id: int) -> dict[str, int]:
             address=store_row.get("address"),
             city=store_row.get("city"),
             zipcode=store_row.get("zipcode"),
+            lat=float(lat_raw) if lat_raw else None,
+            lon=float(lon_raw) if lon_raw else None,
         )
 
         store_id = await db.add_store(store)

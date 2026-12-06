@@ -193,13 +193,15 @@ class PostgresDatabase(Database):
     async def add_store(self, store: Store) -> int:
         return await self._fetchval(
             """
-            INSERT INTO stores (chain_id, code, type, address, city, zipcode)
-            VALUES ($1, $2, $3, $4, $5, $6)
+            INSERT INTO stores (chain_id, code, type, address, city, zipcode, lat, lon)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
             ON CONFLICT (chain_id, code) DO UPDATE SET
                 type = COALESCE($3, stores.type),
                 address = COALESCE($4, stores.address),
                 city = COALESCE($5, stores.city),
-                zipcode = COALESCE($6, stores.zipcode)
+                zipcode = COALESCE($6, stores.zipcode),
+                lat = COALESCE($7, stores.lat),
+                lon = COALESCE($8, stores.lon)
             RETURNING id
             """,
             store.chain_id,
@@ -208,6 +210,8 @@ class PostgresDatabase(Database):
             store.address or None,
             store.city or None,
             store.zipcode or None,
+            store.lat,
+            store.lon,
         )
 
     async def update_store(
