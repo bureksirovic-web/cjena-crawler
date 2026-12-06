@@ -21,8 +21,24 @@ Design notes / limits of this implementation (threat sketch §"abuse paths"):
 
 from __future__ import annotations
 
+import logging
 import time
 from collections import deque
+
+# Issue #60 (HTTP-side logging): a denial must leave a record, or the limiter
+# is invisible — you cannot tell whether it is working, over-firing, or
+# catching abuse nobody knows about. One WARNING per denied request; the
+# message carries the client key, the window occupancy, the budget and the
+# retry-after. Destination is the standard logging tree: under the serving
+# unit this lands in journald (bounded by SystemMaxUse/MaxRetentionSec —
+# see http-logging-report.md for the volume/retention plan).
+#
+# Credential rule: the ONLY identity the limiter ever sees is the client key
+# (request.client.host, or the X-Forwarded-For value when explicitly trusted).
+# The Authorization header never reaches this module, so no api_key can enter
+# this log by construction. The client key IS an IP → personal data under
+# GDPR (auth-threat-report §4.5): the retention decision covers it.
+logger = logging.getLogger("service.ratelimit")
 
 
 class SlidingWindowRateLimiter:
@@ -58,6 +74,17 @@ class SlidingWindowRateLimiter:
 
         if len(dq) >= self.max_requests:
             retry_after = dq[0] + self.window_seconds - now
+            # Issue #60: make every denial visible. Additive only — the
+            # return values above/below are unchanged, so limiter semantics
+            # (#56's territory) are untouched.
+            logger.warning(
+                "rate_limit_denial key=%s window_hits=%d max_requests=%d "
+                "retry_after=%.1fs",
+                key,
+                len(dq),
+                self.max_requests,
+                retry_after,
+            )
             return False, max(retry_after, 0.0)
 
         dq.append(now)

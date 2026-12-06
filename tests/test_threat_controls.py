@@ -232,9 +232,21 @@ def test_cjena_ro_cannot_write(v2_dsn):
             await conn.close()
 
     exc = asyncio.run(probe())
-    assert isinstance(exc, asyncpg.InsufficientPrivilegeError), (
-        f"cjena_ro was able to write?! {exc!r}"
-    )
+    # The contract is "the write FAILS" — never accept "no exception": a
+    # silently-unenforced write would otherwise pass.
+    assert exc is not None, "cjena_ro was able to write?! (no exception raised)"
+    # Stale-assertion fix (issue #60 lane http-logging, agreed with the
+    # ro-hardening lane): since #64 the role carries
+    # default_transaction_read_only=on, so the GUC layer rejects the write
+    # BEFORE the grants layer. Exactly two enforcement layers are accepted:
+    #   - GUC:    ReadOnlySQLTransactionError ("read-only transaction")
+    #   - grants: asyncpg.InsufficientPrivilegeError ("permission denied")
+    # A third error class (e.g. an auth failure masquerading as a write
+    # error) must still fail this test.
+    assert isinstance(exc, asyncpg.InsufficientPrivilegeError) or (
+        isinstance(exc, asyncpg.ReadOnlySQLTransactionError)
+        and "read-only transaction" in str(exc)
+    ), f"write failed at an unexpected layer: {exc!r}"
     assert "threat-probe" not in str(exc)
 
 
