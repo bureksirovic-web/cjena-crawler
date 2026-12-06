@@ -1,0 +1,325 @@
+# FALSIFICATION run — stub logic (no unit-price comparison)
+# command: uv run --frozen pytest tests/test_pack_size.py -q -o addopts= --basetemp=/tmp/pack-size-fals-McRC9P
+# date: 2026-12-07T00:25:29+01:00
+FFFFFFFFFFFFFFFFFFFFFFFF                                                 [100%]
+=================================== FAILURES ===================================
+______________ test_milk_1l_vs_2l_two_litre_is_cheaper_per_litre _______________
+
+    def test_milk_1l_vs_2l_two_litre_is_cheaper_per_litre():
+        one = offer("1.10", "1", "L")
+        two = offer("1.99", "2", "L")
+        result = compare_pack_sizes([one, two])
+        assert result.comparable is True
+>       assert result.family is QuantityFamily.VOLUME
+E       AssertionError: assert None is <QuantityFamily.VOLUME: 'volume'>
+E        +  where None = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.10'), q...'2', unit='L', brand=None, chain=None), unit_price=Decimal('1.99'), family=None, excluded_reason=None, compared=True))).family
+E        +  and   <QuantityFamily.VOLUME: 'volume'> = QuantityFamily.VOLUME
+
+tests/test_pack_size.py:56: AssertionError
+______________________ test_small_pack_costs_more_per_kg _______________________
+
+    def test_small_pack_costs_more_per_kg():
+        small = offer("2.00", "250", "g")
+        large = offer("3.50", "500", "g")
+        result = compare_pack_sizes([small, large])
+        assert result.comparable is True
+>       assert result.family is QuantityFamily.MASS
+E       AssertionError: assert None is <QuantityFamily.MASS: 'mass'>
+E        +  where None = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('2.00'), q...00', unit='g', brand=None, chain=None), unit_price=Decimal('3.50'), family=None, excluded_reason=None, compared=True))).family
+E        +  and   <QuantityFamily.MASS: 'mass'> = QuantityFamily.MASS
+
+tests/test_pack_size.py:72: AssertionError
+________________________ test_ml_is_converted_to_litre _________________________
+
+    def test_ml_is_converted_to_litre():
+        half = offer("0.90", "500", "ml")
+        litre = offer("1.60", "1", "l")
+        result = compare_pack_sizes([half, litre])
+>       assert result.best is litre
+E       AssertionError: assert ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('0.90'), quantity='500', unit='ml', brand=None, chain=None) is ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.60'), quantity='1', unit='l', brand=None, chain=None)
+E        +  where ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('0.90'), quantity='500', unit='ml', brand=None, chain=None) = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('0.90'), q...'1', unit='l', brand=None, chain=None), unit_price=Decimal('1.60'), family=None, excluded_reason=None, compared=True))).best
+
+tests/test_pack_size.py:83: AssertionError
+_______________ test_piece_family_multipack_is_cheaper_per_piece _______________
+
+    def test_piece_family_multipack_is_cheaper_per_piece():
+        single = offer("2.50", "1", "kom")
+        multipack = offer("6.90", "3", "KOM")
+        result = compare_pack_sizes([single, multipack])
+        assert result.comparable is True
+>       assert result.family is QuantityFamily.PIECE
+E       AssertionError: assert None is <QuantityFamily.PIECE: 'piece'>
+E        +  where None = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('2.50'), q...', unit='KOM', brand=None, chain=None), unit_price=Decimal('6.90'), family=None, excluded_reason=None, compared=True))).family
+E        +  and   <QuantityFamily.PIECE: 'piece'> = QuantityFamily.PIECE
+
+tests/test_pack_size.py:94: AssertionError
+____________________ test_croatian_decimal_comma_quantities ____________________
+
+    def test_croatian_decimal_comma_quantities():
+        half = offer("0.60", "0,5", "L")
+        whole = offer("1.05", "1,0", "l")
+        result = compare_pack_sizes([half, whole])
+        assert result.comparable is True
+>       assert result.best is whole
+E       AssertionError: assert ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('0.60'), quantity='0,5', unit='L', brand=None, chain=None) is ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.05'), quantity='1,0', unit='l', brand=None, chain=None)
+E        +  where ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('0.60'), quantity='0,5', unit='L', brand=None, chain=None) = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('0.60'), q...,0', unit='l', brand=None, chain=None), unit_price=Decimal('1.05'), family=None, excluded_reason=None, compared=True))).best
+
+tests/test_pack_size.py:108: AssertionError
+_____________________ test_quantity_without_leading_digit ______________________
+
+    def test_quantity_without_leading_digit():
+        # the live data contains ",2" (measured 2026-12-07)
+        small = offer("0.40", ",2", "l")
+        large = offer("1.60", "1", "l")
+        result = compare_pack_sizes([small, large])
+        assert result.comparable is True
+        # 0.40 / 0.2 = 2.00 per litre vs 1.60 per litre
+>       assert result.best is large
+E       AssertionError: assert ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('0.40'), quantity=',2', unit='l', brand=None, chain=None) is ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.60'), quantity='1', unit='l', brand=None, chain=None)
+E        +  where ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('0.40'), quantity=',2', unit='l', brand=None, chain=None) = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('0.40'), q...'1', unit='l', brand=None, chain=None), unit_price=Decimal('1.60'), family=None, excluded_reason=None, compared=True))).best
+
+tests/test_pack_size.py:119: AssertionError
+___________________ test_quantity_with_embedded_unit_suffix ____________________
+
+    def test_quantity_with_embedded_unit_suffix():
+        # live quantity forms like "1.00 l" (measured 2026-12-07)
+        a = offer("1.10", "1.00 l", "L")
+        b = offer("1.99", "2", "L")
+        result = compare_pack_sizes([a, b])
+        assert result.comparable is True
+>       assert result.best is b
+E       AssertionError: assert ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.10'), quantity='1.00 l', unit='L', brand=None, chain=None) is ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.99'), quantity='2', unit='L', brand=None, chain=None)
+E        +  where ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.10'), quantity='1.00 l', unit='L', brand=None, chain=None) = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.10'), q...'2', unit='L', brand=None, chain=None), unit_price=Decimal('1.99'), family=None, excluded_reason=None, compared=True))).best
+
+tests/test_pack_size.py:130: AssertionError
+______________ test_unit_casing_variants_land_in_the_same_family _______________
+
+    def test_unit_casing_variants_land_in_the_same_family():
+        # live units include KG/kg, L/l/LT, KOM/ko (measured 2026-12-07)
+        a = offer("2.00", "1", "KG")
+        b = offer("3.50", "2", "kg")
+        result = compare_pack_sizes([a, b])
+        assert result.comparable is True
+>       assert result.family is QuantityFamily.MASS
+E       AssertionError: assert None is <QuantityFamily.MASS: 'mass'>
+E        +  where None = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('2.00'), q...2', unit='kg', brand=None, chain=None), unit_price=Decimal('3.50'), family=None, excluded_reason=None, compared=True))).family
+E        +  and   <QuantityFamily.MASS: 'mass'> = QuantityFamily.MASS
+
+tests/test_pack_size.py:139: AssertionError
+_______________ test_annotated_live_unit_strings_are_normalised ________________
+
+    def test_annotated_live_unit_strings_are_normalised():
+        # "bez (1 kom.)", "g (1kg)", "ml (1 L)" occur in the live data
+        # (measured 2026-12-07)
+        a = offer("2.50", "1", "bez (1 kom.)")
+        b = offer("6.90", "3", "bez (1 kom.)")
+        result = compare_pack_sizes([a, b])
+        assert result.comparable is True
+>       assert result.family is QuantityFamily.PIECE
+E       AssertionError: assert None is <QuantityFamily.PIECE: 'piece'>
+E        +  where None = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('2.50'), q...bez (1 kom.)', brand=None, chain=None), unit_price=Decimal('6.90'), family=None, excluded_reason=None, compared=True))).family
+E        +  and   <QuantityFamily.PIECE: 'piece'> = QuantityFamily.PIECE
+
+tests/test_pack_size.py:150: AssertionError
+________________ test_missing_quantity_is_excluded_with_reason _________________
+
+    def test_missing_quantity_is_excluded_with_reason():
+        good = offer("1.99", "2", "L")
+        bad = offer("1.10", None, "L")
+        result = compare_pack_sizes([good, bad])
+>       assert result.comparable is False
+E       AssertionError: assert True is False
+E        +  where True = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.99'), q...one, unit='L', brand=None, chain=None), unit_price=Decimal('1.10'), family=None, excluded_reason=None, compared=True))).comparable
+
+tests/test_pack_size.py:161: AssertionError
+__________________ test_missing_unit_is_excluded_with_reason ___________________
+
+    def test_missing_unit_is_excluded_with_reason():
+        good = offer("1.99", "2", "L")
+        bad = offer("1.10", "1", None)
+        result = compare_pack_sizes([good, bad])
+>       assert result.comparable is False
+E       AssertionError: assert True is False
+E        +  where True = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.99'), q...1', unit=None, brand=None, chain=None), unit_price=Decimal('1.10'), family=None, excluded_reason=None, compared=True))).comparable
+
+tests/test_pack_size.py:173: AssertionError
+________________________ test_zero_quantity_is_excluded ________________________
+
+    def test_zero_quantity_is_excluded():
+        good = offer("1.99", "2", "L")
+        zero = offer("1.10", "0", "L")
+        zero_comma = offer("1.10", "0,0", "l")
+        result = compare_pack_sizes([good, zero, zero_comma])
+>       assert result.comparable is False
+E       AssertionError: assert True is False
+E        +  where True = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.99'), q...,0', unit='l', brand=None, chain=None), unit_price=Decimal('1.10'), family=None, excluded_reason=None, compared=True))).comparable
+
+tests/test_pack_size.py:183: AssertionError
+______________________ test_negative_quantity_is_excluded ______________________
+
+    def test_negative_quantity_is_excluded():
+        good = offer("1.99", "2", "L")
+        bad = offer("1.10", "-1", "L")
+        result = compare_pack_sizes([good, bad])
+>       assert result.comparable is False
+E       AssertionError: assert True is False
+E        +  where True = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.99'), q...-1', unit='L', brand=None, chain=None), unit_price=Decimal('1.10'), family=None, excluded_reason=None, compared=True))).comparable
+
+tests/test_pack_size.py:192: AssertionError
+____________________ test_non_numeric_quantity_is_excluded _____________________
+
+    def test_non_numeric_quantity_is_excluded():
+        good = offer("1.99", "2", "L")
+        bad = offer("1.10", "oko 1", "L")
+        result = compare_pack_sizes([good, bad])
+>       assert result.comparable is False
+E       AssertionError: assert True is False
+E        +  where True = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.99'), q... 1', unit='L', brand=None, chain=None), unit_price=Decimal('1.10'), family=None, excluded_reason=None, compared=True))).comparable
+
+tests/test_pack_size.py:201: AssertionError
+________________ test_missing_or_non_positive_price_is_excluded ________________
+
+    def test_missing_or_non_positive_price_is_excluded():
+        good = offer("1.99", "2", "L")
+        no_price = ProductOffer(
+            name="MLIJEKO 2,8% DUKAT 1 l", price=None, quantity="1", unit="L"
+        )
+        zero_price = offer("0", "1", "L")
+        result = compare_pack_sizes([good, no_price, zero_price])
+>       assert result.comparable is False
+E       AssertionError: assert True is False
+E        +  where True = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.99'), q...ty='1', unit='L', brand=None, chain=None), unit_price=Decimal('0'), family=None, excluded_reason=None, compared=True))).comparable
+
+tests/test_pack_size.py:213: AssertionError
+__________________ test_unknown_unit_is_excluded_not_guessed ___________________
+
+    def test_unknown_unit_is_excluded_not_guessed():
+        # "PZ" occurs 560 times in the live data but is undocumented
+        # (measured 2026-12-07); the module must not guess its meaning.
+        good = offer("1.99", "2", "L")
+        pz = offer("1.10", "1", "PZ")
+        result = compare_pack_sizes([good, pz])
+>       assert result.comparable is False
+E       AssertionError: assert True is False
+E        +  where True = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.99'), q...1', unit='PZ', brand=None, chain=None), unit_price=Decimal('1.10'), family=None, excluded_reason=None, compared=True))).comparable
+
+tests/test_pack_size.py:225: AssertionError
+___________________________ test_all_offers_excluded ___________________________
+
+    def test_all_offers_excluded():
+        result = compare_pack_sizes([offer("1.10", None, "L"), offer("1.99", "0", "kg")])
+>       assert result.comparable is False
+E       AssertionError: assert True is False
+E        +  where True = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.10'), q...0', unit='kg', brand=None, chain=None), unit_price=Decimal('1.99'), family=None, excluded_reason=None, compared=True))).comparable
+
+tests/test_pack_size.py:232: AssertionError
+_______________________________ test_empty_input _______________________________
+
+    def test_empty_input():
+        result = compare_pack_sizes([])
+        assert result.comparable is False
+>       assert result.reason == "no offers supplied"
+E       AssertionError: assert None == 'no offers supplied'
+E        +  where None = PackComparison(comparable=False, family=None, best=None, best_unit_price=None, dearest=None, dearest_unit_price=None, saving_per_unit=None, saving_percent=None, reason=None, evaluations=()).reason
+
+tests/test_pack_size.py:241: AssertionError
+____________________ test_single_offer_is_not_a_comparison _____________________
+
+    def test_single_offer_is_not_a_comparison():
+        result = compare_pack_sizes([offer("1.99", "2", "L")])
+        assert result.comparable is False
+>       assert result.best is None
+E       AssertionError: assert ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.99'), quantity='2', unit='L', brand=None, chain=None) is None
+E        +  where ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.99'), quantity='2', unit='L', brand=None, chain=None) = PackComparison(comparable=False, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.99'), ...2', unit='L', brand=None, chain=None), unit_price=Decimal('1.99'), family=None, excluded_reason=None, compared=True),)).best
+
+tests/test_pack_size.py:248: AssertionError
+____________________ test_kg_and_litre_never_cross_compare _____________________
+
+    def test_kg_and_litre_never_cross_compare():
+        flour = offer("2.00", "1", "kg", name="BRAŠNO 500")
+        milk = offer("1.10", "1", "L", name="BRAŠNO 500")
+        result = compare_pack_sizes([flour, milk])
+>       assert result.comparable is False
+E       AssertionError: assert True is False
+E        +  where True = PackComparison(comparable=True, family=None, best=ProductOffer(name='BRAŠNO 500', price=Decimal('2.00'), quantity='1',...'1', unit='L', brand=None, chain=None), unit_price=Decimal('1.10'), family=None, excluded_reason=None, compared=True))).comparable
+
+tests/test_pack_size.py:261: AssertionError
+___________ test_family_with_most_offers_wins_and_others_are_marked ____________
+
+    def test_family_with_most_offers_wins_and_others_are_marked():
+        mass_a = offer("5.00", "1", "kg")
+        mass_b = offer("9.00", "2", "kg")
+        volume = offer("3.00", "1", "L")
+        result = compare_pack_sizes([mass_a, mass_b, volume])
+        assert result.comparable is True
+>       assert result.family is QuantityFamily.MASS
+E       AssertionError: assert None is <QuantityFamily.MASS: 'mass'>
+E        +  where None = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('5.00'), q...'1', unit='L', brand=None, chain=None), unit_price=Decimal('3.00'), family=None, excluded_reason=None, compared=True))).family
+E        +  and   <QuantityFamily.MASS: 'mass'> = QuantityFamily.MASS
+
+tests/test_pack_size.py:275: AssertionError
+_____________________ test_ties_resolve_to_the_first_offer _____________________
+
+    def test_ties_resolve_to_the_first_offer():
+        a = offer("1.00", "1", "L")
+        b = offer("2.00", "2", "L")
+        result = compare_pack_sizes([a, b])
+        assert result.comparable is True
+        assert result.best is a
+>       assert result.saving_per_unit == Decimal("0")
+E       AssertionError: assert None == Decimal('0')
+E        +  where None = PackComparison(comparable=True, family=None, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.00'), q...'2', unit='L', brand=None, chain=None), unit_price=Decimal('2.00'), family=None, excluded_reason=None, compared=True))).saving_per_unit
+E        +  and   Decimal('0') = Decimal('0')
+
+tests/test_pack_size.py:290: AssertionError
+______________________ test_different_product_names_raise ______________________
+
+    def test_different_product_names_raise():
+>       with pytest.raises(ValueError, match="same product"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_pack_size.py:295: Failed
+________________ test_result_types_and_evaluation_completeness _________________
+
+    def test_result_types_and_evaluation_completeness():
+        result = compare_pack_sizes([offer("1.10", "1", "L"), offer("1.99", "2", "L")])
+        assert isinstance(result, PackComparison)
+        assert all(isinstance(e, OfferEvaluation) for e in result.evaluations)
+        assert len(result.evaluations) == 2
+        for evaluation in result.evaluations:
+            assert evaluation.excluded_reason is None
+            assert evaluation.unit_price is not None
+>           assert evaluation.family is QuantityFamily.VOLUME
+E           AssertionError: assert None is <QuantityFamily.VOLUME: 'volume'>
+E            +  where None = OfferEvaluation(offer=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l', price=Decimal('1.10'), quantity='1', unit='L', brand=None, chain=None), unit_price=Decimal('1.10'), family=None, excluded_reason=None, compared=True).family
+E            +  and   <QuantityFamily.VOLUME: 'volume'> = QuantityFamily.VOLUME
+
+tests/test_pack_size.py:315: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_pack_size.py::test_milk_1l_vs_2l_two_litre_is_cheaper_per_litre
+FAILED tests/test_pack_size.py::test_small_pack_costs_more_per_kg - Assertion...
+FAILED tests/test_pack_size.py::test_ml_is_converted_to_litre - AssertionErro...
+FAILED tests/test_pack_size.py::test_piece_family_multipack_is_cheaper_per_piece
+FAILED tests/test_pack_size.py::test_croatian_decimal_comma_quantities - Asse...
+FAILED tests/test_pack_size.py::test_quantity_without_leading_digit - Asserti...
+FAILED tests/test_pack_size.py::test_quantity_with_embedded_unit_suffix - Ass...
+FAILED tests/test_pack_size.py::test_unit_casing_variants_land_in_the_same_family
+FAILED tests/test_pack_size.py::test_annotated_live_unit_strings_are_normalised
+FAILED tests/test_pack_size.py::test_missing_quantity_is_excluded_with_reason
+FAILED tests/test_pack_size.py::test_missing_unit_is_excluded_with_reason - A...
+FAILED tests/test_pack_size.py::test_zero_quantity_is_excluded - AssertionErr...
+FAILED tests/test_pack_size.py::test_negative_quantity_is_excluded - Assertio...
+FAILED tests/test_pack_size.py::test_non_numeric_quantity_is_excluded - Asser...
+FAILED tests/test_pack_size.py::test_missing_or_non_positive_price_is_excluded
+FAILED tests/test_pack_size.py::test_unknown_unit_is_excluded_not_guessed - A...
+FAILED tests/test_pack_size.py::test_all_offers_excluded - AssertionError: as...
+FAILED tests/test_pack_size.py::test_empty_input - AssertionError: assert Non...
+FAILED tests/test_pack_size.py::test_single_offer_is_not_a_comparison - Asser...
+FAILED tests/test_pack_size.py::test_kg_and_litre_never_cross_compare - Asser...
+FAILED tests/test_pack_size.py::test_family_with_most_offers_wins_and_others_are_marked
+FAILED tests/test_pack_size.py::test_ties_resolve_to_the_first_offer - Assert...
+FAILED tests/test_pack_size.py::test_different_product_names_raise - Failed: ...
+FAILED tests/test_pack_size.py::test_result_types_and_evaluation_completeness
+24 failed in 0.13s
+pytest-exit=1

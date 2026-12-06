@@ -1,0 +1,67 @@
+# LIVE DEMO — read-only on cjena (no writes, no credentials in this file)
+# date: 2026-12-07T00:28:45+01:00
+
+## query (sudo -u postgres psql -d cjena, peer auth):
+select cp.quantity, cp.unit, cp2.avg_price from chain_products cp join chain_prices cp2 on cp2.chain_product_id=cp.id where cp.chain_id=5 and cp.name='Kuhinjsko pomagalo' and cp.brand='Silvercrest' order by cp2.avg_price;
+
+## raw rows (22):
+0,037|bez (1 kom.)|0.49
+0,053|bez (1 kom.)|0.50
+0,101|bez (1 kom.)|0.50
+0,148|bez (1 kom.)|0.50
+0,079|bez (1 kom.)|0.50
+0,704|bez (1 kom.)|1.00
+0,183|bez (1 kom.)|1.00
+0,187|bez (1 kom.)|1.00
+0,064|bez (1 kom.)|1.00
+0,049|bez (1 kom.)|1.00
+0,263|bez (1 kom.)|1.00
+0,156|bez (1 kom.)|1.00
+0,068|bez (1 kom.)|1.00
+0,109|bez (1 kom.)|1.00
+0,121|bez (1 kom.)|1.00
+0,147|bez (1 kom.)|2.49
+0,072|bez (1 kom.)|2.49
+0,138|bez (1 kom.)|2.49
+0,164|bez (1 kom.)|3.00
+0,261|bez (1 kom.)|3.00
+0,168|bez (1 kom.)|3.49
+0,251|bez (1 kom.)|4.99
+
+## compare_pack_sizes() applied to those rows (unit "bez (1 kom.)" -> PIECE):
+comparable=True family=piece
+best: quantity=0,704 unit=bez (1 kom.) price=1.00 -> 1.420454545454545454545454545 EUR/piece
+dearest: quantity=0,072 price=2.49 -> 34.58333333333333333333333333 EUR/piece
+saving: 33.16287878787878787878787878 EUR/piece = 95.89%
+per-offer unit prices:
+  qty=0,261 price=3.00 unit_price=11.49425287356321839080459770 compared=True
+  qty=0,068 price=1.00 unit_price=14.70588235294117647058823529 compared=True
+  qty=0,053 price=0.50 unit_price=9.433962264150943396226415094 compared=True
+  qty=0,109 price=1.00 unit_price=9.174311926605504587155963303 compared=True
+  qty=0,121 price=1.00 unit_price=8.264462809917355371900826446 compared=True
+  qty=0,704 price=1.00 unit_price=1.420454545454545454545454545 compared=True
+  qty=0,183 price=1.00 unit_price=5.464480874316939890710382514 compared=True
+  qty=0,148 price=0.50 unit_price=3.378378378378378378378378378 compared=True
+  qty=0,164 price=3.00 unit_price=18.29268292682926829268292683 compared=True
+  qty=0,049 price=1.00 unit_price=20.40816326530612244897959184 compared=True
+  qty=0,263 price=1.00 unit_price=3.802281368821292775665399240 compared=True
+  qty=0,079 price=0.50 unit_price=6.329113924050632911392405063 compared=True
+  qty=0,072 price=2.49 unit_price=34.58333333333333333333333333 compared=True
+  qty=0,168 price=3.49 unit_price=20.77380952380952380952380952 compared=True
+  qty=0,101 price=0.50 unit_price=4.950495049504950495049504950 compared=True
+  qty=0,156 price=1.00 unit_price=6.410256410256410256410256410 compared=True
+  qty=0,064 price=1.00 unit_price=15.625 compared=True
+  qty=0,138 price=2.49 unit_price=18.04347826086956521739130435 compared=True
+  qty=0,251 price=4.99 unit_price=19.88047808764940239043824701 compared=True
+  qty=0,187 price=1.00 unit_price=5.347593582887700534759358289 compared=True
+  qty=0,037 price=0.49 unit_price=13.24324324324324324324324324 compared=True
+  qty=0,147 price=2.49 unit_price=16.93877551020408163265306122 compared=True
+
+## data-depth honesty notes:
+- chain_prices holds ONE price_date (2026-12-06) — measured; no history depth yet.
+- 3,215 (chain,name,brand) groups have >1 distinct quantity, but ZERO groups
+  have >=2 rows with a KG/G unit and parseable quantity (measured) — the
+  bigger-pack-better-buy on mass/volume units is barely expressible in live data yet.
+- This group's quantity values look weight-like (0.037..0.704) under unit
+  "bez (1 kom.)" — semantics ambiguous; the module reports per-piece prices as
+  the data states them. Filed as a data-quality observation on triage #99.
