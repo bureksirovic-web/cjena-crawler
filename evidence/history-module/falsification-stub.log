@@ -1,0 +1,366 @@
+FFFFF.FFFFFFF.FFFFFFFF                                                   [100%]
+=================================== FAILURES ===================================
+_________________________ test_resolve_range_all_names _________________________
+
+    def test_resolve_range_all_names():
+>       assert resolve_range("30d", TODAY) == (TODAY - dt.timedelta(days=30), TODAY)
+E       assert (datetime.dat...(2026, 12, 7)) == (datetime.dat...(2026, 12, 7))
+E         
+E         At index 0 diff: datetime.date(2026, 12, 7) != datetime.date(2026, 11, 7)
+E         Use -v to get more diff
+
+tests/test_price_history.py:64: AssertionError
+______________________ test_resolve_range_unknown_raises _______________________
+
+    def test_resolve_range_unknown_raises():
+>       with pytest.raises(RangeError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE RangeError
+
+tests/test_price_history.py:74: Failed
+_________________ test_effective_price_is_least_with_fallbacks _________________
+
+    def test_effective_price_is_least_with_fallbacks():
+        # Both present: the lesser wins.
+>       assert effective_price(Decimal("2.99"), Decimal("1.99")) == Decimal("1.99")
+E       AssertionError: assert Decimal('2.99') == Decimal('1.99')
+E        +  where Decimal('2.99') = effective_price(Decimal('2.99'), Decimal('1.99'))
+E        +    where Decimal('2.99') = Decimal('2.99')
+E        +    and   Decimal('1.99') = Decimal('1.99')
+E        +  and   Decimal('1.99') = Decimal('1.99')
+
+tests/test_price_history.py:82: AssertionError
+____________________ test_is_available_distinct_from_false _____________________
+
+    def test_is_available_distinct_from_false():
+        assert is_available(True) is True
+        assert is_available(None) is True  # unknown is payable
+>       assert is_available(False) is False
+E       assert True is False
+E        +  where True = is_available(False)
+
+tests/test_price_history.py:96: AssertionError
+_______________________ test_week_start_of_is_iso_monday _______________________
+
+    def test_week_start_of_is_iso_monday():
+        # 2026-12-06 is a Sunday; the ISO week started 2026-11-30 (Monday).
+>       assert week_start_of(dt.date(2026, 12, 6)) == dt.date(2026, 11, 30)
+E       AssertionError: assert datetime.date(2026, 12, 6) == datetime.date(2026, 11, 30)
+E        +  where datetime.date(2026, 12, 6) = week_start_of(datetime.date(2026, 12, 6))
+E        +    where datetime.date(2026, 12, 6) = <class 'datetime.date'>(2026, 12, 6)
+E        +      where <class 'datetime.date'> = dt.date
+E        +  and   datetime.date(2026, 11, 30) = <class 'datetime.date'>(2026, 11, 30)
+E        +    where <class 'datetime.date'> = dt.date
+
+tests/test_price_history.py:101: AssertionError
+___________ test_aggregate_daily_excludes_unavailable_and_priceless ____________
+
+    def test_aggregate_daily_excludes_unavailable_and_priceless():
+        rows = [
+            _obs(dt.date(2026, 12, 1), 1, 10, regular=Decimal("2.00")),
+            # Explicitly unavailable: not payable, not charted.
+            _obs(dt.date(2026, 12, 1), 1, 11, regular=Decimal("9.99"), available=False),
+            # NULL available: payable, charted.
+            _obs(dt.date(2026, 12, 1), 1, 12, regular=Decimal("3.00"), available=None),
+            # Both prices NULL: no price to chart.
+            _obs(dt.date(2026, 12, 1), 1, 13, regular=None, special=None),
+        ]
+        out = aggregate_daily(rows)
+>       assert len(out) == 1
+E       assert 0 == 1
+E        +  where 0 = len([])
+
+tests/test_price_history.py:128: AssertionError
+_____________ test_aggregate_daily_special_falls_back_and_uses_min _____________
+
+    def test_aggregate_daily_special_falls_back_and_uses_min():
+        rows = [
+            _obs(dt.date(2026, 12, 1), 1, 10, regular=None, special=Decimal("1.50")),
+            _obs(dt.date(2026, 12, 1), 1, 11, regular=Decimal("2.00"), special=None),
+        ]
+        out = aggregate_daily(rows)
+>       assert out[0]["min_price"] == 1.5
+               ^^^^^^
+E       IndexError: list index out of range
+
+tests/test_price_history.py:145: IndexError
+______________ test_aggregate_weekly_buckets_by_iso_week_weighted ______________
+
+    def test_aggregate_weekly_buckets_by_iso_week_weighted():
+        # Week of 2026-11-30 (Mon) .. 2026-12-06 (Sun).
+        rows = [
+            _obs(dt.date(2026, 11, 30), 1, 10, regular=Decimal("1.00")),
+            _obs(dt.date(2026, 12, 1), 1, 10, regular=Decimal("3.00")),
+            # Same ISO week from a different store, and the following week.
+            _obs(dt.date(2026, 12, 2), 1, 11, regular=Decimal("5.00")),
+            _obs(dt.date(2026, 12, 7), 1, 10, regular=Decimal("9.00")),
+        ]
+        out = aggregate_weekly(rows)
+>       assert len(out) == 2
+E       assert 0 == 2
+E        +  where 0 = len([])
+
+tests/test_price_history.py:159: AssertionError
+______________ test_aggregate_weekly_avg_rounds_half_up_like_sql _______________
+
+    def test_aggregate_weekly_avg_rounds_half_up_like_sql():
+        # avg = (1.00 + 1.01)/2 = 1.005 -> SQL round(x,2) = 1.01 (halves away
+        # from zero). Decimal quantise ROUND_HALF_UP must agree.
+        rows = [
+            _obs(dt.date(2026, 12, 1), 1, 10, regular=Decimal("1.00")),
+            _obs(dt.date(2026, 12, 1), 1, 11, regular=Decimal("1.01")),
+        ]
+>       assert aggregate_weekly(rows)[0]["avg_price"] == 1.01
+               ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+tests/test_price_history.py:181: IndexError
+______________ test_merge_national_daily_single_rows_pass_through ______________
+
+    def test_merge_national_daily_single_rows_pass_through():
+        rows = [
+            {
+                "chain_id": 1,
+                "price_date": dt.date(2026, 12, 1),
+                "min_price": Decimal("1.00"),
+                "max_price": Decimal("3.00"),
+                "avg_price": Decimal("2.00"),
+            }
+        ]
+        out = merge_national_daily(rows)
+>       assert out == [
+            {
+                "date": "2026-12-01",
+                "chain_id": 1,
+                "min_price": 1.0,
+                "avg_price": 2.0,
+                "max_price": 3.0,
+            }
+        ]
+E       AssertionError: assert [] == [{'date': '20...e': 2.0, ...}]
+E         
+E         Right contains one more item: {'date': '2026-12-01', 'chain_id': 1, 'min_price': 1.0, 'avg_price': 2.0, ...}
+E         Use -v to get more diff
+
+tests/test_price_history.py:195: AssertionError
+________________ test_merge_national_daily_merges_and_reweights ________________
+
+    def test_merge_national_daily_merges_and_reweights():
+        rows = [
+            {
+                "chain_id": 1,
+                "price_date": dt.date(2026, 12, 1),
+                "min_price": Decimal("1.00"),
+                "max_price": Decimal("3.00"),
+                "avg_price": Decimal("2.00"),
+            },
+            {
+                "chain_id": 1,
+                "price_date": dt.date(2026, 12, 1),
+                "min_price": Decimal("0.50"),
+                "max_price": Decimal("4.00"),
+                "avg_price": Decimal("2.30"),
+            },
+            # Different chain: NOT merged.
+            {
+                "chain_id": 2,
+                "price_date": dt.date(2026, 12, 1),
+                "min_price": Decimal("9.00"),
+                "max_price": Decimal("9.00"),
+                "avg_price": Decimal("9.00"),
+            },
+        ]
+        out = merge_national_daily(rows)
+>       assert len(out) == 2
+E       assert 0 == 2
+E        +  where 0 = len([])
+
+tests/test_price_history.py:232: AssertionError
+_____________________ test_chart_split_at_90_day_boundary ______________________
+
+    def test_chart_split_at_90_day_boundary():
+        to_date = dt.date(2026, 12, 7)
+        cutoff = to_date - dt.timedelta(days=DAILY_WINDOW_DAYS)  # 2026-09-08
+        history = {
+            "to": to_date.isoformat(),
+            "points": [
+                {"date": (cutoff - dt.timedelta(days=1)).isoformat()},  # before cutoff
+                {"date": cutoff.isoformat()},  # exactly cutoff -> NOT in daily
+                {"date": (cutoff + dt.timedelta(days=1)).isoformat()},  # in daily
+            ],
+            "weekly": [
+                {"week_start": "2026-08-31"},  # before the cutoff week
+                {"week_start": "2026-09-07"},  # week_start_of(cutoff) -> included
+                {"week_start": "2026-09-14"},  # after the cutoff week
+            ],
+        }
+        out = chart_split(history)
+>       assert out["cutoff"] == cutoff.isoformat()
+E       AssertionError: assert '2026-12-07' == '2026-09-08'
+E         
+E         - 2026-09-08
+E         + 2026-12-07
+
+tests/test_price_history.py:261: AssertionError
+_________ test_compute_history_unknown_range_raises_before_touching_db _________
+
+    def test_compute_history_unknown_range_raises_before_touching_db():
+        db = FakeDb()
+>       with pytest.raises(RangeError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE RangeError
+
+tests/test_price_history.py:368: Failed
+____________________ test_compute_history_product_not_found ____________________
+
+    def test_compute_history_product_not_found():
+        db = FakeDb()
+>       with pytest.raises(ProductNotFoundError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ProductNotFoundError
+
+tests/test_price_history.py:375: Failed
+___________________ test_compute_history_product_id_fallback ___________________
+
+    def test_compute_history_product_id_fallback():
+        # A bare numeric identifier that is not an EAN is retried as product id.
+        db = FakeDb(products={("id", 42): PRODUCT})
+        out = asyncio.run(compute_history(db, "42", today=TODAY))
+>       assert out["product"]["ean"] == "3856013110512"
+               ^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'ean'
+
+tests/test_price_history.py:388: KeyError
+______________ test_compute_history_ean_normalised_before_lookup _______________
+
+    def test_compute_history_ean_normalised_before_lookup():
+        db = FakeDb(products={("ean", "3856013110512"): PRODUCT})
+        # Leading zeros stripped by normalize_barcode before the query.
+        out = asyncio.run(compute_history(db, "03856013110512", today=TODAY))
+>       assert out["product"]["brand"] == "TEST"
+               ^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'brand'
+
+tests/test_price_history.py:395: KeyError
+__________________ test_compute_history_national_scope_shape ___________________
+
+    def test_compute_history_national_scope_shape():
+        db = FakeDb(
+            products={("ean", "3856013110512"): PRODUCT},
+            chains=CHAINS,
+            chain_prices=[
+                {
+                    "product_id": 7,
+                    "chain_id": 1,
+                    "price_date": dt.date(2026, 12, 1),
+                    "min_price": Decimal("1.00"),
+                    "max_price": Decimal("2.00"),
+                    "avg_price": Decimal("1.50"),
+                }
+            ],
+            weekly=[
+                {
+                    "product_id": 7,
+                    "chain_id": 1,
+                    "week_start": dt.date(2026, 11, 30),
+                    "min_price": Decimal("1.00"),
+                    "max_price": Decimal("2.00"),
+                    "avg_price": Decimal("1.50"),
+                    "n_stores": 3,
+                    "n_days": 2,
+                }
+            ],
+        )
+        out = asyncio.run(compute_history(db, "3856013110512", today=TODAY))
+        assert out["points"] == [
+            {
+                "date": "2026-12-01",
+                "chain": "lidl",
+>               "chain_name": out["points"][0]["chain_name"],  # display name lookup
+                              ^^^^^^^^^^^^^^^^
+                "min_price": 1.0,
+                "avg_price": 1.5,
+                "max_price": 2.0,
+            }
+        ]
+E       IndexError: list index out of range
+
+tests/test_price_history.py:434: IndexError
+________ test_compute_history_town_scope_applies_rules_and_chain_filter ________
+
+    def test_compute_history_town_scope_applies_rules_and_chain_filter():
+        obs = [
+            _obs(dt.date(2026, 12, 1), 1, 10, regular=Decimal("2.00")),
+            _obs(dt.date(2026, 12, 1), 1, 11, regular=Decimal("9.99"), available=False),
+            _obs(dt.date(2026, 12, 1), 2, 20, regular=Decimal("3.00")),  # excluded chain
+        ]
+        db = FakeDb(
+            products={("ean", "3856013110512"): PRODUCT},
+            chains=CHAINS,
+            towns={"zagreb": {"id": 5, "slug": "zagreb", "name": "Zagreb"}},
+            stores=[10, 11],
+            chain_products=[
+                {"id": 101, "product_id": 7, "chain_id": 1},
+                {"id": 102, "product_id": 7, "chain_id": 2},
+            ],
+            obs=obs,
+        )
+        out = asyncio.run(
+            compute_history(db, "3856013110512", town="zagreb", chains="lidl", today=TODAY)
+        )
+>       assert out["scope"] == "town"
+E       AssertionError: assert 'national' == 'town'
+E         
+E         - town
+E         + national
+
+tests/test_price_history.py:467: AssertionError
+_____________________ test_compute_history_town_not_found ______________________
+
+    def test_compute_history_town_not_found():
+        db = FakeDb(products={("ean", "3856013110512"): PRODUCT}, chains=CHAINS)
+>       with pytest.raises(TownNotFoundError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE TownNotFoundError
+
+tests/test_price_history.py:482: Failed
+____________ test_compute_history_unknown_chain_id_renders_unknown _____________
+
+    def test_compute_history_unknown_chain_id_renders_unknown():
+        obs = [_obs(dt.date(2026, 12, 1), 99, 10, regular=Decimal("2.00"))]
+        db = FakeDb(
+            products={("ean", "3856013110512"): PRODUCT},
+            chains=CHAINS,
+            towns={"zagreb": {"id": 5, "slug": "zagreb", "name": "Zagreb"}},
+            stores=[10],
+            chain_products=[{"id": 101, "product_id": 7, "chain_id": 99}],
+            obs=obs,
+        )
+        out = asyncio.run(compute_history(db, "3856013110512", town="zagreb", today=TODAY))
+>       assert out["points"][0]["chain"] == "unknown"
+               ^^^^^^^^^^^^^^^^
+E       IndexError: list index out of range
+
+tests/test_price_history.py:497: IndexError
+=========================== short test summary info ============================
+FAILED tests/test_price_history.py::test_resolve_range_all_names - assert (da...
+FAILED tests/test_price_history.py::test_resolve_range_unknown_raises - Faile...
+FAILED tests/test_price_history.py::test_effective_price_is_least_with_fallbacks
+FAILED tests/test_price_history.py::test_is_available_distinct_from_false - a...
+FAILED tests/test_price_history.py::test_week_start_of_is_iso_monday - Assert...
+FAILED tests/test_price_history.py::test_aggregate_daily_excludes_unavailable_and_priceless
+FAILED tests/test_price_history.py::test_aggregate_daily_special_falls_back_and_uses_min
+FAILED tests/test_price_history.py::test_aggregate_weekly_buckets_by_iso_week_weighted
+FAILED tests/test_price_history.py::test_aggregate_weekly_avg_rounds_half_up_like_sql
+FAILED tests/test_price_history.py::test_merge_national_daily_single_rows_pass_through
+FAILED tests/test_price_history.py::test_merge_national_daily_merges_and_reweights
+FAILED tests/test_price_history.py::test_chart_split_at_90_day_boundary - Ass...
+FAILED tests/test_price_history.py::test_compute_history_unknown_range_raises_before_touching_db
+FAILED tests/test_price_history.py::test_compute_history_product_not_found - ...
+FAILED tests/test_price_history.py::test_compute_history_product_id_fallback
+FAILED tests/test_price_history.py::test_compute_history_ean_normalised_before_lookup
+FAILED tests/test_price_history.py::test_compute_history_national_scope_shape
+FAILED tests/test_price_history.py::test_compute_history_town_scope_applies_rules_and_chain_filter
+FAILED tests/test_price_history.py::test_compute_history_town_not_found - Fai...
+FAILED tests/test_price_history.py::test_compute_history_unknown_chain_id_renders_unknown
+20 failed, 2 passed in 0.14s
