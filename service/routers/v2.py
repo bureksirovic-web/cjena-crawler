@@ -989,15 +989,47 @@ async def freshness() -> dict[str, Any]:
     never as an alarm. Ops reads fold_runs directly; this endpoint answers
     exactly one consumer question: "what is the newest price date I can trust
     for this chain?" (verdict='folded' only).
+
+    Issue #61 (fold-visibility): "trust" is a claim, and a fold written with
+    the documented escape hatch — `fold_chain_day(gate=None,
+    allow_missing_checks=True)` — lands in `fold_runs` with verdict='folded'
+    AND gate_reason labelled "(A1 NOT enforced)" (fold.py: every run it
+    produces is labelled there). Without this field the public response could
+    not tell a gate-cleared day from an unvalidated one, so the trust question
+    above was answered dishonestly for ungated folds. `gate_verified` carries
+    that fact to the consumer:
+      true  — the newest folded day passed the publication gate (the gate ran);
+      false — the newest folded day was folded ungated (A1 NOT enforced);
+      null  — no folded day exists for this chain (nothing to verify).
+    This is not the operational state the 2026-12-06 ratification hid:
+    verdict/n_stores/ingest stay hidden; this is the verification status of
+    the very date being served. The matched token is fold.py's documented
+    labelling contract, not free-form prose parsing.
     """
     rows = await _v2db().fetch(
         """
+        -- #61: the gate status of the LATEST folded day per chain (not of all
+        -- days). 'A1 NOT enforced' is the token cjena_etl/fold.py writes into
+        -- fold_runs.gate_reason for every allow_missing_checks=True run; the
+        -- ETL docstring makes that label a contract. PK (chain_id, price_date)
+        -- => at most one row per date => ORDER BY ... LIMIT 1 has no ties.
+        -- A gated fold that passed with advisory reasons still has gate_reason
+        -- without the token => verified. Chains with no folded row => NULL.
         SELECT c.code,
-               max(fr.price_date) FILTER (WHERE fr.verdict = 'folded')
-                   AS latest_folded_date
+               lr.price_date AS latest_folded_date,
+               CASE WHEN lr.price_date IS NULL THEN NULL
+                    ELSE lr.gate_reason IS NULL
+                         OR lr.gate_reason NOT LIKE '%A1 NOT enforced%'
+                   END AS gate_verified
         FROM public.chains c
-        LEFT JOIN cjena.fold_runs fr ON fr.chain_id = c.id
-        GROUP BY c.code
+        LEFT JOIN LATERAL (
+            SELECT fr.price_date, fr.gate_reason
+            FROM cjena.fold_runs fr
+            WHERE fr.chain_id = c.id
+              AND fr.verdict = 'folded'
+            ORDER BY fr.price_date DESC
+            LIMIT 1
+        ) lr ON true
         ORDER BY c.code
         """
     )
@@ -1014,6 +1046,8 @@ async def freshness() -> dict[str, Any]:
                 "chain_name": chain_display_name(r["code"]),
                 "latest_price_date": latest.isoformat() if latest else None,
                 "stale_days": (today - latest).days if latest else None,
+                # #61: bool when a folded day exists, None when it does not.
+                "gate_verified": r["gate_verified"],
             }
         )
     return {
