@@ -379,6 +379,53 @@ def test_boundary_sweep_special_price(special, expected):
     assert classify_akcija(row, HIST4).verdict is expected
 
 
+def test_future_dated_history_rows_are_excluded():
+    """Rows dated AFTER the checked day are the future, not a reference.
+
+    A full product timeline handed to ``history`` can contain observations
+    later than ``row.price_date``; they must not count toward the depth gate
+    (history_days) nor lower history_min. Here the only history rows are
+    future-dated, so with no best_price_30 the verdict must be
+    insufficient-history — not a reference-based verdict driven by future
+    prices.
+    """
+    row = PriceRow(
+        price_date=ROW_DATE,
+        regular_price=Decimal("4.99"),
+        special_price=Decimal("2.99"),
+    )
+    history = (
+        HistoryRow(price_date=date(2026, 12, 7), price=Decimal("0.99")),
+        HistoryRow(price_date=date(2026, 12, 8), price=Decimal("0.99")),
+    )
+    result = classify_akcija(row, history)
+    assert result.verdict is Verdict.INSUFFICIENT_HISTORY
+    assert result.history_days == 0
+    assert result.history_min is None
+
+
+def test_future_row_cannot_lower_history_min_or_pass_depth_gate():
+    """One earlier day + a cheap future day: the future day is ignored.
+
+    Without the strictly-before filter, history_days would be 2 (passing the
+    depth gate) and history_min 0.99 (a future price), flipping the verdict to
+    not-genuine. With the filter: only 1 earlier day -> insufficient-history.
+    """
+    row = PriceRow(
+        price_date=ROW_DATE,
+        regular_price=Decimal("4.99"),
+        special_price=Decimal("2.99"),
+    )
+    history = (
+        HistoryRow(price_date=date(2026, 12, 5), price=Decimal("5.00")),
+        HistoryRow(price_date=date(2026, 12, 9), price=Decimal("0.99")),  # future
+    )
+    result = classify_akcija(row, history)
+    assert result.verdict is Verdict.INSUFFICIENT_HISTORY
+    assert result.history_days == 1
+    assert result.history_min == Decimal("5.00")
+
+
 def test_result_is_a_frozen_flagresult():
     row = PriceRow(price_date=ROW_DATE, special_price=Decimal("2.99"))
     result = classify_akcija(row, HIST4)

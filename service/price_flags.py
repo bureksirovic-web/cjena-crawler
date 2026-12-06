@@ -172,10 +172,11 @@ def classify_akcija(
 
     Args:
         row: The price row carrying the akcija claim.
-        history: Our own observed prices for the same chain product. Rows
-            dated the same day as ``row.price_date`` are excluded from the
-            references (same observation — comparing them would compare the
-            price with itself).
+        history: Our own observed prices for the same chain product. Only
+            rows dated STRICTLY BEFORE ``row.price_date`` count as history:
+            same-day rows are the same observation (comparing them would
+            compare the price with itself), and future-dated rows cannot
+            prove anything about the checked day.
         best_price_30: The chain's published 30-day lowest; overrides the
             row's own ``best_price_30`` when given (a chain-level figure
             from chain stats wins over a per-row snapshot).
@@ -192,13 +193,15 @@ def classify_akcija(
         best_price_30 if best_price_30 is not None else row.best_price_30
     )
 
-    # History usable as a reference: valid prices, dated on an EARLIER day
-    # than the checked row (same-day rows are the same observation —
-    # comparing them would compare the price with itself).
+    # History usable as a reference: valid prices, dated STRICTLY BEFORE the
+    # checked row. Same-day rows are the same observation (comparing them
+    # would compare the price with itself); future-dated rows are later
+    # observations that cannot prove anything about the checked day, and must
+    # not count toward the depth gate or lower history_min.
     usable_history: list[Decimal] = []
     earlier_days: set[date] = set()
     for h in history:
-        if h.price_date == row.price_date:
+        if h.price_date >= row.price_date:
             continue
         p = _positive(h.price)
         if p is not None:
