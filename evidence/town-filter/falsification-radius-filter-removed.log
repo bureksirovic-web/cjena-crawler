@@ -1,0 +1,59 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/cjena-crawler/town-filter/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/cjena-crawler/town-filter
+configfile: pyproject.toml
+plugins: anyio-4.9.0
+collecting ... collected 1 item
+
+tests/test_town_filter.py::test_stores_radius_within_km FAILED           [100%]
+
+=================================== FAILURES ===================================
+_________________________ test_stores_radius_within_km _________________________
+
+client = <starlette.testclient.TestClient object at 0x7fa9f4f11010>
+dbq = <function dbq.<locals>._q at 0x7fa9f432be20>
+
+    def test_stores_radius_within_km(client, dbq):
+        """AC: (+radius km) — only stores within radius_km of the town centre.
+    
+        Uses the stores.earth_point GiST index form (earth_box + earth_distance).
+        Skips with a measured reason when the test DB has no geo-enabled stores.
+        """
+        town = dbq("SELECT lat, lon FROM cjena.towns WHERE slug = $1", TOWN)[0]
+        geo_count = dbq(
+            _MAPPED_IN_TOWN_SQL.replace(
+                "st.town_slug = $1", "st.town_slug = $1 AND s.earth_point IS NOT NULL"
+            ),
+            TOWN,
+        )
+        if not geo_count:
+            pytest.skip(
+                "test DB has no varazdin-mapped stores with earth_point "
+                "(measured 0; cjena_api_test has 0/2396 stores with lat/lon) — "
+                "rerun with TEST_DB=cjena for the live-DB radius proof"
+            )
+        assert town["lat"] is not None and town["lon"] is not None
+    
+        # Radii chosen so the expected set is a strict subset of the geo-enabled
+        # set on the live DB (measured 2026-12-07: varazdin 4/5 within 2 km), so
+        # the filter is falsifiable, not merely equal-by-coincidence.
+        for radius_km in (2.0, 5.0):
+            r = client.get(f"/v2/stores/?town={TOWN}&radius_km={radius_km}&limit=500")
+            assert r.status_code == 200, r.text
+            body = r.json()
+            assert body["radius_km"] == radius_km
+            # Every returned store is within the radius (exact great-circle math,
+            # recomputed independently here from the response's own lat/lon).
+            for s in body["stores"]:
+                assert s["distance_m"] is not None
+>               assert s["distance_m"] <= radius_km * 1000.0 + 1.0, s
+E               AssertionError: {'store_id': 337, 'chain_code': 'lidl', 'store_code': '252', 'store_type': 'supermarket', ...}
+E               assert 2424.936864316733 <= ((2.0 * 1000.0) + 1.0)
+
+tests/test_town_filter.py:118: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  root:main.py:42 REG_DB_DSN not set: the registration endpoint (POST /v2/users/) will answer 503 and never falls back to DB_DSN (issue #66).
+=========================== short test summary info ============================
+FAILED tests/test_town_filter.py::test_stores_radius_within_km - AssertionErr...
+============================== 1 failed in 0.51s ===============================
