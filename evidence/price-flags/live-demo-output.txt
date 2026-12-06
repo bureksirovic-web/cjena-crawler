@@ -1,0 +1,27 @@
+LIVE DEMO (read-only, cjena_ro) — measured values, no invented history
+
+prices: 15307504 rows, 1 distinct price_date (2026-12-06 .. 2026-12-06)
+chain_prices: 153093 rows, 1 distinct price_date
+own-history depth before the latest date: 0 day(s)
+NOTE: single-date database — today-only comparisons that need our own history are labelled insufficient-history (no history invented).
+akcija rows: regular==special 902029, special<regular 0, special>regular 0
+MEASURED: every live akcija row carries regular==special, so the in-row rule (no discount vs the row's own regular price) decides all of them; best_price_30/history verdicts need data the single-date DB does not have yet.
+
+classifying a deterministic sample of 5 akcija rows:
+
+chain_product=25537 store=346 sale_type='Akcija' regular=16.99 special=16.99 best_price_30=None
+  -> not-genuine: akcija price 16.99 is at or above the row's own regular price 16.99 — the label adds no discount
+
+chain_product=25537 store=359 sale_type='Akcija' regular=16.99 special=16.99 best_price_30=None
+  -> not-genuine: akcija price 16.99 is at or above the row's own regular price 16.99 — the label adds no discount
+
+chain_product=25537 store=362 sale_type='Akcija' regular=16.99 special=16.99 best_price_30=None
+  -> not-genuine: akcija price 16.99 is at or above the row's own regular price 16.99 — the label adds no discount
+
+chain_product=25538 store=346 sale_type='Akcija' regular=1.79 special=1.79 best_price_30=None
+  -> not-genuine: akcija price 1.79 is at or above the row's own regular price 1.79 — the label adds no discount
+
+chain_product=25538 store=347 sale_type='Akcija' regular=1.79 special=1.79 best_price_30=None
+  -> not-genuine: akcija price 1.79 is at or above the row's own regular price 1.79 — the label adds no discount
+
+verdict summary: {'not-genuine': 5}

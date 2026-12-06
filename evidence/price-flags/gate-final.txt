@@ -1,0 +1,22 @@
+# Final gate — lane/price-flags @ 5b8c829 + working tree
+# Ran: uv run --frozen ruff check && uv run --frozen ruff format --check . && uv run --frozen pytest -q -o addopts= --basetemp=<private>
+# Date: 2026-12-07T00:30:55+01:00
+
+## ruff check (repo-wide)
+All checks passed!
+
+## ruff format --check (repo-wide)
+93 files already formatted
+
+## pytest full suite (private basetemp)
+........................................................................ [ 83%]
+..........................................................               [100%]
+346 passed in 25.14s
+
+## stability re-run
+..........................................................               [100%]
+346 passed in 26.10s
+
+## lane tests only
+..........................                                               [100%]
+26 passed in 0.02s

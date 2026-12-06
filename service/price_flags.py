@@ -1,0 +1,297 @@
+"""Pure fake-discount ("akcija") classification — cjena-hr issue #104, Phase 2 P1.
+
+A chain labels a price "akcija" (sale). This module decides — with the
+numbers shown — whether the labelled price is a genuine discount, not
+genuine (fake), or whether the available data is insufficient to decide.
+
+Inputs (all pure data — no database, no network, no clock):
+
+* a :class:`PriceRow` — the akcija claim: its date, regular price and
+  special (sale) price, optionally the chain-published 30-day lowest;
+* ``best_price_30`` — the chain's published 30-day lowest price, passed
+  explicitly when it comes from chain stats (an explicit argument wins
+  over the row's own snapshot);
+* ``history`` — our own observed price rows for the same chain product.
+
+Decision rule (strict, so tests can falsify it; order matters):
+
+1. The current price is the row's ``special_price``. If it is missing or
+   non-positive there is nothing to check: INSUFFICIENT_HISTORY.
+2. If the special price is at or above the row's own regular price (both
+   valid), the akcija label adds no discount: NOT_GENUINE. This is an
+   in-row fact — it needs no history.
+3. If ``best_price_30`` is missing (or non-positive) AND fewer than
+   ``min_history_dates`` distinct EARLIER days have a usable price, the
+   data cannot prove the claim either way: INSUFFICIENT_HISTORY. History
+   rows dated the same day as the checked row are excluded — they are the
+   same observation, and including them would compare the price with
+   itself. A single observed day proves nothing (it may be one store's
+   outlier), hence the default of 2 distinct earlier days.
+4. Otherwise the verdict compares the current price against the lowest
+   usable reference (``best_price_30`` and ``history_min``): strictly
+   below every reference is GENUINE; a tie or anything higher is
+   NOT_GENUINE — a "sale" that only equals the lowest known price adds
+   no discount.
+
+Non-positive or missing prices are treated as missing everywhere (a
+published ``best_price_30`` of 0 is garbage, not a discount). Ties between
+references are resolved in favour of the first: ``best_price_30``, then
+``history_min`` — the chain's own published figure names the reason first.
+
+Module-first (Phase 2): no router wiring yet; endpoint wiring follows the
+Phase 1 merge. The live database held a single price_date (2026-12-06)
+when this module was written, so live own-history depth is 1 day and
+today-only comparisons come out INSUFFICIENT_HISTORY — see
+price-flags-report.md and evidence/price-flags/ for the measured state.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from enum import Enum
+from typing import Sequence
+
+__all__ = [
+    "FlagResult",
+    "HistoryRow",
+    "MIN_HISTORY_DATES",
+    "PriceRow",
+    "Verdict",
+    "classify_akcija",
+]
+
+MIN_HISTORY_DATES = 2
+"""Distinct earlier days with a usable price needed when best_price_30 is missing."""
+
+
+class Verdict(Enum):
+    """Outcome of the fake-discount check."""
+
+    GENUINE = "genuine"
+    NOT_GENUINE = "not-genuine"
+    INSUFFICIENT_HISTORY = "insufficient-history"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PriceRow:
+    """The price row carrying the akcija claim.
+
+    Args:
+        price_date: The date the price was observed/published.
+        regular_price: The chain's regular (non-sale) price, if published.
+        special_price: The claimed akcija (sale) price.
+        best_price_30: The chain's published 30-day lowest, if on the row;
+            an explicit argument to :func:`classify_akcija` overrides it.
+    """
+
+    price_date: date
+    regular_price: Decimal | None = None
+    special_price: Decimal | None = None
+    best_price_30: Decimal | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HistoryRow:
+    """One of our own observed prices for the same chain product.
+
+    Args:
+        price_date: The date of the observation.
+        price: The observed (effective) price, if any.
+    """
+
+    price_date: date
+    price: Decimal | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FlagResult:
+    """The verdict plus every number that produced it.
+
+    Args:
+        verdict: One of :class:`Verdict`.
+        reason: Human-readable explanation naming the deciding numbers.
+        current_price: The checked akcija price (row's special_price).
+        best_price_30: The chain 30-day lowest used (None if missing/invalid).
+        regular_price: The row's regular price used (None if missing/invalid).
+        history_min: Lowest usable own-history price (None if none).
+        history_days: Distinct earlier days with a usable price.
+        reference_min: The lowest usable reference the verdict compared against.
+        reference: Which reference that was ("best_price_30" / "history_min").
+    """
+
+    verdict: Verdict
+    reason: str
+    current_price: Decimal | None
+    best_price_30: Decimal | None
+    regular_price: Decimal | None
+    history_min: Decimal | None
+    history_days: int
+    reference_min: Decimal | None
+    reference: str | None
+
+    def numbers(self) -> dict[str, object]:
+        """The numbers shown with the verdict, for display and logging."""
+        return {
+            "verdict": self.verdict.value,
+            "current_price": self.current_price,
+            "best_price_30": self.best_price_30,
+            "regular_price": self.regular_price,
+            "history_min": self.history_min,
+            "history_days": self.history_days,
+            "reference_min": self.reference_min,
+            "reference": self.reference,
+            "reason": self.reason,
+        }
+
+    def explain(self) -> str:
+        """One human-readable line: the verdict and the deciding numbers."""
+        return f"{self.verdict.value}: {self.reason}"
+
+
+def _positive(value: Decimal | None) -> Decimal | None:
+    """Return the value if it is a usable (present, > 0) price, else None."""
+    if value is not None and value > 0:
+        return value
+    return None
+
+
+def classify_akcija(
+    row: PriceRow,
+    history: Sequence[HistoryRow] = (),
+    *,
+    best_price_30: Decimal | None = None,
+    min_history_dates: int = MIN_HISTORY_DATES,
+) -> FlagResult:
+    """Classify the row's akcija price as genuine / not-genuine / insufficient.
+
+    Pure function: same inputs always give the same result; nothing is
+    read from a database, the network or the clock, and the inputs are not
+    modified (all dataclasses are frozen).
+
+    Args:
+        row: The price row carrying the akcija claim.
+        history: Our own observed prices for the same chain product. Rows
+            dated the same day as ``row.price_date`` are excluded from the
+            references (same observation — comparing them would compare the
+            price with itself).
+        best_price_30: The chain's published 30-day lowest; overrides the
+            row's own ``best_price_30`` when given (a chain-level figure
+            from chain stats wins over a per-row snapshot).
+        min_history_dates: Distinct earlier days with a usable price needed
+            when ``best_price_30`` is missing (default 2). 0 disables the
+            depth gate.
+
+    Returns:
+        A :class:`FlagResult` with the verdict, the reason and the numbers.
+    """
+    current = _positive(row.special_price)
+    regular = _positive(row.regular_price)
+    chain_best = _positive(
+        best_price_30 if best_price_30 is not None else row.best_price_30
+    )
+
+    # History usable as a reference: valid prices, dated on an EARLIER day
+    # than the checked row (same-day rows are the same observation —
+    # comparing them would compare the price with itself).
+    usable_history: list[Decimal] = []
+    earlier_days: set[date] = set()
+    for h in history:
+        if h.price_date == row.price_date:
+            continue
+        p = _positive(h.price)
+        if p is not None:
+            usable_history.append(p)
+            earlier_days.add(h.price_date)
+    history_days = len(earlier_days)
+    history_min: Decimal | None = min(usable_history, default=None)
+
+    def insufficient(reason: str) -> FlagResult:
+        return FlagResult(
+            verdict=Verdict.INSUFFICIENT_HISTORY,
+            reason=reason,
+            current_price=current,
+            best_price_30=chain_best,
+            regular_price=regular,
+            history_min=history_min,
+            history_days=history_days,
+            reference_min=None,
+            reference=None,
+        )
+
+    if current is None:
+        return insufficient(
+            "no usable special (akcija) price on the row (missing or non-positive)"
+        )
+
+    # In-row fact: a sale price at or above the regular price is no discount.
+    if regular is not None and current >= regular:
+        return FlagResult(
+            verdict=Verdict.NOT_GENUINE,
+            reason=(
+                f"akcija price {current} is at or above the row's own regular "
+                f"price {regular} — the label adds no discount"
+            ),
+            current_price=current,
+            best_price_30=chain_best,
+            regular_price=regular,
+            history_min=history_min,
+            history_days=history_days,
+            reference_min=regular,
+            reference="regular_price",
+        )
+
+    # Depth gate: without the chain's 30-day lowest we need enough distinct
+    # earlier days of our own history to have a reference at all.
+    if chain_best is None and history_days < min_history_dates:
+        return insufficient(
+            f"best_price_30 missing and only {history_days} day(s) of own "
+            f"history (< {min_history_dates}) — no reference to check against"
+        )
+
+    references: list[tuple[str, Decimal]] = []
+    if chain_best is not None:
+        references.append(("best_price_30", chain_best))
+    if history_min is not None:
+        references.append(("history_min", history_min))
+
+    reference: str | None = None
+    reference_min: Decimal | None = None
+    for name, value in references:
+        if reference_min is None or value < reference_min:
+            reference = name
+            reference_min = value
+
+    if reference_min is None or reference is None:  # defensive: refs non-empty
+        return insufficient("no usable reference among best_price_30 and history")
+
+    if current >= reference_min:
+        return FlagResult(
+            verdict=Verdict.NOT_GENUINE,
+            reason=(
+                f"akcija price {current} is not below the lowest known "
+                f"reference {reference_min} ({reference})"
+            ),
+            current_price=current,
+            best_price_30=chain_best,
+            regular_price=regular,
+            history_min=history_min,
+            history_days=history_days,
+            reference_min=reference_min,
+            reference=reference,
+        )
+    return FlagResult(
+        verdict=Verdict.GENUINE,
+        reason=(
+            f"akcija price {current} is below the lowest known reference "
+            f"{reference_min} ({reference})"
+        ),
+        current_price=current,
+        best_price_30=chain_best,
+        regular_price=regular,
+        history_min=history_min,
+        history_days=history_days,
+        reference_min=reference_min,
+        reference=reference,
+    )
