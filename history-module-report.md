@@ -16,7 +16,7 @@ follow in phase 2** (a later PR, after #89 and #17 merge — those lanes edit
 | File | What |
 |---|---|
 | `service/price_history.py` | The pure module. No router wiring, no imports of FastAPI. |
-| `tests/test_price_history.py` | 23 unit tests, no DB, no network — synthetic rows + a fake injected `db`. |
+| `tests/test_price_history.py` | 24 unit tests, no DB, no network — synthetic rows + a fake injected `db`. |
 | `evidence/history-module/` | `gates.log`, `falsification-stub.log`, `falsification-real.log`, `live-demo.log`. |
 | `history-module-report.md` | This file. |
 
@@ -164,6 +164,23 @@ genuine: unguarded module → test fails with the DB error
 passes (`evidence/history-module/p2-falsification-guarded.log`). Re-checked
 gates after the fix: ruff/format/ty exit 0, full pytest **343 passed**,
 zero skips (appended to `gates.log`).
+
+## P2b review fix (Codex, PR #6 at e39d759)
+
+Finding: chain codes supplied as a **list** (`chains=["LIDL"]`, or with
+surrounding whitespace) were forwarded unchanged by `_parse_chains`, while
+the string form strips + lowercases; the `code = ANY(...)` lookup then
+matched nothing and `compute_history` returned no history for the requested
+chain.
+
+Fix: the list form is now normalised identically to the string form — every
+entry stripped and lowercased, empties dropped — so `chains=[" lidl "]` and
+`chains="LIDL"` query the same codes. New regression test
+`test_compute_history_list_chain_codes_normalised_like_string_form` asserts
+both forms return the identical, non-empty history; its falsification is
+recorded in `evidence/history-module/p2b-falsification-unguarded.log`
+(list form un-normalised → test fails with empty history) and
+`p2b-falsification-guarded.log` (fixed → passes).
 
 ## Rollback
 

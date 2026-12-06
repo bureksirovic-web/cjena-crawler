@@ -500,6 +500,45 @@ def test_compute_history_town_scope_applies_rules_and_chain_filter():
     assert cp_call[1] == [1]
 
 
+def test_compute_history_list_chain_codes_normalised_like_string_form():
+    # P2 review finding (Codex, PR #6): the list form was forwarded
+    # un-normalised, so chains=[" lidl "] matched no chain and returned no
+    # history. Both forms must normalise identically (strip + lowercase).
+    obs = [
+        _obs(dt.date(2026, 12, 1), 1, 10, regular=Decimal("2.00")),
+        _obs(dt.date(2026, 12, 1), 2, 20, regular=Decimal("3.00")),
+    ]
+
+    def make_db():
+        return FakeDb(
+            products={("ean", "3856013110512"): PRODUCT},
+            chains=CHAINS,
+            towns={"zagreb": {"id": 5, "slug": "zagreb", "name": "Zagreb"}},
+            stores=[10, 20],
+            chain_products=[
+                {"id": 101, "product_id": 7, "chain_id": 1},
+                {"id": 102, "product_id": 7, "chain_id": 2},
+            ],
+            obs=obs,
+        )
+
+    via_list = asyncio.run(
+        compute_history(
+            make_db(), "3856013110512", town="zagreb", chains=[" lidl "], today=TODAY
+        )
+    )
+    via_string = asyncio.run(
+        compute_history(
+            make_db(), "3856013110512", town="zagreb", chains="LIDL", today=TODAY
+        )
+    )
+    # Same history either way — and non-empty (the un-fixed module returned
+    # an empty points list for the list form).
+    assert via_list == via_string
+    assert len(via_list["points"]) == 1
+    assert via_list["points"][0]["chain"] == "lidl"
+
+
 def test_compute_history_town_not_found():
     db = FakeDb(products={("ean", "3856013110512"): PRODUCT}, chains=CHAINS)
     with pytest.raises(TownNotFoundError):

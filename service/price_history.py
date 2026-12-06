@@ -330,14 +330,19 @@ class HistoryDb(Protocol):
 
 
 def _parse_chains(chains: str | list[str] | None) -> list[str] | None:
-    """Mirror of the endpoint's chain-parameter parsing: comma list ->
-    stripped, lowercased, dedupe-free list; empty/None -> None."""
+    """Parse chain codes: the string form (comma list) and the list form are
+    normalised IDENTICALLY — stripped and lowercased, empties dropped — so
+    ``chains=[" lidl "]`` and ``chains="LIDL"`` query the same codes.
+    Un-normalised list entries would silently match no chain
+    (P2 review finding, Codex, PR #6). Empty/None -> None."""
     if chains is None:
         return None
     if isinstance(chains, str):
-        out = [c.strip().lower() for c in chains.split(",") if c.strip()]
-        return out or None
-    return list(chains) or None
+        entries = chains.split(",")
+    else:
+        entries = list(chains)
+    out = [c.strip().lower() for c in entries if str(c).strip()]
+    return out or None
 
 
 async def compute_history(
