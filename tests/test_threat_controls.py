@@ -265,15 +265,20 @@ def test_cjena_ro_cannot_write(v2_dsn):
 
 
 def test_v2_router_has_no_mutating_routes(client):
-    # Issue #66 changed the invariant: POST /v2/users/ (registration) is the
-    # single sanctioned mutating /v2 route. Any new one must be listed here
-    # deliberately — the assertion fails closed on surprises.
+    # Issue #66 changed the invariant: POST /v2/users/ (registration) is a
+    # sanctioned mutating /v2 route. Issue #89 added a second one:
+    # POST /v2/basket/plan/ — pure computation over already-published prices
+    # (no writes; bounded input; rate-limited; read-only SQL with a 2 s
+    # statement_timeout; response carries public price data only).
+    # Any new mutating route must be listed here deliberately — the
+    # assertion fails closed on surprises.
     import service.main as main
 
+    sanctioned_post = {"/v2/users/", "/v2/basket/plan/"}
     for route in main.app.routes:
         path = getattr(route, "path", "")
         if path.startswith("/v2"):
             methods = getattr(route, "methods", set()) or set()
             assert methods <= {"GET", "HEAD", "OPTIONS", "POST"}, (path, methods)
             if "POST" in methods:
-                assert path == "/v2/users/", (path, methods)
+                assert path in sanctioned_post, (path, methods)

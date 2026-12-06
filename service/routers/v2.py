@@ -24,6 +24,9 @@ Nine frontend demands closed by this router (web-scaffold-report.md §f):
    can render €/kg and €/l.
 9. Basket — `/v2/basket/`: stores × items with totals; an incomplete store
    gets `total: null` + `missing_count` and can NEVER appear in `ranking`.
+10. Two-store basket plan — `POST /v2/basket/plan/` (owner ask, issue
+    bureksirovic-web/cjena-hr#89): where to buy the whole basket, one store
+    or two, via the vendored optimiser `service/basket_opt.py`.
 
 Security properties (plan-v2 §11, P14 threat sketch):
 - Read-only by construction: queries run on `service.db.ro.ReadOnlyDatabase`,
@@ -46,8 +49,10 @@ from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 
 from common.barcodes import normalize_barcode
+from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
 from service.config import settings
 from service.ratelimit import SlidingWindowRateLimiter
@@ -100,6 +105,7 @@ router = APIRouter(
 # --------------------------------------------------------------------------
 
 MAX_BASKET_ITEMS = 50
+MAX_PLAN_RAW_ITEMS = 1000  # raw POST body cap for /v2/basket/plan/ (#89)
 MAX_HISTORY_DAYS = 1095  # ~3 years; beyond that the UI uses weekly-only views
 MAX_LIST_LIMIT = 1000
 MAX_STORES_PER_TOWN = 500
@@ -1369,4 +1375,256 @@ async def stores_by_town(
         "count": len(stores),
         "limit": limit,
         "stores": stores,
+    }
+
+
+# --------------------------------------------------------------------------
+# Issue #89 (owner ask): two-store basket plan — F7/F8 of GOAL.md
+# --------------------------------------------------------------------------
+
+
+class BasketPlanItem(BaseModel):
+    """One requested basket line.
+
+    Typed loosely ON PURPOSE: ``ean``/``qty`` stay ``Any`` so pydantic never
+    coerces them, and the vendored optimiser (the single source of truth for
+    basket validation) rejects malformed quantities with ValueError/TypeError,
+    which this endpoint maps to 400. Pydantic 422 is reserved for structural
+    body errors only (missing ``town``, ``items`` not a list).
+    """
+
+    ean: Any = None
+    qty: Any = None
+
+
+class BasketPlanRequest(BaseModel):
+    town: str = Field(min_length=1, max_length=200)
+    items: list[BasketPlanItem]
+
+
+@router.post(
+    "/basket/plan/",
+    summary="Two-store basket plan — one store or two, cheapest (public)",
+)
+async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
+    """Where to buy the whole basket in one town: one store, two, or none.
+
+    Owner ask (issue bureksirovic-web/cjena-hr#89; GOAL.md features F7/F8):
+    - F7 — only stores that stock EVERY basket item compete for "single";
+      a store missing items can never be cheapest (the optimiser skips
+      incomplete stores entirely, mirroring GET /v2/basket/'s ranking rule).
+    - F8 — a two-store visit is offered ONLY when the split saves more than
+      €0 over the best single store; ties and losses fall back to
+      "single". The frontend maps single/none to hiding the section
+      ("never render najjeftinije over an empty set").
+
+    Contract (agreed seam, web/lib/api.ts getTwoStorePlan):
+    - duplicate EANs are summed SERVER-SIDE (normalised via normalize_barcode,
+      first-seen order preserved); a malformed qty anywhere is a 400, never
+      silently dropped — the optimiser validates every value;
+    - prices come from the SAME COALESCE(special_price, regular_price) path
+      (`_latest_prices` / `_EFF`) as GET /v2/basket/;
+    - `degraded: true` means the data is partial (thin coverage or no single
+      store completes the basket) — a degraded two-store plan is still a real
+      offer and must be rendered with its `note` and coverage counts;
+    - unknown EANs are reported (`unknown_eans`), not fatal;
+    - an empty basket is valid and yields recommendation "none".
+
+    Bounded: raw body ≤ 1000 entries (seam cap), distinct items ≤ 50 (same
+    as GET /v2/basket/), one town, per-store latest price on or before
+    today, statement_timeout applies, rate limiter inherited from the router.
+    """
+    if len(payload.items) > MAX_PLAN_RAW_ITEMS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Basket is limited to {MAX_PLAN_RAW_ITEMS} raw entries",
+        )
+
+    t = await _resolve_town(payload.town)
+    if t is None:
+        raise HTTPException(status_code=404, detail=f"Town '{payload.town}' not found")
+
+    # Sum duplicate EANs server-side. The first occurrence's qty is kept
+    # UNTOUCHED (no arithmetic) so the optimiser — not the summation — stays
+    # the validator of qty types; only genuine duplicates are added.
+    basket: dict[Any, Any] = {}
+    try:
+        for item in payload.items:
+            ean = item.ean
+            key: Any = normalize_barcode(ean) if isinstance(ean, str) and ean else ean
+            if key in basket:
+                basket[key] = basket[key] + item.qty
+            else:
+                basket[key] = item.qty
+    except TypeError as exc:  # unhashable ean, or bad-type qty arithmetic
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if len(basket) > MAX_BASKET_ITEMS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Basket is limited to {MAX_BASKET_ITEMS} items",
+        )
+
+    # Same store-scoping query as GET /v2/basket/ (town → store_town → chains
+    # → stores), no chain filter.
+    store_rows = [
+        dict(r)
+        for r in await _v2db().fetch(
+            """
+            SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
+                   COALESCE(s.address, st.address) AS address
+            FROM cjena.store_town st
+            JOIN public.chains c ON c.code = st.chain_code
+            JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
+            WHERE st.town_slug = $1
+              AND ($2::text[] IS NULL OR c.code = ANY($2::text[]))
+            ORDER BY c.code, s.code
+            """,
+            payload.town,
+            None,
+        )
+    ]
+    # store_town can map the same physical store more than once (Zagreb has
+    # two rows for tommy:10142 — store_keys "tommy:10142" and "tommy:10142#2"
+    # — both resolving to public.stores.id 701). The optimiser rejects
+    # duplicate store_ids, so collapse to one row per store_id (first wins;
+    # the duplicate rows are identical in every field read here). The
+    # data-level duplicate mapping row is filed as cjena-crawler#10.
+    seen_store_ids: set[str] = set()
+    deduped_store_rows = []
+    for r in store_rows:
+        sid = str(r["store_id"])
+        if sid not in seen_store_ids:
+            seen_store_ids.add(sid)
+            deduped_store_rows.append(r)
+    store_rows = deduped_store_rows
+    store_meta = {str(r["store_id"]): r for r in store_rows}
+
+    # Resolve EANs → product ids → chain_products → latest prices, reusing
+    # the exact lookup path of GET /v2/basket/ (incl. _EFF COALESCE rule).
+    ean_keys = [e for e in basket if isinstance(e, str)]
+    prod_rows = await _v2db().fetch(
+        "SELECT id, ean FROM public.products WHERE ean = ANY($1::text[])", ean_keys
+    )
+    ean_by_product = {r["id"]: r["ean"] for r in prod_rows}
+    found_eans = {r["ean"] for r in prod_rows}
+    unknown_eans = [e for e in basket if isinstance(e, str) and e not in found_eans]
+
+    cp_rows = await _v2db().fetch(
+        """
+        SELECT id, chain_id, product_id FROM public.chain_products
+        WHERE product_id = ANY($1::int[])
+        """,
+        list(ean_by_product.keys()),
+    )
+    ean_by_cp = {r["id"]: ean_by_product.get(r["product_id"]) for r in cp_rows}
+
+    today = dt.date.today()
+    store_ids = [r["store_id"] for r in store_rows]
+    price_rows: list[dict[str, Any]] = []
+    if ean_by_cp:
+        price_rows = await _latest_prices(list(ean_by_cp.keys()), today, store_ids)
+
+    # (store_id, ean) → eff_price; a missing key means "not carried".
+    price_index: dict[tuple[int, str], Any] = {}
+    for row in price_rows:
+        ean = ean_by_cp.get(row["chain_product_id"])
+        if ean:
+            price_index[(row["store_id"], ean)] = _f(row["eff_price"])
+
+    store_prices = [
+        StorePrices(
+            store_id=str(sr["store_id"]),
+            name=sr["address"] or sr["store_code"] or "",
+            chain_code=sr["chain_code"],
+            prices={
+                ean: price_index[(sr["store_id"], ean)]
+                for ean in basket
+                if (sr["store_id"], ean) in price_index
+            },
+        )
+        for sr in store_rows
+    ]
+
+    try:
+        result = optimize_basket(store_prices, basket)
+    except (ValueError, TypeError) as exc:  # malformed qty/ean/price → 400
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    def _store_ref(store_id: str) -> dict[str, Any]:
+        meta = store_meta.get(store_id, {})
+        chain = meta.get("chain_code", "")
+        return {
+            "store_id": store_id,
+            "store_code": meta.get("store_code"),
+            "address": meta.get("address"),
+            "chain": chain,
+            "chain_name": chain_display_name(chain),
+        }
+
+    single_out = None
+    if result.single is not None:
+        single_out = {
+            **_store_ref(result.single.store_id),
+            "total": _f(result.single.total),
+        }
+
+    pair_out = None
+    if result.pair is not None:
+        p = result.pair
+        pair_out = {
+            "store_a": _store_ref(p.store_a_id),
+            "store_b": _store_ref(p.store_b_id),
+            "total": _f(p.total),
+            "saving_vs_single": _f(p.saving_vs_single),
+            "trustworthy": p.trustworthy,
+            "untrustworthy_reason": p.untrustworthy_reason,
+            "split": [
+                {
+                    "ean": line.ean,
+                    "store_id": line.store_id,
+                    "store_name": line.store_name,
+                    "unit_price": _f(line.unit_price),
+                    "qty": line.qty,
+                    "line_total": _f(line.line_total),
+                }
+                for line in p.split
+            ],
+        }
+
+    return {
+        "town": payload.town,
+        "town_name": t["name"],
+        "as_of": today.isoformat(),
+        "items_requested": len(payload.items),
+        "basket_size": result.basket_size,
+        "stores_considered": result.stores_considered,
+        "unknown_eans": unknown_eans,
+        "recommendation": result.recommendation,  # "pair" | "single" | "none"
+        "degraded": result.degraded,
+        "note": result.note,
+        "single": single_out,
+        "single_reason": result.single_reason,
+        "pair": pair_out,
+        "pair_reason": result.pair_reason,
+        "coverage": {
+            "basket_size": result.coverage.basket_size,
+            "comparable_items": result.coverage.comparable_items,
+            "coverage_fraction": _f(result.coverage.coverage_fraction),
+            "thin": result.coverage.thin,
+            "per_item": [
+                {
+                    "ean": ic.ean,
+                    "stores_with_price": ic.stores_with_price,
+                    "chains_with_price": ic.chains_with_price,
+                    "comparable": ic.comparable,
+                }
+                for ic in result.coverage.per_item
+            ],
+        },
+        "rule": (
+            "F7: only stores stocking EVERY item compete for 'single' — a "
+            "store missing items is never cheapest. F8: a two-store visit is "
+            "offered only when it saves > €0 over the best single store; "
+            "ties/losses fall back to 'single'."
+        ),
     }

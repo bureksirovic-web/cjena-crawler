@@ -1,0 +1,295 @@
+# E2E probe — POST /v2/basket/plan/ (two-store visit optimisation)
+#
+# Service: lane worktree lane/basket-endpoint (dedupe fix applied),
+#          uvicorn service.main:app on 127.0.0.1:8127, read-only cjena DB.
+# Date: 2026-12-07. Commands below are exact and reproducible.
+
+## Virovitica — 13 mapped stores, 3-item basket (two-store offer)
+
+```console
+$ curl -s -X POST http://127.0.0.1:8127/v2/basket/plan/ -H 'Content-Type: application/json' -d '{"town": "virovitica", "items": [{"ean": "3856007902840", "qty": 1}, {"ean": "3858884600062", "qty": 1}, {"ean": "3850102507979", "qty": 1}]}'
+```
+
+```json
+{
+  "town": "virovitica",
+  "town_name": "Virovitica",
+  "as_of": "2026-12-07",
+  "items_requested": 3,
+  "basket_size": 3,
+  "stores_considered": 13,
+  "unknown_eans": [],
+  "recommendation": "pair",
+  "degraded": false,
+  "note": "Visit two stores (Trg Dr. Franje Tuđmana 8 + Pejačevićeva Ulica 2) and save €0.12 versus the cheapest single store.",
+  "single": {
+    "store_id": "4648",
+    "store_code": "4968",
+    "address": "Osječka ulica bb",
+    "chain": "mueller",
+    "chain_name": "Müller",
+    "total": 4.79
+  },
+  "single_reason": null,
+  "pair": {
+    "store_a": {
+      "store_id": "2101",
+      "store_code": "0736",
+      "address": "Trg Dr. Franje Tuđmana 8",
+      "chain": "konzum",
+      "chain_name": "Konzum"
+    },
+    "store_b": {
+      "store_id": "1072",
+      "store_code": "1495",
+      "address": "Pejačevićeva Ulica 2",
+      "chain": "studenac",
+      "chain_name": "Studenac"
+    },
+    "total": 4.67,
+    "saving_vs_single": 0.12,
+    "trustworthy": true,
+    "untrustworthy_reason": null,
+    "split": [
+      {
+        "ean": "3856007902840",
+        "store_id": "1072",
+        "store_name": "Pejačevićeva Ulica 2",
+        "unit_price": 3.29,
+        "qty": 1,
+        "line_total": 3.29
+      },
+      {
+        "ean": "3858884600062",
+        "store_id": "2101",
+        "store_name": "Trg Dr. Franje Tuđmana 8",
+        "unit_price": 0.89,
+        "qty": 1,
+        "line_total": 0.89
+      },
+      {
+        "ean": "3850102507979",
+        "store_id": "2101",
+        "store_name": "Trg Dr. Franje Tuđmana 8",
+        "unit_price": 0.49,
+        "qty": 1,
+        "line_total": 0.49
+      }
+    ]
+  },
+  "pair_reason": null,
+  "coverage": {
+    "basket_size": 3,
+    "comparable_items": 3,
+    "coverage_fraction": 1.0,
+    "thin": false,
+    "per_item": [
+      {
+        "ean": "3856007902840",
+        "stores_with_price": 11,
+        "chains_with_price": 8,
+        "comparable": true
+      },
+      {
+        "ean": "3858884600062",
+        "stores_with_price": 11,
+        "chains_with_price": 8,
+        "comparable": true
+      },
+      {
+        "ean": "3850102507979",
+        "stores_with_price": 11,
+        "chains_with_price": 8,
+        "comparable": true
+      }
+    ]
+  },
+  "rule": "F7: only stores stocking EVERY item compete for 'single' — a store missing items is never cheapest. F8: a two-store visit is offered only when it saves > €0 over the best single store; ties/losses fall back to 'single'."
+}
+```
+
+-> recommendation=pair stores_considered=13 degraded=False
+
+## Zagreb — 433 distinct stores (434 mapping rows, store_id 701 duplicated and deduped), 3-item basket
+
+```console
+$ curl -s -X POST http://127.0.0.1:8127/v2/basket/plan/ -H 'Content-Type: application/json' -d '{"town": "zagreb", "items": [{"ean": "3856007902840", "qty": 1}, {"ean": "3858884600062", "qty": 1}, {"ean": "3850102507979", "qty": 1}]}'
+```
+
+```json
+{
+  "town": "zagreb",
+  "town_name": "Zagreb",
+  "as_of": "2026-12-07",
+  "items_requested": 3,
+  "basket_size": 3,
+  "stores_considered": 433,
+  "unknown_eans": [],
+  "recommendation": "pair",
+  "degraded": false,
+  "note": "Visit two stores (Aleja Javora 2A + Ulica Božidara Magovca 155) and save €0.16 versus the cheapest single store.",
+  "single": {
+    "store_id": "4626",
+    "store_code": "3597",
+    "address": "Slavonska avenija 11d",
+    "chain": "mueller",
+    "chain_name": "Müller",
+    "total": 4.79
+  },
+  "single_reason": null,
+  "pair": {
+    "store_a": {
+      "store_id": "1830",
+      "store_code": "0010",
+      "address": "Aleja Javora 2A",
+      "chain": "konzum",
+      "chain_name": "Konzum"
+    },
+    "store_b": {
+      "store_id": "853",
+      "store_code": "1112",
+      "address": "Ulica Božidara Magovca 155",
+      "chain": "studenac",
+      "chain_name": "Studenac"
+    },
+    "total": 4.63,
+    "saving_vs_single": 0.16,
+    "trustworthy": true,
+    "untrustworthy_reason": null,
+    "split": [
+      {
+        "ean": "3856007902840",
+        "store_id": "853",
+        "store_name": "Ulica Božidara Magovca 155",
+        "unit_price": 3.29,
+        "qty": 1,
+        "line_total": 3.29
+      },
+      {
+        "ean": "3858884600062",
+        "store_id": "1830",
+        "store_name": "Aleja Javora 2A",
+        "unit_price": 0.85,
+        "qty": 1,
+        "line_total": 0.85
+      },
+      {
+        "ean": "3850102507979",
+        "store_id": "1830",
+        "store_name": "Aleja Javora 2A",
+        "unit_price": 0.49,
+        "qty": 1,
+        "line_total": 0.49
+      }
+    ]
+  },
+  "pair_reason": null,
+  "coverage": {
+    "basket_size": 3,
+    "comparable_items": 3,
+    "coverage_fraction": 1.0,
+    "thin": false,
+    "per_item": [
+      {
+        "ean": "3856007902840",
+        "stores_with_price": 405,
+        "chains_with_price": 10,
+        "comparable": true
+      },
+      {
+        "ean": "3858884600062",
+        "stores_with_price": 422,
+        "chains_with_price": 12,
+        "comparable": true
+      },
+      {
+        "ean": "3850102507979",
+        "stores_with_price": 417,
+        "chains_with_price": 12,
+        "comparable": true
+      }
+    ]
+  },
+  "rule": "F7: only stores stocking EVERY item compete for 'single' — a store missing items is never cheapest. F8: a two-store visit is offered only when it saves > €0 over the best single store; ties/losses fall back to 'single'."
+}
+```
+
+-> recommendation=pair stores_considered=433 degraded=False
+
+## Zagreb — lead's exact repro (single item) that previously returned 400 duplicate store_id '701'
+
+```console
+$ curl -s -X POST http://127.0.0.1:8127/v2/basket/plan/ -H 'Content-Type: application/json' -d '{"town": "zagreb", "items": [{"ean": "3856007902840", "qty": 1}]}'
+```
+
+```json
+{
+  "town": "zagreb",
+  "town_name": "Zagreb",
+  "as_of": "2026-12-07",
+  "items_requested": 1,
+  "basket_size": 1,
+  "stores_considered": 433,
+  "unknown_eans": [],
+  "recommendation": "single",
+  "degraded": true,
+  "note": "Buy everything at Vrapčanska Ulica 217A for €3.29. A two-store visit could not be assessed: coverage too thin to trust a two-store saving: only 1 of 1 basket items (100%) are carried by 2+ stores.",
+  "single": {
+    "store_id": "1014",
+    "store_code": "1384",
+    "address": "Vrapčanska Ulica 217A",
+    "chain": "studenac",
+    "chain_name": "Studenac",
+    "total": 3.29
+  },
+  "single_reason": null,
+  "pair": {
+    "store_a": {
+      "store_id": "2652",
+      "store_code": "P-7102",
+      "address": "Dubrava 47",
+      "chain": "bipa",
+      "chain_name": "Bipa"
+    },
+    "store_b": {
+      "store_id": "853",
+      "store_code": "1112",
+      "address": "Ulica Božidara Magovca 155",
+      "chain": "studenac",
+      "chain_name": "Studenac"
+    },
+    "total": 3.29,
+    "saving_vs_single": 0.0,
+    "trustworthy": false,
+    "untrustworthy_reason": "coverage too thin to trust a two-store saving: only 1 of 1 basket items (100%) are carried by 2+ stores",
+    "split": [
+      {
+        "ean": "3856007902840",
+        "store_id": "853",
+        "store_name": "Ulica Božidara Magovca 155",
+        "unit_price": 3.29,
+        "qty": 1,
+        "line_total": 3.29
+      }
+    ]
+  },
+  "pair_reason": null,
+  "coverage": {
+    "basket_size": 1,
+    "comparable_items": 1,
+    "coverage_fraction": 1.0,
+    "thin": true,
+    "per_item": [
+      {
+        "ean": "3856007902840",
+        "stores_with_price": 405,
+        "chains_with_price": 10,
+        "comparable": true
+      }
+    ]
+  },
+  "rule": "F7: only stores stocking EVERY item compete for 'single' — a store missing items is never cheapest. F8: a two-store visit is offered only when it saves > €0 over the best single store; ties/losses fall back to 'single'."
+}
+```
+
+-> recommendation=single stores_considered=433 degraded=True
