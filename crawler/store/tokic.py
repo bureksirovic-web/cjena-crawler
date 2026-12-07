@@ -55,7 +55,9 @@ class TokicCrawler(BaseCrawler):
     TIMEOUT = 120.0
 
     # /tok-data/uploads/cjenici/<YYYY-MM-DD>/<filename>.csv
-    DATE_IN_PATH_PATTERN = re.compile(r"/cjenici/(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2})/")
+    DATE_IN_PATH_PATTERN = re.compile(
+        r"/cjenici/(?P<year>\d{4})-(?P<month>\d{2})-(?P<day>\d{2})/"
+    )
 
     # 74867487620_SPECIJALIZIRANA_..._SLAVONSKAAV3_10000ZAGREB_P002_ROBA_005_20261205_0630.csv
     FILE_PATTERN = re.compile(
@@ -138,7 +140,12 @@ class TokicCrawler(BaseCrawler):
         m = self.STORE_LABEL_PATTERN.match(data_name)
         if m:
             label = m["label"]
-            return f"Tokić {label}", m["address"].strip(), m["city"].strip(), "poslovnica"
+            return (
+                f"Tokić {label}",
+                m["address"].strip(),
+                m["city"].strip(),
+                "poslovnica",
+            )
 
         if data_name == "Webshop":
             return "Tokić webshop", "", "", "webshop"
@@ -238,7 +245,9 @@ class TokicCrawler(BaseCrawler):
                     logger.warning(f"{self.CHAIN}: no date in URL path, skipping {url}")
                     continue
                 file_date = datetime.date(
-                    int(path_date["year"]), int(path_date["month"]), int(path_date["day"])
+                    int(path_date["year"]),
+                    int(path_date["month"]),
+                    int(path_date["day"]),
                 )
                 available.add(file_date)
                 if file_date != date:
@@ -256,7 +265,9 @@ class TokicCrawler(BaseCrawler):
                 continue
 
             if store_id in seen_stores:
-                logger.warning(f"{self.CHAIN}: duplicate store id {store_id!r}, keeping the first")
+                logger.warning(
+                    f"{self.CHAIN}: duplicate store id {store_id!r}, keeping the first"
+                )
                 continue
             seen_stores.add(store_id)
 

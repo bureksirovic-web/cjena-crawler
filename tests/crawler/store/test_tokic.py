@@ -52,7 +52,9 @@ def crawler():
 @pytest.fixture(scope="module")
 def fixture_texts():
     """The raw text of both real excerpts."""
-    return {name: (FIXTURES / name).read_text(encoding="utf-8") for name in FIXTURE_FILES}
+    return {
+        name: (FIXTURES / name).read_text(encoding="utf-8") for name in FIXTURE_FILES
+    }
 
 
 def test_chain_and_index_url():
@@ -88,7 +90,7 @@ def test_price_and_unit_price_match_the_published_values(crawler, fixture_texts,
 
 @pytest.mark.parametrize("name", FIXTURE_FILES)
 def test_anchor_price_is_published_without_a_date(crawler, fixture_texts, name):
-    """"Bazna cijena" is the anchor; its header states no reference date."""
+    """ "Bazna cijena" is the anchor; its header states no reference date."""
     products = crawler.parse_csv(fixture_texts[name], delimiter=";")
     assert all(p.anchor_price is not None for p in products)
     assert all(p.anchor_price_date is None for p in products)
@@ -277,7 +279,9 @@ def test_get_index_filters_by_date_and_parses_stores(monkeypatch):
     assert set(by_id) == {"WEB", "P002"}
 
     url, store = by_id["WEB"]
-    assert url.endswith("74867487620_PRODAJA_PUTEM_INTERNETA_X_10360SESVETE_WEB_ROBA_006_20261207_0630.csv")
+    assert url.endswith(
+        "74867487620_PRODAJA_PUTEM_INTERNETA_X_10360SESVETE_WEB_ROBA_006_20261207_0630.csv"
+    )
     assert store.chain == "tokic"
     assert store.name == "Tokić webshop"
     assert store.store_type == "webshop"
@@ -286,7 +290,9 @@ def test_get_index_filters_by_date_and_parses_stores(monkeypatch):
 
     url, store = by_id["P002"]
     # Two files for the date: the later export (1200) wins.
-    assert url.endswith("74867487620_SPECIJALIZIRANA_Y_10000ZAGREB_P002_ROBA_005_20261207_1200.csv")
+    assert url.endswith(
+        "74867487620_SPECIJALIZIRANA_Y_10000ZAGREB_P002_ROBA_005_20261207_1200.csv"
+    )
     assert store.name == "Tokić Poslovnica 2"
     assert store.store_type == "poslovnica"
     assert store.street_address == "Slavonska av. 3"
