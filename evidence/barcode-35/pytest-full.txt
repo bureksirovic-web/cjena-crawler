@@ -1,0 +1,4 @@
+$ uv run --frozen pytest -q -o addopts= (full suite)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+755 passed, 5 skipped, 17 warnings in 134.80s (0:02:14)

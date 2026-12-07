@@ -1,0 +1,4 @@
+$ uv run --frozen pytest -q -o addopts= tests/test_barcodes_restricted.py
+......................                                                   [100%]
+22 passed in 0.09s
+exit=0

@@ -47,6 +47,35 @@ def _is_restricted(digits: str) -> bool:
     return prefix in ("02", "04") or "20" <= prefix <= "29"
 
 
+def is_restricted(barcode: str | None) -> bool:
+    """Whether ``barcode`` is a GS1 Restricted Circulation Number (issue #35).
+
+    Public predicate mirroring EXACTLY the restricted-circulation branch of
+    :func:`normalize_barcode`: the code is classified on its zero-stripped
+    canonical form (see :func:`_is_restricted`), so a padded in-store code and
+    its bare form get the same verdict, and synthetic ``chain:product_id``
+    codes / short or non-numeric values are never restricted.
+
+    ``normalize_barcode`` leaves restricted codes untouched (raw digits
+    preserved); callers that resolve products globally (issue #35: the
+    cross-chain product map in ``service.db.import``) use this predicate to
+    keep restricted codes chain-scoped instead of merging them.
+
+    Degenerate all-zero codes are NOT restricted here: they are not GTINs at
+    all, and :func:`normalize_barcode` leaves them as-is; keeping them on the
+    global map preserves the pre-#35 behaviour for that edge case.
+    """
+    if not barcode:
+        return False
+    bc = barcode.strip()
+    if ":" in bc:
+        return False
+    if not (len(bc) >= 8 and bc.isdigit()):
+        return False
+    stripped = bc.lstrip("0")
+    return bool(stripped) and _is_restricted(stripped)
+
+
 def normalize_barcode(barcode: str | None) -> str | None:
     """Canonicalize a real EAN by stripping leading zeros.
 

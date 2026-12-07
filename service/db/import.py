@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from time import time
 from typing import Any, Dict, List
 
-from common.barcodes import normalize_barcode
+from common.barcodes import is_restricted, normalize_barcode
 from service.config import settings
 from service.db.models import Chain, ChainProduct, Price, Store
 from service.db.stats import compute_stats
@@ -298,6 +298,39 @@ def _metadata_differs(stored: dict[str, Any], incoming: dict[str, Any]) -> bool:
     )
 
 
+def product_map_key(barcode: str, chain_code: str) -> str:
+    """Key under which ``barcode`` resolves to a global product id (issue #35).
+
+    The ``barcodes`` map (and ``products.ean``, which is UNIQUE) is the GLOBAL
+    cross-chain product map: one key = one product shared by every chain.
+    That is correct for genuine GS1/EAN codes — the same GTIN at two retailers
+    IS the same product — but NOT for restricted-circulation codes (GS1 RCN:
+    in-store/region codes, detected by :func:`common.barcodes.is_restricted`).
+    Two retailers reusing the same internal digits for different goods must
+    stay two products, so restricted codes get a chain-scoped key using the
+    same ``chain:code`` synthetic convention the importer already uses for
+    codes without an EAN: ``f"{chain_code}:{barcode}"``. The raw digits are
+    preserved verbatim (``normalize_barcode`` leaves restricted codes
+    untouched, and the scope prefix only wraps them); genuine codes are
+    returned unchanged and keep their global resolution.
+
+    Chain-scoped keys are chain-local by construction, so the same restricted
+    code at two chains yields two different keys — and therefore two
+    different ``products`` rows via ``db.add_ean`` (UNIQUE on ``ean``).
+
+    Args:
+        barcode: The canonicalized barcode from ``clean_barcode``.
+        chain_code: Code of the chain the barcode belongs to.
+
+    Returns:
+        The key to use in the ``barcodes`` map and as the ``db.add_ean``
+        value for this barcode.
+    """
+    if is_restricted(barcode):
+        return f"{chain_code}:{barcode}"
+    return barcode
+
+
 async def process_products(
     products_path: Path,
     chain_id: int,
@@ -314,7 +347,10 @@ async def process_products(
         products_path: Path to the products CSV file.
         chain_id: ID of the chain to which these products belong.
         chain_code: Code of the retail chain.
-        barcodes: Dictionary mapping EAN codes to global product IDs.
+        barcodes: Dictionary mapping EAN codes to global product IDs. Keyed
+            by :func:`product_map_key` (issue #35): plain EANs globally,
+            chain-scoped ``chain:code`` keys for restricted-circulation
+            codes, which must never merge across chains.
 
     Returns:
         A dictionary mapping product codes to their database IDs for the chain.
@@ -381,7 +417,12 @@ async def process_products(
             to_write.append(cp)
             continue
 
-        incoming_product_id = barcodes.get(cp["barcode"])
+        # Issue #35: restricted-circulation codes resolve chain-scoped, so
+        # the stored row is compared against the chain's own product, never
+        # against another chain's global merge of the same digits.
+        incoming_product_id = barcodes.get(
+            product_map_key(cp["barcode"], chain_code)
+        )
         if incoming_product_id is None or incoming_product_id != cur["product_id"]:
             # The barcode changed (or is new): this code now points at a
             # different global product, so the row must be updated.
@@ -400,12 +441,15 @@ async def process_products(
 
     n_new_barcodes = 0
     for product in to_write:
-        barcode = product["barcode"]
-        if barcode in barcodes:
+        # Issue #35: the map key (and the products.ean value) is chain-scoped
+        # for restricted-circulation codes, so the same internal digits at two
+        # chains create two products rows instead of merging into one.
+        key = product_map_key(product["barcode"], chain_code)
+        if key in barcodes:
             continue
 
-        global_product_id = await db.add_ean(barcode)
-        barcodes[barcode] = global_product_id
+        global_product_id = await db.add_ean(key)
+        barcodes[key] = global_product_id
         n_new_barcodes += 1
 
     if n_new_barcodes:
@@ -415,7 +459,8 @@ async def process_products(
     for product in to_write:
         barcode = product["barcode"]
         code = product["product_id"]
-        global_product_id = barcodes[barcode]
+        # Same chain-scoped key as the add_ean loop above.
+        global_product_id = barcodes[product_map_key(barcode, chain_code)]
 
         products_to_create.append(
             ChainProduct(
