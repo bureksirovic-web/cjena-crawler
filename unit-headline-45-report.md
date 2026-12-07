@@ -94,9 +94,17 @@ konzum: 'kom'->'kg'  qty='0.30 kg' name='BISKVIT JAFFA KEKS NARANČA 300g'
 
 Rows where `unit_price == price` (the crawler's per-piece fallback, `base.py:811`) are NOT relabeled. This is measured: 450,611 chain_products have all rows with `unit_price == price` (indistinguishable from the fallback). These rows keep the sales unit because there is no separate per-base price to label. The relabel only fires when `unit_price != price` AND the implied pack size is plausible for the family.
 
-## CI caveat
+## CI note
 
-The GitHub Actions "Build" workflow does not schedule PR runs (only push to main). "No checks reported" on a PR is expected for this repo. The test suite is run locally via `uv run pytest` (733 passed, 5 skipped, EXIT:0).
+The Build workflow (`.github/workflows/ci.yml`) **does** run on `pull_request` (trigger configured; measured: PR runs fire on lane branches and this PR). The earlier caveat that "the Build workflow does not schedule PR runs" is outdated for the current repo state.
+
+However, the lane-check command (`uv run --frozen ruff check && uv run --frozen pytest`) does **not** include `ruff format --check` or `ty check`, which CI runs. A format-only issue can therefore pass the local lane-check but fail CI. This PR's second commit (`0c113d6`) is exactly that: a `ruff format` fixup (blank line, line wrap, trailing newlines) that CI caught after the local lane-check passed.
+
+All checks are green locally and match what CI runs:
+- `ruff check`: All checks passed
+- `ruff format --check`: 133 files already formatted
+- `ty check`: All checks passed
+- `pytest`: 733 passed, 5 skipped, EXIT:0
 
 ## Files changed
 
