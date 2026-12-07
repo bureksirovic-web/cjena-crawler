@@ -1,0 +1,613 @@
+name_folded,slug,name,municipality,county,lat,lon,note
+antonci,antonci,Antonci,Grožnjan-Grisignana,Istarska županija,45.36691,13.78714,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+antonci,antonci-2,Antonci,Grožnjan-Grisignana,Istarska županija,45.36691,13.78714,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+babici,babici,Babići,Umag-Umago,Istarska županija,45.39143,13.55822,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+babici,babici-2,Babići,Umag-Umago,Istarska županija,45.39143,13.55822,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+babinac,babinac,Babinac,Velika Pisanica,Bjelovarsko-bilogorska županija,45.82919,17.04422,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+babinac,babinac-2,Babinac,Velika Pisanica,Bjelovarsko-bilogorska županija,45.82919,17.04422,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+banja,banja,Banja,Dubrovačko primorje,Dubrovačko-neretvanska županija,42.77639,17.88667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+banja,banja-2,Banja,Vrgorac,Splitsko-dalmatinska županija,43.21972,17.38111,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+bankovci,bankovci,Bankovci,Požega,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+bankovci,bankovci-2,Bankovci,Zdenci,Virovitičko-podravska županija,45.56667,17.96667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+banovci,banovci,Banovci,Bebrina,Brodsko-posavska županija,45.08222,17.83806,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+banovci,banovci-2,Banovci,Nijemci,Vukovarsko-srijemska županija,45.18528,19.06528,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+barat,barat,Barat,Kanfanar,Istarska županija,45.15139,13.81639,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+barat,barat-2,Barat,Kanfanar,Istarska županija,45.15139,13.81639,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+baredine,baredine,Baredine,Buje,Istarska županija,45.37639,13.66195,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+baredine,baredine-2,Baredine,Buje,Istarska županija,45.37639,13.66195,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+barusici,barusici,Barušići,Buzet,Istarska županija,45.34583,13.91861,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+barusici,barusici-2,Barušići,Malinska,Primorsko-goranska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+batina,batina,Batina,Draž,Osječko-baranjska županija,45.84611,18.85,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+batina,batina-2,Batina,Kutina,Sisačko-moslavačka županija,45.47222,16.81778,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+batinjani,batinjani,Batinjani,Daruvar,Bjelovarsko-bilogorska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+batinjani,batinjani-2,Batinjani,Pakrac,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+belaj,belaj,Belaj,Cerovlje,Istarska županija,45.2709,14.10217,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+belaj,belaj-2,Belaj,Barilović,Karlovačka županija,45.42518,15.5492,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+belavici,belavici,Belavići,Marčana,Istarska županija,45.00149,14.00312,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+belavici,belavici-2,Belavići,Duga Resa,Karlovačka županija,45.42152,15.4771,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+bogatic,bogatic,Bogatić,Promina,Šibensko-kninska županija,43.94605,16.01206,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+bogatic,bogatic-2,Bogatić,Promina,Šibensko-kninska županija,43.94605,16.01206,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+boksic,boksic,Bokšić,Đurđenovac,Osječko-baranjska županija,45.58806,18.03167,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+boksic,boksic-2,Bokšić,Tompojevci,Vukovarsko-srijemska županija,45.21278,19.07278,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+borovik,borovik,Borovik,Drenje,Osječko-baranjska županija,45.39507,18.19716,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+borovik,borovik-2,Borovik,Town of Komiža,Splitsko-dalmatinska županija,43.03379,16.13114,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brajkovici,brajkovici,Brajkovići,Kanfanar,Istarska županija,45.11,13.76361,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brajkovici,brajkovici-2,Brajkovići,Kanfanar,Istarska županija,45.11,13.76361,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brcici,brcici,Brčići,Poreč,Istarska županija,45.26248,13.66735,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brcici,brcici-2,Brčići,Poreč,Istarska županija,45.26248,13.66735,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brdani,brdjani,Brđani,Rešetari,Brodsko-posavska županija,45.25444,17.47556,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brdani,brdjani-2,Brđani,Brestovac,Požeško-slavonska županija,45.38833,17.56722,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+breza,breza,Breza,Bjelovar,Bjelovarsko-bilogorska županija,45.86667,16.71667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+breza,breza-2,Breza,Klana,Primorsko-goranska županija,45.42111,14.34389,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezani,brezani,Brezani,Rakovec,Zagrebačka županija,45.91667,16.33333,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezani,brezani-2,Brežani,Karlovac,Karlovačka županija,45.47,15.70028,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezani,brezani-3,Brežani,Sveti Petar Orehovec,Koprivničko-križevačka županija,46.05,16.43333,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezik,brezik,Brezik,Gospić,Ličko-senjska županija,44.43028,15.50583,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezik,brezik-2,Brezik,Lukač,Virovitičko-podravska županija,45.86407,17.40629,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezik,brezik-3,Brezik,Lukač,Virovitičko-podravska županija,45.86407,17.40629,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezine,brezine,Brezine,Lipik,Požeško-slavonska županija,45.45901,17.04971,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezine,brezine-2,Brezine,Farkaševac,Zagrebačka županija,45.91997,16.66908,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezje,brezje,Brezje,Gornja Stubica,Krapinsko-zagorska županija,45.97311,16.00852,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezje,brezje-2,Brezje,Sveti Juraj na Bregu,Međimurska županija,46.41617,16.39387,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezje,brezje-3,Brezje,Sveta Nedelja,Zagrebačka županija,45.79182,15.78565,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezje,brezje-4,Brezje,Sveta Nedelja,Zagrebačka županija,45.79182,15.78565,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezovac,brezovac,Brezovac,Bjelovar,Bjelovarsko-bilogorska županija,45.8675,16.84083,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezovac,brezovac-2,Brezovac,Rakovica,Karlovačka županija,45.04694,15.65583,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezovac,brezovac-3,Brezovac,Novska,Sisačko-moslavačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezovica,brezovica,Brezovica,Zagreb,Grad Zagreb,45.72741,15.91077,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezovica,brezovica-2,Brezovica,Marijanci,Osječko-baranjska županija,45.65779,18.24263,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brezovica,brezovica-3,Brezovica,Gradina,Virovitičko-podravska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+bribir,bribir,Bribir,Vinodolska općina,Primorsko-goranska županija,45.16111,14.76472,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+bribir,bribir-2,Bribir,Skradin,Šibensko-kninska županija,43.92157,15.84405,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brnobici,brnobici,Brnobići,Kaštelir-Labinci,Istarska županija,45.29995,13.6851,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+brnobici,brnobici-2,Brnobići,Kaštelir-Labinci,Istarska županija,45.29995,13.6851,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+bucje,bucje,Bučje,Pleternica,Požeško-slavonska županija,45.23111,17.78306,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+bucje,bucje-2,Bučje,Pleternica,Požeško-slavonska županija,45.23111,17.78306,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+budak,budak,Budak,Gospić,Ličko-senjska županija,44.58778,15.39472,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+budak,budak-2,Budak,Stankovci,Zadarska županija,43.91972,15.68111,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+buici,buici,Buići,Župa dubrovačka,Dubrovačko-neretvanska županija,42.64111,18.19556,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+buici,buici-2,Buići,Poreč,Istarska županija,45.21574,13.66517,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+bukevje,bukevje,Bukevje,Orle,Zagrebačka županija,45.71656,16.21357,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+bukevje,bukevje-2,Bukevje,Orle,Zagrebačka županija,45.71656,16.21357,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+bukovica,bukovica,Bukovica,Rešetari,Brodsko-posavska županija,45.28525,17.43772,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+bukovica,bukovica-2,Bukovica,Topusko,Sisačko-moslavačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+buzin,buzin,Buzin,Zagreb,Grad Zagreb,45.75,16,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+buzin,buzin-2,Buzin,Skrad,Primorsko-goranska županija,45.43018,14.87811,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+catrnja,catrnja,Čatrnja,Rakovica,Karlovačka županija,44.95028,15.64667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+catrnja,catrnja-2,Čatrnja,Rakovica,Karlovačka županija,44.95028,15.64667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+celine,celine,Celine,Podturen,Međimurska županija,46.46036,16.5041,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+celine,celine-2,Celine,Vrbovec,Zagrebačka županija,45.89306,16.40472,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+celine,celine-3,Celine,Vrbovec,Zagrebačka županija,45.89306,16.40472,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cere,cere,Cere,Žminj,Istarska županija,45.11139,13.95306,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cere,cere-2,Cere,Žminj,Istarska županija,45.11139,13.95306,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cerje,cerje,Cerje,Zagreb,Grad Zagreb,45.83035,16.19041,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cerje,cerje-2,Cerje,Samobor,Zagrebačka županija,45.77677,15.69355,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cerovac,cerovac,Cerovac,Bizovac,Osječko-baranjska županija,45.56889,18.51083,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cerovac,cerovac-2,Cerovac,Jakšić,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cerovac,cerovac-3,Cerovac,Gračac,Zadarska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cicvare,cicvare,Cicvare,Pakrac,Požeško-slavonska županija,45.42919,17.3403,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cicvare,cicvare-2,Cicvare,Skradin,Šibensko-kninska županija,43.915,15.78944,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ciglenica,ciglenica,Ciglenica,Garešnica,Bjelovarsko-bilogorska županija,45.55861,16.93611,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ciglenica,ciglenica-2,Ciglenica,Popovača,Sisačko-moslavačka županija,45.53411,16.71868,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ciglenik,ciglenik,Ciglenik,Oriovac,Brodsko-posavska županija,45.18121,17.70613,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ciglenik,ciglenik-2,Ciglenik,Kutjevo,Požeško-slavonska županija,45.35333,17.89861,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+citluk,citluk,Čitluk,Sinj,Splitsko-dalmatinska županija,43.74396,16.65469,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+citluk,citluk-2,Čitluk,Promina,Šibensko-kninska županija,43.97281,16.06901,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+crecan,crecan,Črečan,Nedelišće,Međimurska županija,46.39407,16.34354,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+crecan,crecan-2,Črečan,Sveti Ivan Zelina,Zagrebačka županija,45.97554,16.26343,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+crni potok,crni-potok,Crni Potok,Podcrkavlje,Brodsko-posavska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+crni potok,crni-potok-2,Crni Potok,Topusko,Sisačko-moslavačka županija,45.23244,15.87458,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+crno,crno,Crno,Novi Vinodolski,Primorsko-goranska županija,45.13359,14.873,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+crno,crno-2,Crno,Zadar,Zadarska županija,44.11417,15.29111,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cukovec,cukovec,Čukovec,Prelog,Međimurska županija,46.34697,16.7064,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cukovec,cukovec-2,Čukovec,Ludbreg,Varaždinska županija,46.22917,16.66194,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cusi,cusi,Čuši,Poreč,Istarska županija,45.17936,13.66529,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cusi,cusi-2,Čuši,Poreč,Istarska županija,45.17936,13.66529,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cvrljevo,cvrljevo,Čvrljevo,Unešić,Šibensko-kninska županija,43.7,16.31667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+cvrljevo,cvrljevo-2,Čvrljevo,Unešić,Šibensko-kninska županija,43.7,16.31667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dabar,dabar,Dabar,Otočac,Ličko-senjska županija,44.955,15.31,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dabar,dabar-2,Dabar,Hrvace,Splitsko-dalmatinska županija,43.83083,16.55694,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dane,dane,Dane,Lanišće,Istarska županija,45.47,14.04056,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dane,dane-2,Dane,Samobor,Zagrebačka županija,45.78492,15.50781,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dereza,dereza,Dereza,Čazma,Bjelovarsko-bilogorska županija,45.75626,16.59987,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dereza,dereza-2,Dereza,Pakrac,Požeško-slavonska županija,45.4929,17.22256,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dobra voda,dobra-voda,Dobra Voda,Čaglin,Požeško-slavonska županija,45.38314,18.06075,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dobra voda,dobra-voda-2,Dobra Voda,Benkovac,Zadarska županija,43.93052,15.64904,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dobranje,dobranje,Dobranje,Zažablje,Dubrovačko-neretvanska županija,42.98417,17.69778,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dobranje,dobranje-2,Dobranje,Cista Provo,Splitsko-dalmatinska županija,43.55861,16.91389,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dol,dol,Dol,Postira,Splitsko-dalmatinska županija,43.34944,16.62167,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dol,dol-2,Dol,Postira,Splitsko-dalmatinska županija,43.34944,16.62167,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dol,dol-3,Dol,Krašić,Zagrebačka županija,45.68333,15.51667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+doljani,doljani,Doljani,Daruvar,Bjelovarsko-bilogorska županija,45.5675,17.22528,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+doljani,doljani-2,Doljani,Donji Lapac,Ličko-senjska županija,44.88651,15.34762,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+doljani,doljani-3,Doljani,Donji Lapac,Ličko-senjska županija,44.88651,15.34762,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+donja velika,donja-velika,Donja Velika,Sokolovac,Koprivničko-križevačka županija,46.05493,16.80209,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+donja velika,donja-velika-2,Donja Velika,Preseka,Zagrebačka županija,45.96827,16.42817,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+donje taboriste,donje-taboriste,Donje Taborište,Slunj,Karlovačka županija,45.12385,15.57922,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+donje taboriste,donje-taboriste-2,Donje Taborište,Glina,Sisačko-moslavačka županija,45.45194,16.00399,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+drage,drage,Drage,Rakovica,Karlovačka županija,45.00694,15.64222,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+drage,drage-2,Drage,Pakoštane,Zadarska županija,43.88944,15.54083,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+drvenik,drvenik,Drvenik,Konavle,Dubrovačko-neretvanska županija,42.56762,18.31346,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+drvenik,drvenik-2,Drvenik,Gradac,Splitsko-dalmatinska županija,43.15573,17.24854,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+duboka,duboka,Duboka,Slivno,Dubrovačko-neretvanska županija,42.94556,17.54361,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+duboka,duboka-2,Duboka,Čaglin,Požeško-slavonska županija,45.38861,17.97444,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+duboka,duboka-3,Duboka,Vis,Splitsko-dalmatinska županija,43.24611,17.27444,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dubravci,dubravci,Dubravci,Kanfanar,Istarska županija,45.14074,13.81949,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dubravci,dubravci-2,Dubravci,Netretić,Karlovačka županija,45.45198,15.44385,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dubrave,dubrave,Dubrave,Pojezerje,Dubrovačko-neretvanska županija,43.12134,17.50709,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dubrave,dubrave-2,Dubrave,Slunj,Karlovačka županija,45.10605,15.68081,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+durdic,djurdjic,Đurđic,Ivanska,Bjelovarsko-bilogorska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+durdic,djurdjic-2,Đurđic,Križevci,Koprivničko-križevačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dvorisce,dvorisce,Dvorišće,Glina,Sisačko-moslavačka županija,45.36991,16.09907,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+dvorisce,dvorisce-2,Dvorišće,Rakovec,Zagrebačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ferenci,ferenci,Ferenci,Vižinada-Visinada,Istarska županija,45.31361,13.7525,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ferenci,ferenci-2,Ferenci,Ozalj,Karlovačka županija,45.64573,15.45212,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gaj,gaj,Gaj,Lipik,Požeško-slavonska županija,45.4775,17.02806,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gaj,gaj-2,Gaj,Vrbovec,Zagrebačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+glavica,glavica,Glavica,Bosiljevo,Karlovačka županija,45.4515,15.31432,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+glavica,glavica-2,Glavica,Požega,Požeško-slavonska županija,45.45742,17.41963,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+glavica,glavica-3,Glavica,Sukošan,Zadarska županija,44.04871,15.34339,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+goli vrh,goli-vrh,Goli Vrh,Klinča Sela,Zagrebačka županija,45.68861,15.71639,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+goli vrh,goli-vrh-2,Goli Vrh,Klinča Sela,Zagrebačka županija,45.68861,15.71639,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+golo brdo,golo-brdo,Golo Brdo,Kaptol,Požeško-slavonska županija,45.44056,17.70083,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+golo brdo,golo-brdo-2,Golo Brdo,Virovitica,Virovitičko-podravska županija,45.8286,17.32612,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+golubic,golubic,Golubić,Obrovac,Zadarska županija,44.19993,15.82203,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+golubic,golubic-2,Golubić,Knin,Šibensko-kninska županija,44.09638,16.21785,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+golubici,golubici,Golubići,Samobor,Zagrebačka županija,45.76881,15.53811,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+golubici,golubici-2,Golubići,Oprtalj-Portole,Istarska županija,45.36,13.84156,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+goranec,goranec,Goranec,Zagreb,Grad Zagreb,45.8973,16.07935,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+goranec,goranec-2,Goranec,Klenovnik,Varaždinska županija,46.28066,16.0381,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gorica,gorica,Gorica,Duga Resa,Karlovačka županija,45.43253,15.48473,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gorica,gorica-2,Gorica,Rasinja,Koprivničko-križevačka županija,46.22492,16.73275,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gorica,gorica-3,Gorica,Sukošan,Zadarska županija,44.04139,15.4127,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gorica,gorica-4,Gorica,Sukošan,Zadarska županija,44.04139,15.4127,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gorice,gorice,Gorice,Dragalić,Brodsko-posavska županija,45.21583,17.29583,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gorice,gorice-2,Gorice,Skradin,Šibensko-kninska županija,43.89861,15.87889,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gornja velika,gornja-velika,Gornja Velika,Sokolovac,Koprivničko-križevačka županija,46.06833,16.81667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gornja velika,gornja-velika-2,Gornja Velika,Preseka,Zagrebačka županija,45.99791,16.41637,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gornjaki,gornjaki,Gornjaki,Hrašćina,Krapinsko-zagorska županija,46.11222,16.24144,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gornjaki,gornjaki-2,Gornjaki,Preseka,Zagrebačka županija,45.98698,16.36941,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gornje taboriste,gornje-taboriste,Gornje Taborište,Slunj,Karlovačka županija,45.12933,15.58674,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gornje taboriste,gornje-taboriste-2,Gornje Taborište,Glina,Sisačko-moslavačka županija,45.43175,16.01795,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gornji kraljevec,gornji-kraljevec,Gornji Kraljevec,Hrašćina,Krapinsko-zagorska županija,46.13036,16.21852,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gornji kraljevec,gornji-kraljevec-2,Gornji Kraljevec,Vratišinec,Međimurska županija,46.46255,16.47035,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+grab,grab,Grab,Trilj,Splitsko-dalmatinska županija,43.64694,16.76139,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+grab,grab-2,Grab,Gračac,Zadarska županija,44.28911,15.89464,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+grabarje,grabarje,Grabarje,Podcrkavlje,Brodsko-posavska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+grabarje,grabarje-2,Grabarje,Kutjevo,Požeško-slavonska županija,45.35889,17.86167,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+grabovac,grabovac,Grabovac,Rakovica,Karlovačka županija,44.97239,15.64754,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+grabovac,grabovac-2,Grabovac,Čeminac,Osječko-baranjska županija,45.69722,18.74,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+grabovac,grabovac-3,Grabovac,Šestanovac,Splitsko-dalmatinska županija,43.43083,16.98667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gradinje,gradinje,Gradinje,Oprtalj-Portole,Istarska županija,45.37356,13.86132,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gradinje,gradinje-2,Gradinje,Oprtalj-Portole,Istarska županija,45.37356,13.86132,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gradisce,gradisce,Gradišće,Žminj,Istarska županija,45.11611,13.9225,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gradisce,gradisce-2,Gradišće,Generalski Stol,Karlovačka županija,45.42041,15.4028,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+grbavac,grbavac,Grbavac,Grubišno Polje,Bjelovarsko-bilogorska županija,45.70576,17.12043,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+grbavac,grbavac-2,Grbavac,Župa dubrovačka,Dubrovačko-neretvanska županija,42.65222,18.17889,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+greda,greda,Greda,Sisak,Sisačko-moslavačka županija,45.52353,16.2794,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+greda,greda-2,Greda,Maruševec,Varaždinska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+greda,greda-3,Greda,Lonjica,Zagrebačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gredani,gredjani,Gređani,Stara Gradiška,Brodsko-posavska županija,45.2181,17.1825,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gredani,gredjani-2,Gređani,Topusko,Sisačko-moslavačka županija,45.31317,15.97378,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gregurovec,gregurovec,Gregurovec,Sveti Petar Orehovec,Koprivničko-križevačka županija,46.03083,16.44417,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gregurovec,gregurovec-2,Gregurovec,Mihovljan,Krapinsko-zagorska županija,46.15485,15.9847,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+gregurovec,gregurovec-3,Gregurovec,Mihovljan,Krapinsko-zagorska županija,46.15485,15.9847,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+grobnik,grobnik,Grobnik,Šušnjevica,Istarska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+grobnik,grobnik-2,Grobnik,SLUNJ,Karlovačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+grobnik,grobnik-3,Grobnik,Čavle,Primorsko-goranska županija,45.36556,14.465,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+hrastovac,hrastovac,Hrastovac,Garešnica,Bjelovarsko-bilogorska županija,45.55306,16.99,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+hrastovac,hrastovac-2,Hrastovac,Vuka,Osječko-baranjska županija,45.44079,18.52938,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+hum,hum,Hum,Buzet,Istarska županija,45.34806,14.05,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+hum,hum-2,Hum,Voćin,Virovitičko-podravska županija,45.67197,17.52919,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ilovik,ilovik,Ilovik,Mali Lošinj,Primorsko-goranska županija,44.45972,14.54528,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ilovik,ilovik-2,Ilovik,Mali Lošinj,Primorsko-goranska županija,44.45972,14.54528,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ivanovci,ivanovci,Ivanovci,Valpovo,Osječko-baranjska županija,45.62167,18.37833,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ivanovci,ivanovci-2,Ivanovci,Čaglin,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+jasenovica,jasenovica,Jasenovica,Poreč,Istarska županija,45.17639,13.65833,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+jasenovica,jasenovica-2,Jasenovica,Ribnik,Karlovačka županija,45.58095,15.36543,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+javorje,javorje,Javorje,Novi Vinodolski,Primorsko-goranska županija,45.09809,14.91412,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+javorje,javorje-2,Javorje,Brdovec,Zagrebačka županija,45.86019,15.76444,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+jezero,jezero,Jezero,Plaški,Karlovačka županija,45.05472,15.42194,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+jezero,jezero-2,Jezero,Čaglin,Požeško-slavonska županija,45.39007,18.05333,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+jurici,jurici,Jurići,Žminj,Istarska županija,45.16056,13.90694,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+jurici,jurici-2,Jurići,Žminj,Istarska županija,45.16056,13.90694,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kamenica,kamenica,Kamenica,Sokolovac,Koprivničko-križevačka županija,46.10129,16.79309,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kamenica,kamenica-2,Kamenica,Lepoglava,Varaždinska županija,46.24528,16.03306,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kamenica,kamenica-3,Kamenica,Preseka,Zagrebačka županija,45.95469,16.39894,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kamensko,kamensko,Kamensko,Vrbovsko,Primorsko-goranska županija,45.36249,15.16583,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kamensko,kamensko-2,Kamensko,Trilj,Splitsko-dalmatinska županija,43.61694,16.95306,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kaniza,kaniza,Kaniža,Bebrina,Brodsko-posavska županija,45.10806,17.88611,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kaniza,kaniza-2,Kaniža,Ivanec,Varaždinska županija,46.22067,16.08828,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kapelica,kapelica,Kapelica,Garešnica,Bjelovarsko-bilogorska županija,45.57528,16.89333,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kapelica,kapelica-2,Kapelica,Labin,Istarska županija,45.08047,14.09656,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kestenovac,kestenovac,Kestenovac,Vojnić,Karlovačka županija,45.22222,15.64444,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kestenovac,kestenovac-2,Kestenovac,Donji Lapac,Ličko-senjska županija,44.6325,16.01917,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+klanac,klanac,Klanac,Gospić,Ličko-senjska županija,44.6325,15.29722,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+klanac,klanac-2,Klanac,Vrbovsko,Primorsko-goranska županija,45.42305,15.1934,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+klisa,klisa,Klisa,Osijek,Osječko-baranjska županija,45.47528,18.83306,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+klisa,klisa-2,Klisa,Lipik,Požeško-slavonska županija,45.43668,17.15401,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+klisa,klisa-3,Klisa,Lipik,Požeško-slavonska županija,45.43668,17.15401,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kljuc,kljuc,Ključ,Novi Marof,Varaždinska županija,46.16861,16.35944,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kljuc,kljuc-2,Ključ,Drniš,Šibensko-kninska županija,43.84444,16.035,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+komin,komin,Komin,Ploče,Dubrovačko-neretvanska županija,43.04083,17.53694,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+komin,komin-2,Komin,Sveti Ivan Zelina,Zagrebačka županija,46.00362,16.28467,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+konjsko,konjsko,Konjsko,Karlobag,Ličko-senjska županija,44.5125,15.14444,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+konjsko,konjsko-2,Konjsko,Klis,Splitsko-dalmatinska županija,43.59494,16.49134,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+koprivna,koprivna,Koprivna,Šodolovci,Osječko-baranjska županija,45.40472,18.61389,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+koprivna,koprivna-2,Koprivna,Brestovac,Požeško-slavonska županija,45.38634,17.48394,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+korana,korana,Korana,Plitvička Jezera,Ličko-senjska županija,44.91919,15.60954,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+korana,korana-2,Korana,Plitvička Jezera,Ličko-senjska županija,44.91919,15.60954,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+korita,korita,Korita,Mljet,Dubrovačko-neretvanska županija,42.71278,17.70806,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+korita,korita-2,Korita,Rakovica,Karlovačka županija,44.97157,15.61252,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+korita,korita-3,Korita,Lipik,Požeško-slavonska županija,45.41389,17.07806,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+korita,korita-4,Korita,Otok,Splitsko-dalmatinska županija,43.70369,16.80599,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+koritna,koritna,Koritna,Semeljci,Osječko-baranjska županija,45.38444,18.56556,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+koritna,koritna-2,Koritna,Dubrava,Zagrebačka županija,45.86417,16.50194,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kostanjevac,kostanjevac,Kostanjevac,Berek,Bjelovarsko-bilogorska županija,45.66667,16.88889,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kostanjevac,kostanjevac-2,Kostanjevac,Žumberak,Zagrebačka županija,45.70007,15.47124,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kovacevac,kovacevac,Kovačevac,Rovišće,Bjelovarsko-bilogorska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kovacevac,kovacevac-2,Kovačevac,Nova Gradiška,Brodsko-posavska županija,45.2661,17.35162,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kovacevac,kovacevac-3,Kovačevac,Lipik,Požeško-slavonska županija,45.37206,17.14988,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kozarac,kozarac,Kozarac,Čeminac,Osječko-baranjska županija,45.71917,18.67611,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kozarac,kozarac-2,Kozarac,Gvozd,Sisačko-moslavačka županija,45.36638,15.90511,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kraj,kraj,Kraj,Mošćenička Draga,Primorsko-goranska županija,45.25343,14.26234,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kraj,kraj-2,Kraj,Dicmo,Splitsko-dalmatinska županija,43.14083,17.27694,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kraj,kraj-3,Kraj,Pašman,Zadarska županija,43.93828,15.38737,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kraljev vrh,kraljev-vrh,Kraljev Vrh,Čabar,Primorsko-goranska županija,45.56079,14.64628,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kraljev vrh,kraljev-vrh-2,Kraljev Vrh,Jakovlje,Zagrebačka županija,45.94202,15.90531,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kraljev vrh,kraljev-vrh-3,Kraljev Vrh,Jakovlje,Zagrebačka županija,45.94202,15.90531,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kranjci,kranjci,Kranjci,Labin,Istarska županija,45.06714,14.11071,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kranjci,kranjci-2,Kranjci,Čabar,Primorsko-goranska županija,45.62965,14.57336,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+krasica,krasica,Krasica,Bakar,Primorsko-goranska županija,45.30972,14.55556,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+krasica,krasica-2,Krasica,Buje,Istarska županija,45.38167,13.69111,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kravljak,kravljak,Kravljak,Đulovac,Bjelovarsko-bilogorska županija,45.69125,17.44948,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kravljak,kravljak-2,Kravljak,Samobor,Zagrebačka županija,45.81667,15.55,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kricke,kricke,Kričke,Pakrac,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kricke,kricke-2,Kričke,Novska,Sisačko-moslavačka županija,45.36417,17.08917,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kricke,kricke-3,Kričke,Drniš,Šibensko-kninska županija,43.82692,16.21098,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+krivaj,krivaj,Krivaj,Požega,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+krivaj,krivaj-2,Krivaj,Lipovljani,Sisačko-moslavačka županija,45.42139,16.90417,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+krivodol,krivodol,Krivodol,Podbablje,Splitsko-dalmatinska županija,43.43612,17.12232,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+krivodol,krivodol-2,Krivodol,Podbablje,Splitsko-dalmatinska županija,43.43612,17.12232,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+krizance,krizance,Križanče,Bedekovčina,Krapinsko-zagorska županija,46.05671,15.9384,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+krizance,krizance-2,Križanče,Cestica,Varaždinska županija,46.33697,16.09677,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+krusevo,krusevo,Kruševo,Brestovac,Požeško-slavonska županija,45.47389,17.5375,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+krusevo,krusevo-2,Kruševo,Obrovac,Zadarska županija,44.18333,15.65,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+krusevo,krusevo-3,Kruševo,Primošten,Šibensko-kninska županija,43.58444,16.04528,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+krusljevec,krusljevec,Krušljevec,Sveti Ilija,Varaždinska županija,46.22052,16.31993,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+krusljevec,krusljevec-2,Krušljevec,Preseka,Zagrebačka županija,45.97779,16.3774,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kucari,kucari,Kućari,Vrbovec,Zagrebačka županija,45.92083,16.43772,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kucari,kucari-2,Kučari,Križevci,Koprivničko-križevačka županija,46.01056,16.44655,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kujnik,kujnik,Kujnik,Oriovac,Brodsko-posavska županija,45.17139,17.73389,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kujnik,kujnik-2,Kujnik,Brestovac,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kuzminec,kuzminec,Kuzminec,Rasinja,Koprivničko-križevačka županija,46.23628,16.75666,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+kuzminec,kuzminec-2,Kuzminec,Novi Golubovec,Krapinsko-zagorska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lipa,lipa,Lipa,Generalski Stol,Karlovačka županija,45.40577,15.39217,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lipa,lipa-2,Lipa,Matulji,Primorsko-goranska županija,45.46306,14.30833,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lipnica,lipnica,Lipnica,Zagreb,Grad Zagreb,45.63037,15.92279,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lipnica,lipnica-2,Lipnica,Rakovec,Zagrebačka županija,45.93596,16.36328,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lipovac,lipovac,Lipovac,RAKOVICA,Karlovačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lipovac,lipovac-2,Lipovac,Pakrac,Požeško-slavonska županija,45.43333,17.26667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lipovac,lipovac-3,Lipovac,Gradina,Virovitičko-podravska županija,45.83559,17.49328,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lipovac,lipovac-4,Lipovac,Nijemci,Vukovarsko-srijemska županija,45.055,19.07111,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lipovaca,lipovaca,Lipovača,Rakovica,Karlovačka županija,44.96444,15.69972,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lipovaca,lipovaca-2,Lipovača,Vukovar,Vukovarsko-srijemska županija,45.38861,18.905,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lisac,lisac,Lisac,Dubrovačko primorje,Dubrovačko-neretvanska županija,42.84778,17.81278,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lisac,lisac-2,Lisac,Klana,Primorsko-goranska županija,45.47139,14.34694,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ljubac,ljubac,Ljubač,Dubrovnik,Dubrovačko-neretvanska županija,42.72306,18.02417,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ljubac,ljubac-2,Ljubač,Ražanac,Zadarska županija,44.26194,15.29722,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ljubac,ljubac-3,Ljubač,Knin,Šibensko-kninska županija,44.03592,16.17146,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lovrecan,lovrecan,Lovrečan,Zlatar Bistrica,Krapinsko-zagorska županija,46.05745,16.06768,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lovrecan,lovrecan-2,Lovrečan,Radovan,Varaždinska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lukavec,lukavec,Lukavec,Ivanec,Varaždinska županija,46.2434,16.21432,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lukavec,lukavec-2,Lukavec,Velika Gorica,Zagrebačka županija,45.70444,15.99,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lukovo,lukovo,Lukovo,Senj,Ličko-senjska županija,44.85444,14.89444,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+lukovo,lukovo-2,Lukovo,Vrbovec,Zagrebačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+mackovac,mackovac,Mačkovac,Vrbje,Brodsko-posavska županija,45.15361,17.33778,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+mackovac,mackovac-2,Mačkovac,Voćin,Virovitičko-podravska županija,45.6998,17.55324,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+mala gorica,mala-gorica,Mala Gorica,Petrinja,Sisačko-moslavačka županija,45.47373,16.24414,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+mala gorica,mala-gorica-2,Mala Gorica,Sveta Nedelja,Zagrebačka županija,45.76488,15.78168,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+marici,marici,Marići,Sveta Nedelja,Istarska županija,45.10515,14.04246,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+marici,marici-2,Marići,Sveta Nedelja,Istarska županija,45.10515,14.04246,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+marinci,marinci,Marinci,Buzet,Istarska županija,45.38994,13.97485,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+marinci,marinci-2,Marinci,Nuštar,Vukovarsko-srijemska županija,45.34,18.89944,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+markovac,markovac,Markovac,Daruvar,Bjelovarsko-bilogorska županija,45.57861,17.28207,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+markovac,markovac-2,Markovac,Višnjan-Visignano,Istarska županija,45.29333,13.71333,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+markovac,markovac-3,Markovac,Brestovac,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+markovac,markovac-4,Markovac,Biskupija,Šibensko-kninska županija,43.95827,16.25558,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+martinac,martinac,Martinac,Čazma,Bjelovarsko-bilogorska županija,45.74269,16.73134,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+martinac,martinac-2,Martinac,Čazma,Bjelovarsko-bilogorska županija,45.74269,16.73134,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+martinovici,martinovici,Martinovići,Župa dubrovačka,Dubrovačko-neretvanska županija,42.65056,18.18389,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+martinovici,martinovici-2,Martinovici,Glina,Sisačko-moslavačka županija,45.29415,16.25187,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+marusici,marusici,Marušići,Omiš,Splitsko-dalmatinska županija,43.40209,16.83163,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+marusici,marusici-2,Marušići,Buje,Istarska županija,45.41833,13.72444,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+matijevici,matijevici,Matijevići,Kula Norinska,Dubrovačko-neretvanska županija,43.03917,17.60361,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+matijevici,matijevici-2,Matijevići,Dvor,Sisačko-moslavačka županija,45.05361,16.36861,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+milanovac,milanovac,Milanovac,Velika,Požeško-slavonska županija,45.39306,17.58583,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+milanovac,milanovac-2,Milanovac,Crnac,Virovitičko-podravska županija,45.66478,17.93693,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+milanovac,milanovac-3,Milanovac,Crnac,Virovitičko-podravska županija,45.66478,17.93693,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+mitrovac,mitrovac,Mitrovac,Čeminac,Osječko-baranjska županija,45.71111,18.7225,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+mitrovac,mitrovac-2,Mitrovac,Kutjevo,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+mlaka,mlaka,Mlaka,Jasenovac,Sisačko-moslavačka županija,45.2375,17.01944,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+mlaka,mlaka-2,Mlaka,Rakovec,Zagrebačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+molvice,molvice,Molvice,Kalinovac,Koprivničko-križevačka županija,46.0227,17.18069,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+molvice,molvice-2,Molvice,Samobor,Zagrebačka županija,45.76836,15.75774,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+mravnica,mravnica,Mravnica,Slano,Dubrovačko-neretvanska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+mravnica,mravnica-2,Mravnica,Šibenik,Šibensko-kninska županija,43.65338,16.10363,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+murvica,murvica,Murvica,Bol,Splitsko-dalmatinska županija,43.26639,16.59334,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+murvica,murvica-2,Murvica,Poličnik,Zadarska županija,44.14722,15.32417,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+nova sela,nova-sela,Nova Sela,Kula Norinska,Dubrovačko-neretvanska županija,43.10167,17.55944,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+nova sela,nova-sela-2,Nova Sela,Omiš,Splitsko-dalmatinska županija,43.52356,16.79598,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+nova sela,nova-sela-3,Nova Sela,Omiš,Splitsko-dalmatinska županija,43.52356,16.79598,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+nova vas,nova-vas,Nova Vas,Brtonigla-Verteneglio,Istarska županija,45.36278,13.64278,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+nova vas,nova-vas-2,Nova Vas,Brtonigla-Verteneglio,Istarska županija,45.36278,13.64278,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+nova vas,nova-vas-3,Nova Vas,Brtonigla-Verteneglio,Istarska županija,45.36278,13.64278,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novaki,novaki,Novaki,Maruševec,Varaždinska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novaki,novaki-2,Novaki,Sopje,Virovitičko-podravska županija,45.80639,17.63361,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novaki,novaki-3,Novaki,Dubrava,Zagrebačka županija,45.84237,16.55256,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novaki,novaki-4,Novaki,Dubrava,Zagrebačka županija,45.84237,16.55256,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novakovec,novakovec,Novakovec,Podturen,Međimurska županija,46.45367,16.56804,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novakovec,novakovec-2,Novakovec,Jalžabet,Varaždinska županija,46.27,16.49639,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novigrad,novigrad,Novigrad,Novigrad Općina,Zadarska županija,44.18389,15.55417,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novigrad,novigrad-2,Novigrad,Novigrad-Cittanova,Istarska županija,45.315,13.55806,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novo selo,novo-selo,Novo Selo,Čazma,Bjelovarsko-bilogorska županija,45.71964,16.70936,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novo selo,novo-selo-2,Novo Selo,Bosiljevo,Karlovačka županija,45.40111,15.3025,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novo selo,novo-selo-3,Novo Selo,Požega,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novo selo,novo-selo-4,Novo Selo,Sisak,Sisačko-moslavačka županija,45.42376,16.38217,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novo selo,novo-selo-5,Novo Selo,Selca,Splitsko-dalmatinska županija,43.30744,16.84462,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novo selo,novo-selo-6,Novo Selo,Vrbovec,Zagrebačka županija,45.86361,16.38814,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novoselci,novoselci,Novoselci,Pleternica,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+novoselci,novoselci-2,Novoselci,Sunja,Sisačko-moslavačka županija,45.3538,16.57785,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ocura,ocura,Očura,Novi Golubovec,Krapinsko-zagorska županija,46.18699,15.98363,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ocura,ocura-2,Očura,Lepoglava,Varaždinska županija,46.19972,16.01408,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+opatovac,opatovac,Opatovac,Cernik,Brodsko-posavska županija,45.3282,17.43368,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+opatovac,opatovac-2,Opatovac,Lovas,Vukovarsko-srijemska županija,45.26056,19.17083,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+orbanici,orbanici,Orbanići,Marčana,Istarska županija,45.00361,13.91722,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+orbanici,orbanici-2,Orbanići,Marčana,Istarska županija,45.00361,13.91722,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+orehovec,orehovec,Orehovec,Sveti Petar Orehovec,Koprivničko-križevačka županija,46.07228,16.45613,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+orehovec,orehovec-2,Orehovec,Novi Marof,Varaždinska županija,46.18417,16.37643,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+osojnik,osojnik,Osojnik,Dubrovnik,Dubrovačko-neretvanska županija,42.71083,18.06722,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+osojnik,osojnik-2,Osojnik,Vrbovsko,Primorsko-goranska županija,45.3926,15.2065,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ostrvica,ostrvica,Ostrvica,Gospić,Ličko-senjska županija,44.56111,15.45306,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ostrvica,ostrvica-2,Ostrvica,Omiš,Splitsko-dalmatinska županija,43.45,16.75,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+paka,paka,Paka,Čaglin,Požeško-slavonska županija,45.29028,18.0625,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+paka,paka-2,Paka,Novi Marof,Varaždinska županija,46.12679,16.31976,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+parcic,parcic,Parčić,Kistanje,Šibensko-kninska županija,44.07397,15.83759,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+parcic,parcic-2,Parčić,Kistanje,Šibensko-kninska županija,44.07397,15.83759,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+pavlovac,pavlovac,Pavlovac,Veliki Grđevac,Bjelovarsko-bilogorska županija,45.71694,17.045,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+pavlovac,pavlovac-2,Pavlovac,Slunj,Karlovačka županija,45.195,15.55306,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+pavlovci,pavlovci,Pavlovci,Nova Kapela,Brodsko-posavska županija,45.24861,17.68472,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+pavlovci,pavlovci-2,Pavlovci,Brestovac,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+pece,pece,Pece,Budinščina,Krapinsko-zagorska županija,46.15262,16.23647,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+pece,pece-2,Pece,Ivanec,Varaždinska županija,46.21889,16.24583,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+perci,perci,Perci,Buzet,Istarska županija,45.44219,13.95248,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+perci,perci-2,Perci,Buzet,Istarska županija,45.44219,13.95248,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+pinezici,pinezici,Pinezići,Marčana,Istarska županija,44.965,13.935,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+pinezici,pinezici-2,Pinezići,Krk,Primorsko-goranska županija,45.04478,14.4817,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+plesivica,plesivica,Plešivica,Selnica,Međimurska županija,46.46943,16.38886,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+plesivica,plesivica-2,Plešivica,Vrbovsko,Primorsko-goranska županija,45.41673,15.19269,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+plesivica,plesivica-3,Plešivica,Jastrebarsko,Zagrebačka županija,45.72739,15.65294,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+pobrdani,pobrdjani,Pobrđani,Čazma,Bjelovarsko-bilogorska županija,45.69689,16.61738,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+pobrdani,pobrdjani-2,Pobrđani,Sunja,Sisačko-moslavačka županija,45.31587,16.59457,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podgora,podgora,Podgora,Dubrovačko primorje,Dubrovačko-neretvanska županija,42.87139,17.76722,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podgora,podgora-2,Podgora,Kumrovec,Krapinsko-zagorska županija,46.06539,15.72597,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podgora,podgora-3,Podgora,Municipality of Podgora,Splitsko-dalmatinska županija,43.24333,17.07722,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podgorje,podgorje,Podgorje,Orebić,Dubrovačko-neretvanska županija,42.98168,17.16195,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podgorje,podgorje-2,Podgorje,Vetovo,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podgorje,podgorje-3,Podgorje,Gvozd,Sisačko-moslavačka županija,45.33847,15.85857,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podgorje,podgorje-4,Podgorje,Virovitica,Virovitičko-podravska županija,45.82499,17.34657,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podgrade,podgradje,Podgrađe,Marija Bistrica,Krapinsko-zagorska županija,46.0232,16.09168,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podgrade,podgradje-2,Podgrađe,Omiš,Splitsko-dalmatinska županija,43.43622,16.86333,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podgrade,podgradje-3,Podgrađe,Nijemci,Vukovarsko-srijemska županija,45.10556,19.03417,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podgradina,podgradina,Podgradina,Slivno,Dubrovačko-neretvanska županija,43.00833,17.55417,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podgradina,podgradina-2,Podgradina,Posedarje,Zadarska županija,44.18389,15.48778,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podosoje,podosoje,Podosoje,Vrlika,Splitsko-dalmatinska županija,43.89529,16.42611,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podosoje,podosoje-2,Podosoje,Vrlika,Splitsko-dalmatinska županija,43.89529,16.42611,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podstene,podstene,Podstene,Brod Moravice,Primorsko-goranska županija,45.47913,14.92182,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+podstene,podstene-2,Podstene,Brod Moravice,Primorsko-goranska županija,45.47913,14.92182,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+poljana,poljana,Poljana,Lipik,Požeško-slavonska županija,45.47,16.98083,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+poljana,poljana-2,Poljana,Vrbovsko,Primorsko-goranska županija,45.39285,15.04261,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+poljana,poljana-3,Poljana,Preko,Zadarska županija,44.08972,15.18083,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+poljana,poljana-4,Poljana,Vrbovec,Zagrebačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+poljane,poljane,Poljane,Dragalić,Brodsko-posavska županija,45.23889,17.31139,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+poljane,poljane-2,Poljane,Opatija,Primorsko-goranska županija,45.31722,14.26778,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+polje,polje,Polje,Raša,Istarska županija,45.02936,14.08256,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+polje,polje-2,Polje,Slunj,Karlovačka županija,45.07889,15.66056,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+polje,polje-3,Polje,Dobrinj,Primorsko-goranska županija,45.13667,14.64222,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+poljica,poljica,Poljica,Krk,Primorsko-goranska županija,45.08472,14.48833,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+poljica,poljica-2,Poljica,Jelsa,Splitsko-dalmatinska županija,43.14889,16.79361,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+poljica,poljica-3,Poljica,Jelsa,Splitsko-dalmatinska županija,43.14889,16.79361,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+poljica,poljica-4,Poljica,Jelsa,Splitsko-dalmatinska županija,43.14889,16.79361,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+poljica,poljica-5,Poljica,Vrsi,Zadarska županija,44.21944,15.285,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+poljice,poljice,Poljice,Gruda,Dubrovačko-neretvanska županija,42.69806,18.01694,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+poljice,poljice-2,Poljice,Udbina,Ličko-senjska županija,44.45583,15.78861,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ponikve,ponikve,Ponikve,Ogulin,Karlovačka županija,45.37806,15.23611,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ponikve,ponikve-2,Ponikve,Bakar,Primorsko-goranska županija,45.34065,14.53999,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+popovici,popovici,Popovići,Konavle,Dubrovačko-neretvanska županija,42.52278,18.31861,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+popovici,popovici-2,Popovići,Benkovac,Zadarska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+potocani,potocani,Potočani,Đulovac,Bjelovarsko-bilogorska županija,45.64187,17.39112,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+potocani,potocani-2,Potočani,Velika,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+potok,potok,Potok,Berek,Bjelovarsko-bilogorska županija,45.73825,16.8569,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+potok,potok-2,Potok,Popovača,Sisačko-moslavačka županija,45.54889,16.59056,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+prekopa,prekopa,Prekopa,Štrigova,Međimurska županija,46.47194,16.33655,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+prekopa,prekopa-2,Prekopa,Glina,Sisačko-moslavačka županija,45.3675,16.1225,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+prepustovec,prepustovec,Prepuštovec,Zagreb,Grad Zagreb,45.9,16.13333,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+prepustovec,prepustovec-2,Prepuštovec,Budinščina,Krapinsko-zagorska županija,46.10449,16.18266,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+presika,presika,Presika,Labin,Istarska županija,45.08039,14.11873,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+presika,presika-2,Presika,Vrbovsko,Primorsko-goranska županija,45.40056,15.075,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+prgomelje,prgomelje,Prgomelje,Bjelovar,Bjelovarsko-bilogorska županija,45.89083,16.75222,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+prgomelje,prgomelje-2,Prgomelje,Pakrac,Požeško-slavonska županija,45.44666,17.41834,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+prhati,prhati,Prhati,Višnjan-Visignano,Istarska županija,45.28472,13.78639,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+prhati,prhati-2,Prhati,Višnjan-Visignano,Istarska županija,45.28472,13.78639,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+pridvorje,pridvorje,Pridvorje,Konavle,Dubrovačko-neretvanska županija,42.55139,18.34694,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+pridvorje,pridvorje-2,Pridvorje,Drenje,Osječko-baranjska županija,45.36694,18.26722,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+prkos,prkos,Prkos,Rasinja,Koprivničko-križevačka županija,46.15867,16.66864,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+prkos,prkos-2,Prkos,Škabrnja,Zadarska županija,44.08056,15.42778,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+prokljuvani,prokljuvani,Prokljuvani,Čazma,Bjelovarsko-bilogorska županija,45.75793,16.56421,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+prokljuvani,prokljuvani-2,Prokljuvani,Čazma,Bjelovarsko-bilogorska županija,45.75793,16.56421,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+radici,radici,Radići,Sveti Lovreč,Istarska županija,45.18909,13.77466,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+radici,radici-2,Radići,Malinska-Dubašnica,Primorsko-goranska županija,45.12432,14.53354,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+radosic,radosic,Radošić,Lećevica,Splitsko-dalmatinska županija,43.59655,16.30577,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+radosic,radosic-2,Radošić,Lećevica,Splitsko-dalmatinska županija,43.59655,16.30577,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rajic,rajic,Rajić,Bjelovar,Bjelovarsko-bilogorska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rajic,rajic-2,Rajić,Novska,Sisačko-moslavačka županija,45.30379,17.10985,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rajki,rajki,Rajki,Sveti Lovreč,Istarska županija,45.16833,13.72169,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rajki,rajki-2,Rajki,Sveti Lovreč,Istarska županija,45.16833,13.72169,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ramljane,ramljane,Ramljane,Muć,Splitsko-dalmatinska županija,43.72887,16.37486,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ramljane,ramljane-2,Ramljane,Biskupija,Šibensko-kninska županija,43.97349,16.1972,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rastovac,rastovac,Rastovac,Ivanska,Bjelovarsko-bilogorska županija,45.79364,16.78479,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rastovac,rastovac-2,Rastovac,Ivanska,Bjelovarsko-bilogorska županija,45.79364,16.78479,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rastovac,rastovac-3,Rastovac,Marina,Splitsko-dalmatinska županija,43.56667,16.08333,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rastovac,rastovac-4,Rastovac,Marina,Splitsko-dalmatinska županija,43.56667,16.08333,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ravnice,ravnice,Ravnice,Veliko Trgovišće,Krapinsko-zagorska županija,46.04369,15.8204,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ravnice,ravnice-2,Ravnice,Čabar,Primorsko-goranska županija,45.57956,14.61796,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+remetinec,remetinec,Remetinec,Novi Marof,Varaždinska županija,46.18528,16.32778,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+remetinec,remetinec-2,Remetinec,Gradec,Zagrebačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ribarici,ribarici,Ribarići,Višnjan-Visignano,Istarska županija,45.25981,13.73325,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ribarici,ribarici-2,Ribarići,Ogulin,Karlovačka županija,45.21093,15.23106,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ribnjak,ribnjak,Ribnjak,Rasinja,Koprivničko-križevačka županija,46.17639,16.61444,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ribnjak,ribnjak-2,Ribnjak,Našice,Osječko-baranjska županija,45.55265,18.14087,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ricice,ricice,Ričice,Lovinac,Ličko-senjska županija,44.33778,15.74194,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ricice,ricice-2,Ričice,Proložac,Splitsko-dalmatinska županija,43.51333,17.11056,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rim,rim,Rim,Buzet,Istarska županija,45.38978,14.03998,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rim,rim-2,Rim,Vrbovsko,Primorsko-goranska županija,45.42178,15.20966,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rogulje,rogulje,Rogulje,Pakrac,Požeško-slavonska županija,45.44027,17.37726,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rogulje,rogulje-2,Rogulje,Dvor,Sisačko-moslavačka županija,45.19444,16.37555,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rukavac,rukavac,Rukavac,Matulji,Primorsko-goranska županija,45.3625,14.29444,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rukavac,rukavac-2,Rukavac,Town of Vis,Splitsko-dalmatinska županija,43.0225,16.21194,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rusevac,rusevac,Ruševac,Križevci,Koprivničko-križevačka županija,46.02639,16.67889,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+rusevac,rusevac-2,Ruševac,Brestovac,Požeško-slavonska županija,45.35656,17.46643,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ruzici,ruzici,Ružići,Sveta Nedelja,Istarska županija,45.14332,14.05327,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ruzici,ruzici-2,Ružići,Sveta Nedelja,Istarska županija,45.14332,14.05327,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+ruzici,ruzici-3,Ružići,Matulji,Primorsko-goranska županija,45.41895,14.31223,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+selnik,selnik,Selnik,Ludbreg,Varaždinska županija,46.26484,16.61112,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+selnik,selnik-2,Selnik,Ludbreg,Varaždinska županija,46.26484,16.61112,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sesvete,sesvete,Sesvete,Zagreb,Grad Zagreb,45.83111,16.11639,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sesvete,sesvete-2,Sesvete,Pleternica,Požeško-slavonska županija,45.34222,17.83083,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+skenderovci,skenderovci,Skenderovci,Brestovac,Požeško-slavonska županija,45.355,17.57528,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+skenderovci,skenderovci-2,Skenderovci,Brestovac,Požeško-slavonska županija,45.355,17.57528,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+slivno,slivno,Slivno,Runovići,Splitsko-dalmatinska županija,43.34167,17.21778,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+slivno,slivno-2,Slivno,Šibenik,Šibensko-kninska županija,43.69476,16.09271,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+smisljak,smisljak,Smišljak,Brod Moravice,Primorsko-goranska županija,45.40817,15.16907,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+smisljak,smisljak-2,Smišljak,Brod Moravice,Primorsko-goranska županija,45.40817,15.16907,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+soline,soline,Soline,Župa dubrovačka,Dubrovačko-neretvanska županija,42.61472,18.22222,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+soline,soline-2,Soline,Bosiljevo,Karlovačka županija,45.35939,15.3097,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+soline,soline-3,Soline,Dobrinj,Primorsko-goranska županija,45.14824,14.60734,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+soline,soline-4,Soline,Sali,Zadarska županija,44.14139,14.88333,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sopot,sopot,Sopot,Pregrada,Krapinsko-zagorska županija,46.15556,15.73222,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sopot,sopot-2,Šopot,Benkovac,Zadarska županija,44.0214,15.5908,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+srednje selo,srednje-selo,Srednje Selo,Cetingrad,Karlovačka županija,45.10833,15.73583,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+srednje selo,srednje-selo-2,Srednje Selo,Pleternica,Požeško-slavonska županija,45.32444,17.75861,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+srednje selo,srednje-selo-3,Srednje Selo,Grohote,Splitsko-dalmatinska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+srsici,srsici,Sršići,Ozalj,Karlovačka županija,45.68565,15.39183,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+srsici,srsici-2,Sršići,Malinska-Dubašnica,Primorsko-goranska županija,45.12944,14.54833,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+stanici,stanici,Stanići,Kapela,Bjelovarsko-bilogorska županija,45.9644,16.83278,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+stanici,stanici-2,Stanići,Omiš,Splitsko-dalmatinska županija,43.44083,17.13083,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+stara kapela,stara-kapela,Stara Kapela,Nova Kapela,Brodsko-posavska županija,45.23639,17.68778,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+stara kapela,stara-kapela-2,Stara Kapela,Dubrava,Zagrebačka županija,45.88786,16.59983,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+staro selo,staro-selo,Staro Selo,Otočac,Ličko-senjska županija,44.49,15.27056,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+staro selo,staro-selo-2,Staro Selo,Sisak,Sisačko-moslavačka županija,45.35472,16.41306,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+stefanec,stefanec,Štefanec,Čakovec,Međimurska županija,46.36833,16.49611,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+stefanec,stefanec-2,Štefanec,Trnovec Bartolovečki,Varaždinska županija,46.3,16.45,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+strmec,strmec,Strmec,Zagreb,Grad Zagreb,45.70843,15.91674,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+strmec,strmec-2,Strmec,Veliko Trgovišće,Krapinsko-zagorska županija,45.99949,15.79074,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+strmec,strmec-3,Strmec,Sveta Nedelja,Zagrebačka županija,45.81702,15.78993,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+strmec,strmec-4,Strmec,Sveta Nedelja,Zagrebačka županija,45.81702,15.78993,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+studenci,studenci,Studenci,Perušić,Ličko-senjska županija,44.71056,15.34972,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+studenci,studenci-2,Studenci,Lovreć,Splitsko-dalmatinska županija,43.53056,17.03056,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sumet,sumet,Šumet,Dubrovnik,Dubrovačko-neretvanska županija,42.64611,18.1475,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sumet,sumet-2,Šumet,Proložac,Splitsko-dalmatinska županija,43.44028,17.14556,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+susnjari,susnjari,Šušnjari,Brestovac,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+susnjari,susnjari-2,Šušnjari,Križ,Zagrebačka županija,45.69302,16.53266,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveta helena,sveta-helena,Sveta Helena,Križevci,Koprivničko-križevačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveta helena,sveta-helena-2,Sveta Helena,Donja Zelina,Zagrebačka županija,45.81667,15.71667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveta jelena,sveta-jelena,Sveta Jelena,Senj,Ličko-senjska županija,45.01437,14.89157,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveta jelena,sveta-jelena-2,Sveta Jelena,Mošćenička Draga,Primorsko-goranska županija,45.20864,14.23322,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveta marija na krasu,sveta-marija-na-krasu,Sveta Marija na Krasu,Buje,Istarska županija,45.46394,13.59992,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveta marija na krasu,sveta-marija-na-krasu-2,Sveta Marija na Krasu,Buje,Istarska županija,45.46394,13.59992,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti anton,sveti-anton,Sveti Anton,Malinska-Dubašnica,Primorsko-goranska županija,45.10381,14.52148,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti anton,sveti-anton-2,Sveti Anton,Malinska-Dubašnica,Primorsko-goranska županija,45.10381,14.52148,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti ivan,sveti-ivan,Sveti Ivan,Višnjan-Visignano,Istarska županija,45.23222,13.76583,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti ivan,sveti-ivan-2,Sveti Ivan,Višnjan-Visignano,Istarska županija,45.23222,13.76583,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti ivan,sveti-ivan-3,Sveti Ivan,Baška,Primorsko-goranska županija,44.96667,14.76667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti ivan,sveti-ivan-4,Sveti Ivan,Višnjan-Visignano,Istarska županija,45.23222,13.76583,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti kriz,sveti-kriz,Sveti Križ,Budinščina,Krapinsko-zagorska županija,46.12206,16.18312,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti kriz,sveti-kriz-2,Sveti Križ,Budinščina,Krapinsko-zagorska županija,46.12206,16.18312,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti kriz,sveti-kriz-3,Sveti Križ,Mala Subotica,Međimurska županija,46.34306,16.53917,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti kriz,sveti-kriz-4,Sveti Križ,Marija Gorica,Zagrebačka županija,45.90254,15.70608,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti martin,sveti-martin,Sveti Martin,Buzet,Istarska županija,45.42111,13.97667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti martin,sveti-martin-2,Sveti Martin,Buzet,Istarska županija,45.42111,13.97667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti martin,sveti-martin-3,Sveti Martin,Križevci,Koprivničko-križevačka županija,45.99718,16.51825,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti petar,sveti-petar,Sveti Petar,Ogulin,Karlovačka županija,45.26842,15.20589,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti petar,sveti-petar-2,Sveti Petar,Beli,Primorsko-goranska županija,45.31833,14.26361,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+sveti petar,sveti-petar-3,Sveti Petar,Mali Bukovec,Varaždinska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+tisovac,tisovac,Tisovac,Staro Petrovo Selo,Brodsko-posavska županija,45.25806,17.51278,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+tisovac,tisovac-2,Tisovac,Bučje,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+tomasevec,tomasevec,Tomaševec,Klanjec,Krapinsko-zagorska županija,46.02737,15.76263,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+tomasevec,tomasevec-2,Tomaševec,Komin,Zagrebačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+toplicica,toplicica,Topličica,Budinščina,Krapinsko-zagorska županija,46.15387,16.20708,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+toplicica,toplicica-2,Topličica,Novi Marof,Varaždinska županija,46.16129,16.28669,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+topolje,topolje,Topolje,Draž,Osječko-baranjska županija,45.86611,18.73389,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+topolje,topolje-2,Topolje,Ivanić-Grad,Zagrebačka županija,45.65251,16.34514,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+topolovica,topolovica,Topolovica,Veliki Grđevac,Bjelovarsko-bilogorska županija,45.78083,17.22667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+topolovica,topolovica-2,Topolovica,Vrbovsko,Primorsko-goranska županija,45.43388,15.04495,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+toranj,toranj,Toranj,Pakrac,Požeško-slavonska županija,45.48393,17.11143,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+toranj,toranj-2,Toranj,Pakrac,Požeško-slavonska županija,45.48393,17.11143,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+trnovac,trnovac,Trnovac,Gospić,Ličko-senjska županija,44.52639,15.27722,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+trnovac,trnovac-2,Trnovac,Velika,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+trnovec,trnovec,Trnovec,Nedelišće,Međimurska županija,46.38583,16.31194,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+trnovec,trnovec-2,Trnovec,Trnovec Bartolovečki,Varaždinska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+trnovica,trnovica,Trnovica,Dubrovačko primorje,Dubrovačko-neretvanska županija,42.88972,17.8375,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+trnovica,trnovica-2,Trnovica,Jelenje,Primorsko-goranska županija,45.3949,14.42494,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+trstenik,trstenik,Trstenik,Orebić,Dubrovačko-neretvanska županija,42.91833,17.39778,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+trstenik,trstenik-2,Trstenik,Lanišće,Istarska županija,45.44861,14.05889,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+trstenik,trstenik-3,Trstenik,Marija Gorica,Zagrebačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+trsteno,trsteno,Trsteno,Dubrovnik,Dubrovačko-neretvanska županija,42.71498,17.97732,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+trsteno,trsteno-2,Trsteno,Tuhelj,Krapinsko-zagorska županija,46.09147,15.76513,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+tuk,tuk,Tuk,Rovišće,Bjelovarsko-bilogorska županija,45.92282,16.71981,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+tuk,tuk-2,Tuk,Vrbovsko,Primorsko-goranska županija,45.37839,15.10625,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+velika gora,velika-gora,Velika Gora,Pregrada,Krapinsko-zagorska županija,46.17489,15.70257,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+velika gora,velika-gora-2,Velika Gora,Sveti Ivan Zelina,Zagrebačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+veliko polje,veliko-polje,Veliko Polje,Zagreb,Grad Zagreb,45.73682,16.01584,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+veliko polje,veliko-polje-2,Veliko Polje,Lukač,Virovitičko-podravska županija,45.92857,17.48805,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+vinisce,vinisce,Vinišće,Marina,Splitsko-dalmatinska županija,43.48972,16.11306,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+vinisce,vinisce-2,Vinišće,Vrbovec,Zagrebačka županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+visnjevac,visnjevac,Višnjevac,Veliko Trojstvo,Bjelovarsko-bilogorska županija,45.97323,16.92221,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+visnjevac,visnjevac-2,Višnjevac,Osijek,Osječko-baranjska županija,45.56861,18.61389,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+visnjica,visnjica,Višnjica,Jasenovac,Sisačko-moslavačka županija,45.25778,16.86667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+visnjica,visnjica-2,Višnjica,Vrgorac,Splitsko-dalmatinska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+visnjica,visnjica-3,Višnjica,Sopje,Virovitičko-podravska županija,45.77409,17.62309,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+vlaka,vlaka,Vlaka,Slivno,Dubrovačko-neretvanska županija,42.99917,17.52417,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+vlaka,vlaka-2,Vlaka,Dragljane,Splitsko-dalmatinska županija,43.16389,16.36417,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+vrana,vrana,Vrana,Cres,Primorsko-goranska županija,44.823,14.44221,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+vrana,vrana-2,Vrana,Pakoštane,Zadarska županija,43.95639,15.56194,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+vrbica,vrbica,Vrbica,Veliko Trojstvo,Bjelovarsko-bilogorska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+vrbica,vrbica-2,Vrbica,Semeljci,Osječko-baranjska županija,45.30639,18.55806,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+vrh,vrh,Vrh,Buzet,Istarska županija,45.3575,13.94,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+vrh,vrh-2,Vrh,Krk,Primorsko-goranska županija,45.05012,14.52976,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+vucipolje,vucipolje,Vučipolje,Hrvace,Splitsko-dalmatinska županija,43.83678,16.57104,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+vucipolje,vucipolje-2,Vučipolje,Gračac,Zadarska županija,44.26861,15.93306,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zabnik,zabnik,Žabnik,Sveti Martin na Muri,Međimurska županija,46.52562,16.37622,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zabnik,zabnik-2,Žabnik,Trnovec Bartolovečki,Varaždinska županija,46.30342,16.44499,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zabrde,zabrdje,Zabrđe,Ston,Dubrovačko-neretvanska županija,42.86056,17.58667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zabrde,zabrdje-2,Zabrđe,Gradec,Zagrebačka županija,45.88333,16.5,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zagorje,zagorje,Zagorje,Kršan,Istarska županija,45.14617,14.21689,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zagorje,zagorje-2,Zagorje,Ogulin,Karlovačka županija,45.20108,15.23561,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zagorje,zagorje-3,Zagorje,Ogulin,Karlovačka županija,45.20108,15.23561,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zamlaca,zamlaca,Zamlača,Dvor,Sisačko-moslavačka županija,45.09028,16.38028,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zamlaca,zamlaca-2,Zamlača,Vidovec,Varaždinska županija,46.28278,16.26861,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zaton,zaton,Zaton,Dubrovnik,Dubrovačko-neretvanska županija,42.69083,18.03806,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zaton,zaton-2,Zaton,Nin,Zadarska županija,44.22056,15.17361,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zaton,zaton-3,Zaton,Šibenik,Šibensko-kninska županija,43.78944,15.82528,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zavala,zavala,Zavala,Slivno,Dubrovačko-neretvanska županija,42.95028,17.58361,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zavala,zavala-2,Zavala,Jelsa,Splitsko-dalmatinska županija,43.12417,16.69639,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zavrsje,zavrsje,Završje,Sibinj,Brodsko-posavska županija,45.19389,17.925,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zavrsje,zavrsje-2,Završje,Brestovac,Požeško-slavonska županija,,,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zavrsje,zavrsje-3,Završje,Brod Moravice,Primorsko-goranska županija,45.51506,14.92453,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zavrsje,zavrsje-4,Završje,Grožnjan-Grisignana,Istarska županija,45.37333,13.77667,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zdihovo,zdihovo,Zdihovo,Vrbovsko,Primorsko-goranska županija,45.42347,15.22042,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zdihovo,zdihovo-2,Zdihovo,Jastrebarsko,Zagrebačka županija,45.68333,15.65,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zelovo,zelovo,Zelovo,Muć,Splitsko-dalmatinska županija,43.73098,16.53932,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zelovo,zelovo-2,Zelovo,Muć,Splitsko-dalmatinska županija,43.73098,16.53932,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zuzici,zuzici,Žužići,Tinjan,Istarska županija,45.2314,13.7927,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
+zuzici,zuzici-2,Žužići,Tinjan,Istarska županija,45.2314,13.7927,duplicate name; no row has municipality == name; name-only lookup cannot disambiguate
