@@ -1,0 +1,1 @@
+name: JAJA M 10/1 | base_quantity: 10.0 | unit: kom | price: 0.18

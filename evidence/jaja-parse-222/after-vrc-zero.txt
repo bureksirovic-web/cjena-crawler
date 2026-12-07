@@ -1,0 +1,6 @@
+== 3560237543888 ==
+before: VRČ CHILA 1.5L PROZIRNI | base_quantity: 0.0 | unit: None
+after : VRČ CHILA 1.5L PROZIRNI | base_quantity: None | unit: None
+== 26102363584 ==
+before: VRČ 1L | base_quantity: 0.0 | unit: None
+after : VRČ 1L | base_quantity: None | unit: None

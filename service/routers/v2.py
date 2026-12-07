@@ -246,30 +246,108 @@ async def _chain_products_ids(
 # "g (1kg)", "bez (1 kom.)", or bare tokens "kom", "KG", "ko", "l". The
 # quantity column is already expressed in the BASE unit named in parentheses
 # (verified: lidl unit_price = price / quantity for "g (1kg)" rows).
+# cjena-hr #170: chains spell the same unit many ways (kg/KG/KILOGRAM,
+# ko/KOM/KOMAD, l/L/lt, "1 kg"); the alias table folds every variant onto
+# one base unit so unit prices are comparable across chains.
 _UNIT_PAREN_RE = re.compile(r"\(\s*1\s*([A-Za-zÅµ.\s]+?)\s*\)\s*$")
+# "1 kg" / "1 L": the chains prefix the unit with a literal 1 (measured:
+# 5,188 + 571 rows). The prefix carries no conversion — the row IS one base
+# unit — so it is stripped and the unit word normalised on its own.
+_UNIT_ONE_PREFIX_RE = re.compile(r"^1\s+([A-Za-z]+)$")
 _UNIT_ALIASES = {
-    "l": "L",
+    # mass
     "kg": "kg",
+    "kilogram": "kg",
+    "kilograms": "kg",
     "g": "g",
-    "m": "m",
+    "gr": "g",
+    # volume — ml folds into the litre family; a conversion factor is only
+    # known via the paren form ("ml (1 L)"), which the ETL already resolves
+    # into base units (bare "ML" rows carry no quantity in 6,969/6,993
+    # measured cases, so no wrong €/L can arise from the fold).
+    "l": "L",
+    "lt": "L",
+    "litar": "L",
+    "litra": "L",
+    "litara": "L",
+    "ml": "L",
+    # count
     "kom": "kom",
     "kom.": "kom",
     "ko": "kom",
     "komad": "kom",
+    "komada": "kom",
+    "jed": "kom",
     "prs": "kom",
     "bez": "kom",
     "pcs": "kom",
+    "par": "kom",
+    # length
+    "m": "m",
 }
 
+# cjena-hr #222: quantity sanity gate for COUNTABLE goods (the issue's
+# scope: "eggs/dairy with quantity < 1 kom"). A kom quantity below 1 is a
+# mis-parsed pack notation ("JAJA M 10/1" stored as 0,01 kom) — recover the
+# pack size from the name when plausible, else quarantine to None. Published
+# zeros carry no quantity information either (measured: 76,392 rows) and are
+# quarantined for every unit. Weight/volume rows keep their published value:
+# 0.005–0.045 kg spice sales are real (measured), so a blanket numeric floor
+# would quarantine them wrongly.
+# Leading number of a quantity string; chains append the unit to the number
+# ("1.00 ko", "10 kom", "0,75 L") — the number is the quantity.
+_QTY_NUM_RE = re.compile(r"^\s*([0-9]+(?:[.,][0-9]+)?)")
+# cjena-hr #222: pack notation in product names. "JAJA M 10/1" is a 10-piece
+# pack, yet the crawler stored NETO_KOLIČINA as 0,01 (the per-piece fraction),
+# so the API published base_quantity 0,01 kom. When the unit is countable and
+# the stored quantity is missing or below 1, the pack size written in the
+# name ("10/1", "10 komada") is the plausible quantity — recover it, but only
+# inside a plausible pack-size range (2..99) so "230/1"-style noise is not
+# published as a quantity.
+_PACK_SLASH_RE = re.compile(r"(?<![\d.,])(\d{1,3})\s*/\s*1(?!\d)")
+_PACK_KOM_RE = re.compile(
+    r"(?<![\d.,])(\d{1,3})\s*(?:KOM\.?|KOMAD[A-Za-z]*|BEZ\b|PCS\b)", re.IGNORECASE
+)
+_MIN_PACK_SIZE = 2
+_MAX_PACK_SIZE = 99
 
-def parse_base_unit(raw: str | None) -> tuple[str | None, float | None, str | None]:
-    """Return (base_unit, base_quantity, raw_unit) for a crawler unit string."""
+
+def _pack_size_from_name(name: str | None) -> float | None:
+    """Plausible pack size written in a product name, else None (#222)."""
+    if not name:
+        return None
+    for rx in (_PACK_SLASH_RE, _PACK_KOM_RE):
+        m = rx.search(name)
+        if m is not None:
+            n = int(m.group(1))
+            if _MIN_PACK_SIZE <= n <= _MAX_PACK_SIZE:
+                return float(n)
+    return None
+
+
+def parse_base_unit(
+    raw: str | None, name: str | None = None
+) -> tuple[str | None, float | None, str | None]:
+    """Return (base_unit, base_quantity, raw_unit) for a crawler unit string.
+
+    The optional ``name`` (cjena-hr #222 wiring) is only consulted when the
+    unit column cannot be normalised on its own: the product name may still
+    carry the unit in a parenthesised base form ("... (1 kg)") or as a "1 X"
+    prefix. With ``name`` absent the behaviour is exactly the previous one.
+    """
     if not raw:
-        return None, None, None
+        base = _UNIT_ALIASES.get(_unit_token_from_name(name)) if name else None
+        return (base, None, None) if base else (None, None, None)
     s = raw.strip()
     m = _UNIT_PAREN_RE.search(s)
     token = (m.group(1) if m else s).strip().rstrip(".").lower()
     base = _UNIT_ALIASES.get(token)
+    if base is None and m is None:
+        m2 = _UNIT_ONE_PREFIX_RE.match(token)
+        if m2:
+            base = _UNIT_ALIASES.get(m2.group(1))
+    if base is None and name:
+        base = _UNIT_ALIASES.get(_unit_token_from_name(name))
     if base is None:
         # Not a unit we can normalise (chains also dump category text here,
         # e.g. tommy "PAKIRANA HRANA I PIĆE") — expose nothing rather than lie.
@@ -277,15 +355,53 @@ def parse_base_unit(raw: str | None) -> tuple[str | None, float | None, str | No
     return base, None, s
 
 
-def parse_base_quantity(raw: str | None) -> float | None:
-    """Crawler quantities use a comma decimal separator ("1,5" → 1.5)."""
-    if not raw:
+def _unit_token_from_name(name: str | None) -> str | None:
+    """Unit token written in a product name ("... (1 kg)" or "1 kg"), else None."""
+    if not name:
         return None
-    s = raw.strip().replace(",", ".")
-    try:
-        return float(s)
-    except ValueError:
-        return None
+    m = _UNIT_PAREN_RE.search(name)
+    if m is not None:
+        return m.group(1).strip().rstrip(".").lower()
+    m = _UNIT_ONE_PREFIX_RE.search(name)
+    if m is not None:
+        return m.group(1).strip().rstrip(".").lower()
+    return None
+
+
+def parse_base_quantity(
+    raw: str | None, unit: str | None = None, name: str | None = None
+) -> float | None:
+    """Crawler quantities use a comma decimal separator ("1,5" → 1.5).
+
+    A trailing unit token is ignored ("1.00 ko" → 1.0, "10 kom" → 10.0).
+
+    Sanity gate (cjena-hr #222, scoped to countable goods as the issue asks):
+    a kom quantity below 1 is a mis-parsed pack notation — the pack size from
+    the name ("JAJA M 10/1" → 10, "JAJA M 10 komada" → 10) is recovered when
+    plausible, else the row is quarantined to None. Published zeros (measured:
+    76,392 rows) are quarantined for every unit. Weight/volume rows keep their
+    published value: 0.005–0.045 kg spice sales are real, so no blanket floor.
+
+    The optional ``unit``/``name`` kwargs are additive: without them the kom
+    gate still quarantines sub-1/zero quantities (the previous behaviour
+    published them), and unit recovery is impossible.
+    """
+    m = _QTY_NUM_RE.match(raw.strip()) if raw else None
+    q: float | None = None
+    if m is not None:
+        try:
+            q = float(m.group(1).replace(",", "."))
+        except ValueError:
+            q = None
+    if q is None or q == 0.0:
+        # Missing or published zero: for countable rows the name may still
+        # carry a plausible pack size; for everything else quarantine.
+        return _pack_size_from_name(name) if unit == "kom" else None
+    if unit == "kom" and q < 1.0:
+        # Per-piece fraction of a pack ("0,01" for a 10-pack) — recover the
+        # pack size, else quarantine rather than publish the fraction.
+        return _pack_size_from_name(name)
+    return q
 
 
 def _flag_payload(result: FlagResult) -> dict[str, Any]:
@@ -404,7 +520,7 @@ def _aggregate_chains(
         # Display fields from the longest chain-product name (upstream heuristic).
         chain_cps = [cp for cp in cps if cp["chain_id"] == chain_id]
         head = max(chain_cps, key=lambda cp: len(cp["name"] or ""))
-        base_unit, _, raw_unit = parse_base_unit(head["unit"])
+        base_unit, _, raw_unit = parse_base_unit(head["unit"], name=head["name"])
         row: dict[str, Any] = {
             "chain": code,
             "chain_name": chain_display_name(code),
@@ -415,7 +531,9 @@ def _aggregate_chains(
             "unit": base_unit or head["unit"],
             "raw_unit": raw_unit,
             "quantity": _s(head["quantity"]),
-            "base_quantity": parse_base_quantity(head["quantity"]),
+            "base_quantity": parse_base_quantity(
+                head["quantity"], unit=base_unit, name=head["name"]
+            ),
             "min_price": _f(min(effs)) if effs else None,
             "max_price": _f(max(effs)) if effs else None,
             "avg_price": (_f(sum(effs) / len(effs)) if effs else None),
