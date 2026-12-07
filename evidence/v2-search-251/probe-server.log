@@ -1,0 +1,19 @@
+INFO:     Started server process [600496]
+INFO:     Waiting for application startup.
+WARNING:root:REG_DB_DSN not set: the registration endpoint (POST /v2/users/) will answer 503 and never falls back to DB_DSN (issue #66).
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8201 (Press CTRL+C to quit)
+INFO:     127.0.0.1:60118 - "GET /v2/chains/ HTTP/1.1" 200 OK
+INFO:     127.0.0.1:60120 - "GET /v2/search/?q=tost&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58224 - "GET /v2/search/?q=kruh&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58232 - "GET /v2/search/?q=klara&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58234 - "GET /v2/search/?q=toast&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58246 - "GET /v2/search/?q=secer&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58260 - "GET /v2/search/?q=mlijeko&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58272 - "GET /v2/search/?q=tost&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58276 - "GET /v2/search/?q=tost&limit=20 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:58290 - "GET /v2/search/?q=tost&limit=20 HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [600496]

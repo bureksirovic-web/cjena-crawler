@@ -778,6 +778,9 @@ async def town_stores(
 # tests/test_v2_public.py::test_search_typo_tolerance_and_chain_filter
 # relies on is untouched. Tradeoff (documented in
 # search-fuzzy-166-report.md): a typo inside a <=5-char query may miss.
+# cjena-hr#251 kept the 0.3 threshold (lowering it would widen the trigram
+# scan for every short query) and instead added a literal-substring OR
+# branch in _search_matched_product_ids, mirroring the v1 fix (PR #27).
 _SHORT_QUERY_MAX_LEN = 5
 _SHORT_QUERY_FUZZY_THRESHOLD = "0.3"
 
@@ -819,7 +822,24 @@ async def _search_matched_product_ids(
     expr = "lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))"
     set_config = _fuzzy_set_config(q) if fuzzy else ()
     if fuzzy:
-        predicate = f"{expr} % immutable_unaccent($1)"
+        # cjena-hr#251: substring branch OR'ed next to the % operator. The
+        # demo item "TOST 500 g ZP KLARA" (EAN 3858881320017) has a best
+        # trigram similarity of 0.2941 to "tost" — below the 0.3
+        # short-query threshold — so the % operator alone excluded every
+        # row of the product at any limit. LIKE-only matches necessarily
+        # score BELOW the %-match threshold (a literal substring of a long
+        # name has similarity < threshold), so this branch only fills the
+        # ranking tail: top results cannot regress (verified identical
+        # top-5 for kruh/klara/toast/secer/mlijeko on the live DB). Both
+        # branches are trigram-indexable on idx_chain_products_name_trgm
+        # (planner picks a BitmapOr of two bitmap index scans; measured
+        # 367 ms on the live 977K-row DB vs the 2 s statement budget).
+        # Mirrors the per-word substring match PR #27 added to
+        # psql.py::search_products for the v1 path.
+        predicate = (
+            f"({expr} % immutable_unaccent($1)"
+            f" OR {expr} LIKE '%' || lower(immutable_unaccent($1)) || '%')"
+        )
     else:
         predicate = f"{expr} LIKE '%' || lower(immutable_unaccent($1)) || '%'"
     # $2 is ALWAYS referenced (asyncpg sends all args; PG must be able to
