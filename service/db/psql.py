@@ -526,7 +526,18 @@ class PostgresDatabase(Database):
             return []
 
         where_conditions = []
+        boundary_conditions = []
         params: list[Any] = []
+
+        # cjena-hr #226: ranking on plain substring match_count let noisy
+        # substring matches (e.g. "TOSTER"/"TOSTIĆ" for query "tost") outrank
+        # genuine whole-word matches and push the real item past the LIMIT.
+        # Rank first by the number of rows where every query word appears as
+        # a WHOLE word (word-boundary regex over the same lower+unaccented
+        # expression), then by match_count, then by product_id so ties are
+        # deterministic. The WHERE clause below is unchanged, so the GIN
+        # trigram index still drives the scan.
+        regex_specials = frozenset("\\.^$*+?()[]{}|")
 
         # Match against the same lower+unaccent expression that
         # idx_chain_products_name_trgm indexes (see psql.sql), so the GIN
@@ -538,12 +549,25 @@ class PostgresDatabase(Database):
                 "lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))"
                 f" LIKE '%' || immutable_unaccent(${len(params)}) || '%'"
             )
+            # Whole-word variant of the same match. Regex metacharacters in
+            # user input are escaped so inputs like "tost(" cannot produce an
+            # invalid regex; immutable_unaccent still folds the word.
+            escaped_word = "".join(
+                "\\" + char if char in regex_specials else char for char in word
+            )
+            params.append(escaped_word)
+            boundary_conditions.append(
+                "lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))"
+                f" ~ ('(^|[^a-z0-9])' || immutable_unaccent(${len(params)})"
+                " || '([^a-z0-9]|$)')"
+            )
 
         if chain_ids is not None:
             params.append(chain_ids)
             where_conditions.append(f"cp.chain_id = ANY(${len(params)})")
 
         where_clause = " AND ".join(where_conditions)
+        word_boundary_clause = " AND ".join(boundary_conditions)
         params.append(date)
         date_param_idx = len(params)
         params.append(limit)
@@ -566,7 +590,9 @@ class PostgresDatabase(Database):
             )
             SELECT p.id, p.ean, p.brand, p.name, p.quantity, p.unit
             FROM (
-                SELECT cp.product_id, COUNT(*) AS match_count
+                SELECT cp.product_id,
+                       COUNT(*) AS match_count,
+                       COUNT(*) FILTER (WHERE {word_boundary_clause}) AS word_count
                 FROM chain_products cp
                 JOIN chains_dates cd ON cd.chain_id = cp.chain_id
                 WHERE cp.product_id IS NOT NULL AND {where_clause}
@@ -576,11 +602,12 @@ class PostgresDatabase(Database):
                       AND cpr.price_date = cd.last_price_date
                   )
                 GROUP BY cp.product_id
-                ORDER BY match_count DESC
+                ORDER BY word_count DESC, match_count DESC, cp.product_id ASC
                 LIMIT ${len(params)}
             ) matches
             JOIN products p ON p.id = matches.product_id
-            ORDER BY matches.match_count DESC
+            ORDER BY matches.word_count DESC, matches.match_count DESC,
+                    matches.product_id ASC
         """
         async with self._get_conn() as conn:
             rows = await conn.fetch(query_sql, *params)
