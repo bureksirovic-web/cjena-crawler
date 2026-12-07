@@ -1,0 +1,39 @@
+crawl date:     2026-12-07
+scratch database: cjena_scratchdb_1052170_9fe68d77
+private role:     cjena_scratch_1052170_cbee58ff
+owner set:        ALTER DATABASE cjena_scratchdb_1052170_9fe68d77 OWNER TO cjena_scratch_1052170_cbee58ff
+extensions:       cube, earthdistance, pg_trgm, unaccent pre-created
+schema:           psql.sql applied (trgm index defect tolerated)
+workaround:       search_path set + trgm index created
+grants:           DML + sequence rights on scratch tables
+crawled:        18 stores, 8663 distinct products, 155934 price rows -> /tmp/links-scratch-import/2026-12-07/links
+archive:        /tmp/links-scratch-import/2026-12-07.zip
+importer:       uv run --frozen python -m service.db.import /tmp/links-scratch-import/2026-12-07 --skip-stats
+importer DB_DSN points at: 127.0.0.1:5432/cjena_scratchdb_1052170_9fe68d77
+      stmt = await self._get_statement(
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      ...<4 lines>...
+      )
+      ^
+    File "/home/tomi/worktrees/cjena-crawler/adapter-links/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 432, in _get_statement
+      statement = await self._protocol.prepare(
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      ...<5 lines>...
+      )
+      ^
+    File "asyncpg/protocol/protocol.pyx", line 165, in prepare
+  asyncpg.exceptions.UndefinedTableError: relation "cjena.fold_runs" does not exist
+  2026-12-07 22:22:29,605:importer:INFO:Imported 155934 new prices for links
+  2026-12-07 22:22:29,605:importer:INFO:Imported 1 chains in 226 seconds
+importer:       exited 0
+--- scratch DB row counts ---
+chains(code='links'):  1
+stores:                18   (crawler wrote 18)
+products:              8663  (crawler distinct products 8663)
+prices:                155934   (crawler wrote 155934)
+prices anchor_price:   155934
+prices sale flag:      21387
+prices available:      0  (Links publishes none; must be 0)
+verify:           row counts match the crawler output — OK
+cleanup:        scratch database and role dropped
+EXIT=0
