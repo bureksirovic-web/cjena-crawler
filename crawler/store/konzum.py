@@ -133,7 +133,11 @@ class KonzumCrawler(BaseCrawler):
         # special price. On sale rows the published price is the sale price:
         # checked against the 2026-11-14 file of one store, it equals the old
         # special price for 663 of 681 rows. The regular price is no longer
-        # published.
+        # published. The importer stores the published price as BOTH
+        # regular_price and special_price, so sale rows arrive with
+        # regular == special: the normal shape of an akcija row (issue #37),
+        # which service.price_flags treats as the neutral NO_DISCOUNT state
+        # unless a reference positively contradicts the claim.
         on_sale = on_special or data.get("special_sale_type")
         if on_sale and data.get("special_price") is None:
             data["special_price"] = data["price"]

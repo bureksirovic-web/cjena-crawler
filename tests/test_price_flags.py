@@ -113,22 +113,81 @@ def test_tie_with_history_min_is_not_genuine():
     assert result.reference == "history_min"
 
 
-def test_not_genuine_when_special_at_or_above_regular_needs_no_history():
-    """In-row fact: sale price >= regular price is fake whatever the history.
-
-    Mirrors a measured live shape (konzum 'Akcijska prodaja',
-    regular == special == 2.59, 4,624 rows; petrol same pattern, 261 rows —
-    measured 2026-12-07): the label adds no discount.
-    """
+def test_not_genuine_when_special_above_regular_needs_no_history():
+    """In-row positive evidence: a sale price strictly ABOVE the regular
+    price is fake whatever the history."""
     row = PriceRow(
         price_date=ROW_DATE,
-        regular_price=Decimal("2.59"),
+        regular_price=Decimal("2.49"),
         special_price=Decimal("2.59"),
     )
     result = classify_akcija(row, ())
     assert result.verdict is Verdict.NOT_GENUINE
     assert result.reference == "regular_price"
     assert "regular price" in result.reason
+
+
+def test_equal_special_and_regular_is_neutral_not_fake():
+    """Issue #37: regular == special is the normal shape of a sale row (the
+    chain publishes the current price in the regular-price field), so with
+    no other evidence the verdict is the neutral NO_DISCOUNT — never an
+    accusation. Mirrors the measured live shape (konzum 'Akcijska prodaja',
+    regular == special == 2.59, 4,624 rows; petrol same pattern, 261 rows —
+    measured 2026-12-07)."""
+    row = PriceRow(
+        price_date=ROW_DATE,
+        regular_price=Decimal("2.59"),
+        special_price=Decimal("2.59"),
+    )
+    result = classify_akcija(row, ())
+    assert result.verdict is Verdict.NO_DISCOUNT
+    assert result.verdict is not Verdict.NOT_GENUINE
+    assert result.reference is None
+    assert "equals the row's own regular price" in result.reason
+
+
+def test_equal_special_and_regular_with_lower_history_is_not_genuine():
+    """Positive evidence: own history shows a day strictly below the claimed
+    price, so the discount claim is fake even though regular == special."""
+    row = PriceRow(
+        price_date=ROW_DATE,
+        regular_price=Decimal("4.99"),
+        special_price=Decimal("4.99"),
+    )
+    # HIST4 contains 3.99 on 2026-11-30 inside the window.
+    result = classify_akcija(row, HIST4)
+    assert result.verdict is Verdict.NOT_GENUINE
+    assert result.reference == "history_min"
+    assert result.reference_min == Decimal("3.99")
+
+
+def test_equal_special_and_regular_with_best_price_30_below_is_not_genuine():
+    """Positive evidence: the chain's own 30-day lowest is below the claimed
+    price, so the 'sale' never was one."""
+    row = PriceRow(
+        price_date=ROW_DATE,
+        regular_price=Decimal("4.99"),
+        special_price=Decimal("4.99"),
+        best_price_30=Decimal("3.99"),
+    )
+    result = classify_akcija(row, ())
+    assert result.verdict is Verdict.NOT_GENUINE
+    assert result.reference == "best_price_30"
+    assert result.reference_min == Decimal("3.99")
+
+
+def test_genuine_when_history_shows_a_real_drop():
+    """A sale below the regular price AND below every observed earlier day
+    is a genuine discount — history alone can carry the verdict."""
+    row = PriceRow(
+        price_date=ROW_DATE,
+        regular_price=Decimal("4.99"),
+        special_price=Decimal("2.99"),
+    )
+    result = classify_akcija(row, HIST4)
+    assert result.verdict is Verdict.GENUINE
+    assert result.reference == "history_min"
+    assert result.reference_min == Decimal("3.99")
 
 
 def test_insufficient_when_no_best_and_thin_history():
@@ -326,14 +385,15 @@ def test_numbers_and_explain_show_the_numbers():
 
 
 def test_verdict_wording_matches_the_issue():
-    """The three verdicts carry the issue's exact labels."""
+    """The verdicts carry the issue's exact labels."""
     assert Verdict.GENUINE.value == "genuine"
     assert Verdict.NOT_GENUINE.value == "not-genuine"
+    assert Verdict.NO_DISCOUNT.value == "no-discount"
     assert Verdict.INSUFFICIENT_HISTORY.value == "insufficient-history"
 
 
-def test_all_three_verdicts_reachable_from_one_fixture_story():
-    """The same synthetic story yields all three verdicts — AC2 in one place."""
+def test_all_verdicts_reachable_from_one_fixture_story():
+    """The same synthetic story yields every verdict — AC2 in one place."""
     base = PriceRow(
         price_date=ROW_DATE,
         regular_price=Decimal("4.99"),
@@ -353,8 +413,17 @@ def test_all_three_verdicts_reachable_from_one_fixture_story():
         ),
         (HIST4[-1],),
     )
+    neutral = classify_akcija(
+        PriceRow(
+            price_date=ROW_DATE,
+            regular_price=Decimal("4.99"),
+            special_price=Decimal("4.99"),
+        ),
+        (),
+    )
     assert genuine.verdict is Verdict.GENUINE
     assert fake.verdict is Verdict.NOT_GENUINE
+    assert neutral.verdict is Verdict.NO_DISCOUNT
     assert thin.verdict is Verdict.INSUFFICIENT_HISTORY
 
 

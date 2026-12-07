@@ -1,0 +1,4 @@
+equal, no reference        -> no-discount
+equal, history shows lower -> not-genuine
+genuine, history above sale-> genuine
+special above regular      -> not-genuine
