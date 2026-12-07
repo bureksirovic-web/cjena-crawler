@@ -1,0 +1,15 @@
+Falsification: v2.py fix stashed, new tests run without it:
+$ git stash push service/routers/v2.py && TEST_DB=cjena CJENA_REQUIRE_V2_DB=1 uv run --frozen pytest tests/test_plan_radius_130.py -q -o addopts=
+10 failed, 1 warning in 7.67s
+FAILED tests/test_plan_radius_130.py::test_storeless_town_with_coords_gets_plan_from_radius
+FAILED tests/test_plan_radius_130.py::test_storeless_town_widens_to_30km_and_notes_it
+FAILED tests/test_plan_radius_130.py::test_storeless_town_beyond_30km_stays_none
+FAILED tests/test_plan_radius_130.py::test_storeless_town_without_coords_stays_none
+FAILED tests/test_plan_radius_130.py::test_town_with_own_stores_never_widens
+FAILED tests/test_plan_radius_130.py::test_widened_set_is_capped_at_80_nearest
+FAILED tests/test_plan_radius_130.py::test_live_storeless_town_gets_plan[gornji-bogicevci]
+FAILED tests/test_plan_radius_130.py::test_live_storeless_town_gets_plan[arapovac]
+FAILED tests/test_plan_radius_130.py::test_live_storeless_town_gets_plan[apsevci]
+FAILED tests/test_plan_radius_130.py::test_live_storeless_town_gets_plan[begluci]
+
+With the fix: 10 passed (see live-tests.log).

@@ -1,0 +1,2 @@
+=== #181 stores endpoint intact (gornji-bogicevci radius fallback) ===
+{"town": "gornji-bogicevci", "count": 132, "source": "town_radius", "radius_applied_km": 40.0}

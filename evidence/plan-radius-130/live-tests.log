@@ -1,0 +1,4 @@
+$ TEST_DB=cjena CJENA_REQUIRE_V2_DB=1 uv run --frozen pytest tests/test_plan_radius_130.py -q -o addopts=
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+10 passed, 1 warning in 7.75s
