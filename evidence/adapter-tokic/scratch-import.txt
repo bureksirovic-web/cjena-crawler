@@ -1,0 +1,67 @@
+# Scratch-DB import proof for the tokic chain (issue bureksirovic-web/cjena-hr#533)
+# Date: 2026-12-07/08. NEVER the live cjena DB: DB_DSN pointed at a freshly
+# provisioned scratch database + private role (tests/_db_provision.py),
+# deprovisioned at the end.
+#
+# Commands run from /home/tomi/worktrees/cjena-crawler/adapter-tokic:
+#   1. Full archive produced by instantiating TokicCrawler directly and
+#      following crawler.crawl.crawl_chain's output logic (ChainWriter),
+#      WITHOUT registering in CRAWLERS (registry lane owns crawler/crawl.py):
+#        PYTHONPATH=. uv run python /tmp/tokic_make_archive.py \
+#          /tmp/tokic-archive/2026-12-07/tokic
+#      -> stores=58 products=136237 prices=7089272 (254 MB, ~6.5 min crawl)
+#   2. A 3-store subset (WEB, P002, P040) built with /tmp/tokic_subset.py:
+#      stores=3 prices=372363 products=124121. The full 7.2M-row import
+#      would take hours at the importer's measured per-row product insert
+#      rate; the subset proves the same import path in ~53 min.
+#   3. Scratch DB provisioned + importer run (script /tmp/tokic_scratch_import.py):
+#        PYTHONPATH=. uv run python /tmp/tokic_scratch_import.py
+#      The script applies the two ops/apply_schema.sh steps as the
+#      superuser (pin immutable_unaccent search_path; create
+#      idx_chain_products_name_trgm), grants the private role DML, then runs
+#      service.db.import.main() with DB_DSN set to the scratch DSN only.
+#
+# Notes:
+# - The importer took 3190 s for 372363 price rows (per-row product inserts
+#   dominate; the box was also running other lanes' pytest runs).
+# - The freshness-row warning is expected and documented in service/db/import.py
+#   ("The row is best-effort"): psql.sql creates no cjena.fold_runs schema, so
+#   record_freshness logs and the chain import still succeeds (exit 0).
+# - special_price_set=0 is correct: Tokic publishes "Poseban oblik prodaje"=NE
+#   on every row of both real files (no DA rows as of 2026-12-07).
+# - synthetic_barcodes=8359: rows with an empty "EAN barkod" fall back to
+#   tokic:<sifra> (base contract); the "Barkod" column is published empty.
+# - anchor_price_not_null=372363: every row carries "Bazna cijena".
+#
+# Full output below:
+
+2026-12-07 23:15:55,590:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+2026-12-08 00:09:06,461:importer:WARNING:Could not write the freshness row for chain 1 2026-12-07 00:00:00; /v2/freshness/ will not show this date until a fold or scripts/backfill_freshness.py records it
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/cjena-crawler/adapter-tokic/service/db/import.py", line 167, in record_freshness
+    existing = await conn.fetchrow(FRESHNESS_SELECT_SQL, chain_id, price_date)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-tokic/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 2004, in fetchrow
+    data = await self._execute(
+  ...
+asyncpg.exceptions.UndefinedTableError: relation "cjena.fold_runs" does not exist
+2026-12-08 00:09:06,463:importer:INFO:Imported 372363 new prices for tokic
+2026-12-08 00:09:06,466:importer:INFO:Imported 1 chains in 3190 seconds
+2026-12-08 00:09:06,466:stats:INFO:Computing statistics for 2026-12-07
+2026-12-08 00:09:08,192:stats:INFO:Computed statistics for 2026-12-07 in 1 seconds
+[1] provisioned scratch DB cjena_scratchdb_1789850_97746bc2 + role cjena_scratch_1789850_e6254c35
+[2] schema completed (immutable_unaccent search_path pinned, trgm index created)
+[3] DML + sequence privileges granted to scratch role
+[4] DB_DSN set to scratch DSN (database=cjena_scratchdb_1789850_97746bc2)
+[5] importer exit code: 0
+[6] row counts in the scratch DB:
+    chains total: 1
+    tokic chain: 1
+    tokic stores: 3
+    tokic chain_products: 124121
+    tokic prices: 372363
+    tokic price date: 2026-12-07
+    tokic anchor_price_not_null: 372363
+    tokic special_price_set: 0
+    tokic synthetic_barcodes: 8359
+[7] scratch DB + role deprovisioned
