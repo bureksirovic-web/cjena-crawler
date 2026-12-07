@@ -463,3 +463,187 @@ def test_live_town_search_priced_first_and_within_timeout(live_dsn, monkeypatch)
         for ch in results["mlijeko"][1][0].get("chains", [])
     ), "q=mlijeko&town=virovitica: first result is unpriced"
     print("\n".join(lines))
+
+
+# --------------------------------------------------------------------------
+# 4. cjena-hr #218 — search-ranking follow-ups from review-17 on PR #17.
+#    New tests only; the #128 tests above are untouched.
+# --------------------------------------------------------------------------
+
+
+def test_query_marker_guard_exact_match_not_demoted():
+    """Finding 1: a marker word contained in the QUERY is part of the
+    searched phrase, not an accessory signal. q='ulje za kosu' must not
+    demote the exact match 'ULJE ZA KOSU ...' on its own 'za'."""
+    from service.routers.v2 import _payload_accessory_demoted
+
+    # The issue case: name carries the query's own "za" -> NOT demoted.
+    assert not _payload_accessory_demoted(
+        {"name": "ULJE ZA KOSU 60 ml AVOKADOVO"}, query="ulje za kosu"
+    )
+    # The query is diacritic/lower folded too: an upper-case query still
+    # exempts its own markers.
+    assert not _payload_accessory_demoted(
+        {"name": "ULJE ZA KOSU"}, query="ULJE ZA KOSU"
+    )
+    # query=None keeps the pre-#218 behaviour (full marker list).
+    assert _payload_accessory_demoted({"name": "ULJE ZA KOSU 60 ml AVOKADOVO"})
+
+
+def test_query_marker_guard_exempts_only_query_markers():
+    """The guard exempts ONLY the markers the query itself contains; the
+    other markers still demote (a jug is still a jug)."""
+    from service.routers.v2 import _payload_accessory_demoted
+
+    # Query carries "za"; "vrc" is not in the query -> still demotes.
+    assert _payload_accessory_demoted({"name": "VRČ ZA MLIJEKO"}, query="ulje za kosu")
+    # Query WITHOUT a marker: every marker still applies (#128 behaviour).
+    assert _payload_accessory_demoted({"name": "MLIJEKO ZA DJECU"}, query="mlijeko")
+    assert _payload_accessory_demoted({"name": "FILTER ZA VODU"}, query="mlijeko")
+
+
+def test_tier0_cheapest_price_ranks_first():
+    """Finding 3: inside tier 0 (priced in town) the cheapest town price
+    ranks first — the issue query's €0.44 result no longer sits at rank 8
+    behind pricier rows."""
+    from service.routers.v2 import _apply_town_relevance_tiering
+
+    rows = [
+        _payload("EXPENSIVE BUT SIMILAR", 9.99),  # best similarity
+        _payload("CHEAP EXACT", 0.44),  # the issue's cheapest
+        _payload("MID PRICED", 2.5),
+    ]
+    out = _apply_town_relevance_tiering(rows, "nesto")
+    assert [p["name"] for p in out] == [
+        "CHEAP EXACT",
+        "MID PRICED",
+        "EXPENSIVE BUT SIMILAR",
+    ]
+
+
+def test_price_tiebreak_keeps_tier_and_demotion_order():
+    """The price tiebreak is the THIRD key: tier (priced above unpriced) and
+    demotion (accessories sink) still win over price."""
+    from service.routers.v2 import _apply_town_relevance_tiering
+
+    rows = [
+        _payload("CHEAP UNPRICED", None),  # tier 1, cheap-looking but no price
+        _payload("VRČ ZA MLIJEKO", 3.5),  # tier 0, demoted, pricier
+        _payload("MLIJEKO VINDI", 1.68),  # tier 0, not demoted, cheaper
+    ]
+    out = _apply_town_relevance_tiering(rows, "mlijeko")
+    assert [p["name"] for p in out] == [
+        "MLIJEKO VINDI",  # tier 0, not demoted
+        "VRČ ZA MLIJEKO",  # tier 0, demoted sinks below non-demoted
+        "CHEAP UNPRICED",  # tier 1
+    ]
+
+
+def test_post_sort_is_a_pure_permutation():
+    """Finding 3 LIMIT-membership analysis (unit level): the secondary price
+    sort reorders the already-LIMITed list — the output is a permutation of
+    the input (same rows, no additions, no drops), so LIMIT membership is
+    identical to the untiered query at the same limit."""
+    from service.routers.v2 import _apply_town_relevance_tiering
+
+    rows = [
+        _payload("A", 5.0),
+        _payload("B", None),
+        _payload("C", 0.44),
+        _payload("D", None),
+        _payload("E", 1.0),
+    ]
+    out = _apply_town_relevance_tiering(rows, "q")
+    assert sorted(id(p) for p in out) == sorted(id(p) for p in rows)
+    assert len(out) == len(rows)
+
+
+def test_town_search_preserves_national_membership(client_factory):
+    """Finding 3 LIMIT-membership analysis (endpoint level): the town-scoped
+    page carries exactly the same EANs as the national page at the same
+    limit — the tier/price post-sort never changes WHICH rows the SQL LIMIT
+    selected (the property PR #17's test_search_town_scope protects)."""
+    db = FakeDB(
+        matched_ids=[1, 2, 3],
+        products=PRODUCTS,
+        cp_rows=CP_ROWS,
+        latest_rows=LATEST_ROWS,
+        town_row=TOWN_ROW,
+    )
+    town_eans = sorted(
+        p["ean"] for p in _search(client_factory(db), town="virovitica")["products"]
+    )
+    nat_eans = sorted(p["ean"] for p in _search(client_factory(db))["products"])
+    assert town_eans == nat_eans
+
+
+# Two chain_products rows for the SAME product with DIFFERENT names — the
+# mixed-name situation measured for the 92 mlijeko products (#218 finding 2).
+MIXED_NAME_PRODUCTS = [
+    {
+        "id": 1,
+        "ean": "0000000000001",
+        "brand": None,
+        "name": None,
+        "quantity": "1",
+        "unit": "l",
+    },
+]
+MIXED_NAME_CP_ROWS_A = [
+    {
+        "id": 101,
+        "chain_id": 1,
+        "product_id": 1,
+        "code": "C1",
+        "name": "ZEBICA MLIJEKO",
+        "brand": None,
+        "category": None,
+        "unit": "l",
+        "quantity": "1",
+    },
+    {
+        "id": 102,
+        "chain_id": 1,
+        "product_id": 1,
+        "code": "C2",
+        "name": "ABECEDA MLIJEKO",
+        "brand": None,
+        "category": None,
+        "unit": "l",
+        "quantity": "1",
+    },
+]
+MIXED_NAME_CP_ROWS_B = list(reversed(MIXED_NAME_CP_ROWS_A))
+
+
+def test_display_name_deterministic_regardless_of_row_order(client_factory):
+    """Finding 2: the cp_rows SQL has no ORDER BY, so row order between
+    requests is not guaranteed. The display-name fallback must be
+    order-independent (MIN over names), otherwise the demotion verdict —
+    which keys off the name — flips the ranking between identical requests."""
+    for cp_rows in (MIXED_NAME_CP_ROWS_A, MIXED_NAME_CP_ROWS_B):
+        db = FakeDB(
+            matched_ids=[1],
+            products=MIXED_NAME_PRODUCTS,
+            cp_rows=cp_rows,
+            latest_rows=[],
+            town_row=TOWN_ROW,
+        )
+        body = _search(client_factory(db), town="virovitica")
+        assert [p["name"] for p in body["products"]] == ["ABECEDA MLIJEKO"]
+
+
+def test_repeated_identical_requests_same_ranking(client_factory):
+    """Acceptance criterion 2: three repeated identical requests produce
+    byte-identical responses (deterministic name source + deterministic
+    tier key)."""
+    db = FakeDB(
+        matched_ids=[1, 2, 3],
+        products=PRODUCTS,
+        cp_rows=CP_ROWS,
+        latest_rows=LATEST_ROWS,
+        town_row=TOWN_ROW,
+    )
+    client = client_factory(db)
+    bodies = [_search(client, town="virovitica") for _ in range(3)]
+    assert bodies[0] == bodies[1] == bodies[2]

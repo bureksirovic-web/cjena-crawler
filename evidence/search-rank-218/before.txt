@@ -1,0 +1,46 @@
+== q='ulje za kosu' town=rijeka ==
+ 1 3859893125232          KOPČA SREDNJA 365004SCHWABING                min_price=0.99
+ 2 3859888345072          ULJE ZA KOSU 60 ml AVOKADOVO                 min_price=5.25
+ 3 3859888345126          ULJE ZA KOSU 60 ml ORAHOVO                   min_price=5.25
+ 4 3600522470540          ELSEVE ULJE ZA KOSU 100 ml                   min_price=7.4
+ 5 3859893125720          UVIJAČ ZA KOSU                               min_price=2.19
+ 6 8003693402450          GEL ZA KOSU                                  min_price=2.49
+ 7 3850374087452          IGR. SET ZA KOSU                             min_price=8.99
+ 8 3859893125454          KOPČA ZA KOSU 365062 SCHWAB.                 min_price=2.29
+ 9 3859893125638          KOPČA ZA KOSU                                min_price=2.99
+10 711716145083           ULJE ZA KOSU DIFEEL KOK.75 ml                min_price=2.98
+11 3859893210730          UKRAS ZA KOSU                                min_price=None
+12 3859894233165          UKRAS ZA KOSU                                min_price=None
+13 2000049068700          ULJE ZA KLIME                                min_price=None
+14 20494971               Arganovo ulje za kosu                        min_price=None
+15 3831115284910          KOPCA ZA KOSU ULALA                          min_price=None
+16 studenac:111560        SET ZA KOSU                                  min_price=None
+17 2000037664464          LIM ZA KOSU                                  min_price=None
+18 3856020804121          KOPČA ZA KOSU                                min_price=None
+19 8003510026791          SPLENDOR ULJE ZA KOSU 100mL                  min_price=None
+20 5060120164049          ARGAN OIL ULJE ZA KOSU 50ML                  min_price=None
+== q='mlijeko' town=virovitica ==
+ 1 3850108020656          MLIJE VINDI 2 l UHT 2,8 MM ČEP               min_price=1.68
+ 2 3850102001613          ČOKOL ČOKSA 68 g MLIJEKO                     min_price=0.99
+ 3 3850257062026          ABC UHT Mlijeko 2,8%                         min_price=0.88
+ 4 5411188543398          NAPITAK SOJA BEZ ŠEĆERA 1L ENCIAN            min_price=1.79
+ 5 5411188543381          NAPITAK SOJA S KALC. 1 L ALPRO               min_price=1.79
+ 6 4005808246175          MLIJ. NIVEA 250 ML ZA TIJELO                 min_price=39.9
+ 7 spar:26055             MLIJEKO 0,1                                  min_price=None
+ 8 3850108020601          MLIJEKO 0,2 ZB                               min_price=None
+ 9 lorenco:45             SNIŽENO MLIJEKO                              min_price=None
+10 3858883090000          MLIJEKO 3.2%mm 1l                            min_price=None
+11 4062300355446          MLIJEKO ZAMJ HIPP BIO 12+ 600g               min_price=None
+12 3858891566337          TEK.SAP.MED&MLIJEKO                          min_price=None
+13 3858891566320          TEK.SAP.MED&MLIJEKO                          min_price=None
+14 petrol:276660          MLIJEKO 0,1L                                 min_price=None
+15 4062300355422          MLIJEKO ZAMJ HIPP 2 BIO 600g                 min_price=None
+16 8004709362720          VRČ ZA MLIJEKO                               min_price=None
+17 8004709589882          VRĆ ZA MLIJEKO                               min_price=None
+18 8007413618206          VRČ ZA MLIJEKO                               min_price=None
+19 4012438592091          VRČ ZA MLIJEKO *INT                          min_price=None
+20 8414271622601          VRČ ZA MLIJEKO 0,6l                          min_price=None
+== determinism: 3x mlijeko/virovitica identical = True ==
+== shape q='mlijeko' national: n=20 keys=['base_quantity', 'brand', 'chains', 'ean', 'name', 'quantity', 'unit'] ==
+== shape q='šećer' national: n=20 keys=['base_quantity', 'brand', 'chains', 'ean', 'name', 'quantity', 'unit'] ==
+== shape q='kruh' national: n=20 keys=['base_quantity', 'brand', 'chains', 'ean', 'name', 'quantity', 'unit'] ==

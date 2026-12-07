@@ -765,10 +765,19 @@ async def _build_products_response(
         payload = _product_payload(product, chains_rows)
         # The crawler only fills names on chain_products rows —
         # public.products.name is NULL for every imported row (measured:
-        # 121,591/121,591). Fall back to the first chain-level name so the
-        # public payload always carries a display name.
+        # 121,591/121,591). Fall back to a chain-level name so the public
+        # payload always carries a display name. The pick is DETERMINISTIC
+        # (cjena-hr #218 finding 2): the cp_rows query carries no ORDER BY,
+        # so "first non-null name" could differ between requests for the
+        # products whose chain rows carry mixed names (92 for mlijeko) — and
+        # the #128 demotion verdict keys off this name, so the ranking could
+        # flip between identical requests. MIN over the names is
+        # order-independent; ties are impossible to break differently
+        # because equal strings sort equal.
         if not payload.get("name"):
-            payload["name"] = next((cp["name"] for cp in cps if cp.get("name")), None)
+            payload["name"] = min(
+                (cp["name"] for cp in cps if cp.get("name")), default=None
+            )
         # product-level base unit/quantity: first chain row that has one
         for row in chains_rows:
             if row.get("base_quantity") is not None:
@@ -841,13 +850,39 @@ _MIN_SEARCH_CHARS = 3
 # list of generic accessory/container markers matched as WHOLE WORDS on the
 # diacritic-folded, lowercased display name — no product names are
 # hardcoded, the list is data-driven and extensible. Markers are stored
-# unaccented to match the fold ("vrč" -> "vrc"). Tradeoff (documented): a
-# legitimate product named "<query> za <x>" (e.g. "MLIJEKO ZA DJECU") is
-# demoted too — it still ranks above every unpriced result, only below the
-# non-demoted priced ones.
+# unaccented to match the fold ("vrč" -> "vrc").
+#
+# Query-aware guard (cjena-hr #218 finding 1): a marker word that appears in
+# the QUERY itself is part of the searched phrase, not an accessory signal.
+# q="ulje za kosu" ("oil for hair") must not demote the exact match
+# "ULJE ZA KOSU ..." on its own "za" — measured live 2026-12-07 against
+# :8123 town=rijeka: the clip "KOPČA SREDNJA" (no marker word in its name)
+# outsold the exact-match oils at rank 1 because every oil name carries the
+# query's own "za". So markers present in the folded query are EXCLUDED from
+# the demotion check; the remaining markers ("vrc", "pokrov", "filter" for
+# that query) still apply. Tradeoff (documented, kept from #128): a
+# legitimate product named "<query> za <x>" (e.g. "MLIJEKO ZA DJECU" for
+# q=mlijeko, whose query carries no marker) is still demoted — it ranks
+# above every unpriced result, only below the non-demoted priced ones.
 _ACCESSORY_MARKER_WORDS: tuple[str, ...] = ("za", "vrc", "pokrov", "filter")
-# Constant regex built from the markers above (no user input interpolated).
-_ACCESSORY_MARKER_RE = re.compile(r"\b(" + "|".join(_ACCESSORY_MARKER_WORDS) + r")\b")
+# The matching regexes are built by _marker_regex() below (one per distinct
+# query-marker exclusion set); no user input is interpolated.
+# Small memo for the query-guarded regexes: key = tuple of marker words
+# excluded because the query itself contains them. Bounded (one entry per
+# distinct query-marker subset seen; queries are short, the subset space is
+# tiny); no user input reaches the pattern (markers are a constant list).
+_MARKER_REGEX_CACHE: dict[tuple[str, ...], re.Pattern[str] | None] = {}
+
+
+def _marker_regex(excluded: tuple[str, ...]) -> re.Pattern[str] | None:
+    """Whole-word marker regex with `excluded` markers removed, or None when
+    no markers remain (every marker is part of the query)."""
+    if excluded not in _MARKER_REGEX_CACHE:
+        markers = [m for m in _ACCESSORY_MARKER_WORDS if m not in excluded]
+        _MARKER_REGEX_CACHE[excluded] = (
+            re.compile(r"\b(" + "|".join(markers) + r")\b") if markers else None
+        )
+    return _MARKER_REGEX_CACHE[excluded]
 
 
 def _fold_diacritics(s: str) -> str:
@@ -865,26 +900,62 @@ def _payload_priced_in_town(payload: dict[str, Any]) -> bool:
     return any(ch.get("min_price") is not None for ch in payload.get("chains", []))
 
 
-def _payload_accessory_demoted(payload: dict[str, Any]) -> bool:
-    """True when the display name contains an accessory marker word."""
+def _payload_accessory_demoted(
+    payload: dict[str, Any], query: str | None = None
+) -> bool:
+    """True when the display name contains an accessory marker word.
+
+    Query-aware guard (cjena-hr #218 finding 1): marker words present in the
+    query itself are excluded from the check — they are part of the searched
+    phrase, not an accessory signal. `query=None` keeps the full marker list
+    (the pre-#218 behaviour, used by the unit tests)."""
     name = payload.get("name")
     if not name:
         return False
-    return _ACCESSORY_MARKER_RE.search(_fold_diacritics(str(name))) is not None
+    excluded: tuple[str, ...] = ()
+    if query:
+        query_words = frozenset(_fold_diacritics(str(query)).split())
+        excluded = tuple(m for m in _ACCESSORY_MARKER_WORDS if m in query_words)
+    pattern = _marker_regex(excluded)
+    if pattern is None:
+        return False
+    return pattern.search(_fold_diacritics(str(name))) is not None
+
+
+def _payload_min_price(payload: dict[str, Any]) -> float | None:
+    """Cheapest chain-level price the payload carries (town-scoped prices
+    when town was given); None when it carries no price at all."""
+    prices = [
+        ch["min_price"]
+        for ch in payload.get("chains", [])
+        if ch.get("min_price") is not None
+    ]
+    return min(prices) if prices else None
 
 
 def _apply_town_relevance_tiering(
-    products: list[dict[str, Any]],
+    products: list[dict[str, Any]], query: str | None = None
 ) -> list[dict[str, Any]]:
     """Stable-sort search results by the #128 tier key: priced-in-town
     first, accessory-demoted names sink within their tier, similarity order
-    preserved inside each tier (stable sort). Deterministic: the key is
-    (0/1 priced, 0/1 demoted) and the input order is the SQL order."""
+    preserved otherwise (stable sort). Deterministic: the key is
+    (0/1 priced, 0/1 demoted, cheapest town price None-last) and the input
+    order is the SQL order.
+
+    Price tiebreak (cjena-hr #218 finding 3): inside each group the cheapest
+    town price ranks first, so the issue query's cheapest result (€0.44) no
+    longer sits at rank 8 behind pricier near-identical rows. This is a
+    POST-SORT of the already-LIMITed list — it reorders rows, never adds or
+    drops them — so LIMIT membership is byte-identical to the untiered query
+    at the same limit (the reason PR #17 rejected a SQL-side tier key: a SQL
+    ORDER BY tier changes which rows fall inside LIMIT). Ties keep the SQL
+    similarity order (stable sort)."""
     return sorted(
         products,
         key=lambda p: (
             0 if _payload_priced_in_town(p) else 1,
-            0 if not _payload_accessory_demoted(p) else 1,
+            0 if not _payload_accessory_demoted(p, query) else 1,
+            (0, _payload_min_price(p)) if _payload_priced_in_town(p) else (1, 0.0),
         ),
     )
 
@@ -911,9 +982,11 @@ async def search_products(
 
     When `town` is given, results are tiered (cjena-hr #128): products with
     at least one priced chain row IN THAT TOWN rank above products with
-    none; accessory-marker names sink within their tier. Similarity order
-    inside each tier is unchanged, and town-absent searches keep the exact
-    pre-#128 ordering.
+    none; accessory-marker names sink within their tier (marker words that
+    appear in the query itself are exempt — cjena-hr #218); the cheapest
+    town price ranks first within each group (#218). Similarity order is
+    preserved otherwise, and town-absent searches keep the exact pre-#128
+    ordering.
     """
     if not q.strip():
         return {
@@ -952,7 +1025,9 @@ async def search_products(
         # #128 tier key: priced-in-town results first; town-absent searches
         # keep the SQL order untouched (criterion 2). An unresolvable town
         # slug raises its 404 inside _build_products_response before here.
-        products = _apply_town_relevance_tiering(products)
+        # The query is passed so marker words contained in it are exempt
+        # from demotion (#218 finding 1).
+        products = _apply_town_relevance_tiering(products, q.strip())
     return {
         "query": q,
         "town": town,
