@@ -1,0 +1,125 @@
+Scratch-DB import proof for the Big Bang adapter — cjena-crawler #520
+=====================================================================
+Run: 2026-12-07 22:26–22:52 Europe/Zagreb
+Worktree: /home/tomi/worktrees/cjena-crawler/adapter-bigbang (lane/adapter-bigbang)
+Live DB untouched: the importer ran against a per-run private scratch
+database and role provisioned by tests/_db_provision.py (the #193
+pattern: unique role name + unique random password, no cluster-global
+role ever ALTERed), with DB_DSN pointing at it. Deprovisioned after.
+
+Proof script: evidence/adapter-bigbang/scratch_import_proof.py (this
+repo; run from the worktree root with `uv run --frozen python`).
+
+Steps and commands
+------------------
+1. Crawl Big Bang for 2026-12-07 with BigBangCrawler instantiated
+   directly — NOT registered in CRAWLERS (the registry lane owns
+   crawl.py) — and write the archive through ChainWriter exactly as
+   crawl_chain does:
+
+       uv run --frozen python /tmp/bigbang-scratch/scratch_import_proof.py
+
+   The script calls crawler.iter_stores(datetime.date(2026, 12, 7))
+   (live HTTP to bigbang.hr, browser User-Agent, 2 s politeness delay)
+   and feeds each Store into ChainWriter, mirroring crawl_chain's loop.
+   Output archive layout follows crawl_chain's convention:
+
+       /tmp/bigbang-scratch/import-archive/2026-12-07/bigbang/
+           stores.csv      (2 lines: header + 1 national store)
+           products.csv    (29,742 lines: header + 29,741 products)
+           prices.csv      (29,742 lines: header + 29,741 price rows)
+
+   samples (verbatim):
+
+       stores.csv:
+         store_id,type,address,city,zipcode
+         all,store,,,
+
+       products.csv (first rows):
+         product_id,barcode,name,brand,category,unit,quantity
+         10000392,2010020026698,"Usluga montaže klima uređaja (DO 3,5 kW)",BZ,,kom,
+         10000393,2010020026704,"Usluga montaže klima uređaja (OD 3,5 kW DO 5kW)",BZ,,kom,
+
+       prices.csv (first rows):
+         store_id,product_id,price,unit_price,best_price_30,anchor_price,special_price,available,special_sale_type,anchor_price_date
+         all,10000392,299.00,299.00,,299.00,,,,
+         all,10000393,349.00,349.00,,349.00,,,,
+
+   available, special_sale_type and anchor_price_date are empty for all
+   rows by design: the national file publishes no availability column,
+   no name for the sale form, and BAZNA_CIJENA states no date.
+
+2. Scratch DB provisioning (tests/_db_provision.provision_scratch,
+   with_schema=True applies service/db/psql.sql as superuser):
+
+       scratch database: cjena_scratchdb_1237164_b282e6c4
+       scratch role:     cjena_scratch_1237164_fd729d2d
+       DSN:              postgresql://<role>:<password>@127.0.0.1:5432/cjena_scratchdb_1237164_b282e6c4
+
+   Two schema_ready.py requirements that psql.sql alone does not produce
+   on a fresh database were applied as superuser before the import:
+   immutable_unaccent proconfig (search_path = public, pg_catalog) and
+   idx_chain_products_name_trgm. The private role received DML grants
+   on schema public tables/sequences, and a minimal cjena.fold_runs
+   mirror (chain_id, price_date, folded_at, verdict, gate_reason,
+   prices_in, n_stores; PK (chain_id, price_date)) for the importer's
+   freshness gate (#129).
+
+3. Importer run with DB_DSN pointing at the scratch DB:
+
+       DB_DSN=$SCRATCH_DSN uv run --frozen python -m service.db.import \
+           /tmp/bigbang-scratch/import-archive/2026-12-07
+
+   importer exit code: 0
+
+   importer output (tail, verbatim):
+
+       2026-12-07 22:31:57,374:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+       2026-12-07 22:43:34,122:importer:INFO:Imported 29741 new prices for bigbang
+       2026-12-07 22:43:34,123:importer:INFO:Imported 1 chains in 696 seconds
+       2026-12-07 22:43:34,123:stats:INFO:Computing statistics for 2026-12-07
+       2026-12-07 22:43:34,418:stats:INFO:Computed statistics for 2026-12-07 in 0 seconds
+
+4. Row counts in the scratch DB (psql, verbatim):
+
+       chains: 1
+       stores: 1
+       products: 29741
+       chain_products: 29741
+       prices: 29741
+       chain_prices (stats): 29741
+       chain_stats: 1
+       prices with special_price set: 4911
+       prices with anchor_price NULL: 2
+       prices with available NULL: 29741
+       fold_runs rows: folded prices_in=29741 n_stores=1
+       chain code: bigbang
+       store row (SELECT id, chain_id, code, type, address, city, zipcode
+                  FROM stores): 1|1|all|store|||
+
+   Cross-checks against the source file (2026-12-07, 29,741 data rows):
+   - 4,911 special_price rows == the 4,911 POSEBNI_OBLIK_PRODAJE=DA rows.
+   - 2 anchor_price NULL rows == the 2 rows with empty BAZNA_CIJENA.
+   - available NULL everywhere: the national file has no availability
+     column (limitation recorded in the report; #509 depends on it).
+   - store row is the single national store: code=all, type=store,
+     empty address/city/zipcode (dm convention).
+   - spot check: product 10000392 in prices.csv matches source row
+     "Usluga montaže klima uređaja (DO 3,5 kW);10000392;BZ;;kom;299.00;NE;;2010020026698;;299.00".
+
+5. Cleanup (tests._db_provision.deprovision, verbatim):
+
+       scratch db still present: 0
+       scratch role still present: 0
+
+Deviation note
+--------------
+The proof script's final verification query used a wrong column list
+(stores has code/type/address/city/zipcode, no store_id/name columns);
+it raised after all counts were verified, the corrected query above was
+run against the still-existing scratch DB, and the scratch DB and role
+were then dropped (step 5). No data was affected.
+
+Verdict: PASS — adapter output imports cleanly into a fresh scratch
+database with correct row counts, sale flags, anchor prices and the
+freshness gate row; the live cjena DB was never touched.
