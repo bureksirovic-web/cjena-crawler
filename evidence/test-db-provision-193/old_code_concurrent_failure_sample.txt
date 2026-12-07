@@ -1,0 +1,34 @@
+E.                                                                       [100%]
+==================================== ERRORS ====================================
+_________ ERROR at setup of test_provision_sql_makes_insert_user_work __________
+
+    @pytest.fixture
+    def scratch_dsn():
+>       dsn = _provision(DB_WITH_GRANT, with_sequence_grant=True)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_zz_oldrace_tmp.py:250: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_zz_oldrace_tmp.py:184: in _provision
+    _make_scratch_db(name)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+name = 'cjena_codexfix_p1_test'
+
+    def _make_scratch_db(name: str) -> None:
+        _pg(f"DROP DATABASE IF EXISTS {name}")
+        r = subprocess.run(
+            ["sudo", "-n", "-u", "postgres", "createdb", name],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if r.returncode != 0:
+>           pytest.fail(f"createdb {name} failed: {r.stderr.strip()}")
+E           Failed: createdb cjena_codexfix_p1_test failed: createdb: error: database creation failed: ERROR:  duplicate key value violates unique constraint "pg_database_datname_index"
+E           DETAIL:  Key (datname)=(cjena_codexfix_p1_test) already exists.
+
+tests/test_zz_oldrace_tmp.py:166: Failed
+=========================== short test summary info ============================
+ERROR tests/test_zz_oldrace_tmp.py::test_provision_sql_makes_insert_user_work
+1 passed, 1 error in 1.23s

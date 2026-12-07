@@ -1,0 +1,45 @@
+OLD CODE under concurrent pytest runs — measured 2026-12-07, this rig.
+
+Method: `git show HEAD:tests/test_codex_fixes.py > tests/test_zz_oldrace_tmp.py`
+(the pre-fix file, unmodified), then 10 iterations of TWO concurrent pytest
+processes running that same file:
+
+    uv run --frozen pytest -q -o addopts= tests/test_zz_oldrace_tmp.py &   # proc A
+    uv run --frozen pytest -q -o addopts= tests/test_zz_oldrace_tmp.py &   # proc B
+    wait   (repeat x10)
+
+Result: 10 failing process-runs out of 20 (every iteration had exactly one
+side fail; which side failed varied — the race is probabilistic):
+
+    iter 1: A rc=0 (2 passed in 1.94s) | B rc=1 (1 passed, 1 error in 1.22s)
+    iter 2: A rc=1 (1 passed, 1 error in 1.26s) | B rc=0 (2 passed in 2.03s)
+    iter 3: A rc=1 (1 passed, 1 error in 1.26s) | B rc=0 (2 passed in 2.02s)
+    iter 4: A rc=0 (2 passed in 2.30s) | B rc=1 (1 passed, 1 error in 1.54s)
+    iter 5: A rc=1 (1 passed, 1 error in 1.50s) | B rc=0 (2 passed in 2.24s)
+    iter 6: A rc=0 (2 passed in 2.05s) | B rc=1 (1 passed, 1 error in 1.32s)
+    iter 7: A rc=1 (1 passed, 1 error in 1.27s) | B rc=0 (2 passed in 2.09s)
+    iter 8: A rc=0 (2 passed in 1.94s) | B rc=1 (1 passed, 1 error in 1.17s)
+    iter 9: A rc=0 (2 passed in 2.04s) | B rc=1 (1 passed, 1 error in 1.19s)
+    iter 10: A rc=0 (2 passed in 2.05s) | B rc=1 (1 passed, 1 error in 1.25s)
+    OLD CODE: 10 failing process-runs out of 20
+
+Failure mode captured (old_code_concurrent_failure_sample.txt): the fixed
+scratch database name `cjena_codexfix_p1_test` is shared by both processes;
+proc A's DROP DATABASE + createdb is not atomic with proc B's, so B fails
+with:
+
+    Failed: createdb cjena_codexfix_p1_test failed: createdb: error:
+    database creation failed: ERROR:  duplicate key value violates unique
+    constraint "pg_database_datname_index"
+    DETAIL:  Key (datname)=(cjena_codexfix_p1_test) already exists.
+
+The same class of race the issue describes for cjena_rw's password (every
+provision_scratch() runs ALTER ROLE <cluster-global> PASSWORD <random-per-
+process>) is demonstrated deterministically by race_demo_shared_role.sh:
+proc B's ALTER invalidates proc A's already-issued DSN mid-run (password
+authentication failed), while per-run role names are immune by construction.
+
+Note: on this rig the old _reg_password() role-missing branch was dead code
+(the provision SQL always created cjena_reg first — issue #191), so the
+measured fork-level race is the fixed scratch-DB name plus the cluster-global
+cjena_reg role it would ALTER on any host where the role-missing branch fired.

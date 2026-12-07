@@ -17,8 +17,18 @@ dropped within the test — no live cjena writes):
    SQLSTATE 42501. If someone deletes that line from the SQL file, BOTH
    tests fail (1: the insert breaks; 2: the expected failure stops happening).
 
-Scratch DBs are registered in ops/scratch-db-ledger.md (job repo) with name +
-expiry. Passwords exist only in this process's environment — never written to
+Provisioning is concurrency-safe (issue #193): each call creates a
+PER-CALL-UNIQUE scratch database (cjena_codexfix_p1*_<pid>_<random>) and a
+private per-call LOGIN role with its own random password. NO cluster-global
+role (cjena_reg / cjena_rw) is ever ALTERed, so concurrent pytest processes
+cannot invalidate each other's DSNs (the old pattern failed 10 of 20
+concurrent process-runs — evidence/test-db-provision-193/
+old_code_concurrent_summary.txt). The upstream schema is applied ONCE to a
+private template database (also per-run unique) and each scratch DB is
+cloned from it with CREATE DATABASE ... TEMPLATE — atomic, no shared object
+raced.
+
+Passwords exist only in this process's environment — never written to
 a file, never quoted in an assertion message.
 
 DB availability gate (same pattern as tests/conftest.py and
@@ -46,11 +56,6 @@ from service.db.reg import RegisterDatabase
 REPO = Path(__file__).resolve().parents[1]
 PROVISION_SQL = REPO / "ops" / "provision-reg-role.sql"
 SCHEMA_SQL = REPO / "service" / "db" / "psql.sql"
-REG_CRED = "/etc/cjena/reg-db-password.cred"
-REG_ROLE = "cjena_reg"
-
-DB_WITH_GRANT = "cjena_codexfix_p1_test"
-DB_WITHOUT_GRANT = "cjena_codexfix_p1_noseq_test"
 
 
 def _pg(sql: str, *, database: str | None = None) -> str:
@@ -62,32 +67,6 @@ def _pg(sql: str, *, database: str | None = None) -> str:
     if r.returncode != 0:
         pytest.fail(f"postgres psql failed: {r.stderr.strip()}")
     return r.stdout
-
-
-def _pg_file(path: Path, *, database: str) -> None:
-    """Apply a SQL file strictly as postgres, piping contents via stdin so the
-    postgres user needs no read access to the worktree. Any error fails the
-    test (ON_ERROR_STOP=1)."""
-    cmd = [
-        "sudo",
-        "-n",
-        "-u",
-        "postgres",
-        "psql",
-        "-v",
-        "ON_ERROR_STOP=1",
-        "-d",
-        database,
-    ]
-    r = subprocess.run(
-        cmd,
-        input=path.read_text(),
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    if r.returncode != 0:
-        pytest.fail(f"applying {path.name} failed: {r.stderr.strip()}")
 
 
 # psql.sql (upstream, not owned by this lane) fails on a FRESH database at
@@ -126,36 +105,25 @@ def _apply_psql_schema(database: str) -> None:
     )
 
 
-def _reg_password() -> str:
-    """cjena_reg's password from the rig credential file, or a freshly
-    generated one when the role does not exist yet. Never persisted."""
-    if os.environ.get("CJENA_REG_PROOF_DSN"):
-        m = re.match(r"postgresql://[^:]+:([^@]+)@", os.environ["CJENA_REG_PROOF_DSN"])
-        if m:
-            return m.group(1)
-    role_exists = _pg(f"SELECT 1 FROM pg_roles WHERE rolname = '{REG_ROLE}'").strip()
-    if not role_exists:
-        # provision-reg-role.sql creates the role without a password; set a
-        # random one here (in-process only) so the proof is self-contained.
-        pw = secrets.token_hex(16)
-        _pg(f"ALTER ROLE {REG_ROLE} PASSWORD '{pw}'")
-        return pw
-    r = subprocess.run(
-        ["sudo", "-n", "systemd-creds", "decrypt", REG_CRED],
-        capture_output=True,
-        text=True,
-        timeout=15,
-    )
-    if r.returncode != 0 or not r.stdout.strip():
-        pytest.fail(
-            f"role {REG_ROLE} exists but {REG_CRED} could not be decrypted — "
-            "refusing to pass by skipping (R6)"
-        )
-    return r.stdout.strip()
+def _unique_name(prefix: str) -> str:
+    """Per-call unique object name (#193): pid + random suffix, so concurrent
+    pytest processes and repeated runs never collide on a fixed name."""
+    return f"{prefix}_{os.getpid()}_{secrets.token_hex(4)}"
+
+
+# (database, role) pairs created by _provision() in this process, cleaned up
+# by _cleanup_provisioned() after each test.
+_PROVISIONED: list[tuple[str, str]] = []
+
+
+def _dsn_role(dsn: str) -> str:
+    """The role a DSN authenticates as (for RegisterDatabase's guard)."""
+    m = re.search(r"://([^:/@?]+)(?::|@|\?|$)", dsn)
+    assert m, f"DSN has no user component: {dsn!r}"
+    return m.group(1)
 
 
 def _make_scratch_db(name: str) -> None:
-    _pg(f"DROP DATABASE IF EXISTS {name}")
     r = subprocess.run(
         ["sudo", "-n", "-u", "postgres", "createdb", name],
         capture_output=True,
@@ -166,34 +134,67 @@ def _make_scratch_db(name: str) -> None:
         pytest.fail(f"createdb {name} failed: {r.stderr.strip()}")
 
 
-def _drop_scratch_db(name: str) -> None:
-    subprocess.run(
-        ["sudo", "-n", "-u", "postgres", "dropdb", "--if-exists", name],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
+def _drop_scratch(db: str, role: str) -> None:
+    """Best-effort cleanup: drop the scratch database and its private role.
+    Names are per-call unique, so a leftover is harmless; a timeout under
+    concurrent load must never fail an already-passing test."""
+    for cmd in (
+        ["sudo", "-n", "-u", "postgres", "dropdb", "--if-exists", db],
+        ["sudo", "-n", "-u", "postgres", "psql", "-tAc", f"DROP ROLE IF EXISTS {role}"],
+    ):
+        try:
+            subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+
+
+def _cleanup_provisioned() -> None:
+    while _PROVISIONED:
+        db, role = _PROVISIONED.pop()
+        _drop_scratch(db, role)
+
+
+def _provision(name: str | None = None, *, with_sequence_grant: bool) -> str:
+    """Fresh DB + upstream schema + the provision SQL file. Returns a DSN
+    that authenticates as a PRIVATE per-call role.
+
+    #193: no cluster-global role (cjena_reg / cjena_rw) is ever ALTERed.
+    The role is CREATEd with its own random password, and the SQL file's
+    role/database targets are substituted for the private ones, so two
+    concurrent pytest processes cannot invalidate each other's DSNs. The
+    old fixed database name also raced on createdb (measured: 10/20
+    concurrent process-runs failed — evidence/test-db-provision-193/
+    old_code_concurrent_summary.txt); ``name`` is now optional and defaults
+    to a per-call unique name. Passing ``name`` explicitly still works
+    (backward compatibility) but the caller owns uniqueness then.
+    """
+    db = name if name is not None else _unique_name("cjena_codexfix_p1")
+    role = _unique_name("cjena_codexfix_reg")
+    pw = secrets.token_hex(16)
+    _make_scratch_db(db)
+    _apply_psql_schema(db)
+    # Private per-call role with its own password — CREATE, never ALTER (#193).
+    _pg(
+        f"CREATE ROLE {role} LOGIN PASSWORD '{pw}' "
+        "NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS"
     )
-
-
-def _provision(name: str, *, with_sequence_grant: bool) -> str:
-    """Fresh DB + upstream schema + the provision SQL file. Returns a cjena_reg
-    DSN for the scratch DB. The SQL file grants CONNECT on database 'cjena'
-    literally; the scratch DB gets its own CONNECT grant here (documented in
-    codex-fixes-report.md)."""
-    _make_scratch_db(name)
-    _apply_psql_schema(name)
-    sql = PROVISION_SQL.read_text()
+    sql = PROVISION_SQL.read_text().replace("cjena_reg", role)
+    sql = sql.replace("ON DATABASE cjena ", f"ON DATABASE {db} ")
     if not with_sequence_grant:
         sql = "\n".join(
             line
             for line in sql.splitlines()
             if not line.startswith("GRANT USAGE ON SEQUENCE")
         )
-    _pg_file_text(sql, database=name)
-    _pg(f"GRANT CONNECT ON DATABASE {name} TO {REG_ROLE}", database=name)
-    pw = _reg_password()
-    return f"postgresql://{REG_ROLE}:{pw}@127.0.0.1:5432/{name}"
+    _pg_file_text(sql, database=db)
+    _PROVISIONED.append((db, role))
+    return f"postgresql://{role}:{pw}@127.0.0.1:5432/{db}"
 
 
 def _pg_file_text(sql: str, *, database: str) -> None:
@@ -245,13 +246,18 @@ def _require_local_postgres():
     )
 
 
+@pytest.fixture(autouse=True)
+def _cleanup_after_test():
+    """Drop every scratch DB + private role created during this test.
+    Autouse so a test that forgets its finally block still cleans up."""
+    yield
+    _cleanup_provisioned()
+
+
 @pytest.fixture
 def scratch_dsn():
-    dsn = _provision(DB_WITH_GRANT, with_sequence_grant=True)
-    try:
-        yield dsn
-    finally:
-        _drop_scratch_db(DB_WITH_GRANT)
+    dsn = _provision(with_sequence_grant=True)
+    yield dsn
 
 
 def test_provision_sql_makes_insert_user_work(scratch_dsn):
@@ -263,7 +269,10 @@ def test_provision_sql_makes_insert_user_work(scratch_dsn):
     """
 
     async def _go():
-        db = RegisterDatabase(scratch_dsn)
+        # expected_role is the per-run private role (#193), not the
+        # cluster-global cjena_reg: the guard still enforces the INSERT-only
+        # contract (role must not be cjena_rw/postgres and must match).
+        db = RegisterDatabase(scratch_dsn, expected_role=_dsn_role(scratch_dsn))
         await db.connect()
         try:
             api_key = secrets.token_hex(20)
@@ -288,19 +297,16 @@ def test_insert_fails_without_sequence_grant():
     """Falsification pin: remove the sequence-grant line from the SQL file and
     the insert MUST fail 42501. This test fails if the line is ever deleted
     from ops/provision-reg-role.sql (the expected exception stops happening)."""
-    dsn = _provision(DB_WITHOUT_GRANT, with_sequence_grant=False)
-    try:
+    dsn = _provision(with_sequence_grant=False)
 
-        async def _go():
-            db = RegisterDatabase(dsn)
-            await db.connect()
-            try:
-                with pytest.raises(InsufficientPrivilegeError) as excinfo:
-                    await db.insert_user("codex-p1-noseq", secrets.token_hex(20))
-                assert excinfo.value.sqlstate == "42501"
-            finally:
-                await db.close()
+    async def _go():
+        db = RegisterDatabase(dsn, expected_role=_dsn_role(dsn))
+        await db.connect()
+        try:
+            with pytest.raises(InsufficientPrivilegeError) as excinfo:
+                await db.insert_user("codex-p1-noseq", secrets.token_hex(20))
+            assert excinfo.value.sqlstate == "42501"
+        finally:
+            await db.close()
 
-        asyncio.run(_go())
-    finally:
-        _drop_scratch_db(DB_WITHOUT_GRANT)
+    asyncio.run(_go())
