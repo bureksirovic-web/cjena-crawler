@@ -178,7 +178,9 @@ def test_threshold_validation():
     with pytest.raises(ValueError):
         optimize_basket(stores, basket, min_pair_saving_eur=Decimal("NaN"))
     with pytest.raises(TypeError):
-        optimize_basket(stores, basket, min_pair_saving_eur="2.00")
+        optimize_basket(
+            stores, basket, min_pair_saving_eur="2.00"
+        )  # ty: ignore[invalid-argument-type]
     with pytest.raises(TypeError):
         optimize_basket(stores, basket, min_pair_saving_fraction=True)
 
@@ -191,7 +193,9 @@ def test_max_triple_stores_validation():
     with pytest.raises(ValueError):
         optimize_basket(stores, basket, max_triple_stores=-3)
     with pytest.raises(TypeError):
-        optimize_basket(stores, basket, max_triple_stores="3")
+        optimize_basket(
+            stores, basket, max_triple_stores="3"
+        )  # ty: ignore[invalid-argument-type]
     with pytest.raises(TypeError):
         optimize_basket(stores, basket, max_triple_stores=True)
 

@@ -892,16 +892,16 @@ def optimize_basket(
                         ean=ean,
                         store_id=winner.store_id,
                         store_name=winner.name,
-                        unit_price=_eur(wprice),
+                        unit_price=_eur(wprice),  # type: ignore
                         qty=qtys[i],
-                        line_total=_eur(wprice * qtys[i]),
+                        line_total=_eur(wprice * qtys[i]),  # type: ignore
                     )
                 )
             three_saving_cents: int | None = None
             if best_single_total is not None:
                 three_saving_cents = best_single_total - best_triple_total
             improvement_cents: int | None = None
-            if best_pair_total is not None:
+            if best_pair_total is not None and best_triple_total is not None:
                 improvement_cents = best_pair_total - best_triple_total
             three_store = ThreeStoreOption(
                 store_a_id=sa.store_id,
