@@ -1,0 +1,2 @@
+warning from uv:
+warning: Using `uv.lock` without a `pyproject.toml` is experimental and may change without warning. Pass `--preview-features frozen-lockfile` to disable this warning.

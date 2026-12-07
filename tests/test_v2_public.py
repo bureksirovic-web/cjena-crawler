@@ -139,10 +139,15 @@ def test_v2_reads_are_unauthenticated(client):
 
 
 def test_v1_still_requires_auth(client):
-    """Additive-only rule: relaxing /v1 auth was NOT done; v1 still 403s."""
+    """v1 still requires auth — 401 per RFC 6750 on FastAPI >=0.122; 403 on
+    older. Additive-only rule: relaxing /v1 auth was NOT done; unauthenticated
+    /v1 calls are still rejected (401/403), never silently allowed."""
     for path in ("/v1/chains/", "/v1/products/search/?q=mlijeko", "/v1/stores/"):
         r = client.get(path)
-        assert r.status_code == 403, (path, r.status_code, r.text)
+        # fastapi <=0.121.0 raised HTTP_403_FORBIDDEN for missing bearer creds;
+        # >=0.122.0 returns 401 + WWW-Authenticate (RFC 6750 alignment).
+        # Evidence: evidence/dep-bump/fastapi-boundary-evidence.txt (#95 lane).
+        assert r.status_code in (401, 403), (path, r.status_code, r.text)
 
 
 def test_v2_has_no_write_routes(client):
