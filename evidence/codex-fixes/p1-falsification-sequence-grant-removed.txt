@@ -1,0 +1,78 @@
+$ CJENA_CODEXFIX_REQUIRE_DB=1 uv run --frozen pytest tests/test_codex_fixes.py::test_provision_sql_makes_insert_user_work -o addopts=   (rig; ops/provision-reg-role.sql line 46 'GRANT USAGE ON SEQUENCE' removed for this run, then restored; 2026-12-07)
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/tomi/worktrees/cjena-crawler/codex-fixes
+configfile: pyproject.toml
+plugins: anyio-4.9.0
+collected 1 item
+
+tests/test_codex_fixes.py F                                              [100%]
+
+=================================== FAILURES ===================================
+__________________ test_provision_sql_makes_insert_user_work ___________________
+
+scratch_dsn = 'postgresql://cjena_reg:<redacted-random-ephemeral-pw>@127.0.0.1:5432/cjena_codexfix_p1_test'
+
+    def test_provision_sql_makes_insert_user_work(scratch_dsn):
+        """P1 proof: the SQL file alone makes POST-style insert_user work.
+    
+        insert_user does INSERT ... RETURNING id, created_at on a SERIAL id
+        column: without GRANT USAGE ON SEQUENCE users_id_seq this fails 42501
+        even though the table-level INSERT grant is present (issue #100 P1).
+        """
+    
+        async def _go():
+            db = RegisterDatabase(scratch_dsn)
+            await db.connect()
+            try:
+                api_key = secrets.token_hex(20)
+                row = await db.insert_user("codex-p1-probe", api_key)
+                assert row["id"] > 0
+                assert row["created_at"]
+                # SELECT is inside the granted scope too (#66): read the row back.
+                async with db._require_pool().acquire() as conn:
+                    got = await conn.fetchrow(
+                        "SELECT id, name FROM users WHERE api_key = $1", api_key
+                    )
+                assert got is not None
+                assert got["id"] == row["id"]
+                assert got["name"] == "codex-p1-probe"
+            finally:
+                await db.close()
+    
+>       asyncio.run(_go())
+
+tests/test_codex_fixes.py:284: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/test_codex_fixes.py:270: in _go
+    row = await db.insert_user("codex-p1-probe", api_key)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+service/db/reg.py:165: in insert_user
+    row = await conn.fetchrow(
+.venv/lib/python3.13/site-packages/asyncpg/connection.py:748: in fetchrow
+    data = await self._execute(
+.venv/lib/python3.13/site-packages/asyncpg/connection.py:1864: in _execute
+    result, _ = await self.__execute(
+.venv/lib/python3.13/site-packages/asyncpg/connection.py:1961: in __execute
+    result, stmt = await self._do_execute(
+.venv/lib/python3.13/site-packages/asyncpg/connection.py:2024: in _do_execute
+    result = await executor(stmt, None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+>   ???
+E   asyncpg.exceptions.InsufficientPrivilegeError: permission denied for sequence users_id_seq
+
+asyncpg/protocol/protocol.pyx:206: InsufficientPrivilegeError
+=========================== short test summary info ============================
+FAILED tests/test_codex_fixes.py::test_provision_sql_makes_insert_user_work
+============================== 1 failed in 1.48s ===============================
