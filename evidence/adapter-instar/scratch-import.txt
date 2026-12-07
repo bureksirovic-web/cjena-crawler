@@ -1,0 +1,96 @@
+2026-12-07 21:42:51,311:httpx:INFO:HTTP Request: GET https://www.instar-informatika.hr/Cjenik/ "HTTP/1.1 200 OK"
+2026-12-07 21:42:51,478:crawler.store.instar:INFO:Found price list for 2026-12-07: https://www.instar-informatika.hr/cjenik/64308723629%2CINTERNET_TRGOVINA%2CAndrije_Kacica_Miosica_22C_10410_Velika_Gorica%2C0001%2CROBA%2C21%2C20261207_0730.csv
+2026-12-07 21:42:51,478:crawler.store.instar:INFO:Parsed store: Instar Velika Gorica, webshop, Velika Gorica, Andrije Kacica Miosica 22C, 10410
+2026-12-07 21:42:53,075:httpx:INFO:HTTP Request: GET https://www.instar-informatika.hr/cjenik/64308723629%2CINTERNET_TRGOVINA%2CAndrije_Kacica_Miosica_22C_10410_Velika_Gorica%2C0001%2CROBA%2C21%2C20261207_0730.csv "HTTP/1.1 200 OK"
+ARCHIVE: /tmp/instar-scratch-archive/2026-12-07/instar
+stores=1 products=13932 prices=13932
+  prices.csv: 13932 rows
+  products.csv: 13932 rows
+  stores.csv: 1 rows
+SCRATCH DB: cjena_scratchdb_520770_2df4cdd1 role=cjena_scratch_520770_0888a1ea (dsn redacted)
+
+ direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/tomi/worktrees/cjena-crawler/adapter-instar/service/db/import.py", line 795, in <module>
+    sys.exit(asyncio.run(main()))
+             ~~~~~~~~~~~^^^^^^^^
+  File "/home/tomi/.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/home/tomi/.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/tomi/.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-instar/service/db/import.py", line 779, in main
+    await db.create_tables()
+  File "/home/tomi/worktrees/cjena-crawler/adapter-instar/service/db/psql.py", line 101, in create_tables
+    await schema_ready.assert_schema_current(conn, cause=exc)
+  File "/home/tomi/worktrees/cjena-crawler/adapter-instar/service/db/schema_ready.py", line 236, in assert_schema_current
+    raise SchemaNotCurrent(
+    ...<7 lines>...
+    ) from cause
+service.db.schema_ready.SchemaNotCurrent: PostgreSQL refused the schema DDL for privilege reasons (the connecting role is not the schema owner), and the existing schema is not complete — missing objects: index:idx_chain_products_name_trgm; function(s) without a pinned search_path: immutable_unaccent. Apply the schema as a role that owns it, e.g. `sudo -u postgres ops/apply_schema.sh <database>` (superuser), then re-run the import. Refusing to skip a bootstrap that did not happen is deliberate: a silently absent schema fails later, far from its cause.
+
+IMPORTER EXIT: 1
+Traceback (most recent call last):
+  File "<stdin>", line 41, in <module>
+  File "/home/tomi/.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/home/tomi/.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/tomi/.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "<stdin>", line 37, in counts
+  File "/home/tomi/worktrees/cjena-crawler/adapter-instar/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 714, in fetchval
+    data = await self._execute(query, args, 1, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-instar/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 1864, in _execute
+    result, _ = await self.__execute(
+                ^^^^^^^^^^^^^^^^^^^^^
+    ...<7 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-instar/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 1961, in __execute
+    result, stmt = await self._do_execute(
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-instar/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 2024, in _do_execute
+    result = await executor(stmt, None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 206, in bind_execute
+asyncpg.exceptions.InsufficientPrivilegeError: permission denied for table stores
+
+=== RETRY: schema workaround applied as superuser (ops/apply_schema.sh steps 2-3) ===
+SCRATCH DB: cjena_scratchdb_550864_725ba2de role=cjena_scratch_550864_6018f993 (dsn redacted)
+workaround + grants applied
+
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "asyncpg/protocol/protocol.pyx", line 165, in prepare
+asyncpg.exceptions.UndefinedTableError: relation "cjena.fold_runs" does not exist
+2026-12-07 21:50:53,943:importer:INFO:Imported 13932 new prices for instar
+2026-12-07 21:50:53,943:importer:INFO:Imported 1 chains in 284 seconds
+2026-12-07 21:50:53,943:stats:INFO:Computing statistics for 2026-12-07
+2026-12-07 21:50:54,065:stats:INFO:Computed statistics for 2026-12-07 in 0 seconds
+IMPORTER EXIT: 0
+  stores: 1
+  products: 13897
+  chain_products: 13932
+  prices: 13932
+  prices with anchor_price: 13932
+  prices with available: 13932
+  prices on sale (special_price or special_sale_type): 1543
+  chains: 1
+DEPROVISIONED
