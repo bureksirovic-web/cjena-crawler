@@ -164,7 +164,15 @@ def test_v2_has_no_write_routes(client):
                                2 s statement_timeout; bounded input (<=1000
                                raw items, <=50 distinct EANs, else 400);
                                router-level rate limiting; response carries
-                               public price data only."""
+                               public price data only.
+      - POST /v2/basket/lines  generic-line basket comparison (issue #278):
+                               pure computation over already-published price
+                               data — no writes to any pool; read-only SQL
+                               (cjena_ro, 2 s statement_timeout); bounded
+                               input (<=50 lines, qty/amount <=999, else 422);
+                               router-level rate limiting; response carries
+                               public price data only. ean lines bypass the
+                               relevance guard but are read-only lookups."""
     import service.main as main
 
     methods = set()
@@ -181,6 +189,7 @@ def test_v2_has_no_write_routes(client):
     assert mutating == {
         ("/v2/users/", ("POST",)),
         ("/v2/basket/plan/", ("POST",)),
+        ("/v2/basket/lines", ("POST",)),
     }, mutating
 
 
