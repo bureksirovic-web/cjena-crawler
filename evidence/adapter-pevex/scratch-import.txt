@@ -1,0 +1,22 @@
+parsed 300 products from pevex_20261207_leading.csv
+provisioned scratch DB cjena_scratchdb_770747_5687e9aa
+schema fixup applied as postgres
+ChainWriter: 1 stores, 300 products, 300 prices
+  stores.csv: 1 rows
+  products.csv: 300 rows
+  prices.csv: 300 rows
+import_directory failed chains: []
+chains row for 'pevex': id=1
+  stores: 1
+  products: 300
+  chain_products: 300
+  prices: 300
+  chain_prices: 258
+  chain_stats: 1
+  stores for pevex: 1
+  chain_products for pevex: 300
+  prices for pevex: 300
+  sample price row: {'regular_price': Decimal('279.00'), 'special_price': None, 'unit_price': Decimal('279.00'), 'anchor_price': Decimal('279.00'), 'available': True, 'special_sale_type': None, 'anchor_price_date': datetime.date(2026, 9, 10)}
+  sample price row: {'regular_price': Decimal('74.67'), 'special_price': Decimal('74.67'), 'unit_price': Decimal('74.67'), 'anchor_price': Decimal('145.86'), 'available': False, 'special_sale_type': 'Sniženje proizvoda', 'anchor_price_date': datetime.date(2026, 9, 10)}
+  sample price row: {'regular_price': Decimal('9.29'), 'special_price': None, 'unit_price': Decimal('9.29'), 'anchor_price': Decimal('9.29'), 'available': False, 'special_sale_type': None, 'anchor_price_date': datetime.date(2026, 9, 10)}
+deprovisioned scratch DB
