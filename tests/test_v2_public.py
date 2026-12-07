@@ -152,9 +152,19 @@ def test_v1_still_requires_auth(client):
 
 def test_v2_has_no_write_routes(client):
     """Structural proof: every /v2 route accepts GET/HEAD only — except the
-    single sanctioned write route POST /v2/users/ (registration, issue
-    #66). Any NEW mutating /v2 route must be added to the allow-list below
-    deliberately, with its own threat review."""
+    sanctioned write routes below. Any NEW mutating /v2 route must be added
+    to the allow-list deliberately, with its own threat review.
+
+    Allow-list + threat review:
+      - POST /v2/users/        registration (issue #66): INSERT-only cjena_reg
+                               pool, bounded fields, rate-limited.
+      - POST /v2/basket/plan/  two-store basket plan (issue #89): pure
+                               computation over already-published price data —
+                               no writes to any pool; read-only SQL with a
+                               2 s statement_timeout; bounded input (<=1000
+                               raw items, <=50 distinct EANs, else 400);
+                               router-level rate limiting; response carries
+                               public price data only."""
     import service.main as main
 
     methods = set()
@@ -168,7 +178,10 @@ def test_v2_has_no_write_routes(client):
             if extra:
                 mutating.add((path, tuple(sorted(extra))))
     assert methods <= {"GET", "HEAD", "OPTIONS", "POST"}, methods
-    assert mutating == {("/v2/users/", ("POST",))}, mutating
+    assert mutating == {
+        ("/v2/users/", ("POST",)),
+        ("/v2/basket/plan/", ("POST",)),
+    }, mutating
 
 
 # --------------------------------------------------------------------------
