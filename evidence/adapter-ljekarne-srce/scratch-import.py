@@ -72,9 +72,22 @@ SCHEMA_COMPLETE_DDL = (
 
 def superuser_sql(db: str, sql: str) -> None:
     r = subprocess.run(
-        ["sudo", "-n", "-u", "postgres", "psql", "-q", "-v", "ON_ERROR_STOP=1",
-         "-d", db, "-c", sql],
-        capture_output=True, text=True,
+        [
+            "sudo",
+            "-n",
+            "-u",
+            "postgres",
+            "psql",
+            "-q",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-d",
+            db,
+            "-c",
+            sql,
+        ],
+        capture_output=True,
+        text=True,
     )
     if r.returncode != 0:
         raise RuntimeError(f"superuser SQL failed: {r.stderr}")
@@ -108,8 +121,10 @@ def part1_crawl():
         # The first run of this proof crawled all 30 stores live (log in
         # this file above the rerun marker); the archive is reused so the
         # retailer is not hit twice within minutes.
-        print("  archive from the live crawl of this session reused "
-              "(30 stores, crawled 2026-12-07 23:05-23:06 CET)")
+        print(
+            "  archive from the live crawl of this session reused "
+            "(30 stores, crawled 2026-12-07 23:05-23:06 CET)"
+        )
         return
     crawler = LjekarneSrceCrawler()
     writer = ChainWriter(CHAIN_DIR)
@@ -117,16 +132,20 @@ def part1_crawl():
     try:
         for store in stores:
             writer.add(store)
-            print(f"  store: {store.store_id} | {store.name} | "
-                  f"{store.street_address}, {store.zipcode} {store.city} | "
-                  f"{len(store.items)} products")
+            print(
+                f"  store: {store.store_id} | {store.name} | "
+                f"{store.street_address}, {store.zipcode} {store.city} | "
+                f"{len(store.items)} products"
+            )
     except CrawlerBlocked as e:
         print(f"  BLOCKED part-way: {e}")
     finally:
         stores.close()
     writer.finish()
-    print(f"crawled {writer.n_stores} store(s), "
-          f"{writer.n_prices} price rows, {writer.n_products} distinct products")
+    print(
+        f"crawled {writer.n_stores} store(s), "
+        f"{writer.n_prices} price rows, {writer.n_products} distinct products"
+    )
 
 
 def part2_archive():
@@ -140,11 +159,19 @@ def part2_archive():
 
 def part3_import(data_dir: Path, prov):
     print("\n=== Part 3: scratch DB import ===")
-    env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(Path.home()),
-           "DB_DSN": prov.dsn, "VIRTUAL_ENV": str(REPO / ".venv")}
+    env = {
+        "PATH": "/usr/local/bin:/usr/bin:/bin",
+        "HOME": str(Path.home()),
+        "DB_DSN": prov.dsn,
+        "VIRTUAL_ENV": str(REPO / ".venv"),
+    }
     r = subprocess.run(
         ["uv", "run", "--frozen", "python", "-m", "service.db.import", str(data_dir)],
-        cwd=REPO, env=env, capture_output=True, text=True, timeout=3600,
+        cwd=REPO,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=3600,
     )
     print(r.stdout[-4000:])
     if r.stderr:
@@ -184,8 +211,10 @@ async def part4_counts(prov):
 
 def main():
     WORK.mkdir(parents=True, exist_ok=True)
-    print("\n########## RERUN after the schema-workaround fix "
-          "(first run: crawl OK, import refused schema as not current) ##########")
+    print(
+        "\n########## RERUN after the schema-workaround fix "
+        "(first run: crawl OK, import refused schema as not current) ##########"
+    )
     prov = part0_provision()
     try:
         part1_crawl()
