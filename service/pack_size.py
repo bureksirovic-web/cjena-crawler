@@ -39,12 +39,18 @@ instead of being silently dropped or guessed at.
 Decision rule (strict, so tests can falsify it; order matters):
 
 0. Product identity must be confirmable: every offer carries the same
-   non-null ``product_id``, or (when none carries one) the same
+   non-null ``product_id``; or the offers carry DIFFERENT product_ids
+   whose display names corroborate ONE product at different sizes —
+   every name carries a size token and the name stems agree (a 1 l and
+   a 2 l pack are different SKUs and carry different product_ids, so
+   differing ids alone must not refuse real pack-size comparisons;
+   issue #187 finding 1); or (when none carries an id) the same
    non-empty ``code`` from the SAME chain (``code`` is chain-local:
    service/db/import.py:172 maps each feed's chain-local product_id to
    ChainProduct.code); brands must agree. A display name alone never
-   confirms identity — generic names are shared across products.
-   Without confirmed identity the module refuses to recommend.
+   confirms identity — generic names are shared across products and
+   size-less names carry no pack-size evidence. Without confirmed
+   identity the module refuses to recommend.
 1. An offer is comparable only if it has a positive price, a positive
    numeric quantity, and a unit that maps to a known family (mass,
    volume, piece). Anything else is excluded with a reason.
@@ -73,20 +79,30 @@ Decision rule (strict, so tests can falsify it; order matters):
    same unit price there is no better buy: ``comparable=False``.
 6. Fewer than two comparable offers means no comparison:
    ``comparable=False`` plus a human-readable ``reason``.
-7. Product identity is confirmed by ``product_id``, or by ``code`` only
-   within one shared chain (``code`` is chain-local:
-   service/db/import.py:172), never by the display name: every chain
-   spells the same product differently (measured: product_id=530 carries
-   six display names), and generic names are shared across products.
-   When identity is confirmed, differing names are tolerated; without
-   confirmed identity the module refuses to recommend rather than guess.
-8. Quantity consistency: once identity is confirmed, comparable offers
-   whose normalised quantities (quantity x unit multiplier) differ by
-   more than a factor of 10 are treated as recorded in different bases —
-   not different pack sizes — and the comparison is refused
-   (``quantity inconsistency``). Measured: product_id=530 (Duracell)
-   rows carry quantities 4, 1 and 0.096 kom; accepting them produced a
-   66.5625 EUR/piece outlier and a 97.64% "saving".
+7. Product identity is confirmed by ``product_id`` — one shared id, or
+   differing ids only when the names corroborate one product at
+   different sizes (shared stem plus a size token per name, issue #187
+   finding 1) — or by ``code`` only within one shared chain (``code``
+   is chain-local: service/db/import.py:172), never by the display name
+   alone: every chain spells the same product differently (measured:
+   product_id=530 carries six display names), and generic names are
+   shared across products. When identity is confirmed, differing names
+   are tolerated; without confirmed identity the module refuses to
+   recommend rather than guess.
+8. Quantity consistency (issue #187 finding 2 replaced the arbitrary
+   flat 10x ratio, which was too loose in one direction — it accepted
+   the 4-vs-1 kom Duracell data error — and too strict in the other:
+   it refused 100 g vs 5 kg (factor 50) and 1 vs 12 pieces (factor 12)).
+   New rule: offers sharing ONE product_id are the same pack at
+   different chains, so rows spelled differently whose normalised
+   quantities (quantity x unit multiplier) differ recorded the quantity
+   wrong — a data error, refused (``quantity inconsistency``). Measured:
+   product_id=530 (Duracell) rows carry quantities 4, 1 and 0.096 kom;
+   accepting them produced a 66.5625 EUR/piece outlier and a 97.64%
+   "saving". Elsewhere (ids corroborated by the names, or the code
+   fallback) the quantities are genuine pack sizes and are refused only
+   when a normalised quantity falls outside the family's plausible
+   retail range.
 
 Module-first (Phase 2): no router wiring yet; endpoint wiring is a
 follow-up PR after this merge (same pattern as history-module #19).
@@ -165,8 +181,15 @@ _QTY_NUM = re.compile(r"^\s*([-+]?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+))")
 
 # Tokens that separate a unit string's head from annotations/suffixes:
 # whitespace, brackets, dots, slashes and commas (live/observed forms
-# include "bez (1 kom.)", "g (1kg)", "kom.", "g/1kg").
+# include "bez (1 kom.)", "g (1kg)", "kom.", "g/1kg"). The same split is
+# applied to display names when extracting size tokens and stems.
 _UNIT_SPLIT = re.compile(r"[\s().,/]+")
+
+# A size token inside a display name: a bare number, optionally with a
+# decimal comma or dot ("0,5", "12", "420"). Pack-size evidence in a
+# name is required before differing product_ids can be corroborated as
+# one product at different sizes (issue #187 finding 1).
+_SIZE_TOKEN_RE = re.compile(r"\d+(?:[.,]\d+)?")
 
 # A trailing "(1 <unit>)" annotation names the BASE unit the crawl's
 # quantity column is already expressed in (service/routers/v2.py:204-207,
@@ -181,13 +204,20 @@ _UNIT_SLASH_ANNOTATION_RE = re.compile(r"/\s*1\s*([A-Za-z.,\s]+?)\s*$")
 _PERCENT_SCALE = Decimal("100")
 _PERCENT_QUANT = Decimal("0.01")
 _UNIT_PRICE_QUANT = Decimal("0.0001")
-# Policy: pack sizes of one retail product rarely differ by more than an
-# order of magnitude. Quantities that differ by more than this factor are
-# almost certainly recorded in different bases rather than being genuinely
-# different pack sizes (measured: Duracell rows of product_id=530 carry
-# quantities 4, 1 and 0.096 kom — the 0.096 row alone produced a 66.5625
-# EUR/piece outlier and a 97.64% "saving"; Codex P2-2).
-_QUANTITY_CONSISTENCY_RATIO = Decimal(10)
+# Policy (issue #187 finding 2): the pre-fix flat 10x quantity ratio was
+# arbitrary in both directions — it accepted the 4-vs-1 kom Duracell
+# data error (product_id=530 rows carry 4, 1 and 0.096 kom; accepting
+# them produced a 66.5625 EUR/piece outlier and a 97.64% "saving";
+# Codex P2-2) and refused legitimate spreads (100 g vs 5 kg = factor 50,
+# 1 vs 12 pieces = factor 12). It is replaced by a per-family
+# plausibility range on NORMALISED quantities (in the family's base
+# unit): inside the range a quantity is a plausible retail pack size,
+# outside it the row was recorded in the wrong base.
+_PLAUSIBLE_QUANTITY_RANGE: dict[QuantityFamily, tuple[Decimal, Decimal]] = {
+    QuantityFamily.MASS: (Decimal("0.0005"), Decimal(200)),  # 0.5 g .. 200 kg
+    QuantityFamily.VOLUME: (Decimal("0.0005"), Decimal(500)),  # 0.5 ml .. 500 l
+    QuantityFamily.PIECE: (Decimal("0.1"), Decimal(10000)),  # fractions .. 10k
+}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -387,18 +417,63 @@ def _evaluate_offer(
     return _quantise_unit_price(price / (quantity * multiplier)), family, None
 
 
+def _name_stem(name: str) -> frozenset[str]:
+    """The product-word stem of a display name.
+
+    Tokens that are size tokens ("1", "0,5", "420") or known unit
+    aliases ("l", "g", "kom") are removed: they carry the pack size, not
+    the product identity. "COCA COLA 0,5 L PET" and "COCA COLA 1,5 L
+    PET" share the stem {coca, cola, pet}.
+    """
+    return frozenset(
+        token
+        for token in _UNIT_SPLIT.split(name.casefold())
+        if token
+        and token not in _UNIT_ALIASES
+        and _SIZE_TOKEN_RE.fullmatch(token) is None
+    )
+
+
+def _names_corroborate_same_product(offers: Sequence[ProductOffer]) -> bool:
+    """Whether differing product_ids are corroborated as ONE product at
+    different pack sizes (issue #187 finding 1: a 1 l and a 2 l pack
+    carry DIFFERENT product_ids because product_id identifies the SKU,
+    so a global-id equality gate refuses real comparisons).
+
+    Confirmation needs pack-size evidence in the names, never the name
+    alone: every offer must carry a non-empty name with at least one
+    size token, and the name stems must agree across all offers. A
+    shared generic name without size tokens ("Kuhinjsko pomagalo")
+    confirms nothing; unrelated names ("KESA ZA SMEĆE 60 l" vs
+    "MLIJEKO CJELOVITO 1 l") have differing stems.
+    """
+    stems: list[frozenset[str]] = []
+    for offer in offers:
+        name = (offer.name or "").strip()
+        if not name:
+            return False
+        tokens = _UNIT_SPLIT.split(name.casefold())
+        if not any(token and _SIZE_TOKEN_RE.fullmatch(token) for token in tokens):
+            return False
+        stems.append(_name_stem(name))
+    return len(set(stems)) == 1 and bool(stems[0])
+
+
 def _identity_problem(offers: Sequence[ProductOffer]) -> str | None:
     """Why the offers cannot be confirmed as pack sizes of ONE product.
 
     Identity is confirmed when every offer carries the same non-null
-    ``product_id`` (the stable FK), or — when no offer carries one —
-    when every offer carries the same non-empty ``code`` from the SAME
-    chain (``code`` is chain-local: service/db/import.py:172 maps each
-    feed's chain-local product_id to ChainProduct.code, so two chains
-    can reuse a code for different products). A display name alone is
-    never enough: generic names are shared across products (the live
-    demo's "Kuhinjsko pomagalo" spans 22 rows whose quantity semantics
-    are ambiguous). Differing brands also refuse.
+    ``product_id``; or when the offers carry DIFFERENT non-null
+    ``product_id``s whose display names corroborate one product at
+    different sizes (shared stem plus a size token per name — issue
+    #187 finding 1); or — when no offer carries an id — when every
+    offer carries the same non-empty ``code`` from the SAME chain
+    (``code`` is chain-local: service/db/import.py:172 maps each feed's
+    chain-local product_id to ChainProduct.code, so two chains can
+    reuse a code for different products). A display name alone is never
+    enough: generic names are shared across products (the live demo's
+    "Kuhinjsko pomagalo" spans 22 rows whose quantity semantics are
+    ambiguous). Differing brands also refuse.
     Returns None when identity is confirmed, else the refusal reason.
     """
     brands = {
@@ -412,8 +487,21 @@ def _identity_problem(offers: Sequence[ProductOffer]) -> str | None:
     if None not in ids:
         if len(ids) == 1:
             return None
-        return "different product ids: " + ", ".join(
-            str(pid) for pid in sorted(pid for pid in ids if pid is not None)
+        # Issue #187 finding 1: differing product_ids do NOT alone refuse
+        # — a 1 l and a 2 l pack of one product are different SKUs. The
+        # names corroborate one product at different sizes only with a
+        # size token per name and agreeing stems; otherwise the ids
+        # genuinely differ and the group is refused.
+        if _names_corroborate_same_product(offers):
+            return None
+        return (
+            "different product ids: "
+            + ", ".join(
+                str(pid) for pid in sorted(pid for pid in ids if pid is not None)
+            )
+            + " — and the display names do not corroborate one product "
+            "at different sizes (each name needs a size token and the "
+            "name stems must agree)"
         )
     if ids and len(ids) > 1:
         # contains None plus other ids -> partial coverage
@@ -562,13 +650,20 @@ def compare_pack_sizes(
         chosen = max(candidate_families, key=lambda fam: len(by_family[fam]))
         members = by_family[chosen]
 
-    # Quantity consistency (Codex P2-2): confirmed identity does NOT mean
-    # the quantities are trustworthy. Rows of one product whose NORMALISED
-    # quantities (quantity x unit multiplier, in the family's base unit)
-    # differ by more than _QUANTITY_CONSISTENCY_RATIO were recorded in
-    # different bases, not sold in different pack sizes (measured:
-    # product_id=530 Duracell rows carry 4, 1 and 0.096 kom). Refuse
-    # instead of recommending an outlier-driven "saving".
+    # Quantity consistency (issue #187 finding 2; the pre-fix flat 10x
+    # ratio — Codex P2-2 — was arbitrary in both directions). Confirmed
+    # identity does NOT mean the quantities are trustworthy:
+    # * Offers sharing ONE product_id are the same pack at different
+    #   chains, so rows spelled differently whose NORMALISED quantities
+    #   (quantity x unit multiplier, in the family's base unit) differ
+    #   recorded the quantity wrong — a data error, refused (measured:
+    #   product_id=530 Duracell rows carry 4, 1 and 0.096 kom; accepting
+    #   them produced a 66.5625 EUR/piece outlier and a 97.64% "saving").
+    # * Elsewhere (differing ids corroborated by the names, or the code
+    #   fallback) the quantities are genuine pack sizes — a 1 l and a
+    #   2 l pack, 100 g vs 5 kg, 1 vs 12 pieces — and are refused only
+    #   when a normalised quantity falls outside the family's plausible
+    #   retail range, i.e. it was recorded in the wrong base.
     quantities: list[Decimal] = []
     for index in members:
         raw_quantity = offers[index].quantity
@@ -580,19 +675,37 @@ def compare_pack_sizes(
         normalised = _normalise_unit(raw_unit)
         assert normalised is not None
         quantities.append(parsed[0] * normalised[1])
-    spread = max(quantities) / min(quantities)
-    if spread > _QUANTITY_CONSISTENCY_RATIO:
+    member_family = evaluations[members[0]].family
+    assert member_family is not None  # members passed _evaluate_offer
+    ids = {offer.product_id for offer in offers}
+    single_product_id = None not in ids and len(ids) == 1
+    names_differ = len({(offer.name or "").strip().casefold() for offer in offers}) > 1
+    if single_product_id and names_differ and len(set(quantities)) > 1:
         return _not_comparable(
             reason=(
-                "quantity inconsistency: quantities of the confirmed "
-                "product differ by a factor of "
-                f"{spread.quantize(Decimal('0.01'))} "
-                f"(> {_QUANTITY_CONSISTENCY_RATIO}) — the crawl recorded "
-                "them in different bases, not different pack sizes"
+                "quantity inconsistency: the offers share ONE product_id "
+                "(the same pack at different chains) yet their recorded "
+                "quantities differ ("
+                + ", ".join(str(quantity) for quantity in quantities)
+                + ") — a data error, not a pack size"
             ),
-            family=family if family is not None else evaluations[members[0]].family,
+            family=family if family is not None else member_family,
             evaluations=tuple(evaluations),
         )
+    low, high = _PLAUSIBLE_QUANTITY_RANGE[member_family]
+    for quantity in quantities:
+        if quantity < low or quantity > high:
+            return _not_comparable(
+                reason=(
+                    "quantity inconsistency: a normalised quantity "
+                    f"({quantity}) falls outside the plausible range for "
+                    f"{member_family.value} quantities "
+                    f"({low}–{high}) — recorded in the wrong base, not "
+                    "a different pack size"
+                ),
+                family=family if family is not None else member_family,
+                evaluations=tuple(evaluations),
+            )
 
     member_set = set(members)
     # Best: lowest unit price, ties to the first offer in input order.
