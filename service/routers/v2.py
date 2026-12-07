@@ -1819,7 +1819,11 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
     A three-store visit is also evaluated and recommended only when it beats
     the best two-store visit by the same threshold. `three_store`,
     `three_store_reason` and `min_saving_required_eur` are ADDITIVE response
-    fields; `recommendation` may now also be "three_store".
+    fields; when the three-store visit is recommended, `recommendation` is
+    the issue #9 / GOAL F8 value "multi" (the optimiser's internal name for
+    the same case is "three_store" — the vendored contract in
+    `service/basket_opt.py`, locked by its test suite; the mapping to the
+    public response value happens here and nowhere else).
 
     Contract (agreed seam, web/lib/api.ts getTwoStorePlan):
     - duplicate EANs are summed SERVER-SIDE (normalised via normalize_barcode,
@@ -2075,7 +2079,13 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
         "basket_size": result.basket_size,
         "stores_considered": result.stores_considered,
         "unknown_eans": unknown_eans,
-        "recommendation": result.recommendation,  # "three_store" | "pair" | "single" | "none"
+        # Issue #9 / GOAL F8: the response value for a recommended
+        # three-store visit is "multi" (the issue's name). The optimiser's
+        # canonical value is "three_store" (vendored contract); the mapping
+        # lives here only — the optimiser and its tests are unchanged.
+        "recommendation": (
+            "multi" if result.recommendation == "three_store" else result.recommendation
+        ),  # "multi" | "pair" | "single" | "none"
         "degraded": result.degraded,
         "note": result.note,
         "single": single_out,

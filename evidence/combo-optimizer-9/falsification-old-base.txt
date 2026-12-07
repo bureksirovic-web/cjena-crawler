@@ -1,0 +1,5 @@
+pre-#147 module (4b11f7d): recommendation = pair
+has three_store attr: False
+new test's assertions FAIL on pre-#147 module (falsified):
+  - 'three_store is not None' -> AttributeError: 'BasketOptimization' object has no attribute 'three_store'
+  - 'three_store.total == 4.00' -> AttributeError: 'BasketOptimization' object has no attribute 'three_store'
