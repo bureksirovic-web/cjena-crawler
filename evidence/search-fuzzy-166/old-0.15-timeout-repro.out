@@ -1,0 +1,11 @@
+Timing is on.
+SET
+Time: 0.136 ms
+SET
+Time: 0.078 ms
+psql:evidence/search-fuzzy-166/old-0.15-timeout-repro.sql:11: ERROR:  canceling statement due to statement timeout
+Time: 2000.260 ms (00:02.000)
+psql:evidence/search-fuzzy-166/old-0.15-timeout-repro.sql:15: ERROR:  canceling statement due to statement timeout
+Time: 2000.421 ms (00:02.000)
+psql:evidence/search-fuzzy-166/old-0.15-timeout-repro.sql:19: ERROR:  canceling statement due to statement timeout
+Time: 2000.396 ms (00:02.000)
