@@ -1,0 +1,12 @@
+# Falsification — new tests WITHOUT the fix (git stash push service/routers/v2.py) — 2026-12-07T09:10:09+01:00
+# The 3 bug tests must FAIL on the pre-fix code; the 6 regression/edge tests must still PASS.
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_stores_radius_181.py::test_chain_filter_excluding_every_mapped_store_does_not_fall_back
+FAILED tests/test_stores_radius_181.py::test_radius_filter_excluding_every_mapped_store_does_not_fall_back
+FAILED tests/test_stores_radius_181.py::test_live_mapped_town_with_excluding_chain_returns_empty_no_fallback
+3 failed, 6 passed, 1 warning in 0.98s
+
+# fix restored; re-run with fix:
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+9 passed, 1 warning in 0.79s

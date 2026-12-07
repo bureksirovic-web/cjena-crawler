@@ -1,0 +1,35 @@
+# Issue #181 — the town_radius fallback SQL shape (earth_box/earth_distance) run against the REAL read-only cjena Postgres (2026-12-07T09:07:48+01:00)
+# Defect 2 from the issue: 'the fallback SQL is only exercised through FakePool — no test runs it against real Postgres.'
+# Town: gornji-bogicevci — 0 store_town mapping rows, has coords (the #130 fallback case).
+## Mapping rows for the town (expect 0):
+0
+## Town coords:
+45.25944|17.23611
+## The endpoint's exact fallback SQL (radius 50 km = MAX_RADIUS_KM), first 10 rows by distance:
+PREPARE
+ store_id |  chain_code  |         store_code          |   store_type   |                 address                 |       city       | zipcode |    lat     |    lon     |     distance_m     
+----------+--------------+-----------------------------+----------------+-----------------------------------------+------------------+---------+------------+------------+--------------------
+     6196 | trgovina-krk | 126330                      | minimarket     | Trg Hrvatskih branitelja 1              | Gornji Bogićevci |         | 45.2581228 | 17.2340728 | 216.75594883566768
+     7842 | pivac        | T256                        | market_mesnica | Kardinala Blaženog Alojzija Stepinca 40 | Okučani          | 35430   | 45.2588532 | 17.2024479 | 2638.5143114340044
+     6195 | trgovina-krk | 126329                      | minimarket     | Kosovac 4                               | Okučani          |         | 45.2594168 | 17.2008515 | 2762.7842949494657
+      115 | boso         | OKUČANI                     | minimarket     | STJEPANA RADIĆA 1                       | Okučani          |         |  45.259551 |  17.198526 | 2945.0268937984038
+     6269 | trgovina-krk | 126423                      | minimarket     | Trg Sv. Ivana Krstitelja 13             | Dragalić         |         | 45.2408727 | 17.2873084 |  4513.527131160827
+     6253 | trgovina-krk | 126403                      | minimarket     | Kovacevac 25                            | Nova Gradiška    |         | 45.2657083 | 17.3547088 |  9318.802556363149
+       82 | boso         | KOVAČEVAC 1                 | minimarket     | KOVAČEVAC 7                             | Kovačevac        |         |  45.263759 |  17.365053 | 10114.752607164595
+      109 | boso         | NOVA GRADIŠKA 4 (PRERADOV.) | minimarket     | PETRA PRERADOVIĆA 52                    | Nova Gradiška    |         |  45.257671 |  17.372909 | 10721.258793762052
+     6197 | trgovina-krk | 126331                      | minimarket     | Zrinskih 55                             | Nova Gradiška    |         | 45.2597122 | 17.3731713 | 10739.853403263649
+     6505 | tisak        | 905110                      | kiosk          | Ljudevita Gaja 15                       | Nova Gradiška    | 35400   |  45.261542 |  17.376289 | 10986.421613383112
+(10 rows)
+
+## Planner uses the GiST index (idx_stores_earth_point) for this shape:
+                                                                                                QUERY PLAN                                                                                                 
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on stores s  (cost=4.29..48.08 rows=5 width=4)
+   Recheck Cond: ((earth_point IS NOT NULL) AND ((earth_point)::cube && '(4237959.115565196, 1280307.1310811196, 4480421.525101368),(4337958.85950827, 1380306.8750241953, 4580421.269044443)'::cube))
+   Filter: (sec_to_gc(cube_distance((earth_point)::cube, '(4287958.987536733, 1330307.0030526575, 4530421.397072906)'::cube)) <= '50000'::double precision)
+   ->  Bitmap Index Scan on idx_stores_earth_point  (cost=0.00..4.29 rows=14 width=0)
+         Index Cond: ((earth_point IS NOT NULL) AND ((earth_point)::cube && '(4237959.115565196, 1280307.1310811196, 4480421.525101368),(4337958.85950827, 1380306.8750241953, 4580421.269044443)'::cube))
+(5 rows)
+
+## Also: chains= filter still applies inside the fallback (trgocentar near Zagreb):
+89

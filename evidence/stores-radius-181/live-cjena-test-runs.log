@@ -1,0 +1,18 @@
+# New tests + existing stores tests against the LIVE cjena DB (read-only cjena_ro) — 2026-12-07T09:10:04+01:00
+
+## TEST_DB=cjena CJENA_REQUIRE_V2_DB=1 uv run --frozen pytest tests/test_stores_radius_181.py -v -o addopts=
+tests/test_stores_radius_181.py::test_chain_filter_excluding_every_mapped_store_does_not_fall_back PASSED [ 11%]
+tests/test_stores_radius_181.py::test_radius_filter_excluding_every_mapped_store_does_not_fall_back PASSED [ 22%]
+tests/test_stores_radius_181.py::test_unmapped_town_with_coords_still_falls_back PASSED [ 33%]
+tests/test_stores_radius_181.py::test_unmapped_town_without_radius_uses_max_radius PASSED [ 44%]
+tests/test_stores_radius_181.py::test_town_without_coords_returns_empty_without_fallback PASSED [ 55%]
+tests/test_stores_radius_181.py::test_town_without_coords_with_radius_is_422 PASSED [ 66%]
+tests/test_stores_radius_181.py::test_live_mapped_town_with_excluding_chain_returns_empty_no_fallback PASSED [ 77%]
+tests/test_stores_radius_181.py::test_live_unmapped_town_with_coords_falls_back PASSED [ 88%]
+tests/test_stores_radius_181.py::test_live_town_without_coords_returns_empty_no_fallback PASSED [100%]
+========================= 9 passed, 1 warning in 0.88s =========================
+
+## TEST_DB=cjena CJENA_REQUIRE_V2_DB=1 uv run --frozen pytest tests/test_town_filter.py tests/test_api_basket_plan.py -q -o addopts=  (existing stores/#130 tests on live DB)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+34 passed, 1 warning in 1.09s

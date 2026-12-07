@@ -1,0 +1,24 @@
+# Issue #181 AC1 live-DB proof — real read-only cjena Postgres (2026-12-07T09:07:43+01:00)
+## 1. Zagreb HAS store_town mapping rows (so town_has_mapping = true):
+713
+## 2. Endpoint's new town query (EXISTS flag, filter-independent):
+  slug  |  name  |   lat    |   lon    | town_has_mapping 
+--------+--------+----------+----------+------------------
+ zagreb | Zagreb | 45.81444 | 15.97798 | t
+(1 row)
+
+## 3. chains=trgocentar is NOT mapped to Zagreb:
+0
+## 4. The endpoint's mapping query WITH chains=trgocentar → 0 rows (correct new answer):
+PREPARE
+ store_id | chain_code | store_code 
+----------+------------+------------
+(0 rows)
+
+## 5. What the OLD buggy code returned: the town_radius fallback SQL for Zagreb+trgocentar (89 far-away stores):
+ fallback_rows_old_code_would_return 
+-------------------------------------
+                                  89
+(1 row)
+
+## 6. Conclusion: mapping rows exist (713) + EXISTS flag true → endpoint returns the filtered (0-row) result with source store_town; the fallback would only have run for genuinely unmapped towns.
