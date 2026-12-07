@@ -105,11 +105,13 @@ DB-free. All fixture prices synthetic.
 
 ## PR
 
+- PR: https://github.com/bureksirovic-web/cjena-crawler/pull/56 (CI: GREEN —
+  build 3.13 ubuntu-24.04 pass, 24s)
 - lane-done opened the PR; body first line corrected to
   `Fixes bureksirovic-web/cjena-crawler#38` with the cross-repo note
   (precedent PRs #46/#54/#55) — lane-done's template hardcodes
   cjena-hr#38 (wrong repo).
-- PR URL: (filled below after lane-done)
+- PR URL: https://github.com/bureksirovic-web/cjena-crawler/pull/56
 - Rollback: revert the merge commit; behaviour is confined to
   service/routers/v2.py (`_chain_akcija`, `_HISTORY_PRICES_SQL`, history
   fetch call site, `_aggregate_chains` docstring/annotation).
