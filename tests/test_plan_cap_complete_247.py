@@ -38,7 +38,12 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 PLAN_URL = "/v2/basket/plan/"
-GOLDEN_PATH = Path(__file__).resolve().parent.parent / "evidence" / "plan-cap-247" / "within-cap-golden.json"
+GOLDEN_PATH = (
+    Path(__file__).resolve().parent.parent
+    / "evidence"
+    / "plan-cap-247"
+    / "within-cap-golden.json"
+)
 
 
 class FakePool:

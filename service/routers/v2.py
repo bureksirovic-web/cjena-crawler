@@ -2365,8 +2365,7 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
                 carried = {
                     ean: price_index[(sid, ean)]
                     for ean in basket
-                    if (sid, ean) in price_index
-                    and price_index[(sid, ean)] is not None
+                    if (sid, ean) in price_index and price_index[(sid, ean)] is not None
                 }
                 if len(carried) == len(basket):
                     totals[sid] = sum(
@@ -2389,7 +2388,9 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
         # incomplete stores can never win "single", so they only fill the
         # remaining slots by distance. With no complete stores this is
         # exactly the pre-#247 nearest-MAX_PLAN_STORES ordering.
-        complete.sort(key=lambda sr: (totals[sr["store_id"]], _dist2(sr), sr["store_id"]))
+        complete.sort(
+            key=lambda sr: (totals[sr["store_id"]], _dist2(sr), sr["store_id"])
+        )
         incomplete.sort(key=lambda sr: (_dist2(sr), sr["store_id"]))
         store_rows = (complete + incomplete)[:MAX_PLAN_STORES]
         store_meta = {str(r["store_id"]): r for r in store_rows}
