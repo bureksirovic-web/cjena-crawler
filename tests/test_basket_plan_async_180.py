@@ -177,7 +177,9 @@ def test_optimizer_runs_off_the_event_loop_thread(app_factory, monkeypatch):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as client:
-            return await client.post(PLAN_URL, json={"town": "zagreb", "items": _basket(2)})
+            return await client.post(
+                PLAN_URL, json={"town": "zagreb", "items": _basket(2)}
+            )
 
     # The event loop (and the handler coroutine) is driven on this thread.
     loop_thread = threading.get_ident()
@@ -224,7 +226,9 @@ def test_event_loop_responsive_while_plan_runs(app_factory, monkeypatch):
             async with httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
             ) as client:
-                r = await client.post(PLAN_URL, json={"town": "zagreb", "items": _basket(2)})
+                r = await client.post(
+                    PLAN_URL, json={"town": "zagreb", "items": _basket(2)}
+                )
             assert r.status_code == 200, r.text
             request_done = True
 
@@ -289,5 +293,7 @@ def test_cap_load_80_stores_50_items(app_factory):
     # The cap load point must stay bounded; 10 s is generous headroom over
     # the measured 8–28 ms (issue #180). A regression that re-blocks or
     # explodes the scan shows up here or in the evidence loadtest.
-    print(f"\n[180] 80 stores x 50 items end-to-end wall-clock: {elapsed*1000:.1f} ms")
+    print(
+        f"\n[180] 80 stores x 50 items end-to-end wall-clock: {elapsed * 1000:.1f} ms"
+    )
     assert elapsed < 10.0

@@ -109,9 +109,13 @@ async def main() -> None:
         optimize_basket(stores, basket)
         times.append((time.perf_counter() - t) * 1000)
     times.sort()
-    print(f"A. optimize_basket wall-clock at cap (5 runs, ms): "
-          f"min {times[0]:.1f}  median {times[2]:.1f}  max {times[-1]:.1f}")
-    print(f"   (amplified x{K} per measured 'plan' below, ~{times[2]*K:.0f} ms of CPU)")
+    print(
+        f"A. optimize_basket wall-clock at cap (5 runs, ms): "
+        f"min {times[0]:.1f}  median {times[2]:.1f}  max {times[-1]:.1f}"
+    )
+    print(
+        f"   (amplified x{K} per measured 'plan' below, ~{times[2] * K:.0f} ms of CPU)"
+    )
 
     async def burst_direct() -> None:
         for _ in range(K):
@@ -127,9 +131,9 @@ async def main() -> None:
 
     for m in (direct, threaded):
         print(
-            f"B. {m['label']}: wall {m['wall_s']*1000:.0f} ms | "
+            f"B. {m['label']}: wall {m['wall_s'] * 1000:.0f} ms | "
             f"ticker samples {m['ticks']} ({m['ticks_during_plan']} during plan) | "
-            f"max loop gap {m['max_tick_gap_s']*1000:.1f} ms"
+            f"max loop gap {m['max_tick_gap_s'] * 1000:.1f} ms"
         )
 
     # Pre-fix: the loop is blocked for the whole burst — the ticker cannot
@@ -141,7 +145,9 @@ async def main() -> None:
         f"pre-fix max gap {direct['max_tick_gap_s']:.3f}s << wall {direct['wall_s']:.3f}s"
     )
     # Fix: the loop keeps ticking while the plan runs in worker threads.
-    assert threaded["ticks_during_plan"] >= 10, f"fix did not keep the loop busy: {threaded}"
+    assert threaded["ticks_during_plan"] >= 10, (
+        f"fix did not keep the loop busy: {threaded}"
+    )
     assert threaded["max_tick_gap_s"] < 0.1 * threaded["wall_s"], (
         f"fix max gap {threaded['max_tick_gap_s']:.3f}s too large vs wall {threaded['wall_s']:.3f}s"
     )
