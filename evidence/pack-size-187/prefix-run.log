@@ -1,0 +1,117 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/cjena-crawler/pack-size-187/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/cjena-crawler/pack-size-187
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 7 items
+
+tests/test_pack_size_187.py::test_same_sku_different_pack_sizes_now_compare FAILED [ 14%]
+tests/test_pack_size_187.py::test_legitimate_100g_vs_5kg_not_refused FAILED [ 28%]
+tests/test_pack_size_187.py::test_legitimate_1_vs_12_pieces_not_refused FAILED [ 42%]
+tests/test_pack_size_187.py::test_same_product_id_quantity_gap_is_data_error FAILED [ 57%]
+tests/test_pack_size_187.py::test_genuinely_different_products_still_refused PASSED [ 71%]
+tests/test_pack_size_187.py::test_generic_name_without_size_tokens_still_refused PASSED [ 85%]
+tests/test_pack_size_187.py::test_same_product_id_same_quantity_still_compares PASSED [100%]
+
+=================================== FAILURES ===================================
+________________ test_same_sku_different_pack_sizes_now_compare ________________
+
+    def test_same_sku_different_pack_sizes_now_compare():
+        """A 1 l and a 2 l pack carry different product_ids (SKU-level ids)
+        but are the same product at different sizes — the pre-fix gate
+        refused them as "different product ids". The names corroborate one
+        product at two sizes (shared stem + two distinct size tokens)."""
+        half = offer("COCA COLA 0,5 L PET", "1.20", "0.5", "L", product_id=3701, chain="6")
+        one_and_a_half = offer(
+            "COCA COLA 1,5 L PET", "2.70", "1.5", "L", product_id=3702, chain="7"
+        )
+        result = compare_pack_sizes([half, one_and_a_half])
+>       assert result.comparable is True, result.reason
+E       AssertionError: different product ids: 3701, 3702
+E       assert False is True
+E        +  where False = PackComparison(comparable=False, family=None, best=None, best_unit_price=None, dearest=None, dearest_unit_price=None, saving_per_unit=None, saving_percent=None, reason='different product ids: 3701, 3702', evaluations=()).comparable
+
+tests/test_pack_size_187.py:69: AssertionError
+___________________ test_legitimate_100g_vs_5kg_not_refused ____________________
+
+    def test_legitimate_100g_vs_5kg_not_refused():
+        """100 g vs 5 kg are legitimate pack sizes (issue #187 finding 2):
+        different product_ids, size tokens in the names -> the comparison
+        runs. Pre-fix this group was refused (identity gate on differing
+        product_ids; and even with a shared id the flat 10x rule refused a
+        factor-50 spread)."""
+        small = offer(
+            "BRAŠNO TIP 420 100 g",
+            "0.80",
+            "100",
+            "g",
+            product_id=2101,
+            chain="6",
+        )
+        large = offer(
+            "BRAŠNO TIP 420 5 kg",
+            "12.50",
+            "5",
+            "kg",
+            product_id=2102,
+            chain="7",
+        )
+        result = compare_pack_sizes([small, large])
+>       assert result.comparable is True, result.reason
+E       AssertionError: different product ids: 2101, 2102
+E       assert False is True
+E        +  where False = PackComparison(comparable=False, family=None, best=None, best_unit_price=None, dearest=None, dearest_unit_price=None, saving_per_unit=None, saving_percent=None, reason='different product ids: 2101, 2102', evaluations=()).comparable
+
+tests/test_pack_size_187.py:101: AssertionError
+__________________ test_legitimate_1_vs_12_pieces_not_refused __________________
+
+    def test_legitimate_1_vs_12_pieces_not_refused():
+        """1 vs 12 pieces (the issue's second "too strict" example): a
+        single and a 12-pack under corroborated different product_ids must
+        compare, not be refused as "quantity inconsistency"."""
+        single = offer("JAJA 1 kom", "0.30", "1", "kom", product_id=3101, chain="6")
+        pack = offer("JAJA 12 kom", "2.90", "12", "KOM", product_id=3102, chain="7")
+        result = compare_pack_sizes([single, pack])
+>       assert result.comparable is True, result.reason
+E       AssertionError: different product ids: 3101, 3102
+E       assert False is True
+E        +  where False = PackComparison(comparable=False, family=None, best=None, best_unit_price=None, dearest=None, dearest_unit_price=None, saving_per_unit=None, saving_percent=None, reason='different product ids: 3101, 3102', evaluations=()).comparable
+
+tests/test_pack_size_187.py:115: AssertionError
+_______________ test_same_product_id_quantity_gap_is_data_error ________________
+
+    def test_same_product_id_quantity_gap_is_data_error():
+        """The live Duracell shape (product_id=530, measured 2026-12-07):
+        offers sharing ONE product_id are the same pack at different
+        chains, so a 4-vs-1 kom gap is a DATA ERROR, not a pack size.
+        Pre-fix the flat 10x rule accepted it and recommended a bogus
+        ~73% "saving"."""
+        four = offer(
+            "BAT.DURACELL BASIC AA 4/1 DURAL",
+            "6.89",
+            "4",
+            "kom",
+            product_id=530,
+            chain="6",
+        )
+        one = offer(
+            "BATERIJE DURACELL BASIC AA K4",
+            "6.39",
+            "1",
+            "kom",
+            product_id=530,
+            chain="7",
+        )
+        result = compare_pack_sizes([four, one])
+>       assert result.comparable is False
+E       AssertionError: assert True is False
+E        +  where True = PackComparison(comparable=True, family=<QuantityFamily.PIECE: 'piece'>, best=ProductOffer(name='BAT.DURACELL BASIC AA 4/1 DURAL', price=Decimal('6.89'), quantity='4', unit='kom', brand=None, chain='6', product_id=530, code=None), best_unit_price=Decimal('1.7225'), dearest=ProductOffer(name='BATERIJE DURACELL BASIC AA K4', price=Decimal('6.39'), quantity='1', unit='kom', brand=None, chain='7', product_id=530, code=None), dearest_unit_price=Decimal('6.3900'), saving_per_unit=Decimal('4.6675'), saving_percent=Decimal('73.04'), reason=None, evaluations=(OfferEvaluation(offer=ProductOffer(name='BAT.DURACELL BASIC AA 4/1 DURAL', price=Decimal('6.89'), quantity='4', unit='kom', brand=None, chain='6', product_id=530, code=None), unit_price=Decimal('1.7225'), family=<QuantityFamily.PIECE: 'piece'>, excluded_reason=None, compared=True), OfferEvaluation(offer=ProductOffer(name='BATERIJE DURACELL BASIC AA K4', price=Decimal('6.39'), quantity='1', unit='kom', brand=None, chain='7', product_id=530, code=None), unit_price=Decimal('6.3900'), family=<QuantityFamily.PIECE: 'piece'>, excluded_reason=None, compared=True))).comparable
+
+tests/test_pack_size_187.py:148: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_pack_size_187.py::test_same_sku_different_pack_sizes_now_compare
+FAILED tests/test_pack_size_187.py::test_legitimate_100g_vs_5kg_not_refused
+FAILED tests/test_pack_size_187.py::test_legitimate_1_vs_12_pieces_not_refused
+FAILED tests/test_pack_size_187.py::test_same_product_id_quantity_gap_is_data_error
+========================= 4 failed, 3 passed in 0.04s ==========================
