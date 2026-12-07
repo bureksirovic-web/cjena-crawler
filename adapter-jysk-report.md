@@ -197,14 +197,18 @@ role deliberately lacks DDL, issue #58); the schema fix-up applies the same
   The branch was fast-forwarded onto `gh/main` so the adapter stacks on the
   merged category work; the ordering intent (category field available before
   the adapter) is satisfied. No sleep/re-check loop was needed.
-- **CI result.** `lane-done --wait` re-ran after the ty fix: local check green
-  (936 passed, 6 skipped) and **CI GREEN** (build pass, 55 s,
-  run 47926379841). The #503 billing outage did **not** occur, so no
-  DONE-by-local-checks fallback was needed. The first CI attempt failed only on
-  a `ty` unresolved-import in this lane's own evidence script
+- **CI result.** `lane-done --wait`: first attempt failed only on a `ty`
+  unresolved-import in this lane's own evidence script
   (`evidence/adapter-jysk/scratch-import.py` imported `_db_provision` by a bare
   `sys.path` name); fixed by importing it as `tests._db_provision`, matching the
-  established `evidence/chain-category/scratch-import.py` pattern.
+  established `evidence/chain-category/scratch-import.py` pattern — CI then went
+  **GREEN** (run 47926379841). The follow-up docs-only commit hit a **pre-existing
+  flake** in `tests/test_users_register.py::test_key_not_in_git_tracked_files`
+  (unrelated file): `generate_api_key()` is `secrets.token_urlsafe(32)`, so the
+  random key starts with `-` in ~1.7% of draws (measured 34/2000) and
+  `git grep --fixed-strings <key>` parses it as an option, exiting 129 instead of
+  the expected 1. One re-run of the same workflow (root cause identified, not a
+  blind retry) came back **success** (run 47926697945). The flake is filed below.
 - **Follow-ups (out of lane scope):**
   - Registration of `jysk` in `crawler/crawl.py` (`CRAWLERS`) and
     `service/chain_names.py` is **pending a registry lane** — this lane does
@@ -213,3 +217,9 @@ role deliberately lacks DDL, issue #58); the schema fix-up applies the same
     (merged via #511/#60); no edit needed here.
   - Full 74-store download is a runtime concern, not a parser one; the
     `MAX_STORES` cap in the scratch proof is a proof limitation only.
+  - **Flake filed as bureksirovic-web/cjena-crawler#68:**
+    `tests/test_users_register.py::test_key_not_in_git_tracked_files`
+    fails ~1.7% of CI runs when the generated key starts with `-` (git-grep
+    option parsing, exit 129). Fix belongs to the test's owner lane: pass the
+    pattern as `git grep -c --fixed-strings -e <key>` or `--`; this lane does
+    not edit that file (owned-globs rule).
