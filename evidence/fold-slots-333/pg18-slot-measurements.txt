@@ -1,0 +1,6 @@
+baseline dropped slots: 0
+after 3 committed drop+re-add cycles: 18  (expected 18 = 3x6)
+after VACUUM FULL: 18
+after CLUSTER: 18
+after ALTER COLUMN TYPE (full rewrite): 18
+drop+re-add inside ROLLBACK'd txn: before=18 after=18  (leak-free: True)
