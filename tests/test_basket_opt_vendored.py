@@ -25,9 +25,14 @@ from typing import Any
 # upstream: this header, the import module path below, and type-narrowing
 # fixes required by this repo's `ty check` (assert-not-None before attribute
 # access; Any-annotated locals for the deliberately-wrong-type inputs —
-# NO semantic change; every assertion and pytest.raises contract is
-# unchanged). Do not edit here beyond those deltas; changes go to the job
-# repo and are re-vendored.
+# NO semantic change). ISSUE #147 DELTA (f8-threshold, 2026-12-07): the
+# optimiser now gates a two-store SAVING claim behind a familiarity
+# threshold — max(€2.00, 5 % of the best single-store total) — and evaluates
+# a three-store visit; tests whose fixtures save less than the threshold
+# now expect recommendation == "single" (the pair is still computed and
+# reported). The threshold behaviour itself is tested in
+# tests/test_basket_threshold.py. Upstream mirror of the logic change is
+# pending; changes go to the job repo and are re-vendored.
 from service.basket_opt import (
     BasketOptimization,
     StorePrices,
@@ -49,9 +54,12 @@ TWO_STORE_WINS_BASKET = {"x": 1, "y": 1}
 
 
 def test_two_store_visit_wins_and_the_saving_is_reported():
+    # Issue #147 delta: the pair saves €1.00 over the €11.00 single, which
+    # is below the €2.00 familiarity floor — so the recommendation is
+    # "single", while the pair is still computed and reported in full.
     res = optimize_basket(TWO_STORE_WINS, TWO_STORE_WINS_BASKET)
     assert isinstance(res, BasketOptimization)
-    assert res.recommendation == "pair"
+    assert res.recommendation == "single"
     assert res.degraded is False
     # The single store is still computed and reported (C, 11.00).
     assert res.single is not None
@@ -69,8 +77,9 @@ def test_two_store_visit_wins_and_the_saving_is_reported():
     assert split["y"].store_id == "C"
     assert split["x"].line_total == Decimal("3.00")
     assert split["y"].line_total == Decimal("7.00")
-    # The product sentence: the saving is explicit, not a bare total.
-    assert "save" in res.note
+    # The product sentence says the saving is below the threshold.
+    assert res.min_saving_required_eur == Decimal("2.00")
+    assert "below the" in res.note
     assert "€1.00" in res.note
 
 
@@ -159,8 +168,9 @@ def test_empty_basket():
 
 def test_cheapest_item_at_a_different_store_for_every_item():
     """Three stores, each cheapest (indeed only) carrier of one item: no
-    pair can cover all three, so the honest answer is 'none' with the
-    reason — not a total built on two of three items."""
+    pair can cover all three. Issue #147 delta: the three-store scan now
+    finds the completing triple, so the honest answer is a completion
+    'three_store' claim — not 'none', and not a total built on two items."""
     stores = [
         StorePrices("A", "Only X", "alpha", {"x": 2.00}),
         StorePrices("B", "Only Y", "beta", {"y": 3.00}),
@@ -170,8 +180,15 @@ def test_cheapest_item_at_a_different_store_for_every_item():
     assert res.single is None
     assert res.pair is None
     assert res.pair_reason == "no two stores together carry all items"
-    assert res.recommendation == "none"
-    assert res.degraded is True
+    assert res.recommendation == "three_store"
+    assert res.degraded is True  # completion claim on thin coverage: caveat
+    assert res.three_store is not None
+    assert res.three_store.total == Decimal("9.00")
+    assert res.three_store.saving_vs_single is None  # no single to save against
+    # Completion territory: the threshold degrades to the €2.00 floor.
+    assert res.min_saving_required_eur == Decimal("2.00")
+    assert "completes the basket" in res.note
+    assert "Caveat" in res.note
 
 
 def test_two_stores_each_cheapest_on_different_items_split_correctly():
@@ -209,8 +226,9 @@ def test_quantities_greater_than_one():
     assert res3.single is not None
     assert res3.single.store_id == "A"
     assert res3.single.total == Decimal("13.00")
-    # Pair (A, B): x min = 9 (B), y min = 1 (A) -> 9 + 3 = 12 < 13 -> pair.
-    assert res3.recommendation == "pair"
+    # Pair (A, B): x min = 9 (B), y min = 1 (A) -> 9 + 3 = 12 < 13, but the
+    # €1.00 saving is below the €2.00 floor (issue #147) -> single stands.
+    assert res3.recommendation == "single"
     assert res3.pair is not None
     assert res3.pair.total == Decimal("12.00")
     assert res3.pair.saving_vs_single == Decimal("1.00")
@@ -267,9 +285,13 @@ def test_coverage_thresholds_are_configurable():
     lenient = optimize_basket(
         stores, basket, min_comparable_fraction=0.2, min_comparable_items=1
     )
-    assert lenient.recommendation == "pair"
+    # Issue #147 delta: the €0.50 saving is below the €2.00 floor, so the
+    # recommendation stays "single" — but with lenient coverage the pair is
+    # now TRUSTED (the claim itself is sound, just too small to act on).
+    assert lenient.recommendation == "single"
     assert lenient.pair is not None
     assert lenient.pair.trustworthy is True
+    assert lenient.pair.saving_vs_single == Decimal("0.50")
 
 
 def test_item_carried_by_no_store_blocks_every_pair():
@@ -465,8 +487,9 @@ def test_chain_code_is_optional_metadata():
     cov = {c.ean: c for c in res.coverage.per_item}
     assert cov["x"].comparable is True
     assert cov["x"].chains_with_price == 0  # no chain codes given
-    # Pair (A,B): x min 1 (A), y min 1 (B) -> 2.00 < single 3.00 -> pair wins.
-    assert res.recommendation == "pair"
+    # Pair (A,B): x min 1 (A), y min 1 (B) -> 2.00 < single 3.00, but the
+    # €1.00 saving is below the €2.00 floor (issue #147) -> single stands.
+    assert res.recommendation == "single"
     assert res.pair is not None
     assert res.pair.total == Decimal("2.00")
     assert res.pair.saving_vs_single == Decimal("1.00")
