@@ -128,34 +128,24 @@ def test_accessory_guard():
 # ---------------------------------------------------------------------------
 
 
-def _store(sid):
-    return {"store_id": sid, "lat": 45.0, "lon": 18.0}
-
-
 def test_split_offered_when_saving_beats_threshold():
     # best single = store 1 at 10.00; pair (1,2) = 5.00 -> saving 5.00
     # >= max(2.00, 0.50) -> offered
     prices = {1: {0: 5.00}, 2: {0: 6.00}}
-    out = bl._compute_split(
-        [_store(1), _store(2)], {"lat": 45.0, "lon": 18.0}, prices, 1, 10.00
-    )
+    out = bl._compute_split(prices, 1, 10.00)
     assert out == {"store_a": 1, "store_b": 2, "total": 5.00, "saving": 5.00}
 
 
 def test_split_null_when_saving_below_threshold():
     # best single = 10.00; pair saves 0.15 (the #147 live case) < max(2.00, 0.50)
     prices = {1: {0: 9.85}, 2: {0: 10.00}}
-    out = bl._compute_split(
-        [_store(1), _store(2)], {"lat": 45.0, "lon": 18.0}, prices, 1, 10.00
-    )
+    out = bl._compute_split(prices, 1, 10.00)
     assert out is None
 
 
 def test_split_null_when_no_pair_covers_every_line():
     prices = {1: {0: 5.00}, 2: {1: 6.00}}  # each covers one line only
-    out = bl._compute_split(
-        [_store(1), _store(2)], {"lat": 45.0, "lon": 18.0}, prices, 2, 10.00
-    )
+    out = bl._compute_split(prices, 2, 10.00)
     assert out is None
 
 
@@ -163,9 +153,7 @@ def test_split_completion_claim_exempt():
     # no single store completes the list -> best single total is None ->
     # the covering pair is returned with saving: null (exempt, #147)
     prices = {1: {0: 5.00}, 2: {1: 6.00}}
-    out = bl._compute_split(
-        [_store(1), _store(2)], {"lat": 45.0, "lon": 18.0}, prices, 2, None
-    )
+    out = bl._compute_split(prices, 2, None)
     assert out == {"store_a": 1, "store_b": 2, "total": 11.00, "saving": None}
 
 
@@ -192,6 +180,12 @@ def _make_client(
         async def fetch(self, sql, *args):
             if "cjena.store_town" in sql:
                 return stores
+            if "earth_box" in sql:
+                radius, lat, lon = args
+                assert (lat, lon) == (town_row["lat"], town_row["lon"])
+                return [
+                    store for store in stores if store.get("distance_m", 0) <= radius
+                ]
             if "public.products" in sql and "ean = ANY" in sql:
                 ean = args[0][0]
                 return [p for p in products if p["ean"] == ean]
@@ -203,8 +197,8 @@ def _make_client(
                 return [cp for cp in chain_products if cp["product_id"] in pids]
             return []
 
-    async def fake_matched(q, limit, chain_ids, fuzzy):
-        return matches.get(q, [])[:limit]
+    async def fake_matched(q, limit, chain_ids, fuzzy, *, basket_patterns=None):
+        return matches.get((q, fuzzy), matches.get(q, []))[:limit]
 
     async def fake_latest(cp_ids, date, store_ids, include_unavailable=False):
         rows = []
@@ -347,9 +341,8 @@ def test_endpoint_happy_path_whitelist_and_missing(monkeypatch):
     # split: no pair covers both lines (store 1 lacks nothing? bread is
     # missing everywhere) -> null
     assert body["split"] is None
-    # ambiguous: "mlijeko" has exactly 1 eligible priced candidate -> not
-    # ambiguous; "kruh" has 0 -> not ambiguous
-    assert body["ambiguous"] == []
+    assert s1["missing"] == [1]
+    assert body["ambiguous"] == [{"line": 1, "query": "kruh", "suggestions": []}]
     assert body["unknown_eans"] == []
 
 
@@ -657,3 +650,114 @@ def test_endpoint_422_and_404(monkeypatch):
     # missing town -> 422 from pydantic
     r = client.post("/v2/basket/lines", json={"lines": [{"query": "x"}]})
     assert r.status_code == 422
+
+
+def test_alias_radius_uses_canonical_pack_and_converts_grams(monkeypatch):
+    town = {"id": 1, "slug": "fakestown", "name": "Fakestown", "lat": 45.0, "lon": 18.0}
+    stores = [
+        {"store_id": 1, "chain_code": "lidl", "distance_m": 800},
+        {"store_id": 2, "chain_code": "spar", "distance_m": 1300},
+    ]
+    products = [{"id": 10, "ean": "111"}]
+    chain_products = [
+        {
+            "id": 100,
+            "product_id": 10,
+            "name": "BRAŠNO 500 g",
+            "quantity": "500",
+            "unit": "kg",
+        },
+        {
+            "id": 200,
+            "product_id": 10,
+            "name": "BRAŠNO 25 kg",
+            "quantity": "25",
+            "unit": "kg",
+        },
+    ]
+    prices = {100: {1: Decimal("1.40"), 2: Decimal("0.90")}, 200: {1: Decimal("2.50")}}
+    client = _make_client(
+        monkeypatch,
+        town,
+        stores,
+        products,
+        chain_products,
+        prices,
+        {"brašno": [(10, 0.9)]},
+    )
+    response = client.post(
+        "/v2/basket-lines/?town=fakestown&radius_km=1",
+        json={"lines": [{"query": "brašno", "amount": 500, "unit": "g"}]},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["radius_km"] == 1
+    assert data["ranking"] == [{"store_id": 1, "total": 1.40}]
+    assert data["stores"][0]["lines"][0]["chosen"]["pack"] == "0,5 kg"
+    assert (
+        client.post(
+            "/v2/basket-lines/?town=fakestown&radius_km=51",
+            json={"lines": [{"query": "brašno"}]},
+        ).status_code
+        == 422
+    )
+
+
+@pytest.mark.parametrize(
+    ("query", "name"),
+    [
+        ("jaja", "JAJA U VREĆI 12/1 4B"),
+        ("ulje", "MOTORNO ULJE STIHL 1 L"),
+        ("toaletni papir", "VLAŽNI TOALET.PAPIR 40 KOM"),
+    ],
+)
+def test_generic_staples_exclude_accessories_and_other_products(query, name):
+    assert not bl._passes_accessory_guard(name, query)
+
+
+def test_toilet_paper_abbreviation_matches_retailer_name():
+    assert bl._passes_word_whitelist("PALOMA T.P. 3SL 10/1", "toaletni papir")
+
+
+def test_split_considers_stores_outside_former_nearest_cap():
+    prices = {store_id: {0: 1.0, 1: 9.0} for store_id in range(1, 81)}
+    prices[81] = {0: 9.0, 1: 1.0}
+    assert bl._compute_split(prices, 2, 10.0) == {
+        "store_a": 1,
+        "store_b": 81,
+        "total": 2.0,
+        "saving": 8.0,
+    }
+
+
+def test_typo_gets_priced_swap_suggestion_but_stays_missing(monkeypatch):
+    town = {"id": 1, "slug": "fakestown", "name": "Fakestown"}
+    store = {"store_id": 1, "chain_code": "lidl"}
+    products = [{"id": 10, "ean": "111"}]
+    chain_products = [{"id": 100, "product_id": 10, "name": "BRAŠNO 500 g"}]
+    client = _make_client(
+        monkeypatch,
+        town,
+        [store],
+        products,
+        chain_products,
+        {100: {1: Decimal("1.40")}},
+        {("brasnno", True): [(10, 0.9)]},
+    )
+    response = client.post(
+        "/v2/basket-lines/?town=fakestown",
+        json={"lines": [{"query": "brasnno"}]},
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["stores"][0]["missing"] == [0]
+    assert data["ranking"] == []
+    assert data["ambiguous"][0]["suggestions"] == [
+        {
+            "ean": "111",
+            "name": "BRAŠNO 500 g",
+            "pack": "0,5 kg",
+            "pack_quantity": 0.5,
+            "unit": "kg",
+        }
+    ]

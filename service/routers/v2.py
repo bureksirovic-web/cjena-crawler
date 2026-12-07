@@ -1178,8 +1178,10 @@ async def _search_matched_product_ids(
     limit: int,
     chain_ids: list[int] | None,
     fuzzy: bool,
+    *,
+    basket_patterns: list[str] | None = None,
 ) -> list[tuple[int, float]]:
-    """Trigram/substring match over chain_products names, ranked by similarity."""
+    """Trigram/substring search, optionally capped per retailer for baskets."""
     expr = "lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))"
     set_config = _fuzzy_set_config(q) if fuzzy else ()
     # cjena-crawler#39: the LIKE operand gets the ESCAPED input ($4); the
@@ -1223,6 +1225,37 @@ async def _search_matched_product_ids(
         ORDER BY score DESC, cp.product_id
         LIMIT $3
         """
+    if basket_patterns is not None:
+        # The basket needs recall across retailers before comparing prices.
+        # Rank the actual chain listing, then cap each retailer's contribution.
+        rows = await _v2db().fetch(
+            f"""
+            WITH matches AS (
+                SELECT cp.chain_id, cp.product_id,
+                       MAX(1 - ({expr} <-> immutable_unaccent($1))) AS score
+                FROM public.chain_products cp
+                WHERE cp.product_id IS NOT NULL
+                  AND {expr} ~ $4
+                  {chain_clause}
+                GROUP BY cp.chain_id, cp.product_id
+            ), ranked AS (
+                SELECT *, row_number() OVER (
+                    PARTITION BY chain_id ORDER BY score DESC, product_id
+                ) AS position
+                FROM matches
+            )
+            SELECT product_id, MAX(score) AS score
+            FROM ranked
+            WHERE position <= $3
+            GROUP BY product_id
+            ORDER BY score DESC, product_id
+            """,
+            q,
+            chain_ids,
+            limit,
+            "|".join(basket_patterns),
+        )
+        return [(r["product_id"], float(r["score"])) for r in rows]
     # set_config is passed only when non-empty: tests inject duck-typed fake
     # DB objects whose fetch() predates the override plumbing (e.g.
     # tests/test_v2_akcija_wiring.py::FakeDB).
@@ -3033,6 +3066,7 @@ async def basket_lines_alias(
         max_length=200,
         description="Town slug (query parameter — the frontend's #602 shape)",
     ),
+    radius_km: float | None = Query(None, gt=0, le=MAX_RADIUS_KM),
 ) -> dict[str, Any]:
     """Alias of POST /v2/basket/lines for the frontend's #602 call shape.
 
@@ -3040,4 +3074,4 @@ async def basket_lines_alias(
     identical response shape, identical 404 (unknown town slug) and 422
     (malformed lines / missing town) behaviour. No logic lives here.
     """
-    return await basket_lines_response(town, payload.lines)
+    return await basket_lines_response(town, payload.lines, radius_km)
