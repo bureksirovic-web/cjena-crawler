@@ -92,9 +92,12 @@ no coordinates. The server-side `/v2/stores/?town=...&radius_km=...`
 endpoint ALREADY has the #130 fallback (`source: "town_radius"`), so the
 client fix is a fallback re-query — small and contained.
 
-Decision: fixed in a companion cjena-hr lane (separate repo, separate PR,
-references #607). This crawler PR fixes the three GET endpoints; the
-distance.ts PR fixes the client. #607 closes only when both merge.
+Decision: filed as bureksirovic-web/cjena-hr#631 (S1, bug, web) with the
+proposed fix (re-query `/v2/stores/?town=<slug>` when plan stores lack
+coordinates — that endpoint already has the #130 fallback server-side).
+Cross-repo file, one owner per lane: the companion fix goes in a cjena-hr
+lane, separate PR referencing #607 and #631. This crawler PR fixes the
+three GET endpoints; #607 closes only when both halves merge.
 
 ## Rollback
 
