@@ -152,7 +152,9 @@ class LjekarneSrceCrawler(BaseCrawler):
             if file_day != day:
                 continue
 
-            store = self._store_from_row(row, (query.get("filijala") or [""])[0], filename)
+            store = self._store_from_row(
+                row, (query.get("filijala") or [""])[0], filename
+            )
             if store is None:
                 continue
             entries.append((href, store))
