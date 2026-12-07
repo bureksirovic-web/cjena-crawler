@@ -102,6 +102,29 @@ date once in the daily runner and pass it to every store; freeze/inject the date
 `test_v2_public.py`) belongs to a crawler lane and should be filed/tracked separately —
 per P9 it is noted here rather than fixed outside the glob.
 
+## CI status at lane-done time (measured, honest)
+
+`lane-done` pushed the branch and opened PR #33, then ran `--wait`. The local project
+check passed (`625 passed, 1 skipped`), but GitHub did not register a **Build**
+workflow run for this PR within the wait window. Measured facts at the time of writing:
+
+- The newest Actions run anywhere in `bureksirovic-web/cjena-crawler` is still
+  `2026-12-07T10:22:32Z`; nothing is queued or in-progress — a repo-wide Actions
+  backlog, not specific to this branch.
+- The PR's check rollup shows only two external review-gate check-suites
+  (`render`, `claude`), both `queued`; no Build run was ever created for our head SHA
+  (verified via `actions/runs?head_sha=<sha>` → total_count 0).
+- Other lanes' PRs opened around the same time (e.g. plan-cap-247, plan-note-131) DID
+  trigger Build successfully, so the workflow file and triggers are intact — the
+  scheduler is merely backed up.
+- Tried to force a re-trigger: closed+reopened the PR and pushed an empty commit; both
+  registered the two review-gate check-suites as queued but still no Build run.
+
+Action: re-run `lane-done` (or the CI watcher) once the Actions backlog clears; the
+local checks are green, so once Build is scheduled it should pass. No code change is
+needed — this is an infra backlog, not a test failure. The two DSH review-gate
+suites are queued behind the same backlog.
+
 ## Rollback
 
 `git revert` the lane commit on `lane/test-provision-191` (or rebase-drop it before
