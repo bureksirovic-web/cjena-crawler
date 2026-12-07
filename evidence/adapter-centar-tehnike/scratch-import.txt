@@ -1,0 +1,39 @@
+2026-12-07 21:52:15,303:httpx:INFO:HTTP Request: GET https://www.centar-tehnike.hr/cjenik-proizvoda/ "HTTP/1.1 200 OK"
+2026-12-07 21:52:15,614:crawler.store.centar_tehnike:INFO:Found the Centar tehnike price list for 2026-12-07
+2026-12-07 21:52:16,959:httpx:INFO:HTTP Request: GET https://www.centar-tehnike.hr/upload_data/digital_pricelists/public/web1/c1367de40733fe7724b026ee6973cb4601822d8eae7894965fd79263e5339a6f/proizvodi-web-webshop-web1-82-20261207T012205.csv "HTTP/1.1 200 OK"
+2026-12-07 21:52:19,559:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+2026-12-07 21:55:49,451:importer:INFO:Imported 16523 new prices for centar_tehnike
+2026-12-07 21:55:49,451:importer:INFO:Imported 1 chains in 209 seconds
+2026-12-07 21:55:49,451:stats:INFO:Computing statistics for 2026-12-07
+2026-12-07 21:55:49,583:stats:INFO:Computed statistics for 2026-12-07 in 0 seconds
+=== Part 1: archive production ===
+n_stores=1 n_products=16523 n_prices=16523
+  prices.csv: 789994 bytes
+  products.csv: 1425363 bytes
+  stores.csv: 81 bytes
+
+=== Part 2: scratch DB + importer ===
+scratch database: cjena_scratchdb_676103_85610e4f
+private role:     cjena_scratch_676103_08e9a9ec
+role is DML-only (CREATE on schema public revoked)
+schema missing items: []
+schema unstamped fns: []
+importer exit code: 0
+
+row counts in scratch DB:
+  chains: 1
+  stores: 1
+  products: 16452
+  chain_products: 16523
+  prices: 16523
+  chain_prices: 10511
+  fold_runs: 1
+  ct_prices: 16523
+  ct_fallback_barcode: 3012
+  ct_truncated_barcode: 1
+  ct_available_0: 6012
+  ct_anchor_not_null: 16523
+
+deprovisioned (scratch DB + role dropped)
+
+IMPORTER EXIT: 0
