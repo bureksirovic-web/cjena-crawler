@@ -49,7 +49,9 @@ base.py, test file, report, evidence). `base.py` contains only the abstract
 `Database` class; the concrete change cannot be expressed there.
 
 The changes were made in the worktree and **verified working** (scratch-DB
-proof below exercised them), but they are delivered as a patch under
+proof below exercised them: `list_chains` returned the category and None
+for NULL), then the files were restored so the commit contains only owned
+files. They are delivered as a patch under
 `evidence/chain-category/models-psql-followup.patch` for orchestrator A to
 apply (A owns the DB layer per the #491 division). The patch is two hunks:
 `Chain.category: Optional[str] = None` in models.py, and
@@ -97,9 +99,10 @@ Result:
 
 ## Blockers / notes
 
-- None for this lane. CI is blocked account-wide by #503 (billing outage:
-  every run fails in ~2 s with "account payments have failed") — local
-  checks are green, so the lane is DONE-by-local-checks if CI reports that.
+- None at close. First CI run (47912434007) failed in 9 s — NOT the #503
+  billing outage but a real `ruff format --check` failure (missing EOF
+  newlines in chain_categories.py and the test file). Fixed in 919ea2b;
+  second run (47913201560) passed in 33 s. **CI: GREEN.**
 
 ## Follow-ups (not in this PR)
 
