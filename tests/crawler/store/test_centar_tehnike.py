@@ -156,36 +156,42 @@ def test_long_synthetic_barcode_is_truncated(crawler):
 
 
 def test_availability_mapping(crawler):
-    assert crawler.parse_csv_row(
-        {
-            "naziv": "A",
-            "sifra": "1",
-            "marka": "M",
-            "jedinica_mjere": "kom",
-            "cijena_za_jedinicu_mjere": "",
-            "maloprodajna_cijena": "1.00",
-            "poseban_oblik_prodaje": "ne",
-            "naziv_posebnog_oblika_prodaje": "",
-            "sidrena_cijena": "1.00",
-            "barkod": "1",
-            "dostupnost": "dostupno",
-        }
-    ).available is True
-    assert crawler.parse_csv_row(
-        {
-            "naziv": "A",
-            "sifra": "1",
-            "marka": "M",
-            "jedinica_mjere": "kom",
-            "cijena_za_jedinicu_mjere": "",
-            "maloprodajna_cijena": "1.00",
-            "poseban_oblik_prodaje": "ne",
-            "naziv_posebnog_oblika_prodaje": "",
-            "sidrena_cijena": "1.00",
-            "barkod": "1",
-            "dostupnost": "nedostupno",
-        }
-    ).available is False
+    assert (
+        crawler.parse_csv_row(
+            {
+                "naziv": "A",
+                "sifra": "1",
+                "marka": "M",
+                "jedinica_mjere": "kom",
+                "cijena_za_jedinicu_mjere": "",
+                "maloprodajna_cijena": "1.00",
+                "poseban_oblik_prodaje": "ne",
+                "naziv_posebnog_oblika_prodaje": "",
+                "sidrena_cijena": "1.00",
+                "barkod": "1",
+                "dostupnost": "dostupno",
+            }
+        ).available
+        is True
+    )
+    assert (
+        crawler.parse_csv_row(
+            {
+                "naziv": "A",
+                "sifra": "1",
+                "marka": "M",
+                "jedinica_mjere": "kom",
+                "cijena_za_jedinicu_mjere": "",
+                "maloprodajna_cijena": "1.00",
+                "poseban_oblik_prodaje": "ne",
+                "naziv_posebnog_oblika_prodaje": "",
+                "sidrena_cijena": "1.00",
+                "barkod": "1",
+                "dostupnost": "nedostupno",
+            }
+        ).available
+        is False
+    )
 
 
 def test_sale_flag_and_special_price(crawler):
