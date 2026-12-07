@@ -175,6 +175,21 @@ Committed only the owned files: `crawler/store/instar.py`,
 `adapter-instar-report.md`, `evidence/adapter-instar/*`. Pre-commit hook
 accepted all of them. Then `lane-done /home/tomi/worktrees/cjena-crawler/adapter-instar --wait`.
 
+Final result: **PR https://github.com/bureksirovic-web/cjena-crawler/pull/61,
+CI: GREEN, lane-done printed DONE.** The #503 billing outage did not bite
+this run (the build job passed in 37 s).
+
+Two CI-only checks caught issues the local check (`ruff check` + `pytest`)
+does not run; both fixed in this lane's owned files:
+
+1. CI `ruff format --check` failed on line length / missing trailing newline
+   → reformatted (commit "style: ruff format instar adapter and tests").
+2. CI `ty check` failed on `row.pop(None)` against `dict[str, str]`
+   (csv restkey) → moved the extras-drop into a `parse_csv_row` override
+   that rebuilds the dict without the None key (commit "fix: drop csv
+   restkey extras in parse_csv_row; type-check clean (ty)"). `ty check`
+   passes locally on the adapter after the fix.
+
 ## 10. Deviations
 
 - None material. The first scratch-import attempt failed on the documented
@@ -192,6 +207,7 @@ accepted all of them. Then `lane-done /home/tomi/worktrees/cjena-crawler/adapter
 - Instar publishes one national webshop file; if per-store lists ever appear
   on the index, `get_file_url` already filters by date and takes the highest
   sequence number — extend then.
-- CI note (task step 9): GitHub Actions has an account-wide billing outage
-  (#503). If `lane-done --wait` shows a ~2 s "account payments have failed"
-  failure, the lane is DONE-by-local-checks; local check is green.
+- CI note (task step 9): the #503 billing outage did NOT affect this run —
+  CI ran and passed (build job 37 s). Had it failed at ~2 s with "account
+  payments have failed", the lane would be DONE-by-local-checks; the local
+  check is green either way.
