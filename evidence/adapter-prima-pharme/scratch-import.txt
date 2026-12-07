@@ -1,0 +1,49 @@
+2026-12-07 22:48:52,337:httpx:INFO:HTTP Request: GET https://ljekarne-prima-farmacia.hr/cjenik-proizvoda/ "HTTP/1.1 200 OK"
+2026-12-07 22:48:52,450:crawler.store.prima_pharme:INFO:Found 1 Prima Pharme products list(s) for 2026-12-07
+2026-12-07 22:48:54,264:httpx:INFO:HTTP Request: GET https://ljekarne-prima-farmacia.hr/upload_data/digital_pricelists/public/web/8116915bb124f99b43317065c29f28f0b13494282bbe26ae7d706f83a2c3c6e5/proizvodi-webshop-hrvatskih-velikana-19-21276-vrgorac-web-59-20261207T011617.csv "HTTP/1.1 200 OK"
+2026-12-07 22:48:54,555:crawler.store.prima_pharme:INFO:Prima Pharme Prima Farmacia Vrgorac: 6739 products
+2026-12-07 22:48:54,555:crawler.store.prima_pharme:INFO:Prima Pharme: skipped 4 row(s) with price 0 (free items bundled with a purchase)
+2026-12-07 22:48:54,557:crawler.store.cities:INFO:Unmapped city 'Vrgorac' (key='vrgorac') -> 'Vrgorac'
+2026-12-07 22:48:54,766:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+2026-12-07 22:51:45,849:importer:INFO:Imported 6739 new prices for prima_pharme
+2026-12-07 22:51:45,850:importer:INFO:Imported 1 chains in 171 seconds
+2026-12-07 22:51:45,850:stats:INFO:Computing statistics for 2026-12-07
+2026-12-07 22:51:46,003:stats:INFO:Computed statistics for 2026-12-07 in 0 seconds
+=== Part 0: scratch DB provisioning ===
+scratch database: cjena_scratchdb_1480093_3831c5b1
+private role:     cjena_scratch_1480093_a9e72ef8
+schema workaround applied (search_path pinned, trgm index created)
+role is DML-only (CREATE on schema public revoked)
+
+=== Part 1: live crawl of the published price list ===
+crawled 1 store(s), 6739 product(s)
+  store: hrvatskih-velikana-19-21276-vrgorac | Prima Farmacia Vrgorac | Hrvatskih Velikana 19, 21276 Vrgorac
+
+=== Part 2: archive production ===
+  prices.csv: 471279 bytes
+  products.csv: 613321 bytes
+  stores.csv: 117 bytes
+writer counts: n_stores=1 n_products=6739 n_prices=6739
+
+=== Part 3: scratch DB import ===
+importer exit code: 0
+
+=== Part 4: row counts in scratch DB ===
+  chains: 1
+  stores: 1
+  products: 6731
+  chain_products: 6739
+  prices: 6739
+  chain_prices: 4095
+  fold_runs: 1
+  available_true: 4095
+  available_false: 2644
+  anchor_price_not_null: 6739
+  special_sale_type_set: 542
+  special_price_set: 542
+  synthetic_barcodes: 1308
+
+=== Part 5: deprovision ===
+deprovisioned (scratch DB + role dropped)
+
+IMPORTER EXIT: 0
