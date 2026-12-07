@@ -109,10 +109,16 @@ def test_role_can_insert_into_users(reg_dsn, reg_role):
     async def _go():
         conn = await asyncpg.connect(reg_dsn)
         try:
+            # Issue #100 gate-unblock: the probe api_key must be unique per
+            # run. A fixed key collides on a REUSED scratch DB (users_api_key_key
+            # UniqueViolation), so the test was only green on a fresh DB. os is
+            # already imported; the suffix makes the INSERT idempotent against a
+            # reused DB without needing DELETE (cjena_reg has INSERT+SELECT only)
+            # and without changing the assertion below.
             row = await conn.fetchrow(
                 "INSERT INTO users (name, api_key) VALUES ($1, $2) RETURNING id",
                 "role-probe-insert",
-                "role-probe-key-" + reg_role,
+                "role-probe-key-" + reg_role + "-" + os.urandom(8).hex(),
             )
             assert row is not None and row["id"] > 0
         finally:

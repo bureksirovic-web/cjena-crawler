@@ -487,8 +487,19 @@ def test_freshness_from_fold_runs(client, dbq):
     for row in folded:
         assert by_chain[row["code"]]["latest_price_date"] == row["d"].isoformat()
     assert body["latest_price_date"] == max(r["d"].isoformat() for r in folded)
-    # The seed day is today (2026-12-06), so nothing is stale.
-    assert by_chain["lidl"]["stale_days"] == 0
+    # Issue #100 gate-unblock: stale_days is defined by the endpoint as
+    # (today - latest_price_date).days. Assert that identity against the
+    # chain's ACTUAL latest_price_date (already validated against the DB
+    # above), so the test stays correct on any run day AND with any folded
+    # day newer than the original 2026-12-06 seed in the shared test DB.
+    # The old literal == 0 only held on the seed day itself; this removes the
+    # calendar coincidence without weakening the assertion.
+    lidl_latest = by_chain["lidl"]["latest_price_date"]
+    assert lidl_latest is not None, "lidl has no folded day — seed missing?"
+    assert (
+        by_chain["lidl"]["stale_days"]
+        == (dt.date.today() - dt.date.fromisoformat(lidl_latest)).days
+    )
 
     # Contract (lead, 2026-12-06): NO operational state on the exposure
     # surface — verdict/n_stores/ingest fields must not leak to consumers.
@@ -510,12 +521,20 @@ def test_history_town_scope_matches_prices(client, dbq, seeded):
     """Town history from folded spans must equal an independent computation
     from public.prices for the same day (the only folded day)."""
     ean = seeded["town_ean"]
-    body = client.get("/v2/history/", params={"product": ean, "town": TOWN}).json()
+    day = DATA_DAY.isoformat()
+    # Issue #100 gate-unblock: pin the window to the data day. The endpoint
+    # defaults date_to to today and the folded spans are open (valid_to
+    # NULL), so on any later "today" the next ISO week leaks into the
+    # rollup and the week_start assertions below stop holding. With
+    # from/to == DATA_DAY the window is exactly the folded day, on any run
+    # date. (The weekly assertions are unchanged, not weakened.)
+    body = client.get(
+        "/v2/history/", params={"product": ean, "town": TOWN, "from": day, "to": day}
+    ).json()
     assert body["scope"] == "town"
     assert body["points"], "town history returned no daily points"
     assert body["weekly"], "town history returned no weekly rollup"
 
-    day = DATA_DAY.isoformat()
     day_points = [p for p in body["points"] if p["date"] == day]
     assert day_points, f"no point for {day}"
 
