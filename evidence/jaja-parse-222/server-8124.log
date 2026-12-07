@@ -1,0 +1,7 @@
+INFO:     Started server process [582193]
+INFO:     Waiting for application startup.
+WARNING:root:REG_DB_DSN not set: the registration endpoint (POST /v2/users/) will answer 503 and never falls back to DB_DSN (issue #66).
+INFO:     Application startup complete.
+ERROR:    [Errno 98] error while attempting to bind on address ('127.0.0.1', 8124): address already in use
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.

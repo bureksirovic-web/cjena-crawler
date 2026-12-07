@@ -1,0 +1,16 @@
+rows=977199
+base_quantity changed: 373581 (published->None quarantine: 114622, value changed: 4744)
+base_unit changed: 17270 (None->unit recovered via name: 17270)
+samples (name, raw_quantity, raw_unit, old, new):
+  ('Vileda spužvasta krpa 10kom', '0,300', 'KOM', 0.3, 10.0)
+  ('PIK Kobasica Roštiljska 460g', '0,460', 'KOM', 0.46, None)
+  ('Prima štapići slani 40g', '0,040', 'KOM', 0.04, None)
+  ('Syoss Dry šampon Anti Grease 200 ml', '0,120', 'KOM', 0.12, None)
+  ('Prima štapići slani 220 g', '0,220', 'KOM', 0.22, None)
+  ('SB_S_modeli za led 29x12 cm', '0,088', 'KOM', 0.088, None)
+  ('FM_grabilica za sladoled 19 cm', '0,030', 'KOM', 0.03, None)
+  ('Billingtons dark muscovado sm.šeć. 500 g', '0,500', 'KOM', 0.5, None)
+  ('Kikkoman soja umak bez glutena 250 ml', '0,250', 'KOM', 0.25, None)
+  ('Ponti Glassa g.preljev od bal.octa 250ml', '0,250', 'KOM', 0.25, None)
+  ('Mc Ilhenny Tabasco pepper sauce 150ml', '0,150', 'KOM', 0.15, None)
+  ('Mc Ilhenny Tabasco Chipotle 60ml', '0,060', 'KOM', 0.06, None)
