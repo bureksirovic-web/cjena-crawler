@@ -45,14 +45,17 @@ BASE = "http://127.0.0.1:8130"
 
 def _ro_dsn() -> str:
     pw = subprocess.run(
-        ["sudo", "-n", "systemd-creds", "decrypt",
-         "/etc/cjena/ro-db-password.cred"],
-        capture_output=True, text=True, check=True,
+        ["sudo", "-n", "systemd-creds", "decrypt", "/etc/cjena/ro-db-password.cred"],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
     return (
         f"postgresql://cjena_ro:{pw}@127.0.0.1:5432/"
         f"{os.environ.get('TEST_DB', 'cjena')}"
     )
+
+
 # Largest towns in the live cjena DB (cjena.store_town, 2026-12-07) plus
 # the demo town. Sizes are the mapped-store counts measured that day.
 TOWNS = [
@@ -87,8 +90,10 @@ async def main() -> int:
         r2 = await client.get(f"{BASE}/v2/stores/?town=zagreb&limit=2001")
         if r2.status_code != 422:
             failures.append(f"limit=2001 -> {r2.status_code} (want 422)")
-        print(f"cap: limit=2000 -> {r.status_code}; limit=2001 -> "
-              f"{r2.status_code} (want 200/422)")
+        print(
+            f"cap: limit=2000 -> {r.status_code}; limit=2001 -> "
+            f"{r2.status_code} (want 200/422)"
+        )
 
         # 2. Coverage: paginate the largest town completely and compare the
         #    returned row MULTISET against an independent SQL count of the
@@ -131,9 +136,7 @@ async def main() -> int:
                 failures.append(f"pagination page {offset} -> {r.status_code}")
                 break
             body = r.json()
-            seen.extend(
-                (s["chain_code"], s["store_code"]) for s in body["stores"]
-            )
+            seen.extend((s["chain_code"], s["store_code"]) for s in body["stores"])
             pages += 1
             if not body["has_more"]:
                 total = body["total"]
@@ -142,24 +145,27 @@ async def main() -> int:
             if pages > 100:
                 failures.append("pagination did not terminate")
                 break
-        print(f"coverage: {town} paginated in {pages} pages, {len(seen)} "
-              f"rows returned, endpoint total={total}, "
-              f"independent SQL rows={len(expected)}")
+        print(
+            f"coverage: {town} paginated in {pages} pages, {len(seen)} "
+            f"rows returned, endpoint total={total}, "
+            f"independent SQL rows={len(expected)}"
+        )
         if sorted(seen) != expected:
-            failures.append(
-                f"paged multiset != independent SQL multiset for {town}"
-            )
+            failures.append(f"paged multiset != independent SQL multiset for {town}")
         if total != len(expected):
             failures.append(
-                f"endpoint total {total} != independent count "
-                f"{len(expected)}"
+                f"endpoint total {total} != independent count {len(expected)}"
             )
 
         # 3. Latency: concurrent load per town — default page and cap page.
-        print(f"\nconcurrent load ({CONCURRENCY} reqs per scenario, "
-              f"temp server :8130, live DB):")
-        print(f"{'town':<18}{'scenario':<22}{'p50 ms':>9}{'p95 ms':>9}"
-              f"{'max ms':>9}{'rows':>7}")
+        print(
+            f"\nconcurrent load ({CONCURRENCY} reqs per scenario, "
+            f"temp server :8130, live DB):"
+        )
+        print(
+            f"{'town':<18}{'scenario':<22}{'p50 ms':>9}{'p95 ms':>9}"
+            f"{'max ms':>9}{'rows':>7}"
+        )
         for name, _mapped in TOWNS:
             for scenario, url in (
                 ("default(200)", f"{BASE}/v2/stores/?town={name}"),
@@ -177,9 +183,9 @@ async def main() -> int:
                 rows = results[0][2].get("count", "?")
                 print(
                     f"{name:<18}{scenario:<22}"
-                    f"{statistics.median(lats)*1000:>9.1f}"
-                    f"{lats[int(len(lats)*0.95)-1]*1000:>9.1f}"
-                    f"{max(lats)*1000:>9.1f}{rows:>7}"
+                    f"{statistics.median(lats) * 1000:>9.1f}"
+                    f"{lats[int(len(lats) * 0.95) - 1] * 1000:>9.1f}"
+                    f"{max(lats) * 1000:>9.1f}{rows:>7}"
                 )
 
     print()
@@ -188,10 +194,12 @@ async def main() -> int:
         for f in failures:
             print(f"  - {f}")
         return 1
-    print("VERDICT: PASS — cap bounds every request; pagination covers "
-          "every row of the largest town exactly (multiset-equal to an "
-          "independent SQL count); all scenarios "
-          "served within statement_timeout.")
+    print(
+        "VERDICT: PASS — cap bounds every request; pagination covers "
+        "every row of the largest town exactly (multiset-equal to an "
+        "independent SQL count); all scenarios "
+        "served within statement_timeout."
+    )
     return 0
 
 
