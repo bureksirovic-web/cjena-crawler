@@ -45,6 +45,7 @@ Security properties (plan-v2 §11, P14 threat sketch):
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import math
 import re
@@ -117,6 +118,11 @@ router = APIRouter(
 
 MAX_BASKET_ITEMS = 50
 MAX_PLAN_RAW_ITEMS = 1000  # raw POST body cap for /v2/basket/plan/ (#89)
+# Store-count cap for /v2/basket/plan/ (cjena-hr#180): the optimizer's pair
+# scan is O(S^2*I); 80 is the documented public-endpoint bound (same value as
+# basket_opt.TRIPLE_SCAN_MAX_STORES). Beyond it the request is rejected with
+# 400 instead of silently degrading — the cap must hold if item limits rise.
+MAX_PLAN_STORES = 80
 MAX_HISTORY_DAYS = 1095  # ~3 years; beyond that the UI uses weekly-only views
 MAX_LIST_LIMIT = 1000
 MAX_STORES_PER_TOWN = 500
@@ -1825,8 +1831,11 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
     - an empty basket is valid and yields recommendation "none".
 
     Bounded: raw body ≤ 1000 entries (seam cap), distinct items ≤ 50 (same
-    as GET /v2/basket/), one town, per-store latest price on or before
-    today, statement_timeout applies, rate limiter inherited from the router.
+    as GET /v2/basket/), stores ≤ 80 per town (cjena-hr#180 — over-cap
+    requests get 400, never a stall), one town, per-store latest price on or
+    before today, statement_timeout applies, rate limiter inherited from the
+    router. The optimizer itself runs in a worker thread (asyncio.to_thread)
+    so its O(S^2*I) CPU work never blocks the event loop.
     """
     if len(payload.items) > MAX_PLAN_RAW_ITEMS:
         raise HTTPException(
@@ -1893,6 +1902,20 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
     store_rows = deduped_store_rows
     store_meta = {str(r["store_id"]): r for r in store_rows}
 
+    # Issue cjena-hr#180: bound the optimizer input explicitly. The pair scan
+    # is O(S^2*I); past MAX_PLAN_STORES distinct stores the request is
+    # rejected (400, same style as the other caps) rather than silently
+    # degrading or stalling the worker. Checked BEFORE any price lookup so an
+    # over-cap request costs one query and no CPU.
+    if len(store_rows) > MAX_PLAN_STORES:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Town '{payload.town}' has {len(store_rows)} stores; a basket "
+                f"plan is limited to {MAX_PLAN_STORES} stores"
+            ),
+        )
+
     # Resolve EANs → product ids → chain_products → latest prices, reusing
     # the exact lookup path of GET /v2/basket/ (incl. _EFF COALESCE rule).
     ean_keys = [e for e in basket if isinstance(e, str)]
@@ -1940,7 +1963,12 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
     ]
 
     try:
-        result = optimize_basket(store_prices, basket)
+        # Issue cjena-hr#180: the optimizer is pure CPU (O(S^2*I) pair scan,
+        # O(S^3*I) three-store scan) and synchronous. Run it in a worker
+        # thread so a single request cannot block the event loop; the input
+        # is bounded above (MAX_PLAN_STORES / MAX_BASKET_ITEMS) and the call
+        # is deterministic, so the response is unchanged.
+        result = await asyncio.to_thread(optimize_basket, store_prices, basket)
     except (ValueError, TypeError) as exc:  # malformed qty/ean/price → 400
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
