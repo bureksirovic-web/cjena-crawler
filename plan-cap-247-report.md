@@ -126,6 +126,11 @@ $ uv run --frozen pytest -q -o addopts=
 711 passed, 5 skipped          # on merged base 00e609e (post PR #26 etc.)
 $ uv run --frozen ruff check service/routers/v2.py tests/test_plan_cap_complete_247.py tests/test_basket_plan_async_180.py tests/test_plan_radius_130.py
 All checks passed!
+# CI additionally runs `ruff format --check .` repo-wide; a follow-up commit
+# applied `ruff format` to the two #247 files (whitespace/line-wrapping only,
+# no behaviour change; tests + ty re-verified green afterwards).
+$ uv run --frozen ruff format --check .
+130 files already formatted
 $ uv run --frozen ty check service/routers/v2.py tests/test_plan_cap_complete_247.py
 All checks passed!
 $ git diff gh/main -- service/routers/v2.py | grep '^@@'
