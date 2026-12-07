@@ -9,6 +9,12 @@ branch `lane/adapter-ljekarne-srce`).
 DONE — published files verified reachable, adapter + tests green,
 scratch-DB import proven. No blockers.
 
+PR: https://github.com/bureksirovic-web/cjena-crawler/pull/75
+Fixes bureksirovic-web/cjena-hr#532. Local check: 1039 passed, 6 skipped.
+CI: GREEN (run 47937073314). Two CI-only fixes en route: `ruff format`
+gates the evidence script and the adapter/tests (local `ruff check`
+alone does not); both applied and committed.
+
 ## 1. URL verification (census said "NOT yet re-verified")
 
 | Check | Result |
