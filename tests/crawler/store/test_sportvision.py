@@ -222,7 +222,11 @@ def test_row_without_any_price_is_skipped():
     # A row with no price at all is dropped instead of aborting the file.
     crawler = SportVisionCrawler()
     content = "\n".join(
-        [NEW_HEADER, _new_row(sifra="SKU1"), _new_row(sifra="SKU2", maloprodajna_cijena="")]
+        [
+            NEW_HEADER,
+            _new_row(sifra="SKU1"),
+            _new_row(sifra="SKU2", maloprodajna_cijena=""),
+        ]
     )
     products = crawler.parse_csv(content, delimiter=";")
     assert [p.product_id for p in products] == ["SKU1"]
@@ -292,8 +296,7 @@ def test_store_from_filename_rejects_unparseable():
 def test_date_from_csv_filename():
     crawler = SportVisionCrawler()
     date = crawler.date_from_csv_filename(
-        "30098672140_maloprodaja_bani-75_10000_ZAGREB_8314_roba_21_20261207_"
-        "0721.csv"
+        "30098672140_maloprodaja_bani-75_10000_ZAGREB_8314_roba_21_20261207_0721.csv"
     )
     assert date == datetime.date(2026, 12, 7)
     assert crawler.date_from_csv_filename("random.csv") is None
@@ -317,7 +320,10 @@ def test_repair_is_gated_on_old_format_marker():
     # Without the marker the content is returned untouched.
     assert crawler._repair_old_format("naziv;sifra\na;1\n") == "naziv;sifra\na;1\n"
     # With the marker, \" becomes the CSV doubling "".
-    assert crawler._repair_old_format('Naziv proizvoda\n"a \\"b"') == 'Naziv proizvoda\n"a ""b"'
+    assert (
+        crawler._repair_old_format('Naziv proizvoda\n"a \\"b"')
+        == 'Naziv proizvoda\n"a ""b"'
+    )
 
 
 def test_repair_fixes_shifted_row():
