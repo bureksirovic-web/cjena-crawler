@@ -25,13 +25,13 @@ $ uv run python evidence/adapter-jysk/scratch-import.py
 
 ## Output
 
-2026-12-07 22:32:55,196:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
-2026-12-07 22:35:31,314:importer:INFO:Imported 20008 new prices for jysk
-2026-12-07 22:35:31,314:importer:INFO:Imported 1 chains in 156 seconds
-2026-12-07 22:35:31,315:stats:INFO:Computing statistics for 2026-12-07
-2026-12-07 22:35:31,396:stats:INFO:Computed statistics for 2026-12-07 in 0 seconds
-provisioned scratch DB: cjena_scratchdb_1251178_8b92b0d3
-role: cjena_scratch_1251178_9101c8e5
+2026-12-07 22:40:31,749:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+2026-12-07 22:43:20,786:importer:INFO:Imported 20008 new prices for jysk
+2026-12-07 22:43:20,786:importer:INFO:Imported 1 chains in 169 seconds
+2026-12-07 22:43:20,786:stats:INFO:Computing statistics for 2026-12-07
+2026-12-07 22:43:20,873:stats:INFO:Computed statistics for 2026-12-07 in 0 seconds
+provisioned scratch DB: cjena_scratchdb_1354597_10c32f6c
+role: cjena_scratch_1354597_d762dab1
 schema fix-up applied (search_path pin, trigram index, DML grants)
 archive written: 3 stores, 20008 prices, 7044 products
 importer exit code: 0

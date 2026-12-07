@@ -21,9 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "tests"))
 
-from _db_provision import ScratchProvision, deprovision, provision_scratch  # noqa: E402
+from tests._db_provision import ScratchProvision, deprovision, provision_scratch  # noqa: E402
 
 from crawler.store.jysk import JyskCrawler  # noqa: E402
 from crawler.store.output import ChainWriter  # noqa: E402
