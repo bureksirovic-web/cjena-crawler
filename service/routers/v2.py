@@ -45,6 +45,7 @@ Security properties (plan-v2 §11, P14 threat sketch):
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import math
 import re
@@ -117,6 +118,14 @@ router = APIRouter(
 
 MAX_BASKET_ITEMS = 50
 MAX_PLAN_RAW_ITEMS = 1000  # raw POST body cap for /v2/basket/plan/ (#89)
+# Store-count bound for /v2/basket/plan/ (cjena-hr#180): the optimizer's pair
+# scan is O(S^2*I); 80 is the documented public-endpoint bound (same value as
+# basket_opt.TRIPLE_SCAN_MAX_STORES). Beyond it the plan is computed on the
+# MAX_PLAN_STORES stores NEAREST the town centre (deterministic tie-break by
+# store_id) — the demo path must keep working (Zagreb has ~701 mapped
+# stores), so an over-cap town is bounded, not rejected. 400 only when the
+# town has no coordinates to rank by.
+MAX_PLAN_STORES = 80
 MAX_HISTORY_DAYS = 1095  # ~3 years; beyond that the UI uses weekly-only views
 MAX_LIST_LIMIT = 1000
 MAX_STORES_PER_TOWN = 500
@@ -1825,8 +1834,13 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
     - an empty basket is valid and yields recommendation "none".
 
     Bounded: raw body ≤ 1000 entries (seam cap), distinct items ≤ 50 (same
-    as GET /v2/basket/), one town, per-store latest price on or before
+    as GET /v2/basket/), optimizer input ≤ 80 stores per town (cjena-hr#180:
+    over-cap towns are computed on the 80 stores nearest the town centre —
+    deterministic tie-break by store_id; 400 only when the town has no
+    coordinates to rank by), one town, per-store latest price on or before
     today, statement_timeout applies, rate limiter inherited from the router.
+    The optimizer itself runs in a worker thread (asyncio.to_thread) so its
+    O(S^2*I) CPU work never blocks the event loop.
     """
     if len(payload.items) > MAX_PLAN_RAW_ITEMS:
         raise HTTPException(
@@ -1859,13 +1873,17 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
         )
 
     # Same store-scoping query as GET /v2/basket/ (town → store_town → chains
-    # → stores), no chain filter.
+    # → stores), no chain filter. st.lat/st.lon ride along ONLY to rank the
+    # nearest-MAX_PLAN_STORES subset for over-cap towns (cjena-hr#180); the
+    # response fields are unchanged, so responses for towns within the cap
+    # stay byte-identical.
     store_rows = [
         dict(r)
         for r in await _v2db().fetch(
             """
             SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
-                   COALESCE(s.address, st.address) AS address
+                   COALESCE(s.address, st.address) AS address,
+                   COALESCE(st.lat, s.lat) AS lat, COALESCE(st.lon, s.lon) AS lon
             FROM cjena.store_town st
             JOIN public.chains c ON c.code = st.chain_code
             JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
@@ -1892,6 +1910,40 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
             deduped_store_rows.append(r)
     store_rows = deduped_store_rows
     store_meta = {str(r["store_id"]): r for r in store_rows}
+
+    # Issue cjena-hr#180: bound the optimizer input explicitly. The pair scan
+    # is O(S^2*I); past MAX_PLAN_STORES distinct stores the plan is computed
+    # on the MAX_PLAN_STORES stores NEAREST the town centre — bounded CPU
+    # (80 × items) without breaking demo towns like Zagreb (~701 mapped
+    # stores), where a hard 400 would make the frontend hide the plan.
+    # Ranking is deterministic: squared planar distance to the town centre,
+    # stores without coordinates rank last, ties break by store_id. Checked
+    # BEFORE any price lookup so the selection costs no optimizer CPU. 400
+    # only when the town itself has no coordinates to rank by.
+    if len(store_rows) > MAX_PLAN_STORES:
+        town_lat, town_lon = t.get("lat"), t.get("lon")
+        if town_lat is None or town_lon is None:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Town '{payload.town}' has {len(store_rows)} stores and no "
+                    f"coordinates; a basket plan is limited to "
+                    f"{MAX_PLAN_STORES} stores"
+                ),
+            )
+        tlat = float(town_lat)
+        tlon = float(town_lon)
+
+        def _rank(sr: dict[str, Any]) -> tuple[float, Any]:
+            lat, lon = sr.get("lat"), sr.get("lon")
+            if lat is None or lon is None:
+                dist = float("inf")  # unrankable stores go last
+            else:
+                dist = (float(lat) - tlat) ** 2 + (float(lon) - tlon) ** 2
+            return (dist, sr["store_id"])
+
+        store_rows = sorted(store_rows, key=_rank)[:MAX_PLAN_STORES]
+        store_meta = {str(r["store_id"]): r for r in store_rows}
 
     # Resolve EANs → product ids → chain_products → latest prices, reusing
     # the exact lookup path of GET /v2/basket/ (incl. _EFF COALESCE rule).
@@ -1940,7 +1992,12 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
     ]
 
     try:
-        result = optimize_basket(store_prices, basket)
+        # Issue cjena-hr#180: the optimizer is pure CPU (O(S^2*I) pair scan,
+        # O(S^3*I) three-store scan) and synchronous. Run it in a worker
+        # thread so a single request cannot block the event loop; the input
+        # is bounded above (MAX_PLAN_STORES / MAX_BASKET_ITEMS) and the call
+        # is deterministic, so the response is unchanged.
+        result = await asyncio.to_thread(optimize_basket, store_prices, basket)
     except (ValueError, TypeError) as exc:  # malformed qty/ean/price → 400
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

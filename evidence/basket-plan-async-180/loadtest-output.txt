@@ -1,0 +1,9 @@
+cap load point: 80 stores x 50 items
+python 3.13.15; all stores carry all items; no dedup
+
+A. optimize_basket wall-clock at cap (5 runs, ms): min 5.0  median 5.0  max 5.1
+   (amplified x50 per measured 'plan' below, ~251 ms of CPU)
+B. direct call (pre-fix pattern, x50): wall 255 ms | ticker samples 1 (0 during plan) | max loop gap 256.6 ms
+B. asyncio.to_thread (fix, x50): wall 306 ms | ticker samples 58 (57 during plan) | max loop gap 9.9 ms
+
+VERDICT: at the cap, a direct call stalls the event loop for the entire optimizer run (0 ticks during the plan, max gap ~= wall); asyncio.to_thread keeps the loop responsive (ticks flow during the plan, max gap < 10% of wall). Event loop responsive at the cap.
