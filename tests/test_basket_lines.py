@@ -761,3 +761,58 @@ def test_typo_gets_priced_swap_suggestion_but_stays_missing(monkeypatch):
             "unit": "kg",
         }
     ]
+
+
+def test_multiword_basket_query_uses_unaccented_order_free_match(monkeypatch):
+    import re
+
+    class MatchDb:
+        async def fetch(self, sql, query, chains, limit, anchor, all_words):
+            assert chains == [1]
+            assert limit == bl.MAX_LINE_MATCHES
+            name = "secer smedi kristal"
+            # PostgreSQL uses \m/\M for word starts/ends.
+            assert re.search(anchor.replace(r"\m", r"\b").replace(r"\M", r"\b"), name)
+            assert re.search(
+                all_words.replace(r"\m", r"\b").replace(r"\M", r"\b"), name
+            )
+            return []
+
+    monkeypatch.setattr(v2mod, "_v2db", lambda: MatchDb())
+
+    async def no_fuzzy(query, limit, chain_ids, fuzzy, **kwargs):
+        if fuzzy:
+            return []
+        return await match(query, limit, chain_ids, fuzzy, **kwargs)
+
+    match = v2mod._search_matched_product_ids
+    monkeypatch.setattr(v2mod, "_search_matched_product_ids", no_fuzzy)
+    import asyncio
+
+    line = bl._validate_lines([{"query": "smeđi šećer"}])[0]
+    assert isinstance(line, bl.QueryLine)
+    assert asyncio.run(
+        bl._query_line_candidates(line, [1], [1], bl.dt.date.today())
+    ) == ({}, [])
+
+
+def test_larger_basket_quantity_can_use_multiple_retail_packs(monkeypatch):
+    town = {"id": 1, "slug": "fakestown", "name": "Fakestown"}
+    store = {"store_id": 1, "chain_code": "lidl"}
+    products = [{"id": 10, "ean": "111"}]
+    chain_products = [{"id": 100, "product_id": 10, "name": "MLIJEKO 1 l"}]
+    client = _make_client(
+        monkeypatch,
+        town,
+        [store],
+        products,
+        chain_products,
+        {100: {1: Decimal("1.40")}},
+        {"mlijeko": [(10, 0.9)]},
+    )
+    response = client.post(
+        "/v2/basket-lines/?town=fakestown",
+        json={"lines": [{"query": "mlijeko", "amount": 6}]},
+    )
+    assert response.status_code == 200
+    assert response.json()["ranking"] == [{"store_id": 1, "total": 8.4}]

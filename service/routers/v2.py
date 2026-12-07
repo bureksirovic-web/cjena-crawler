@@ -1179,7 +1179,7 @@ async def _search_matched_product_ids(
     chain_ids: list[int] | None,
     fuzzy: bool,
     *,
-    basket_patterns: list[str] | None = None,
+    basket_patterns: tuple[str, str] | None = None,
 ) -> list[tuple[int, float]]:
     """Trigram/substring search, optionally capped per retailer for baskets."""
     expr = "lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))"
@@ -1236,6 +1236,7 @@ async def _search_matched_product_ids(
                 FROM public.chain_products cp
                 WHERE cp.product_id IS NOT NULL
                   AND {expr} ~ $4
+                  AND lower(immutable_unaccent(cp.name)) ~ $5
                   {chain_clause}
                 GROUP BY cp.chain_id, cp.product_id
             ), ranked AS (
@@ -1253,7 +1254,7 @@ async def _search_matched_product_ids(
             q,
             chain_ids,
             limit,
-            "|".join(basket_patterns),
+            *basket_patterns,
         )
         return [(r["product_id"], float(r["score"])) for r in rows]
     # set_config is passed only when non-empty: tests inject duck-typed fake

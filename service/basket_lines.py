@@ -243,7 +243,11 @@ def _fold(s: str) -> str:
     """Lower-case + strip diacritics — the F3 guard's folding
     (``v2._fold_diacritics``)."""
     decomposed = unicodedata.normalize("NFD", s)
-    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
+    return (
+        "".join(c for c in decomposed if not unicodedata.combining(c))
+        .lower()
+        .replace("đ", "d")
+    )
 
 
 # Common price-list abbreviations that name the same grocery item.
@@ -474,6 +478,8 @@ def _evaluate_candidate(
     if pack is None:
         return None
     family, pack_base = pack
+    if pack_base <= 0:
+        return None
     if family is QuantityFamily.PIECE and pack_base > 1:
         quantity = _parse_quantity(cp.get("quantity") or "")
         if quantity and Decimal(0) < quantity[0] < Decimal(1):
@@ -504,19 +510,26 @@ async def _query_line_candidates(
 ) -> tuple[dict[int, _Candidate], list[dict[str, Any]]]:
     from service.routers import v2 as v2mod
 
-    words = [_words(name) for name in _query_names(line.query)]
-    # Every regex branch needs a usable trigram. Two-letter retailer
-    # abbreviations still qualify after a shared SKU is found via its full name.
-    patterns = [
-        r"\m" + r"\W+".join(tokens) + r"\M"
-        for tokens in words
-        if any(len(token) >= 3 for token in tokens)
-    ]
-    if not store_ids or not patterns:
+    # Use an indexed whole word as an anchor, then require every term
+    # without imposing an order on the retailer's product description.
+    anchors = []
+    matches_all = []
+    for name in _query_names(line.query):
+        words = _words(name)
+        anchor = max(words, key=len, default="")
+        if len(anchor) < 3:
+            continue
+        anchors.append(r"\m" + anchor + r"\M")
+        matches_all.append("^" + "".join(r"(?=.*\m" + word + r"\M)" for word in words))
+    if not store_ids or not anchors:
         return {}, []
     db = v2mod._v2db()
     matched = await v2mod._search_matched_product_ids(
-        line.query, MAX_LINE_MATCHES, chain_ids, False, basket_patterns=patterns
+        line.query,
+        MAX_LINE_MATCHES,
+        chain_ids,
+        False,
+        basket_patterns=("|".join(anchors), "|".join(matches_all)),
     )
     fuzzy_only = not matched
     if fuzzy_only:
@@ -562,16 +575,26 @@ async def _query_line_candidates(
     scores = dict(matched)
     amount = line.amount * line.multiplier
     term = _fold(line.query)
-    bounds = None
     if line.amount != 1 or line.unit is not None:
-        bounds = amount / 2, amount * 2
+        # A larger shopping quantity can be met by several retail packs.
+        # Keep a sample-size floor without tying it to the full purchase.
+        floors = {
+            QuantityFamily.MASS: Decimal("0.1"),
+            QuantityFamily.VOLUME: Decimal("0.25"),
+            QuantityFamily.PIECE: Decimal(1),
+        }
+        comparable = [
+            cand
+            for cand in candidates
+            if min(amount / 2, floors[cand.family]) <= cand.pack_base <= amount * 2
+        ]
     else:
         bounds = _RETAIL_PACKS.get(term)
-    comparable = [
-        cand
-        for cand in candidates
-        if bounds is None or bounds[0] <= cand.pack_base <= bounds[1]
-    ]
+        comparable = [
+            cand
+            for cand in candidates
+            if bounds is None or bounds[0] <= cand.pack_base <= bounds[1]
+        ]
     if family is None and comparable:
         coverage: dict[QuantityFamily, set[int]] = {}
         for cand in comparable:
