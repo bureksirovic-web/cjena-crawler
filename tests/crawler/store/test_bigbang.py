@@ -167,7 +167,9 @@ def test_quoted_name_with_embedded_quote_is_unescaped(fixture, crawler):
     products = parse_fixture(fixture, crawler)
     sbox = next(p for p in products if p.product_id == "21894422")
     assert '"' in sbox.product
-    assert sbox.product == 'SBOX Budget zidni stalak BL-3744F (32-75"/45kg/VESA 400x400)'
+    assert (
+        sbox.product == 'SBOX Budget zidni stalak BL-3744F (32-75"/45kg/VESA 400x400)'
+    )
 
 
 @pytest.mark.parametrize("fixture", [FIXTURE_06, FIXTURE_07])

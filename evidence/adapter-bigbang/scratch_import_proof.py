@@ -123,13 +123,17 @@ log(f"scratch database: {prov.database}")
 log(f"scratch role:     {prov.role}")
 # The DSN carries the per-run password; keep it out of the log (the
 # _db_provision convention: passwords never written to a file).
-log(f"DSN:              postgresql://{prov.role}:<password>@127.0.0.1:5432/{prov.database}")
+log(
+    f"DSN:              postgresql://{prov.role}:<password>@127.0.0.1:5432/{prov.database}"
+)
 
 # schema_ready.py requires the trigram index and the function proconfig,
 # which psql.sql alone does not produce on a fresh database (the ops/
 # apply_schema.sh steps are not in this repo). Apply them as superuser.
-su("ALTER FUNCTION immutable_unaccent(text) SET search_path = public, pg_catalog",
-   prov.database)
+su(
+    "ALTER FUNCTION immutable_unaccent(text) SET search_path = public, pg_catalog",
+    prov.database,
+)
 su(
     "CREATE INDEX IF NOT EXISTS idx_chain_products_name_trgm ON chain_products "
     "USING gin (lower(immutable_unaccent(name || ' ' || COALESCE(brand, ''))) "
@@ -141,10 +145,14 @@ log("schema_ready requirements applied (proconfig + trigram index)")
 # The private role needs DML on the tables postgres owns, and the minimal
 # cjena.fold_runs mirror the importer's freshness gate (#129) writes to.
 su(f"GRANT USAGE ON SCHEMA public TO {prov.role}", prov.database)
-su(f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {prov.role}",
-   prov.database)
-su(f"GRANT USAGE, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {prov.role}",
-   prov.database)
+su(
+    f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {prov.role}",
+    prov.database,
+)
+su(
+    f"GRANT USAGE, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {prov.role}",
+    prov.database,
+)
 su("CREATE SCHEMA IF NOT EXISTS cjena", prov.database)
 su(
     "CREATE TABLE IF NOT EXISTS cjena.fold_runs ("
@@ -159,8 +167,10 @@ su(
     prov.database,
 )
 su(f"GRANT USAGE ON SCHEMA cjena TO {prov.role}", prov.database)
-su(f"GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA cjena TO {prov.role}",
-   prov.database)
+su(
+    f"GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA cjena TO {prov.role}",
+    prov.database,
+)
 log("grants + cjena.fold_runs mirror in place")
 
 # ---------------------------------------------------------------------------
