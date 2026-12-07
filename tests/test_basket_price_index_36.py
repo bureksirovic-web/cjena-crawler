@@ -187,7 +187,10 @@ class TestBasketEndpointShapeUnchanged:
                     town="zagreb", eans=EAN, chains=None, include_unavailable=False
                 )
             )
-            # Top-level response shape (unchanged by the fix).
+            # Top-level response shape. cjena-hr#607 adds the additive
+            # store-source keys (store_source/radius_km/radius_widened) to
+            # every GET /v2/basket/ response; the mapped-town values below
+            # are the unchanged semantics (no fallback fired).
             assert set(out) == {
                 "town",
                 "town_name",
@@ -197,8 +200,14 @@ class TestBasketEndpointShapeUnchanged:
                 "stores",
                 "ranking",
                 "cheapest",
+                "store_source",
+                "radius_km",
+                "radius_widened",
                 "rule",
             }
+            assert out["store_source"] == "store_town"
+            assert out["radius_km"] is None
+            assert out["radius_widened"] is False
             assert out["town"] == "zagreb"
             assert out["items_requested"] == 1
             assert out["unknown_eans"] == []
