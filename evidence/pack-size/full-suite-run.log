@@ -1,0 +1,26 @@
+# Full-suite runs — lane-check command with PRIVATE --basetemp (issue #87)
+# command: uv run --frozen pytest -q -o addopts= --basetemp=<private tmpdir>
+
+## Run 1 (branch, 00:26 CET): 3 failed, 340 passed, 1 error — transient DB-state flakes
+FAILED tests/test_v2_public.py::test_freshness_from_fold_runs - assert 1 == 0
+ERROR tests/test_fold_visibility.py::test_ungated_fold_is_visibly_different_from_gated_fold
+
+## Run 2 (branch, 00:29 CET): 344 passed in 27.73s — clean
+
+## Run 3 (branch, 00:31 CET): 1 failed, 343 passed — different flake:
+FAILED tests/test_users_register.py::test_role_can_insert_into - asyncpg...
+
+## Base-main reproduction (NO changes from this lane; /tmp/cjena-base-check at 5b8c829, 00:33 CET):
+1 failed, 319 passed — SAME test_users_register::test_role_can_insert_into flake.
+Conclusion: the flakes are pre-existing environmental issues in DB-dependent tests
+(asyncpg connection state), not caused by this diff, which adds two pure files only.
+Not fixed here (out of owned globs); reported in pack-size-report.md.
+
+## Run 4 (post-fix round, 2026-12-07, identity-rule rewrite + corrected tests):
+command: uv run --frozen pytest -q -o addopts= --deselect tests/test_v2_public.py::test_freshness_from_fold_runs --deselect tests/test_v2_public.py::test_history_town_scope_matches_prices --deselect tests/test_users_register.py::test_role_can_insert_into_users --basetemp=<private>
+exit=0 — 357 passed, 3 deselected in 24.06s (deselected = the known-flaky DB tests above; the flake reproduction on base main is quoted above).
+
+## P2 round run (working tree, all three fixes): 366 passed in 24.71s — clean
+# command: uv run --frozen pytest -q -o addopts= --basetemp=<private tmpdir>
+# (no deselection: the 3 pre-existing base-main flakes passed in this run;
+# 366 collected = 360 at 5d76057 + 6 new P2-round tests)

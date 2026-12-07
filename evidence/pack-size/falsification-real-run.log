@@ -1,0 +1,8 @@
+# Falsification real-logic run — lane pack-size, issue #106 AC3, 2026-12-07 (final test set, 40 tests)
+# service/pack_size.py restored to the real implementation.
+# command: uv run --frozen pytest tests/test_pack_size.py -q -o addopts= --basetemp=<private tmpdir>
+
+........................................                                 [100%]
+40 passed in 0.03s
+
+pytest-exit=0
