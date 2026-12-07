@@ -585,6 +585,31 @@ async def town_stores(
 # Demands 2/4/5/7/8 — search and product detail (town-scoped)
 # --------------------------------------------------------------------------
 
+# Fuzzy-match similarity threshold policy (issues #166/#167). The read-only
+# pool runs at the historic 0.15 typo-tolerance bar (service/db/ro.py);
+# queries of _SHORT_QUERY_MAX_LEN chars or fewer are RAISED to 0.3 (the
+# pg_trgm default) via a transaction-local override, because at 0.15 every
+# issue query of <=5 chars was cancelled by the 2 s statement_timeout on
+# the live 977K-row DB. Longer queries keep 0.15 unchanged (worst measured
+# 1.1 s vs the 2.0 s budget), so the typo tolerance that
+# tests/test_v2_public.py::test_search_typo_tolerance_and_chain_filter
+# relies on is untouched. Tradeoff (documented in
+# search-fuzzy-166-report.md): a typo inside a <=5-char query may miss.
+_SHORT_QUERY_MAX_LEN = 5
+_SHORT_QUERY_FUZZY_THRESHOLD = "0.3"
+
+
+def _fuzzy_set_config(q: str) -> tuple[tuple[str, str], ...]:
+    """Transaction-local GUC overrides for one fuzzy search query.
+
+    Returns the pg_trgm threshold override for short queries (at most
+    ``_SHORT_QUERY_MAX_LEN`` chars); longer queries get no override and run
+    at the pool default. Pure function — unit-tested without a DB.
+    """
+    if len(q) <= _SHORT_QUERY_MAX_LEN:
+        return (("pg_trgm.similarity_threshold", _SHORT_QUERY_FUZZY_THRESHOLD),)
+    return ()
+
 
 async def _search_matched_product_ids(
     q: str,
@@ -594,6 +619,7 @@ async def _search_matched_product_ids(
 ) -> list[tuple[int, float]]:
     """Trigram/substring match over chain_products names, ranked by similarity."""
     expr = "lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))"
+    set_config = _fuzzy_set_config(q) if fuzzy else ()
     if fuzzy:
         predicate = f"{expr} % immutable_unaccent($1)"
     else:
@@ -601,8 +627,7 @@ async def _search_matched_product_ids(
     # $2 is ALWAYS referenced (asyncpg sends all args; PG must be able to
     # infer the type of every $n in the statement text).
     chain_clause = "AND ($2::int[] IS NULL OR cp.chain_id = ANY($2::int[]))"
-    rows = await _v2db().fetch(
-        f"""
+    sql = f"""
         SELECT cp.product_id,
                MAX(1 - ({expr} <-> immutable_unaccent($1))) AS score
         FROM public.chain_products cp
@@ -612,11 +637,14 @@ async def _search_matched_product_ids(
         GROUP BY cp.product_id
         ORDER BY score DESC, cp.product_id
         LIMIT $3
-        """,
-        q,
-        chain_ids,
-        limit,
-    )
+        """
+    # set_config is passed only when non-empty: tests inject duck-typed fake
+    # DB objects whose fetch() predates the override plumbing (e.g.
+    # tests/test_v2_akcija_wiring.py::FakeDB).
+    if set_config:
+        rows = await _v2db().fetch(sql, q, chain_ids, limit, set_config=set_config)
+    else:
+        rows = await _v2db().fetch(sql, q, chain_ids, limit)
     return [(r["product_id"], float(r["score"])) for r in rows]
 
 

@@ -1,0 +1,15 @@
+Timing is on.
+ old_claim_pair 
+----------------
+           0.25
+(1 row)
+
+Time: 0.790 ms
+      name      | brand |    sim     
+----------------+-------+------------
+ Mljekarica     |       |  0.3846154
+ MLIJEKO 0,1    |       | 0.35714287
+ VRČ ZA MLIJEKO |       | 0.29411766
+(3 rows)
+
+Time: 1717.201 ms (00:01.717)

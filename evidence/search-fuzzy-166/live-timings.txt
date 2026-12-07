@@ -1,0 +1,13 @@
+tests/test_search_trgm.py::test_live_issue_queries_within_statement_timeout live-DB timings (statement_timeout=2000ms):
+  'secer': 0.554 s, 20 matched products
+  'sir': 0.301 s, 20 matched products
+  'sabun': 0.412 s, 2 matched products
+  'sok': 0.224 s, 9 matched products
+  'sace': 0.609 s, 1 matched products
+  'šećer': 0.523 s, 20 matched products
+  'sce': 0.320 s, 0 matched products
+  'scec': 0.106 s, 0 matched products
+  'pastu': 0.543 s, 10 matched products
+PASSED
+
+============================== 1 passed in 3.88s ===============================

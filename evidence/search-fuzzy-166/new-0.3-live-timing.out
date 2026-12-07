@@ -1,0 +1,45 @@
+Timing is on.
+SET
+Time: 0.119 ms
+SET
+Time: 0.061 ms
+ count 
+-------
+    95
+(1 row)
+
+Time: 532.291 ms
+ count 
+-------
+     1
+(1 row)
+
+Time: 601.195 ms
+ count 
+-------
+     9
+(1 row)
+
+Time: 218.878 ms
+SET
+Time: 0.098 ms
+ count 
+-------
+  3886
+(1 row)
+
+Time: 560.158 ms
+ at_015 
+--------
+   1046
+(1 row)
+
+Time: 490.925 ms
+SET
+Time: 0.082 ms
+ at_030 
+--------
+      2
+(1 row)
+
+Time: 81.468 ms
