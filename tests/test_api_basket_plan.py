@@ -314,7 +314,7 @@ def test_empty_basket_is_valid_none(api):
 
 def test_one_item_basket_never_claims_two_stores(api):
     # One item: a pair can never beat the single store (saving ≤ 0), and
-    # coverage is thin by design → degraded, recommendation "single".
+    # there is nothing to split → not degraded (issue #131 part 1).
     pool = FakePool(
         town=TOWN,
         stores=[
@@ -332,7 +332,7 @@ def test_one_item_basket_never_claims_two_stores(api):
     body = r.json()
     assert body["recommendation"] == "single"
     assert body["single"]["total"] == 1.00
-    assert body["degraded"] is True  # thin coverage: no trustworthy pair claim
+    assert body["degraded"] is False  # 1-item cart: no split possible (#131 part 1)
 
 
 # ---------------------------------------------------------------------------
