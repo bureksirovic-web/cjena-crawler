@@ -1,0 +1,120 @@
+FFF....                                                                  [100%]
+=================================== FAILURES ===================================
+_______________ test_branch_own_30d_low_beats_another_branch_low _______________
+
+client_factory = <function client_factory.<locals>._make at 0x7f1b07aa1f80>
+
+    def test_branch_own_30d_low_beats_another_branch_low(client_factory):
+        # The F07 claim itself. Synthetic: branch 10 sells at 9.99 (akcija),
+        # and branch 10's OWN published 30-day low is 12.99 — 9.99 is a genuine
+        # reduction AT THAT BRANCH. Branch 11 published 7.99 (it charged less
+        # before). Pre-fix, the chain-wide minimum 7.99 accused the claim:
+        # 9.99 >= 7.99 -> not-genuine. Post-fix the claim is judged against
+        # branch 10's own figure: 9.99 < 12.99 -> genuine.
+        pool = FakePool(
+            latest_rows=[
+                _latest_row(
+                    store_id=10,
+                    regular=Decimal("12.99"),
+                    special=Decimal("9.99"),
+                    best30=Decimal("12.99"),
+                ),
+                _latest_row(
+                    store_id=11,
+                    regular=Decimal("10.99"),
+                    special=None,
+                    best30=Decimal("7.99"),
+                ),
+            ],
+            history_rows=[],
+        )
+        akcija = _akcija(client_factory, pool)
+>       assert akcija["verdict"] == "genuine"  # pre-fix: "not-genuine"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 'not-genuine' == 'genuine'
+E         
+E         - genuine
+E         + not-genuine
+E         ? ++++
+
+tests/test_discount_low_38.py:237: AssertionError
+____________________ test_history_is_the_claimed_branch_own ____________________
+
+client_factory = <function client_factory.<locals>._make at 0x7f1b078d9a80>
+
+    def test_history_is_the_claimed_branch_own(client_factory):
+        # The claim's parenthetical: the history query omitted store_id, so
+        # another branch's cheap history set the reference. Synthetic: branch 10
+        # sells at 9.99 (akcija) and its OWN history floor is 12.99 (two
+        # distinct earlier days); branch 11's history shows 7.99. Pre-fix,
+        # history_min was 7.99 across ALL stores -> 9.99 >= 7.99 -> not-genuine.
+        # Post-fix the history is filtered to the claimed branch: history_min
+        # 12.99 -> 9.99 < 12.99 -> genuine.
+        pool = FakePool(
+            latest_rows=[
+                _latest_row(
+                    store_id=10,
+                    regular=Decimal("12.99"),
+                    special=Decimal("9.99"),
+                    best30=None,
+                ),
+                _latest_row(
+                    store_id=11, regular=Decimal("12.99"), special=None, best30=None
+                ),
+            ],
+            history_rows=[
+                _history_row(store_id=10, days_before_claim=5, price="12.99"),
+                _history_row(store_id=10, days_before_claim=10, price="12.99"),
+                _history_row(store_id=11, days_before_claim=5, price="7.99"),
+                _history_row(store_id=11, days_before_claim=10, price="7.99"),
+            ],
+        )
+        akcija = _akcija(client_factory, pool)
+>       assert akcija["verdict"] == "genuine"  # pre-fix: "not-genuine"
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 'not-genuine' == 'genuine'
+E         
+E         - genuine
+E         + not-genuine
+E         ? ++++
+
+tests/test_discount_low_38.py:272: AssertionError
+_____________________ test_history_query_selects_store_id ______________________
+
+client_factory = <function client_factory.<locals>._make at 0x7f1b06f7bf60>
+
+    def test_history_query_selects_store_id(client_factory):
+        # The claim names the mechanism: "the history query omits store_id".
+        # The history SQL must now carry branch attribution so the router can
+        # scope history to the claimed branch (production rows: store_id NOT NULL).
+        pool = FakePool(
+            latest_rows=[
+                _latest_row(
+                    store_id=10,
+                    regular=Decimal("12.99"),
+                    special=Decimal("9.99"),
+                    best30=None,
+                )
+            ],
+            history_rows=[],
+        )
+        _akcija(client_factory, pool)
+        history_sqls = [s for s in pool.seen_sql if "p.price_date >= $2::date" in s]
+        assert len(history_sqls) == 1
+        select_clause = history_sqls[0].split("FROM", 1)[0]
+>       assert "store_id" in select_clause  # pre-fix: absent from the SELECT
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 'store_id' in '\n    SELECT p.chain_product_id, p.price_date,\n           LEAST(COALESCE(p.regular_price, p.special_price), COALESCE(p.special_price, p.regular_price)) AS eff_price\n    '
+
+tests/test_discount_low_38.py:298: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /home/tomi/worktrees/cjena-crawler/discount-low-38/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_discount_low_38.py::test_branch_own_30d_low_beats_another_branch_low
+FAILED tests/test_discount_low_38.py::test_history_is_the_claimed_branch_own
+FAILED tests/test_discount_low_38.py::test_history_query_selects_store_id - A...
+3 failed, 4 passed, 1 warning in 0.40s
