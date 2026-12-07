@@ -5,6 +5,7 @@ import logging
 import sys
 import zipfile
 from csv import DictReader
+from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -23,6 +24,197 @@ db = settings.get_db()
 
 # products.ean is VARCHAR(50)
 MAX_BARCODE_LENGTH = 50
+
+# ---------------------------------------------------------------------------
+# Issue #129: the import path must record the freshness/gate row.
+# ---------------------------------------------------------------------------
+# GET /v2/freshness/ (service/routers/v2.py, Demand 6) answers "what is the
+# newest price date I can trust for this chain?" exclusively from
+# ``cjena.fold_runs`` with ``verdict='folded'`` (the publication gate; the
+# ``v_chain_freshness`` view was withdrawn by schema-reconcile §0b). The
+# coverage/f11 overnight loads (#119 #122 #124) ran this importer and never
+# wrote a ``fold_runs`` row, so 33 of 36 chains had millions of rows in
+# ``public.prices`` but ``latest_price_date: null`` — the UI could not show
+# "podaci od DD.MM." for them. Only the chains folded through ``cjena_etl``
+# (boso, konzum, ntl) kept a date.
+#
+# This importer does NOT run the issue #12 publication gate
+# (``cjena_etl/checks.py`` lives in the ETL repo and is not a dependency
+# here), so every row it writes carries the documented ungated label — the
+# same "A1 NOT enforced" token ``cjena_etl/fold.py`` writes for
+# ``allow_missing_checks=True`` runs — and /v2/freshness/ reports
+# ``gate_verified: false`` for it (v2.py matches on that exact token). The
+# date is real (the prices are in ``public.prices`` and served from there);
+# the trust marker is honest. When the ETL later folds a (chain, date) with
+# a real gate, its own upsert (FOLD_RUN_UPSERT_SQL in cjena_etl/fold.py,
+# DO UPDATE on every column) replaces this row.
+#
+# The row is best-effort: a failure is logged and does NOT fail the chain
+# import (the prices are already committed by ``process_prices``);
+# ``scripts/backfill_freshness.py`` heals existing gaps.
+
+#: The ungated gate label this importer writes. MUST contain the token
+#: "A1 NOT enforced" — the exact substring service/routers/v2.py matches in
+#: ``gate_reason NOT LIKE '%A1 NOT enforced%'`` to compute ``gate_verified``.
+#: tests/test_freshness_import.py pins the two together.
+FRESHNESS_GATE_LABEL = (
+    "checks unavailable: import path does not run the publication gate "
+    "(A1 NOT enforced)"
+)
+
+#: Token the endpoint matches on; kept as a named constant so the label
+#: above and the tests cannot drift apart from v2.py silently.
+UNGATED_TOKEN = "A1 NOT enforced"
+
+FRESHNESS_SELECT_SQL = """
+SELECT verdict, gate_reason
+FROM cjena.fold_runs
+WHERE chain_id = $1 AND price_date = $2
+"""
+
+# Upsert guard (mirrors _freshness_row_replaceable below, atomically):
+# only rows the gate never validated — recognisable by the ungated token —
+# may be replaced, and a 'folded' row is never downgraded to 'no_data'
+# (prices already in the DB must not disappear from /v2/freshness/ when a
+# later re-import finds an empty file). Gated 'folded' rows (gate_reason
+# NULL or advisory prose), 'blocked' and 'aborted_close_ratio' rows are the
+# gate's verdicts and stand.
+FRESHNESS_UPSERT_SQL = """
+INSERT INTO cjena.fold_runs (chain_id, price_date, folded_at, verdict,
+                             gate_reason, prices_in, n_stores)
+VALUES ($1, $2, now(), $3, $4, $5, $6)
+ON CONFLICT (chain_id, price_date) DO UPDATE SET
+    folded_at   = EXCLUDED.folded_at,
+    verdict     = EXCLUDED.verdict,
+    gate_reason = EXCLUDED.gate_reason,
+    prices_in   = EXCLUDED.prices_in,
+    n_stores    = EXCLUDED.n_stores
+WHERE cjena.fold_runs.gate_reason LIKE '%A1 NOT enforced%'
+  AND (EXCLUDED.verdict = 'folded'
+       OR cjena.fold_runs.verdict <> 'folded')
+"""
+
+
+def _freshness_row_replaceable(
+    existing_verdict: str,
+    existing_gate_reason: str | None,
+    incoming_verdict: str,
+) -> bool:
+    """May the importer's row replace an EXISTING ``fold_runs`` row?
+
+    Replaceable = a row the gate never validated: it carries the ungated
+    token (written by this importer or by the backfill script). Anything
+    else — a gated 'folded' row (``gate_reason`` NULL or advisory prose),
+    'blocked', 'aborted_close_ratio' — is the gate's verdict and the
+    importer's weaker information must not overwrite it (issue #61 made
+    ``gate_verified`` a trust claim; downgrading it would be dishonest).
+
+    Additionally an existing ungated 'folded' row is never downgraded to
+    'no_data': the prices are already committed, and a later re-import that
+    finds an empty file must not erase the date from /v2/freshness/.
+
+    Callers handle "no existing row" themselves (always replaceable).
+    """
+    if existing_gate_reason is None or UNGATED_TOKEN not in existing_gate_reason:
+        return False
+    if existing_verdict == "folded" and incoming_verdict != "folded":
+        return False
+    return True
+
+
+async def record_freshness(
+    chain_id: int,
+    price_date: date,
+    n_prices: int,
+    n_stores: int,
+) -> bool:
+    """Write the freshness/gate row for a just-imported (chain, date).
+
+    Issue #129: every chain load must leave a ``cjena.fold_runs`` row so
+    /v2/freshness/ can answer "podaci od DD.MM." for it. ``verdict`` is
+    'folded' when the import published price rows for the date and
+    'no_data' when it published none (a quiet day is lawful, NN 132/2026 —
+    it renders as the ordinary staleness badge, never as an alarm, and the
+    endpoint ignores non-'folded' rows). ``gate_reason`` carries the
+    ungated label, so ``gate_verified`` is honestly false until the ETL
+    folds the day with the real gate.
+
+    Best-effort: any failure is logged and returned as ``False``; it never
+    fails the chain import (the prices are already committed). Existing
+    gate-validated rows are left untouched (see
+    :func:`_freshness_row_replaceable`).
+
+    Returns:
+        True when the row situation is correct (written, refreshed, or a
+        gate-validated row deliberately left standing), False when the
+        write could not be attempted.
+    """
+    verdict = "folded" if n_prices > 0 else "no_data"
+    atomic = getattr(db, "_atomic", None)
+    if atomic is None:
+        logger.warning(
+            "Database %r does not support transactional writes; skipping "
+            "the freshness row for chain %s %s — /v2/freshness/ will not "
+            "show this date until a fold or scripts/backfill_freshness.py "
+            "records it",
+            type(db).__name__,
+            chain_id,
+            price_date,
+        )
+        return False
+    try:
+        async with atomic() as conn:
+            existing = await conn.fetchrow(FRESHNESS_SELECT_SQL, chain_id, price_date)
+            if existing is not None and not _freshness_row_replaceable(
+                existing["verdict"], existing["gate_reason"], verdict
+            ):
+                logger.debug(
+                    "Chain %s %s: existing fold_runs row (verdict=%s) is a "
+                    "gate verdict; leaving it untouched",
+                    chain_id,
+                    price_date,
+                    existing["verdict"],
+                )
+                return True
+            await conn.execute(
+                FRESHNESS_UPSERT_SQL,
+                chain_id,
+                price_date,
+                verdict,
+                FRESHNESS_GATE_LABEL,
+                n_prices,
+                n_stores,
+            )
+        return True
+    except Exception:
+        logger.warning(
+            "Could not write the freshness row for chain %s %s; "
+            "/v2/freshness/ will not show this date until a fold or "
+            "scripts/backfill_freshness.py records it",
+            chain_id,
+            price_date,
+            exc_info=True,
+        )
+        return False
+
+
+@dataclass(frozen=True)
+class PriceImportSummary:
+    """What one :func:`process_prices` call published (issue #129).
+
+    ``declared`` counts the price rows the file declared for this
+    (chain, date) that the importer accepted (known products, valid
+    barcodes); it is the ``prices_in`` value of the freshness row and
+    stays stable across re-imports of the same file. ``inserted`` counts
+    the rows that actually landed (``add_many_prices`` is ON CONFLICT DO
+    NOTHING, so a re-import of unchanged data inserts nothing while the
+    publication itself is unchanged). ``stores`` counts the distinct
+    stores among the declared rows (the ``n_stores`` column).
+    """
+
+    inserted: int
+    declared: int
+    stores: int
 
 
 async def read_csv(file_path: Path) -> List[Dict[str, str]]:
@@ -259,7 +451,7 @@ async def process_prices(
     chain_id: int,
     store_map: dict[str, int],
     chain_product_map: dict[str, int],
-) -> int:
+) -> PriceImportSummary:
     """
     Process prices CSV and import to database.
 
@@ -271,7 +463,9 @@ async def process_prices(
         chain_product_map: Dictionary mapping product codes to their database IDs.
 
     Returns:
-        The number of prices successfully inserted into the database.
+        A :class:`PriceImportSummary` with the number of prices inserted,
+        the number the file declared for this (chain, date), and the number
+        of distinct stores among them (issue #129 freshness row inputs).
     """
     logger.debug(f"Reading prices from {prices_path}")
 
@@ -330,7 +524,11 @@ async def process_prices(
 
     logger.debug(f"Importing {len(prices_to_create)} prices")
     n_inserted = await db.add_many_prices(prices_to_create)
-    return n_inserted
+    return PriceImportSummary(
+        inserted=n_inserted,
+        declared=len(prices_to_create),
+        stores=len({p.store_id for p in prices_to_create}),
+    )
 
 
 async def process_chain(
@@ -378,7 +576,7 @@ async def process_chain(
     store_map = await process_stores(stores_path, chain_id)
     chain_product_map = await process_products(products_path, chain_id, code, barcodes)
 
-    n_new_prices = await process_prices(
+    summary = await process_prices(
         price_date,
         prices_path,
         chain_id,
@@ -386,7 +584,14 @@ async def process_chain(
         chain_product_map,
     )
 
-    logger.info(f"Imported {n_new_prices} new prices for {code}")
+    # Issue #129: every chain load records its freshness/gate row, so
+    # /v2/freshness/ can answer "podaci od DD.MM." for this chain. Best
+    # effort: record_freshness logs and swallows its own failures — the
+    # prices are already committed and must not be rolled back by a
+    # bookkeeping-row error.
+    await record_freshness(chain_id, price_date, summary.declared, summary.stores)
+
+    logger.info(f"Imported {summary.inserted} new prices for {code}")
 
 
 async def import_archive(path: Path, compute_stats_flag: bool = True) -> list[str]:
