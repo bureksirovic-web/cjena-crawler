@@ -1,0 +1,40 @@
+=== Issue #226 claimed root cause: products.name = 'TOST 500 g ZP KLARA'
+
+--- live cjena DB: products.name is empty/NULL for ALL products:
+ total_products | named 
+----------------+-------
+         615693 |     0
+(1 row)
+
+--- The EAN's product row (id 37742):
+  id   |      ean      | name | brand 
+-------+---------------+------+-------
+ 37742 | 3858881320017 |      | 
+(1 row)
+
+--- Its 20 chain_products rows (source of the TOST/TOAST spellings):
+ chain_id |                    name                    
+----------+--------------------------------------------
+        6 | TOST 500 g ZP KLARA
+        7 | TOST 500 g KLARA
+        8 | TOAST CLASIC KLARA 500 g
+        9 | TOAST 500g KLARA
+       10 | TOAST 500 g KLARA
+       11 | 500G KLARA TOAST CLASSIC
+       13 | Toast kruh 500 g Klara
+       14 | TOAST KLARA 500 g
+       17 | TOAST KRUH KLARA 500 G
+       18 | TOAST 500g KLARA
+       22 | TOAST 500 g KLARA
+       25 | TOAST CLASSIC 500g*KLARA
+       26 | TOST KLARA 500 g
+       28 | TOAST 500 g KLARA A51027
+       29 | TOAST KRUH 500G KLARA
+       30 | TOAST 500g KLARA
+       32 | KRUH TOAST 500G KLARA
+       33 | TOAST 500G KRUH PRODULJENE SVJEŽINE, KLARA
+       34 | TOAST KLARA ZP 500G -8/1-
+       39 | TOAST-KRUH
+(20 rows)
+
+--- Why 'toast' worked but 'tost' did not: rows literally contain 'TOAST'; 'tost' substring matches are outranked by TOSTER/TOSTIĆ toaster noise under plain match_count ordering with no tiebreaker (measured before-fix rank: absent at limit=20, rank 30 at limit=100).

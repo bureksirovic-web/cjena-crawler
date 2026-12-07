@@ -1,0 +1,13 @@
+=== ruff check ===
+All checks passed!
+
+=== ruff format --check ===
+116 files already formatted
+
+=== ty check ===
+All checks passed!
+
+=== pytest (full suite) ===
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+638 passed, 1 skipped, 17 warnings in 43.92s

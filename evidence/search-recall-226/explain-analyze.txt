@@ -1,0 +1,60 @@
+                                                                                                                     QUERY PLAN                                                                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=1388.69..1413.63 rows=3 width=1124) (actual rows=20.00 loops=1)
+   Buffers: shared hit=2094 read=324
+   ->  Limit  (cost=1388.27..1388.28 rows=3 width=20) (actual rows=20.00 loops=1)
+         Buffers: shared hit=2017 read=321
+         ->  Sort  (cost=1388.27..1388.28 rows=3 width=20) (actual rows=20.00 loops=1)
+               Sort Key: (count(*) FILTER (WHERE (lower(immutable_unaccent((((cp.name)::text || ' '::text) || (COALESCE(cp.brand, ''::character varying))::text))) ~ '(^|[^a-z0-9])tost([^a-z0-9]|$)'::text))) DESC, (count(*)) DESC, cp.product_id
+               Sort Method: top-N heapsort  Memory: 27kB
+               Buffers: shared hit=2017 read=321
+               ->  GroupAggregate  (cost=1387.41..1388.25 rows=3 width=20) (actual rows=363.00 loops=1)
+                     Group Key: cp.product_id
+                     Buffers: shared hit=2011 read=321
+                     ->  Sort  (cost=1387.41..1387.41 rows=3 width=47) (actual rows=511.00 loops=1)
+                           Sort Key: cp.product_id
+                           Sort Method: quicksort  Memory: 54kB
+                           Buffers: shared hit=2011 read=321
+                           ->  Nested Loop  (cost=565.32..1387.38 rows=3 width=47) (actual rows=511.00 loops=1)
+                                 Join Filter: (chain_stats.price_date = cpr.price_date)
+                                 Buffers: shared hit=2011 read=321
+                                 ->  Hash Join  (cost=564.89..955.25 rows=97 width=55) (actual rows=562.00 loops=1)
+                                       Hash Cond: (cp.chain_id = chain_stats.chain_id)
+                                       Buffers: shared hit=400 read=245
+                                       ->  Bitmap Heap Scan on chain_products cp  (cost=561.79..951.86 rows=97 width=55) (actual rows=562.00 loops=1)
+                                             Recheck Cond: (lower(immutable_unaccent((((name)::text || ' '::text) || (COALESCE(brand, ''::character varying))::text))) ~~ '%tost%'::text)
+                                             Rows Removed by Index Recheck: 28
+                                             Filter: (product_id IS NOT NULL)
+                                             Heap Blocks: exact=471
+                                             Buffers: shared hit=396 read=245
+                                             ->  Bitmap Index Scan on idx_chain_products_name_trgm  (cost=0.00..561.77 rows=97 width=0) (actual rows=590.00 loops=1)
+                                                   Index Cond: (lower(immutable_unaccent((((name)::text || ' '::text) || (COALESCE(brand, ''::character varying))::text))) ~~ '%tost%'::text)
+                                                   Index Searches: 1
+                                                   Buffers: shared hit=133 read=8
+                                       ->  Hash  (cost=2.65..2.65 rows=36 width=8) (actual rows=36.00 loops=1)
+                                             Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                             Buffers: shared hit=4
+                                             ->  Unique  (cost=2.47..2.65 rows=36 width=8) (actual rows=36.00 loops=1)
+                                                   Buffers: shared hit=4
+                                                   ->  Sort  (cost=2.47..2.56 rows=36 width=8) (actual rows=36.00 loops=1)
+                                                         Sort Key: chain_stats.chain_id, chain_stats.price_date DESC
+                                                         Sort Method: quicksort  Memory: 25kB
+                                                         Buffers: shared hit=4
+                                                         ->  Seq Scan on chain_stats  (cost=0.00..1.54 rows=36 width=8) (actual rows=36.00 loops=1)
+                                                               Filter: (price_date <= CURRENT_DATE)
+                                                               Buffers: shared hit=1
+                                 ->  Index Only Scan using chain_prices_chain_product_id_price_date_key on chain_prices cpr  (cost=0.42..4.44 rows=1 width=8) (actual rows=0.91 loops=562)
+                                       Index Cond: (chain_product_id = cp.id)
+                                       Heap Fetches: 0
+                                       Index Searches: 562
+                                       Buffers: shared hit=1611 read=76
+   ->  Index Scan using products_pkey on products p  (cost=0.42..8.44 rows=1 width=1104) (actual rows=1.00 loops=20)
+         Index Cond: (id = cp.product_id)
+         Index Searches: 20
+         Buffers: shared hit=77 read=3
+ Planning:
+   Buffers: shared hit=358 read=40
+ Planning Time: 2.644 ms
+ Execution Time: 9.765 ms
+(56 rows)
+
