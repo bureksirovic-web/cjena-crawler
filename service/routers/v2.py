@@ -892,17 +892,20 @@ async def search_towns(
     Exact > prefix > substring ordering, mirroring the frontend's own matcher.
     """
     folded = await _v2db().fetchval("SELECT cjena.f_unaccent(lower($1))", q)
+    # cjena-crawler#39: LIKE operands take the ESCAPED fold ($2); the exact
+    # equality check keeps the RAW fold ($1). ESCAPE '\' is stated explicitly.
     rows = await _v2db().fetch(
         """
         SELECT slug, name, municipality, county
         FROM cjena.towns
-        WHERE name_norm LIKE '%' || $1 || '%'
+        WHERE name_norm LIKE '%' || $2 || '%' ESCAPE '\\'
         ORDER BY (name_norm = $1) DESC,
-                 (name_norm LIKE $1 || '%') DESC,
+                 (name_norm LIKE $2 || '%' ESCAPE '\\') DESC,
                  name
-        LIMIT $2
+        LIMIT $3
         """,
         folded,
+        _escape_like(folded),
         limit,
     )
     return {"towns": [dict(r) for r in rows]}
@@ -1053,6 +1056,21 @@ def _fuzzy_set_config(q: str) -> tuple[tuple[str, str], ...]:
     return ()
 
 
+def _escape_like(s: str) -> str:
+    """Escape PostgreSQL LIKE metacharacters in user input (cjena-crawler#39).
+
+    LIKE treats ``%``, ``_`` and the escape character itself as
+    metacharacters, so raw input makes a search for "50%" match every row
+    containing "50" followed by ANY character, and "a_b" match "axb".
+    The escape character (backslash) must be escaped FIRST so its own
+    backslashes are not re-escaped by the later rules. Always pair the
+    result with an ``ESCAPE '\\'`` clause in SQL (backslash is the
+    PostgreSQL default, but stating it keeps the intent explicit and
+    independent of database-side settings).
+    """
+    return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 async def _search_matched_product_ids(
     q: str,
     limit: int,
@@ -1062,6 +1080,10 @@ async def _search_matched_product_ids(
     """Trigram/substring match over chain_products names, ranked by similarity."""
     expr = "lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))"
     set_config = _fuzzy_set_config(q) if fuzzy else ()
+    # cjena-crawler#39: the LIKE operand gets the ESCAPED input ($4); the
+    # trigram % operator and the <-> distance keep the RAW input ($1) so
+    # similarity scoring is unchanged. Both params are always referenced.
+    like_q = _escape_like(q)
     if fuzzy:
         # cjena-hr#251: substring branch OR'ed next to the % operator. The
         # demo item "TOST 500 g ZP KLARA" (EAN 3858881320017) has a best
@@ -1079,10 +1101,12 @@ async def _search_matched_product_ids(
         # psql.py::search_products for the v1 path.
         predicate = (
             f"({expr} % immutable_unaccent($1)"
-            f" OR {expr} LIKE '%' || lower(immutable_unaccent($1)) || '%')"
+            f" OR {expr} LIKE '%' || lower(immutable_unaccent($4)) || '%' ESCAPE '\\')"
         )
     else:
-        predicate = f"{expr} LIKE '%' || lower(immutable_unaccent($1)) || '%'"
+        predicate = (
+            f"{expr} LIKE '%' || lower(immutable_unaccent($4)) || '%' ESCAPE '\\'"
+        )
     # $2 is ALWAYS referenced (asyncpg sends all args; PG must be able to
     # infer the type of every $n in the statement text).
     chain_clause = "AND ($2::int[] IS NULL OR cp.chain_id = ANY($2::int[]))"
@@ -1101,9 +1125,11 @@ async def _search_matched_product_ids(
     # DB objects whose fetch() predates the override plumbing (e.g.
     # tests/test_v2_akcija_wiring.py::FakeDB).
     if set_config:
-        rows = await _v2db().fetch(sql, q, chain_ids, limit, set_config=set_config)
+        rows = await _v2db().fetch(
+            sql, q, chain_ids, limit, like_q, set_config=set_config
+        )
     else:
-        rows = await _v2db().fetch(sql, q, chain_ids, limit)
+        rows = await _v2db().fetch(sql, q, chain_ids, limit, like_q)
     return [(r["product_id"], float(r["score"])) for r in rows]
 
 
