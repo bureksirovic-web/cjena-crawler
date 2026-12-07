@@ -572,7 +572,9 @@ def test_key_not_in_git_tracked_files():
 
     key = users_router.generate_api_key()
     result = subprocess.run(
-        ["git", "grep", "-c", "--fixed-strings", key],
+        # "--" terminates option parsing; a key starting with "-" would
+        # otherwise be parsed as an option and exit 129 (issue #568).
+        ["git", "grep", "-c", "--fixed-strings", "--", key],
         capture_output=True,
         text=True,
         cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
