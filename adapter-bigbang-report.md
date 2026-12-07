@@ -147,15 +147,19 @@ and role were provisioned via `tests/_db_provision.py` (#193 pattern),
 ## Ordering guard (#511)
 
 `gh pr list -R bureksirovic-web/cjena-crawler --state open --search "511"`
-returned no open PR numbered 511. Investigation: issue bureksirovic-web/
-cjena-hr#511 ("chain `category` field") was closed by **merged** PR #60
-("Add chains.category for NN 101/2026 retail coverage (#511)", commit
-00aae04) — the prerequisite is already in `gh/main`, ahead of this lane's
-base. The guard's intent (the #511 work merged before this adapter PR)
-holds a fortiori; no sleep/retry loop was needed. Note: commit 00aae04 is
-not an ancestor of this lane's HEAD (the lane base predates it), but the
-owned files do not overlap with it, and `lane-done` diffs against
-`gh/main`, which contains it.
+returned no open PR; the guard's retry loop was run as specified (4
+attempts, 300 s sleeps) and exhausted, so this lane proceeded anyway per
+the guard's own rule. Investigation: "511" is an **issue** number, not a
+PR number — issue bureksirovic-web/cjena-hr#511 ("chain `category`
+field") was closed by **merged** PR #60 ("Add chains.category for NN
+101/2026 retail coverage (#511)", commit 00aae04, merged 20:44), which
+is already in `gh/main` ahead of every adapter PR (#61–65 merged
+21:07–21:35). The guard's intent (the #511 work lands before this
+adapter PR) therefore holds a fortiori. Note: commit 00aae04 is not an
+ancestor of this lane's HEAD (the lane base predates it), but the owned
+files do not overlap with it — the PR diff against `gh/main` is exactly
+the 7 new files of this lane — and `lane-done` diffs against `gh/main`,
+which contains it.
 
 ## Acceptance criteria and proving commands
 
