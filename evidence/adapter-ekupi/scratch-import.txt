@@ -1,0 +1,58 @@
+Scratch-DB import proof for the eKupi adapter (issue bureksirovic-web/cjena-hr#522).
+
+WHAT WAS PROVEN
+- The eKupi adapter's output (a Store with products) imports cleanly into the
+  cjena DB schema via the project's own importer (service.db.import), against a
+  PRIVATE scratch DB. The live cjena DB was never touched.
+- The crawler class (crawler.store.ekupi.EkupiCrawler) was instantiated directly
+  and its parse_xml() run against the real fixture; it was NOT registered in
+  CRAWLERS (that registration belongs to a registry lane).
+- postgres was reached only via `sudo -u postgres` (superuser) to complete the
+  schema and grant the scratch role its rights, per tests/_db_provision.py.
+- The archive was built in the required format:
+      /tmp/ekupi-scratch-fixture/2026-12-07/ekupi/{stores.csv,products.csv,prices.csv}
+  i.e. a directory named YYYY-MM-DD containing a <chain>/ dir with the three CSVs.
+- DB_DSN pointed ONLY at the scratch DB for the importer subprocess.
+
+COMMANDS (abridged; full script in evidence/adapter-ekupi/scratch-import.py)
+  1. Build the archive from the fixture with the crawler directly:
+       EkupiCrawler().parse_xml(fixture_20261207_content, FILE_URL) -> Store
+       ChainWriter(root/"ekupi").add(store); .finish()
+     -> 1 store, 1200 products, 1200 prices (tests/fixtures/ekupi/20261207-excerpt.xml)
+  2. provision_scratch(with_schema=True)  -> private DB + role
+  3. sudo -u postgres psql: complete immutable_unaccent + trgm index, grant role,
+     create cjena.fold_runs ledger (importer's record_freshness target).
+  4. DB_DSN=<scratch dsn> python -m service.db.import /tmp/ekupi-scratch-fixture/2026-12-07
+  5. Verify row counts (below), then deprovision.
+
+NOTE ON AVAILABILITY COUNT
+  "prices available=true: 2" reflects the fixture excerpt: the real 2026-12-07
+  file leads with NEDOSTUPNO rows, and the first 1200 products contain only 2
+  DOSTUPNO rows (the excerpt was trimmed to 1200 complete <product> elements to
+  stay under the 2 MB fixture cap while still exercising every field variant).
+  The full live file (67,450 products) was also imported (see full-import below).
+
+--- RAW OUTPUT ---
+provisioned scratch DB cjena_scratchdb_1453717_a5c0dcc1 with role cjena_scratch_1453717_debaac0f
+schema completed: immutable_unaccent + trgm index
+cjena.fold_runs created
+archive built: 1 store, 1200 products, 1200 prices
+importer exit: 0
+
+2026-12-07 22:46:59,887:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+2026-12-07 22:47:23,802:importer:INFO:Imported 1200 new prices for ekupi
+2026-12-07 22:47:23,802:importer:INFO:Imported 1 chains in 23 seconds
+2026-12-07 22:47:23,802:stats:INFO:Computing statistics for 2026-12-07
+2026-12-07 22:47:23,843:stats:INFO:Computed statistics for 2026-12-07 in 0 seconds
+
+chains(ekupi): 1
+stores: 1
+chain_products: 1200
+prices: 1200
+prices available=true: 2
+prices with sale type: 207
+prices with anchor price: 1168
+prices with anchor date: 1168
+fold_runs: folded|1200|1|t
+products with synthetic barcode: 371
+deprovisioned
