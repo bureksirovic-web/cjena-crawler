@@ -1,0 +1,6 @@
+/v2/stores/
+   limit {"type": "integer", "maximum": 2000, "minimum": 1, "description": "Page size, 1..2000 (default 200; hard row cap per issue #188)", "default": 200, "title": "Lim
+   offset {"type": "integer", "minimum": 0, "description": "Rows to skip (pagination offset, issue #188)", "default": 0, "title": "Offset"}
+/v2/towns/{slug}/stores/
+   limit {"type": "integer", "maximum": 2000, "minimum": 1, "description": "Page size, 1..2000 (default 200; hard row cap per issue #188)", "default": 200, "title": "Lim
+   offset {"type": "integer", "minimum": 0, "description": "Rows to skip (pagination offset, issue #188)", "default": 0, "title": "Offset"}

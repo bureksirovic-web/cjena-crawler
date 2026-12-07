@@ -128,7 +128,15 @@ MAX_PLAN_RAW_ITEMS = 1000  # raw POST body cap for /v2/basket/plan/ (#89)
 MAX_PLAN_STORES = 80
 MAX_HISTORY_DAYS = 1095  # ~3 years; beyond that the UI uses weekly-only views
 MAX_LIST_LIMIT = 1000
-MAX_STORES_PER_TOWN = 500
+# Row cap for the public store-list endpoints (/v2/stores/ and
+# /v2/towns/{slug}/stores/) — issue #188 (S2): unbounded list rows are a
+# memory/latency risk on a public endpoint. 2000 is generously above the
+# largest town in the live DB (Zagreb: 713 mapped stores, measured
+# 2026-12-07 via cjena.store_town), so no current town truncates even at
+# the maximum limit, while one request can never dump more than 2000 rows.
+# The default page size stays 200 (existing responses unchanged); clients
+# page beyond a page with `offset` and see `has_more`/`total` (issue #188).
+MAX_STORES_PER_TOWN = 2000
 MAX_TOWN_SUGGESTIONS = 20
 
 # The effective-price rule, byte-identical to upstream compute_chain_prices():
@@ -553,11 +561,30 @@ async def town_detail(slug: str) -> dict[str, Any]:
 async def town_stores(
     slug: str,
     chains: str | None = Query(None, description="Comma-separated chain codes"),
-    limit: int = Query(200, ge=1, le=MAX_STORES_PER_TOWN),
+    limit: int = Query(
+        200,
+        ge=1,
+        le=MAX_STORES_PER_TOWN,
+        description=f"Page size, 1..{MAX_STORES_PER_TOWN} (default 200; "
+        "hard row cap per issue #188)",
+    ),
+    offset: int = Query(
+        0,
+        ge=0,
+        description="Rows to skip (pagination offset, issue #188)",
+    ),
 ) -> dict[str, Any]:
     """Stores in a town via `cjena.store_town` (issue #15 mapping), NOT
     upstream's substring city match. Works from the mapping alone; `store_type`
-    and `imported` reflect `public.stores` once the import has run."""
+    and `imported` reflect `public.stores` once the import has run.
+
+    Issue #188 (S2) — bounded rows + pagination: at most `limit` rows are
+    returned per request (default 200, hard cap 2000); `offset` skips rows
+    so clients can page through a town. The response carries the additive
+    keys `count` (rows on this page), `limit`, `offset`, `has_more` (true
+    when more matching rows exist beyond this page) and `total` (all
+    matching rows, independent of limit/offset). Existing keys and row
+    values are unchanged for clients that ignore the new keys."""
     town = await _resolve_town(slug)
     if town is None:
         raise HTTPException(status_code=404, detail=f"Town '{slug}' not found")
@@ -568,27 +595,48 @@ async def town_stores(
                COALESCE(st.address, st.city) AS address,
                st.city, st.zipcode, st.lat, st.lon,
                s.type AS store_type,
-               (s.id IS NOT NULL) AS imported
+               (s.id IS NOT NULL) AS imported,
+               count(*) OVER () AS total_count
         FROM cjena.store_town st
         LEFT JOIN public.chains c ON c.code = st.chain_code
         LEFT JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
         WHERE st.town_slug = $1
           AND ($2::text[] IS NULL OR st.chain_code = ANY($2::text[]))
         ORDER BY st.chain_code, st.store_code
-        LIMIT $3
+        LIMIT $3 OFFSET $4
         """,
         slug,
         chain_filter,
         limit,
+        offset,
+    )
+    # Issue #188: `total_count` is the window count over the page query's
+    # full row space (computed before LIMIT/OFFSET), so it needs no second
+    # query and stays exact for any offset. Stripped from the row dicts
+    # below so the per-store shape is byte-identical to before. In-memory
+    # test doubles that predate #188 fall back to the page length.
+    total = (
+        int(rows[0]["total_count"]) if rows and "total_count" in rows[0] else len(rows)
     )
     stores = []
     for r in rows:
         d = dict(r)
+        d.pop("total_count", None)
         d["chain_name"] = chain_display_name(d["chain_code"])
         d["lat"] = _f(d["lat"])
         d["lon"] = _f(d["lon"])
         stores.append(d)
-    return {"town": slug, "town_name": town["name"], "stores": stores}
+    return {
+        "town": slug,
+        "town_name": town["name"],
+        "stores": stores,
+        # Additive (issue #188): pagination indicators.
+        "count": len(stores),
+        "limit": limit,
+        "offset": offset,
+        "has_more": offset + len(stores) < total,
+        "total": total,
+    }
 
 
 # --------------------------------------------------------------------------
@@ -1608,7 +1656,18 @@ async def stores_by_town(
         "are excluded when a radius is given)",
     ),
     chains: str | None = Query(None, description="Comma-separated chain codes"),
-    limit: int = Query(200, ge=1, le=MAX_STORES_PER_TOWN),
+    limit: int = Query(
+        200,
+        ge=1,
+        le=MAX_STORES_PER_TOWN,
+        description=f"Page size, 1..{MAX_STORES_PER_TOWN} (default 200; "
+        "hard row cap per issue #188)",
+    ),
+    offset: int = Query(
+        0,
+        ge=0,
+        description="Rows to skip (pagination offset, issue #188)",
+    ),
 ) -> dict[str, Any]:
     """GET /v2/stores/?town=<slug>[&radius_km=<km>] — issue #17.
 
@@ -1641,6 +1700,15 @@ async def stores_by_town(
     returns the filtered (empty) result with `source: "store_town"`, never
     far-away fallback stores. Only a town with zero mapping rows at all
     falls back.
+
+    Issue #188 (S2) — bounded rows + pagination: at most `limit` rows are
+    returned per request (default 200, hard cap 2000 rows); `offset` skips
+    rows so clients can page through a town or radius. The response carries
+    the additive keys `offset`, `has_more` (true when more matching rows
+    exist beyond this page) and `total` (all matching rows for the
+    request's town/radius/chain filters, independent of limit/offset).
+    Every pre-existing key (`count`, `limit`, `stores`, `source`, ...) and
+    all row values are unchanged for clients that ignore the new keys.
     """
     # Issue #181: resolve the town AND, in the same query, whether it has
     # ANY cjena.store_town mapping rows (EXISTS is independent of the
@@ -1678,7 +1746,8 @@ async def stores_by_town(
                s.code AS store_code,
                s.type AS store_type,
                s.address, s.city, s.zipcode, s.lat, s.lon,
-               earth_distance(s.earth_point, ll_to_earth($4, $5)) AS distance_m
+               earth_distance(s.earth_point, ll_to_earth($4, $5)) AS distance_m,
+               count(*) OVER () AS total_count
         FROM cjena.store_town st
         JOIN cjena.towns t ON t.slug = st.town_slug
         JOIN public.chains c ON c.code::text = st.chain_code
@@ -1692,7 +1761,7 @@ async def stores_by_town(
         ORDER BY (earth_distance(s.earth_point, ll_to_earth($4, $5)) IS NULL),
                  earth_distance(s.earth_point, ll_to_earth($4, $5)),
                  c.code, s.code
-        LIMIT $6
+        LIMIT $6 OFFSET $7
         """,
         town,
         chain_filter,
@@ -1700,6 +1769,7 @@ async def stores_by_town(
         town_lat,
         town_lon,
         limit,
+        offset,
     )
     source = "store_town"
     radius_applied_km = radius_km
@@ -1729,7 +1799,8 @@ async def stores_by_town(
                    s.code AS store_code,
                    s.type AS store_type,
                    s.address, s.city, s.zipcode, s.lat, s.lon,
-                   earth_distance(s.earth_point, ll_to_earth($2, $3)) AS distance_m
+                   earth_distance(s.earth_point, ll_to_earth($2, $3)) AS distance_m,
+                   count(*) OVER () AS total_count
             FROM public.stores s
             JOIN public.chains c ON c.id = s.chain_id
             WHERE s.earth_point IS NOT NULL
@@ -1738,17 +1809,27 @@ async def stores_by_town(
               AND ($4::text[] IS NULL OR c.code::text = ANY($4::text[]))
             ORDER BY earth_distance(s.earth_point, ll_to_earth($2, $3)),
                      c.code, s.code
-            LIMIT $5
+            LIMIT $5 OFFSET $6
             """,
             radius_m,
             town_lat,
             town_lon,
             chain_filter,
             limit,
+            offset,
         )
+    # Issue #188: `total_count` is a window count over the page query's full
+    # row space (computed before LIMIT/OFFSET), so it needs no second query
+    # and stays exact for whichever path ran — mapping or #130 fallback.
+    # In-memory test doubles that predate #188 do not provide the column;
+    # they fall back to the page length (has_more then False).
+    total = (
+        int(rows[0]["total_count"]) if rows and "total_count" in rows[0] else len(rows)
+    )
     stores = []
     for r in rows:
         d = dict(r)
+        d.pop("total_count", None)
         d["chain_name"] = chain_display_name(d["chain_code"])
         d["lat"] = _f(d["lat"])
         d["lon"] = _f(d["lon"])
@@ -1766,6 +1847,12 @@ async def stores_by_town(
         # without an explicit radius_km).
         "source": source,
         "radius_applied_km": radius_applied_km,
+        # Additive (issue #188): pagination indicators. `count` stays the
+        # page length (unchanged semantics); `total` is the full matching
+        # row count, independent of limit/offset.
+        "offset": offset,
+        "has_more": offset + len(stores) < total,
+        "total": total,
     }
 
 
