@@ -46,6 +46,20 @@ logger = logging.getLogger("service.regdb")
 _FORBIDDEN_REG_ROLES = {"cjena_rw", "postgres"}
 _DSN_USER_RE = re.compile(r"://([^:/@?]+)(?::|@|\?|$)")
 
+# Issue #68 (owner decision 2026-12-07, #68 comment 7471803187): registration
+# collects optional contact details. The columns arrive with the migration
+# documented in reg-contacts-report.md:
+#   ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(320);
+#   ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(32);
+# Both or neither: a partial migration is treated as "columns missing" (the
+# contact details are then dropped with a warning, never half-stored).
+_CONTACT_COLUMNS = ("email", "phone")
+_CONTACT_COL_CHECK_SQL = (
+    "SELECT count(*) FROM information_schema.columns "
+    "WHERE table_schema = 'public' AND table_name = 'users' "
+    "AND column_name = ANY($1::text[])"
+)
+
 
 def assert_reg_safe_dsn(dsn: str, expected_role: str) -> None:
     """Refuse empty DSNs, writer/superuser roles and role mismatches (#66)."""
@@ -98,6 +112,10 @@ class RegisterDatabase:
         self.application_name = application_name
         self._pool: asyncpg.Pool | None = None
         self._lock = asyncio.Lock()
+        # Issue #68: cached answer to "does public.users carry the optional
+        # email/phone columns?" (None = not checked yet). Checked once per
+        # pool; a schema change requires a pool restart to be noticed.
+        self._contact_columns: bool | None = None
 
     async def connect(self) -> None:
         """Create the pool, then verify the connected role (#51 guard).
@@ -154,18 +172,98 @@ class RegisterDatabase:
             raise RuntimeError("RegisterDatabase.connect() was not called")
         return self._pool
 
-    async def insert_user(self, name: str, api_key: str) -> dict[str, Any]:
+    async def _contact_columns_present(self, conn: asyncpg.Connection) -> bool:
+        """Check whether public.users has email+phone columns.
+
+        Issue #68: the contact columns arrive with a migration that may not
+        be applied yet on every deployment. The check reads information_schema
+        (visible to cjena_reg: the role holds table-level grants on users).
+        A failed check degrades to "missing" — registration must not break
+        because a probe query failed; the warning names the migration.
+
+        Review of PR #150 (S2 #5): only a True result is cached. A False —
+        including one from a transient probe failure — is re-probed on the
+        next registration, so contacts resume automatically once the
+        migration lands instead of staying dropped until a restart.
+        """
+        if self._contact_columns is not True:
+            try:
+                n = await conn.fetchval(_CONTACT_COL_CHECK_SQL, list(_CONTACT_COLUMNS))
+                self._contact_columns = n == len(_CONTACT_COLUMNS)
+            except Exception as exc:  # pragma: no cover - defensive
+                logger.warning(
+                    "contact-column probe failed (%s); treating users.email/"
+                    "users.phone as absent for this attempt — contact details "
+                    "will be retried on the next registration",
+                    exc.__class__.__name__,
+                )
+                self._contact_columns = False
+        return self._contact_columns is True
+
+    async def insert_user(
+        self,
+        name: str,
+        api_key: str,
+        email: str | None = None,
+        phone: str | None = None,
+    ) -> dict[str, Any]:
         """The ONLY write this pool can perform: one row into public.users.
 
-        Parameterised ($1/$2) — the free-text ``name`` can never reach SQL
-        structure (issue #67; auth-threat-report §4.7). RETURNING works with
-        INSERT privilege alone, so the role needs no SELECT grant here.
+        Parameterised ($1..$4) — the free-text ``name``, ``email`` and
+        ``phone`` can never reach SQL structure (issue #67; auth-threat-
+        report §4.7). RETURNING works with INSERT privilege alone, so the
+        role needs no extra grant for the contact columns (table-level
+        INSERT/SELECT grants cover them).
+
+        Issue #68: ``email``/``phone`` are OPTIONAL. When the users table
+        carries the contact columns (migration applied) they are stored
+        verbatim (NULL when not provided). When the columns are absent the
+        row is still created (backwards compatibility: old clients posting
+        name-only, and new clients on a pre-migration schema) and the
+        contact details are dropped with ONE warning naming the migration —
+        never half-stored, never an error.
+
+        Returned dict: ``id``, ``created_at`` and ``contacts_stored`` —
+        True when every contact detail sent was persisted (vacuously True
+        when none were sent; False when contacts were sent but the columns
+        are missing).
         """
+        provided = email is not None or phone is not None
         async with self._require_pool().acquire() as conn:
-            row = await conn.fetchrow(
-                "INSERT INTO users (name, api_key) VALUES ($1, $2) "
-                "RETURNING id, created_at",
-                name,
-                api_key,
-            )
-        return {"id": row["id"], "created_at": row["created_at"].isoformat()}
+            if provided:
+                columns_ok = await self._contact_columns_present(conn)
+                if not columns_ok:
+                    logger.warning(
+                        "users.email/users.phone columns missing — contact "
+                        "details NOT stored for this registration; apply the "
+                        "migration documented in reg-contacts-report.md "
+                        "(ALTER TABLE users ADD COLUMN email VARCHAR(320), "
+                        "phone VARCHAR(32))"
+                    )
+            else:
+                columns_ok = True
+            if provided and columns_ok:
+                row = await conn.fetchrow(
+                    "INSERT INTO users (name, api_key, email, phone) "
+                    "VALUES ($1, $2, $3, $4) "
+                    "RETURNING id, created_at",
+                    name,
+                    api_key,
+                    email,
+                    phone,
+                )
+            else:
+                # Name-only (the original pre-#68 path) OR contacts dropped:
+                # the two-column INSERT — no contact column is referenced, so
+                # a pre-migration table still accepts these registrations.
+                row = await conn.fetchrow(
+                    "INSERT INTO users (name, api_key) VALUES ($1, $2) "
+                    "RETURNING id, created_at",
+                    name,
+                    api_key,
+                )
+        return {
+            "id": row["id"],
+            "created_at": row["created_at"].isoformat(),
+            "contacts_stored": columns_ok,
+        }

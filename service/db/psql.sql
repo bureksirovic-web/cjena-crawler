@@ -9,6 +9,16 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE INDEX IF NOT EXISTS idx_users_api_key ON users (api_key);
 
+-- Add new columns to existing users table if they don't exist (issue #68:
+-- optional contact details at registration; owner decision 2026-12-07,
+-- #68 comment 7471803187). NULL = not provided; retention is forever
+-- (issue #21 comment 7471803458). Bounds match service/routers/users.py
+-- (MAX_EMAIL_LEN=320 per RFC 5321, MAX_PHONE_LEN=32). Rollback:
+-- ALTER TABLE users DROP COLUMN email, DROP COLUMN phone;
+ALTER TABLE users
+ADD COLUMN IF NOT EXISTS email VARCHAR(320),
+ADD COLUMN IF NOT EXISTS phone VARCHAR(32);
+
 -- Chains table to store retailer chains
 CREATE TABLE IF NOT EXISTS chains (
     id SERIAL PRIMARY KEY,
