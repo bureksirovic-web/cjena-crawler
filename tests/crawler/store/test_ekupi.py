@@ -26,6 +26,7 @@ FILE_URL = (
     "?attachment=true"
 )
 
+
 @pytest.fixture(scope="module")
 def crawler():
     return EkupiCrawler()
@@ -223,12 +224,13 @@ def test_missing_required_tag_abandons_file(crawler):
 def test_get_file_urls_matches_date(crawler):
     # The index page links are matched by the date in the file name; check
     # the date pattern against the real file names.
-    assert crawler.DATE_PATTERN.search(
-        "67567085531-ekupi-d.o.o-...-WEB01-CJENIK-ROBE-069-20261207-0700.xml"
-    ).group(1) == "20261207"
     assert (
         crawler.DATE_PATTERN.search(
-            "...-CJENIK-ROBE-068-20261206-0700.xml"
+            "67567085531-ekupi-d.o.o-...-WEB01-CJENIK-ROBE-069-20261207-0700.xml"
         ).group(1)
+        == "20261207"
+    )
+    assert (
+        crawler.DATE_PATTERN.search("...-CJENIK-ROBE-068-20261206-0700.xml").group(1)
         == "20261206"
     )

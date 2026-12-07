@@ -33,17 +33,17 @@ NOTE ON AVAILABILITY COUNT
   The full live file (67,450 products) was also imported (see full-import below).
 
 --- RAW OUTPUT ---
-provisioned scratch DB cjena_scratchdb_1394054_1b8edd6e with role cjena_scratch_1394054_c4160682
+provisioned scratch DB cjena_scratchdb_1453717_a5c0dcc1 with role cjena_scratch_1453717_debaac0f
 schema completed: immutable_unaccent + trgm index
 cjena.fold_runs created
 archive built: 1 store, 1200 products, 1200 prices
 importer exit: 0
 
-2026-12-07 22:43:02,381:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
-2026-12-07 22:43:28,443:importer:INFO:Imported 1200 new prices for ekupi
-2026-12-07 22:43:28,443:importer:INFO:Imported 1 chains in 26 seconds
-2026-12-07 22:43:28,443:stats:INFO:Computing statistics for 2026-12-07
-2026-12-07 22:43:28,480:stats:INFO:Computed statistics for 2026-12-07 in 0 seconds
+2026-12-07 22:46:59,887:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+2026-12-07 22:47:23,802:importer:INFO:Imported 1200 new prices for ekupi
+2026-12-07 22:47:23,802:importer:INFO:Imported 1 chains in 23 seconds
+2026-12-07 22:47:23,802:stats:INFO:Computing statistics for 2026-12-07
+2026-12-07 22:47:23,843:stats:INFO:Computed statistics for 2026-12-07 in 0 seconds
 
 chains(ekupi): 1
 stores: 1

@@ -9,6 +9,7 @@ archive built by instantiating EkupiCrawler directly, then verifies row
 counts. DB_DSN points ONLY at the scratch DB; the live cjena DB is never
 touched.
 """
+
 import os
 import subprocess
 import sys
@@ -24,8 +25,22 @@ role = prov.role
 
 def superuser_sql(sql):
     r = subprocess.run(
-        ["sudo", "-n", "-u", "postgres", "psql", "-d", db, "-v", "ON_ERROR_STOP=1", "-tAc", sql],
-        capture_output=True, text=True, timeout=120,
+        [
+            "sudo",
+            "-n",
+            "-u",
+            "postgres",
+            "psql",
+            "-d",
+            db,
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-tAc",
+            sql,
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     if r.returncode != 0:
         raise SystemExit(f"superuser SQL failed: {r.stderr.strip()}")
@@ -102,8 +117,16 @@ print(
 
 env = dict(os.environ, DB_DSN=prov.dsn)
 r = subprocess.run(
-    [sys.executable, "-m", "service.db.import", "/tmp/ekupi-scratch-fixture/2026-12-07"],
-    env=env, capture_output=True, text=True, timeout=3600,
+    [
+        sys.executable,
+        "-m",
+        "service.db.import",
+        "/tmp/ekupi-scratch-fixture/2026-12-07",
+    ],
+    env=env,
+    capture_output=True,
+    text=True,
+    timeout=3600,
 )
 print("importer exit:", r.returncode)
 print(r.stdout[-2000:])
@@ -116,14 +139,38 @@ EK = "(SELECT id FROM public.chains WHERE code='ekupi')"
 for q, label in [
     ("SELECT count(*) FROM public.chains WHERE code='ekupi'", "chains(ekupi)"),
     (f"SELECT count(*) FROM public.stores WHERE chain_id={EK}", "stores"),
-    (f"SELECT count(*) FROM public.chain_products WHERE chain_id={EK}", "chain_products"),
-    ("SELECT count(*) FROM public.prices p JOIN public.chain_products cp ON cp.id=p.chain_product_id JOIN public.chains c ON c.id=cp.chain_id WHERE c.code='ekupi'", "prices"),
-    (f"SELECT count(*) FROM public.prices p JOIN public.chain_products cp ON cp.id=p.chain_product_id WHERE cp.chain_id={EK} AND p.available IS TRUE", "prices available=true"),
-    (f"SELECT count(*) FROM public.prices p JOIN public.chain_products cp ON cp.id=p.chain_product_id WHERE cp.chain_id={EK} AND p.special_sale_type IS NOT NULL", "prices with sale type"),
-    (f"SELECT count(*) FROM public.prices p JOIN public.chain_products cp ON cp.id=p.chain_product_id WHERE cp.chain_id={EK} AND p.anchor_price IS NOT NULL", "prices with anchor price"),
-    (f"SELECT count(*) FROM public.prices p JOIN public.chain_products cp ON cp.id=p.chain_product_id WHERE cp.chain_id={EK} AND p.anchor_price_date IS NOT NULL", "prices with anchor date"),
-    ("SELECT verdict, prices_in, n_stores, gate_reason LIKE '%A1 NOT enforced%' AS ungated FROM cjena.fold_runs fr JOIN public.chains c ON c.id=fr.chain_id WHERE c.code='ekupi'", "fold_runs"),
-    (f"SELECT count(*) FROM public.chain_products cp JOIN public.products p ON p.id=cp.product_id WHERE cp.chain_id={EK} AND p.ean LIKE 'ekupi:%'", "products with synthetic barcode"),
+    (
+        f"SELECT count(*) FROM public.chain_products WHERE chain_id={EK}",
+        "chain_products",
+    ),
+    (
+        "SELECT count(*) FROM public.prices p JOIN public.chain_products cp ON cp.id=p.chain_product_id JOIN public.chains c ON c.id=cp.chain_id WHERE c.code='ekupi'",
+        "prices",
+    ),
+    (
+        f"SELECT count(*) FROM public.prices p JOIN public.chain_products cp ON cp.id=p.chain_product_id WHERE cp.chain_id={EK} AND p.available IS TRUE",
+        "prices available=true",
+    ),
+    (
+        f"SELECT count(*) FROM public.prices p JOIN public.chain_products cp ON cp.id=p.chain_product_id WHERE cp.chain_id={EK} AND p.special_sale_type IS NOT NULL",
+        "prices with sale type",
+    ),
+    (
+        f"SELECT count(*) FROM public.prices p JOIN public.chain_products cp ON cp.id=p.chain_product_id WHERE cp.chain_id={EK} AND p.anchor_price IS NOT NULL",
+        "prices with anchor price",
+    ),
+    (
+        f"SELECT count(*) FROM public.prices p JOIN public.chain_products cp ON cp.id=p.chain_product_id WHERE cp.chain_id={EK} AND p.anchor_price_date IS NOT NULL",
+        "prices with anchor date",
+    ),
+    (
+        "SELECT verdict, prices_in, n_stores, gate_reason LIKE '%A1 NOT enforced%' AS ungated FROM cjena.fold_runs fr JOIN public.chains c ON c.id=fr.chain_id WHERE c.code='ekupi'",
+        "fold_runs",
+    ),
+    (
+        f"SELECT count(*) FROM public.chain_products cp JOIN public.products p ON p.id=cp.product_id WHERE cp.chain_id={EK} AND p.ean LIKE 'ekupi:%'",
+        "products with synthetic barcode",
+    ),
 ]:
     out = _pg(q, database=db).strip()
     print(f"{label}: {out}")

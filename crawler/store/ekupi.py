@@ -279,9 +279,7 @@ class EkupiCrawler(BaseCrawler):
 
         store.items = products
         if self._skipped_no_price:
-            logger.info(
-                f"eKupi: skipped {self._skipped_no_price} rows without a price"
-            )
+            logger.info(f"eKupi: skipped {self._skipped_no_price} rows without a price")
         logger.debug(f"Parsed {len(products)} products for {store.name}")
         return store
 
