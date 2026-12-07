@@ -2148,7 +2148,14 @@ async def basket(
         complete = True
         for ean in ean_list:
             row = price_index.get((sr["store_id"], ean))
-            if row is None:
+            # cjena-hr#609: a row with a NULL effective price is "not carried"
+            # — the same rule POST /basket/plan/ already applies (missing key
+            # or NULL = not carried, cjena-hr#247). It must not enter the
+            # total (`total += None` used to raise TypeError → HTTP 500), and
+            # the store stays incomplete so it can never win the ranking with
+            # a silently under-summed total. The item stays visible with a
+            # null price, exactly like a store that does not carry the EAN.
+            if row is None or row["eff_price"] is None:
                 missing.append(ean)
                 items.append({"ean": ean, "price": None})
                 complete = False
@@ -2581,7 +2588,15 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
                     f"quantity for ean {ean!r} must be <= {MAX_BASKET_LINE_QTY}, "
                     f"got {qty}"
                 )
-            key: Any = normalize_barcode(ean) if isinstance(ean, str) and ean else ean
+            # cjena-hr#609: keep the raw value when normalize_barcode returns
+            # None (the `or ean` fallback every other call site uses —
+            # _parse_eans and the product/history lookups). Without it a
+            # pseudo-EAN the normaliser rejects would collapse to key None
+            # and the optimiser would answer 400 "basket ean must be a
+            # non-empty string, got None" instead of reporting the EAN.
+            key: Any = (
+                (normalize_barcode(ean) or ean) if isinstance(ean, str) and ean else ean
+            )
             if key in basket:
                 basket[key] = basket[key] + qty
             else:
