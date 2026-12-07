@@ -1,0 +1,4 @@
+# Full suite at final base df0cb8b — 2026-12-07T10:56:03+01:00
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+684 passed, 5 skipped, 17 warnings in 82.81s (0:01:22)
+# Intermediate merge base 3435290 (before #26/#24/#226 merged): 656 passed, 5 skipped — green.

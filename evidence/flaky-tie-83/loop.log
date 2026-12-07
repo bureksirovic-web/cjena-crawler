@@ -1,0 +1,15 @@
+# Post-fix 10x loop for cjena-hr#83 — re-run after git merge --ff-only gh/main -> df0cb8b
+# base: df0cb8b
+# fixture: NOT EXISTS undated-anchor filter + ORDER BY count(*) DESC, pr.ean (already on gh/main via 5b8c829)
+# test: tie-set assertion on reference_price_date/reference_price (this lane's change)
+run 1: PASS
+run 2: PASS
+run 3: PASS
+run 4: PASS
+run 5: PASS
+run 6: PASS
+run 7: PASS
+run 8: PASS
+run 9: PASS
+run 10: PASS
+result: 10/10 passed
