@@ -1,0 +1,27 @@
+== national 90d ==
+  product: 3850334000781 name=None brand=None unit=None
+  window: 2026-09-08 .. 2026-12-07  scope=national  label='cijene u Hrvatskoj'
+  daily points: 1
+  first date: 2026-12-06  last date: 2026-12-06
+  sample point: {"date": "2026-12-06", "chain": "konzum", "chain_name": "Konzum", "min_price": 0.99, "avg_price": 0.99, "max_price": 1.49}
+  weekly rows: 1
+  sample weekly: {"week_start": "2026-11-30", "chain": "konzum", "chain_name": "Konzum", "min_price": 0.99, "avg_price": 0.99, "max_price": 1.49, "n_stores": 570, "n_days": 1}
+  chart_split: daily=1 weekly=0 cutoff=2026-09-08
+== town zagreb 90d ==
+  product: 3850334000781 name=None brand=None unit=None
+  window: 2026-09-08 .. 2026-12-07  scope=town  label=None
+  daily points: 2
+  first date: 2026-12-06  last date: 2026-12-07
+  sample point: {"date": "2026-12-06", "chain": "konzum", "chain_name": "Konzum", "min_price": 0.99, "avg_price": 0.99, "max_price": 1.25, "n_stores": 125, "n_observations": 125}
+  weekly rows: 2
+  sample weekly: {"week_start": "2026-11-30", "chain": "konzum", "chain_name": "Konzum", "min_price": 0.99, "avg_price": 0.99, "max_price": 1.25, "n_stores": 125, "n_days": 1, "n_observations": 125}
+  chart_split: daily=2 weekly=0 cutoff=2026-09-08
+== national 1y ==
+  product: 3850334000781 name=None brand=None unit=None
+  window: 2025-12-07 .. 2026-12-07  scope=national  label='cijene u Hrvatskoj'
+  daily points: 1
+  first date: 2026-12-06  last date: 2026-12-06
+  sample point: {"date": "2026-12-06", "chain": "konzum", "chain_name": "Konzum", "min_price": 0.99, "avg_price": 0.99, "max_price": 1.49}
+  weekly rows: 1
+  sample weekly: {"week_start": "2026-11-30", "chain": "konzum", "chain_name": "Konzum", "min_price": 0.99, "avg_price": 0.99, "max_price": 1.49, "n_stores": 570, "n_days": 1}
+  chart_split: daily=1 weekly=0 cutoff=2026-09-08

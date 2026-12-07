@@ -1,0 +1,51 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______ test_compute_history_list_chain_codes_normalised_like_string_form _______
+
+    def test_compute_history_list_chain_codes_normalised_like_string_form():
+        # P2 review finding (Codex, PR #6): the list form was forwarded
+        # un-normalised, so chains=[" lidl "] matched no chain and returned no
+        # history. Both forms must normalise identically (strip + lowercase).
+        obs = [
+            _obs(dt.date(2026, 12, 1), 1, 10, regular=Decimal("2.00")),
+            _obs(dt.date(2026, 12, 1), 2, 20, regular=Decimal("3.00")),
+        ]
+    
+        def make_db():
+            return FakeDb(
+                products={("ean", "3856013110512"): PRODUCT},
+                chains=CHAINS,
+                towns={"zagreb": {"id": 5, "slug": "zagreb", "name": "Zagreb"}},
+                stores=[10, 20],
+                chain_products=[
+                    {"id": 101, "product_id": 7, "chain_id": 1},
+                    {"id": 102, "product_id": 7, "chain_id": 2},
+                ],
+                obs=obs,
+            )
+    
+        via_list = asyncio.run(
+            compute_history(
+                make_db(), "3856013110512", town="zagreb", chains=[" lidl "], today=TODAY
+            )
+        )
+        via_string = asyncio.run(
+            compute_history(
+                make_db(), "3856013110512", town="zagreb", chains="LIDL", today=TODAY
+            )
+        )
+        # Same history either way — and non-empty (the un-fixed module returned
+        # an empty points list for the list form).
+>       assert via_list == via_string
+E       AssertionError: assert {'product': {...l': None, ...} == {'product': {...l': None, ...}
+E         
+E         Omitting 6 identical items, use -vv to show
+E         Differing items:
+E         {'weekly': []} != {'weekly': [{'week_start': '2026-11-30', 'chain': 'lidl', 'chain_name': 'Lidl', 'min_price': 2.0, ...}]}
+E         {'points': []} != {'points': [{'date': '2026-12-01', 'chain': 'lidl', 'chain_name': 'Lidl', 'min_price': 2.0, ...}]}
+E         Use -v to get more diff
+
+tests/test_price_history.py:537: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_price_history.py::test_compute_history_list_chain_codes_normalised_like_string_form
+1 failed in 0.03s
