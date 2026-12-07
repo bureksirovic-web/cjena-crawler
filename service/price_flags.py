@@ -2,7 +2,9 @@
 
 A chain labels a price "akcija" (sale). This module decides — with the
 numbers shown — whether the labelled price is a genuine discount, not
-genuine (fake), or whether the available data is insufficient to decide.
+genuine (fake — only with positive evidence), a neutral "no discount /
+cannot verify" state, or whether the available data is insufficient to
+decide.
 
 Inputs (all pure data — no database, no network, no clock):
 
@@ -17,9 +19,17 @@ Decision rule (strict, so tests can falsify it; order matters):
 
 1. The current price is the row's ``special_price``. If it is missing or
    non-positive there is nothing to check: INSUFFICIENT_HISTORY.
-2. If the special price is at or above the row's own regular price (both
-   valid), the akcija label adds no discount: NOT_GENUINE. This is an
-   in-row fact — it needs no history.
+2. If the special price is ABOVE the row's own regular price (both valid),
+   the row itself proves the discount fake: NOT_GENUINE. This is positive
+   evidence and needs no history. If the special price EQUALS the regular
+   price, the row carries no evidence of a discount at all — that is the
+   neutral "no discount / cannot verify" state NO_DISCOUNT, not a fake
+   (issue #37: chains publish the current price in the regular-price
+   field, so special == regular is the normal shape of a sale row, not
+   proof of a fake). A special == regular row is called NOT_GENUINE only
+   when a reference (best_price_30 or own history) contradicts the claim:
+   it shows a day lower than the claimed price, or that the price never
+   dropped below it.
 3. If ``best_price_30`` is missing (or non-positive) AND fewer than
    ``min_history_dates`` distinct days within the 30-day window
    (HISTORY_WINDOW_DAYS) before the checked row have a usable price, the
@@ -79,10 +89,16 @@ passing a prefiltered window are safe either way — the filter is idempotent.""
 
 
 class Verdict(Enum):
-    """Outcome of the fake-discount check."""
+    """Outcome of the discount check.
+
+    NOT_GENUINE is reserved for positive evidence that the discount is
+    fake; NO_DISCOUNT is the neutral "no discount / cannot verify" state
+    for rows that merely carry no discount evidence (issue #37).
+    """
 
     GENUINE = "genuine"
     NOT_GENUINE = "not-genuine"
+    NO_DISCOUNT = "no-discount"
     INSUFFICIENT_HISTORY = "insufficient-history"
 
 
@@ -131,7 +147,8 @@ class FlagResult:
             HISTORY_WINDOW_DAYS-day window (None if none).
         history_days: Distinct days within that window with a usable price.
         reference_min: The lowest usable reference the verdict compared against.
-        reference: Which reference that was ("best_price_30" / "history_min").
+        reference: Which reference that was ("regular_price" /
+            "best_price_30" / "history_min").
     """
 
     verdict: Verdict
@@ -177,7 +194,8 @@ def classify_akcija(
     best_price_30: Decimal | None = None,
     min_history_dates: int = MIN_HISTORY_DATES,
 ) -> FlagResult:
-    """Classify the row's akcija price as genuine / not-genuine / insufficient.
+    """Classify the row's akcija price as genuine / not-genuine / no-discount
+    / insufficient.
 
     Pure function: same inputs always give the same result; nothing is
     read from a database, the network or the clock, and the inputs are not
@@ -248,8 +266,14 @@ def classify_akcija(
             "no usable special (akcija) price on the row (missing or non-positive)"
         )
 
-    # In-row fact: a sale price at or above the regular price is no discount.
-    if regular is not None and current >= regular:
+    # In-row fact: a sale price strictly ABOVE the regular price is positive
+    # evidence the discount is fake. A sale price EQUAL to the regular price
+    # carries no in-row evidence either way — the normal shape of a sale row
+    # (issue #37: chains publish the current price in the regular-price
+    # field) — so it is only called not-genuine when a reference contradicts
+    # the claim; otherwise it is the neutral NO_DISCOUNT state.
+    in_row_no_discount = regular is not None and current == regular
+    if regular is not None and current > regular:
         return FlagResult(
             verdict=Verdict.NOT_GENUINE,
             reason=(
@@ -268,6 +292,22 @@ def classify_akcija(
     # Depth gate: without the chain's 30-day lowest we need enough distinct
     # earlier days of our own history to have a reference at all.
     if chain_best is None and history_days < min_history_dates:
+        if in_row_no_discount:
+            return FlagResult(
+                verdict=Verdict.NO_DISCOUNT,
+                reason=(
+                    f"akcija price {current} equals the row's own regular "
+                    f"price {regular} and no lower reference is available — "
+                    "no discount evidence either way"
+                ),
+                current_price=current,
+                best_price_30=chain_best,
+                regular_price=regular,
+                history_min=history_min,
+                history_days=history_days,
+                reference_min=None,
+                reference=None,
+            )
         return insufficient(
             f"best_price_30 missing and only {history_days} day(s) of own "
             f"history (< {min_history_dates}) — no reference to check against"
@@ -288,6 +328,45 @@ def classify_akcija(
 
     if reference_min is None or reference is None:  # defensive: refs non-empty
         return insufficient("no usable reference among best_price_30 and history")
+
+    if in_row_no_discount:
+        # special == regular: the claim needs a reference to be judged fake.
+        if reference_min <= current:
+            # Positive evidence: the lowest known reference is at or below the
+            # claimed price, so the price never dropped below it — the "sale"
+            # adds no discount and the claim is not genuine.
+            return FlagResult(
+                verdict=Verdict.NOT_GENUINE,
+                reason=(
+                    f"akcija price {current} equals the row's own regular "
+                    f"price {regular}, but the lowest known reference "
+                    f"{reference_min} ({reference}) shows the price never "
+                    "dropped below it — the discount claim is not genuine"
+                ),
+                current_price=current,
+                best_price_30=chain_best,
+                regular_price=regular,
+                history_min=history_min,
+                history_days=history_days,
+                reference_min=reference_min,
+                reference=reference,
+            )
+        # No reference shows a lower day: neutral, no accusation.
+        return FlagResult(
+            verdict=Verdict.NO_DISCOUNT,
+            reason=(
+                f"akcija price {current} equals the row's own regular price "
+                f"{regular}; the lowest known reference {reference_min} "
+                f"({reference}) is not below it — no discount evidence either way"
+            ),
+            current_price=current,
+            best_price_30=chain_best,
+            regular_price=regular,
+            history_min=history_min,
+            history_days=history_days,
+            reference_min=reference_min,
+            reference=reference,
+        )
 
     if current >= reference_min:
         return FlagResult(

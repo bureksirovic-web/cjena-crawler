@@ -1,0 +1,3 @@
+All checks passed!
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+737 passed, 5 skipped, 17 warnings in 81.59s (0:01:21)
