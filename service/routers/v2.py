@@ -46,6 +46,7 @@ Security properties (plan-v2 §11, P14 threat sketch):
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime as dt
 import math
 import re
@@ -133,6 +134,10 @@ MAX_PLAN_STORES = 80
 # when the first ring is empty. Only towns with coordinates can widen.
 PLAN_WIDEN_RADIUS_KM = 15.0
 PLAN_WIDEN_RADIUS_MAX_KM = 30.0
+# Issue bureksirovic-web/cjena-hr#131 (part 1): the plain note for a
+# one-item basket that a store carries. Client-facing text stays Croatian
+# (P18); the English notes elsewhere are tracked in #261.
+ONE_ITEM_NO_SPLIT_NOTE = "Jedan artikl — nema što dijeliti."
 MAX_HISTORY_DAYS = 1095  # ~3 years; beyond that the UI uses weekly-only views
 MAX_LIST_LIMIT = 1000
 # Row cap for the public store-list endpoints (/v2/stores/ and
@@ -2372,6 +2377,25 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
         result = await asyncio.to_thread(optimize_basket, store_prices, basket)
     except (ValueError, TypeError) as exc:  # malformed qty/ean/price → 400
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    # Issue bureksirovic-web/cjena-hr#131 (part 1): a 1-item cart needs no
+    # split, so the optimiser's thin-coverage phrasing ("coverage too thin
+    # ... only 1 of 1 basket items (100%)") is a contradiction — 100 % of
+    # the cart IS carried, there is simply nothing to divide. When the
+    # basket is exactly 1 item AND a store carries it (recommendation
+    # "single"), replace the note with the plain sentence and clear the
+    # degraded flag: a 1-item cart is not "degraded coverage", it is "no
+    # split possible". Honest degraded semantics kept: when NO store
+    # carries the item the recommendation is "none" — a genuine gap — so
+    # degraded stays True and the explanatory note stays. A still-present
+    # 1-item pair/three_store block keeps its honest untrustworthy_reason;
+    # the frontend hides both (recommendation is "single", never pair).
+    if (
+        result.basket_size == 1
+        and result.recommendation == "single"
+        and result.single is not None
+    ):
+        result = dataclasses.replace(result, note=ONE_ITEM_NO_SPLIT_NOTE, degraded=False)
 
     def _store_ref(store_id: str) -> dict[str, Any]:
         meta = store_meta.get(store_id, {})

@@ -1,0 +1,84 @@
+# PRE-FIX run of tests/test_plan_note_131.py (issue #131 part 1) — 2026-12-07T11:04:45+01:00
+# HEAD: df0cb8b — no fix applied yet; test file as committed.
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/cjena-crawler/plan-note-131/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/cjena-crawler/plan-note-131
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 5 items
+
+tests/test_plan_note_131.py::test_one_item_cart_gets_plain_note_not_thin_coverage FAILED [ 20%]
+tests/test_plan_note_131.py::test_one_item_cart_duplicate_ean_is_still_one_item FAILED [ 40%]
+tests/test_plan_note_131.py::test_one_item_cart_no_store_carries_it_still_degrades PASSED [ 60%]
+tests/test_plan_note_131.py::test_multi_item_thin_cart_keeps_thin_coverage_note PASSED [ 80%]
+tests/test_plan_note_131.py::test_two_item_thin_cart_not_plain_note PASSED [100%]
+
+=================================== FAILURES ===================================
+_____________ test_one_item_cart_gets_plain_note_not_thin_coverage _____________
+
+api = <function api.<locals>._client at 0x7fdf98595d00>
+
+    def test_one_item_cart_gets_plain_note_not_thin_coverage(api):
+        """The #131 repro: 1 item carried by 2+ stores. Pre-fix the endpoint
+        answered degraded=True with 'coverage too thin ... only 1 of 1 basket
+        items (100%)'. Post-fix: plain Croatian note, degraded=False."""
+        pool = FakePool(
+            town=TOWN,
+            stores=[
+                _store(1, "plodine", "P1", "Ilica 1"),
+                _store(2, "konzum", "K2", "Trg 2"),
+            ],
+            products={"X": 101},
+            chain_products=[{"id": 1001, "chain_id": 1, "product_id": 101}],
+            prices=[_price(1001, 1, 1.00), _price(1001, 2, 2.00)],
+        )
+        r = api(pool).post(PLAN_URL, json={"town": "zagreb", "items": [{"ean": "X", "qty": 1}]})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["basket_size"] == 1
+        assert body["recommendation"] == "single"
+>       assert body["degraded"] is False  # no split possible != degraded coverage
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert True is False
+
+tests/test_plan_note_131.py:158: AssertionError
+______________ test_one_item_cart_duplicate_ean_is_still_one_item ______________
+
+api = <function api.<locals>._client at 0x7fdf98333600>
+
+    def test_one_item_cart_duplicate_ean_is_still_one_item(api):
+        """Two raw entries with the same EAN sum to basket_size 1 server-side;
+        the plain note must apply too (the split is still impossible)."""
+        pool = FakePool(
+            town=TOWN,
+            stores=[_store(1, "plodine", "P1", "Ilica 1")],
+            products={"X": 101},
+            chain_products=[{"id": 1001, "chain_id": 1, "product_id": 101}],
+            prices=[_price(1001, 1, 1.00)],
+        )
+        r = api(pool).post(
+            PLAN_URL,
+            json={"town": "zagreb", "items": [{"ean": "X", "qty": 1}, {"ean": "X", "qty": 2}]},
+        )
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["basket_size"] == 1
+        assert body["degraded"] is False
+>       assert body["note"] == PLAIN_ONE_ITEM_NOTE
+E       AssertionError: assert 'Buy everythi...is impossible' == 'Jedan artikl...što dijeliti.'
+E         
+E         - Jedan artikl — nema što dijeliti.
+E         + Buy everything at Ilica 1 for €3.00. only one store in town — a two-store visit is impossible
+
+tests/test_plan_note_131.py:182: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /home/tomi/worktrees/cjena-crawler/plan-note-131/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_plan_note_131.py::test_one_item_cart_gets_plain_note_not_thin_coverage
+FAILED tests/test_plan_note_131.py::test_one_item_cart_duplicate_ean_is_still_one_item
+==================== 2 failed, 3 passed, 1 warning in 0.40s ====================
