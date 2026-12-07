@@ -195,17 +195,32 @@ def test_basket_unknown_ean_reported_not_fatal(client, basket_fixture):
 
 def test_basket_bounds_and_validation(client, basket_fixture):
     fx = basket_fixture
-    # > 50 items -> 4xx (AC10 control)
+    # > 50 items -> 400 (AC10 control). The contract is MAX_BASKET_ITEMS = 50
+    # (service/routers/v2.py): the endpoint rejects only len(ean_list) > 50,
+    # with detail exactly "Basket is limited to 50 items".
     many = ",".join(f"{9000000000000 + i}" for i in range(51))
     r = client.get("/v2/basket/", params={"town": fx["town"], "eans": many})
     assert r.status_code == 400
-    assert "50" in r.json()["detail"]
+    assert r.json()["detail"] == "Basket is limited to 50 items"
 
-    # exactly 50 -> accepted (all unknown, but bounded and honest)
+    # exactly 50 -> ACCEPTED with 200 (issue #44: this used to be
+    # `in (200, 400)`, which passed even if the API rejected at-limit
+    # requests). All 50 EANs are synthetic, so the honest 200 payload must
+    # report every one as unknown, leave every store incomplete, and rank
+    # nobody.
+    exactly_50 = [f"{9000000000000 + i}" for i in range(50)]
     r = client.get(
-        "/v2/basket/", params={"town": fx["town"], "eans": many[: 50 * 14 - 1]}
+        "/v2/basket/", params={"town": fx["town"], "eans": ",".join(exactly_50)}
     )
-    assert r.status_code in (200, 400)  # 13-digit eans; only the count rule matters
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["items_requested"] == 50
+    assert body["unknown_eans"] == exactly_50
+    assert body["stores"], "the fixture town must have stores"
+    assert all(s["complete"] is False for s in body["stores"])
+    assert all(s["total"] is None for s in body["stores"])
+    assert body["ranking"] == []
+    assert body["cheapest"] is None
 
     # empty / missing
     assert (
@@ -236,3 +251,77 @@ def test_basket_injection_strings_are_data(client, basket_fixture):
     body = r.json()
     assert len(body["unknown_eans"]) == 1  # the injection string is just an unknown EAN
     assert body["stores"], "the real EAN still resolved"
+
+
+def test_basket_boundary_offline_fake_db(monkeypatch):
+    """Offline companion for the 50-item boundary (issue #44).
+
+    The DB-backed tests above skip when no seeded test DB exists; this test
+    fakes the v2 pool (``service.routers.v2._v2db``) so the at-limit and
+    over-limit contract is provable WITHOUT a database:
+
+    - 51 distinct EANs -> 400 with detail exactly
+      "Basket is limited to 50 items", rejected BEFORE any DB access (the
+      fake records zero queries);
+    - exactly 50 distinct EANs -> 200 with the honest payload: items_requested
+      50, all 50 reported unknown, the single fake store incomplete with
+      missing_count 50 and total null, empty ranking, cheapest null.
+    """
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import service.routers.v2 as v2mod
+
+    class FakeV2Db:
+        def __init__(self):
+            self.queries: list[tuple[str, tuple]] = []
+
+        async def fetchrow(self, sql, *args):
+            self.queries.append((sql, args))
+            if "cjena.towns" in sql:
+                return {"name": "Fakestown"}
+            return None
+
+        async def fetch(self, sql, *args):
+            self.queries.append((sql, args))
+            if "cjena.store_town" in sql:
+                return [
+                    {
+                        "store_id": 1,
+                        "chain_code": "lidl",
+                        "store_code": "S1",
+                        "address": "Testing 1",
+                    }
+                ]
+            # No product/chain-product rows: every requested EAN is unknown.
+            return []
+
+    fake = FakeV2Db()
+    monkeypatch.setattr(v2mod, "_v2db", lambda: fake)
+    app = FastAPI()
+    app.include_router(v2mod.router, prefix="/v2")  # same mount as service.main
+    client = TestClient(app)
+
+    # over-limit (51 distinct EANs): rejected before the DB is touched
+    many = ",".join(f"{9000000000000 + i}" for i in range(51))
+    r = client.get("/v2/basket/", params={"town": "fake-town", "eans": many})
+    assert r.status_code == 400
+    assert r.json()["detail"] == "Basket is limited to 50 items"
+    assert fake.queries == [], "over-limit basket must be rejected before DB access"
+
+    # at-limit (exactly 50 distinct EANs): accepted, honest 200 payload
+    exactly_50 = [f"{9000000000000 + i}" for i in range(50)]
+    r = client.get(
+        "/v2/basket/", params={"town": "fake-town", "eans": ",".join(exactly_50)}
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["items_requested"] == 50
+    assert body["unknown_eans"] == exactly_50
+    assert len(body["stores"]) == 1
+    s = body["stores"][0]
+    assert s["complete"] is False
+    assert s["missing_count"] == 50
+    assert s["total"] is None
+    assert body["ranking"] == []
+    assert body["cheapest"] is None

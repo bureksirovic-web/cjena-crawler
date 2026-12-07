@@ -288,10 +288,24 @@ def test_three_store_scan_cap_is_reported_not_crashed():
     assert res.three_store is None
     assert res.three_store_reason is not None
     assert "cap" in res.three_store_reason
-    # The pair result stands (single = A at 1.00; pair total ties it, saving
-    # 0.00 -> single stands; the point is the endpoint still answers).
-    assert res.recommendation in {"single", "pair"}
+    # Exact expected value, derived from the fixture (issue #44: this used to
+    # be `in {"single", "pair"}`, which passes whatever the optimiser decides):
+    #   * best single: A carries x at €1.00 — the cheapest complete option;
+    #   * best pair: A+B still totals €1.00 (A already covers x, B adds
+    #     nothing), so pair.saving_vs_single = €0.00;
+    #   * threshold = max(€2.00 floor, 5 % * €1.00 = €0.05) = €2.00, and a
+    #     zero saving never clears it (basket_opt: "never claim a zero
+    #     saving" — saving must be > 0 AND >= threshold);
+    #   * three-store: capped out (three_store is None), so no three_store
+    #     claim is possible.
+    # => the recommendation is exactly "single".
+    assert res.recommendation == "single"
+    assert res.single is not None
+    assert res.single.total == Decimal("1.00")
     assert res.pair is not None
+    assert res.pair.total == Decimal("1.00")
+    assert res.pair.saving_vs_single == Decimal("0.00")
+    assert res.min_saving_required_eur == Decimal("2.00")
 
 
 def test_three_store_impossible_with_two_stores():
