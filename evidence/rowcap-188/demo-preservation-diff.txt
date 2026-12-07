@@ -1,0 +1,12 @@
+basketplan-virovitica.json: OK  added_keys=- removed=- diffs=-
+basketplan-zagreb.json: OK  added_keys=- removed=- diffs=-
+product-egg.json: OK  added_keys=- removed=- diffs=-
+product-milk.json: OK  added_keys=- removed=- diffs=-
+search-kruh-virovitica.json: OK  added_keys=- removed=- diffs=-
+search-mlijeko-virovitica.json: OK  added_keys=- removed=- diffs=-
+search-mlijeko-zagreb.json: OK  added_keys=- removed=- diffs=-
+stores-virovitica.json: OK  added_keys=['has_more', 'offset', 'total'] removed=- diffs=-
+stores-zagreb.json: OK  added_keys=['has_more', 'offset', 'total'] removed=- diffs=-
+towns-virovitica-stores.json: OK  added_keys=['count', 'has_more', 'limit', 'offset', 'total'] removed=- diffs=-
+towns-zagreb-stores.json: OK  added_keys=['count', 'has_more', 'limit', 'offset', 'total'] removed=- diffs=-
+VERDICT: DEMO PRESERVED — all pre-existing keys and rows identical; only additive pagination keys added
