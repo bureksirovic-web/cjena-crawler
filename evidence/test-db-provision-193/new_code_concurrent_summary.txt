@@ -1,0 +1,33 @@
+NEW CODE under concurrent pytest runs — measured 2026-12-07, this rig.
+
+Method: evidence/test-db-provision-193/new_code_race_demo.sh — 10 iterations of TWO
+concurrent pytest processes running the scratch-DB tests (tests/test_db_provision_193.py
++ tests/test_codex_fixes.py, both on the NEW per-call-unique role/DB provisioning):
+
+    CJENA_REQUIRE_DB=1 CJENA_CODEXFIX_REQUIRE_DB=1 uv run --frozen pytest -q -o addopts= \
+      tests/test_db_provision_193.py tests/test_codex_fixes.py &   # proc A
+    (same command) &                                              # proc B
+    wait   (repeat x10)
+
+iter 1: A rc=0 (8 passed in 23.14s) | B rc=0 (8 passed in 23.17s)
+iter 2: A rc=0 (8 passed in 17.23s) | B rc=0 (8 passed in 17.24s)
+iter 3: A rc=0 (8 passed in 28.24s) | B rc=0 (8 passed in 28.34s)
+iter 4: A rc=0 (8 passed in 27.34s) | B rc=0 (8 passed in 27.41s)
+iter 5: A rc=0 (8 passed in 25.80s) | B rc=0 (8 passed in 25.85s)
+iter 6: A rc=0 (8 passed in 23.74s) | B rc=0 (8 passed in 23.65s)
+iter 7: A rc=0 (8 passed in 15.93s) | B rc=0 (8 passed in 16.01s)
+iter 8: A rc=0 (8 passed in 22.22s) | B rc=0 (8 passed in 22.15s)
+iter 9: A rc=0 (8 passed in 30.18s) | B rc=0 (8 passed in 30.16s)
+iter 10: A rc=0 (8 passed in 14.94s) | B rc=0 (8 passed in 15.01s)
+NEW CODE: 20 passing process-runs out of 20
+
+Result: 20 of 20 concurrent process-runs passed (8 tests per run, 0 failures).
+Contrast: old_code_concurrent_summary.txt — 10 of 20 failed under the old
+shared-role / fixed-name pattern. Per-call unique role names
+(cjena_scratch_<pid>_<random>) and unique scratch-DB names make concurrent
+processes immune by construction: no shared object is ever ALTERed or
+created twice.
+
+Also verified in the same session: ruff format/check and ty green on all
+changed files (line-length 88); tests/test_db_provision_193.py 6/6 passed
+standalone; tests/test_codex_fixes.py 2/2 passed standalone.

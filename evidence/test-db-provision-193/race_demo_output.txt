@@ -1,0 +1,17 @@
+== OLD pattern: one cluster-global role, two processes, interleaved ALTERs ==
+NOTICE:  role "cjena_racedemo_shared" does not exist, skipping
+proc A: CREATE ROLE cjena_racedemo_shared PASSWORD <random-A>  (provision_scratch, proc A)
+proc A: connect with its password ............ OK
+proc B: ALTER ROLE cjena_racedemo_shared PASSWORD <random-B>  (provision_scratch, proc B)
+proc A: reconnect with OLD password .......... FAIL (password authentication failed)
+proc B: connect with its password ............ OK
+
+== NEW pattern: per-run role names (cjena_racedemo_<pid>), interleaved provisioning ==
+proc A: CREATE ROLE cjena_racedemo_a_101492 PASSWORD <random-A>
+proc B: CREATE ROLE cjena_racedemo_b_101492 PASSWORD <random-B>   (concurrent, no shared object)
+proc B: ALTER ROLE cjena_racedemo_b_101492 PASSWORD <random-B>     (B's own role only)
+proc a_101492: connect with its password ............ OK
+proc b_101492: connect with its password ............ OK
+
+VERDICT: shared-role ALTER pattern breaks the other process's DSN mid-run;
+per-run role names make concurrent processes immune by construction.
