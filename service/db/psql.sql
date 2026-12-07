@@ -26,6 +26,16 @@ CREATE TABLE IF NOT EXISTS chains (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Retail segment of a chain, needed by the NN 101/2026 daily price-list
+-- obligation so grocery search/compare can exclude non-grocery chains by
+-- default (issue #511; field-name contract on #491, comments 7494686520
+-- and 7494806867: VARCHAR(20), NULL behaves as grocery, allowed values
+-- pinned by service/chain_categories.py CATEGORIES). Additive and
+-- idempotent; no backfill required. Rollback:
+-- ALTER TABLE chains DROP COLUMN category;
+ALTER TABLE chains
+ADD COLUMN IF NOT EXISTS category VARCHAR(20);
+
 -- Chain stats table to store statistics of loaded data per chain
 CREATE TABLE IF NOT EXISTS chain_stats (
     id SERIAL PRIMARY KEY,

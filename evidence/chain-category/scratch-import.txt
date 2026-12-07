@@ -1,0 +1,16 @@
+$ uv run --frozen python evidence/chain-category/scratch-import.py
+scratch database: cjena_scratchdb_281570_83b19229
+private role:     cjena_scratch_281570_0f979d26
+owner set:        ALTER DATABASE cjena_scratchdb_281570_83b19229 OWNER TO cjena_scratch_281570_0f979d26
+extensions:       cube, earthdistance, pg_trgm, unaccent pre-created as superuser
+schema:           psql.sql applied (trgm index defect tolerated)
+workaround:       search_path set + trgm index created
+grants:           DML + sequence rights on scratch tables
+create_tables:    schema verified current via service.db
+row:            code='scratch_electronics' category='electronics_home'
+row:            code='scratch_null' category=None
+assert:         NULL category reads as None — OK
+list_chains:    {'scratch_electronics': 'electronics_home', 'scratch_null': None}
+assert:         list_chains returns category, None when NULL — OK
+cleanup:        scratch database and role dropped
+exit: 0
