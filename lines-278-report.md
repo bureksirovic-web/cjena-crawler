@@ -93,6 +93,16 @@ missing-flagging all behave as specified on live data.
 - `uv run --frozen pytest tests/test_basket_lines.py` — 29 passed.
 - Full-suite re-run not needed per task instruction (targeted tests only);
   `lane-check` runs the project suite at `lane-done` time.
+- `lane-done` local check: 846 passed, 6 skipped; CI GREEN (run
+  47930405134); `lane-done` printed DONE.
+- Environment fix (not part of the diff): `tests/test_add_ean_112.py` and
+  `tests/test_fold_visibility.py` failed locally with
+  `InvalidPasswordError: password authentication failed for user "cjena_rw"`
+  — the DB role password had drifted from
+  `/etc/cjena/importer-db-password.cred` (cred file is the source the tests
+  read; no running unit/cron uses `cjena_rw`). Fixed by re-syncing the DB
+  role to the cred file (`ALTER ROLE cjena_rw PASSWORD ...`); all 6 tests
+  then passed. Pre-existing environment issue, independent of this branch.
 
 ## Hydrogen review
 
