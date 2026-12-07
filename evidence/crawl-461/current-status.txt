@@ -1,0 +1,5 @@
+brodokomerc                    -/1            -/4065                -/4065  no
+lorenco                   3/6  50%  26586/31322  85%      38390/60123  64%  no
+bure                      3/3 100%  15845/17283  92%      28406/30888  92%  no
+stanic                        -/31            -/2613               -/50714  no
+34/38 complete; crawled 0, replaced 0
