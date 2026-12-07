@@ -3,11 +3,17 @@
 Design constraints (issues #66/#67; auth-threat-report §4.1/§4.2; basket-plan
 D1/D2):
 
-- **Display name only.** No password, no email, no OAuth. Contact data
-  (email/phone) is a GDPR surface awaiting the owner's decision on issue
-  #68; the safe default built here is name + town only, and town stays
-  client-side (plan D3). Adding contact data later is a small extension
-  (one column + one form field + a retention decision), not a rebuild.
+- **Display name + OPTIONAL contact details.** Name stays required. Email
+  and phone are optional (owner decision, issue #68 comment 7471803187:
+  "registration collects CONTACT DETAILS, not just name+town" — the minimal
+  set the owner approved is optional email + optional phone; town stays
+  client-side per plan D3). Both fields are bounded, format-validated, and
+  stored verbatim (stripped) in the columns the #68 migration adds
+  (users.email VARCHAR(320), users.phone VARCHAR(32)); a pre-migration
+  schema still accepts name-only registrations (backwards compatible —
+  service/db/reg.py drops the contact details with a warning, never errors).
+  Retention: forever (owner decision, issue #21 comment 7471803458); the
+  GDPR surface is documented in reg-contacts-report.md.
 - **Server-generated CSPRNG api_key.** ``secrets.token_urlsafe(32)`` = 256
   bits, fits the schema's ``VARCHAR(64)``; never sequential, never derived
   from name/town/time (#67). The key is returned ONCE, in the creating
@@ -16,7 +22,14 @@ D1/D2):
 - **Bounded writes (#67).** The endpoint reuses the existing v2 per-IP
   sliding-window rate limiter (imported from service.routers.v2 — the same
   instance guarding every /v2 route), and ``name`` is capped at the
-  schema's own VARCHAR(255) bound.
+  schema's own VARCHAR(255) bound; ``email`` at 320 (RFC 5321) and
+  ``phone`` at 32 (the migration's own column bound).
+- **PII discipline in logs (#66/#67 allowances).** Log lines carry lengths
+  and boolean flags only — never name, email, phone, or the key. Error
+  details name the RULE ("email is not a valid address"), never the
+  submitted value; the response may echo the contact details back to the
+  same client that submitted them (same channel, same bytes), but nothing
+  else may see them.
 - **Fail-closed DB path (#66/#54 pattern).** Writes go through
   RegisterDatabase (service/db/reg.py): INSERT-only pool, ``cjena_reg``
   role, post-connect ``current_user`` guard, and NO fallback to the writer
@@ -30,6 +43,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import secrets
 
 import asyncpg
@@ -45,6 +59,28 @@ logger = logging.getLogger("service.register")
 # The schema's own bound: users.name VARCHAR(255) (upstream psql.sql).
 # #67: "cap name length at the schema's 255" — the column is the contract.
 MAX_NAME_LEN = 255
+# #68 bounds: email at RFC 5321's path limit, phone at the migration's
+# own VARCHAR(32). Both are storage-side contracts, like name's 255.
+MAX_EMAIL_LEN = 320
+MAX_PHONE_LEN = 32
+
+# Lenient-but-honest email shape: one @, a dot in the domain, no spaces or
+# control characters, local part ≤64 and domain labels 1–63 chars. This is
+# NOT a deliverability check (no MX lookup — registration must not do DNS
+# I/O); it only refuses values that are obviously not addresses.
+_EMAIL_RE = re.compile(
+    r"^[A-Za-z0-9!#$%&'*+/=?^_`{|}~.-]+@"
+    r"[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
+    r"(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$"
+)
+# Phone: keep the letters/spaces/punctuation the user typed (display), but
+# require that at least MIN_PHONE_DIGITS … MAX_PHONE_DIGITS actual digits
+# survive, separators being space/hyphen/parens/dot. E.164 bounds the digit
+# count (≤15); the floor (6) refuses "1" and "12" typos while staying
+# tolerant of national formats with trunk prefixes.
+MIN_PHONE_DIGITS = 6
+MAX_PHONE_DIGITS = 15
+_PHONE_SEPARATORS = re.compile(r"[ \-().]")
 
 router = APIRouter(
     tags=["Registration (Cjena.hr)"],
@@ -56,14 +92,29 @@ router = APIRouter(
 
 
 class RegisterRequest(BaseModel):
-    """Name only. No email/phone fields until the owner decides #68."""
+    """Name (required) + optional email and phone (#68 owner decision).
+
+    Absent email/phone keys, empty strings, and whitespace-only strings all
+    mean "not provided" — old clients that post only ``name`` keep working
+    (backwards compatibility).
+    """
 
     name: str = Field(min_length=1, max_length=MAX_NAME_LEN)
+    email: str | None = Field(default=None, max_length=MAX_EMAIL_LEN)
+    phone: str | None = Field(default=None, max_length=MAX_PHONE_LEN)
 
 
 class RegisterResponse(BaseModel):
     id: int
     name: str
+    # The contact details as stored (None when not provided). Echoed back to
+    # the submitting client only — the same channel that carried them in.
+    email: str | None = None
+    phone: str | None = None
+    # Review of PR #150 (S2 #4): honest persistence flag. False when contact
+    # details were sent but the pre-migration schema dropped them, so the
+    # client can tell the user instead of echoing values that were not stored.
+    contacts_stored: bool = True
     # Returned ONCE, in the creating response. Clients store it and send it
     # as an Authorization bearer header only — never a query parameter.
     api_key: str
@@ -84,11 +135,75 @@ def key_log_prefix(api_key: str) -> str:
     return hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:8]
 
 
+def _normalize_optional(value: str | None) -> str | None:
+    """Trim and collapse "not provided": None, "" and whitespace → None."""
+    if value is None:
+        return None
+    stripped = value.strip()
+    return stripped or None
+
+
+def _validate_email(email: str | None) -> str | None:
+    """Return the trimmed email or None; raise 422 on a bad format.
+
+    The error detail names the RULE, never the submitted value (#66/#67:
+    error responses go to the client, but the same text may land in
+    server-side error tracking — a submitted email must not leak there).
+    """
+    if email is None:
+        return None
+    if len(email) > MAX_EMAIL_LEN:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"email must be at most {MAX_EMAIL_LEN} characters",
+        )
+    if not _EMAIL_RE.match(email) or len(email.split("@", 1)[0]) > 64:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="email is not a valid address",
+        )
+    # Consecutive dots are a classic typo ("ana..b@…", "ex..hr"); the regex
+    # above allows dots in local parts, so refuse ".." anywhere explicitly.
+    if ".." in email:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="email is not a valid address",
+        )
+    return email
+
+
+def _validate_phone(phone: str | None) -> str | None:
+    """Return the trimmed phone or None; raise 422 on a bad shape.
+
+    Same discipline as _validate_email: the detail names the rule, not the
+    input. The stored value keeps the user's separators (display form);
+    validation counts digits after removing them.
+    """
+    if phone is None:
+        return None
+    # One optional leading "+" (country code); separators may appear anywhere
+    # after it. The digit count is what the bound applies to.
+    body = phone[1:] if phone.startswith("+") else phone
+    digits = _PHONE_SEPARATORS.sub("", body)
+    if not digits.isdigit():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="phone must contain digits (optionally spaces, hyphens, dots or parentheses)",
+        )
+    if not MIN_PHONE_DIGITS <= len(digits) <= MAX_PHONE_DIGITS:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"phone must contain {MIN_PHONE_DIGITS} to {MAX_PHONE_DIGITS} digits",
+        )
+    return phone
+
+
 @router.post(
     "/users/",
     response_model=RegisterResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Register a display name; returns a one-time api_key (Cjena.hr)",
+    summary="Register a display name (+ optional email/phone); returns a "
+    "one-time api_key (Cjena.hr)",
 )
 async def register_user(payload: RegisterRequest) -> RegisterResponse:
     name = payload.name.strip()
@@ -107,6 +222,11 @@ async def register_user(payload: RegisterRequest) -> RegisterResponse:
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"name must be at most {MAX_NAME_LEN} characters",
         )
+
+    # Contact details: absent / empty / whitespace-only all mean "not
+    # provided". Validation errors name the rule, never the input.
+    email = _validate_email(_normalize_optional(payload.email))
+    phone = _validate_phone(_normalize_optional(payload.phone))
 
     if not settings.reg_db_dsn.strip():
         # Fail closed, naming the variable — the #54/#66 pattern. Never
@@ -134,14 +254,14 @@ async def register_user(payload: RegisterRequest) -> RegisterResponse:
 
     api_key = generate_api_key()
     try:
-        row = await db.insert_user(name, api_key)
+        row = await db.insert_user(name, api_key, email=email, phone=phone)
     except asyncpg.exceptions.UniqueViolationError:
         # The UNIQUE constraint on api_key is the schema's backstop; a
         # collision is ~2^-256 per pair, but retry once with a fresh key
         # rather than surfacing a 500 for bad luck.
         api_key = generate_api_key()
         try:
-            row = await db.insert_user(name, api_key)
+            row = await db.insert_user(name, api_key, email=email, phone=phone)
         except asyncpg.exceptions.UniqueViolationError as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -150,17 +270,28 @@ async def register_user(payload: RegisterRequest) -> RegisterResponse:
 
     # Log the hash prefix and the user id — NEVER the key (#67,
     # auth-threat-report §5). A log file is world-readable to anything
-    # with host access; the key is a bearer credential.
+    # with host access; the key is a bearer credential. Contact details
+    # appear as LENGTHS and presence flags only: name_len follows the #67
+    # pattern (lengths, not content), and email_len/phone_len are None
+    # when the field was not provided — no value ever reaches a log.
     logger.info(
-        "registered user_id=%s name_len=%d key_sha256_8=%s",
+        "registered user_id=%s name_len=%d email_len=%s phone_len=%s key_sha256_8=%s",
         row["id"],
         len(name),
+        len(email) if email is not None else None,
+        len(phone) if phone is not None else None,
         key_log_prefix(api_key),
     )
 
+    stored = bool(row.get("contacts_stored", True))
     return RegisterResponse(
         id=row["id"],
         name=name,
+        # When contacts were sent but dropped (pre-migration schema), echo
+        # None rather than values that were never persisted (#150 S2 #4).
+        email=email if stored else None,
+        phone=phone if stored else None,
+        contacts_stored=stored,
         api_key=api_key,
         created_at=row["created_at"],
     )

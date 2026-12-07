@@ -35,6 +35,14 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
+[tool.ruff]
+# Explicit so local runs match CI: without this, ruff walks up to
+# /home/tomi/Research/jobs/2026-12-06-cjena-hr/pyproject.toml (line-length 100)
+# and local `ruff format` disagrees with the CI checkout (default 88).
+# Found 2026-12-07 while PR #15 CI failed on formatting only.
+line-length = 88
+target-version = "py313"
+
 [tool.uv]
 # starlette >=1.3.1 is the floor that clears all 7 starlette advisories
 # (#95). fastapi >=0.133 already allows starlette unbounded in its metadata,
