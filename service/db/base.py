@@ -54,6 +54,18 @@ class Database(ABC):
         """
         List all chains in the database.
 
+        Each returned ``ChainWithId`` carries the chain's retail
+        ``category`` (issue #511, NN 101/2026; field contract on #491):
+        ``Optional[str]``, ``None`` when unset (NULL behaves as grocery;
+        allowed values pinned by ``service.chain_categories.CATEGORIES``).
+
+        The ``category`` field on the ``Chain`` model and the column in
+        the ``list_chains`` SELECT live in ``service/db/models.py`` and
+        ``service/db/psql.py`` — outside this lane's owned files
+        (ownership hook); the ready-to-apply patch is kept at
+        ``evidence/chain-category/models-psql-followup.patch`` and is
+        tracked in chain-category-report.md.
+
         Returns:
             A list of Chain objects representing all chains.
         """

@@ -1,0 +1,29 @@
+diff --git i/service/db/models.py w/service/db/models.py
+index 456e2fd..4c466cd 100644
+--- i/service/db/models.py
++++ w/service/db/models.py
+@@ -16,6 +16,9 @@ class User:
+ @dataclass(frozen=True, slots=True, kw_only=True)
+ class Chain:
+     code: str
++    # Retail segment per NN 101/2026 (issue #511, contract on #491);
++    # None (NULL in chains.category) behaves as grocery.
++    category: Optional[str] = None
+ 
+ 
+ @dataclass(frozen=True, slots=True, kw_only=True)
+diff --git i/service/db/psql.py w/service/db/psql.py
+index 69b1880..52e639e 100644
+--- i/service/db/psql.py
++++ w/service/db/psql.py
+@@ -167,7 +167,9 @@ class PostgresDatabase(Database):
+ 
+     async def list_chains(self) -> list[ChainWithId]:
+         async with self._get_conn() as conn:
+-            rows = await conn.fetch("SELECT id, code FROM chains")
++            # category added per issue #511 (NN 101/2026, contract #491);
++            # NULL reads back as None (behaves as grocery).
++            rows = await conn.fetch("SELECT id, code, category FROM chains")
+             return [ChainWithId(**row) for row in rows]
+ 
+     async def list_latest_chain_stats(self) -> list[ChainStats]:
