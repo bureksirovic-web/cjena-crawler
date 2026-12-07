@@ -1,0 +1,28 @@
+crawl date:     2026-12-07
+scratch database: cjena_scratchdb_2844008_35458bf7
+private role:     cjena_scratch_2844008_5bc04da7
+owner set:        ALTER DATABASE cjena_scratchdb_2844008_35458bf7 OWNER TO cjena_scratch_2844008_5bc04da7
+extensions:       cube, earthdistance, pg_trgm, unaccent pre-created
+schema:           psql.sql applied (trgm index defect tolerated)
+workaround:       search_path set + trgm index created
+grants:           DML + sequence rights on scratch tables
+stand-in:         cjena.fold_runs created + granted
+crawled:        3 stores (limited from 44 to 3 for politeness), 47368 distinct products, 112808 price rows -> /tmp/intersport-scratch-import/2026-12-07/intersport
+archive:        /tmp/intersport-scratch-import/2026-12-07.zip
+importer:       uv run --frozen python -m service.db.import /tmp/intersport-scratch-import/2026-12-07 --skip-stats
+importer DB_DSN points at: 127.0.0.1:5432/cjena_scratchdb_2844008_35458bf7
+  2026-12-08 00:31:17,971:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+  2026-12-08 00:42:04,022:importer:INFO:Imported 112808 new prices for intersport
+  2026-12-08 00:42:04,024:importer:INFO:Imported 1 chains in 646 seconds
+importer:       exited 0
+--- scratch DB row counts ---
+chains(code='intersport'):  1
+stores:                3   (crawler wrote 3)
+products:              47360  (crawler distinct products 47368)
+prices:                112808   (crawler wrote 112808)
+prices anchor_price:   112741
+prices sale flag:      54347
+prices available:      112808  (of which unavailable: 42392)
+cjena.fold_runs:       1 (verdict=folded)
+verify:           row counts match the crawler output — OK
+cleanup:        scratch database and role dropped
