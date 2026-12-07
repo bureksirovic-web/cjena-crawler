@@ -372,9 +372,7 @@ def test_mixed_rows_are_not_relabeled(client_factory):
         product=PRODUCT,
         cp_rows=cps,
         latest_rows=[
-            _latest_row(
-                unit_price=Decimal("2.25"), regular=Decimal("0.45"), cp_id=100
-            ),
+            _latest_row(unit_price=Decimal("2.25"), regular=Decimal("0.45"), cp_id=100),
             _latest_row(
                 unit_price=Decimal("1.85"),
                 regular=Decimal("1.85"),

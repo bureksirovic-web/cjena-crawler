@@ -116,7 +116,11 @@ async def main() -> None:
             latest_rows = [
                 dict(r)
                 for r in await conn.fetch(
-                    _LATEST_SQL, [cp["id"] for cp in cp_rows], dt.date.today(), None, False
+                    _LATEST_SQL,
+                    [cp["id"] for cp in cp_rows],
+                    dt.date.today(),
+                    None,
+                    False,
                 )
             ]
             cp_pid = {cp["id"]: cp["product_id"] for cp in cp_rows}
@@ -127,11 +131,14 @@ async def main() -> None:
                     rows_by_pid.setdefault(pid, []).append(r)
             for pid in pids:
                 prod_cps = [cp for cp in cp_rows if cp["product_id"] == pid]
-                grouped = _aggregate_chains(prod_cps, rows_by_pid.get(pid, []), chains, None)
+                grouped = _aggregate_chains(
+                    prod_cps, rows_by_pid.get(pid, []), chains, None
+                )
                 for code, rows in grouped.items():
                     # is this (product, chain) pair a candidate?
                     if not any(
-                        r["product_id"] == pid and r["chain_id"] == code_to_chain_id.get(code)
+                        r["product_id"] == pid
+                        and r["chain_id"] == code_to_chain_id.get(code)
                         for r in batch
                     ):
                         continue

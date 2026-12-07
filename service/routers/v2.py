@@ -61,6 +61,7 @@ from common.barcodes import normalize_barcode
 from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
 from service.config import settings
+
 # cjena-crawler #45: the unit-price semantics ("EUR per base unit of the family"),
 # the unit-token -> family table and the per-family plausible pack-size range
 # live in service.pack_size; the router reuses them instead of duplicating
