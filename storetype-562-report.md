@@ -26,6 +26,15 @@ not a hardcoded chain map.
   an EXACT key set; `store_type` was added to the sanctioned set with a
   comment (the only change there; precedent: pr #70 extended its ownership
   for the same reason). The lane-owners glob was extended to cover it.
+- Lane metadata (`lane-owners`, worktree-local, not repo content): extended
+  with the files the mandatory lines-278 merge brings into the branch diff
+  (`service/basket_lines.py`, `tests/test_basket_lines.py`,
+  `tests/test_threat_controls.py`, `tests/test_v2_public.py`,
+  `lines-278-report.md`, `evidence/lines-278/*`) so `lane-done`'s ownership
+  re-check passes while pr #70 is still unmerged — the same pattern pr #70
+  itself used. Also fixed the metadata's `fork/service/routers/v2.py` typo
+  (the real diff path is `service/routers/v2.py`; the lines-278 lane's
+  metadata uses the unprefixed form).
 
 ## Scope decisions
 
