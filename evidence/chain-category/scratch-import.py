@@ -42,8 +42,15 @@ def superuser(sql: str, database: str | None = None) -> str:
 def superuser_no_stop(database: str, sql_text: str) -> None:
     """Run SQL with ON_ERROR_STOP=0 (tolerates the trgm index defect)."""
     cmd = [
-        "sudo", "-n", "-u", "postgres", "psql",
-        "-v", "ON_ERROR_STOP=0", "-d", database,
+        "sudo",
+        "-n",
+        "-u",
+        "postgres",
+        "psql",
+        "-v",
+        "ON_ERROR_STOP=0",
+        "-d",
+        database,
     ]
     r = subprocess.run(cmd, input=sql_text, capture_output=True, text=True, timeout=120)
     # The trgm index error is expected and tolerated on fresh DBs.
@@ -68,8 +75,10 @@ async def main() -> None:
         print(f"owner set:        ALTER DATABASE {prov.database} OWNER TO {prov.role}")
         for ext in ("cube", "earthdistance", "pg_trgm", "unaccent"):
             superuser(f"CREATE EXTENSION IF NOT EXISTS {ext}", database=prov.database)
-        print("extensions:       cube, earthdistance, pg_trgm, unaccent "
-              "pre-created as superuser")
+        print(
+            "extensions:       cube, earthdistance, pg_trgm, unaccent "
+            "pre-created as superuser"
+        )
 
         # 3. Apply psql.sql as superuser (ON_ERROR_STOP=0 tolerates the
         #    documented trgm index defect on fresh DBs).
@@ -104,8 +113,7 @@ async def main() -> None:
             database=prov.database,
         )
         superuser(
-            "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO "
-            + prov.role,
+            "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO " + prov.role,
             database=prov.database,
         )
         print("grants:           DML + sequence rights on scratch tables")
@@ -126,18 +134,16 @@ async def main() -> None:
         conn = await asyncpg.connect(prov.dsn)
         try:
             await conn.execute(
-                "INSERT INTO chains (code, category) VALUES "
-                "($1, $2), ($3, NULL)",
+                "INSERT INTO chains (code, category) VALUES ($1, $2), ($3, NULL)",
                 "scratch_electronics",
                 "electronics_home",
                 "scratch_null",
             )
-            rows = await conn.fetch(
-                "SELECT code, category FROM chains ORDER BY code"
-            )
+            rows = await conn.fetch("SELECT code, category FROM chains ORDER BY code")
             for row in rows:
-                print(f"row:            code={row['code']!r} "
-                      f"category={row['category']!r}")
+                print(
+                    f"row:            code={row['code']!r} category={row['category']!r}"
+                )
             null_row = next(r for r in rows if r["code"] == "scratch_null")
             assert null_row["category"] is None, "NULL category must read as None"
             print("assert:         NULL category reads as None — OK")
@@ -151,11 +157,15 @@ async def main() -> None:
         from service.db.models import Chain
 
         if "category" not in {f.name for f in dc_fields(Chain)}:
-            print("list_chains:    skipped — Chain model has no category field "
-                  "(apply evidence/chain-category/models-psql-followup.patch)")
+            print(
+                "list_chains:    skipped — Chain model has no category field "
+                "(apply evidence/chain-category/models-psql-followup.patch)"
+            )
             await db.close()
             return
-        chains = {c.code: c.category for c in await db.list_chains()}
+        # getattr with default: ty cannot see the patched field statically
+        # (the guard above already proved it exists at runtime).
+        chains = {c.code: getattr(c, "category", None) for c in await db.list_chains()}
         print(f"list_chains:    {chains}")
         assert chains.get("scratch_electronics") == "electronics_home"
         assert chains.get("scratch_null") is None
