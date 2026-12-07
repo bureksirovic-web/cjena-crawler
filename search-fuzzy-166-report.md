@@ -133,6 +133,31 @@ CJENA_REQUIRE_V2_DB=1 uv run pytest -> 595 passed, 1 skipped, 17 warnings in 31.
 (The 1 skip is a pre-existing DB-independent test; no new skips were
 introduced — the live-DB test runs here because the live DB is reachable.)
 
+## Review fixes (independent review of PR #16, review-16-report.md)
+
+- **S2-1 (fixed):** `len(q)` counted Unicode code points, so an NFD-composed
+  `šećer` (7 code points) skipped the ≤5-char override and still timed out
+  (live repro: 2.001 s cancellation at 0.15; 0.52 s at 0.3 —
+  `evidence/search-fuzzy-166/nfd-secer-repro.out`). Fix: the rule now
+  measures the unaccented base length (`_query_base_len`, combining marks
+  removed after NFD), so NFC and NFD forms take the same path. Tests:
+  `test_nfd_composed_short_query_takes_the_override` (unit) and the NFD
+  variant inside `test_live_issue_queries_within_statement_timeout` (live:
+  0.524 s).
+- **S3-3 (fixed):** stale comment at the `_MIN_SEARCH_CHARS` block claimed
+  the effective timeout was 30 s; corrected to state that the pool's
+  `server_settings` override the role-level 30 s to 2000 ms.
+- **S3-5 (fixed):** the `finally: txn.rollback()` in `ro.py` could mask the
+  original query exception; rollback failure is now logged (warning) instead
+  of raised over the real error — the pool discards a broken connection on
+  release anyway.
+- **S3-4 (fixed):** `test_short_non_fuzzy_query_skips_the_override` pins
+  that the `fuzzy=false` path passes no `set_config` kwarg.
+- Recorded, no action (per review): S3-1 report-figure nit on the 1.1 s
+  worst-case claim (≥6-char margin at 0.15 is thin; monitor `/v2/search/`
+  p99), S3-2 CI cannot prove the timeout fix itself (live-DB test skips in
+  CI; inherent to the setup).
+
 ## Evidence
 
 - `evidence/search-fuzzy-166/old-0.15-timeout-repro.sql/.out` — the old
@@ -146,7 +171,11 @@ introduced — the live-DB test runs here because the live DB is reachable.)
   0.217 comment claim corrected (measured 0.25) and the best live matches
   for `mljeko` (0.385, 0.357, 0.294).
 - `evidence/search-fuzzy-166/live-timings.txt` — criterion-1 pytest output
-  (all nine issue queries through the real router code path).
+  (all nine issue queries plus the NFD `šećer` through the real router code
+  path).
+- `evidence/search-fuzzy-166/nfd-secer-repro.sql/.out` — the review S2
+  repro: NFD `šećer` cancelled at 2000.4 ms at 0.15, 95 rows in 534 ms at
+  0.3.
 
 ## Rollback
 

@@ -48,6 +48,7 @@ from __future__ import annotations
 import datetime as dt
 import math
 import re
+import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
 
@@ -599,14 +600,29 @@ _SHORT_QUERY_MAX_LEN = 5
 _SHORT_QUERY_FUZZY_THRESHOLD = "0.3"
 
 
+def _query_base_len(q: str) -> int:
+    """Length of ``q`` with combining marks removed (NFD form).
+
+    The <=5-char rule must measure the query the way the DB does: a client
+    may send 'šećer' NFD-composed (7 code points: s + U+030C + e + c +
+    U+0301 + e + r — copy-paste from documents, some keyboards/IMEs), and
+    raw ``len(q)`` would then classify it as "long" and run it at 0.15,
+    which times out (review finding, PR #16). Counting the unaccented
+    characters makes the classification encoding-independent.
+    """
+    decomposed = unicodedata.normalize("NFD", q)
+    return sum(1 for c in decomposed if not unicodedata.combining(c))
+
+
 def _fuzzy_set_config(q: str) -> tuple[tuple[str, str], ...]:
     """Transaction-local GUC overrides for one fuzzy search query.
 
     Returns the pg_trgm threshold override for short queries (at most
-    ``_SHORT_QUERY_MAX_LEN`` chars); longer queries get no override and run
-    at the pool default. Pure function — unit-tested without a DB.
+    ``_SHORT_QUERY_MAX_LEN`` base characters, combining marks excluded);
+    longer queries get no override and run at the pool default. Pure
+    function — unit-tested without a DB.
     """
-    if len(q) <= _SHORT_QUERY_MAX_LEN:
+    if _query_base_len(q) <= _SHORT_QUERY_MAX_LEN:
         return (("pg_trgm.similarity_threshold", _SHORT_QUERY_FUZZY_THRESHOLD),)
     return ()
 
@@ -761,8 +777,11 @@ async def _build_products_response(
 # index degenerates to returning 100% of the table — a 1-char substring query
 # took 1,596 ms as cjena_ro (index scan rows=155588) vs 15 ms for 3+ chars.
 # Measured while cjena_ro's statement_timeout was 2 s (one request consumed
-# 80% of that budget); the timeout is since 30 s (ro-hardening), which only
-# widens the window a degenerate pattern can hold a pool connection. The
+# 80% of that budget). The role still carries statement_timeout=30 s at
+# role level, but the pool's server_settings (service/db/ro.py) override it
+# per connection to V2_STATEMENT_TIMEOUT_MS (default 2000 ms), so the
+# EFFECTIVE timeout is 2 s — a degenerate pattern can hold a pool connection
+# for the full budget. The
 # floor converts the degenerate case into an instant 422 before any DB work.
 # Query(min_length=1) is unchanged: the whitespace-only case keeps the legacy
 # empty-200 behaviour below.

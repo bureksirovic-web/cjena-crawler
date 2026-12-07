@@ -94,6 +94,55 @@ def test_pool_default_threshold_is_historic_value():
     assert DEFAULT_TRGM_SIMILARITY_THRESHOLD == "0.15"
 
 
+def test_nfd_composed_short_query_takes_the_override():
+    """S2 fix (review of PR #16): 'šećer' sent NFD-composed is 7 code
+    points (s + U+030C + e + c + U+0301 + e + r). Raw len(q) would classify
+    it as long and run it at 0.15, which timed out at 2.001 s on the live
+    DB. The rule measures the unaccented base length, so NFD and NFC forms
+    both take the 0.3 override."""
+    import unicodedata
+
+    from service.routers.v2 import _fuzzy_set_config
+
+    nfc = unicodedata.normalize("NFC", "šećer")
+    nfd = unicodedata.normalize("NFD", "šećer")
+    assert len(nfc) == 5
+    assert len(nfd) == 7  # the trap: raw code-point count says "long"
+    expected = (("pg_trgm.similarity_threshold", "0.3"),)
+    assert _fuzzy_set_config(nfc) == expected
+    assert _fuzzy_set_config(nfd) == expected
+
+
+def test_short_non_fuzzy_query_skips_the_override(monkeypatch):
+    """Pin: the substring (fuzzy=false) path NEVER receives a set_config
+    override — the trigram threshold is irrelevant for LIKE queries, and
+    the kwarg must stay absent so duck-typed fake DBs without the
+    parameter keep working (tests/test_v2_akcija_wiring.py::FakeDB)."""
+    import service.routers.v2 as v2mod
+
+    seen: list[dict] = []
+
+    class RecordingDB:
+        async def fetch(self, sql, *args, **kwargs):
+            seen.append(kwargs)
+            return []
+
+    monkeypatch.setattr(v2mod, "_v2db", lambda: RecordingDB())
+
+    async def run():
+        # Short query + fuzzy=false: no override (v2.py `if fuzzy else ()`).
+        await v2mod._search_matched_product_ids("sir", 20, None, False)
+        # Short query + fuzzy=true: override present.
+        await v2mod._search_matched_product_ids("sir", 20, None, True)
+
+    asyncio.run(run())
+    assert len(seen) == 2
+    assert seen[0] == {}, f"fuzzy=false must pass no kwargs, got {seen[0]}"
+    assert seen[1].get("set_config") == (("pg_trgm.similarity_threshold", "0.3"),), (
+        seen[1]
+    )
+
+
 # --------------------------------------------------------------------------
 # 2. Integration against the seeded test DB (skipped without a DSN)
 # --------------------------------------------------------------------------
@@ -220,9 +269,15 @@ def test_live_issue_queries_within_statement_timeout(live_dsn, monkeypatch):
     (_search_matched_product_ids incl. the threshold policy), completes
     against the live read-only DB inside the production 2000 ms
     statement_timeout. At the old pool-wide 0.15 all of these were
-    cancelled at 2.0 s (measured, evidence/search-fuzzy-166/)."""
+    cancelled at 2.0 s (measured, evidence/search-fuzzy-166/). The NFD
+    composition of 'šećer' is included: raw len() would have classified
+    it as long (7 code points) and it timed out at 2.001 s (review S2)."""
+    import unicodedata
+
     import service.routers.v2 as v2mod
     from service.db.ro import ReadOnlyDatabase
+
+    queries = [*ISSUE_QUERIES, unicodedata.normalize("NFD", "šećer")]
 
     async def run():
         db = ReadOnlyDatabase(live_dsn, statement_timeout_ms=2000)
@@ -232,7 +287,7 @@ def test_live_issue_queries_within_statement_timeout(live_dsn, monkeypatch):
             # assignment of a lambda fails the callable-type check.
             monkeypatch.setattr(v2mod, "_v2db", lambda: db)
             results = {}
-            for q in ISSUE_QUERIES:
+            for q in queries:
                 t0 = time.perf_counter()
                 rows = await v2mod._search_matched_product_ids(q, 20, None, True)
                 results[q] = (time.perf_counter() - t0, len(rows))

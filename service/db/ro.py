@@ -27,11 +27,14 @@ read-only" is enforced by the code surface, not by review alone.
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Sequence
 from typing import Any
 
 import asyncpg
+
+logger = logging.getLogger(__name__)
 
 # Roles the public API must NEVER run as, even if an operator points
 # V2_DB_DSN at them: the writer role and any superuser. (Issue #54 defence in
@@ -162,7 +165,18 @@ class ReadOnlyDatabase:
                     await conn.fetchval("SELECT set_config($1, $2, true)", key, value)
                 return await conn.fetch(query, *args)
             finally:
-                await txn.rollback()
+                # Rollback failure must not MASK the original query
+                # exception (e.g. QueryTimeoutError): the pool discards a
+                # broken connection on release anyway, so a failed rollback
+                # is logged, not raised over the real error.
+                try:
+                    await txn.rollback()
+                except Exception:
+                    logger.warning(
+                        "set_config transaction rollback failed; pool will "
+                        "discard the connection",
+                        exc_info=True,
+                    )
 
     async def fetchrow(self, query: str, *args: Any) -> asyncpg.Record | None:
         async with self._require_pool().acquire() as conn:
