@@ -197,10 +197,14 @@ role deliberately lacks DDL, issue #58); the schema fix-up applies the same
   The branch was fast-forwarded onto `gh/main` so the adapter stacks on the
   merged category work; the ordering intent (category field available before
   the adapter) is satisfied. No sleep/re-check loop was needed.
-- **CI note (#503).** If `lane-done --wait` reports "account payments have
-  failed" (billing outage #503), the lane is **DONE-by-local-checks**: local
-  check is green (936 passed, 6 skipped); CI is blocked by #503, not by this
-  change. No CI retry loops.
+- **CI result.** `lane-done --wait` re-ran after the ty fix: local check green
+  (936 passed, 6 skipped) and **CI GREEN** (build pass, 55 s,
+  run 47926379841). The #503 billing outage did **not** occur, so no
+  DONE-by-local-checks fallback was needed. The first CI attempt failed only on
+  a `ty` unresolved-import in this lane's own evidence script
+  (`evidence/adapter-jysk/scratch-import.py` imported `_db_provision` by a bare
+  `sys.path` name); fixed by importing it as `tests._db_provision`, matching the
+  established `evidence/chain-category/scratch-import.py` pattern.
 - **Follow-ups (out of lane scope):**
   - Registration of `jysk` in `crawler/crawl.py` (`CRAWLERS`) and
     `service/chain_names.py` is **pending a registry lane** — this lane does
