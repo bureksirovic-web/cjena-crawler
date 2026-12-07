@@ -250,9 +250,7 @@ def test_name_only_registration_backwards_compatible(reg_client, reg_dsn):
 
 def test_empty_and_whitespace_contacts_mean_absent(reg_client, reg_dsn):
     """email/phone = "" or whitespace → treated as not provided, not blank."""
-    r = reg_client.post(
-        "/v2/users/", json={"name": "Prazna Polja", "email": "  ", "phone": ""}
-    )
+    r = reg_client.post("/v2/users/", json={"name": "Prazna Polja", "email": "  ", "phone": ""})
     assert r.status_code == 201, r.text
     body = r.json()
     assert body["email"] is None and body["phone"] is None
@@ -311,13 +309,9 @@ def test_invalid_email_rejected_422(reg_client, bad):
 
 
 def test_oversized_email_rejected_422(reg_client):
-    r = reg_client.post(
-        "/v2/users/", json={"name": "Netko", "email": "a" * 321}
-    )
+    r = reg_client.post("/v2/users/", json={"name": "Netko", "email": "a" * 321})
     assert r.status_code == 422
-    r = reg_client.post(
-        "/v2/users/", json={"name": "Netko", "email": "x" * 65 + "@" + "y" * 254}
-    )
+    r = reg_client.post("/v2/users/", json={"name": "Netko", "email": "x" * 65 + "@" + "y" * 254})
     assert r.status_code == 422, "local part > 64 accepted"
 
 
@@ -408,9 +402,7 @@ def test_contacts_not_logged_pii_discipline(reg_client, caplog):
     email = "tihi.podatci@example.hr"
     phone = "+385911112222"
     with caplog.at_level(logging.INFO, logger="service.register"):
-        r = reg_client.post(
-            "/v2/users/", json={"name": name, "email": email, "phone": phone}
-        )
+        r = reg_client.post("/v2/users/", json={"name": name, "email": email, "phone": phone})
     assert r.status_code == 201, r.text
     logged = caplog.text
     assert name not in logged, "name leaked into logs"
@@ -455,9 +447,7 @@ def test_missing_columns_degrades_not_errors(monkeypatch, caplog):
 
             return {
                 "id": 424242,
-                "created_at": datetime.datetime(
-                    2026, 12, 7, 5, 0, tzinfo=datetime.timezone.utc
-                ),
+                "created_at": datetime.datetime(2026, 12, 7, 5, 0, tzinfo=datetime.timezone.utc),
             }
 
     class _FakePool:

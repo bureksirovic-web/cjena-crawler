@@ -188,14 +188,12 @@ def _validate_phone(phone: str | None) -> str | None:
     if not digits.isdigit():
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="phone must contain digits (optionally spaces, hyphens, "
-            "dots or parentheses)",
+            detail="phone must contain digits (optionally spaces, hyphens, dots or parentheses)",
         )
     if not MIN_PHONE_DIGITS <= len(digits) <= MAX_PHONE_DIGITS:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"phone must contain {MIN_PHONE_DIGITS} to "
-            f"{MAX_PHONE_DIGITS} digits",
+            detail=f"phone must contain {MIN_PHONE_DIGITS} to {MAX_PHONE_DIGITS} digits",
         )
     return phone
 
@@ -277,8 +275,7 @@ async def register_user(payload: RegisterRequest) -> RegisterResponse:
     # pattern (lengths, not content), and email_len/phone_len are None
     # when the field was not provided — no value ever reaches a log.
     logger.info(
-        "registered user_id=%s name_len=%d email_len=%s phone_len=%s "
-        "key_sha256_8=%s",
+        "registered user_id=%s name_len=%d email_len=%s phone_len=%s key_sha256_8=%s",
         row["id"],
         len(name),
         len(email) if email is not None else None,

@@ -323,10 +323,7 @@ def test_keys_are_not_sequential():
     from service.routers import users as users_router
 
     keys = [users_router.generate_api_key() for _ in range(50)]
-    ints = [
-        int.from_bytes(base64.urlsafe_b64decode(k + "=" * (-len(k) % 4)), "big")
-        for k in keys
-    ]
+    ints = [int.from_bytes(base64.urlsafe_b64decode(k + "=" * (-len(k) % 4)), "big") for k in keys]
     diffs = {b - a for a, b in zip(ints, ints[1:])}
     assert len(diffs) > 10, "keys look sequential/low-entropy"
 
@@ -471,8 +468,7 @@ def test_rate_limit_429_fires(reg_client):
     v2_router._limiter = SlidingWindowRateLimiter(max_requests=3)
     try:
         codes = [
-            reg_client.post("/v2/users/", json={"name": f"burst-{i}"}).status_code
-            for i in range(4)
+            reg_client.post("/v2/users/", json={"name": f"burst-{i}"}).status_code for i in range(4)
         ]
         assert codes[:3] == [201, 201, 201], codes
         assert codes[3] == 429, codes
@@ -502,10 +498,7 @@ def test_no_fallback_to_writer_dsn(reg_client, monkeypatch):
         r = reg_client.post("/v2/users/", json={"name": "fallback-probe"})
         assert r.status_code == 503
         assert "REG_DB_DSN" in r.json()["detail"]
-        assert (
-            "cjena_rw" not in r.json()["detail"]
-            or "never falls back" in r.json()["detail"]
-        )
+        assert "cjena_rw" not in r.json()["detail"] or "never falls back" in r.json()["detail"]
     finally:
         # reg_client fixture teardown restores; ensure the module-level reg
         # DSN is back for later tests in this module.
@@ -578,6 +571,4 @@ def test_key_not_in_git_tracked_files():
         cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     )
     # git grep exits 1 when there are no matches — that is the PASS state.
-    assert result.returncode == 1, (
-        f"generated key found in tracked files:\n{result.stdout}"
-    )
+    assert result.returncode == 1, f"generated key found in tracked files:\n{result.stdout}"

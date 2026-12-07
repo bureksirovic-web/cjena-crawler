@@ -257,8 +257,7 @@ class RegisterDatabase:
                 # the two-column INSERT — no contact column is referenced, so
                 # a pre-migration table still accepts these registrations.
                 row = await conn.fetchrow(
-                    "INSERT INTO users (name, api_key) VALUES ($1, $2) "
-                    "RETURNING id, created_at",
+                    "INSERT INTO users (name, api_key) VALUES ($1, $2) RETURNING id, created_at",
                     name,
                     api_key,
                 )
