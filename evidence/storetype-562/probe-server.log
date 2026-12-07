@@ -1,0 +1,10 @@
+INFO:     Started server process [2014204]
+INFO:     Waiting for application startup.
+WARNING:root:REG_DB_DSN not set: the registration endpoint (POST /v2/users/) will answer 503 and never falls back to DB_DSN (issue #66).
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8201 (Press CTRL+C to quit)
+INFO:     127.0.0.1:38770 - "GET /v2/basket/?town=otocac&eans=3850108020656,3859890611158,3856028414315 HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+INFO:     Application shutdown complete.
+INFO:     Finished server process [2014204]
