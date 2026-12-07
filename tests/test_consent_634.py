@@ -75,6 +75,25 @@ def _resolve_reg_dsn() -> str | None:
     return None
 
 
+@pytest.fixture(autouse=True)
+def _reset_registration_limiter():
+    """Isolate the registration budget per test.
+
+    service.routers.users carries a module-global 5-per-hour per-IP
+    registration limiter (J2 hardening). This module issues six registration
+    POSTs and earlier lanes may already have spent the shared "testclient"
+    budget in the same pytest session, so without a reset the sixth POST
+    429s. Reset before AND after each test — the same isolation
+    test_register_contacts.py / test_users_register.py apply — leaving the
+    production budget untouched.
+    """
+    from service.routers import users
+
+    users._registration_limiter.reset()
+    yield
+    users._registration_limiter.reset()
+
+
 @pytest.fixture(scope="module")
 def reg_dsn() -> str:
     dsn = _resolve_reg_dsn()

@@ -343,3 +343,22 @@ def test_cap_load_80_stores_50_items(app_factory):
         f"\n[180] 80 stores x 50 items end-to-end wall-clock: {elapsed * 1000:.1f} ms"
     )
     assert elapsed < 10.0
+
+
+def test_plan_keeps_pseudo_ean_when_normalizer_returns_none(app_factory, monkeypatch):
+    from service.routers import v2
+
+    ean = "test:123"
+    pool = _make_pool(1, 1)
+    pool.products[ean] = pool.products.pop("E000")
+    real_normalize = v2.normalize_barcode
+    monkeypatch.setattr(
+        v2,
+        "normalize_barcode",
+        lambda value: None if value == ean else real_normalize(value),
+    )
+    response = TestClient(app_factory(pool)).post(
+        PLAN_URL, json={"town": "zagreb", "items": [{"ean": ean, "qty": 2}]}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["single"]["total"] == 2.02

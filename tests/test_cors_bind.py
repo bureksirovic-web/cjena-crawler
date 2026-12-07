@@ -24,6 +24,10 @@ credentials are off unless an operator opts in with an explicit origin list.
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -63,14 +67,13 @@ def test_cors_credentials_default_off(monkeypatch):
     monkeypatch.delenv("CORS_ORIGINS", raising=False)
     s = Settings()
     assert s.cors_allow_credentials is False
-    assert s.cors_origins == ["*"]
+    assert s.cors_origins == []
 
 
-def test_wildcard_plus_credentials_refused_at_boot(monkeypatch):
-    """The exact issue-#57 combination (wildcard origins + credentials) is
-    refused at construction, so it cannot be re-introduced by env alone."""
-    monkeypatch.setenv("CORS_ALLOW_CREDENTIALS", "true")
-    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+@pytest.mark.parametrize("credentials", ["true", "false"])
+def test_wildcard_refused_at_boot(monkeypatch, credentials):
+    monkeypatch.setenv("CORS_ALLOW_CREDENTIALS", credentials)
+    monkeypatch.setenv("CORS_ORIGINS", "*")
     with pytest.raises(ValueError, match="CORS_ORIGINS"):
         Settings()
 
@@ -114,51 +117,44 @@ def test_credentialed_request_from_foreign_origin_is_not_enabled(health_client):
     )
 
 
-def test_public_read_still_allowed_from_any_origin(health_client):
-    """The fix must not break the public API's purpose: an ordinary
-    (non-credentialed) read from ANY origin still gets
-    Access-Control-Allow-Origin: * and no credentials header."""
-    r = health_client.get("/health", headers={"Origin": EVIL})
-    assert r.status_code == 200
-    assert r.headers.get("access-control-allow-origin") == "*"
-    assert "access-control-allow-credentials" not in r.headers
+def test_default_origin_gets_no_cors_grant(health_client):
+    response = health_client.get("/health", headers={"Origin": EVIL})
+    assert response.status_code == 200
+    assert "access-control-allow-origin" not in response.headers
 
 
-def test_preflight_get_with_authorization_succeeds(health_client):
-    """A browser preflight for GET + Authorization (what /v1 consumers send)
-    must still pass, without enabling credentials."""
-    r = health_client.options(
-        "/health",
-        headers={
-            "Origin": EVIL,
-            "Access-Control-Request-Method": "GET",
-            "Access-Control-Request-Headers": "authorization",
+def test_explicit_origin_preflight():
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+from fastapi.testclient import TestClient
+from service.main import app
+
+client = TestClient(app)
+allowed = 'https://a.example'
+headers = {'Origin': allowed, 'Access-Control-Request-Headers': 'authorization'}
+for method in ('GET', 'POST'):
+    response = client.options('/health', headers={**headers, 'Access-Control-Request-Method': method})
+    assert response.status_code == 200, response.text
+    assert response.headers['access-control-allow-origin'] == allowed
+    assert 'access-control-allow-credentials' not in response.headers
+for method in ('PUT', 'DELETE', 'PATCH'):
+    response = client.options('/health', headers={**headers, 'Access-Control-Request-Method': method})
+    assert response.status_code == 400, response.text
+response = client.options('/health', headers={'Origin': 'https://evil.example', 'Access-Control-Request-Method': 'GET'})
+assert response.status_code == 400
+assert 'access-control-allow-origin' not in response.headers
+""",
+        ],
+        env={
+            **os.environ,
+            "CORS_ORIGINS": "https://a.example",
+            "CORS_ALLOW_CREDENTIALS": "false",
         },
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
-    assert r.status_code == 200
-    assert r.headers.get("access-control-allow-origin") == "*"
-    assert "access-control-allow-credentials" not in r.headers
-    assert "GET" in r.headers.get("access-control-allow-methods", "")
-
-
-def test_preflight_rejects_methods_the_routes_do_not_have(health_client):
-    """The middleware refuses methods the app does not serve (400), not
-    waved through with allow-methods: * as it was pre-fix.
-
-    Since issue #66 the app serves GET and POST (POST only on the
-    registration route /v2/users/), so a POST preflight is now ALLOWED;
-    PUT/DELETE/PATCH remain refused — the allow-list is still bounded by
-    what the routes actually use."""
-    r = health_client.options(
-        "/health",
-        headers={"Origin": EVIL, "Access-Control-Request-Method": "POST"},
-    )
-    assert r.status_code == 200  # POST is a served method since #66
-    assert "POST" in r.headers.get("access-control-allow-methods", "")
-    for method in ("PUT", "DELETE", "PATCH"):
-        r = health_client.options(
-            "/health",
-            headers={"Origin": EVIL, "Access-Control-Request-Method": method},
-        )
-        assert r.status_code == 400, method
-        assert "Disallowed CORS method" in r.text
+    assert result.returncode == 0, result.stderr
