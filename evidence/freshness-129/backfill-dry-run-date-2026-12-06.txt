@@ -1,0 +1,31 @@
+chain                date          prices_in  stores  action
+bipa                 2026-12-06     3886048     153  INSERT
+boso                 2026-12-06      985874     281  SKIP (existing 'folded' is a gate verdict)
+bure                 2026-12-06       28406       3  INSERT
+djelo_vodice         2026-12-06      484245      38  INSERT
+eurospin             2026-12-06      180515      45  INSERT
+gavranovic           2026-12-06     1774519     177  INSERT
+ina                  2026-12-06      850235     391  INSERT
+inovine              2026-12-06     1298670     193  INSERT
+jadranka_trgovina    2026-12-06      166112      19  INSERT
+kaufland             2026-12-06     1093454      54  INSERT
+konzum               2026-12-06     5306631     573  SKIP (existing 'folded' is a gate verdict)
+ktc                  2026-12-06      612873      35  INSERT
+lidl                 2026-12-06      352351      63  SKIP (existing 'blocked' is a gate verdict)
+metro                2026-12-06      129093      10  INSERT
+mueller              2026-12-06     3396785      95  INSERT
+ntl                  2026-12-06     1579141     343  SKIP (existing 'folded' is a gate verdict)
+petcentar            2026-12-06      484820      28  INSERT
+petrol               2026-12-06      384774     202  INSERT
+pivac                2026-12-06     1765827     189  INSERT
+plodine              2026-12-06     6211633     154  INSERT
+ribola               2026-12-06      966824     107  INSERT
+spar                 2026-12-06     1950504     141  INSERT
+stridon              2026-12-06      149177      41  INSERT
+studenac             2026-12-06     3963387    1049  SKIP (existing 'blocked' is a gate verdict)
+tisak                2026-12-06     2104701     557  INSERT
+tommy                2026-12-06     1688652      87  SKIP (existing 'blocked' is a gate verdict)
+trgovina-krk         2026-12-06     2901549     753  INSERT
+zoocity              2026-12-06      321389      67  INSERT
+
+DRY RUN: 22 row(s) would be written (6 skipped). Re-run with --apply to write.
