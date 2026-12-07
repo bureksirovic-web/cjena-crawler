@@ -1,0 +1,29 @@
+# Pre-fix flake reproduction for cjena-hr#83 — 2026-12-07T10:47+01:00
+# Setup: fixture anchor query temporarily reverted to the ORIGINAL pre-fix form:
+#   WHERE c.code='lidl' AND p.anchor_price IS NOT NULL GROUP BY pr.ean
+#   ORDER BY count(*) DESC LIMIT 1   (no tie-break, no undated-anchor filter)
+# Result: 3/3 runs FAILED — Postgres' arbitrary tie order currently picks EAN
+#   11210000018 (636 undated anchor rows on konzum/ntl/studenac) every run, so
+#   on today's cjena_api_test data the pre-fix test fails deterministically.
+#   The issue measured intermittent green/red flips on 2026-12-06; the failure
+#   mode is identical: 'assert ch["reference_price_date"] is not None' fails.
+# Loop broke early after 3 consecutive failures (flake reproduced).
+run 1: FAIL (rc=1)
+seeded = {'anchor_ean': '11210000018', 'town_ean': '4335619258129', 'town_ean_row': {'product_id': 12, 'ean': '4335619258129', 'town_stores': 11, 'national_stores': 63, ...}, 'differing_found': False}
+        ean = seeded["anchor_ean"]
+        body = client.get(f"/v2/products/{ean}/").json()
+        assert anchored, f"no chain exposed reference_price for {ean}"
+>           assert ch["reference_price_date"] is not None
+run 2: FAIL (rc=1)
+seeded = {'anchor_ean': '11210000018', 'town_ean': '4335619258129', 'town_ean_row': {'product_id': 12, 'ean': '4335619258129', 'town_stores': 11, 'national_stores': 63, ...}, 'differing_found': False}
+        ean = seeded["anchor_ean"]
+        body = client.get(f"/v2/products/{ean}/").json()
+        assert anchored, f"no chain exposed reference_price for {ean}"
+>           assert ch["reference_price_date"] is not None
+run 3: FAIL (rc=1)
+seeded = {'anchor_ean': '11210000018', 'town_ean': '4335619258129', 'town_ean_row': {'product_id': 12, 'ean': '4335619258129', 'town_stores': 11, 'national_stores': 63, ...}, 'differing_found': False}
+        ean = seeded["anchor_ean"]
+        body = client.get(f"/v2/products/{ean}/").json()
+        assert anchored, f"no chain exposed reference_price for {ean}"
+>           assert ch["reference_price_date"] is not None
+total fails: 3

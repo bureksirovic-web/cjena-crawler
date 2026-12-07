@@ -1,0 +1,7 @@
+# Falsification check — 2026-12-07T10:55:38+01:00
+# Mutation: assert float(ch['reference_price']) + 0.01 in tie_set
+# (simulate an endpoint returning a price 1 cent off the DB tie set)
+Mutation result:
+1 failed, 1 warning in 2.37s
+Reverted (real assertion) result:
+1 passed, 1 warning in 2.32s

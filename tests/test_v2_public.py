@@ -300,23 +300,33 @@ def test_reference_price_exposed(client, dbq, seeded):
     assert anchored, f"no chain exposed reference_price for {ean}"
     for ch in anchored:
         assert ch["reference_price_date"] is not None
-    # The API value must equal the DB's newest anchor for that chain.
-    row = dbq(
-        """
-        SELECT p.anchor_price, p.anchor_price_date
-        FROM public.prices p
-        JOIN public.chain_products cp ON cp.id = p.chain_product_id
-        JOIN public.products pr ON pr.id = cp.product_id
-        JOIN public.chains c ON c.id = cp.chain_id
-        WHERE pr.ean = $1 AND c.code = $2 AND p.anchor_price IS NOT NULL
-        ORDER BY p.anchor_price_date DESC
-        LIMIT 1
-        """,
-        ean,
-        anchored[0]["chain"],
-    )
-    assert row, "anchor row vanished between discovery and assertion"
-    assert float(anchored[0]["reference_price"]) == float(row[0]["anchor_price"])
+    # The API value must be the DB's newest anchor for that chain. Issue #83
+    # hardening: several anchor rows can share the newest anchor_price_date
+    # with different prices, and both the endpoint (max over unordered rows)
+    # and a bare "ORDER BY anchor_price_date DESC LIMIT 1" pick among them
+    # arbitrarily — so compare against the TIE SET of DB anchor prices at the
+    # newest date, not one arbitrary row. Still falsifiable: a stale or
+    # invented price/date is not in the set and fails.
+    for ch in anchored:
+        rows = dbq(
+            """
+            SELECT p.anchor_price, p.anchor_price_date
+            FROM public.prices p
+            JOIN public.chain_products cp ON cp.id = p.chain_product_id
+            JOIN public.products pr ON pr.id = cp.product_id
+            JOIN public.chains c ON c.id = cp.chain_id
+            WHERE pr.ean = $1 AND c.code = $2 AND p.anchor_price IS NOT NULL
+            """,
+            ean,
+            ch["chain"],
+        )
+        assert rows, "anchor rows vanished between discovery and assertion"
+        newest = max(r["anchor_price_date"] for r in rows)
+        assert ch["reference_price_date"] == newest.isoformat()
+        tie_set = {
+            float(r["anchor_price"]) for r in rows if r["anchor_price_date"] == newest
+        }
+        assert float(ch["reference_price"]) in tie_set
 
 
 # --------------------------------------------------------------------------
