@@ -135,7 +135,8 @@ def test_split_records_are_rejoined(crawler):
     # must parse as one complete product.
     header = "Naziv;Sifra;Marka;JedinicaMjere;CijenaJedinice;MaloprodajnaCijena;PosebniOblikProdaje;NazivPosebnogOblika;SidrenaCijena;DatumSidreneCijene;Barkod;Dostupnost"
     text = (
-        header + "\n"
+        header
+        + "\n"
         + "Filter za kamenac;8710103818694;PHILIPS;Kom;;34,00;NE;;34,00;10.09.2026;8720389000720\n"
         + ";Dostupno\n"
         + "Normalan proizvod;2;TEST;Kom;;1,00;NE;;1,00;10.09.2026;;Dostupno\n"

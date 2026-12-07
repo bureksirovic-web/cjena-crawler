@@ -44,7 +44,9 @@ class InstarCrawler(BaseCrawler):
 
     # The date and time at the end of the file name: "...,20261207_0730.csv"
     # (the file name is comma-separated, so the date follows a comma)
-    FILE_DATE_PATTERN = re.compile(r"[_,](?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})_\d{4}\.csv$")
+    FILE_DATE_PATTERN = re.compile(
+        r"[_,](?P<year>\d{4})(?P<month>\d{2})(?P<day>\d{2})_\d{4}\.csv$"
+    )
 
     # "<OIB>,<channel>,<address>,<number>,<list>,<sequence>,<date>_<time>.csv";
     # only the webshop goods list (INTERNET_TRGOVINA / ROBA) is published.
