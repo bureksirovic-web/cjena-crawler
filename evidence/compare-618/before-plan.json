@@ -1,0 +1,102 @@
+{
+    "town": "virovitica",
+    "town_name": "Virovitica",
+    "as_of": "2026-12-08",
+    "items_requested": 3,
+    "basket_size": 3,
+    "stores_considered": 31,
+    "unknown_eans": [],
+    "recommendation": "multi",
+    "degraded": true,
+    "note": "No single store carries all 3 items; buying from Vukovarska 3 A, Stjepana Radi\u0107a 68 and Vukovarska Cesta 5A completes the basket for \u20ac13.27. Caveat: coverage too thin to trust a three-store saving: only 0 of 3 basket items (0%) are carried by 2+ stores.",
+    "single": null,
+    "single_reason": "no store carries all 3 items (best store misses 2)",
+    "pair": null,
+    "pair_reason": "no two stores together carry all items",
+    "three_store": {
+        "store_a": {
+            "store_id": "8190",
+            "store_code": "PJPJ46",
+            "address": "Vukovarska 3 A",
+            "chain": "ktc",
+            "chain_name": "KTC"
+        },
+        "store_b": {
+            "store_id": "303",
+            "store_code": "153",
+            "address": "Stjepana Radi\u0107a 68",
+            "chain": "lidl",
+            "chain_name": "Lidl"
+        },
+        "store_c": {
+            "store_id": "2824",
+            "store_code": "024",
+            "address": "Vukovarska Cesta 5A",
+            "chain": "plodine",
+            "chain_name": "Plodine"
+        },
+        "total": 13.27,
+        "saving_vs_single": null,
+        "improvement_vs_pair": null,
+        "trustworthy": false,
+        "untrustworthy_reason": "coverage too thin to trust a three-store saving: only 0 of 3 basket items (0%) are carried by 2+ stores",
+        "split": [
+            {
+                "ean": "8594163901493",
+                "store_id": "8190",
+                "store_name": "Vukovarska 3 A",
+                "unit_price": 3.29,
+                "qty": 1,
+                "line_total": 3.29
+            },
+            {
+                "ean": "4750456005079",
+                "store_id": "303",
+                "store_name": "Stjepana Radi\u0107a 68",
+                "unit_price": 1.49,
+                "qty": 1,
+                "line_total": 1.49
+            },
+            {
+                "ean": "3856025806502",
+                "store_id": "2824",
+                "store_name": "Vukovarska Cesta 5A",
+                "unit_price": 8.49,
+                "qty": 1,
+                "line_total": 8.49
+            }
+        ]
+    },
+    "three_store_reason": null,
+    "min_saving_required_eur": 2.0,
+    "store_source": "store_town",
+    "radius_km": null,
+    "radius_widened": false,
+    "coverage": {
+        "basket_size": 3,
+        "comparable_items": 0,
+        "coverage_fraction": 0.0,
+        "thin": true,
+        "per_item": [
+            {
+                "ean": "8594163901493",
+                "stores_with_price": 1,
+                "chains_with_price": 1,
+                "comparable": false
+            },
+            {
+                "ean": "4750456005079",
+                "stores_with_price": 1,
+                "chains_with_price": 1,
+                "comparable": false
+            },
+            {
+                "ean": "3856025806502",
+                "stores_with_price": 1,
+                "chains_with_price": 1,
+                "comparable": false
+            }
+        ]
+    },
+    "rule": "F7: only stores stocking EVERY item compete for 'single' \u2014 a store missing items is never cheapest. F8/#147: a two-store visit is recommended only when it saves >= max(\u20ac2.00, 5 % of the best single-store total) (min_saving_required_eur); below that the answer stays 'single'. A three-store visit is recommended only when it beats the best two-store visit by the same threshold. Completion claims (no single store finishes the basket) are exempt from the threshold."
+}
