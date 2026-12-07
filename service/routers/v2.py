@@ -55,6 +55,13 @@ from common.barcodes import normalize_barcode
 from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
 from service.config import settings
+from service.price_flags import (
+    HISTORY_WINDOW_DAYS,
+    FlagResult,
+    HistoryRow,
+    PriceRow,
+    classify_akcija,
+)
 from service.ratelimit import SlidingWindowRateLimiter
 
 
@@ -253,10 +260,79 @@ def parse_base_quantity(raw: str | None) -> float | None:
         return None
 
 
+def _flag_payload(result: FlagResult) -> dict[str, Any]:
+    """FlagResult.numbers() with Decimals converted to floats for JSON."""
+    n = result.numbers()
+    return {
+        "verdict": n["verdict"],
+        "current_price": _f(n["current_price"]),
+        "best_price_30": _f(n["best_price_30"]),
+        "regular_price": _f(n["regular_price"]),
+        "history_min": _f(n["history_min"]),
+        "history_days": n["history_days"],
+        "reference_min": _f(n["reference_min"]),
+        "reference": n["reference"],
+        "reason": n["reason"],
+    }
+
+
+def _chain_akcija(
+    rows: list[dict[str, Any]],
+    history_by_cp: dict[int, list[HistoryRow]],
+) -> dict[str, Any] | None:
+    """Fake-discount verdict for one chain's displayed akcija price (#104).
+
+    The claim is the chain's displayed price: the lowest effective price
+    among the chain's store rows that carry a special (akcija) price. If no
+    store row carries a special price there is no claim to check -> None.
+    References: the chain-wide lowest published `best_price_30` across the
+    chain's rows (a chain-level figure, per price_flags), and our own
+    history rows for the chain's products — classify_akcija re-filters the
+    history to the exact window before the claim row's date.
+    """
+    candidates = [
+        r
+        for r in rows
+        if r.get("special_price") is not None
+        and r["special_price"] > 0
+        and r.get("eff_price") is not None
+        and r.get("price_date") is not None
+    ]
+    if not candidates:
+        return None
+    # The displayed price is the chain's minimum: the claim row is the
+    # cheapest special-price row (ties: newest observation, then store).
+    claim = min(
+        candidates,
+        key=lambda r: (r["eff_price"], -r["price_date"].toordinal(), r["store_id"]),
+    )
+    published = [
+        r["best_price_30"]
+        for r in rows
+        if r.get("best_price_30") is not None and r["best_price_30"] > 0
+    ]
+    chain_best = min(published) if published else None
+    history: list[HistoryRow] = []
+    for cp_id in {r["chain_product_id"] for r in rows}:
+        history.extend(history_by_cp.get(cp_id, ()))
+    result = classify_akcija(
+        PriceRow(
+            price_date=claim["price_date"],
+            regular_price=claim.get("regular_price"),
+            special_price=claim.get("special_price"),
+            best_price_30=claim.get("best_price_30"),
+        ),
+        history,
+        best_price_30=chain_best,
+    )
+    return _flag_payload(result)
+
+
 def _aggregate_chains(
     cps: list[dict[str, Any]],
     latest_rows: list[dict[str, Any]],
     chain_id_to_code: dict[int, str],
+    history_by_cp: dict[int, list[HistoryRow]] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Group per-chain-product latest-price rows into per-chain response rows.
 
@@ -264,6 +340,12 @@ def _aggregate_chains(
     is one row per chain (upstream `/v1` shape), merged with min-of-mins,
     max-of-maxs and a mean-of-means over the store rows (each row is one
     store's latest observation).
+
+    `history_by_cp` (cjena-hr #104): when given (even as an empty dict), each
+    chain row carries an `akcija` key — the fake-discount verdict with its
+    numbers, or None when the chain carries no special-price claim. When
+    None (search/list paths), the key is absent: the response shape is
+    unchanged for them.
     """
     cp_by_id = {cp["id"]: cp for cp in cps}
     by_chain: dict[int, list[dict[str, Any]]] = {}
@@ -295,28 +377,29 @@ def _aggregate_chains(
         chain_cps = [cp for cp in cps if cp["chain_id"] == chain_id]
         head = max(chain_cps, key=lambda cp: len(cp["name"] or ""))
         base_unit, _, raw_unit = parse_base_unit(head["unit"])
-        out.setdefault(code, []).append(
-            {
-                "chain": code,
-                "chain_name": chain_display_name(code),
-                "code": head["code"],
-                "name": head["name"],
-                "brand": head["brand"],
-                "category": head["category"],
-                "unit": base_unit or head["unit"],
-                "raw_unit": raw_unit,
-                "quantity": _s(head["quantity"]),
-                "base_quantity": parse_base_quantity(head["quantity"]),
-                "min_price": _f(min(effs)) if effs else None,
-                "max_price": _f(max(effs)) if effs else None,
-                "avg_price": (_f(sum(effs) / len(effs)) if effs else None),
-                "unit_price_min": _f(min(unit_prices)) if unit_prices else None,
-                "price_date": max(dates).isoformat() if dates else None,
-                "n_stores": len(stores),
-                "reference_price": _f(ref_price),
-                "reference_price_date": ref_date.isoformat() if ref_date else None,
-            }
-        )
+        row: dict[str, Any] = {
+            "chain": code,
+            "chain_name": chain_display_name(code),
+            "code": head["code"],
+            "name": head["name"],
+            "brand": head["brand"],
+            "category": head["category"],
+            "unit": base_unit or head["unit"],
+            "raw_unit": raw_unit,
+            "quantity": _s(head["quantity"]),
+            "base_quantity": parse_base_quantity(head["quantity"]),
+            "min_price": _f(min(effs)) if effs else None,
+            "max_price": _f(max(effs)) if effs else None,
+            "avg_price": (_f(sum(effs) / len(effs)) if effs else None),
+            "unit_price_min": _f(min(unit_prices)) if unit_prices else None,
+            "price_date": max(dates).isoformat() if dates else None,
+            "n_stores": len(stores),
+            "reference_price": _f(ref_price),
+            "reference_price_date": ref_date.isoformat() if ref_date else None,
+        }
+        if history_by_cp is not None:
+            row["akcija"] = _chain_akcija(rows, history_by_cp)
+        out.setdefault(code, []).append(row)
     return out
 
 
@@ -325,13 +408,35 @@ _LATEST_PRICES_SQL = """
            p.chain_product_id, p.store_id, p.price_date,
            {eff} AS eff_price,
            p.regular_price, p.special_price, p.unit_price,
-           p.anchor_price, p.anchor_price_date, p.special_sale_type
+           p.anchor_price, p.anchor_price_date, p.special_sale_type,
+           p.best_price_30
     FROM public.prices p
     WHERE p.chain_product_id = ANY($1::int[])
       AND p.price_date <= $2::date
       AND ($3::int[] IS NULL OR p.store_id = ANY($3::int[]))
       AND ($4::bool OR p.available IS DISTINCT FROM FALSE)
     ORDER BY p.chain_product_id, p.store_id, p.price_date DESC
+"""
+
+# Own-history rows for the fake-discount check (cjena-hr #104): every price
+# row of the product's chain products dated in [from, to) — strictly BEFORE
+# the checked day. Same store scope and availability rule as the displayed
+# prices, so the history the verdict is built on is the history the user can
+# see. The caller fetches a window twice HISTORY_WINDOW_DAYS wide: the claim
+# row's own date can lag the requested date (latest row per store is
+# `<= date`), and classify_akcija re-filters to the exact [claim_date - 30d,
+# claim_date) window — the filter is idempotent, so a wider fetch is safe
+# and a lag beyond 30 days simply yields no history reference (honest
+# INSUFFICIENT_HISTORY).
+_HISTORY_PRICES_SQL = """
+    SELECT p.chain_product_id, p.price_date,
+           {eff} AS eff_price
+    FROM public.prices p
+    WHERE p.chain_product_id = ANY($1::int[])
+      AND p.price_date >= $2::date
+      AND p.price_date < $3::date
+      AND ($4::int[] IS NULL OR p.store_id = ANY($4::int[]))
+      AND ($5::bool OR p.available IS DISTINCT FROM FALSE)
 """
 
 
@@ -518,8 +623,14 @@ async def _build_products_response(
     town_slug: str | None,
     chain_codes: list[str] | None,
     include_unavailable: bool = False,
+    with_akcija: bool = False,
 ) -> list[dict[str, Any]]:
-    """Assemble product payloads with per-chain town-scoped prices."""
+    """Assemble product payloads with per-chain town-scoped prices.
+
+    `with_akcija` (cjena-hr #104): additionally fetch the product's own
+    history in the 30-day window before `date` and attach the per-chain
+    fake-discount verdict (row key `akcija`). Off for search/list.
+    """
     if not product_ids:
         return []
 
@@ -556,6 +667,21 @@ async def _build_products_response(
     latest = await _latest_prices(
         [cp["id"] for cp in cp_rows], date, store_ids, include_unavailable
     )
+    history_by_cp: dict[int, list[HistoryRow]] | None = None
+    if with_akcija:
+        history_by_cp = {}
+        hist_rows = await _v2db().fetch(
+            _HISTORY_PRICES_SQL.format(eff=_EFF.format(a="p")),
+            [cp["id"] for cp in cp_rows],
+            date - dt.timedelta(days=2 * HISTORY_WINDOW_DAYS),
+            date,
+            store_ids,
+            include_unavailable,
+        )
+        for r in hist_rows:
+            history_by_cp.setdefault(r["chain_product_id"], []).append(
+                HistoryRow(price_date=r["price_date"], price=r["eff_price"])
+            )
     chain_id_to_code = await _chain_id_to_code()
 
     # group latest rows per product via cp map
@@ -576,7 +702,7 @@ async def _build_products_response(
         if not cps:
             continue
         grouped = _aggregate_chains(
-            cps, latest_by_product.get(pid, []), chain_id_to_code
+            cps, latest_by_product.get(pid, []), chain_id_to_code, history_by_cp
         )
         # flatten {chain: [rows]} to a list sorted by chain code
         chains_rows = [row for code in sorted(grouped) for row in grouped[code]]
@@ -743,6 +869,11 @@ async def product_detail(
     stores when no town), newest price date, `unit`/`base_quantity` for €/kg
     and €/l rendering, and `reference_price`/`reference_price_date` — the
     bazna (sidrena) cijena required by NN 132/2026.
+
+    Each chain row also carries `akcija` (cjena-hr #104): the fake-discount
+    verdict for the chain's displayed special price, with every number that
+    produced it (current/best_price_30/regular/history_min/reference), or
+    None when the chain carries no special-price claim.
     """
     effective_date = date or dt.date.today()
     key = normalize_barcode(ean) or ean
@@ -758,6 +889,7 @@ async def product_detail(
         town,
         _parse_chain_param(chains),
         include_unavailable,
+        with_akcija=True,
     )
     if not products:
         raise HTTPException(
