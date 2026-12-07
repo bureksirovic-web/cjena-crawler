@@ -420,9 +420,7 @@ async def process_products(
         # Issue #35: restricted-circulation codes resolve chain-scoped, so
         # the stored row is compared against the chain's own product, never
         # against another chain's global merge of the same digits.
-        incoming_product_id = barcodes.get(
-            product_map_key(cp["barcode"], chain_code)
-        )
+        incoming_product_id = barcodes.get(product_map_key(cp["barcode"], chain_code))
         if incoming_product_id is None or incoming_product_id != cur["product_id"]:
             # The barcode changed (or is new): this code now points at a
             # different global product, so the row must be updated.

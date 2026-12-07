@@ -99,6 +99,14 @@ rows already merged in `products` under a bare restricted-code key keep their
 ids; a re-import after the fix will create chain-scoped rows for restricted
 codes (old merged rows become unused; no data loss).
 
+## CI fix round
+
+First `lane-done` run: CI failed on `ruff format --check` (CI formats, local
+`ruff check` does not) — 2 files needed reformatting. Applied
+`uv run --frozen ruff format` to the two owned files, re-ran the full
+acceptance check (exit 0, 755 passed, 5 skipped), refreshed evidence, and
+re-ran `lane-done`.
+
 ## Notes
 
 - Addendum from lead (applies after lane-done): PR title must reference

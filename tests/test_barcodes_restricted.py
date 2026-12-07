@@ -159,16 +159,21 @@ def _write_products_csv(path: Path, rows: list[dict[str, str]]) -> None:
         lines.append(
             ",".join(
                 r.get(col, "")
-                for col in ("product_id", "barcode", "name", "brand",
-                            "category", "unit", "quantity")
+                for col in (
+                    "product_id",
+                    "barcode",
+                    "name",
+                    "brand",
+                    "category",
+                    "unit",
+                    "quantity",
+                )
             )
         )
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def test_import_resolves_restricted_per_chain_and_ean_globally(
-    tmp_path, monkeypatch
-):
+def test_import_resolves_restricted_per_chain_and_ean_globally(tmp_path, monkeypatch):
     fake = FakeDb()
     monkeypatch.setattr(importer, "db", fake)
     # The map _import shares across chains in one run:
