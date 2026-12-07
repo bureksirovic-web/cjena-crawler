@@ -195,4 +195,19 @@ downloads (each < 2 MB, so no trimming was needed):
 
 ## lane-done result
 
-(pending — filled in by the final lane-done run)
+`lane-done /home/tomi/worktrees/cjena-crawler/adapter-links --wait` →
+**DONE**, exit 0.
+
+- Project check: `uv run --frozen ruff check && uv run --frozen pytest -q
+  -o addopts= .` → **839 passed, 6 skipped** (the 6 skips are pre-existing
+  geocoding-DB skips, unrelated to Links).
+- Pushed `lane/adapter-links`; PR opened:
+  **https://github.com/bureksirovic-web/cjena-crawler/pull/65**
+- **CI: GREEN** — the "build (3.13, ubuntu-24.04)" job passed in 34 s. The
+  #503 GH Actions billing outage did not affect this run, so no
+  "local-check-green fallback" note was needed.
+- PR body carries the required registry-lane note (acceptance #5): no edit
+  of `crawler/crawl.py` / `service/chain_names.py` /
+  `service/chain_categories.py`; registration of `links` pending a registry
+  lane.
+- Branch diff vs `gh/main` is exactly the 8 owned files, 1 commit.
