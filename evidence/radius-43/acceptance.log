@@ -1,0 +1,10 @@
+# acceptance run 2026-12-07T15:27:10+01:00
+$ uv run --frozen ruff check
+All checks passed!
+$ uv run --frozen ruff format --check
+134 files already formatted
+$ uv run --frozen ty check
+All checks passed!
+$ uv run --frozen pytest -q -o addopts=
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+744 passed, 6 skipped, 17 warnings in 124.90s (0:02:04)

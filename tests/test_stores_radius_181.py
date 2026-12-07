@@ -16,15 +16,23 @@ genuinely zero ``cjena.store_town`` rows.
 Test layers:
 - Offline (FakePool, no DB): the bug case (filter empties the mapping query
   while mapping rows exist → NO fallback), the PR #14 regression (unmapped
-  town with coords → fallback still runs), and the no-coords case.
+  town with coords → fallback still runs), and the no-coords case. The
+  offline layer also asserts the fallback query's SPATIAL WHERE clause and
+  bound parameters (issue #43), so broken spatial SQL fails offline.
 - Live DB (``client``/``dbq`` fixtures, seeded cjena_api_test by default):
   the same three cases against real Postgres, with the town/chain picks
   computed dynamically from the mapping so no fixture is hardcoded.
   ``CJENA_REQUIRE_V2_DB=1`` turns a missing DSN into a failure;
   ``TEST_DB=cjena`` points the suite at the live read-only cjena DB.
+  Issue #43: cjena_api_test ships 0/2396 stores with lat/lon (measured
+  2026-12-07) and cjena_ro is SELECT-only, so the suite cannot seed
+  earth_point rows there. The live fallback test therefore skips LOUDLY
+  (reason names the missing seed) when the DB genuinely has no in-radius
+  stores, instead of passing vacuously on an empty row list.
 
 The fallback SQL shape itself (earth_box/earth_distance on real Postgres) is
-additionally proven via psql and archived in evidence/stores-radius-181/.
+additionally proven via psql and archived in evidence/stores-radius-181/,
+and offline + seeded-DB in tests/test_radius_spatial.py (issue #43).
 """
 
 from __future__ import annotations
@@ -55,15 +63,20 @@ class FakePool:
         self.stores = stores or []
         self.radius_stores = radius_stores or []
         self.queries: list[str] = []
+        # (sql, args) pairs — issue #43: the bound parameters let offline
+        # tests assert the radius/lat/lon slots, not just the SQL text.
+        self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetchrow(self, sql: str, *args: Any):
         self.queries.append(sql)
+        self.calls.append((sql, args))
         if "FROM cjena.towns" in sql:
             return dict(self.town) if self.town else None
         return None
 
     async def fetch(self, sql: str, *args: Any):
         self.queries.append(sql)
+        self.calls.append((sql, args))
         if "FROM cjena.store_town" in sql:
             return [dict(r) for r in self.stores]
         if "FROM public.stores" in sql:
@@ -233,6 +246,33 @@ def test_unmapped_town_without_radius_uses_max_radius(api):
     assert body["count"] == 1
 
 
+def test_fallback_sql_shape_is_spatial_offline(api):
+    """Issue #43 companion assertion: the offline layer must be able to FAIL
+    on broken spatial SQL. The FakePool used to return pre-canned lists
+    regardless of the WHERE clause; this test asserts the fallback query's
+    full spatial WHERE clause and the bound parameters the router issued —
+    a dropped earth_box/earth_distance, a swapped radius/lat slot or a
+    missing NULL guard fails here, with no DB in sight. The seeded-DB and
+    math layers live in tests/test_radius_spatial.py."""
+    pool = FakePool(
+        town={**TOWN_NO_MAPPING, "town_has_mapping": False},
+        stores=[],
+        radius_stores=[],
+    )
+    r = api(pool).get("/v2/stores/?town=gornji-bogicevci&radius_km=40")
+    assert r.status_code == 200, r.text
+    assert len(pool.calls) == 3  # town (+flag), mapping (empty), fallback
+    sql = pool.calls[2][0]
+    assert "s.earth_point IS NOT NULL" in sql, sql
+    assert "s.earth_point && earth_box(ll_to_earth($2, $3), $1)" in sql, sql
+    assert "earth_distance(s.earth_point, ll_to_earth($2, $3)) <= $1" in sql, sql
+    args = pool.calls[2][1]
+    # ($1 radius in metres, $2/$3 town centre, $4 chain filter, $5/$6 page)
+    assert args[0] == 40_000.0, args
+    assert args[1] == 45.25944, args
+    assert args[2] == 17.23611, args
+
+
 # ---------------------------------------------------------------------------
 # 3. A town WITHOUT coordinates never falls back (no centre to radius around)
 #    and answers with the filtered (empty) result.
@@ -375,6 +415,44 @@ def test_live_unmapped_town_with_coords_falls_back(client, dbq):
     )
     assert body["radius_km"] == 50
     assert body["radius_applied_km"] == 50
+    if not body["stores"]:
+        # Issue #43: cjena_api_test ships 0/2396 stores with lat/lon
+        # (measured 2026-12-07), so the fallback runs but returns 0 rows and
+        # the distance assertions below would be vacuous. Measure whether
+        # the DB genuinely lacks in-radius stores; cjena_ro is SELECT-only
+        # (seeded via sudo -u postgres), so the suite cannot seed
+        # earth_point rows into cjena_api_test — skip LOUDLY with the
+        # missing seed named instead of passing silently. Offline spatial
+        # coverage: test_fallback_sql_shape_is_spatial_offline above and
+        # tests/test_radius_spatial.py (SQL capture, math, seeded DB).
+        coords = dbq("SELECT lat, lon FROM cjena.towns WHERE slug = $1", town)[0]
+        in_radius = int(
+            dbq(
+                """
+                SELECT count(*) AS n
+                FROM public.stores s
+                WHERE s.earth_point IS NOT NULL
+                  AND s.earth_point && earth_box(ll_to_earth($1, $2), 50000)
+                  AND earth_distance(s.earth_point, ll_to_earth($1, $2)) <= 50000
+                """,
+                coords["lat"],
+                coords["lon"],
+            )[0]["n"]
+        )
+        if in_radius == 0:
+            pytest.skip(
+                f"missing seed: DB has no store with earth_point within "
+                f"50 km of {town} (cjena_api_test measured 0/2396 stores "
+                f"with lat/lon on 2026-12-07; cjena_ro is SELECT-only so "
+                f"the suite cannot seed it) — fallback rows cannot be "
+                f"verified live here; offline coverage: "
+                f"test_fallback_sql_shape_is_spatial_offline and "
+                f"tests/test_radius_spatial.py"
+            )
+        pytest.fail(
+            f"fallback returned 0 rows for {town} but {in_radius} stores "
+            f"have earth_point within 50 km — spatial SQL regression"
+        )
     for s in body["stores"]:
         assert s["distance_m"] is not None
         assert s["distance_m"] <= 50_000.0 + 1.0, s

@@ -1,0 +1,11 @@
+# measurements 2026-12-07T15:29:20+01:00 — cjena_api_test via cjena_ro DSN (conftest v2_dsn path)
+$ stores with lat/lon:
+0/2396
+$ towns with coords:
+6392
+$ earth_distance model check (0.09 deg lat):
+10018.802866080707
+haversine R=6378137: 10018.75
+haversine R=6371000: 10007.54
+$ cjena_ro write grants on public.stores:
+false insert / true select
