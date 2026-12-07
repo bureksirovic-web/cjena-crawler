@@ -21,6 +21,7 @@ Pure-function tests: no database, no network.
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Any
 
 import pytest
 
@@ -177,10 +178,9 @@ def test_threshold_validation():
         optimize_basket(stores, basket, min_pair_saving_fraction=Decimal("1.5"))
     with pytest.raises(ValueError):
         optimize_basket(stores, basket, min_pair_saving_eur=Decimal("NaN"))
+    bad_eur: Any = "2.00"
     with pytest.raises(TypeError):
-        optimize_basket(
-            stores, basket, min_pair_saving_eur="2.00"
-        )  # ty: ignore[invalid-argument-type]
+        optimize_basket(stores, basket, min_pair_saving_eur=bad_eur)
     with pytest.raises(TypeError):
         optimize_basket(stores, basket, min_pair_saving_fraction=True)
 
@@ -192,10 +192,9 @@ def test_max_triple_stores_validation():
         optimize_basket(stores, basket, max_triple_stores=0)
     with pytest.raises(ValueError):
         optimize_basket(stores, basket, max_triple_stores=-3)
+    bad_triple: Any = "3"
     with pytest.raises(TypeError):
-        optimize_basket(
-            stores, basket, max_triple_stores="3"
-        )  # ty: ignore[invalid-argument-type]
+        optimize_basket(stores, basket, max_triple_stores=bad_triple)
     with pytest.raises(TypeError):
         optimize_basket(stores, basket, max_triple_stores=True)
 
