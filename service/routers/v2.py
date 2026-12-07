@@ -592,17 +592,33 @@ def _flag_payload(result: FlagResult) -> dict[str, Any]:
 
 def _chain_akcija(
     rows: list[dict[str, Any]],
-    history_by_cp: dict[int, list[HistoryRow]],
+    history_by_cp: dict[int, list[tuple[int | None, HistoryRow]]],
 ) -> dict[str, Any] | None:
     """Fake-discount verdict for one chain's displayed akcija price (#104).
 
     The claim is the chain's displayed price: the lowest effective price
     among the chain's store rows that carry a special (akcija) price. If no
     store row carries a special price there is no claim to check -> None.
-    References: the chain-wide lowest published `best_price_30` across the
-    chain's rows (a chain-level figure, per price_flags), and our own
-    history rows for the chain's products — classify_akcija re-filters the
-    history to the exact window before the claim row's date.
+
+    The claim is ONE branch's sale, so it is judged against THAT branch's
+    own published reference and history window (cjena-crawler #38, F07):
+    another branch's lower figure must not mark a genuine reduction at the
+    claimed branch as not-genuine.
+
+    References, in priority order:
+      * the claimed branch's own published `best_price_30` — the minimum
+        over the rows of the claim's store_id (a branch publishes its own
+        30-day low; other branches' figures are not this branch's floor);
+      * FALLBACK (#104 semantics, kept so a claim whose branch publishes
+        no figure of its own is still checked against the only evidence
+        available): the chain-wide lowest published `best_price_30`;
+      * own history rows attributed to the claim's branch — history rows
+        attributed to ANOTHER store are dropped (their cheapness proves
+        nothing about the claimed branch); rows with no store attribution
+        are kept (prices.store_id is NOT NULL, so this only happens for
+        synthetic rows; dropping them unproven would over-filter).
+    classify_akcija re-filters the history to the exact window before the
+    claim row's date, so the date scope is preserved either way.
     """
     candidates = [
         r
@@ -620,15 +636,33 @@ def _chain_akcija(
         candidates,
         key=lambda r: (r["eff_price"], -r["price_date"].toordinal(), r["store_id"]),
     )
+    # #38 (F07): the branch's OWN published 30-day low first — the claim is
+    # this branch's sale, so this branch's figures are the reference.
+    claim_store = claim.get("store_id")
+    store_published = [
+        r["best_price_30"]
+        for r in rows
+        if r.get("store_id") == claim_store
+        and r.get("best_price_30") is not None
+        and r["best_price_30"] > 0
+    ]
+    store_best = min(store_published) if store_published else None
+    # Fallback (#104): when the claimed branch publishes no figure, the
+    # chain-wide published minimum is the only available evidence.
     published = [
         r["best_price_30"]
         for r in rows
         if r.get("best_price_30") is not None and r["best_price_30"] > 0
     ]
     chain_best = min(published) if published else None
+    reference_best = store_best if store_best is not None else chain_best
+    # #38 (F07): keep only the claimed branch's own history (or rows with
+    # no store attribution — see docstring).
     history: list[HistoryRow] = []
     for cp_id in {r["chain_product_id"] for r in rows}:
-        history.extend(history_by_cp.get(cp_id, ()))
+        for store_id, hrow in history_by_cp.get(cp_id, ()):
+            if store_id is None or store_id == claim_store:
+                history.append(hrow)
     result = classify_akcija(
         PriceRow(
             price_date=claim["price_date"],
@@ -637,7 +671,7 @@ def _chain_akcija(
             best_price_30=claim.get("best_price_30"),
         ),
         history,
-        best_price_30=chain_best,
+        best_price_30=reference_best,
     )
     return _flag_payload(result)
 
@@ -646,7 +680,7 @@ def _aggregate_chains(
     cps: list[dict[str, Any]],
     latest_rows: list[dict[str, Any]],
     chain_id_to_code: dict[int, str],
-    history_by_cp: dict[int, list[HistoryRow]] | None = None,
+    history_by_cp: dict[int, list[tuple[int | None, HistoryRow]]] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Group per-chain-product latest-price rows into per-chain response rows.
 
@@ -659,7 +693,9 @@ def _aggregate_chains(
     chain row carries an `akcija` key — the fake-discount verdict with its
     numbers, or None when the chain carries no special-price claim. When
     None (search/list paths), the key is absent: the response shape is
-    unchanged for them.
+    unchanged for them. Each value is a list of (store_id | None, HistoryRow)
+    pairs — the store attribution lets _chain_akcija keep only the claimed
+    branch's own history (cjena-crawler #38, F07).
 
     `unit` (cjena-crawler #45): the sales unit, UNLESS the chain's unit_price
     values are proven to be per the base unit of the quantity's family and
@@ -782,8 +818,16 @@ _LATEST_PRICES_SQL = """
 # claim_date) window — the filter is idempotent, so a wider fetch is safe
 # and a lag beyond 30 days simply yields no history reference (honest
 # INSUFFICIENT_HISTORY).
+#
+# store_id is selected (cjena-crawler #38, F07): the akcija claim is ONE
+# branch's sale, and the history the claim is judged against must be that
+# branch's own — without branch attribution the classifier could not tell
+# one store's cheap history from another's, and a genuine reduction at one
+# branch could be marked not-genuine because another branch charged less.
+# prices.store_id is NOT NULL (service/db/psql.sql), so every production
+# row is attributable; _chain_akcija filters on it.
 _HISTORY_PRICES_SQL = """
-    SELECT p.chain_product_id, p.price_date,
+    SELECT p.chain_product_id, p.store_id, p.price_date,
            {eff} AS eff_price
     FROM public.prices p
     WHERE p.chain_product_id = ANY($1::int[])
@@ -1190,7 +1234,7 @@ async def _build_products_response(
     latest = await _latest_prices(
         [cp["id"] for cp in cp_rows], date, store_ids, include_unavailable
     )
-    history_by_cp: dict[int, list[HistoryRow]] | None = None
+    history_by_cp: dict[int, list[tuple[int | None, HistoryRow]]] | None = None
     if with_akcija:
         history_by_cp = {}
         hist_rows = await _v2db().fetch(
@@ -1202,8 +1246,14 @@ async def _build_products_response(
             include_unavailable,
         )
         for r in hist_rows:
+            # #38 (F07): keep the store attribution — the verdict must be
+            # built on the claimed branch's OWN history. Synthetic rows
+            # without store_id (tests) attribute as None and are kept.
             history_by_cp.setdefault(r["chain_product_id"], []).append(
-                HistoryRow(price_date=r["price_date"], price=r["eff_price"])
+                (
+                    r.get("store_id"),
+                    HistoryRow(price_date=r["price_date"], price=r["eff_price"]),
+                )
             )
     chain_id_to_code = await _chain_id_to_code()
 
