@@ -5,10 +5,15 @@ branch `lane/adapter-centar-tehnike`). Date: 2026-12-07.
 
 ## Verdict
 
-DONE-by-local-checks pending CI: adapter written, 20 parser/index tests pass
-against two REAL published files, scratch-DB import verified. CI is expected
-to fail at ~2 s with "account payments have failed" (#503, account-wide
-billing outage); that failure is not a test failure.
+DONE: adapter written, 20 parser/index tests pass against two REAL published
+files, scratch-DB import verified, project check green, CI GREEN.
+
+PR: https://github.com/bureksirovic-web/cjena-crawler/pull/62
+(`lane/adapter-centar-tehnike` → main, "Fixes bureksirovic-web/cjena-hr#516").
+lane-done printed `DONE` with `CI: GREEN` (build 42 s, all steps pass). The
+#503 account-wide billing outage had cleared by the time this PR's CI ran; the
+first push failed CI only on a `ruff format --check` gap (the local lane-check
+omits that step), which was fixed and re-pushed — not a billing failure.
 
 ## 1. URL verification (step 1)
 
