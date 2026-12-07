@@ -1,0 +1,198 @@
+FFFF.FFF..                                                               [100%]
+=================================== FAILURES ===================================
+____________________ test_genuine_verdict_shows_all_numbers ____________________
+
+client_factory = <function client_factory.<locals>._make at 0x7fb9d46ce3e0>
+
+    def test_genuine_verdict_shows_all_numbers(client_factory):
+        # Synthetic: akcija 2.99 below the chain-published 30-day lowest 3.99.
+        # Own history has 2 distinct earlier days (4.99) — the same-day row
+        # (1.99, cheaper!) must be EXCLUDED: it is the same observation.
+        db = FakeDB(
+            product=PRODUCT,
+            cp_rows=CP_ROWS,
+            latest_rows=[
+                _latest_row(regular=Decimal("4.99"), special=Decimal("2.99"), best30=Decimal("3.99"))
+            ],
+            history_rows=[
+                _history_row(16, "4.99"),
+                _history_row(11, "4.99"),
+                _history_row(0, "1.99"),  # same day as the claim — excluded
+            ],
+            chain_rows=CHAIN_ROWS,
+        )
+        chains = _detail(client_factory(db))["chains"]
+        akcija = chains[0]["akcija"]
+        assert akcija["verdict"] == "genuine"
+        assert akcija["current_price"] == 2.99
+>       assert akcija["best_price_30"] == 3.99
+E       assert None == 3.99
+
+tests/test_v2_akcija_wiring.py:189: AssertionError
+_____________________ test_not_genuine_against_chain_best ______________________
+
+client_factory = <function client_factory.<locals>._make at 0x7fb9d46cf880>
+
+    def test_not_genuine_against_chain_best(client_factory):
+        # Synthetic: the "akcija" 4.99 equals nothing lower — the chain's own
+        # published 30-day lowest is 2.49, so the label adds no discount.
+        db = FakeDB(
+            product=PRODUCT,
+            cp_rows=CP_ROWS,
+            latest_rows=[
+                _latest_row(regular=Decimal("5.49"), special=Decimal("4.99"), best30=Decimal("2.49"))
+            ],
+            history_rows=[],
+            chain_rows=CHAIN_ROWS,
+        )
+        akcija = _detail(client_factory(db))["chains"][0]["akcija"]
+>       assert akcija["verdict"] == "not-genuine"
+E       AssertionError: assert 'genuine' == 'not-genuine'
+E         
+E         - not-genuine
+E         ? ----
+E         + genuine
+
+tests/test_v2_akcija_wiring.py:212: AssertionError
+________________ test_not_genuine_in_row_fact_needs_no_history _________________
+
+client_factory = <function client_factory.<locals>._make at 0x7fb9d3d7a480>
+
+    def test_not_genuine_in_row_fact_needs_no_history(client_factory):
+        # Synthetic: special price at/above the row's own regular price — an
+        # in-row fact; no history and no best_price_30 needed.
+        db = FakeDB(
+            product=PRODUCT,
+            cp_rows=CP_ROWS,
+            latest_rows=[_latest_row(regular=Decimal("3.99"), special=Decimal("4.99"))],
+            history_rows=[],
+            chain_rows=CHAIN_ROWS,
+        )
+        akcija = _detail(client_factory(db))["chains"][0]["akcija"]
+>       assert akcija["verdict"] == "not-genuine"
+E       AssertionError: assert 'genuine' == 'not-genuine'
+E         
+E         - not-genuine
+E         ? ----
+E         + genuine
+
+tests/test_v2_akcija_wiring.py:229: AssertionError
+_____________________ test_insufficient_without_reference ______________________
+
+client_factory = <function client_factory.<locals>._make at 0x7fb9d3d7bce0>
+
+    def test_insufficient_without_reference(client_factory):
+        # Synthetic: a special price, no chain 30-day lowest, and only ONE
+        # distinct earlier day of own history — nothing to compare against.
+        db = FakeDB(
+            product=PRODUCT,
+            cp_rows=CP_ROWS,
+            latest_rows=[_latest_row(regular=Decimal("4.99"), special=Decimal("3.99"))],
+            history_rows=[_history_row(5, "4.99")],
+            chain_rows=CHAIN_ROWS,
+        )
+        akcija = _detail(client_factory(db))["chains"][0]["akcija"]
+>       assert akcija["verdict"] == "insufficient-history"
+E       AssertionError: assert 'genuine' == 'insufficient-history'
+E         
+E         - insufficient-history
+E         + genuine
+
+tests/test_v2_akcija_wiring.py:246: AssertionError
+_______________________ test_chain_best_spans_all_stores _______________________
+
+client_factory = <function client_factory.<locals>._make at 0x7fb9d3d7b9c0>
+
+    def test_chain_best_spans_all_stores(client_factory):
+        # Synthetic: the claim row itself has no best_price_30, but ANOTHER
+        # store of the same chain published 2.49. The chain-wide published
+        # figure is the reference, not just the claim row's own snapshot.
+        db = FakeDB(
+            product=PRODUCT,
+            cp_rows=CP_ROWS,
+            latest_rows=[
+                _latest_row(store_id=10, regular=Decimal("4.99"), special=Decimal("2.99")),
+                _latest_row(store_id=11, regular=Decimal("5.49"), special=None, best30=Decimal("2.49")),
+            ],
+            history_rows=[],
+            chain_rows=CHAIN_ROWS,
+        )
+        akcija = _detail(client_factory(db))["chains"][0]["akcija"]
+>       assert akcija["verdict"] == "not-genuine"
+E       AssertionError: assert 'genuine' == 'not-genuine'
+E         
+E         - not-genuine
+E         ? ----
+E         + genuine
+
+tests/test_v2_akcija_wiring.py:287: AssertionError
+____________________ test_claim_is_the_cheapest_special_row ____________________
+
+client_factory = <function client_factory.<locals>._make at 0x7fb9d3d791c0>
+
+    def test_claim_is_the_cheapest_special_row(client_factory):
+        # Synthetic: two stores carry specials; the chain's displayed price is
+        # the cheaper one (2.99), so THAT row's claim is what gets judged.
+        db = FakeDB(
+            product=PRODUCT,
+            cp_rows=CP_ROWS,
+            latest_rows=[
+                _latest_row(store_id=10, regular=Decimal("4.99"), special=Decimal("3.99"), best30=Decimal("3.49")),
+                _latest_row(store_id=11, regular=Decimal("5.49"), special=Decimal("2.99")),
+            ],
+            history_rows=[],
+            chain_rows=CHAIN_ROWS,
+        )
+        akcija = _detail(client_factory(db))["chains"][0]["akcija"]
+        # The claim judged is store 11's 2.99 (the chain's displayed minimum),
+        # checked against the only published 30-day figure, store 10's 3.49.
+        assert akcija["current_price"] == 2.99  # the cheaper special, not 3.99
+>       assert akcija["reference"] == "best_price_30"
+E       AssertionError: assert None == 'best_price_30'
+
+tests/test_v2_akcija_wiring.py:309: AssertionError
+____________________ test_history_window_excludes_old_rows _____________________
+
+client_factory = <function client_factory.<locals>._make at 0x7fb9d3d79bc0>
+
+    def test_history_window_excludes_old_rows(client_factory):
+        # Synthetic: two distinct earlier days exist, but one is 45 days before
+        # the claim — outside the 30-day window, so only 1 usable day remains
+        # and the verdict is insufficient without best_price_30.
+        db = FakeDB(
+            product=PRODUCT,
+            cp_rows=CP_ROWS,
+            latest_rows=[_latest_row(regular=Decimal("4.99"), special=Decimal("3.99"))],
+            history_rows=[
+                _history_row(5, "4.99"),
+                _history_row(45, "1.99"),  # outside the 30-day window
+            ],
+            chain_rows=CHAIN_ROWS,
+        )
+        akcija = _detail(client_factory(db))["chains"][0]["akcija"]
+>       assert akcija["verdict"] == "insufficient-history"
+E       AssertionError: assert 'genuine' == 'insufficient-history'
+E         
+E         - insufficient-history
+E         + genuine
+
+tests/test_v2_akcija_wiring.py:329: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1345
+  /home/tomi/worktrees/cjena-crawler/p1-fake-discount/.venv/lib/python3.13/site-packages/_pytest/config/__init__.py:1345: PytestAssertRewriteWarning: Module already imported so cannot be rewritten; anyio
+    self._mark_plugins_for_rewrite(hook, disable_autoload)
+
+.venv/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /home/tomi/worktrees/cjena-crawler/p1-fake-discount/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_v2_akcija_wiring.py::test_genuine_verdict_shows_all_numbers
+FAILED tests/test_v2_akcija_wiring.py::test_not_genuine_against_chain_best - ...
+FAILED tests/test_v2_akcija_wiring.py::test_not_genuine_in_row_fact_needs_no_history
+FAILED tests/test_v2_akcija_wiring.py::test_insufficient_without_reference - ...
+FAILED tests/test_v2_akcija_wiring.py::test_chain_best_spans_all_stores - Ass...
+FAILED tests/test_v2_akcija_wiring.py::test_claim_is_the_cheapest_special_row
+FAILED tests/test_v2_akcija_wiring.py::test_history_window_excludes_old_rows
+7 failed, 3 passed, 2 warnings in 0.26s
