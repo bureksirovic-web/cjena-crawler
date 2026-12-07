@@ -1,0 +1,49 @@
+# Scratch-DB import proof — JYSK adapter (bureksirovic-web/cjena-hr#521)
+# Date: 2026-12-07 (Europe/Zagreb)
+# NEVER touches the live cjena DB: a private scratch database is
+# provisioned via tests/_db_provision.py (sudo -u postgres) and
+# deprovisioned afterwards.
+
+## Command
+
+$ uv run python evidence/adapter-jysk/scratch-import.py
+
+## What the script does
+
+1. provision_scratch(with_schema=True) — private DB + role via sudo -u postgres;
+   applies service/db/psql.sql as superuser.
+2. Schema fix-up as superuser (same gaps ops/apply_schema.sh exists for):
+   - pin immutable_unaccent search_path, create the trigram index psql.sql
+     cannot create on its own, grant the scratch role DML (importer role
+     deliberately lacks DDL, issue #58), create a minimal cjena.fold_runs
+     so the importer's best-effort freshness write is exercised.
+3. Crawl 3 stores DIRECTLY with JyskCrawler (NOT registered in CRAWLERS —
+   the registry lane owns crawler/crawl.py); MAX_STORES=3 limits the run.
+   Archive written with ChainWriter exactly as crawl_chain does.
+4. Run service/db/import.py against the scratch DB via DB_DSN.
+5. Verify row counts with psql, then deprovision.
+
+## Output
+
+2026-12-07 22:32:55,196:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+2026-12-07 22:35:31,314:importer:INFO:Imported 20008 new prices for jysk
+2026-12-07 22:35:31,314:importer:INFO:Imported 1 chains in 156 seconds
+2026-12-07 22:35:31,315:stats:INFO:Computing statistics for 2026-12-07
+2026-12-07 22:35:31,396:stats:INFO:Computed statistics for 2026-12-07 in 0 seconds
+provisioned scratch DB: cjena_scratchdb_1251178_8b92b0d3
+role: cjena_scratch_1251178_9101c8e5
+schema fix-up applied (search_path pin, trigram index, DML grants)
+archive written: 3 stores, 20008 prices, 7044 products
+importer exit code: 0
+--- row counts in the scratch DB ---
+chains (code='jysk'): 1
+stores: 3
+chain_products: 7044
+prices: 20008
+chain_prices (stats): 3606
+cjena.fold_runs: folded|20008|3
+sale rows (special_price): 5671
+available rows: 20008
+anchor rows: 17440
+deprovisioned scratch DB
+exit=0
