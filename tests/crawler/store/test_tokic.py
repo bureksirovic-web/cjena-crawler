@@ -225,7 +225,12 @@ def test_parse_file_name_store():
         "74867487620_SPECIJALIZIRANA_PRODAVAONICA_NEPREHRAMBENIH_PROIZVODA_"
         "SLAVONSKAAV3_10000ZAGREB_P002_ROBA_005_20261205_0630.csv"
     )
-    assert info == {"store_id": "P002", "zip": "10000", "city": "Zagreb"}
+    assert info == {
+        "store_id": "P002",
+        "time": "0630",
+        "zip": "10000",
+        "city": "Zagreb",
+    }
 
 
 def test_parse_file_name_webshop():
@@ -234,7 +239,12 @@ def test_parse_file_name_webshop():
         "74867487620_PRODAJA_PUTEM_INTERNETA_ULICA144BRIGADEHRVATSKEVOJSKE1A_"
         "10360SESVETE_WEB_ROBA_006_20261207_0630.csv"
     )
-    assert info == {"store_id": "WEB", "zip": "10360", "city": "Sesvete"}
+    assert info == {
+        "store_id": "WEB",
+        "time": "0630",
+        "zip": "10360",
+        "city": "Sesvete",
+    }
 
 
 def test_parse_file_name_alati_webshop_no_zip():
@@ -243,7 +253,7 @@ def test_parse_file_name_alati_webshop_no_zip():
         "74867487620_PRODAJA_PUTEM_INTERNETA_ULICA144BRIGADEHRVATSKEVOJSKE1A_"
         "ZAGREB_W01_ROBA_002_20261202_0630.csv"
     )
-    assert info == {"store_id": "W01", "city": "Zagreb"}
+    assert info == {"store_id": "W01", "time": "0630", "city": "Zagreb"}
 
 
 def test_parse_file_name_unexpected():

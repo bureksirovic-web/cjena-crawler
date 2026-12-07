@@ -172,7 +172,7 @@ class TokicCrawler(BaseCrawler):
             return None
 
         tokens = m["rest"].split("_")
-        info: dict[str, str] = {"store_id": tokens[-1]}
+        info: dict[str, str] = {"store_id": tokens[-1], "time": m["time"]}
 
         # Only the two webshop entries need the ZIP/city from the file name;
         # the physical stores take theirs from the page label.
@@ -222,7 +222,7 @@ class TokicCrawler(BaseCrawler):
 
         for item in soup.select(".accordion-item[data-name]"):
             data_name = item["data-name"]
-            name, address, city, store_type = self.parse_store_label(data_name)
+            name, address, city, store_type = self.parse_store_label(str(data_name))
 
             # The store code comes from the file names; take it from the
             # first link of the item (stable per store, checked 2026-12-07).
@@ -231,7 +231,7 @@ class TokicCrawler(BaseCrawler):
                 logger.warning(f"{self.CHAIN}: no price list linked for {data_name!r}")
                 continue
 
-            first = self.parse_file_name(links[0]["href"].rsplit("/", 1)[-1])
+            first = self.parse_file_name(str(links[0]["href"]).rsplit("/", 1)[-1])
             if first is None:
                 continue
             store_id = first["store_id"]
@@ -257,9 +257,8 @@ class TokicCrawler(BaseCrawler):
                 info = self.parse_file_name(file_name)
                 if info is None:
                     continue
-                fm = self.FILE_PATTERN.match(file_name)
-                if best is None or fm["time"] > best[0]:
-                    best = (fm["time"], url)
+                if best is None or info["time"] > best[0]:
+                    best = (info["time"], url)
 
             if best is None:
                 continue
