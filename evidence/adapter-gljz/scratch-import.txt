@@ -1,0 +1,97 @@
+# Scratch-DB import proof for the gljz chain (issue #531)
+# Date: 2026-12-07. NEVER the live cjena DB: DB_DSN pointed at a freshly
+# provisioned scratch database + private role (tests/_db_provision.py),
+# deprovisioned at the end.
+#
+# Commands run from /home/tomi/worktrees/cjena-crawler/adapter-gljz:
+#   1. Archive produced by instantiating GljzCrawler directly and following
+#      crawler.crawl.crawl_chain's output logic (ChainWriter), WITHOUT
+#      registering in CRAWLERS (registry lane owns crawler/crawl.py):
+#        PYTHONPATH=. uv run python /tmp/gljz_make_archive.py \
+#          /tmp/gljz-archive/2026-12-06/gljz
+#      -> stores=44 products=16026 prices=220301
+#      (date 2026-12-06: the latest published at verification time; the
+#      2026-12-07 files appear ~06:00. 4 rows were skipped chain-wide:
+#      the chain publishes them with an empty <SifraArtikla/>.)
+#   2. Scratch DB provisioned + importer run (script /tmp/gljz_scratch_import.py):
+#        PYTHONPATH=. uv run python /tmp/gljz_scratch_import.py
+#      The script applies the two ops/apply_schema.sh steps as the
+#      superuser (pin immutable_unaccent search_path; create
+#      idx_chain_products_name_trgm), grants the private role DML, then runs
+#      service.db.import.main() with DB_DSN set to the scratch DSN only.
+#
+# Notes:
+# - The importer took ~258 s for 220301 price rows.
+# - The freshness-row warning is expected and documented in service/db/import.py
+#   ("The row is best-effort"): psql.sql creates no cjena.fold_runs schema, so
+#   record_freshness logs and the chain import still succeeds (exit 0).
+#
+# Row counts (scratch DB):
+#   chains total: 1
+#   gljz chain: 1
+#   gljz stores: 44
+#   gljz chain_products: 16026
+#   gljz prices: 220301
+#   gljz price date: 2026-12-06
+#   gljz anchor prices: 219599
+#   gljz unit prices: 220213
+#
+# Full output below:
+
+2026-12-07 23:05:11,415:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+2026-12-07 23:09:30,278:importer:WARNING:Could not write the freshness row for chain 1 2026-12-06 00:00:00; /v2/freshness/ will not show this date until a fold or scripts/backfill_freshness.py records it
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/cjena-crawler/adapter-gljz/service/db/import.py", line 167, in record_freshness
+    existing = await conn.fetchrow(FRESHNESS_SELECT_SQL, chain_id, price_date)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-gljz/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 748, in fetchrow
+    data = await self._execute(
+           ^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-gljz/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 1864, in _execute
+    result, _ = await self.__execute(
+                ^^^^^^^^^^^^^^^^^^^^^
+    ...<7 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-gljz/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 1961, in __execute
+    result, stmt = await self._do_execute(
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-gljz/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 2004, in _do_execute
+    stmt = await self._get_statement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-gljz/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 432, in _get_statement
+    statement = await self._protocol.prepare(
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "asyncpg/protocol/protocol.pyx", line 165, in prepare
+asyncpg.exceptions.UndefinedTableError: relation "cjena.fold_runs" does not exist
+2026-12-07 23:09:30,279:importer:INFO:Imported 220301 new prices for gljz
+2026-12-07 23:09:30,279:importer:INFO:Imported 1 chains in 258 seconds
+2026-12-07 23:09:30,279:stats:INFO:Computing statistics for 2026-12-06
+2026-12-07 23:09:30,605:stats:INFO:Computed statistics for 2026-12-06 in 0 seconds
+[1] provisioned scratch DB cjena_scratchdb_1659055_8b3c4091 + role cjena_scratch_1659055_458e6fae
+[2] schema completed (immutable_unaccent search_path pinned, trgm index created)
+[3] DML + sequence privileges granted to scratch role
+[4] DB_DSN set to scratch DSN (database=cjena_scratchdb_1659055_8b3c4091)
+[5] importer exit code: 0
+[6] row counts in the scratch DB:
+    chains total: 1
+    gljz chain: 1
+    gljz stores: 44
+    gljz chain_products: 16026
+    gljz prices: 220301
+    gljz price date: 2026-12-06
+    gljz anchor prices: 219599
+    gljz unit prices: 220213
+[7] scratch DB + role deprovisioned
