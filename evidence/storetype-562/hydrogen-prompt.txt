@@ -1,0 +1,220 @@
+Review this diff for correctness, security and API-contract regressions. It adds a `store_type` field (joined from public.stores.type) to GET /v2/basket/ store rows per issue cjena-hr#562 (S3, mechanical field addition). Check: SQL join correctness, null-handling honesty (store_type may be null — must stay null, never invented), additive-only claim (no existing key renamed/removed), whether offline test doubles could break, and test coverage. Changes to service/routers/v2.py and tests/test_basket_price_index_36.py, plus the new test file tests/test_storetype562.py below:
+
+=== git diff (tracked files) ===
+diff --git i/service/routers/v2.py w/service/routers/v2.py
+index e4d17e8..d42dd3c 100644
+--- i/service/routers/v2.py
++++ w/service/routers/v2.py
+@@ -2061,6 +2061,9 @@ async def basket(
+     Guarantees the UI relies on (AC13 / web-scaffold §e):
+     - a store missing ANY basket item gets `total: null`, `complete: false`
+       and `missing_count`/`missing_eans`;
++    - every store row carries `store_type` — the REAL `public.stores.type`
++      (nullable; "unknown type" stays null, never invented), issue
++      cjena-hr#562;
+     - `ranking` contains COMPLETE stores only, sorted by total asc — an
+       incomplete store can never win the cheapest ranking;
+     - `cheapest` is the first complete store or null.
+@@ -2085,7 +2088,8 @@ async def basket(
+     store_rows = await _v2db().fetch(
+         """
+         SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
+-               COALESCE(s.address, st.address) AS address
++               COALESCE(s.address, st.address) AS address,
++               s.type AS store_type
+         FROM cjena.store_town st
+         JOIN public.chains c ON c.code = st.chain_code
+         JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
+@@ -2172,6 +2176,15 @@ async def basket(
+                 "chain_name": chain_display_name(sr["chain_code"]),
+                 "store_code": sr["store_code"],
+                 "address": sr["address"],
++                # Issue cjena-hr#562: the REAL store type from public.stores
++                # (same column the towns/stores endpoints expose as
++                # `store_type`), so clients can label petrol stations /
++                # kiosks / pet shops without a hardcoded chain map. `.get`
++                # keeps offline test doubles that predate the column working:
++                # they honestly yield null ("unknown type"), never an invented
++                # value — some rows are null in the live data too (e.g.
++                # mueller), per the issue's data caveats.
++                "store_type": sr.get("store_type"),
+                 "complete": complete,
+                 "missing_count": len(missing),
+                 "missing_eans": missing,
+diff --git i/tests/test_basket_price_index_36.py w/tests/test_basket_price_index_36.py
+index 48aba67..9b7e395 100644
+--- i/tests/test_basket_price_index_36.py
++++ w/tests/test_basket_price_index_36.py
+@@ -214,6 +214,9 @@ class TestBasketEndpointShapeUnchanged:
+                 "missing_eans",
+                 "total",
+                 "items",
++                # Additive key sanctioned by issue cjena-hr#562: the real
++                # public.stores.type, joined in the store_rows SELECT.
++                "store_type",
+             }
+             assert store["complete"] is True
+             assert store["total"] == 3.5  # cheapest row wins, both orders
+
+=== new file: tests/test_storetype562.py ===
+"""Issue cjena-hr#562 (S3): GET /v2/basket/ store rows must carry
+`store_type` — the REAL type from public.stores (the same column the
+towns/stores endpoints already expose), not a hardcoded chain map.
+
+Offline tests: the v2 pool is faked (the
+``test_api_basket.py::test_basket_boundary_offline_fake_db`` pattern), so
+no seeded DB is needed. Proven:
+
+- a fake store row with ``store_type`` passes through verbatim (real value,
+  e.g. ``benzinska_postaja`` / ``kiosk``);
+- a row WITHOUT the key (an offline test double that predates #562) or with
+  ``None`` yields ``store_type: null`` — "unknown type" stays null and is
+  never invented (the issue's data caveats: mueller rows are null, some
+  kiosks have empty addresses);
+- the store query really joins ``public.stores`` and selects
+  ``s.type AS store_type`` (a join, not a chain map);
+- the field is ADDITIVE: the nine pre-existing row keys, the ranking rule
+  (complete stores only) and ``cheapest`` are unchanged.
+
+Run (from fork/):
+    uv run --frozen pytest tests/test_storetype562.py -v
+"""
+
+from __future__ import annotations
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+import service.routers.v2 as v2mod
+
+# The nine row keys GET /v2/basket/ carried before #562 (issue "What").
+PRE_562_KEYS = {
+    "chain",
+    "chain_name",
+    "store_code",
+    "address",
+    "complete",
+    "missing_count",
+    "missing_eans",
+    "total",
+    "items",
+}
+
+
+class FakeV2Db:
+    """Records queries; store rows come from ``store_rows`` (default: one
+    row WITHOUT ``store_type`` — the pre-#562 test-double shape)."""
+
+    def __init__(self, store_rows):
+        self.store_rows = store_rows
+        self.queries: list[tuple[str, tuple]] = []
+
+    async def fetchrow(self, sql, *args):
+        self.queries.append((sql, args))
+        if "cjena.towns" in sql:
+            return {"name": "Fakestown"}
+        return None
+
+    async def fetch(self, sql, *args):
+        self.queries.append((sql, args))
+        if "cjena.store_town" in sql:
+            return [dict(r) for r in self.store_rows]
+        # No product/chain-product rows: every requested EAN is unknown.
+        return []
+
+
+def _client(monkeypatch, store_rows):
+    fake = FakeV2Db(store_rows)
+    monkeypatch.setattr(v2mod, "_v2db", lambda: fake)
+    app = FastAPI()
+    app.include_router(v2mod.router, prefix="/v2")  # same mount as service.main
+    return TestClient(app), fake
+
+
+def test_store_rows_carry_real_store_type(monkeypatch):
+    """A store row's REAL type passes through verbatim — no chain map."""
+    rows = [
+        {
+            "store_id": 1,
+            "chain_code": "ina",
+            "store_code": "S062",
+            "address": "Ulica kralja Zvonimira 111",
+            "store_type": "benzinska_postaja",
+        },
+        {
+            "store_id": 2,
+            "chain_code": "tisak",
+            "store_code": "K1",
+            "address": None,
+            "store_type": "kiosk",
+        },
+    ]
+    client, _ = _client(monkeypatch, rows)
+    r = client.get("/v2/basket/", params={"town": "fake-town", "eans": "111"})
+    assert r.status_code == 200, r.text
+    stores = r.json()["stores"]
+    assert [s["store_type"] for s in stores] == ["benzinska_postaja", "kiosk"]
+
+
+def test_missing_or_null_store_type_stays_null(monkeypatch):
+    """Unknown type is honest null, never an invented value.
+
+    Two shapes: a row WITHOUT the key (offline doubles that predate #562 —
+    ``.get`` keeps them working) and a row whose real ``s.type`` IS NULL
+    (live data: mueller rows). Neither may pick up a chain-map guess.
+    """
+    rows = [
+        {"store_id": 1, "chain_code": "mueller", "store_code": "M1", "address": "X"},
+        {
+            "store_id": 2,
+            "chain_code": "ina",
+            "store_code": "S1",
+            "address": "Y",
+            "store_type": None,
+        },
+    ]
+    client, _ = _client(monkeypatch, rows)
+    r = client.get("/v2/basket/", params={"town": "fake-town", "eans": "111"})
+    assert r.status_code == 200, r.text
+    stores = r.json()["stores"]
+    assert all("store_type" in s for s in stores), "key must be present, even when null"
+    assert [s["store_type"] for s in stores] == [None, None]
+
+
+def test_store_type_comes_from_stores_join(monkeypatch):
+    """The store query selects ``s.type AS store_type`` off the
+    ``public.stores`` join — the same column the towns/stores endpoints use."""
+    client, fake = _client(
+        monkeypatch,
+        [{"store_id": 1, "chain_code": "ina", "store_code": "S1", "address": "Z"}],
+    )
+    r = client.get("/v2/basket/", params={"town": "fake-town", "eans": "111"})
+    assert r.status_code == 200, r.text
+    store_sql = next(sql for sql, _ in fake.queries if "cjena.store_town" in sql)
+    assert "s.type AS store_type" in store_sql
+    assert "public.stores" in store_sql
+
+
+def test_field_is_additive_and_ranking_unchanged(monkeypatch):
+    """All nine pre-#562 keys remain; incomplete stores still never rank."""
+    rows = [
+        {
+            "store_id": 1,
+            "chain_code": "lidl",
+            "store_code": "S1",
+            "address": "A",
+            "store_type": "super",
+        }
+    ]
+    client, _ = _client(monkeypatch, rows)
+    r = client.get("/v2/basket/", params={"town": "fake-town", "eans": "111,222"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    s = body["stores"][0]
+    assert PRE_562_KEYS <= set(s), "pre-#562 keys must survive"
+    assert set(s) == PRE_562_KEYS | {"store_type"}, "store_type is the only addition"
+    # Both EANs unknown → the single store is incomplete → no ranking.
+    assert s["complete"] is False
+    assert s["total"] is None
+    assert body["ranking"] == []
+    assert body["cheapest"] is None

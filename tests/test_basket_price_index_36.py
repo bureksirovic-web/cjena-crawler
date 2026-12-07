@@ -214,6 +214,9 @@ class TestBasketEndpointShapeUnchanged:
                 "missing_eans",
                 "total",
                 "items",
+                # Additive key sanctioned by issue cjena-hr#562: the real
+                # public.stores.type, joined in the store_rows SELECT.
+                "store_type",
             }
             assert store["complete"] is True
             assert store["total"] == 3.5  # cheapest row wins, both orders

@@ -2061,6 +2061,9 @@ async def basket(
     Guarantees the UI relies on (AC13 / web-scaffold §e):
     - a store missing ANY basket item gets `total: null`, `complete: false`
       and `missing_count`/`missing_eans`;
+    - every store row carries `store_type` — the REAL `public.stores.type`
+      (nullable; "unknown type" stays null, never invented), issue
+      cjena-hr#562;
     - `ranking` contains COMPLETE stores only, sorted by total asc — an
       incomplete store can never win the cheapest ranking;
     - `cheapest` is the first complete store or null.
@@ -2085,7 +2088,8 @@ async def basket(
     store_rows = await _v2db().fetch(
         """
         SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
-               COALESCE(s.address, st.address) AS address
+               COALESCE(s.address, st.address) AS address,
+               s.type AS store_type
         FROM cjena.store_town st
         JOIN public.chains c ON c.code = st.chain_code
         JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
@@ -2172,6 +2176,15 @@ async def basket(
                 "chain_name": chain_display_name(sr["chain_code"]),
                 "store_code": sr["store_code"],
                 "address": sr["address"],
+                # Issue cjena-hr#562: the REAL store type from public.stores
+                # (same column the towns/stores endpoints expose as
+                # `store_type`), so clients can label petrol stations /
+                # kiosks / pet shops without a hardcoded chain map. `.get`
+                # keeps offline test doubles that predate the column working:
+                # they honestly yield null ("unknown type"), never an invented
+                # value — some rows are null in the live data too (e.g.
+                # mueller), per the issue's data caveats.
+                "store_type": sr.get("store_type"),
                 "complete": complete,
                 "missing_count": len(missing),
                 "missing_eans": missing,
