@@ -1,0 +1,464 @@
+"""Canonical pack tests — cjena-hr #482 (S1: wrong pack size / unit-price label).
+
+The bug, measured live on :8123 (read-only, 2026-12-07): the owner searched
+"čokolino" in Đakovo on the phone and saw "COKOLINO TOFFEE 330 G LINO ·
+330 kg · 5,49 € · 16,64 €/kom · Kaufland" — the label said €/kom while the
+unit_price was per kilogram, and base_quantity said "330 kg" for a 330 g
+pack. Root cause: the API published the crawled sales unit ("kom") and the
+crawled quantity as-is, and the unit label followed whichever column the
+crawler happened to fill — never the product's own name.
+
+The fix (issue text): one canonical pack per product — a dimension
+(mass | volume | count) and a size in kg / l / pieces. The name is parsed
+FIRST ("330 G", "1KG", "0,5 L", "10 kom"), the chain quantity second; on
+disagreement the name wins and the disagreement is logged. Unit price =
+price / size in kg or l, so the label is always €/kg, €/l or €/kom (count
+only). If the size can't be trusted, unit_price is null and no label is
+shown — never a wrong one.
+
+Fixture values are quoted from the live crawl (measured 2026-12-07,
+read-only on cjena, product 8410 / EAN 3856020290245 "ČOKOLINO TOFFEE
+330 G LINO"): kaufland cp 229282 name "Čokolino Zobene pahulj.mix Toffee
+330g" unit "KOM" quantity "0,330" price 5.49; boso cp 8411 name "HRANA
+LINO 330 g ČOK.TOFFEE" unit "kg" quantity "330 G" price 5.99;
+jadranka_trgovina cp 726851 quantity "3,03" (!) unit "KOM".
+
+No database, no network, no clock.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+
+CLAIM_DATE = dt.date(2026, 12, 6)  # synthetic "checked day", pinned clock
+
+
+# ---------------------------------------------------------------------------
+# Pure-function tests: canonicalise_pack
+# ---------------------------------------------------------------------------
+
+
+def test_cokolino_kaufland_case_name_wins_over_unit_field():
+    # THE issue case: kaufland "Čokolino Zobene pahulj.mix Toffee 330g",
+    # quantity "0,330" (no unit), unit field "KOM". The name says 330 g
+    # (mass 0.33 kg); the unit field would say 0.33 pieces — a family
+    # disagreement. The name wins: mass, 0.33 kg, trusted.
+    from service.pack_size import QuantityFamily, canonicalise_pack
+
+    pack = canonicalise_pack(
+        name="Čokolino Zobene pahulj.mix Toffee 330g",
+        quantity="0,330",
+        unit="KOM",
+        context="kaufland",
+    )
+    assert pack.family is QuantityFamily.MASS
+    assert pack.size == Decimal("0.33")
+    assert pack.trusted is True
+    assert pack.source == "name"
+    assert pack.disagreement is True  # logged, name won
+
+
+def test_cokolino_boso_case_name_and_quantity_agree():
+    # boso "HRANA LINO 330 g ČOK.TOFFEE", quantity "330 G", unit "kg":
+    # name says mass 0.33 kg; the quantity "330 G" also says mass 0.33 kg
+    # — they agree, the source is "name+quantity", no disagreement.
+    from service.pack_size import QuantityFamily, canonicalise_pack
+
+    pack = canonicalise_pack(
+        name="HRANA LINO 330 g ČOK.TOFFEE",
+        quantity="330 G",
+        unit="kg",
+        context="boso",
+    )
+    assert pack.family is QuantityFamily.MASS
+    assert pack.size == Decimal("0.33")
+    assert pack.trusted is True
+    assert pack.source == "name+quantity"
+    assert pack.disagreement is False
+
+
+def test_cokolino_jadranka_case_name_wins_over_bogus_quantity():
+    # jadranka_trgovina: name carries "330G", quantity "3,03" (!) with unit
+    # "KOM" — the crawled quantity is bogus. The name wins: mass 0.33 kg,
+    # disagreement logged.
+    from service.pack_size import QuantityFamily, canonicalise_pack
+
+    pack = canonicalise_pack(
+        name="DJEČJA HRANA ČOKOLINO TOFFEE 330G LINO PODRAVKA",
+        quantity="3,03",
+        unit="KOM",
+        context="jadranka_trgovina",
+    )
+    assert pack.family is QuantityFamily.MASS
+    assert pack.size == Decimal("0.33")
+    assert pack.trusted is True
+    assert pack.disagreement is True
+
+
+def test_issue_examples_all_normalise():
+    # The issue's own examples: "330 G", "1KG", "0,5 L", "10 kom".
+    from service.pack_size import QuantityFamily, canonicalise_pack
+
+    p = canonicalise_pack(name="ČOKOLINO 330 G", quantity=None, unit=None)
+    assert (p.family, p.size, p.trusted) == (QuantityFamily.MASS, Decimal("0.33"), True)
+
+    p = canonicalise_pack(name="KAVA 1KG", quantity=None, unit=None)
+    assert (p.family, p.size, p.trusted) == (QuantityFamily.MASS, Decimal("1"), True)
+
+    p = canonicalise_pack(name="MLEKO 0,5 L", quantity=None, unit=None)
+    assert (p.family, p.size, p.trusted) == (
+        QuantityFamily.VOLUME,
+        Decimal("0.5"),
+        True,
+    )
+
+    p = canonicalise_pack(name="JAJA 10 kom", quantity=None, unit=None)
+    assert (p.family, p.size, p.trusted) == (QuantityFamily.PIECE, Decimal("10"), True)
+
+
+def test_slash_pack_convention_is_piece_count():
+    # "JAJA M 10/1" is a 10-piece pack (the crawl's convention, #222).
+    # A model number ("SVJETLO 230/1") is outside the 2..99 bounds and
+    # stays untrusted rather than become a quantity.
+    from service.pack_size import QuantityFamily, canonicalise_pack
+
+    p = canonicalise_pack(name="JAJA M 10/1", quantity="0,01", unit="kom")
+    assert (p.family, p.size, p.trusted) == (QuantityFamily.PIECE, Decimal("10"), True)
+
+    p = canonicalise_pack(name="SVJETLO 230/1", quantity=None, unit=None)
+    assert p.trusted is False
+
+
+def test_slash_pack_with_trailing_brand_words():
+    # Live row (tommy, jaja zagreb): "JAJA M RAZRED 10/1 KOKA TOMCRO".
+    # The trailing brand words must not be mistaken for a unit annotation
+    # whose strip would delete the "/1" the pack fallback needs.
+    from service.pack_size import QuantityFamily, canonicalise_pack
+
+    p = canonicalise_pack(
+        name="JAJA M RAZRED 10/1 KOKA TOMCRO", quantity=None, unit="kom"
+    )
+    assert (p.family, p.size, p.trusted) == (QuantityFamily.PIECE, Decimal("10"), True)
+
+
+def test_disagreement_is_logged(caplog):
+    # Name "MLEKO 1 L" (volume) vs quantity "2" with unit "kom" (piece):
+    # disagreement, the name wins, and the disagreement is logged on the
+    # "pack_size" logger with the context attached.
+    import logging
+
+    from service.pack_size import QuantityFamily, canonicalise_pack
+
+    with caplog.at_level(logging.WARNING, logger="pack_size"):
+        pack = canonicalise_pack(
+            name="MLEKO 1 L", quantity="2", unit="kom", context="stridon"
+        )
+    assert pack.family is QuantityFamily.VOLUME
+    assert pack.size == Decimal("1")
+    assert pack.trusted is True
+    assert pack.disagreement is True
+    warnings = [r for r in caplog.records if r.name == "pack_size"]
+    assert warnings, "disagreement must be logged"
+    assert "stridon" in warnings[0].getMessage()
+    assert "using the name" in warnings[0].getMessage()
+
+
+def test_quantity_alone_is_never_trusted():
+    # The quantity string / unit field alone is NOT trusted evidence —
+    # that is the router's #45 evidence gate's job. Only the name (or the
+    # name's own annotation) makes a pack canonical-trusted.
+    from service.pack_size import canonicalise_pack
+
+    p = canonicalise_pack(name="TEST PROIZVOD", quantity="0,5", unit="kg")
+    assert p.trusted is False
+    assert p.family is None
+    assert p.size is None
+
+    p = canonicalise_pack(name=None, quantity="2", unit="kom")
+    assert p.trusted is False
+
+
+def test_name_annotation_makes_a_bare_quantity_trusted():
+    # "SOK (1 L)" with a bare quantity "2": the trailing "(1 L)"
+    # annotation names the family the quantity is expressed in, so the
+    # quantity 2 reads as 2 litres — trusted, from the name's evidence.
+    from service.pack_size import QuantityFamily, canonicalise_pack
+
+    p = canonicalise_pack(name="SOK (1 L)", quantity="2", unit=None)
+    assert (p.family, p.size, p.trusted) == (QuantityFamily.VOLUME, Decimal("2"), True)
+    assert p.source == "name+quantity"
+
+
+def test_unknown_units_are_never_guessed():
+    # Chains dump category-ish text into the unit column ("PAKIRANA HRANA
+    # I PIĆE", "PZ", "bez") — unknown tokens are never guessed.
+    from service.pack_size import canonicalise_pack
+
+    p = canonicalise_pack(name="PAKIRANA HRANA I PIĆE", quantity="1", unit="PZ")
+    assert p.trusted is False
+
+
+# ---------------------------------------------------------------------------
+# Router-level tests: the canonical pack reaches the HTTP response
+# ---------------------------------------------------------------------------
+
+
+def _latest_row(*, unit_price, regular, cp_id=100, store_id=10, special=None):
+    """One canned `prices` row shaped like _LATEST_PRICES_SQL output."""
+    eff = regular
+    if special is not None:
+        eff = min(regular, special)
+    return {
+        "chain_product_id": cp_id,
+        "store_id": store_id,
+        "price_date": CLAIM_DATE,
+        "eff_price": eff,
+        "regular_price": regular,
+        "special_price": special,
+        "unit_price": unit_price,
+        "anchor_price": None,
+        "anchor_price_date": None,
+        "special_sale_type": None,
+        "best_price_30": None,
+    }
+
+
+class FakeDB:
+    """Answers the v2 router's parameterised queries by SQL marker."""
+
+    def __init__(self, *, product, cp_rows, latest_rows, chain_rows):
+        self.product = product
+        self.cp_rows = cp_rows
+        self.latest_rows = latest_rows
+        self.chain_rows = chain_rows
+
+    async def fetch(self, sql, *args):
+        if "DISTINCT ON (p.chain_product_id" in sql:
+            return self.latest_rows
+        if "p.price_date >= $2::date" in sql:  # history window: no history
+            return []
+        if "FROM public.chain_products" in sql:
+            return self.cp_rows
+        if "SELECT id, code FROM public.chains" in sql:
+            return self.chain_rows
+        if "WHERE id = ANY" in sql:
+            return [self.product]
+        raise AssertionError(f"FakeDB got unexpected SQL: {sql}")
+
+    async def fetchrow(self, sql, *args):
+        if "WHERE ean = $1" in sql:
+            return self.product
+        return None
+
+    async def fetchval(self, sql, *args):
+        return None
+
+
+PRODUCT = {
+    "id": 8410,
+    "ean": "3856020290245",  # the live čokolino EAN from the issue
+    "brand": "LINO",
+    "name": None,
+    "quantity": None,
+    "unit": None,  # products.unit is NULL on every row (measured)
+}
+CHAIN_ROWS = [{"id": 28, "code": "kaufland"}]
+
+
+@pytest.fixture()
+def client_factory(monkeypatch):
+    """Build a TestClient around the REAL v2 router with a swapped-in FakeDB."""
+    from fastapi import FastAPI
+
+    import service.routers.v2 as v2
+
+    def _make(db: FakeDB) -> TestClient:
+        monkeypatch.setattr(v2, "_v2db", lambda: db)
+        app = FastAPI()
+        app.include_router(v2.router, prefix="/v2")
+        return TestClient(app)
+
+    return _make
+
+
+def _detail(client: TestClient):
+    r = client.get(
+        "/v2/products/3856020290245/", params={"date": CLAIM_DATE.isoformat()}
+    )
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_cokolino_label_is_per_kg_not_per_kom(client_factory):
+    # THE issue case at kaufland: name "…Toffee 330g", quantity "0,330",
+    # unit "KOM", price 5.49. Before: unit "kom", base_quantity wrong,
+    # label "16,64 €/kom". After: unit "kg", base_quantity 0.33, and
+    # unit_price_min = 5.49 / 0.33 (the issue's formula) — never a wrong
+    # label. raw_unit keeps the crawled column verbatim.
+    cp_rows = [
+        {
+            "id": 229282,
+            "chain_id": 28,
+            "product_id": 8410,
+            "code": "20960150",
+            "name": "Čokolino Zobene pahulj.mix Toffee 330g",
+            "brand": "LINO",
+            "category": None,
+            "unit": "KOM",  # the sales unit column, verbatim from the crawl
+            "quantity": "0,330",
+        }
+    ]
+    db = FakeDB(
+        product=PRODUCT,
+        cp_rows=cp_rows,
+        latest_rows=[
+            _latest_row(
+                unit_price=Decimal("16.64"), regular=Decimal("5.49"), cp_id=229282
+            ),
+        ],
+        chain_rows=CHAIN_ROWS,
+    )
+    body = _detail(client_factory(db))
+    row = body["chains"][0]
+    assert row["unit"] == "kg"
+    assert row["raw_unit"] == "KOM"  # the crawled column, untouched
+    assert row["base_quantity"] == pytest.approx(0.33)
+    assert row["unit_price_min"] == pytest.approx(5.49 / 0.33)
+    # The product-level pack travels with the canonical one.
+    assert body["base_quantity"] == pytest.approx(0.33)
+    assert body["unit"] == "kg"
+
+
+def test_boso_case_label_is_per_kg(client_factory):
+    # boso: name "HRANA LINO 330 g ČOK.TOFFEE", quantity "330 G", unit
+    # "kg", price 5.99 — before, base_quantity published 330.0 (the raw
+    # "330 G" number) labelled kg. After: 0.33 kg and €/kg.
+    cp_rows = [
+        {
+            "id": 8411,
+            "chain_id": 28,
+            "product_id": 8410,
+            "code": "490245",
+            "name": "HRANA LINO 330 g ČOK.TOFFEE",
+            "brand": "LINO",
+            "category": None,
+            "unit": "kg",
+            "quantity": "330 G",
+        }
+    ]
+    db = FakeDB(
+        product=PRODUCT,
+        cp_rows=cp_rows,
+        latest_rows=[
+            _latest_row(
+                unit_price=Decimal("18.15"), regular=Decimal("5.99"), cp_id=8411
+            ),
+        ],
+        chain_rows=CHAIN_ROWS,
+    )
+    row = _detail(client_factory(db))["chains"][0]
+    assert row["unit"] == "kg"
+    assert row["base_quantity"] == pytest.approx(0.33)
+    assert row["unit_price_min"] == pytest.approx(5.99 / 0.33)
+
+
+def test_count_products_label_per_kom(client_factory):
+    # "JAJA M 10/1": a 10-piece pack. The label is €/kom (count only, per
+    # the issue) and unit_price_min = price / 10 pieces.
+    cp_rows = [
+        {
+            "id": 1,
+            "chain_id": 28,
+            "product_id": 8410,
+            "code": "SKU-1",
+            "name": "JAJA M 10/1",
+            "brand": None,
+            "category": None,
+            "unit": "kom",
+            "quantity": "0,01",  # the crawler's per-piece fraction (#222)
+        }
+    ]
+    db = FakeDB(
+        product=PRODUCT,
+        cp_rows=cp_rows,
+        latest_rows=[
+            _latest_row(unit_price=None, regular=Decimal("4.50"), cp_id=1),
+        ],
+        chain_rows=CHAIN_ROWS,
+    )
+    row = _detail(client_factory(db))["chains"][0]
+    assert row["unit"] == "kom"
+    assert row["base_quantity"] == pytest.approx(10)
+    assert row["unit_price_min"] == pytest.approx(0.45)
+
+
+def test_untrusted_size_publishes_no_unit_price(client_factory):
+    # Neither the name ("TEST PROIZVOD") nor the #45 evidence gate (the
+    # unit_price equals the price — the crawler's per-piece fallback) can
+    # prove the pack: unit_price_min is null, never a wrong label. The
+    # sales unit itself still publishes.
+    cp_rows = [
+        {
+            "id": 1,
+            "chain_id": 28,
+            "product_id": 8410,
+            "code": "SKU-2",
+            "name": "TEST PROIZVOD",
+            "brand": None,
+            "category": None,
+            "unit": "kom",
+            "quantity": "1",
+        }
+    ]
+    db = FakeDB(
+        product=PRODUCT,
+        cp_rows=cp_rows,
+        latest_rows=[
+            _latest_row(unit_price=Decimal("1.85"), regular=Decimal("1.85"), cp_id=1),
+        ],
+        chain_rows=CHAIN_ROWS,
+    )
+    row = _detail(client_factory(db))["chains"][0]
+    assert row["unit"] == "kom"
+    assert row["unit_price_min"] is None
+
+
+def test_untrusted_name_falls_back_to_45_gate(client_factory):
+    # The stridon milk case from #45: the name carries no trusted size
+    # token ("2.8%" is a fat percentage, "1/5" is not a pack), so the
+    # canonical pack is untrusted — the #45 unit_price evidence gate
+    # still proves the per-litre label. The #482 change must not break
+    # it: unit "L", unit_price_min 2.25.
+    cp_rows = [
+        {
+            "id": 100,
+            "chain_id": 28,
+            "product_id": 7,
+            "code": "SKU-STRIDON-100",
+            "name": "MLIJEKO ZBREGOV 2.8% 1/5 VINDIJA",
+            "brand": "VINDIJA",
+            "category": None,
+            "unit": "kom",
+            "quantity": "1 L",
+        }
+    ]
+    product = dict(PRODUCT, id=7, ean="3850108020601")
+    db = FakeDB(
+        product=product,
+        cp_rows=cp_rows,
+        latest_rows=[
+            _latest_row(unit_price=Decimal("2.25"), regular=Decimal("0.45")),
+        ],
+        chain_rows=CHAIN_ROWS,
+    )
+    r = client_factory(db).get(
+        "/v2/products/3850108020601/", params={"date": CLAIM_DATE.isoformat()}
+    )
+    assert r.status_code == 200, r.text
+    row = r.json()["chains"][0]
+    assert row["unit"] == "L"
+    assert row["unit_price_min"] == pytest.approx(2.25)

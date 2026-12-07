@@ -71,6 +71,7 @@ from service.pack_size import (
     QuantityFamily,
     _PLAUSIBLE_QUANTITY_RANGE,
     _UNIT_ALIASES as _PACK_SIZE_UNITS,
+    canonicalise_pack,
 )
 from service.price_flags import (
     HISTORY_WINDOW_DAYS,
@@ -665,6 +666,15 @@ def _aggregate_chains(
     values are proven to be per the base unit of the quantity's family and
     that family differs — then the base unit is published instead, so the
     price and the unit it is per travel together. See _unit_price_base_unit.
+
+    `unit`/`base_quantity`/`unit_price_min` (cjena-hr #482): the canonical
+    pack comes first — the product name's own size token ("330 G") is the
+    trusted evidence; when it proves the pack, the row publishes that
+    family's base unit, the canonical size as base_quantity, and
+    unit_price_min = min price / canonical size (the issue's formula, so
+    label and value are consistent by construction). When the name proves
+    nothing, the #45 evidence gate decides; when neither proves the label,
+    unit_price_min is null — never a wrong one.
     """
     cp_by_id = {cp["id"]: cp for cp in cps}
     by_chain: dict[int, list[dict[str, Any]]] = {}
@@ -697,18 +707,60 @@ def _aggregate_chains(
         head = max(chain_cps, key=lambda cp: len(cp["name"] or ""))
         base_unit, _, raw_unit = parse_base_unit(head["unit"], name=head["name"])
         published_unit = base_unit or head["unit"]
-        # cjena-crawler #45: when the chain's unit_price values are proven to be
-        # per the base unit of the quantity's family (and that family differs
-        # from the sales unit), publish that base unit instead — the price
-        # and the unit it is per must travel together. Rows without a
-        # unit_price, and rows the data cannot prove, keep the sales unit.
-        unit = published_unit
-        if unit_prices:
-            relabeled = _unit_price_base_unit(
-                rows, cp_by_id, head["quantity"], published_unit
+        # cjena-hr #482: one canonical pack per product — the name is the
+        # first evidence ("330 G", "1KG", "0,5 L", "10 kom"), the chain
+        # quantity corroborates, and on disagreement the name wins (the
+        # disagreement is logged). When the canonical pack is trusted, the
+        # label follows its family, base_quantity is its size, and
+        # unit_price_min = min price / size (the issue's formula). Untrusted
+        # canonical packs fall back to the previous behaviour (#45 evidence
+        # gate, #222 name-pack recovery); when neither the name nor the #45
+        # gate can prove the label, unit_price is null — never a wrong one.
+        canonical = canonicalise_pack(
+            name=head["name"],
+            quantity=head["quantity"],
+            unit=head["unit"],
+            context=code,
+        )
+        if (
+            canonical.trusted
+            and canonical.family is not None
+            and canonical.size is not None
+        ):
+            # The name proves the pack (cjena-hr #482): the label follows
+            # its family and the unit price is price / size in base units —
+            # the issue's formula, so label and value are consistent by
+            # construction. The crawled unit_price is NOT trusted here: for
+            # "JAJA M 10/1" the crawler stored the per-piece fraction and
+            # its unit_price fallback is the per-pack price, which would
+            # mislabel as €/kom.
+            unit = _FAMILY_BASE_UNIT[canonical.family]
+            base_quantity = float(canonical.size)
+            unit_price_value = _f(min(effs) / canonical.size) if effs else None
+        else:
+            # cjena-crawler #45: when the chain's unit_price values are proven
+            # to be per the base unit of the quantity's family (and that
+            # family differs from the sales unit), publish that base unit
+            # instead — the price and the unit it is per must travel
+            # together. Rows without a unit_price, and rows the data cannot
+            # prove, keep the sales unit.
+            unit = published_unit
+            if unit_prices:
+                relabeled = _unit_price_base_unit(
+                    rows, cp_by_id, head["quantity"], published_unit
+                )
+                if relabeled is not None:
+                    unit = relabeled
+                    unit_price_value = _f(min(unit_prices))
+                else:
+                    # #482: the size cannot be trusted (no name evidence,
+                    # #45 gate failed) — no label, never a wrong one.
+                    unit_price_value = None
+            else:
+                unit_price_value = None
+            base_quantity = parse_base_quantity(
+                head["quantity"], unit=base_unit, name=head["name"]
             )
-            if relabeled is not None:
-                unit = relabeled
         row: dict[str, Any] = {
             "chain": code,
             "chain_name": chain_display_name(code),
@@ -719,13 +771,11 @@ def _aggregate_chains(
             "unit": unit,
             "raw_unit": raw_unit,
             "quantity": _s(head["quantity"]),
-            "base_quantity": parse_base_quantity(
-                head["quantity"], unit=base_unit, name=head["name"]
-            ),
+            "base_quantity": base_quantity,
             "min_price": _f(min(effs)) if effs else None,
             "max_price": _f(max(effs)) if effs else None,
             "avg_price": (_f(sum(effs) / len(effs)) if effs else None),
-            "unit_price_min": _f(min(unit_prices)) if unit_prices else None,
+            "unit_price_min": unit_price_value,
             "price_date": max(dates).isoformat() if dates else None,
             "n_stores": len(stores),
             "reference_price": _f(ref_price),
