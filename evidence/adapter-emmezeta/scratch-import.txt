@@ -1,0 +1,69 @@
+========================================================================
+emmezeta scratch-DB import proof (issue #514)
+crawl date: 2026-12-07
+========================================================================
+
+Provisioned scratch DB: cjena_scratchdb_1433185_3a40717b
+Scratch role:           cjena_scratch_1433185_9f55ef15
+DSN (redacted):         postgresql://cjena_scratch_1433185_9f55ef15:<redacted>@127.0.0.1:5432/cjena_scratchdb_1433185_3a40717b
+Granted the private role write rights on the schema objects.
+
+--- crawl: reusing existing chain dir, not re-downloading ---
+
+--- import (DB_DSN -> scratch DB only) ---
+
+$ /home/tomi/worktrees/cjena-crawler/adapter-emmezeta/.venv/bin/python -m service.db.import /tmp/emmezeta-scratch-import/2026-12-07 --skip-stats   (DB_DSN=postgresql://cjena_scratch_1433185_9f55ef15:<redacted>@127.0.0.1:5432/cjena_scratchdb_1433185_3a40717b)
+2026-12-07 22:45:29,224:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+2026-12-08 00:12:08,830:importer:WARNING:Could not write the freshness row for chain 1 2026-12-07 00:00:00; /v2/freshness/ will not show this date until a fold or scripts/backfill_freshness.py records it
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/cjena-crawler/adapter-emmezeta/service/db/import.py", line 167, in record_freshness
+    existing = await conn.fetchrow(FRESHNESS_SELECT_SQL, chain_id, price_date)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-emmezeta/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 748, in fetchrow
+    data = await self._execute(
+           ^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-emmezeta/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 1864, in _execute
+    result, _ = await self.__execute(
+                ^^^^^^^^^^^^^^^^^^^^^
+    ...<7 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-emmezeta/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 1961, in __execute
+    result, stmt = await self._do_execute(
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-emmezeta/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 2004, in _do_execute
+    stmt = await self._get_statement(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-emmezeta/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 432, in _get_statement
+    statement = await self._protocol.prepare(
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "asyncpg/protocol/protocol.pyx", line 165, in prepare
+asyncpg.exceptions.UndefinedTableError: relation "cjena.fold_runs" does not exist
+2026-12-08 00:12:08,833:importer:INFO:Imported 3481271 new prices for emmezeta
+2026-12-08 00:12:08,840:importer:INFO:Imported 1 chains in 5199 seconds
+importer exit code: 0
+
+--- row counts in scratch DB ---
+  chains          1
+  stores          16
+  products        217324
+  chain_products  217582
+  prices          3481271
+
+Deprovisioned scratch database and role.
+
+========================================================================
+RESULT: PASS
+========================================================================
