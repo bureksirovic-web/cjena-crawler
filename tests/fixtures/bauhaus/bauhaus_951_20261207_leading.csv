@@ -1,0 +1,301 @@
+﻿Product name,Product ID,Brand,Unit of measure,Retail selling price,Currency,Base price,Base unit,Reference (anchor) price,Barcode (GTIN/EAN),Retail location (shop id),Retail location (shop name),Publication date
+SPAX TRX vijak      4.5X80 XXL 150 kom,10012830,Spax,Komad,20.95,EUR,0.139667,Komada,20.95,4003530158230,951,Zagreb-Jankomir,2026-12-07
+SPAX TRX vijak      5X100XXL 100kom,10012847,Spax,Komad,21.95,EUR,0.2195,Komada,21.95,4003530158292,951,Zagreb-Jankomir,2026-12-07
+SPAX TRX vijak 6X70 XXL 125kom,10012854,Spax,Komad,20.95,EUR,20.95,Komad,20.95,4003530158315,951,Zagreb-Jankomir,2026-12-07
+SPAX TRX vijak      4.5X80 L 50kom,10012902,Spax,Komad,8.95,EUR,0.179,Komada,8.95,4003530160967,951,Zagreb-Jankomir,2026-12-07
+SPAX TRX vijak 5X60 L 50kom,10012919,Spax,Komad,8.95,EUR,0.179,Komada,8.95,4003530160981,951,Zagreb-Jankomir,2026-12-07
+SPAX TRX vijak 5X80 L 50kom,10012933,Spax,Komad,10.95,EUR,0.219,Komada,10.95,4003530161001,951,Zagreb-Jankomir,2026-12-07
+SPAX TRX vijak 5X100L 30kom,10012940,Spax,Komad,9.95,EUR,9.95,Komad,9.95,4003530161018,951,Zagreb-Jankomir,2026-12-07
+SPAX TRX vijak 6X70 L 30kom,10012957,Spax,Komad,9.95,EUR,9.95,Komad,9.95,4003530166846,951,Zagreb-Jankomir,2026-12-07
+SPAX TRX vijak 6X80 L 30kom,10012964,Spax,Komad,8.95,EUR,8.95,Komad,8.95,4003530161025,951,Zagreb-Jankomir,2026-12-07
+SPAX TRX vijak 6X160L 20kom,10012995,Spax,Komad,16.95,EUR,16.95,Komad,16.95,4003530161063,951,Zagreb-Jankomir,2026-12-07
+SPAX TRX vijak 6X180L 20kom,10013004,Spax,Komad,16.95,EUR,16.95,Komad,16.95,4003530161070,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.0X35,10013028,Spax,Komad,20.95,EUR,0.0419,Komada,20.95,4003530158148,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.0X40,10013035,Spax,Komad,21.95,EUR,0.0439,Komada,21.95,4003530158155,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.0X45,10013042,Spax,Komad,21.95,EUR,21.95,Komad,21.95,4003530158162,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.0X50,10013059,Spax,Komad,21.95,EUR,21.95,Komad,21.95,4003530158179,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.0X60,10013066,Spax,Komad,21.95,EUR,0.073167,Komada,21.95,4003530158186,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.5X50,10013073,Spax,Komad,20.95,EUR,0.069833,Komada,20.95,4003530158209,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.5X60,10013080,Spax,Komad,20.95,EUR,0.0838,Komada,20.95,4003530158216,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.5X70,10013097,Spax,Komad,20.95,EUR,20.95,Komad,20.95,4003530158223,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  5.0X50,10013107,Spax,Komad,21.95,EUR,0.073167,Komada,21.95,4003530158247,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  5.0X60,10013114,Spax,Komad,21.95,EUR,0.0878,Komada,21.95,4003530158261,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  5.0X70,10013121,Spax,Komad,21.95,EUR,0.10975,Komada,21.95,4003530158278,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  5.0X80,10013138,Spax,Komad,21.95,EUR,0.146333,Komada,21.95,4003530158285,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  6.0X100,10013145,Spax,Komad,21.95,EUR,0.2195,Komada,21.95,4003530158339,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  6.0X120,10013152,Spax,Komad,21.95,EUR,21.95,Komad,21.95,4003530158346,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  6.0X140,10013169,Spax,Komad,21.95,EUR,21.95,Komad,21.95,4003530158353,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.0X30,10013176,Spax,Komad,8.95,EUR,0.059667,Komada,8.95,4003530160868,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.0X35,10013183,Spax,Komad,8.95,EUR,0.059667,Komada,8.95,4003530160875,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.0X40,10013190,Spax,Komad,8.95,EUR,8.95,Komad,8.95,4003530160882,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.0X45,10013200,Spax,Komad,8.95,EUR,0.0895,Komada,8.95,4003530160899,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.0X50,10013217,Spax,Komad,8.95,EUR,0.0895,Komada,8.95,4003530160905,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.0X60,10013224,Spax,Komad,8.95,EUR,8.95,Komad,8.95,4003530160912,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.5X50,10013231,Spax,Komad,8.95,EUR,8.95,Komad,8.95,4003530160936,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.5X60,10013248,Spax,Komad,8.95,EUR,0.179,Komada,8.95,4003530160943,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  4.5X70,10013255,Spax,Komad,8.95,EUR,0.179,Komada,8.95,4003530160950,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak TRX      s djelomič.navojem  5.0X50,10013262,Spax,Komad,8.95,EUR,8.95,Komad,8.95,4003530160974,951,Zagreb-Jankomir,2026-12-07
+"SPAX A2 vijak TRX   4,5X50 , nehrđajući",10013310,Spax,Komad,27.95,EUR,27.95,Komad,27.95,4003530158438,951,Zagreb-Jankomir,2026-12-07
+"SPAX A2 vijak TRX   4,5X60 , nehrđajući",10013327,Spax,Komad,27.95,EUR,27.95,Komad,27.95,4003530158445,951,Zagreb-Jankomir,2026-12-07
+"SPAX A2 vijak TRX   5,0X50 , nehrđajući",10013334,Spax,Komad,27.95,EUR,27.95,Komad,27.95,4003530158452,951,Zagreb-Jankomir,2026-12-07
+"SPAX A2 vijak TRX   5,0X60 , nehrđajući",10013341,Spax,Komad,24.95,EUR,24.95,Komad,24.95,4003530158469,951,Zagreb-Jankomir,2026-12-07
+"SPAX A2 vijak TRX   5,0X70 , nehrđajući",10013358,Spax,Komad,27.95,EUR,27.95,Komad,27.95,4003530158476,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak s        zaobljenom glavom,10013372,Spax,Komad,4.95,EUR,4.95,Komad,4.95,4003530030406,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak s zaob.  glavom poc. 6x50    16kom,10013389,Spax,Komad,4.95,EUR,4.95,Komad,4.95,4003530030413,951,Zagreb-Jankomir,2026-12-07
+SPAX A2 TX 4X30     nehrđajući,10014584,Spax,Komad,16.95,EUR,16.95,Komad,16.95,4003530072376,951,Zagreb-Jankomir,2026-12-07
+SPAX A2 TX 4X35     nehrđajući,10014591,Spax,Komad,17.95,EUR,17.95,Komad,17.95,4003530072383,951,Zagreb-Jankomir,2026-12-07
+SPAX A2 TX 4X40     nehrđajući,10014601,Spax,Komad,16.95,EUR,16.95,Komad,16.95,4003530072390,951,Zagreb-Jankomir,2026-12-07
+SPAX A2 TX 4X45     nehrđajući,10014618,Spax,Komad,16.95,EUR,16.95,Komad,16.95,4003530072406,951,Zagreb-Jankomir,2026-12-07
+"SPAX A2 TX 4,5X50   nehrđajući",10014656,Spax,Komad,14.95,EUR,14.95,Komad,14.95,4003530042676,951,Zagreb-Jankomir,2026-12-07
+SPAX A2 TX 5X50     nehrđajući,10014694,Spax,Komad,14.95,EUR,14.95,Komad,14.95,4003530072413,951,Zagreb-Jankomir,2026-12-07
+SPAX A2 TX 5X60     nehrđajući,10014704,Spax,Komad,14.95,EUR,14.95,Komad,14.95,4003530072420,951,Zagreb-Jankomir,2026-12-07
+SPAX A2 TX 5X80     nehrđajući,10014728,Spax,Komad,17.95,EUR,17.95,Komad,17.95,4003530042683,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak upušt.   glava 4X80 žuti,10015442,Spax,Komad,8.95,EUR,8.95,Komad,8.95,4003530093692,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak upušt.   glava 5X100 žuti,10015466,Spax,Komad,8.95,EUR,8.95,Komad,8.95,4003530093920,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak upušt.   glava 5X90 žuti,10015514,Spax,Komad,16.95,EUR,16.95,Komad,16.95,4003530094095,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak upušt.   glava 5X100,10015521,Spax,Komad,17.95,EUR,17.95,Komad,17.95,4003530094101,951,Zagreb-Jankomir,2026-12-07
+SPAX asortiman      SPAX-S i klin,10016441,Spax,Komad,16.95,EUR,16.95,Komad,16.95,4003530026102,951,Zagreb-Jankomir,2026-12-07
+Vijci 3.5X16 mm     nehrđajući,10016506,Spax,Komad,4.15,EUR,4.15,Komad,4.15,4003530042560,951,Zagreb-Jankomir,2026-12-07
+Vijci A2 nehrđajući 3.5X35 M 25kom,10016513,Spax,Komad,4.95,EUR,4.95,Komad,4.95,4003530042577,951,Zagreb-Jankomir,2026-12-07
+"SPAX-S vijak upušt. glava žuti 3,5X50",10016551,Spax,Komad,16.95,EUR,16.95,Komad,16.95,4003530094064,951,Zagreb-Jankomir,2026-12-07
+SPAX-S vijak upušt. glava žuti 4X70,10016568,Spax,Komad,16.95,EUR,16.95,Komad,16.95,4003530094071,951,Zagreb-Jankomir,2026-12-07
+"SPAX-S vijak upušt. glava žuti 4,5X80",10016575,Spax,Komad,16.95,EUR,16.95,Komad,16.95,4003530094088,951,Zagreb-Jankomir,2026-12-07
+"SPAX-S vijak upušt. glava žuti 2,5X16",10016609,Spax,Karton,9.95,EUR,9.95,Karton,9.95,4003530073571,951,Zagreb-Jankomir,2026-12-07
+"SPAX-S vijak upušt. glava žuti 2,5X20",10016616,Spax,Karton,8.95,EUR,8.95,Karton,8.95,4003530073588,951,Zagreb-Jankomir,2026-12-07
+Vijak     upušt.    glava žuti3x12      SPAX,10016719,Spax,Doza,2.95,EUR,0.098333,Komada,2.95,4003530024245,951,Zagreb-Jankomir,2026-12-07
+SPAX-S    upuštena  glava žuti3x16,10016726,Spax,Doza,2.95,EUR,0.118,Komada,2.95,4003530012747,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti3x20,10016733,Spax,Doza,2.95,EUR,0.118,Komada,2.95,4003530012754,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti3x25,10016740,Spax,Doza,2.95,EUR,0.118,Komada,2.95,4003530012761,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti3 X 30,10016757,Spax,Doza,2.95,EUR,0.118,Komada,2.95,4003530012778,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti3 X 35,10016764,Spax,Doza,3.15,EUR,0.126,Komada,3.15,4003530012785,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti3 X 40,10016771,Spax,Doza,2.95,EUR,0.1475,Komada,2.95,4003530012792,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti3,5x12",10016788,Spax,Doza,2.95,EUR,0.118,Komada,2.95,4003530024252,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti3,5x16",10016795,Spax,Doza,2.95,EUR,0.118,Komada,2.95,4003530012808,951,Zagreb-Jankomir,2026-12-07
+"Vijak     upušt.    glava žuti3,5x20    SPAX",10016805,Spax,Doza,2.95,EUR,0.118,Komada,2.95,4003530012815,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti3,5x25",10016812,Spax,Doza,2.95,EUR,0.118,Komada,2.95,4003530012822,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijak upušt.   glava 3,5x30 žuti",10016829,Spax,Doza,2.95,EUR,0.1475,Komada,2.95,4003530012839,951,Zagreb-Jankomir,2026-12-07
+"ABC SPAX-Supuštena  glava žuti3,5 X 35  20 KOM",10016836,Spax,Doza,3.15,EUR,0.1575,Komada,3.15,4003530012846,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti3,5x40",10016843,Spax,Doza,3.15,EUR,0.1575,Komada,3.15,4003530012853,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti3,5x50",10016850,Spax,Doza,3.15,EUR,0.1575,Komada,3.15,4003530012860,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijak upušt.   glava 3,5x45 žuti",10016867,Spax,Komad,3.15,EUR,3.15,Komad,3.15,4003530042874,951,Zagreb-Jankomir,2026-12-07
+Vijak 4X12mm        upušt.glava žuti,10016874,Spax,Komad,2.95,EUR,2.95,Komad,2.95,4003530039027,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti4 X 16,10016881,Spax,Doza,2.95,EUR,0.118,Komada,2.95,4003530012877,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti4 X 20,10016898,Spax,Doza,2.95,EUR,0.1475,Komada,2.95,4003530012884,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti4 X 25,10016908,Spax,Doza,2.95,EUR,0.1475,Komada,2.95,4003530012891,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak upušt.   glava 4x30 žuti,10016915,Spax,Doza,3.15,EUR,0.1575,Komada,3.15,4003530012907,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak upušt.   glava 4x35 žuti,10016922,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530012914,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak upušt.   glava 4x40 žuti,10016939,Spax,Doza,3.15,EUR,0.1575,Komada,3.15,4003530012921,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak upušt.   glava 4x45 žuti,10016946,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530012938,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti4 X 50,10016953,Spax,Doza,2.95,EUR,2.95,Doza,2.95,4003530012945,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti4 X 60,10016960,Spax,Doza,3.15,EUR,0.315,Komada,3.15,4003530012952,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti4  X  70,10016977,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530024269,951,Zagreb-Jankomir,2026-12-07
+Vijci 4X80 mm       upušt.glava žuti,10016984,Spax,Komad,3.95,EUR,3.95,Komad,3.95,4003530042881,951,Zagreb-Jankomir,2026-12-07
+"Vijci 4,5X16 mm     upušt.glava žuti",10016991,Spax,Komad,2.95,EUR,2.95,Komad,2.95,4003530039034,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti4,5x20",10017000,Spax,Doza,2.95,EUR,0.1475,Komada,2.95,4003530024276,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti4,5x25",10017017,Spax,Doza,2.95,EUR,0.196667,Komada,2.95,4003530012969,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti4,5x30",10017024,Spax,Doza,3.15,EUR,0.21,Komada,3.15,4003530012976,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti4,5x35",10017031,Spax,Doza,3.15,EUR,0.21,Komada,3.15,4003530012983,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijak upušt.   glava 4,5x40 žuti",10017048,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530012990,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijak upušt.   glava 4,5x45 žuti",10017055,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530013003,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijak upušt.   glava 4,5x50 žuti",10017062,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530013010,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijak upušt.   glava 4,5x60 žuti",10017079,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530013027,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti4,5x70",10017086,Spax,Doza,3.95,EUR,0.395,Komada,3.95,4003530013034,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti4.5x80,10017093,Spax,Doza,4.15,EUR,0.415,Komada,4.15,4003530024283,951,Zagreb-Jankomir,2026-12-07
+Vijci 5X90 mm       upušt.glava žuti,10017103,Spax,Komad,4.95,EUR,4.95,Komad,4.95,4003530042898,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti5 X 20,10017110,Spax,Doza,3.15,EUR,0.1575,Komada,3.15,4003530023057,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti5 X 25,10017127,Spax,Doza,3.15,EUR,0.1575,Komada,3.15,4003530013041,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak upušt.   glava 5X30 žuti,10017134,Spax,Doza,3.15,EUR,0.21,Komada,3.15,4003530013058,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti5 X 35,10017141,Spax,Doza,2.95,EUR,0.295,Komada,2.95,4003530013065,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti5 X 40,10017158,Spax,Doza,3.15,EUR,0.315,Komada,3.15,4003530013072,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak upušt.   glava 5X45 žuti,10017165,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530013089,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak žuti     upušt.glava 5X60,10017189,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530013102,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti5 X 70,10017196,Spax,Doza,3.95,EUR,0.395,Komada,3.95,4003530013119,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti5 X 80,10017206,Spax,Doza,4.95,EUR,0.495,Komada,4.95,4003530013126,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakupuštena  glava žuti5 X 100,10017213,Spax,Doza,4.95,EUR,0.495,Komada,4.95,4003530013133,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakzaobljena glava žuti3X10,10017330,Spax,Komad,2.95,EUR,2.95,Komad,2.95,4003530038839,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakzaobljena glava žuti3X12,10017347,Spax,Komad,3.15,EUR,3.15,Komad,3.15,4003530038846,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakzaobljena glava žuti3,5  X  12",10017361,Spax,Doza,2.95,EUR,0.118,Komada,2.95,4003530024184,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakzaobljena glava žuti3,5 X 16",10017378,Spax,Doza,3.15,EUR,0.1575,Komada,3.15,4003530013218,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakzaobljena glava žuti3,5 X 20  20 KOM",10017385,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530013225,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakzaobljena glava žuti4X16 S,10017392,Spax,Doza,2.95,EUR,0.184375,Komada,2.95,4003530013232,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakzaobljena glava žuti4 X 20 S,10017402,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530013249,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakzaobljena glava žuti4 X25 S,10017419,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530013256,951,Zagreb-Jankomir,2026-12-07
+SPAX VIJAKZAOB.GLAVA4X30S     16 KOM,10017426,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530013263,951,Zagreb-Jankomir,2026-12-07
+SPAX vijaks zao.gla.poci.16kom4x40 S,10017433,Spax,Komad,3.95,EUR,3.95,Komad,3.95,4003530013300,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakzaobljena glava 5X16S,žuti",10017457,Spax,Komad,3.15,EUR,3.15,Komad,3.15,4003530038891,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakzaobljena glava     5x20, žuti",10017464,Spax,Doza,3.15,EUR,0.315,Komada,3.15,4003530013331,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakzaobljena glava     5x25, žuti",10017471,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530013348,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijak zaobljenaglava 5x30,žuti",10017488,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530013355,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakzaobljena glava     5x40,žuti",10017505,Spax,Doza,3.15,EUR,3.15,Doza,3.15,4003530013379,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakzaobljena glava žuti4,5x20,",10017529,Spax,Komad,3.15,EUR,3.15,Komad,3.15,4003530013287,951,Zagreb-Jankomir,2026-12-07
+SPAX vijaks zao.gla.poci.16kom4.5x30 S,10017536,Spax,Komad,3.15,EUR,3.15,Komad,3.15,4003530013294,951,Zagreb-Jankomir,2026-12-07
+SPAX vijaks zao.gla.poci.10kom4.5x40 S,10017543,Spax,Komad,3.15,EUR,3.15,Komad,3.15,4003530013317,951,Zagreb-Jankomir,2026-12-07
+SPAX vijaks zao.gla.poci.10kom4.5x50 S,10017550,Spax,Komad,3.95,EUR,3.95,Komad,3.95,4003530013324,951,Zagreb-Jankomir,2026-12-07
+SPAX vijak s        zaobljenom glavom,10017598,Spax,Komad,3.15,EUR,3.15,Komad,3.15,4003530013270,951,Zagreb-Jankomir,2026-12-07
+SPAX Vijciza        spajanje  8X50,10017660,Spax,Komad,16.95,EUR,16.95,Komad,16.95,4003530111914,951,Zagreb-Jankomir,2026-12-07
+SPAX PLOS.GLAVA     8X160,10017770,Spax,Komad,2.95,EUR,2.95,Komad,2.95,4003530099342,951,Zagreb-Jankomir,2026-12-07
+SPAX VIJAKUPUŠTENA  GLAVA     8X180,10017804,Spax,Komad,2.95,EUR,2.95,Komad,2.95,4003530099359,951,Zagreb-Jankomir,2026-12-07
+SPAX Vijciza        spajanje  ograda+bit,10017873,Spax,Komad,18.95,EUR,18.95,Komad,18.95,4003530073809,951,Zagreb-Jankomir,2026-12-07
+SPAX VijciZAOB.GLAVA3X10M     100 KOM,10017880,Spax,Komad,4.95,EUR,4.95,Komad,4.95,4003530038945,951,Zagreb-Jankomir,2026-12-07
+SPAX VijciZAOB.GLAVA3X12      100 KOM,10017897,Spax,Komad,4.95,EUR,4.95,Komad,4.95,4003530038952,951,Zagreb-Jankomir,2026-12-07
+SPAX VijciZAOB.GLAVA3X16      100 KOM,10017907,Spax,Komad,5.95,EUR,5.95,Komad,5.95,4003530038969,951,Zagreb-Jankomir,2026-12-07
+"SPAX Vijcizaob.glavapoc.3,5x12100 kom",10017914,Spax,Komad,4.95,EUR,0.0495,Komada,4.95,4003530038976,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti2,5X10,",10017921,Spax,Doza,4.15,EUR,0.0415,Komada,4.15,4003530024313,951,Zagreb-Jankomir,2026-12-07
+"Vijci 2X10 mm       upušt.glava, žuti",10017969,Spax,Komad,5.95,EUR,0.039667,Komada,5.95,4003530042942,951,Zagreb-Jankomir,2026-12-07
+"Vijci 2X12 mm       upušt.glava, žuti",10017976,Spax,Komad,4.95,EUR,0.033,Komada,4.95,4003530042959,951,Zagreb-Jankomir,2026-12-07
+"Vijci 2X16 mm       upušt.glava, žuti",10017983,Spax,Komad,4.95,EUR,0.0495,Komada,4.95,4003530042966,951,Zagreb-Jankomir,2026-12-07
+Vijci 3X35 mm       upušt.glava,10018009,Spax,Komad,4.95,EUR,4.95,Komad,4.95,4003530042973,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti3,5X30,",10018061,Spax,Doza,4.95,EUR,0.066,Komada,4.95,4003530021916,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti3,5X35,",10018078,Spax,Doza,4.95,EUR,0.099,Komada,4.95,4003530021923,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti3,5X40,",10018085,Spax,Doza,4.95,EUR,0.099,Komada,4.95,4003530021930,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti4X30,",10018140,Spax,Doza,4.95,EUR,0.099,Komada,4.95,4003530021947,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti4X35,",10018157,Spax,Doza,4.95,EUR,0.099,Komada,4.95,4003530000706,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti4X40,",10018164,Spax,Doza,4.95,EUR,0.12375,Komada,4.95,4003530021961,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti4X50,",10018171,Spax,Doza,4.95,EUR,0.12375,Komada,4.95,4003530021978,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti4X45,",10018188,Spax,Doza,4.95,EUR,0.12375,Komada,4.95,4003530024320,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti4,5X40,",10018205,Spax,Doza,5.95,EUR,0.14875,Komada,5.95,4003530021985,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti4,5X50,",10018212,Spax,Doza,4.95,EUR,0.165,Komada,4.95,4003530021992,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti4,5X60,",10018229,Spax,Doza,5.95,EUR,0.198333,Komada,5.95,4003530022005,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti5X25,",10018250,Spax,Doza,4.95,EUR,4.95,Doza,4.95,4003530022104,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti5X30,",10018267,Spax,Doza,5.95,EUR,5.95,Doza,5.95,4003530022111,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti5X40,",10018274,Spax,Doza,4.95,EUR,4.95,Doza,4.95,4003530022128,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti5X50,",10018281,Spax,Doza,4.95,EUR,0.198,Komada,4.95,4003530022135,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakupuštena  glava žuti5X60,",10018298,Spax,Doza,4.95,EUR,0.198,Komada,4.95,4003530022142,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakzaobljena glava poc.4X25      75 kom,10018315,Spax,Komad,5.95,EUR,5.95,Komad,5.95,4003530038983,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakzaobljena glava     poc. 4x30 60 kom,10018322,Spax,Komad,5.95,EUR,5.95,Komad,5.95,4003530038990,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakzaobljena glava     poc. 5x25 50 kom,10018391,Spax,Komad,6.95,EUR,0.139,Komada,6.95,4003530039003,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakzaobljena glava     poc. 5x30 40 kom,10018401,Spax,Komad,5.95,EUR,5.95,Komad,5.95,4003530039010,951,Zagreb-Jankomir,2026-12-07
+Ukrasna kapica s    križićem 2 bijela,10018528,Spax,Komad,2.95,EUR,2.95,Komad,2.95,4003530025631,951,Zagreb-Jankomir,2026-12-07
+Ukrasna   kapica s  križićem 2bež,10018535,Spax,Komad,2.95,EUR,2.95,Komad,2.95,4003530025648,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3X12           upušt.glava, žuti",10018724,Spax,Karton,7.95,EUR,7.95,Karton,7.95,4003530021213,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3X16           upušt.glava,žuti",10018731,Spax,Karton,8.95,EUR,8.95,Karton,8.95,4003530021220,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3X20           upušt.glava,žuti",10018748,Spax,Karton,7.95,EUR,7.95,Karton,7.95,4003530021237,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3X25           upušt.glava,žuti",10018755,Spax,Karton,9.95,EUR,9.95,Karton,9.95,4003530021244,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3X30           upušt.glava,žuti",10018762,Spax,Karton,9.35,EUR,9.35,Karton,9.35,4003530021251,951,Zagreb-Jankomir,2026-12-07
+SPAX 3X35 150 KOM.,10018779,Spax,Karton,8.95,EUR,8.95,Karton,8.95,4003530021268,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3X40           upušt.glava,žuti",10018786,Spax,Karton,7.95,EUR,0.0636,Komada,7.95,4003530021275,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3.5X12         upušt.glava,žuti",10018803,Spax,Komad,9.95,EUR,9.95,Komad,9.95,4003530039065,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3,5X16         upušt.glava,žuti",10018810,Spax,Karton,9.95,EUR,9.95,Karton,9.95,4003530021282,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3,5X20         upušt.glava,žuti",10018827,Spax,Karton,9.95,EUR,9.95,Karton,9.95,4003530021299,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3,5X25         upušt.glava,žuti",10018834,Spax,Karton,8.95,EUR,8.95,Karton,8.95,4003530021305,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3,5X30         upušt.glava,žuti",10018841,Spax,Karton,8.95,EUR,0.04475,Komada,8.95,4003530021312,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3,5X35         upušt.glava,žuti",10018858,Spax,Karton,8.95,EUR,0.051143,Komada,8.95,4003530021329,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3,5X40         upušt.glava,žuti",10018865,Spax,Karton,8.95,EUR,0.059667,Komada,8.95,4003530021336,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3,5X50         upušt.glava,žuti",10018872,Spax,Karton,7.95,EUR,0.106,Komada,7.95,4003530021343,951,Zagreb-Jankomir,2026-12-07
+"SPAX-S upušt.glava  žuti,3,5X45",10018889,Spax,Karton,7.95,EUR,0.0795,Komada,7.95,4003530073601,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X16           upušt.glava,žuti",10018906,Spax,Karton,10.95,EUR,10.95,Karton,10.95,4003530021350,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X20           upušt.glava,žuti",10018913,Spax,Karton,10.95,EUR,10.95,Karton,10.95,4003530021367,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X25           upušt.glava,žuti",10018920,Spax,Karton,9.95,EUR,9.95,Karton,9.95,4003530021374,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X30           upušt.glava,žuti",10018937,Spax,Karton,7.95,EUR,0.053,Komada,7.95,4003530021381,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X35           upušt.glava,žuti",10018944,Spax,Karton,8.95,EUR,0.059667,Komada,8.95,4003530021398,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X40           upušt.glava,žuti",10018951,Spax,Karton,8.95,EUR,0.0716,Komada,8.95,4003530021404,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X45           upušt.glava,žuti",10018968,Spax,Karton,8.95,EUR,0.0895,Komada,8.95,4003530021411,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X50           upušt.glava,žuti",10018975,Spax,Karton,8.95,EUR,0.0895,Komada,8.95,4003530021428,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X60           upušt.glava,žuti",10018982,Spax,Karton,8.95,EUR,0.119333,Komada,8.95,4003530021435,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X70           upušt.glava,žuti",10018999,Spax,Komad,7.95,EUR,7.95,Komad,7.95,4003530039072,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4.5X35         upušt.glava,žuti",10019008,Spax,Komad,7.95,EUR,7.95,Komad,7.95,4003530039119,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4,5X30         upušt.glava,žuti",10019015,Spax,Karton,8.95,EUR,8.95,Karton,8.95,4003530021442,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4,5X40         upušt.glava,žuti",10019022,Spax,Karton,8.95,EUR,0.0895,Komada,8.95,4003530021459,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4,5X45         upušt.glava,žuti",10019039,Spax,Karton,7.95,EUR,0.106,Komada,7.95,4003530021466,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4,5X50         upušt.glava,žuti",10019046,Spax,Karton,8.95,EUR,0.119333,Komada,8.95,4003530021473,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4,5X60         upušt.glava,žuti",10019053,Spax,Karton,7.95,EUR,0.159,Komada,7.95,4003530021480,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4,5X70         upušt.glava,žuti",10019060,Spax,Karton,8.95,EUR,0.179,Komada,8.95,4003530021497,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X20           upušt.glava,žuti",10019077,Spax,Komad,8.95,EUR,8.95,Komad,8.95,4003530039133,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X25           upušt.glava,žuti",10019084,Spax,Komad,9.95,EUR,9.95,Komad,9.95,4003530039140,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X30           upušt.glava,žuti",10019091,Spax,Karton,10.95,EUR,0.0876,Komada,10.95,4003530021503,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X35           upušt.glava,žuti",10019101,Spax,Karton,9.95,EUR,9.95,Karton,9.95,4003530021671,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X40           upušt.glava,žuti",10019118,Spax,Karton,9.95,EUR,9.95,Karton,9.95,4003530021510,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X45           upušt.glava,žuti",10019125,Spax,Karton,9.95,EUR,9.95,Karton,9.95,4003530021527,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X50           upušt.glava,žuti",10019132,Spax,Karton,9.95,EUR,0.132667,Komada,9.95,4003530021534,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X60           upušt.glava,žuti",10019149,Spax,Karton,10.95,EUR,0.146,Komada,10.95,4003530021541,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X70           upušt.glava,žuti",10019156,Spax,Karton,9.95,EUR,0.199,Komada,9.95,4003530021558,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X80           upušt.glava,žuti",10019163,Spax,Karton,10.95,EUR,0.219,Komada,10.95,4003530021565,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4.5X16         upušt.glava,žuti",10019280,Spax,Komad,7.95,EUR,7.95,Komad,7.95,4003530039089,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4.5X20         upušt.glava,žuti",10019297,Spax,Komad,8.95,EUR,8.95,Komad,8.95,4003530039096,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4.5X25         upušt.glava,žuti",10019307,Spax,Komad,8.95,EUR,8.95,Komad,8.95,4003530039102,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4.5X80         upušt.glava,žuti",10019314,Spax,Komad,9.95,EUR,0.199,Komada,9.95,4003530039126,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3,5X30         upušt.glava,žuti",10019321,Spax,Karton,16.95,EUR,16.95,Karton,16.95,4003530021688,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3,5X35         upušt.glava,žuti",10019338,Spax,Karton,16.95,EUR,16.95,Karton,16.95,4003530021695,951,Zagreb-Jankomir,2026-12-07
+"SPAX 3,5X40         upušt.glava,žuti",10019345,Spax,Karton,12.95,EUR,12.95,Karton,12.95,4003530021701,951,Zagreb-Jankomir,2026-12-07
+"SPAX-S 3,5X45,      upušt.glava,žuti",10019352,Spax,Karton,14.95,EUR,14.95,Karton,14.95,4003530073526,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X30           upušt.glava,žuti",10019376,Spax,Karton,17.95,EUR,17.95,Karton,17.95,4003530021718,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X35           upušt.glava,žuti",10019383,Spax,Karton,17.95,EUR,0.044875,Komada,17.95,4003530021725,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X40           upušt.glava,žuti",10019390,Spax,Karton,17.95,EUR,0.044875,Komada,17.95,4003530021732,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X45           upušt.glava,žuti",10019400,Spax,Karton,17.95,EUR,17.95,Karton,17.95,4003530021749,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4X50           upušt.glava,žuti",10019417,Spax,Karton,17.95,EUR,17.95,Karton,17.95,4003530021756,951,Zagreb-Jankomir,2026-12-07
+"SPAX-S 4X60         upušt.glava,žuti",10019424,Spax,Karton,16.95,EUR,0.08475,Komada,16.95,4003530073533,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4,5X40         upušt.glava,žuti",10019448,Spax,Karton,16.95,EUR,16.95,Karton,16.95,4003530021763,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4,5X45         upušt.glava,žuti",10019455,Spax,Karton,16.95,EUR,16.95,Karton,16.95,4003530021770,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4,5X50         upušt.glava,žuti",10019462,Spax,Karton,16.95,EUR,16.95,Karton,16.95,4003530021787,951,Zagreb-Jankomir,2026-12-07
+"SPAX 4,5X60         upušt.glava,žuti",10019479,Spax,Karton,14.95,EUR,14.95,Karton,14.95,4003530021794,951,Zagreb-Jankomir,2026-12-07
+"SPAX-S  4,5X70      upušt.glava,žuti",10019486,Spax,Karton,16.95,EUR,16.95,Karton,16.95,4003530073540,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X50           upušt.glava,žuti",10019503,Spax,Karton,16.95,EUR,16.95,Karton,16.95,4003530021800,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X60           upušt.glava,žuti",10019510,Spax,Karton,16.95,EUR,0.113,Komada,16.95,4003530021817,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X70           upušt.glava,žuti",10019527,Spax,Karton,16.95,EUR,16.95,Karton,16.95,4003530021824,951,Zagreb-Jankomir,2026-12-07
+"SPAX 5X80           upušt.glava,žuti",10019534,Spax,Karton,16.95,EUR,16.95,Karton,16.95,4003530021831,951,Zagreb-Jankomir,2026-12-07
+VIJAK ZA TERASE      5.0x50             250 KOM,10074878,Profi Depot,Komad,37.95,EUR,31.971356,kg,37.95,4043377317025,951,Zagreb-Jankomir,2026-12-07
+SPAX asortiman mali žuti,10074964,Spax,Komad,18.95,EUR,18.95,Komad,18.95,4003530012693,951,Zagreb-Jankomir,2026-12-07
+"SPAX vijakzaobljena glava     poc.3,5x16100 kom",10076096,Spax,Komad,5.95,EUR,0.0595,Komada,5.95,4003530000362,951,Zagreb-Jankomir,2026-12-07
+"SPAX VIJ. ZAOB.GLAVA3,5X20    100 KOM",10076137,Spax,Komad,5.95,EUR,5.95,Komad,5.95,4003530000386,951,Zagreb-Jankomir,2026-12-07
+"SPAX VI.ZAOB. GLAVA 3,5X25    100 KOM",10076144,Spax,Komad,5.95,EUR,5.95,Komad,5.95,4003530000393,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakzaobljena glava     poc. 4x16 100 kom,10076175,Spax,Komad,5.95,EUR,0.0595,Komada,5.95,4003530000409,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakzaobljena glava     poc. 4x20 100 kom,10076199,Spax,Komad,6.95,EUR,0.0695,Komada,6.95,4003530000416,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakzaobljena glava     poc. 5x16 50 kom,10076254,Spax,Komad,5.95,EUR,0.119,Komada,5.95,4003530000447,951,Zagreb-Jankomir,2026-12-07
+SPAX vijakzaobljena glava     poc. 5x20 50 kom,10076278,Spax,Komad,5.95,EUR,0.119,Komada,5.95,4003530000454,951,Zagreb-Jankomir,2026-12-07
+SPAX zaoblj.glava   4X12 pocinčani,10076319,Spax,Komad,3.15,EUR,3.15,Komad,3.15,4003530038877,951,Zagreb-Jankomir,2026-12-07
+"SPAX zaoblj.glava   4,5X16 žuti,pocinč.",10076326,Spax,Komad,3.95,EUR,3.95,Komad,3.95,4003530038884,951,Zagreb-Jankomir,2026-12-07
+SPAX 3X20 za        stražnje  stranice,10076450,Spax,Komad,5.95,EUR,0.0595,Komada,5.95,4003530000225,951,Zagreb-Jankomir,2026-12-07
+"SPAX      upuštena  glava žuti2,5X12    100 kom",10077370,Spax,Komad,4.95,EUR,0.0495,Komada,4.95,4003530000928,951,Zagreb-Jankomir,2026-12-07
+"SPAX      upuštena  glava žuti2,5X16",10077387,Spax,Komad,4.95,EUR,0.0495,Komada,4.95,4003530000935,951,Zagreb-Jankomir,2026-12-07
+"SPAX      upuštena  glava žuti2,5X20",10077394,Spax,Komad,4.95,EUR,0.0495,Komada,4.95,4003530008184,951,Zagreb-Jankomir,2026-12-07
+"SPAX upušt.glava    3,0X12 žuti",10077404,Spax,Doza,4.95,EUR,0.0495,Komada,4.95,4003530000584,951,Zagreb-Jankomir,2026-12-07
+"Upušt.    glava     3,0X16              SPAX",10077411,Spax,Doza,4.95,EUR,0.0495,Komada,4.95,4003530000591,951,Zagreb-Jankomir,2026-12-07
+"SPAX      upuštena  glava     3,0X20",10077428,Spax,Doza,5.95,EUR,0.0595,Komada,5.95,4003530000607,951,Zagreb-Jankomir,2026-12-07
+"SPAX      upuštena  glava     3,0X25",10077435,Spax,Doza,5.95,EUR,0.0595,Komada,5.95,4003530000614,951,Zagreb-Jankomir,2026-12-07
+"SPAX      upuštena  glava žuti3,0X30",10077442,Spax,Doza,5.95,EUR,0.0595,Komada,5.95,4003530000621,951,Zagreb-Jankomir,2026-12-07
+"SPAX      upuštena  glava     3,5X25",10077466,Spax,Doza,5.95,EUR,0.0595,Komada,5.95,4003530000638,951,Zagreb-Jankomir,2026-12-07
+"Upušt.    glava     4,0X16    žuti      SPAX",10077507,Spax,Doza,5.95,EUR,0.0595,Komada,5.95,4003530000669,951,Zagreb-Jankomir,2026-12-07
+Upušt.    glava                         SPAX,10077514,Spax,Doza,5.95,EUR,0.0595,Komada,5.95,4003530000676,951,Zagreb-Jankomir,2026-12-07
+"SPAX      upuštena  glava žuti4,0X25",10077521,Spax,Doza,5.95,EUR,0.0595,Komada,5.95,4003530000683,951,Zagreb-Jankomir,2026-12-07
+"SPAX      upuštena  glava žuti3,5X16",10077662,Spax,Komad,5.95,EUR,0.0595,Komada,5.95,4003530000805,951,Zagreb-Jankomir,2026-12-07
+"SPAX      upuštena  glava žuti3,5X20",10077679,Spax,Komad,5.95,EUR,0.0595,Komada,5.95,4003530000812,951,Zagreb-Jankomir,2026-12-07
+SPAX      upuštena  glava     A2 3.5X20,10078252,Spax,Komad,4.95,EUR,4.95,Komad,4.95,4003530008412,951,Zagreb-Jankomir,2026-12-07
+SPAX      upuštena  glava     A2 3.5X25,10078276,Spax,Komad,4.95,EUR,4.95,Komad,4.95,4003530008429,951,Zagreb-Jankomir,2026-12-07
+SPAX      upuštena  glava     A2 3.5X30,10078290,Spax,Komad,4.95,EUR,4.95,Komad,4.95,4003530008436,951,Zagreb-Jankomir,2026-12-07
+SPAX      upuštena  glava     A2 4.0X30,10078331,Spax,Komad,5.95,EUR,5.95,Komad,5.95,4003530008450,951,Zagreb-Jankomir,2026-12-07
+SPAX      upuštena  glava     A2 4.0X35,10078355,Spax,Komad,5.95,EUR,5.95,Komad,5.95,4003530008467,951,Zagreb-Jankomir,2026-12-07
+"SPAX      upuštena  glava     A2 4,0X40",10078379,Spax,Komad,5.95,EUR,5.95,Komad,5.95,4003530008474,951,Zagreb-Jankomir,2026-12-07
+"SPAX      upuštena  glava     A2 4,0X45",10078393,Spax,Komad,6.95,EUR,6.95,Komad,6.95,4003530008481,951,Zagreb-Jankomir,2026-12-07
+SPAX      upuštena  glava     A2 5.0X50,10078410,Spax,Komad,8.95,EUR,8.95,Komad,8.95,4003530008498,951,Zagreb-Jankomir,2026-12-07
+SPAX      upuštena  glava     A2 5.0X60,10078434,Spax,Komad,8.95,EUR,8.95,Komad,8.95,4003530008504,951,Zagreb-Jankomir,2026-12-07
+Alum.ljestve s dupl.step. 2x3 Safemat   STABILOMAT,10090216,Krause,Komad,59.95,EUR,59.95,Komad,59.95,4009199120328,951,Zagreb-Jankomir,2026-12-07
+Alumin.univer.-preg.ljes.4x4step.SafematSTABILOMAT,10090278,Krause,Komad,265.31,EUR,265.31,Komad,265.31,4009199120694,951,Zagreb-Jankomir,2026-12-07
+Prislanj.ljes.9 ste.alum.Stabilom.ProfL.STABILOMAT,10090474,Krause,Komad,79.5,EUR,79.5,Komad,79.5,4009199120519,951,Zagreb-Jankomir,2026-12-07
+Višenamjenske       ljestve 3x8 gazišta STABILOMAT,10090584,Krause,Komad,269,EUR,269,Komad,269,4009199129741,951,Zagreb-Jankomir,2026-12-07
+Višenamj.aluminijskeljestve 3x7 prečki  Stabilomat,10091246,Krause,Komad,129,EUR,129,Komad,129,4009199030375,951,Zagreb-Jankomir,2026-12-07
+Višenamjen.ljestve   3x9gazišta         Safemat,10091260,Krause,Komad,169,EUR,169,Komad,169,4009199030399,951,Zagreb-Jankomir,2026-12-07
+VISENAMJ.ALU LJESTVE 3X11 PRECKI,10091291,Krause,Komad,229,EUR,229,Komad,229,2031029017517,951,Zagreb-Jankomir,2026-12-07
+"LJESTVE ZA NASLANJ. 8 GAZ. RAD.VIS. 3,2m",10091332,Krause,Komad,46.95,EUR,46.95,Komad,46.95,4009199010087,951,Zagreb-Jankomir,2026-12-07
+"PRODUŽNE ALU LJESTVE2x11 GAZ. 3,13-5,37m",10091356,Corda,Komad,139,EUR,139,Komad,139,4009199032119,951,Zagreb-Jankomir,2026-12-07
+MONTAŽNA SKELA RAD. VISINA 5 m,10091497,Krause,Komad,569,EUR,569,Komad,569,4009199916129,951,Zagreb-Jankomir,2026-12-07
+"SKLOPIVA SKELA RAD. VISINA 2,9 m",10091507,Krause,Komad,237.44,EUR,237.44,Komad,237.44,4009199916198,951,Zagreb-Jankomir,2026-12-07
+Clim Tec bazna skela,10091693,Krause,Komad,464.4,EUR,464.4,Komad,464.4,4009199710116,951,Zagreb-Jankomir,2026-12-07
+"Utezi, učvrščivaći  10 kg Clim Tec",10091727,Krause,Komad,43.67,EUR,43.67,Komad,43.67,4009199704306,951,Zagreb-Jankomir,2026-12-07
+Kotači za skelu     u 4 dijela Clim Tec 125mm,10091734,Krause,Komad,157.94,EUR,157.94,Komad,157.94,4009199714169,951,Zagreb-Jankomir,2026-12-07
+Šipke za stabilnost Clim Tec,10091741,Krause,Komad,100.74,EUR,100.74,Komad,100.74,4009199714039,951,Zagreb-Jankomir,2026-12-07
+Alu ljestve slim    3 gazišta,10091930,Stabilomat,Komad,59.95,EUR,59.95,Komad,59.95,2000919300015,951,Zagreb-Jankomir,2026-12-07
+Metalne ljestve     2 gazišta,10092245,,Komad,27.25,EUR,0,,27.25,4024506257771,951,Zagreb-Jankomir,2026-12-07
+Metalne ljestve     3 gazišta,10092276,,Komad,19.9,EUR,0,,34.95,7640114033506,951,Zagreb-Jankomir,2026-12-07
+SKELA RADNA VISINA  cca 3 m,10092331,Krause,Komad,229,EUR,229,Komad,229,4009199916174,951,Zagreb-Jankomir,2026-12-07
+"LJESTVE 6 GAZIŠTA   RAD. VISINA 3,4 m   STABILOMAT",10092575,Krause,Komad,237.57,EUR,237.57,Komad,237.57,4009199125033,951,Zagreb-Jankomir,2026-12-07
+Tiple 4x20(50 kom)                      Stabilit,10107848,Stabilit,Komad,1.98,EUR,1.98,Komad,1.98,8590369108629,951,Zagreb-Jankomir,2026-12-07
+Tiple 5x2550 kom                        STABILIT,10107855,Stabilit,Komad,1.98,EUR,1.98,Komad,1.98,8590369109084,951,Zagreb-Jankomir,2026-12-07
+Tiple 6x30(30 kom)                      Stabilit,10107862,Stabilit,Komad,1.98,EUR,1.98,Komad,1.98,8590369109091,951,Zagreb-Jankomir,2026-12-07
+Tiple 8x40(20 kom)                      Stabilit,10107879,Stabilit,Komad,1.98,EUR,1.98,Komad,1.98,8590369109107,951,Zagreb-Jankomir,2026-12-07
+Tiple     10x50     10 kom              Stabilit,10107886,Stabilit,Komad,1.98,EUR,1.98,Komad,1.98,8590369109114,951,Zagreb-Jankomir,2026-12-07
+Tiple     12x60     6 kom               Stabilit,10107893,Stabilit,Komad,1.98,EUR,1.98,Komad,1.98,8590369109121,951,Zagreb-Jankomir,2026-12-07
+Tiple     14x70     4 kom               Stabilit,10107903,Stabilit,Komad,1.98,EUR,1.98,Komad,1.98,8590369109138,951,Zagreb-Jankomir,2026-12-07
+Tiple 5x25S+Vijci   (25 kom)            Stabilit,10107910,Stabilit,Komad,1.98,EUR,1.98,Komad,1.98,8590369109145,951,Zagreb-Jankomir,2026-12-07
+Tiple     6x30S +   Vijci     15kom     Stabilit,10107927,Stabilit,Komad,1.98,EUR,1.98,Komad,1.98,8590369109152,951,Zagreb-Jankomir,2026-12-07
+Tiple 8x40S+Vijci   (10 kom)            Stabilit,10107934,Stabilit,Komad,1.98,EUR,1.98,Komad,1.98,8590369109169,951,Zagreb-Jankomir,2026-12-07
+Tiple     10x50S    (5kom)              Stabilit,10107941,Stabilit,Komad,1.98,EUR,1.98,Komad,1.98,8590369109176,951,Zagreb-Jankomir,2026-12-07

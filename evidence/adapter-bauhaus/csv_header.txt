@@ -1,0 +1,1 @@
+﻿Product name,Product ID,Brand,Unit of measure,Retail selling price,Currency,Base price,Base unit,Reference (anchor) price,Barcode (GTIN/EAN),Retail location (shop id),Retail location (shop name),Publication date
