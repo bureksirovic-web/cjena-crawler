@@ -37,8 +37,15 @@ class GavranovicCrawler(BaseCrawler):
         # Renamed on 2026-09-25 when the chain moved to the NN 101/2026 format.
         # The values did not change with the header, so the column name says
         # nothing reliable about which reference date a given row refers to.
+        # "Bazna cijena" is the NN 132/2026 spelling; NTL, Trgovina Krk,
+        # Plodine and Spar all moved to it by 2026-11-24/25, and Gavranović
+        # can be expected to follow.
         "anchor_price": (
-            ["Sidrena cijena na 2.5.2025", "Sidrena cijena na 10.09.2026"],
+            [
+                "Sidrena cijena na 2.5.2025",
+                "Sidrena cijena na 10.09.2026",
+                "Bazna cijena",
+            ],
             False,
         ),
     }
@@ -61,7 +68,11 @@ class GavranovicCrawler(BaseCrawler):
     REQUIRED_COLUMNS = [
         "Maloprodajna cijena",
         "Cijena za jedinicu mjere",
-        ["Sidrena cijena na 2.5.2025", "Sidrena cijena na 10.09.2026"],
+        [
+            "Sidrena cijena na 2.5.2025",
+            "Sidrena cijena na 10.09.2026",
+            "Bazna cijena",
+        ],
         "Naziv proizvoda",
         "Šifra proizvoda",
         "Marka proizvoda",
