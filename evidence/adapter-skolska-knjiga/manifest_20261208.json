@@ -1,0 +1,3533 @@
+{
+   "days" : [
+      {
+         "date" : "2026-12-07",
+         "files" : [
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#ROBA#26341#20261207_0303.csv",
+               "size" : 2237876,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "USLUGA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#USLUGA#26341#20261207_0303.csv",
+               "size" : 187,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P02 Masarykova 28, ZG",
+               "code" : "P222",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P222#ROBA#26341#20261207_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P03 Masarykova 28, ZG",
+               "code" : "P223",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P223#ROBA#26341#20261207_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. J. Barakovića 4, 23000 Zadar",
+               "branch" : "Knjižara Zadar",
+               "code" : "P224",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#J.Barakovića_4_23000_Zadar#P224#ROBA#26341#20261207_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Ignacija Henckea 1B, 51000 Rijeka",
+               "branch" : "Knjižara Rijeka",
+               "code" : "P226",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ignacija_Henckea_1b_51000_Rijeka#P226#ROBA#26341#20261207_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Forum 6, 52100 Pula",
+               "branch" : "Knjižara Pula",
+               "code" : "P227",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Forum_6_52100_Pula#P227#ROBA#26341#20261207_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 14, 10000 Zagreb",
+               "branch" : "Knjižara Arkadija, Trg bana Josipa Jelačića 14, ZG",
+               "code" : "P230",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_14_10000_Zagreb#P230#ROBA#26341#20261207_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Vrlička ul. 27, 21230 Sinj",
+               "branch" : "Knjižara Sinj",
+               "code" : "P231",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Vrlička_27_21230_Sinj#P231#ROBA#26341#20261207_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 2, 20350 Metković",
+               "branch" : "Knjižara Metković",
+               "code" : "P232",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Gundulića_2_20350_Metković#P232#ROBA#26341#20261207_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 6, 44000 Sisak",
+               "branch" : "Knjižara Sisak",
+               "code" : "P233",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_6_44000_Sisak#P233#ROBA#26341#20261207_0300.csv",
+               "size" : 2237877,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Duga ulica 27, 32100 Vinkovci",
+               "branch" : "Knjižara Vinkovci",
+               "code" : "P234",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Duga_ulica_27_32100_Vinkovci#P234#ROBA#26341#20261207_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Janka Draškovića 2, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 1",
+               "code" : "P235",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Janka_Draškovića_2_42000_Varaždin#P235#ROBA#26341#20261207_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. dr. Ante Starčevića 17, 53000 Gospić",
+               "branch" : "Knjižara Gospić",
+               "code" : "P237",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Ante_Starčevića_17_53000_Gospić#P237#ROBA#26341#20261207_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stjepana Radića 7, 47000 Karlovac",
+               "branch" : "Knjižara Karlovac",
+               "code" : "P238",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stjepana_Radića_7_47000_Karlovac#P238#ROBA#26341#20261207_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Mladosti 1, 10290 Zaprešić",
+               "branch" : "Knjižara Zaprešić",
+               "code" : "P239",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Mladosti_1_10290_Zaprešić#P239#ROBA#26341#20261207_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stanka Vraza 8, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 2",
+               "code" : "P244",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stanka_Vraza_8_42000_Varaždin#P244#ROBA#26341#20261207_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. kralja Tomislava 6, 40000 Čakovec",
+               "branch" : "Knjižara Čakovec",
+               "code" : "P245",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Tomislava_6_40000_Čakovec#P245#ROBA#26341#20261207_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Ante Starčevića 12, 31000 Osijek",
+               "branch" : "Knjižara Osijek",
+               "code" : "P246",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Ante_Starčevića_12_31000_Osijek#P246#ROBA#26341#20261207_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Lučića 3, 10000 Zagreb",
+               "branch" : "Knjižara Filozofski fakultet, ZG",
+               "code" : "P247",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Lučića_3_10000_Zagreb#P247#ROBA#26341#20261207_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Poljana Paska Miličevića 1, 20000 Dubrovnik",
+               "branch" : "Knjižara Dubrovnik",
+               "code" : "P248",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Poljana_Paska_Miličevića_1_20000_Dubrovnik#P248#ROBA#26341#20261207_0302.csv",
+               "size" : 2237882,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Dr. Franje Tuđmana 13, 32000 Vukovar",
+               "branch" : "Knjižara Vukovar",
+               "code" : "P259",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Franje_Tuđmana_13_32000_Vukovar#P259#ROBA#26341#20261207_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Bernardina Frankopana 8, 47300 Ogulin",
+               "branch" : "Knjižara Ogulin",
+               "code" : "P273",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Bernardina_Frankopana_8_47300_Ogulin#P273#ROBA#26341#20261207_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg braće Radića 7, 21000 Split",
+               "branch" : "Knjižara Split",
+               "code" : "P276",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_braće_Radića_7_21000_Split#P276#ROBA#26341#20261207_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Petra Krešimira IV 8, 35000 Slavonski Brod",
+               "branch" : "Knjižara Slavonski Brod",
+               "code" : "P277",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Petra_Krešimira_IV_8#P277#ROBA#26341#20261207_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Svetog Florijana 10, 34000 Požega",
+               "branch" : "Knjižara Požega",
+               "code" : "P278",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Sv._Florijana_10_34000_Požega#P278#ROBA#26341#20261207_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Eugena Kvaternika 12, 10000 Zagreb",
+               "branch" : "Knjižara Kvaternikov trg 12, ZG",
+               "code" : "P279",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kvaternikov_trg_12_10000_Zagreb#P279#ROBA#26341#20261207_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 8, 43000 Bjelovar",
+               "branch" : "Knjižara Bjelovar",
+               "code" : "P281",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#I._Gundulića_8_43000_Bjelovar#P281#ROBA#26341#20261207_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Obala kneza Branimira 2, 23000 Zadar",
+               "branch" : "Knjižara Zadar 2",
+               "code" : "P282",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Obala_kneza_Branimira_2_23000_Zadar#P282#ROBA#26341#20261207_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Glavina Donja 336, 21260 Imotski",
+               "branch" : "Knjižara Imotski",
+               "code" : "P283",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Glavina_Donja_336#P283#ROBA#26341#20261207_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ilica 250, 10000 Zagreb",
+               "branch" : "Knjižara Ilica 250, ZG",
+               "code" : "P285",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ilica_250#P285#ROBA#26341#20261207_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg fra Andrije Kačića Miošića 8, 21300 Makarska",
+               "branch" : "Knjižara Makarska",
+               "code" : "P286",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_fra_Andrije_Kačića_Miošića_8#P286#ROBA#26341#20261207_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            }
+         ],
+         "missing" : []
+      },
+      {
+         "date" : "2026-12-06",
+         "files" : [
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#ROBA#26340#20261206_0303.csv",
+               "size" : 2237876,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "USLUGA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#USLUGA#26340#20261206_0303.csv",
+               "size" : 187,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P02 Masarykova 28, ZG",
+               "code" : "P222",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P222#ROBA#26340#20261206_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P03 Masarykova 28, ZG",
+               "code" : "P223",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P223#ROBA#26340#20261206_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. J. Barakovića 4, 23000 Zadar",
+               "branch" : "Knjižara Zadar",
+               "code" : "P224",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#J.Barakovića_4_23000_Zadar#P224#ROBA#26340#20261206_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Ignacija Henckea 1B, 51000 Rijeka",
+               "branch" : "Knjižara Rijeka",
+               "code" : "P226",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ignacija_Henckea_1b_51000_Rijeka#P226#ROBA#26340#20261206_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Forum 6, 52100 Pula",
+               "branch" : "Knjižara Pula",
+               "code" : "P227",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Forum_6_52100_Pula#P227#ROBA#26340#20261206_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 14, 10000 Zagreb",
+               "branch" : "Knjižara Arkadija, Trg bana Josipa Jelačića 14, ZG",
+               "code" : "P230",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_14_10000_Zagreb#P230#ROBA#26340#20261206_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Vrlička ul. 27, 21230 Sinj",
+               "branch" : "Knjižara Sinj",
+               "code" : "P231",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Vrlička_27_21230_Sinj#P231#ROBA#26340#20261206_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 2, 20350 Metković",
+               "branch" : "Knjižara Metković",
+               "code" : "P232",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Gundulića_2_20350_Metković#P232#ROBA#26340#20261206_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 6, 44000 Sisak",
+               "branch" : "Knjižara Sisak",
+               "code" : "P233",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_6_44000_Sisak#P233#ROBA#26340#20261206_0300.csv",
+               "size" : 2237877,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Duga ulica 27, 32100 Vinkovci",
+               "branch" : "Knjižara Vinkovci",
+               "code" : "P234",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Duga_ulica_27_32100_Vinkovci#P234#ROBA#26340#20261206_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Janka Draškovića 2, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 1",
+               "code" : "P235",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Janka_Draškovića_2_42000_Varaždin#P235#ROBA#26340#20261206_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. dr. Ante Starčevića 17, 53000 Gospić",
+               "branch" : "Knjižara Gospić",
+               "code" : "P237",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Ante_Starčevića_17_53000_Gospić#P237#ROBA#26340#20261206_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stjepana Radića 7, 47000 Karlovac",
+               "branch" : "Knjižara Karlovac",
+               "code" : "P238",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stjepana_Radića_7_47000_Karlovac#P238#ROBA#26340#20261206_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Mladosti 1, 10290 Zaprešić",
+               "branch" : "Knjižara Zaprešić",
+               "code" : "P239",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Mladosti_1_10290_Zaprešić#P239#ROBA#26340#20261206_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stanka Vraza 8, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 2",
+               "code" : "P244",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stanka_Vraza_8_42000_Varaždin#P244#ROBA#26340#20261206_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. kralja Tomislava 6, 40000 Čakovec",
+               "branch" : "Knjižara Čakovec",
+               "code" : "P245",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Tomislava_6_40000_Čakovec#P245#ROBA#26340#20261206_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Ante Starčevića 12, 31000 Osijek",
+               "branch" : "Knjižara Osijek",
+               "code" : "P246",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Ante_Starčevića_12_31000_Osijek#P246#ROBA#26340#20261206_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Lučića 3, 10000 Zagreb",
+               "branch" : "Knjižara Filozofski fakultet, ZG",
+               "code" : "P247",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Lučića_3_10000_Zagreb#P247#ROBA#26340#20261206_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Poljana Paska Miličevića 1, 20000 Dubrovnik",
+               "branch" : "Knjižara Dubrovnik",
+               "code" : "P248",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Poljana_Paska_Miličevića_1_20000_Dubrovnik#P248#ROBA#26340#20261206_0302.csv",
+               "size" : 2237882,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Dr. Franje Tuđmana 13, 32000 Vukovar",
+               "branch" : "Knjižara Vukovar",
+               "code" : "P259",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Franje_Tuđmana_13_32000_Vukovar#P259#ROBA#26340#20261206_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Bernardina Frankopana 8, 47300 Ogulin",
+               "branch" : "Knjižara Ogulin",
+               "code" : "P273",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Bernardina_Frankopana_8_47300_Ogulin#P273#ROBA#26340#20261206_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg braće Radića 7, 21000 Split",
+               "branch" : "Knjižara Split",
+               "code" : "P276",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_braće_Radića_7_21000_Split#P276#ROBA#26340#20261206_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Petra Krešimira IV 8, 35000 Slavonski Brod",
+               "branch" : "Knjižara Slavonski Brod",
+               "code" : "P277",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Petra_Krešimira_IV_8#P277#ROBA#26340#20261206_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Svetog Florijana 10, 34000 Požega",
+               "branch" : "Knjižara Požega",
+               "code" : "P278",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Sv._Florijana_10_34000_Požega#P278#ROBA#26340#20261206_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Eugena Kvaternika 12, 10000 Zagreb",
+               "branch" : "Knjižara Kvaternikov trg 12, ZG",
+               "code" : "P279",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kvaternikov_trg_12_10000_Zagreb#P279#ROBA#26340#20261206_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 8, 43000 Bjelovar",
+               "branch" : "Knjižara Bjelovar",
+               "code" : "P281",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#I._Gundulića_8_43000_Bjelovar#P281#ROBA#26340#20261206_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Obala kneza Branimira 2, 23000 Zadar",
+               "branch" : "Knjižara Zadar 2",
+               "code" : "P282",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Obala_kneza_Branimira_2_23000_Zadar#P282#ROBA#26340#20261206_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Glavina Donja 336, 21260 Imotski",
+               "branch" : "Knjižara Imotski",
+               "code" : "P283",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Glavina_Donja_336#P283#ROBA#26340#20261206_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ilica 250, 10000 Zagreb",
+               "branch" : "Knjižara Ilica 250, ZG",
+               "code" : "P285",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ilica_250#P285#ROBA#26340#20261206_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg fra Andrije Kačića Miošića 8, 21300 Makarska",
+               "branch" : "Knjižara Makarska",
+               "code" : "P286",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_fra_Andrije_Kačića_Miošića_8#P286#ROBA#26340#20261206_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            }
+         ],
+         "missing" : []
+      },
+      {
+         "date" : "2026-12-05",
+         "files" : [
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#ROBA#26339#20261205_0303.csv",
+               "size" : 2237876,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "USLUGA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#USLUGA#26339#20261205_0303.csv",
+               "size" : 187,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P02 Masarykova 28, ZG",
+               "code" : "P222",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P222#ROBA#26339#20261205_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P03 Masarykova 28, ZG",
+               "code" : "P223",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P223#ROBA#26339#20261205_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. J. Barakovića 4, 23000 Zadar",
+               "branch" : "Knjižara Zadar",
+               "code" : "P224",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#J.Barakovića_4_23000_Zadar#P224#ROBA#26339#20261205_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Ignacija Henckea 1B, 51000 Rijeka",
+               "branch" : "Knjižara Rijeka",
+               "code" : "P226",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ignacija_Henckea_1b_51000_Rijeka#P226#ROBA#26339#20261205_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Forum 6, 52100 Pula",
+               "branch" : "Knjižara Pula",
+               "code" : "P227",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Forum_6_52100_Pula#P227#ROBA#26339#20261205_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 14, 10000 Zagreb",
+               "branch" : "Knjižara Arkadija, Trg bana Josipa Jelačića 14, ZG",
+               "code" : "P230",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_14_10000_Zagreb#P230#ROBA#26339#20261205_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Vrlička ul. 27, 21230 Sinj",
+               "branch" : "Knjižara Sinj",
+               "code" : "P231",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Vrlička_27_21230_Sinj#P231#ROBA#26339#20261205_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 2, 20350 Metković",
+               "branch" : "Knjižara Metković",
+               "code" : "P232",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Gundulića_2_20350_Metković#P232#ROBA#26339#20261205_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 6, 44000 Sisak",
+               "branch" : "Knjižara Sisak",
+               "code" : "P233",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_6_44000_Sisak#P233#ROBA#26339#20261205_0300.csv",
+               "size" : 2237877,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Duga ulica 27, 32100 Vinkovci",
+               "branch" : "Knjižara Vinkovci",
+               "code" : "P234",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Duga_ulica_27_32100_Vinkovci#P234#ROBA#26339#20261205_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Janka Draškovića 2, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 1",
+               "code" : "P235",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Janka_Draškovića_2_42000_Varaždin#P235#ROBA#26339#20261205_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. dr. Ante Starčevića 17, 53000 Gospić",
+               "branch" : "Knjižara Gospić",
+               "code" : "P237",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Ante_Starčevića_17_53000_Gospić#P237#ROBA#26339#20261205_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stjepana Radića 7, 47000 Karlovac",
+               "branch" : "Knjižara Karlovac",
+               "code" : "P238",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stjepana_Radića_7_47000_Karlovac#P238#ROBA#26339#20261205_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg Mladosti 1, 10290 Zaprešić",
+               "branch" : "Knjižara Zaprešić",
+               "code" : "P239",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Mladosti_1_10290_Zaprešić#P239#ROBA#26339#20261205_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Stanka Vraza 8, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 2",
+               "code" : "P244",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stanka_Vraza_8_42000_Varaždin#P244#ROBA#26339#20261205_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. kralja Tomislava 6, 40000 Čakovec",
+               "branch" : "Knjižara Čakovec",
+               "code" : "P245",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Tomislava_6_40000_Čakovec#P245#ROBA#26339#20261205_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Ante Starčevića 12, 31000 Osijek",
+               "branch" : "Knjižara Osijek",
+               "code" : "P246",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Ante_Starčevića_12_31000_Osijek#P246#ROBA#26339#20261205_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Lučića 3, 10000 Zagreb",
+               "branch" : "Knjižara Filozofski fakultet, ZG",
+               "code" : "P247",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Lučića_3_10000_Zagreb#P247#ROBA#26339#20261205_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Poljana Paska Miličevića 1, 20000 Dubrovnik",
+               "branch" : "Knjižara Dubrovnik",
+               "code" : "P248",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Poljana_Paska_Miličevića_1_20000_Dubrovnik#P248#ROBA#26339#20261205_0302.csv",
+               "size" : 2237882,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Dr. Franje Tuđmana 13, 32000 Vukovar",
+               "branch" : "Knjižara Vukovar",
+               "code" : "P259",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Franje_Tuđmana_13_32000_Vukovar#P259#ROBA#26339#20261205_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Bernardina Frankopana 8, 47300 Ogulin",
+               "branch" : "Knjižara Ogulin",
+               "code" : "P273",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Bernardina_Frankopana_8_47300_Ogulin#P273#ROBA#26339#20261205_0301.csv",
+               "size" : 2237876,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg braće Radića 7, 21000 Split",
+               "branch" : "Knjižara Split",
+               "code" : "P276",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_braće_Radića_7_21000_Split#P276#ROBA#26339#20261205_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Petra Krešimira IV 8, 35000 Slavonski Brod",
+               "branch" : "Knjižara Slavonski Brod",
+               "code" : "P277",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Petra_Krešimira_IV_8#P277#ROBA#26339#20261205_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Svetog Florijana 10, 34000 Požega",
+               "branch" : "Knjižara Požega",
+               "code" : "P278",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Sv._Florijana_10_34000_Požega#P278#ROBA#26339#20261205_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Eugena Kvaternika 12, 10000 Zagreb",
+               "branch" : "Knjižara Kvaternikov trg 12, ZG",
+               "code" : "P279",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kvaternikov_trg_12_10000_Zagreb#P279#ROBA#26339#20261205_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 8, 43000 Bjelovar",
+               "branch" : "Knjižara Bjelovar",
+               "code" : "P281",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#I._Gundulića_8_43000_Bjelovar#P281#ROBA#26339#20261205_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Obala kneza Branimira 2, 23000 Zadar",
+               "branch" : "Knjižara Zadar 2",
+               "code" : "P282",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Obala_kneza_Branimira_2_23000_Zadar#P282#ROBA#26339#20261205_0300.csv",
+               "size" : 2237876,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Glavina Donja 336, 21260 Imotski",
+               "branch" : "Knjižara Imotski",
+               "code" : "P283",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Glavina_Donja_336#P283#ROBA#26339#20261205_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ilica 250, 10000 Zagreb",
+               "branch" : "Knjižara Ilica 250, ZG",
+               "code" : "P285",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ilica_250#P285#ROBA#26339#20261205_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg fra Andrije Kačića Miošića 8, 21300 Makarska",
+               "branch" : "Knjižara Makarska",
+               "code" : "P286",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_fra_Andrije_Kačića_Miošića_8#P286#ROBA#26339#20261205_0302.csv",
+               "size" : 2237876,
+               "time" : "03:02"
+            }
+         ],
+         "missing" : []
+      },
+      {
+         "date" : "2026-12-04",
+         "files" : [
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#ROBA#26338#20261204_0303.csv",
+               "size" : 2237486,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "USLUGA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#USLUGA#26338#20261204_0303.csv",
+               "size" : 187,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P02 Masarykova 28, ZG",
+               "code" : "P222",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P222#ROBA#26338#20261204_0301.csv",
+               "size" : 2237486,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P03 Masarykova 28, ZG",
+               "code" : "P223",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P223#ROBA#26338#20261204_0301.csv",
+               "size" : 2237486,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. J. Barakovića 4, 23000 Zadar",
+               "branch" : "Knjižara Zadar",
+               "code" : "P224",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#J.Barakovića_4_23000_Zadar#P224#ROBA#26338#20261204_0300.csv",
+               "size" : 2237486,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Ignacija Henckea 1B, 51000 Rijeka",
+               "branch" : "Knjižara Rijeka",
+               "code" : "P226",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ignacija_Henckea_1b_51000_Rijeka#P226#ROBA#26338#20261204_0301.csv",
+               "size" : 2237486,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Forum 6, 52100 Pula",
+               "branch" : "Knjižara Pula",
+               "code" : "P227",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Forum_6_52100_Pula#P227#ROBA#26338#20261204_0301.csv",
+               "size" : 2237486,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 14, 10000 Zagreb",
+               "branch" : "Knjižara Arkadija, Trg bana Josipa Jelačića 14, ZG",
+               "code" : "P230",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_14_10000_Zagreb#P230#ROBA#26338#20261204_0301.csv",
+               "size" : 2237486,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Vrlička ul. 27, 21230 Sinj",
+               "branch" : "Knjižara Sinj",
+               "code" : "P231",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Vrlička_27_21230_Sinj#P231#ROBA#26338#20261204_0302.csv",
+               "size" : 2237486,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 2, 20350 Metković",
+               "branch" : "Knjižara Metković",
+               "code" : "P232",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Gundulića_2_20350_Metković#P232#ROBA#26338#20261204_0302.csv",
+               "size" : 2237486,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 6, 44000 Sisak",
+               "branch" : "Knjižara Sisak",
+               "code" : "P233",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_6_44000_Sisak#P233#ROBA#26338#20261204_0300.csv",
+               "size" : 2237487,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Duga ulica 27, 32100 Vinkovci",
+               "branch" : "Knjižara Vinkovci",
+               "code" : "P234",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Duga_ulica_27_32100_Vinkovci#P234#ROBA#26338#20261204_0300.csv",
+               "size" : 2237486,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Janka Draškovića 2, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 1",
+               "code" : "P235",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Janka_Draškovića_2_42000_Varaždin#P235#ROBA#26338#20261204_0300.csv",
+               "size" : 2237486,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. dr. Ante Starčevića 17, 53000 Gospić",
+               "branch" : "Knjižara Gospić",
+               "code" : "P237",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Ante_Starčevića_17_53000_Gospić#P237#ROBA#26338#20261204_0301.csv",
+               "size" : 2237486,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stjepana Radića 7, 47000 Karlovac",
+               "branch" : "Knjižara Karlovac",
+               "code" : "P238",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stjepana_Radića_7_47000_Karlovac#P238#ROBA#26338#20261204_0300.csv",
+               "size" : 2237486,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Mladosti 1, 10290 Zaprešić",
+               "branch" : "Knjižara Zaprešić",
+               "code" : "P239",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Mladosti_1_10290_Zaprešić#P239#ROBA#26338#20261204_0301.csv",
+               "size" : 2237486,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stanka Vraza 8, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 2",
+               "code" : "P244",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stanka_Vraza_8_42000_Varaždin#P244#ROBA#26338#20261204_0300.csv",
+               "size" : 2237486,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. kralja Tomislava 6, 40000 Čakovec",
+               "branch" : "Knjižara Čakovec",
+               "code" : "P245",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Tomislava_6_40000_Čakovec#P245#ROBA#26338#20261204_0300.csv",
+               "size" : 2237486,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Ante Starčevića 12, 31000 Osijek",
+               "branch" : "Knjižara Osijek",
+               "code" : "P246",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Ante_Starčevića_12_31000_Osijek#P246#ROBA#26338#20261204_0302.csv",
+               "size" : 2237486,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Lučića 3, 10000 Zagreb",
+               "branch" : "Knjižara Filozofski fakultet, ZG",
+               "code" : "P247",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Lučića_3_10000_Zagreb#P247#ROBA#26338#20261204_0301.csv",
+               "size" : 2237486,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Poljana Paska Miličevića 1, 20000 Dubrovnik",
+               "branch" : "Knjižara Dubrovnik",
+               "code" : "P248",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Poljana_Paska_Miličevića_1_20000_Dubrovnik#P248#ROBA#26338#20261204_0302.csv",
+               "size" : 2237492,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Dr. Franje Tuđmana 13, 32000 Vukovar",
+               "branch" : "Knjižara Vukovar",
+               "code" : "P259",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Franje_Tuđmana_13_32000_Vukovar#P259#ROBA#26338#20261204_0300.csv",
+               "size" : 2237486,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Bernardina Frankopana 8, 47300 Ogulin",
+               "branch" : "Knjižara Ogulin",
+               "code" : "P273",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Bernardina_Frankopana_8_47300_Ogulin#P273#ROBA#26338#20261204_0301.csv",
+               "size" : 2237486,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg braće Radića 7, 21000 Split",
+               "branch" : "Knjižara Split",
+               "code" : "P276",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_braće_Radića_7_21000_Split#P276#ROBA#26338#20261204_0302.csv",
+               "size" : 2237486,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Petra Krešimira IV 8, 35000 Slavonski Brod",
+               "branch" : "Knjižara Slavonski Brod",
+               "code" : "P277",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Petra_Krešimira_IV_8#P277#ROBA#26338#20261204_0302.csv",
+               "size" : 2237486,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Svetog Florijana 10, 34000 Požega",
+               "branch" : "Knjižara Požega",
+               "code" : "P278",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Sv._Florijana_10_34000_Požega#P278#ROBA#26338#20261204_0300.csv",
+               "size" : 2237486,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Eugena Kvaternika 12, 10000 Zagreb",
+               "branch" : "Knjižara Kvaternikov trg 12, ZG",
+               "code" : "P279",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kvaternikov_trg_12_10000_Zagreb#P279#ROBA#26338#20261204_0301.csv",
+               "size" : 2237486,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 8, 43000 Bjelovar",
+               "branch" : "Knjižara Bjelovar",
+               "code" : "P281",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#I._Gundulića_8_43000_Bjelovar#P281#ROBA#26338#20261204_0300.csv",
+               "size" : 2237486,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Obala kneza Branimira 2, 23000 Zadar",
+               "branch" : "Knjižara Zadar 2",
+               "code" : "P282",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Obala_kneza_Branimira_2_23000_Zadar#P282#ROBA#26338#20261204_0300.csv",
+               "size" : 2237486,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Glavina Donja 336, 21260 Imotski",
+               "branch" : "Knjižara Imotski",
+               "code" : "P283",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Glavina_Donja_336#P283#ROBA#26338#20261204_0302.csv",
+               "size" : 2237486,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ilica 250, 10000 Zagreb",
+               "branch" : "Knjižara Ilica 250, ZG",
+               "code" : "P285",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ilica_250#P285#ROBA#26338#20261204_0302.csv",
+               "size" : 2237486,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg fra Andrije Kačića Miošića 8, 21300 Makarska",
+               "branch" : "Knjižara Makarska",
+               "code" : "P286",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_fra_Andrije_Kačića_Miošića_8#P286#ROBA#26338#20261204_0302.csv",
+               "size" : 2237486,
+               "time" : "03:02"
+            }
+         ],
+         "missing" : []
+      },
+      {
+         "date" : "2026-12-03",
+         "files" : [
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#ROBA#26337#20261203_0303.csv",
+               "size" : 2231835,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "USLUGA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#USLUGA#26337#20261203_0303.csv",
+               "size" : 187,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P02 Masarykova 28, ZG",
+               "code" : "P222",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P222#ROBA#26337#20261203_0301.csv",
+               "size" : 2231835,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P03 Masarykova 28, ZG",
+               "code" : "P223",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P223#ROBA#26337#20261203_0301.csv",
+               "size" : 2231835,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. J. Barakovića 4, 23000 Zadar",
+               "branch" : "Knjižara Zadar",
+               "code" : "P224",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#J.Barakovića_4_23000_Zadar#P224#ROBA#26337#20261203_0300.csv",
+               "size" : 2231835,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Ignacija Henckea 1B, 51000 Rijeka",
+               "branch" : "Knjižara Rijeka",
+               "code" : "P226",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ignacija_Henckea_1b_51000_Rijeka#P226#ROBA#26337#20261203_0301.csv",
+               "size" : 2231835,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Forum 6, 52100 Pula",
+               "branch" : "Knjižara Pula",
+               "code" : "P227",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Forum_6_52100_Pula#P227#ROBA#26337#20261203_0301.csv",
+               "size" : 2231835,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 14, 10000 Zagreb",
+               "branch" : "Knjižara Arkadija, Trg bana Josipa Jelačića 14, ZG",
+               "code" : "P230",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_14_10000_Zagreb#P230#ROBA#26337#20261203_0301.csv",
+               "size" : 2231835,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Vrlička ul. 27, 21230 Sinj",
+               "branch" : "Knjižara Sinj",
+               "code" : "P231",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Vrlička_27_21230_Sinj#P231#ROBA#26337#20261203_0302.csv",
+               "size" : 2231835,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 2, 20350 Metković",
+               "branch" : "Knjižara Metković",
+               "code" : "P232",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Gundulića_2_20350_Metković#P232#ROBA#26337#20261203_0302.csv",
+               "size" : 2231835,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 6, 44000 Sisak",
+               "branch" : "Knjižara Sisak",
+               "code" : "P233",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_6_44000_Sisak#P233#ROBA#26337#20261203_0300.csv",
+               "size" : 2231836,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Duga ulica 27, 32100 Vinkovci",
+               "branch" : "Knjižara Vinkovci",
+               "code" : "P234",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Duga_ulica_27_32100_Vinkovci#P234#ROBA#26337#20261203_0300.csv",
+               "size" : 2231835,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Janka Draškovića 2, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 1",
+               "code" : "P235",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Janka_Draškovića_2_42000_Varaždin#P235#ROBA#26337#20261203_0300.csv",
+               "size" : 2231835,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. dr. Ante Starčevića 17, 53000 Gospić",
+               "branch" : "Knjižara Gospić",
+               "code" : "P237",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Ante_Starčevića_17_53000_Gospić#P237#ROBA#26337#20261203_0301.csv",
+               "size" : 2231835,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stjepana Radića 7, 47000 Karlovac",
+               "branch" : "Knjižara Karlovac",
+               "code" : "P238",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stjepana_Radića_7_47000_Karlovac#P238#ROBA#26337#20261203_0300.csv",
+               "size" : 2231835,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Mladosti 1, 10290 Zaprešić",
+               "branch" : "Knjižara Zaprešić",
+               "code" : "P239",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Mladosti_1_10290_Zaprešić#P239#ROBA#26337#20261203_0301.csv",
+               "size" : 2231835,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stanka Vraza 8, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 2",
+               "code" : "P244",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stanka_Vraza_8_42000_Varaždin#P244#ROBA#26337#20261203_0300.csv",
+               "size" : 2231835,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. kralja Tomislava 6, 40000 Čakovec",
+               "branch" : "Knjižara Čakovec",
+               "code" : "P245",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Tomislava_6_40000_Čakovec#P245#ROBA#26337#20261203_0300.csv",
+               "size" : 2231835,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Ante Starčevića 12, 31000 Osijek",
+               "branch" : "Knjižara Osijek",
+               "code" : "P246",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Ante_Starčevića_12_31000_Osijek#P246#ROBA#26337#20261203_0302.csv",
+               "size" : 2231835,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Lučića 3, 10000 Zagreb",
+               "branch" : "Knjižara Filozofski fakultet, ZG",
+               "code" : "P247",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Lučića_3_10000_Zagreb#P247#ROBA#26337#20261203_0301.csv",
+               "size" : 2231835,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Poljana Paska Miličevića 1, 20000 Dubrovnik",
+               "branch" : "Knjižara Dubrovnik",
+               "code" : "P248",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Poljana_Paska_Miličevića_1_20000_Dubrovnik#P248#ROBA#26337#20261203_0302.csv",
+               "size" : 2231841,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Dr. Franje Tuđmana 13, 32000 Vukovar",
+               "branch" : "Knjižara Vukovar",
+               "code" : "P259",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Franje_Tuđmana_13_32000_Vukovar#P259#ROBA#26337#20261203_0300.csv",
+               "size" : 2231835,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Bernardina Frankopana 8, 47300 Ogulin",
+               "branch" : "Knjižara Ogulin",
+               "code" : "P273",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Bernardina_Frankopana_8_47300_Ogulin#P273#ROBA#26337#20261203_0301.csv",
+               "size" : 2231835,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg braće Radića 7, 21000 Split",
+               "branch" : "Knjižara Split",
+               "code" : "P276",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_braće_Radića_7_21000_Split#P276#ROBA#26337#20261203_0302.csv",
+               "size" : 2231835,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Petra Krešimira IV 8, 35000 Slavonski Brod",
+               "branch" : "Knjižara Slavonski Brod",
+               "code" : "P277",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Petra_Krešimira_IV_8#P277#ROBA#26337#20261203_0302.csv",
+               "size" : 2231835,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Svetog Florijana 10, 34000 Požega",
+               "branch" : "Knjižara Požega",
+               "code" : "P278",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Sv._Florijana_10_34000_Požega#P278#ROBA#26337#20261203_0300.csv",
+               "size" : 2231835,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Eugena Kvaternika 12, 10000 Zagreb",
+               "branch" : "Knjižara Kvaternikov trg 12, ZG",
+               "code" : "P279",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kvaternikov_trg_12_10000_Zagreb#P279#ROBA#26337#20261203_0301.csv",
+               "size" : 2231835,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 8, 43000 Bjelovar",
+               "branch" : "Knjižara Bjelovar",
+               "code" : "P281",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#I._Gundulića_8_43000_Bjelovar#P281#ROBA#26337#20261203_0300.csv",
+               "size" : 2231835,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Obala kneza Branimira 2, 23000 Zadar",
+               "branch" : "Knjižara Zadar 2",
+               "code" : "P282",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Obala_kneza_Branimira_2_23000_Zadar#P282#ROBA#26337#20261203_0300.csv",
+               "size" : 2231835,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Glavina Donja 336, 21260 Imotski",
+               "branch" : "Knjižara Imotski",
+               "code" : "P283",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Glavina_Donja_336#P283#ROBA#26337#20261203_0302.csv",
+               "size" : 2231835,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ilica 250, 10000 Zagreb",
+               "branch" : "Knjižara Ilica 250, ZG",
+               "code" : "P285",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ilica_250#P285#ROBA#26337#20261203_0302.csv",
+               "size" : 2231835,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg fra Andrije Kačića Miošića 8, 21300 Makarska",
+               "branch" : "Knjižara Makarska",
+               "code" : "P286",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_fra_Andrije_Kačića_Miošića_8#P286#ROBA#26337#20261203_0302.csv",
+               "size" : 2231835,
+               "time" : "03:02"
+            }
+         ],
+         "missing" : []
+      },
+      {
+         "date" : "2026-12-02",
+         "files" : [
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#ROBA#26336#20261202_0303.csv",
+               "size" : 2228237,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "USLUGA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#USLUGA#26336#20261202_0303.csv",
+               "size" : 187,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P02 Masarykova 28, ZG",
+               "code" : "P222",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P222#ROBA#26336#20261202_0301.csv",
+               "size" : 2228237,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P03 Masarykova 28, ZG",
+               "code" : "P223",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P223#ROBA#26336#20261202_0301.csv",
+               "size" : 2228237,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. J. Barakovića 4, 23000 Zadar",
+               "branch" : "Knjižara Zadar",
+               "code" : "P224",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#J.Barakovića_4_23000_Zadar#P224#ROBA#26336#20261202_0300.csv",
+               "size" : 2228237,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Ignacija Henckea 1B, 51000 Rijeka",
+               "branch" : "Knjižara Rijeka",
+               "code" : "P226",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ignacija_Henckea_1b_51000_Rijeka#P226#ROBA#26336#20261202_0301.csv",
+               "size" : 2228237,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Forum 6, 52100 Pula",
+               "branch" : "Knjižara Pula",
+               "code" : "P227",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Forum_6_52100_Pula#P227#ROBA#26336#20261202_0301.csv",
+               "size" : 2228237,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 14, 10000 Zagreb",
+               "branch" : "Knjižara Arkadija, Trg bana Josipa Jelačića 14, ZG",
+               "code" : "P230",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_14_10000_Zagreb#P230#ROBA#26336#20261202_0301.csv",
+               "size" : 2228237,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Vrlička ul. 27, 21230 Sinj",
+               "branch" : "Knjižara Sinj",
+               "code" : "P231",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Vrlička_27_21230_Sinj#P231#ROBA#26336#20261202_0302.csv",
+               "size" : 2228237,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 2, 20350 Metković",
+               "branch" : "Knjižara Metković",
+               "code" : "P232",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Gundulića_2_20350_Metković#P232#ROBA#26336#20261202_0302.csv",
+               "size" : 2228237,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 6, 44000 Sisak",
+               "branch" : "Knjižara Sisak",
+               "code" : "P233",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_6_44000_Sisak#P233#ROBA#26336#20261202_0300.csv",
+               "size" : 2228238,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Duga ulica 27, 32100 Vinkovci",
+               "branch" : "Knjižara Vinkovci",
+               "code" : "P234",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Duga_ulica_27_32100_Vinkovci#P234#ROBA#26336#20261202_0300.csv",
+               "size" : 2228237,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Janka Draškovića 2, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 1",
+               "code" : "P235",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Janka_Draškovića_2_42000_Varaždin#P235#ROBA#26336#20261202_0300.csv",
+               "size" : 2228237,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. dr. Ante Starčevića 17, 53000 Gospić",
+               "branch" : "Knjižara Gospić",
+               "code" : "P237",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Ante_Starčevića_17_53000_Gospić#P237#ROBA#26336#20261202_0301.csv",
+               "size" : 2228237,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stjepana Radića 7, 47000 Karlovac",
+               "branch" : "Knjižara Karlovac",
+               "code" : "P238",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stjepana_Radića_7_47000_Karlovac#P238#ROBA#26336#20261202_0300.csv",
+               "size" : 2228237,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Mladosti 1, 10290 Zaprešić",
+               "branch" : "Knjižara Zaprešić",
+               "code" : "P239",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Mladosti_1_10290_Zaprešić#P239#ROBA#26336#20261202_0301.csv",
+               "size" : 2228237,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stanka Vraza 8, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 2",
+               "code" : "P244",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stanka_Vraza_8_42000_Varaždin#P244#ROBA#26336#20261202_0300.csv",
+               "size" : 2228237,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. kralja Tomislava 6, 40000 Čakovec",
+               "branch" : "Knjižara Čakovec",
+               "code" : "P245",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Tomislava_6_40000_Čakovec#P245#ROBA#26336#20261202_0300.csv",
+               "size" : 2228237,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Ante Starčevića 12, 31000 Osijek",
+               "branch" : "Knjižara Osijek",
+               "code" : "P246",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Ante_Starčevića_12_31000_Osijek#P246#ROBA#26336#20261202_0302.csv",
+               "size" : 2228237,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Lučića 3, 10000 Zagreb",
+               "branch" : "Knjižara Filozofski fakultet, ZG",
+               "code" : "P247",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Lučića_3_10000_Zagreb#P247#ROBA#26336#20261202_0301.csv",
+               "size" : 2228237,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Poljana Paska Miličevića 1, 20000 Dubrovnik",
+               "branch" : "Knjižara Dubrovnik",
+               "code" : "P248",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Poljana_Paska_Miličevića_1_20000_Dubrovnik#P248#ROBA#26336#20261202_0301.csv",
+               "size" : 2228243,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Dr. Franje Tuđmana 13, 32000 Vukovar",
+               "branch" : "Knjižara Vukovar",
+               "code" : "P259",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Franje_Tuđmana_13_32000_Vukovar#P259#ROBA#26336#20261202_0300.csv",
+               "size" : 2228237,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Bernardina Frankopana 8, 47300 Ogulin",
+               "branch" : "Knjižara Ogulin",
+               "code" : "P273",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Bernardina_Frankopana_8_47300_Ogulin#P273#ROBA#26336#20261202_0300.csv",
+               "size" : 2228237,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg braće Radića 7, 21000 Split",
+               "branch" : "Knjižara Split",
+               "code" : "P276",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_braće_Radića_7_21000_Split#P276#ROBA#26336#20261202_0302.csv",
+               "size" : 2228237,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Petra Krešimira IV 8, 35000 Slavonski Brod",
+               "branch" : "Knjižara Slavonski Brod",
+               "code" : "P277",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Petra_Krešimira_IV_8#P277#ROBA#26336#20261202_0302.csv",
+               "size" : 2228237,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Svetog Florijana 10, 34000 Požega",
+               "branch" : "Knjižara Požega",
+               "code" : "P278",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Sv._Florijana_10_34000_Požega#P278#ROBA#26336#20261202_0300.csv",
+               "size" : 2228237,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Eugena Kvaternika 12, 10000 Zagreb",
+               "branch" : "Knjižara Kvaternikov trg 12, ZG",
+               "code" : "P279",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kvaternikov_trg_12_10000_Zagreb#P279#ROBA#26336#20261202_0301.csv",
+               "size" : 2228237,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 8, 43000 Bjelovar",
+               "branch" : "Knjižara Bjelovar",
+               "code" : "P281",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#I._Gundulića_8_43000_Bjelovar#P281#ROBA#26336#20261202_0300.csv",
+               "size" : 2228237,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Obala kneza Branimira 2, 23000 Zadar",
+               "branch" : "Knjižara Zadar 2",
+               "code" : "P282",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Obala_kneza_Branimira_2_23000_Zadar#P282#ROBA#26336#20261202_0300.csv",
+               "size" : 2228237,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Glavina Donja 336, 21260 Imotski",
+               "branch" : "Knjižara Imotski",
+               "code" : "P283",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Glavina_Donja_336#P283#ROBA#26336#20261202_0302.csv",
+               "size" : 2228237,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ilica 250, 10000 Zagreb",
+               "branch" : "Knjižara Ilica 250, ZG",
+               "code" : "P285",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ilica_250#P285#ROBA#26336#20261202_0302.csv",
+               "size" : 2228237,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg fra Andrije Kačića Miošića 8, 21300 Makarska",
+               "branch" : "Knjižara Makarska",
+               "code" : "P286",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_fra_Andrije_Kačića_Miošića_8#P286#ROBA#26336#20261202_0302.csv",
+               "size" : 2228237,
+               "time" : "03:02"
+            }
+         ],
+         "missing" : []
+      },
+      {
+         "date" : "2026-12-01",
+         "files" : [
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#ROBA#26335#20261201_0303.csv",
+               "size" : 2227895,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "USLUGA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#USLUGA#26335#20261201_0303.csv",
+               "size" : 187,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P02 Masarykova 28, ZG",
+               "code" : "P222",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P222#ROBA#26335#20261201_0301.csv",
+               "size" : 2227895,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P03 Masarykova 28, ZG",
+               "code" : "P223",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P223#ROBA#26335#20261201_0301.csv",
+               "size" : 2227895,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. J. Barakovića 4, 23000 Zadar",
+               "branch" : "Knjižara Zadar",
+               "code" : "P224",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#J.Barakovića_4_23000_Zadar#P224#ROBA#26335#20261201_0300.csv",
+               "size" : 2227895,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Ignacija Henckea 1B, 51000 Rijeka",
+               "branch" : "Knjižara Rijeka",
+               "code" : "P226",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ignacija_Henckea_1b_51000_Rijeka#P226#ROBA#26335#20261201_0301.csv",
+               "size" : 2227895,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Forum 6, 52100 Pula",
+               "branch" : "Knjižara Pula",
+               "code" : "P227",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Forum_6_52100_Pula#P227#ROBA#26335#20261201_0301.csv",
+               "size" : 2227895,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 14, 10000 Zagreb",
+               "branch" : "Knjižara Arkadija, Trg bana Josipa Jelačića 14, ZG",
+               "code" : "P230",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_14_10000_Zagreb#P230#ROBA#26335#20261201_0301.csv",
+               "size" : 2227895,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Vrlička ul. 27, 21230 Sinj",
+               "branch" : "Knjižara Sinj",
+               "code" : "P231",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Vrlička_27_21230_Sinj#P231#ROBA#26335#20261201_0302.csv",
+               "size" : 2227895,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 2, 20350 Metković",
+               "branch" : "Knjižara Metković",
+               "code" : "P232",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Gundulića_2_20350_Metković#P232#ROBA#26335#20261201_0302.csv",
+               "size" : 2227895,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 6, 44000 Sisak",
+               "branch" : "Knjižara Sisak",
+               "code" : "P233",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_6_44000_Sisak#P233#ROBA#26335#20261201_0300.csv",
+               "size" : 2227896,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Duga ulica 27, 32100 Vinkovci",
+               "branch" : "Knjižara Vinkovci",
+               "code" : "P234",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Duga_ulica_27_32100_Vinkovci#P234#ROBA#26335#20261201_0300.csv",
+               "size" : 2227895,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Janka Draškovića 2, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 1",
+               "code" : "P235",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Janka_Draškovića_2_42000_Varaždin#P235#ROBA#26335#20261201_0300.csv",
+               "size" : 2227895,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. dr. Ante Starčevića 17, 53000 Gospić",
+               "branch" : "Knjižara Gospić",
+               "code" : "P237",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Ante_Starčevića_17_53000_Gospić#P237#ROBA#26335#20261201_0301.csv",
+               "size" : 2227895,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stjepana Radića 7, 47000 Karlovac",
+               "branch" : "Knjižara Karlovac",
+               "code" : "P238",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stjepana_Radića_7_47000_Karlovac#P238#ROBA#26335#20261201_0300.csv",
+               "size" : 2227895,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Mladosti 1, 10290 Zaprešić",
+               "branch" : "Knjižara Zaprešić",
+               "code" : "P239",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Mladosti_1_10290_Zaprešić#P239#ROBA#26335#20261201_0301.csv",
+               "size" : 2227895,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stanka Vraza 8, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 2",
+               "code" : "P244",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stanka_Vraza_8_42000_Varaždin#P244#ROBA#26335#20261201_0300.csv",
+               "size" : 2227895,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. kralja Tomislava 6, 40000 Čakovec",
+               "branch" : "Knjižara Čakovec",
+               "code" : "P245",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Tomislava_6_40000_Čakovec#P245#ROBA#26335#20261201_0300.csv",
+               "size" : 2227895,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Ante Starčevića 12, 31000 Osijek",
+               "branch" : "Knjižara Osijek",
+               "code" : "P246",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Ante_Starčevića_12_31000_Osijek#P246#ROBA#26335#20261201_0302.csv",
+               "size" : 2227895,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Lučića 3, 10000 Zagreb",
+               "branch" : "Knjižara Filozofski fakultet, ZG",
+               "code" : "P247",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Lučića_3_10000_Zagreb#P247#ROBA#26335#20261201_0301.csv",
+               "size" : 2227895,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Poljana Paska Miličevića 1, 20000 Dubrovnik",
+               "branch" : "Knjižara Dubrovnik",
+               "code" : "P248",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Poljana_Paska_Miličevića_1_20000_Dubrovnik#P248#ROBA#26335#20261201_0302.csv",
+               "size" : 2227901,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Dr. Franje Tuđmana 13, 32000 Vukovar",
+               "branch" : "Knjižara Vukovar",
+               "code" : "P259",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Franje_Tuđmana_13_32000_Vukovar#P259#ROBA#26335#20261201_0300.csv",
+               "size" : 2227895,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Bernardina Frankopana 8, 47300 Ogulin",
+               "branch" : "Knjižara Ogulin",
+               "code" : "P273",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Bernardina_Frankopana_8_47300_Ogulin#P273#ROBA#26335#20261201_0301.csv",
+               "size" : 2227895,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg braće Radića 7, 21000 Split",
+               "branch" : "Knjižara Split",
+               "code" : "P276",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_braće_Radića_7_21000_Split#P276#ROBA#26335#20261201_0302.csv",
+               "size" : 2227895,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Petra Krešimira IV 8, 35000 Slavonski Brod",
+               "branch" : "Knjižara Slavonski Brod",
+               "code" : "P277",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Petra_Krešimira_IV_8#P277#ROBA#26335#20261201_0302.csv",
+               "size" : 2227895,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Svetog Florijana 10, 34000 Požega",
+               "branch" : "Knjižara Požega",
+               "code" : "P278",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Sv._Florijana_10_34000_Požega#P278#ROBA#26335#20261201_0300.csv",
+               "size" : 2227895,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Eugena Kvaternika 12, 10000 Zagreb",
+               "branch" : "Knjižara Kvaternikov trg 12, ZG",
+               "code" : "P279",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kvaternikov_trg_12_10000_Zagreb#P279#ROBA#26335#20261201_0301.csv",
+               "size" : 2227895,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 8, 43000 Bjelovar",
+               "branch" : "Knjižara Bjelovar",
+               "code" : "P281",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#I._Gundulića_8_43000_Bjelovar#P281#ROBA#26335#20261201_0300.csv",
+               "size" : 2227895,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Obala kneza Branimira 2, 23000 Zadar",
+               "branch" : "Knjižara Zadar 2",
+               "code" : "P282",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Obala_kneza_Branimira_2_23000_Zadar#P282#ROBA#26335#20261201_0300.csv",
+               "size" : 2227895,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Glavina Donja 336, 21260 Imotski",
+               "branch" : "Knjižara Imotski",
+               "code" : "P283",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Glavina_Donja_336#P283#ROBA#26335#20261201_0302.csv",
+               "size" : 2227895,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ilica 250, 10000 Zagreb",
+               "branch" : "Knjižara Ilica 250, ZG",
+               "code" : "P285",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ilica_250#P285#ROBA#26335#20261201_0302.csv",
+               "size" : 2227895,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg fra Andrije Kačića Miošića 8, 21300 Makarska",
+               "branch" : "Knjižara Makarska",
+               "code" : "P286",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_fra_Andrije_Kačića_Miošića_8#P286#ROBA#26335#20261201_0302.csv",
+               "size" : 2227895,
+               "time" : "03:02"
+            }
+         ],
+         "missing" : []
+      },
+      {
+         "date" : "2026-11-30",
+         "files" : [
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#ROBA#26334#20261130_0303.csv",
+               "size" : 2223950,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "USLUGA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#USLUGA#26334#20261130_0303.csv",
+               "size" : 187,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P02 Masarykova 28, ZG",
+               "code" : "P222",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P222#ROBA#26334#20261130_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P03 Masarykova 28, ZG",
+               "code" : "P223",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P223#ROBA#26334#20261130_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. J. Barakovića 4, 23000 Zadar",
+               "branch" : "Knjižara Zadar",
+               "code" : "P224",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#J.Barakovića_4_23000_Zadar#P224#ROBA#26334#20261130_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Ignacija Henckea 1B, 51000 Rijeka",
+               "branch" : "Knjižara Rijeka",
+               "code" : "P226",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ignacija_Henckea_1b_51000_Rijeka#P226#ROBA#26334#20261130_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Forum 6, 52100 Pula",
+               "branch" : "Knjižara Pula",
+               "code" : "P227",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Forum_6_52100_Pula#P227#ROBA#26334#20261130_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 14, 10000 Zagreb",
+               "branch" : "Knjižara Arkadija, Trg bana Josipa Jelačića 14, ZG",
+               "code" : "P230",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_14_10000_Zagreb#P230#ROBA#26334#20261130_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Vrlička ul. 27, 21230 Sinj",
+               "branch" : "Knjižara Sinj",
+               "code" : "P231",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Vrlička_27_21230_Sinj#P231#ROBA#26334#20261130_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 2, 20350 Metković",
+               "branch" : "Knjižara Metković",
+               "code" : "P232",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Gundulića_2_20350_Metković#P232#ROBA#26334#20261130_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 6, 44000 Sisak",
+               "branch" : "Knjižara Sisak",
+               "code" : "P233",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_6_44000_Sisak#P233#ROBA#26334#20261130_0300.csv",
+               "size" : 2223984,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Duga ulica 27, 32100 Vinkovci",
+               "branch" : "Knjižara Vinkovci",
+               "code" : "P234",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Duga_ulica_27_32100_Vinkovci#P234#ROBA#26334#20261130_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Janka Draškovića 2, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 1",
+               "code" : "P235",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Janka_Draškovića_2_42000_Varaždin#P235#ROBA#26334#20261130_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. dr. Ante Starčevića 17, 53000 Gospić",
+               "branch" : "Knjižara Gospić",
+               "code" : "P237",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Ante_Starčevića_17_53000_Gospić#P237#ROBA#26334#20261130_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stjepana Radića 7, 47000 Karlovac",
+               "branch" : "Knjižara Karlovac",
+               "code" : "P238",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stjepana_Radića_7_47000_Karlovac#P238#ROBA#26334#20261130_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Mladosti 1, 10290 Zaprešić",
+               "branch" : "Knjižara Zaprešić",
+               "code" : "P239",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Mladosti_1_10290_Zaprešić#P239#ROBA#26334#20261130_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Stanka Vraza 8, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 2",
+               "code" : "P244",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stanka_Vraza_8_42000_Varaždin#P244#ROBA#26334#20261130_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. kralja Tomislava 6, 40000 Čakovec",
+               "branch" : "Knjižara Čakovec",
+               "code" : "P245",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Tomislava_6_40000_Čakovec#P245#ROBA#26334#20261130_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Ante Starčevića 12, 31000 Osijek",
+               "branch" : "Knjižara Osijek",
+               "code" : "P246",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Ante_Starčevića_12_31000_Osijek#P246#ROBA#26334#20261130_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Lučića 3, 10000 Zagreb",
+               "branch" : "Knjižara Filozofski fakultet, ZG",
+               "code" : "P247",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Lučića_3_10000_Zagreb#P247#ROBA#26334#20261130_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Poljana Paska Miličevića 1, 20000 Dubrovnik",
+               "branch" : "Knjižara Dubrovnik",
+               "code" : "P248",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Poljana_Paska_Miličevića_1_20000_Dubrovnik#P248#ROBA#26334#20261130_0302.csv",
+               "size" : 2223958,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Dr. Franje Tuđmana 13, 32000 Vukovar",
+               "branch" : "Knjižara Vukovar",
+               "code" : "P259",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Franje_Tuđmana_13_32000_Vukovar#P259#ROBA#26334#20261130_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Bernardina Frankopana 8, 47300 Ogulin",
+               "branch" : "Knjižara Ogulin",
+               "code" : "P273",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Bernardina_Frankopana_8_47300_Ogulin#P273#ROBA#26334#20261130_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg braće Radića 7, 21000 Split",
+               "branch" : "Knjižara Split",
+               "code" : "P276",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_braće_Radića_7_21000_Split#P276#ROBA#26334#20261130_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Petra Krešimira IV 8, 35000 Slavonski Brod",
+               "branch" : "Knjižara Slavonski Brod",
+               "code" : "P277",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Petra_Krešimira_IV_8#P277#ROBA#26334#20261130_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Svetog Florijana 10, 34000 Požega",
+               "branch" : "Knjižara Požega",
+               "code" : "P278",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Sv._Florijana_10_34000_Požega#P278#ROBA#26334#20261130_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Eugena Kvaternika 12, 10000 Zagreb",
+               "branch" : "Knjižara Kvaternikov trg 12, ZG",
+               "code" : "P279",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kvaternikov_trg_12_10000_Zagreb#P279#ROBA#26334#20261130_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 8, 43000 Bjelovar",
+               "branch" : "Knjižara Bjelovar",
+               "code" : "P281",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#I._Gundulića_8_43000_Bjelovar#P281#ROBA#26334#20261130_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Obala kneza Branimira 2, 23000 Zadar",
+               "branch" : "Knjižara Zadar 2",
+               "code" : "P282",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Obala_kneza_Branimira_2_23000_Zadar#P282#ROBA#26334#20261130_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Glavina Donja 336, 21260 Imotski",
+               "branch" : "Knjižara Imotski",
+               "code" : "P283",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Glavina_Donja_336#P283#ROBA#26334#20261130_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ilica 250, 10000 Zagreb",
+               "branch" : "Knjižara Ilica 250, ZG",
+               "code" : "P285",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ilica_250#P285#ROBA#26334#20261130_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg fra Andrije Kačića Miošića 8, 21300 Makarska",
+               "branch" : "Knjižara Makarska",
+               "code" : "P286",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_fra_Andrije_Kačića_Miošića_8#P286#ROBA#26334#20261130_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            }
+         ],
+         "missing" : []
+      },
+      {
+         "date" : "2026-11-29",
+         "files" : [
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#ROBA#26333#20261129_0303.csv",
+               "size" : 2223949,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "USLUGA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#USLUGA#26333#20261129_0303.csv",
+               "size" : 187,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P02 Masarykova 28, ZG",
+               "code" : "P222",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P222#ROBA#26333#20261129_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P03 Masarykova 28, ZG",
+               "code" : "P223",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P223#ROBA#26333#20261129_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. J. Barakovića 4, 23000 Zadar",
+               "branch" : "Knjižara Zadar",
+               "code" : "P224",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#J.Barakovića_4_23000_Zadar#P224#ROBA#26333#20261129_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Ignacija Henckea 1B, 51000 Rijeka",
+               "branch" : "Knjižara Rijeka",
+               "code" : "P226",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ignacija_Henckea_1b_51000_Rijeka#P226#ROBA#26333#20261129_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Forum 6, 52100 Pula",
+               "branch" : "Knjižara Pula",
+               "code" : "P227",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Forum_6_52100_Pula#P227#ROBA#26333#20261129_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 14, 10000 Zagreb",
+               "branch" : "Knjižara Arkadija, Trg bana Josipa Jelačića 14, ZG",
+               "code" : "P230",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_14_10000_Zagreb#P230#ROBA#26333#20261129_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Vrlička ul. 27, 21230 Sinj",
+               "branch" : "Knjižara Sinj",
+               "code" : "P231",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Vrlička_27_21230_Sinj#P231#ROBA#26333#20261129_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 2, 20350 Metković",
+               "branch" : "Knjižara Metković",
+               "code" : "P232",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Gundulića_2_20350_Metković#P232#ROBA#26333#20261129_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 6, 44000 Sisak",
+               "branch" : "Knjižara Sisak",
+               "code" : "P233",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_6_44000_Sisak#P233#ROBA#26333#20261129_0300.csv",
+               "size" : 2223984,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Duga ulica 27, 32100 Vinkovci",
+               "branch" : "Knjižara Vinkovci",
+               "code" : "P234",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Duga_ulica_27_32100_Vinkovci#P234#ROBA#26333#20261129_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Janka Draškovića 2, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 1",
+               "code" : "P235",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Janka_Draškovića_2_42000_Varaždin#P235#ROBA#26333#20261129_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. dr. Ante Starčevića 17, 53000 Gospić",
+               "branch" : "Knjižara Gospić",
+               "code" : "P237",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Ante_Starčevića_17_53000_Gospić#P237#ROBA#26333#20261129_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stjepana Radića 7, 47000 Karlovac",
+               "branch" : "Knjižara Karlovac",
+               "code" : "P238",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stjepana_Radića_7_47000_Karlovac#P238#ROBA#26333#20261129_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg Mladosti 1, 10290 Zaprešić",
+               "branch" : "Knjižara Zaprešić",
+               "code" : "P239",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Mladosti_1_10290_Zaprešić#P239#ROBA#26333#20261129_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Stanka Vraza 8, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 2",
+               "code" : "P244",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stanka_Vraza_8_42000_Varaždin#P244#ROBA#26333#20261129_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. kralja Tomislava 6, 40000 Čakovec",
+               "branch" : "Knjižara Čakovec",
+               "code" : "P245",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Tomislava_6_40000_Čakovec#P245#ROBA#26333#20261129_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Ante Starčevića 12, 31000 Osijek",
+               "branch" : "Knjižara Osijek",
+               "code" : "P246",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Ante_Starčevića_12_31000_Osijek#P246#ROBA#26333#20261129_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Lučića 3, 10000 Zagreb",
+               "branch" : "Knjižara Filozofski fakultet, ZG",
+               "code" : "P247",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Lučića_3_10000_Zagreb#P247#ROBA#26333#20261129_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Poljana Paska Miličevića 1, 20000 Dubrovnik",
+               "branch" : "Knjižara Dubrovnik",
+               "code" : "P248",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Poljana_Paska_Miličevića_1_20000_Dubrovnik#P248#ROBA#26333#20261129_0302.csv",
+               "size" : 2223958,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Dr. Franje Tuđmana 13, 32000 Vukovar",
+               "branch" : "Knjižara Vukovar",
+               "code" : "P259",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Franje_Tuđmana_13_32000_Vukovar#P259#ROBA#26333#20261129_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Bernardina Frankopana 8, 47300 Ogulin",
+               "branch" : "Knjižara Ogulin",
+               "code" : "P273",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Bernardina_Frankopana_8_47300_Ogulin#P273#ROBA#26333#20261129_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg braće Radića 7, 21000 Split",
+               "branch" : "Knjižara Split",
+               "code" : "P276",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_braće_Radića_7_21000_Split#P276#ROBA#26333#20261129_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Petra Krešimira IV 8, 35000 Slavonski Brod",
+               "branch" : "Knjižara Slavonski Brod",
+               "code" : "P277",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Petra_Krešimira_IV_8#P277#ROBA#26333#20261129_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Svetog Florijana 10, 34000 Požega",
+               "branch" : "Knjižara Požega",
+               "code" : "P278",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Sv._Florijana_10_34000_Požega#P278#ROBA#26333#20261129_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Eugena Kvaternika 12, 10000 Zagreb",
+               "branch" : "Knjižara Kvaternikov trg 12, ZG",
+               "code" : "P279",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kvaternikov_trg_12_10000_Zagreb#P279#ROBA#26333#20261129_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 8, 43000 Bjelovar",
+               "branch" : "Knjižara Bjelovar",
+               "code" : "P281",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#I._Gundulića_8_43000_Bjelovar#P281#ROBA#26333#20261129_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Obala kneza Branimira 2, 23000 Zadar",
+               "branch" : "Knjižara Zadar 2",
+               "code" : "P282",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Obala_kneza_Branimira_2_23000_Zadar#P282#ROBA#26333#20261129_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Glavina Donja 336, 21260 Imotski",
+               "branch" : "Knjižara Imotski",
+               "code" : "P283",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Glavina_Donja_336#P283#ROBA#26333#20261129_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ilica 250, 10000 Zagreb",
+               "branch" : "Knjižara Ilica 250, ZG",
+               "code" : "P285",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ilica_250#P285#ROBA#26333#20261129_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg fra Andrije Kačića Miošića 8, 21300 Makarska",
+               "branch" : "Knjižara Makarska",
+               "code" : "P286",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_fra_Andrije_Kačića_Miošića_8#P286#ROBA#26333#20261129_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            }
+         ],
+         "missing" : []
+      },
+      {
+         "date" : "2026-11-28",
+         "files" : [
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#ROBA#26332#20261128_0303.csv",
+               "size" : 2223949,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "USLUGA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#USLUGA#26332#20261128_0303.csv",
+               "size" : 187,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P02 Masarykova 28, ZG",
+               "code" : "P222",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P222#ROBA#26332#20261128_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P03 Masarykova 28, ZG",
+               "code" : "P223",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P223#ROBA#26332#20261128_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. J. Barakovića 4, 23000 Zadar",
+               "branch" : "Knjižara Zadar",
+               "code" : "P224",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#J.Barakovića_4_23000_Zadar#P224#ROBA#26332#20261128_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Ignacija Henckea 1B, 51000 Rijeka",
+               "branch" : "Knjižara Rijeka",
+               "code" : "P226",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ignacija_Henckea_1b_51000_Rijeka#P226#ROBA#26332#20261128_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Forum 6, 52100 Pula",
+               "branch" : "Knjižara Pula",
+               "code" : "P227",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Forum_6_52100_Pula#P227#ROBA#26332#20261128_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 14, 10000 Zagreb",
+               "branch" : "Knjižara Arkadija, Trg bana Josipa Jelačića 14, ZG",
+               "code" : "P230",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_14_10000_Zagreb#P230#ROBA#26332#20261128_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Vrlička ul. 27, 21230 Sinj",
+               "branch" : "Knjižara Sinj",
+               "code" : "P231",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Vrlička_27_21230_Sinj#P231#ROBA#26332#20261128_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 2, 20350 Metković",
+               "branch" : "Knjižara Metković",
+               "code" : "P232",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Gundulića_2_20350_Metković#P232#ROBA#26332#20261128_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 6, 44000 Sisak",
+               "branch" : "Knjižara Sisak",
+               "code" : "P233",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_6_44000_Sisak#P233#ROBA#26332#20261128_0300.csv",
+               "size" : 2223984,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Duga ulica 27, 32100 Vinkovci",
+               "branch" : "Knjižara Vinkovci",
+               "code" : "P234",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Duga_ulica_27_32100_Vinkovci#P234#ROBA#26332#20261128_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Janka Draškovića 2, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 1",
+               "code" : "P235",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Janka_Draškovića_2_42000_Varaždin#P235#ROBA#26332#20261128_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. dr. Ante Starčevića 17, 53000 Gospić",
+               "branch" : "Knjižara Gospić",
+               "code" : "P237",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Ante_Starčevića_17_53000_Gospić#P237#ROBA#26332#20261128_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stjepana Radića 7, 47000 Karlovac",
+               "branch" : "Knjižara Karlovac",
+               "code" : "P238",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stjepana_Radića_7_47000_Karlovac#P238#ROBA#26332#20261128_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Mladosti 1, 10290 Zaprešić",
+               "branch" : "Knjižara Zaprešić",
+               "code" : "P239",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Mladosti_1_10290_Zaprešić#P239#ROBA#26332#20261128_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stanka Vraza 8, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 2",
+               "code" : "P244",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stanka_Vraza_8_42000_Varaždin#P244#ROBA#26332#20261128_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. kralja Tomislava 6, 40000 Čakovec",
+               "branch" : "Knjižara Čakovec",
+               "code" : "P245",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Tomislava_6_40000_Čakovec#P245#ROBA#26332#20261128_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Ante Starčevića 12, 31000 Osijek",
+               "branch" : "Knjižara Osijek",
+               "code" : "P246",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Ante_Starčevića_12_31000_Osijek#P246#ROBA#26332#20261128_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Lučića 3, 10000 Zagreb",
+               "branch" : "Knjižara Filozofski fakultet, ZG",
+               "code" : "P247",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Lučića_3_10000_Zagreb#P247#ROBA#26332#20261128_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Poljana Paska Miličevića 1, 20000 Dubrovnik",
+               "branch" : "Knjižara Dubrovnik",
+               "code" : "P248",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Poljana_Paska_Miličevića_1_20000_Dubrovnik#P248#ROBA#26332#20261128_0302.csv",
+               "size" : 2223958,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Dr. Franje Tuđmana 13, 32000 Vukovar",
+               "branch" : "Knjižara Vukovar",
+               "code" : "P259",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Franje_Tuđmana_13_32000_Vukovar#P259#ROBA#26332#20261128_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Bernardina Frankopana 8, 47300 Ogulin",
+               "branch" : "Knjižara Ogulin",
+               "code" : "P273",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Bernardina_Frankopana_8_47300_Ogulin#P273#ROBA#26332#20261128_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg braće Radića 7, 21000 Split",
+               "branch" : "Knjižara Split",
+               "code" : "P276",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_braće_Radića_7_21000_Split#P276#ROBA#26332#20261128_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Petra Krešimira IV 8, 35000 Slavonski Brod",
+               "branch" : "Knjižara Slavonski Brod",
+               "code" : "P277",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Petra_Krešimira_IV_8#P277#ROBA#26332#20261128_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Svetog Florijana 10, 34000 Požega",
+               "branch" : "Knjižara Požega",
+               "code" : "P278",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Sv._Florijana_10_34000_Požega#P278#ROBA#26332#20261128_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Eugena Kvaternika 12, 10000 Zagreb",
+               "branch" : "Knjižara Kvaternikov trg 12, ZG",
+               "code" : "P279",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kvaternikov_trg_12_10000_Zagreb#P279#ROBA#26332#20261128_0301.csv",
+               "size" : 2223952,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 8, 43000 Bjelovar",
+               "branch" : "Knjižara Bjelovar",
+               "code" : "P281",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#I._Gundulića_8_43000_Bjelovar#P281#ROBA#26332#20261128_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Obala kneza Branimira 2, 23000 Zadar",
+               "branch" : "Knjižara Zadar 2",
+               "code" : "P282",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Obala_kneza_Branimira_2_23000_Zadar#P282#ROBA#26332#20261128_0300.csv",
+               "size" : 2223952,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Glavina Donja 336, 21260 Imotski",
+               "branch" : "Knjižara Imotski",
+               "code" : "P283",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Glavina_Donja_336#P283#ROBA#26332#20261128_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ilica 250, 10000 Zagreb",
+               "branch" : "Knjižara Ilica 250, ZG",
+               "code" : "P285",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ilica_250#P285#ROBA#26332#20261128_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg fra Andrije Kačića Miošića 8, 21300 Makarska",
+               "branch" : "Knjižara Makarska",
+               "code" : "P286",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_fra_Andrije_Kačića_Miošića_8#P286#ROBA#26332#20261128_0302.csv",
+               "size" : 2223952,
+               "time" : "03:02"
+            }
+         ],
+         "missing" : []
+      },
+      {
+         "date" : "2026-11-27",
+         "files" : [
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#ROBA#26331#20261127_0303.csv",
+               "size" : 2755468,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "USLUGA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#USLUGA#26331#20261127_0303.csv",
+               "size" : 187,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P02 Masarykova 28, ZG",
+               "code" : "P222",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P222#ROBA#26331#20261127_0301.csv",
+               "size" : 2755561,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P03 Masarykova 28, ZG",
+               "code" : "P223",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P223#ROBA#26331#20261127_0301.csv",
+               "size" : 2755561,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. J. Barakovića 4, 23000 Zadar",
+               "branch" : "Knjižara Zadar",
+               "code" : "P224",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#J.Barakovića_4_23000_Zadar#P224#ROBA#26331#20261127_0300.csv",
+               "size" : 2755561,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Ignacija Henckea 1B, 51000 Rijeka",
+               "branch" : "Knjižara Rijeka",
+               "code" : "P226",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ignacija_Henckea_1b_51000_Rijeka#P226#ROBA#26331#20261127_0301.csv",
+               "size" : 2755561,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Forum 6, 52100 Pula",
+               "branch" : "Knjižara Pula",
+               "code" : "P227",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Forum_6_52100_Pula#P227#ROBA#26331#20261127_0301.csv",
+               "size" : 2755561,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 14, 10000 Zagreb",
+               "branch" : "Knjižara Arkadija, Trg bana Josipa Jelačića 14, ZG",
+               "code" : "P230",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_14_10000_Zagreb#P230#ROBA#26331#20261127_0301.csv",
+               "size" : 2755561,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Vrlička ul. 27, 21230 Sinj",
+               "branch" : "Knjižara Sinj",
+               "code" : "P231",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Vrlička_27_21230_Sinj#P231#ROBA#26331#20261127_0302.csv",
+               "size" : 2755561,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 2, 20350 Metković",
+               "branch" : "Knjižara Metković",
+               "code" : "P232",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Gundulića_2_20350_Metković#P232#ROBA#26331#20261127_0302.csv",
+               "size" : 2755561,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 6, 44000 Sisak",
+               "branch" : "Knjižara Sisak",
+               "code" : "P233",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_6_44000_Sisak#P233#ROBA#26331#20261127_0300.csv",
+               "size" : 2755594,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Duga ulica 27, 32100 Vinkovci",
+               "branch" : "Knjižara Vinkovci",
+               "code" : "P234",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Duga_ulica_27_32100_Vinkovci#P234#ROBA#26331#20261127_0300.csv",
+               "size" : 2755561,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Janka Draškovića 2, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 1",
+               "code" : "P235",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Janka_Draškovića_2_42000_Varaždin#P235#ROBA#26331#20261127_0300.csv",
+               "size" : 2755561,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. dr. Ante Starčevića 17, 53000 Gospić",
+               "branch" : "Knjižara Gospić",
+               "code" : "P237",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Ante_Starčevića_17_53000_Gospić#P237#ROBA#26331#20261127_0301.csv",
+               "size" : 2755561,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stjepana Radića 7, 47000 Karlovac",
+               "branch" : "Knjižara Karlovac",
+               "code" : "P238",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stjepana_Radića_7_47000_Karlovac#P238#ROBA#26331#20261127_0301.csv",
+               "size" : 2755561,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg Mladosti 1, 10290 Zaprešić",
+               "branch" : "Knjižara Zaprešić",
+               "code" : "P239",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Mladosti_1_10290_Zaprešić#P239#ROBA#26331#20261127_0302.csv",
+               "size" : 2755561,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Stanka Vraza 8, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 2",
+               "code" : "P244",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stanka_Vraza_8_42000_Varaždin#P244#ROBA#26331#20261127_0300.csv",
+               "size" : 2755561,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. kralja Tomislava 6, 40000 Čakovec",
+               "branch" : "Knjižara Čakovec",
+               "code" : "P245",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Tomislava_6_40000_Čakovec#P245#ROBA#26331#20261127_0300.csv",
+               "size" : 2755561,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Ante Starčevića 12, 31000 Osijek",
+               "branch" : "Knjižara Osijek",
+               "code" : "P246",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Ante_Starčevića_12_31000_Osijek#P246#ROBA#26331#20261127_0302.csv",
+               "size" : 2755561,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Lučića 3, 10000 Zagreb",
+               "branch" : "Knjižara Filozofski fakultet, ZG",
+               "code" : "P247",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Lučića_3_10000_Zagreb#P247#ROBA#26331#20261127_0301.csv",
+               "size" : 2755561,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Poljana Paska Miličevića 1, 20000 Dubrovnik",
+               "branch" : "Knjižara Dubrovnik",
+               "code" : "P248",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Poljana_Paska_Miličevića_1_20000_Dubrovnik#P248#ROBA#26331#20261127_0302.csv",
+               "size" : 2755567,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Dr. Franje Tuđmana 13, 32000 Vukovar",
+               "branch" : "Knjižara Vukovar",
+               "code" : "P259",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Franje_Tuđmana_13_32000_Vukovar#P259#ROBA#26331#20261127_0300.csv",
+               "size" : 2755561,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Bernardina Frankopana 8, 47300 Ogulin",
+               "branch" : "Knjižara Ogulin",
+               "code" : "P273",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Bernardina_Frankopana_8_47300_Ogulin#P273#ROBA#26331#20261127_0301.csv",
+               "size" : 2755561,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg braće Radića 7, 21000 Split",
+               "branch" : "Knjižara Split",
+               "code" : "P276",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_braće_Radića_7_21000_Split#P276#ROBA#26331#20261127_0302.csv",
+               "size" : 2755561,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Petra Krešimira IV 8, 35000 Slavonski Brod",
+               "branch" : "Knjižara Slavonski Brod",
+               "code" : "P277",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Petra_Krešimira_IV_8#P277#ROBA#26331#20261127_0302.csv",
+               "size" : 2755561,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Svetog Florijana 10, 34000 Požega",
+               "branch" : "Knjižara Požega",
+               "code" : "P278",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Sv._Florijana_10_34000_Požega#P278#ROBA#26331#20261127_0300.csv",
+               "size" : 2755561,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Eugena Kvaternika 12, 10000 Zagreb",
+               "branch" : "Knjižara Kvaternikov trg 12, ZG",
+               "code" : "P279",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kvaternikov_trg_12_10000_Zagreb#P279#ROBA#26331#20261127_0302.csv",
+               "size" : 2755561,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 8, 43000 Bjelovar",
+               "branch" : "Knjižara Bjelovar",
+               "code" : "P281",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#I._Gundulića_8_43000_Bjelovar#P281#ROBA#26331#20261127_0300.csv",
+               "size" : 2755561,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Obala kneza Branimira 2, 23000 Zadar",
+               "branch" : "Knjižara Zadar 2",
+               "code" : "P282",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Obala_kneza_Branimira_2_23000_Zadar#P282#ROBA#26331#20261127_0300.csv",
+               "size" : 2755561,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Glavina Donja 336, 21260 Imotski",
+               "branch" : "Knjižara Imotski",
+               "code" : "P283",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Glavina_Donja_336#P283#ROBA#26331#20261127_0302.csv",
+               "size" : 2755561,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ilica 250, 10000 Zagreb",
+               "branch" : "Knjižara Ilica 250, ZG",
+               "code" : "P285",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ilica_250#P285#ROBA#26331#20261127_0302.csv",
+               "size" : 2755561,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg fra Andrije Kačića Miošića 8, 21300 Makarska",
+               "branch" : "Knjižara Makarska",
+               "code" : "P286",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_fra_Andrije_Kačića_Miošića_8#P286#ROBA#26331#20261127_0303.csv",
+               "size" : 2755561,
+               "time" : "03:03"
+            }
+         ],
+         "missing" : []
+      },
+      {
+         "date" : "2026-11-26",
+         "files" : [
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#ROBA#26330#20261126_0303.csv",
+               "size" : 2751355,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28",
+               "branch" : "Internet prodaja",
+               "code" : "0292",
+               "kind" : "USLUGA",
+               "name" : "38967655335#PRODAJA_PUTEM_INTERNETA#Masarykova_28#0292#USLUGA#26330#20261126_0303.csv",
+               "size" : 187,
+               "time" : "03:03"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P02 Masarykova 28, ZG",
+               "code" : "P222",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P222#ROBA#26330#20261126_0301.csv",
+               "size" : 2751355,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Masarykova 28, 10000 Zagreb",
+               "branch" : "Knjižara P03 Masarykova 28, ZG",
+               "code" : "P223",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Masarykova_28_10000_Zagreb#P223#ROBA#26330#20261126_0301.csv",
+               "size" : 2751355,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. J. Barakovića 4, 23000 Zadar",
+               "branch" : "Knjižara Zadar",
+               "code" : "P224",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#J.Barakovića_4_23000_Zadar#P224#ROBA#26330#20261126_0300.csv",
+               "size" : 2751355,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Ignacija Henckea 1B, 51000 Rijeka",
+               "branch" : "Knjižara Rijeka",
+               "code" : "P226",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ignacija_Henckea_1b_51000_Rijeka#P226#ROBA#26330#20261126_0301.csv",
+               "size" : 2751355,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Forum 6, 52100 Pula",
+               "branch" : "Knjižara Pula",
+               "code" : "P227",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Forum_6_52100_Pula#P227#ROBA#26330#20261126_0301.csv",
+               "size" : 2751355,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 14, 10000 Zagreb",
+               "branch" : "Knjižara Arkadija, Trg bana Josipa Jelačića 14, ZG",
+               "code" : "P230",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_14_10000_Zagreb#P230#ROBA#26330#20261126_0301.csv",
+               "size" : 2751355,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Vrlička ul. 27, 21230 Sinj",
+               "branch" : "Knjižara Sinj",
+               "code" : "P231",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Vrlička_27_21230_Sinj#P231#ROBA#26330#20261126_0302.csv",
+               "size" : 2751355,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 2, 20350 Metković",
+               "branch" : "Knjižara Metković",
+               "code" : "P232",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Gundulića_2_20350_Metković#P232#ROBA#26330#20261126_0302.csv",
+               "size" : 2751355,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg bana Josipa Jelačića 6, 44000 Sisak",
+               "branch" : "Knjižara Sisak",
+               "code" : "P233",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_bana_Josipa_Jelačića_6_44000_Sisak#P233#ROBA#26330#20261126_0300.csv",
+               "size" : 2751388,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Duga ulica 27, 32100 Vinkovci",
+               "branch" : "Knjižara Vinkovci",
+               "code" : "P234",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Duga_ulica_27_32100_Vinkovci#P234#ROBA#26330#20261126_0300.csv",
+               "size" : 2751355,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Janka Draškovića 2, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 1",
+               "code" : "P235",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Janka_Draškovića_2_42000_Varaždin#P235#ROBA#26330#20261126_0300.csv",
+               "size" : 2751355,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. dr. Ante Starčevića 17, 53000 Gospić",
+               "branch" : "Knjižara Gospić",
+               "code" : "P237",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Ante_Starčevića_17_53000_Gospić#P237#ROBA#26330#20261126_0301.csv",
+               "size" : 2751355,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Stjepana Radića 7, 47000 Karlovac",
+               "branch" : "Knjižara Karlovac",
+               "code" : "P238",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stjepana_Radića_7_47000_Karlovac#P238#ROBA#26330#20261126_0300.csv",
+               "size" : 2751355,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Mladosti 1, 10290 Zaprešić",
+               "branch" : "Knjižara Zaprešić",
+               "code" : "P239",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Mladosti_1_10290_Zaprešić#P239#ROBA#26330#20261126_0302.csv",
+               "size" : 2751355,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Stanka Vraza 8, 42000 Varaždin",
+               "branch" : "Knjižara Varaždin 2",
+               "code" : "P244",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Stanka_Vraza_8_42000_Varaždin#P244#ROBA#26330#20261126_0300.csv",
+               "size" : 2751355,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. kralja Tomislava 6, 40000 Čakovec",
+               "branch" : "Knjižara Čakovec",
+               "code" : "P245",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Tomislava_6_40000_Čakovec#P245#ROBA#26330#20261126_0300.csv",
+               "size" : 2751355,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Ante Starčevića 12, 31000 Osijek",
+               "branch" : "Knjižara Osijek",
+               "code" : "P246",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_Ante_Starčevića_12_31000_Osijek#P246#ROBA#26330#20261126_0302.csv",
+               "size" : 2751355,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Ivana Lučića 3, 10000 Zagreb",
+               "branch" : "Knjižara Filozofski fakultet, ZG",
+               "code" : "P247",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ivana_Lučića_3_10000_Zagreb#P247#ROBA#26330#20261126_0301.csv",
+               "size" : 2751355,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Poljana Paska Miličevića 1, 20000 Dubrovnik",
+               "branch" : "Knjižara Dubrovnik",
+               "code" : "P248",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Poljana_Paska_Miličevića_1_20000_Dubrovnik#P248#ROBA#26330#20261126_0302.csv",
+               "size" : 2751361,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Dr. Franje Tuđmana 13, 32000 Vukovar",
+               "branch" : "Knjižara Vukovar",
+               "code" : "P259",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Dr._Franje_Tuđmana_13_32000_Vukovar#P259#ROBA#26330#20261126_0300.csv",
+               "size" : 2751355,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Ul. Bernardina Frankopana 8, 47300 Ogulin",
+               "branch" : "Knjižara Ogulin",
+               "code" : "P273",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Bernardina_Frankopana_8_47300_Ogulin#P273#ROBA#26330#20261126_0301.csv",
+               "size" : 2751355,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Trg braće Radića 7, 21000 Split",
+               "branch" : "Knjižara Split",
+               "code" : "P276",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_braće_Radića_7_21000_Split#P276#ROBA#26330#20261126_0302.csv",
+               "size" : 2751355,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Petra Krešimira IV 8, 35000 Slavonski Brod",
+               "branch" : "Knjižara Slavonski Brod",
+               "code" : "P277",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kralja_Petra_Krešimira_IV_8#P277#ROBA#26330#20261126_0302.csv",
+               "size" : 2751355,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ul. Svetog Florijana 10, 34000 Požega",
+               "branch" : "Knjižara Požega",
+               "code" : "P278",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Sv._Florijana_10_34000_Požega#P278#ROBA#26330#20261126_0300.csv",
+               "size" : 2751355,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Trg Eugena Kvaternika 12, 10000 Zagreb",
+               "branch" : "Knjižara Kvaternikov trg 12, ZG",
+               "code" : "P279",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Kvaternikov_trg_12_10000_Zagreb#P279#ROBA#26330#20261126_0301.csv",
+               "size" : 2751355,
+               "time" : "03:01"
+            },
+            {
+               "address" : "Ul. Ivana Gundulića 8, 43000 Bjelovar",
+               "branch" : "Knjižara Bjelovar",
+               "code" : "P281",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#I._Gundulića_8_43000_Bjelovar#P281#ROBA#26330#20261126_0300.csv",
+               "size" : 2751355,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Obala kneza Branimira 2, 23000 Zadar",
+               "branch" : "Knjižara Zadar 2",
+               "code" : "P282",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Obala_kneza_Branimira_2_23000_Zadar#P282#ROBA#26330#20261126_0300.csv",
+               "size" : 2751355,
+               "time" : "03:00"
+            },
+            {
+               "address" : "Glavina Donja 336, 21260 Imotski",
+               "branch" : "Knjižara Imotski",
+               "code" : "P283",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Glavina_Donja_336#P283#ROBA#26330#20261126_0302.csv",
+               "size" : 2751355,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Ilica 250, 10000 Zagreb",
+               "branch" : "Knjižara Ilica 250, ZG",
+               "code" : "P285",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Ilica_250#P285#ROBA#26330#20261126_0302.csv",
+               "size" : 2751355,
+               "time" : "03:02"
+            },
+            {
+               "address" : "Trg fra Andrije Kačića Miošića 8, 21300 Makarska",
+               "branch" : "Knjižara Makarska",
+               "code" : "P286",
+               "kind" : "ROBA",
+               "name" : "38967655335#PRODAVAONICA#Trg_fra_Andrije_Kačića_Miošića_8#P286#ROBA#26330#20261126_0302.csv",
+               "size" : 2751355,
+               "time" : "03:02"
+            }
+         ],
+         "missing" : []
+      }
+   ],
+   "generated_at" : "2026-12-07T07:40:01+01:00"
+}
