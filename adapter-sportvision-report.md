@@ -10,6 +10,11 @@ import proof and the evidence file are committed. Project check green:
 `uv run --frozen ruff check` → "All checks passed!";
 `uv run --frozen pytest -q -o addopts= .` → **846 passed, 6 skipped**.
 
+PR: https://github.com/bureksirovic-web/cjena-crawler/pull/73 (opened by
+lane-done). CI initially failed on `ruff format --check` (stricter than the
+lane check's `ruff check`); fixed by reformatting both files — `ruff check`,
+`ruff format --check` and `ty check` all pass locally.
+
 ## 1. Published URLs re-verified (task 1)
 
 Checked 2026-12-07 with `curl -sIL` / range GET and a browser User-Agent:
