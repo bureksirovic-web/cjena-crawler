@@ -1,0 +1,22 @@
+[
+ {
+  "RuleID": "generic-api-key",
+  "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+  "StartLine": 127,
+  "EndLine": 127,
+  "StartColumn": 19,
+  "EndColumn": 44,
+  "Match": "API_ENTRY, REDACTED\"",
+  "Secret": "REDACTED",
+  "File": "tests/crawler/store/test_bakmaz.py",
+  "SymlinkFile": "",
+  "Commit": "1bf930c628bc67ab26898fddd2b76b0a726c09dd",
+  "Entropy": 3.807355,
+  "Author": "upstream-crawler",
+  "Email": "agent@rig",
+  "Date": "2026-12-06T18:51:46Z",
+  "Message": "crawler: add Bakmaz\n\nBAKMAZ d.o.o. (Zadar, OIB 27391110825) is an NTL group member that\npublishes daily price lists under its own OIB, so its ~99-108 stores\nare coverage NTL's 343 do not include. The React page reads a JSON API\n(api/cjenici.php, 31-day window) that hands the crawler the store name,\naddress, city, code and file name per entry; the CSVs are the quoted\nsemicolon windows-1250 dialect NTL and Gavranović already use.\n\nLive run 2026-12-06: 99 stores, 26530 products, 1508042 prices, exit 0\nin 106s at 1s pacing (100 requests, no throttling).\n\nFits BaseCrawler unchanged: iter_stores() overrides, no base changes.",
+  "Tags": [],
+  "Fingerprint": "1bf930c628bc67ab26898fddd2b76b0a726c09dd:tests/crawler/store/test_bakmaz.py:generic-api-key:127"
+ }
+]

@@ -1,5 +1,39 @@
 name: Build
 
+# CI for the cjena-crawler fork — issues #41 (F11) and #42 (F12).
+#
+# #41 (F11): the build job used to run pytest with NO PostgreSQL service
+# container and no CJENA_REQUIRE_*_DB flags, so every DB-backed /v2,
+# basket, radius, freshness and registration test silently skipped and
+# SQL regressions passed CI green. Now:
+#   - a postgres:16-alpine service container provides the database;
+#   - a fail-closed provisioning step loads service/db/psql.sql into
+#     cjena_api_test (the conftest default TEST_DB), creates the cjena
+#     and cjena_register_test databases, creates the cjena_ro / cjena_rw /
+#     cjena_reg roles with per-run random passwords, and writes the
+#     /etc/cjena/*.cred files in the rig's systemd-creds format so the
+#     suite's existing DSN-resolution paths work on the runner unchanged;
+#   - CJENA_REQUIRE_V2_DB / CJENA_REQUIRE_REG_DB / CJENA_REQUIRE_DB /
+#     CJENA_CODEXFIX_REQUIRE_DB are all set to 1, and tests/conftest.py's
+#     session guard turns ANY remaining DB-availability skip into a
+#     non-zero session exit. Green here means the DB-backed tests RAN;
+#     the workflow cannot go green by silently skipping (R6).
+#   - tests/_db_provision.py gained a CI mode (CJENA_CI_DSN): scratch
+#     provisioning talks to the service container over TCP instead of
+#     `sudo -u postgres`. Local (rig) behaviour is unchanged when the
+#     variable is unset: without the flags, DB-backed tests skip with a
+#     clear named reason (documented baseline: ~740 passed / 5-6 skips
+#     offline).
+#
+# #42 (F12): gitleaks (pinned 8.30.1, checksum-verified, full-history
+# scan) and pip-audit (uv export --frozen + uvx pip-audit --strict) jobs
+# added, mirroring cjena-hr's ci.yml patterns.
+#
+# WHAT RUNS: ruff, ruff format --check, ty, pytest (with a live database),
+# gitleaks, pip-audit. No secrets required anywhere: the service-container
+# password and the role passwords are per-run throwaways for an ephemeral
+# container; nothing credential-bearing is written to this file.
+
 on:
   push:
     branches: ["main"]
@@ -14,12 +48,46 @@ on:
 jobs:
   build:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
 
     strategy:
       fail-fast: false
       matrix:
         python-version: ["3.13"]
         os: [ubuntu-24.04]  # cjena-crawler fork: private repo, macOS/Windows minutes cost 2-10x; upstream keeps the full matrix
+
+    # Issue #41: the database the suite expects. postgres:16-alpine is the
+    # major cjena-hr's CI pins; the rig runs 18.6 and the schema tolerates
+    # both (the one fresh-DB quirk, the untyped 'unaccent' literal, is
+    # tolerated by the provisioning step and by tests/_db_provision.py).
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          # cjena_api_test is the conftest/TEST_DB default name — keeping it
+          # means the suite's derived DSNs (live-DB search tests derive
+          # /cjena from the test DSN) resolve without editing any test.
+          POSTGRES_DB: cjena_api_test
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # CI mode for tests/_db_provision.py: scratch provisioning talks to
+      # the service container over TCP instead of `sudo -u postgres`.
+      CJENA_CI_DSN: postgresql://postgres:postgres@localhost:5432/postgres
+      # Fail-closed flags (issue #41 / R6): a DB-backed test whose database
+      # is missing FAILS the session instead of skipping. With the service
+      # container above, these flags make green mean "the DB tests ran".
+      CJENA_REQUIRE_V2_DB: "1"
+      CJENA_REQUIRE_REG_DB: "1"
+      CJENA_REQUIRE_DB: "1"
+      CJENA_CODEXFIX_REQUIRE_DB: "1"
 
     steps:
       - uses: actions/checkout@v4
@@ -50,7 +118,100 @@ jobs:
       - name: Check type hints with ty
         run: uv run ty check
 
+      # Issue #41: load the schema and create the roles/credentials the
+      # DB-backed tests resolve. Fail-closed: any unexpected error fails
+      # the job (the one tolerated quirk is the documented fresh-DB
+      # unaccent inlining error, same tolerance as tests/_db_provision.py).
+      - name: Provision CI test databases, schema and roles (fail-closed)
+        env:
+          # Not a secret: the throwaway service-container password that
+          # CJENA_CI_DSN above already embeds.
+          PGPASSWORD: postgres
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          QC() { psql -h localhost -U postgres -tAc "$1"; }
+          Q() { psql -h localhost -U postgres -v ON_ERROR_STOP=1 -q "$@"; }
+
+          # 1) Extra databases. cjena_api_test already exists (POSTGRES_DB).
+          #    cjena is the live-DB stand-in the search tests derive from
+          #    the test DSN; cjena_register_test is the registration-path
+          #    scratch DB (REG_TEST_DB default).
+          for db in cjena cjena_register_test; do
+            if [ "$(QC "SELECT 1 FROM pg_database WHERE datname='$db'")" != "1" ]; then
+              Q -d postgres -c "CREATE DATABASE $db"
+            fi
+          done
+
+          # 2) Load service/db/psql.sql into each database, tolerating only
+          #    the documented fresh-DB unaccent quirk.
+          for db in cjena_api_test cjena cjena_register_test; do
+            err=$(psql -h localhost -U postgres -d "$db" -q -f service/db/psql.sql 2>&1 >/dev/null || true)
+            bad=$(printf '%s\n' "$err" | grep '^ERROR:' | grep -vF 'function unaccent(unknown, text) does not exist' || true)
+            if [ -n "$bad" ]; then
+              echo "::error title=CI provisioning::schema apply to $db failed:"
+              printf '%s\n' "$bad"
+              exit 1
+            fi
+          done
+          echo "schema loaded into cjena_api_test, cjena, cjena_register_test"
+
+          # 3) Roles with per-run random passwords (lowercase hex, DDL-safe).
+          #    Fresh ephemeral container: plain CREATE ROLE, no ALTER.
+          for role in cjena_ro cjena_rw cjena_reg; do
+            pw=$(openssl rand -hex 16)
+            umask 077
+            printf '%s' "$pw" > "/tmp/$role.pw"
+            Q -d postgres -c "CREATE ROLE $role LOGIN PASSWORD '$pw' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS"
+          done
+
+          # 4) Grants. cjena_ro: SELECT-only (the conftest's ro pattern).
+          #    cjena_rw: DML on the test DB (add_ean / fold-visibility
+          #    tests write). cjena_reg: INSERT+SELECT on the registration
+          #    DB, mirroring ops/provision-reg-role.sql (which targets the
+          #    literal live DB name and is NOT edited here).
+          for db in cjena_api_test cjena; do
+            Q -d "$db" -c "GRANT CONNECT ON DATABASE $db TO cjena_ro; GRANT USAGE ON SCHEMA public TO cjena_ro; GRANT SELECT ON ALL TABLES IN SCHEMA public TO cjena_ro; GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO cjena_ro; ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT ON TABLES TO cjena_ro; ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT ON SEQUENCES TO cjena_ro"
+          done
+          Q -d cjena_api_test -c "GRANT CONNECT ON DATABASE cjena_api_test TO cjena_rw; GRANT USAGE ON SCHEMA public TO cjena_rw; GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public TO cjena_rw; GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO cjena_rw; ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON TABLES TO cjena_rw; ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO cjena_rw"
+          Q -d cjena_register_test -c "GRANT CONNECT ON DATABASE cjena_register_test TO cjena_reg; GRANT USAGE ON SCHEMA public TO cjena_reg; GRANT INSERT, SELECT ON ALL TABLES IN SCHEMA public TO cjena_reg; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO cjena_reg; ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT INSERT, SELECT ON TABLES TO cjena_reg; ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT USAGE, SELECT ON SEQUENCES TO cjena_reg"
+
+          # 5) Credential files in the rig's systemd-creds format, so the
+          #    suite's existing resolution paths (sudo systemd-creds
+          #    decrypt /etc/cjena/*.cred in tests/conftest.py,
+          #    tests/test_add_ean_112.py, tests/test_fold_visibility.py,
+          #    tests/test_register_contacts.py, tests/test_users_register.py)
+          #    work on the runner unchanged. The passwords are per-run
+          #    throwaways for this ephemeral container — no real secret.
+          #    Fail closed: if encrypt or the round-trip decrypt fails, the
+          #    job fails loudly instead of letting tests skip.
+          sudo mkdir -p /etc/cjena
+          sudo systemd-creds encrypt /tmp/cjena_ro.pw /etc/cjena/ro-db-password.cred
+          sudo systemd-creds encrypt /tmp/cjena_rw.pw /etc/cjena/importer-db-password.cred
+          sudo systemd-creds encrypt /tmp/cjena_reg.pw /etc/cjena/reg-db-password.cred
+          for f in /etc/cjena/ro-db-password.cred /etc/cjena/importer-db-password.cred /etc/cjena/reg-db-password.cred; do
+            [ -n "$(sudo systemd-creds decrypt "$f")" ] \
+              || { echo "::error title=CI provisioning::cred file $f does not decrypt"; exit 1; }
+          done
+
+          # 6) Make `sudo -u postgres psql ...` work on the runner for the
+          #    tests that probe postgres that way (tests/test_codex_fixes.py
+          #    has its own gate; the file is owned by another lane). pam_env
+          #    loads /etc/environment into sudo sessions, so PGHOST/PGUSER/
+          #    PGPASSWORD point psql at the service container over TCP.
+          #    Throwaway container password only — nothing secret here.
+          echo "PGHOST=localhost" | sudo tee -a /etc/environment >/dev/null
+          echo "PGUSER=postgres" | sudo tee -a /etc/environment >/dev/null
+          echo "PGPASSWORD=postgres" | sudo tee -a /etc/environment >/dev/null
+          sudo -n -u postgres psql -tAc "SELECT 1" >/dev/null \
+            || { echo "::error title=CI provisioning::sudo -u postgres psql probe failed — the codex-fixes gate would fail closed"; exit 1; }
+
       - name: Run tests with pytest
+        # The require flags in the job env make this fail-closed: any
+        # DB-availability skip fails the session via the conftest guard.
         run: uv run pytest
 
   # ---------------------------------------------------------------------------
