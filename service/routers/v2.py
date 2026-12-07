@@ -1565,9 +1565,15 @@ async def basket(
 # documented GiST-compatible form (measured: Bitmap Index Scan on
 # idx_stores_earth_point; the bare `<->` distance predicate does not use it).
 # Issue #130: towns WITHOUT store_town mapping rows used to return 0 stores
-# even with a radius; when (and only when) the mapping query is empty and the
-# town has coordinates, the endpoint falls back to a purely geospatial
-# earth_box/earth_distance query around the town centre (same GiST form).
+# even with a radius; when (and only when) the town has coordinates and
+# genuinely has NO store_town mapping rows, the endpoint falls back to a
+# purely geospatial earth_box/earth_distance query around the town centre
+# (same GiST form).
+# Issue #181: "the mapping query is empty" is NOT the fallback condition —
+# a chains=/radius_km filter can empty it while mapping rows exist. Mapping
+# existence is checked independently (EXISTS on the town row), so filtered
+# towns return the filtered (empty) result instead of far-away fallback
+# stores labelled source:"town_radius".
 # --------------------------------------------------------------------------
 
 MAX_RADIUS_KM = 50.0
@@ -1610,7 +1616,7 @@ async def stores_by_town(
     Issue #130 fallback: some towns have NO `cjena.store_town` mapping rows
     at all (e.g. Gornji Bogićevci), so the mapping-first query above returns
     0 stores even when the town centre is surrounded by stores. When — and
-    only when — the mapping query yields no rows AND the town has
+    only when — the town genuinely has NO mapping rows AND the town has
     coordinates, the endpoint falls back to a purely geospatial query: every
     store within the requested radius of the town centre (or within
     `MAX_RADIUS_KM` when no radius was requested), selected via
@@ -1618,8 +1624,33 @@ async def stores_by_town(
     gains the additive keys `source` ("store_town" or "town_radius") and
     `radius_applied_km` (the radius actually used), so clients can tell
     which path produced the rows.
+
+    Issue #181: mapping existence is checked INDEPENDENTLY of the
+    `chains=`/`radius_km` filters (an `EXISTS` flag on the town row), so a
+    filter that merely excludes every mapped store no longer triggers the
+    fallback — e.g. `?town=zagreb&chains=<chain with no Zagreb mapping>`
+    returns the filtered (empty) result with `source: "store_town"`, never
+    far-away fallback stores. Only a town with zero mapping rows at all
+    falls back.
     """
-    town_row = await _resolve_town(town)
+    # Issue #181: resolve the town AND, in the same query, whether it has
+    # ANY cjena.store_town mapping rows (EXISTS is independent of the
+    # chains=/radius_km filters applied below). The #130 geospatial fallback
+    # must fire only for genuinely unmapped towns, so a filter that excludes
+    # every mapped store must not trigger it.
+    town_row = await _v2db().fetchrow(
+        """
+        SELECT t.id, t.slug, t.name, t.municipality, t.county, t.lat, t.lon,
+               EXISTS (
+                   SELECT 1
+                   FROM cjena.store_town st
+                   WHERE st.town_slug = t.slug
+               ) AS town_has_mapping
+        FROM cjena.towns t
+        WHERE t.slug = $1
+        """,
+        town,
+    )
     if town_row is None:
         raise HTTPException(status_code=404, detail=f"Town '{town}' not found")
     town_lat = _f(town_row["lat"])
@@ -1663,7 +1694,19 @@ async def stores_by_town(
     )
     source = "store_town"
     radius_applied_km = radius_km
-    if not rows and town_lat is not None and town_lon is not None:
+    if (
+        not rows
+        and town_lat is not None
+        and town_lon is not None
+        # Issue #181: fall back ONLY when the town genuinely has no mapping
+        # rows. `town_has_mapping` comes from the town query above and is
+        # computed WITHOUT the chains=/radius_km filters, so a filter that
+        # excluded every mapped store leaves the (empty) filtered result
+        # standing instead of leaking far-away fallback rows. A pool that
+        # does not provide the flag (in-memory test doubles) is treated as
+        # unmapped, preserving the #130 fallback behaviour for them.
+        and not town_row.get("town_has_mapping")
+    ):
         # Issue #130: the town has no store_town mapping rows. Fall back to
         # the geospatial query around the town centre — the same earth_box /
         # earth_distance form, so the GiST index is still used.

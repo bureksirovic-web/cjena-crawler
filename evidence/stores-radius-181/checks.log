@@ -1,0 +1,16 @@
+# Full project checks — 2026-12-07T09:09:25+01:00 — worktree lane/stores-radius-181 (base 525c3e1)
+
+## uv run --frozen ruff check
+All checks passed!
+
+## uv run --frozen ruff format --check
+112 files already formatted
+
+## uv run --frozen ty check
+All checks passed!
+
+## uv run --frozen pytest -q -o addopts=  (full suite, cjena_api_test)
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_town_filter.py:97: test DB has no varazdin-mapped stores with earth_point (measured 0; cjena_api_test has 0/2396 stores with lat/lon) — rerun with TEST_DB=cjena for the live-DB radius proof
+616 passed, 1 skipped, 17 warnings in 35.18s
