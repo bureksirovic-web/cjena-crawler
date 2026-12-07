@@ -1,0 +1,40 @@
+== bug case: EAN 3850108020601 (MLIJEKO 0,2 ZB) ==
+  chain=branka       unit='L'    raw_unit='KOM'  quantity='0.200 L' unit_price_min=2.95
+  chain=bure         unit='kom'  raw_unit='KOM'  quantity=None     unit_price_min=None
+  chain=ktc          unit='L'    raw_unit='L'    quantity='0.20'   unit_price_min=3.1
+  chain=lorenco      unit='kom'  raw_unit='KOM'  quantity=None     unit_price_min=3.3
+  chain=stridon      unit='L'    raw_unit='kom'  quantity='1 L'    unit_price_min=2.25
+  chain=trgocentar   unit='L'    raw_unit='L'    quantity='0.200 L' unit_price_min=3.3
+
+== blast radius: 229745 candidate (product, chain) rows ==
+  relabeled rows: 89535
+  kept rows:      121499
+  per chain (relabeled, kept):
+    boso           relabeled=5514   kept=6764
+    branka         relabeled=10157  kept=1279
+    djelo_vodice   relabeled=9425   kept=8871
+    inovine        relabeled=779    kept=7661
+    konzum         relabeled=18263  kept=29558
+    plodine        relabeled=17989  kept=30195
+    ribola         relabeled=5281   kept=1310
+    stridon        relabeled=8242   kept=19529
+    studenac       relabeled=155    kept=0
+    tisak          relabeled=750    kept=10383
+    trgocentar     relabeled=34     kept=4110
+    vrutak         relabeled=12946  kept=1839
+  sample relabeled rows:
+  RELABELED chain=boso unit 'kom'->'kg' qty='100 G' up_min=17.5 name='VATA IPEK 100 g'
+  RELABELED chain=branka unit 'kom'->'kg' qty='0.100 KG' up_min=15.9 name='VATA 100g IPEK'
+  RELABELED chain=boso unit 'kom'->'kg' qty='100 G' up_min=21.9 name='KAVA ROKI 100 g MLJEV.'
+  RELABELED chain=boso unit 'kom'->'kg' qty='480 G' up_min=4.38 name='GRAH ZOREL 800 g SMEĐI'
+  RELABELED chain=boso unit 'kom'->'kg' qty='200 G' up_min=21.45 name='KAVA ROKI 200 g MLJEV.'
+  RELABELED chain=boso unit 'kom'->'kg' qty='300 G' up_min=8.63 name='KEKS JAFFA 300 g CRVENKA'
+  RELABELED chain=konzum unit 'kom'->'kg' qty='0.30 kg' up_min=6.63 name='BISKVIT JAFFA KEKS NARANČA 300g'
+  RELABELED chain=stridon unit 'kom'->'kg' qty='300 G' up_min=7.1 name='JAFFA CAKES 300 g CRVENKA (12)'
+  RELABELED chain=djelo_vodice unit 'kom'->'kg' qty='0,3 kg' up_min=8.63 name='JAFFA BISKVIT 300G'
+  RELABELED chain=plodine unit 'kom'->'kg' qty='0,300 KG' up_min=8.3 name='JAFFA CAKES 300 G BISKVIT'
+  RELABELED chain=vrutak unit 'kom'->'kg' qty='0,3 KG' up_min=8.3 name='N-JAFFA CAKES 300G CRVENKA-12/1-'
+  RELABELED chain=branka unit 'kom'->'kg' qty='0.300 KG' up_min=8.3 name='KEKS JAFFA 300g CRVENKA'
+  RELABELED chain=boso unit 'kom'->'L' qty='125 ML' up_min=9.52 name='ACET. SOLV. 125 ml ZA NOKTE'
+  RELABELED chain=konzum unit 'kom'->'L' qty='0.13 l' up_min=9.52 name='ODSTRANJIVAČ LAKA SOLVENTE 125ml'
+  RELABELED chain=djelo_vodice unit 'kom'->'L' qty='0,125 l' up_min=10.32 name='SOLBAT ACETON SOLVENTE 125 ML'
