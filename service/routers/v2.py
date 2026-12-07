@@ -58,6 +58,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from common.barcodes import normalize_barcode
+from service.basket_lines import BasketLinesRequest, basket_lines_response
 from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
 from service.config import settings
@@ -2965,3 +2966,22 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
             "the basket) are exempt from the threshold."
         ),
     }
+
+
+@router.post(
+    "/basket/lines",
+    summary="Generic-line basket comparison — paste a shopping list (public)",
+)
+async def basket_lines(payload: BasketLinesRequest) -> dict[str, Any]:
+    """Generic-line basket comparison (issue bureksirovic-web/cjena-hr#278,
+    GOAL F3): POST a whole shopping list as text lines (``query``) or exact
+    EANs (``ean``) and get the cheapest store per line, the single-store
+    total, the F8 split and the full ranking.
+
+    Thin route only — every rule (relevance whitelist, unit pricing,
+    missing flags, ambiguity suggestions, split threshold) lives in
+    ``service/basket_lines.py`` (contract comment 7493017093). Malformed
+    lines are 422 with field-level errors; EAN lines bypass the relevance
+    guard; a line is never silently dropped (``missing: true``).
+    """
+    return await basket_lines_response(payload.town, payload.lines)
