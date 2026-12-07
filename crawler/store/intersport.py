@@ -66,6 +66,15 @@ class IntersportCrawler(BaseCrawler):
     # Be polite: at least 1 s between requests to the same host (44 files/day).
     REQUEST_DELAY = 1.0
 
+    # Cloudflare fronts the whole site and intermittently answers 403
+    # "Just a moment..." challenges to non-browser clients (measured on CI:
+    # the GitHub runner got a 403 on the API while the rig got 200, the same
+    # pattern Pevex documents). A challenge 403 is transient, not a ban:
+    # retry it like any other rate limit. A sustained 403 exhausts
+    # MAX_RETRIES and fails the chain with the last status.
+    BLOCKED_STATUS = frozenset()
+    RETRY_STATUS = frozenset({408, 425, 429, 403})
+
     # NN 101/2026 fields. Intersport publishes no regular-price column and no
     # boolean sale flag; the sale is carried by the sale-name column and the
     # price column doubles as the sale price (see the class docstring).

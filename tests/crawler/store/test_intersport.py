@@ -175,10 +175,14 @@ def test_get_index_filters_by_date(crawler: IntersportCrawler):
     # transient outage doesn't turn CI red.
     import httpx
 
+    from crawler.store.base import CrawlerBlocked
+
     try:
-        entries = crawler.post_json(crawler.API_URL, {})
-    except (httpx.HTTPError, ValueError) as err:
-        pytest.skip(f"fetchPriceLists API unreachable: {err}")
+        # attempts=2: keep the test fast when the API is challenged (the
+        # adapter's own retry ladder is exercised in production, not here).
+        entries = crawler.post_json(crawler.API_URL, {}, attempts=2)
+    except (httpx.HTTPError, CrawlerBlocked, ValueError) as err:
+        pytest.skip(f"fetchPriceLists API unreachable or challenged: {err}")
 
     # Pick the most recent date the API actually publishes, so the test does
     # not rot as days pass.
