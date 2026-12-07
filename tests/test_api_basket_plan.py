@@ -55,12 +55,16 @@ class FakePool:
         *,
         town: dict[str, Any] | None = None,
         stores: list[dict[str, Any]] | None = None,
+        radius_stores: list[dict[str, Any]] | None = None,
         products: dict[str, int] | None = None,
         chain_products: list[dict[str, Any]] | None = None,
         prices: list[dict[str, Any]] | None = None,
     ) -> None:
         self.town = town
         self.stores = stores or []
+        # Issue #130 fallback rows: returned for the geospatial query that
+        # runs when the store_town mapping query yields nothing.
+        self.radius_stores = radius_stores or []
         self.products = products or {}
         self.chain_products = chain_products or []
         self.prices = prices or []
@@ -76,6 +80,10 @@ class FakePool:
         self.queries.append(sql)
         if "FROM cjena.store_town" in sql:
             return [dict(r) for r in self.stores]
+        if "FROM public.stores" in sql:
+            # Issue #130 geospatial fallback (checked AFTER store_town: the
+            # mapping query JOINs public.stores too).
+            return [dict(r) for r in self.radius_stores]
         if "FROM public.products" in sql:
             eans = args[0]
             return [
@@ -603,3 +611,131 @@ def test_duplicate_store_rows_are_deduped(api):
     assert body["recommendation"] == "single"
     assert body["single"]["store_id"] == "1"
     assert body["single"]["total"] == 2.00
+
+
+# ---------------------------------------------------------------------------
+# 9. Issue #130: GET /v2/stores/ for towns WITHOUT store_town mapping rows.
+#    Pre-#130 the mapping-first SQL joined cjena.store_town before any
+#    radius filter, so such towns returned 0 stores even with radius_km=40
+#    (live case: Gornji Bogićevci). The endpoint must fall back to a purely
+#    geospatial earth_box/earth_distance query around the town centre when
+#    — and only when — the mapping query is empty and the town has coords.
+#    Offline fixture tests via FakePool (the geospatial filtering itself is
+#    PostGIS; the live-DB e2e lives in tests/test_town_filter.py).
+# ---------------------------------------------------------------------------
+
+TOWN_NO_MAPPING = {
+    "id": 7,
+    "slug": "gornji-bogicevci",
+    "name": "Gornji Bogićevci",
+    "lat": 45.60,
+    "lon": 17.90,
+}
+
+
+def _radius_store(sid: int, chain: str, code: str, dist_m: float) -> dict[str, Any]:
+    return {
+        "store_id": sid,
+        "chain_code": chain,
+        "store_code": code,
+        "store_type": None,
+        "address": "Some street 1",
+        "city": "Gornji Bogićevci",
+        "zipcode": "34000",
+        "lat": 45.61,
+        "lon": 17.91,
+        "distance_m": dist_m,
+    }
+
+
+def test_stores_unmapped_town_falls_back_to_radius(api):
+    # No mapping rows at all -> the geospatial fallback must run and return
+    # the stores around the town centre. Falsification: without the #130
+    # fallback this test fails with count 0 and source "store_town".
+    pool = FakePool(
+        town=TOWN_NO_MAPPING,
+        stores=[],  # no store_town rows for this town
+        radius_stores=[
+            _radius_store(101, "plodine", "P1", 3_200.0),
+            _radius_store(102, "konzum", "K2", 8_700.0),
+        ],
+    )
+    r = api(pool).get("/v2/stores/?town=gornji-bogicevci&radius_km=40")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["count"] == 2
+    assert body["source"] == "town_radius"
+    assert body["radius_applied_km"] == 40
+    assert body["radius_km"] == 40
+    assert [s["store_id"] for s in body["stores"]] == [101, 102]
+    assert body["stores"][0]["distance_m"] == 3200.0
+    # Three queries: town resolution, the mapping query (empty), the fallback.
+    assert len(pool.queries) == 3
+    assert "FROM cjena.store_town" in pool.queries[1]
+    assert "FROM public.stores" in pool.queries[2]
+    assert "earth_box" in pool.queries[2]
+
+
+def test_stores_unmapped_town_without_radius_uses_max_radius(api):
+    # No radius requested and no mapping rows: the fallback still runs,
+    # bounded by MAX_RADIUS_KM; the response reports the applied radius.
+    pool = FakePool(
+        town=TOWN_NO_MAPPING,
+        stores=[],
+        radius_stores=[_radius_store(101, "plodine", "P1", 1_000.0)],
+    )
+    r = api(pool).get("/v2/stores/?town=gornji-bogicevci")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["source"] == "town_radius"
+    assert body["radius_km"] is None  # as requested
+    assert body["radius_applied_km"] == 50.0  # MAX_RADIUS_KM
+    assert body["count"] == 1
+
+
+def test_stores_mapped_town_does_not_fall_back(api):
+    # Mapping rows exist -> the mapping query is authoritative; the
+    # geospatial fallback must NOT run even if radius is given.
+    pool = FakePool(
+        town=TOWN_NO_MAPPING,
+        stores=[
+            {
+                "store_id": 1,
+                "chain_code": "plodine",
+                "store_code": "P1",
+                "store_type": None,
+                "address": "Mapped street 2",
+                "city": "Gornji Bogićevci",
+                "zipcode": "34000",
+                "lat": 45.60,
+                "lon": 17.90,
+                "distance_m": 100.0,
+            }
+        ],
+        radius_stores=[_radius_store(999, "spar", "S9", 500.0)],
+    )
+    r = api(pool).get("/v2/stores/?town=gornji-bogicevci&radius_km=40")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["source"] == "store_town"
+    assert body["count"] == 1
+    assert body["stores"][0]["store_id"] == 1  # not the radius row
+    # Town resolution + mapping query only; no fallback query.
+    assert len(pool.queries) == 2
+
+
+def test_stores_unmapped_town_without_coords_stays_empty(api):
+    # No mapping rows AND no town coordinates -> no fallback is possible;
+    # the endpoint answers empty (pre-#130 behaviour) rather than guessing.
+    pool = FakePool(
+        town={**TOWN_NO_MAPPING, "lat": None, "lon": None},
+        stores=[],
+        radius_stores=[_radius_store(101, "plodine", "P1", 100.0)],
+    )
+    r = api(pool).get("/v2/stores/?town=gornji-bogicevci")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["count"] == 0
+    assert body["source"] == "store_town"
+    # Town resolution + mapping query only; no fallback query.
+    assert len(pool.queries) == 2

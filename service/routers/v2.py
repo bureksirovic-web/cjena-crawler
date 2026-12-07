@@ -1414,6 +1414,10 @@ async def basket(
 # the optional radius narrows it with earth_box() + earth_distance(), the
 # documented GiST-compatible form (measured: Bitmap Index Scan on
 # idx_stores_earth_point; the bare `<->` distance predicate does not use it).
+# Issue #130: towns WITHOUT store_town mapping rows used to return 0 stores
+# even with a radius; when (and only when) the mapping query is empty and the
+# town has coordinates, the endpoint falls back to a purely geospatial
+# earth_box/earth_distance query around the town centre (same GiST form).
 # --------------------------------------------------------------------------
 
 MAX_RADIUS_KM = 50.0
@@ -1452,6 +1456,18 @@ async def stores_by_town(
     inside the radius and are excluded when a radius is given (same rule as
     upstream's geolocation filter). `distance_m` is the great-circle distance
     to the town centre in metres (null only when no radius was requested).
+
+    Issue #130 fallback: some towns have NO `cjena.store_town` mapping rows
+    at all (e.g. Gornji Bogićevci), so the mapping-first query above returns
+    0 stores even when the town centre is surrounded by stores. When — and
+    only when — the mapping query yields no rows AND the town has
+    coordinates, the endpoint falls back to a purely geospatial query: every
+    store within the requested radius of the town centre (or within
+    `MAX_RADIUS_KM` when no radius was requested), selected via
+    `earth_box`/`earth_distance` around the town's lat/lon. The response
+    gains the additive keys `source` ("store_town" or "town_radius") and
+    `radius_applied_km` (the radius actually used), so clients can tell
+    which path produced the rows.
     """
     town_row = await _resolve_town(town)
     if town_row is None:
@@ -1495,6 +1511,39 @@ async def stores_by_town(
         town_lon,
         limit,
     )
+    source = "store_town"
+    radius_applied_km = radius_km
+    if not rows and town_lat is not None and town_lon is not None:
+        # Issue #130: the town has no store_town mapping rows. Fall back to
+        # the geospatial query around the town centre — the same earth_box /
+        # earth_distance form, so the GiST index is still used.
+        source = "town_radius"
+        radius_applied_km = radius_km if radius_km is not None else MAX_RADIUS_KM
+        radius_m = radius_applied_km * 1000.0
+        rows = await _v2db().fetch(
+            """
+            SELECT s.id AS store_id,
+                   c.code AS chain_code,
+                   s.code AS store_code,
+                   s.type AS store_type,
+                   s.address, s.city, s.zipcode, s.lat, s.lon,
+                   earth_distance(s.earth_point, ll_to_earth($2, $3)) AS distance_m
+            FROM public.stores s
+            JOIN public.chains c ON c.id = s.chain_id
+            WHERE s.earth_point IS NOT NULL
+              AND s.earth_point && earth_box(ll_to_earth($2, $3), $1)
+              AND earth_distance(s.earth_point, ll_to_earth($2, $3)) <= $1
+              AND ($4::text[] IS NULL OR c.code::text = ANY($4::text[]))
+            ORDER BY earth_distance(s.earth_point, ll_to_earth($2, $3)),
+                     c.code, s.code
+            LIMIT $5
+            """,
+            radius_m,
+            town_lat,
+            town_lon,
+            chain_filter,
+            limit,
+        )
     stores = []
     for r in rows:
         d = dict(r)
@@ -1510,6 +1559,11 @@ async def stores_by_town(
         "count": len(stores),
         "limit": limit,
         "stores": stores,
+        # Additive (issue #130): which path produced the rows and the
+        # radius actually applied (MAX_RADIUS_KM when the fallback ran
+        # without an explicit radius_km).
+        "source": source,
+        "radius_applied_km": radius_applied_km,
     }
 
 
