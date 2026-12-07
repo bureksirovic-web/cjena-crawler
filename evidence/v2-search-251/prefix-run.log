@@ -1,0 +1,46 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/cjena-crawler/v2-search-251/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/cjena-crawler/v2-search-251
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 3 items
+
+tests/test_v2_search_251.py::test_tost_returns_demo_item FAILED          [ 33%]
+tests/test_v2_search_251.py::test_regression_queries_nonempty PASSED     [ 66%]
+tests/test_v2_search_251.py::test_search_results_deterministic PASSED    [100%]
+
+=================================== FAILURES ===================================
+_________________________ test_tost_returns_demo_item __________________________
+
+client = <starlette.testclient.TestClient object at 0x7feac27b0ad0>
+
+    def test_tost_returns_demo_item(client):
+        """(a) q=tost must include EAN 3858881320017 within limit=20.
+    
+        Pre-fix this fails: the item's best trigram similarity (0.2941) is
+        below the 0.3 short-query threshold, so no row of the product is
+        matched by the % operator at any limit.
+        """
+        r = client.get("/v2/search/", params={"q": "tost", "limit": 20})
+        assert r.status_code == 200, r.text
+        eans = [p["ean"] for p in r.json()["products"]]
+>       assert DEMO_EAN in eans, (
+            f"demo EAN {DEMO_EAN} (TOST 500 g ZP KLARA) missing from "
+            f"q=tost&limit=20 results (cjena-hr#251): got {eans}"
+        )
+E       AssertionError: demo EAN 3858881320017 (TOST 500 g ZP KLARA) missing from q=tost&limit=20 results (cjena-hr#251): got ['3856003952672']
+E       assert '3858881320017' in ['3856003952672']
+
+tests/test_v2_search_251.py:44: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  root:main.py:42 REG_DB_DSN not set: the registration endpoint (POST /v2/users/) will answer 503 and never falls back to DB_DSN (issue #66).
+=============================== warnings summary ===============================
+tests/test_v2_search_251.py::test_tost_returns_demo_item
+  /home/tomi/worktrees/cjena-crawler/v2-search-251/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_v2_search_251.py::test_tost_returns_demo_item - AssertionEr...
+==================== 1 failed, 2 passed, 1 warning in 2.19s ====================

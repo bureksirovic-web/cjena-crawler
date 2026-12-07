@@ -1,0 +1,35 @@
+SET
+SET
+Limit  (cost=2044.94..2044.99 rows=20 width=12) (actual time=368.885..368.889 rows=20.00 loops=1)
+  Buffers: shared hit=184 read=11297
+  ->  Sort  (cost=2044.94..2045.43 rows=195 width=12) (actual time=368.883..368.886 rows=20.00 loops=1)
+        Sort Key: (max(('1'::double precision - (lower(immutable_unaccent((((name)::text || ' '::text) || (COALESCE(brand, ''::character varying))::text))) <-> 'tost'::text)))) DESC, product_id
+        Sort Method: top-N heapsort  Memory: 26kB
+        Buffers: shared hit=184 read=11297
+        ->  GroupAggregate  (cost=1985.15..2039.75 rows=195 width=12) (actual time=366.046..368.826 rows=393.00 loops=1)
+              Group Key: product_id
+              Buffers: shared hit=178 read=11297
+              ->  Sort  (cost=1985.15..1985.64 rows=195 width=47) (actual time=366.014..366.054 rows=562.00 loops=1)
+                    Sort Key: product_id
+                    Sort Method: quicksort  Memory: 58kB
+                    Buffers: shared hit=178 read=11297
+                    ->  Bitmap Heap Scan on chain_products cp  (cost=1166.61..1977.73 rows=195 width=47) (actual time=16.723..365.748 rows=562.00 loops=1)
+                          Recheck Cond: ((lower(immutable_unaccent((((name)::text || ' '::text) || (COALESCE(brand, ''::character varying))::text))) % 'tost'::text) OR (lower(immutable_unaccent((((name)::text || ' '::text) || (COALESCE(brand, ''::character varying))::text))) ~~ '%tost%'::text))
+                          Rows Removed by Index Recheck: 42856
+                          Filter: (product_id IS NOT NULL)
+                          Heap Blocks: exact=11104
+                          Buffers: shared hit=178 read=11297
+                          ->  BitmapOr  (cost=1166.61..1166.61 rows=195 width=0) (actual time=12.617..12.618 rows=0.00 loops=1)
+                                Buffers: shared hit=178 read=193
+                                ->  Bitmap Index Scan on idx_chain_products_name_trgm  (cost=0.00..604.75 rows=97 width=0) (actual time=11.833..11.833 rows=43418.00 loops=1)
+                                      Index Cond: (lower(immutable_unaccent((((name)::text || ' '::text) || (COALESCE(brand, ''::character varying))::text))) % 'tost'::text)
+                                      Index Searches: 1
+                                      Buffers: shared hit=37 read=193
+                                ->  Bitmap Index Scan on idx_chain_products_name_trgm  (cost=0.00..561.77 rows=97 width=0) (actual time=0.782..0.782 rows=590.00 loops=1)
+                                      Index Cond: (lower(immutable_unaccent((((name)::text || ' '::text) || (COALESCE(brand, ''::character varying))::text))) ~~ '%tost%'::text)
+                                      Index Searches: 1
+                                      Buffers: shared hit=141
+Planning:
+  Buffers: shared hit=165 read=51
+Planning Time: 3.077 ms
+Execution Time: 369.134 ms
