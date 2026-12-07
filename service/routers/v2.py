@@ -2985,3 +2985,46 @@ async def basket_lines(payload: BasketLinesRequest) -> dict[str, Any]:
     guard; a line is never silently dropped (``missing: true``).
     """
     return await basket_lines_response(payload.town, payload.lines)
+
+
+# cjena-hr #602: the web frontend's primary CTA posts to
+# ``POST /api/v2/basket-lines/?town=<slug>`` with body ``{lines}``
+# (web/components/PasteListPanel.tsx, LIVE_URL) — a shape the frozen
+# contract (/v2/basket/lines, body {town, lines}) does not cover, so the
+# frontend fell back to invented mock prices. THIN alias route: same
+# handler, same response shape, same 404/422 behaviour; `town` arrives as
+# the required query parameter instead of a body field.
+
+
+class BasketLinesAliasRequest(BaseModel):
+    """POST /v2/basket-lines/ body (cjena-hr #602).
+
+    The frozen contract's ``lines`` array, unchanged. A ``town`` key in the
+    body (the frozen contract carries one) is accepted and IGNORED — the
+    query parameter is the single source of truth — so a frozen-contract
+    body posts to the alias unchanged.
+    """
+
+    lines: list[dict[str, Any]] = Field(..., min_length=1)
+
+
+@router.post(
+    "/basket-lines/",
+    summary="Alias of /v2/basket/lines — town as a query parameter (public)",
+)
+async def basket_lines_alias(
+    payload: BasketLinesAliasRequest,
+    town: str = Query(
+        ...,
+        min_length=1,
+        max_length=200,
+        description="Town slug (query parameter — the frontend's #602 shape)",
+    ),
+) -> dict[str, Any]:
+    """Alias of POST /v2/basket/lines for the frontend's #602 call shape.
+
+    Delegates to the SAME handler (``service/basket_lines.basket_lines_response``):
+    identical response shape, identical 404 (unknown town slug) and 422
+    (malformed lines / missing town) behaviour. No logic lives here.
+    """
+    return await basket_lines_response(town, payload.lines)
