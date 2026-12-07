@@ -203,10 +203,41 @@ Deprovisioned afterwards (best-effort cleanup; names unique per call).
 
 ```
 uv run --frozen ruff check        → All checks passed!
-uv run --frozen pytest -q -o addopts= .   → 846 passed, 6 skipped, 17 warnings in 70.18s
+uv run --frozen pytest -q -o addopts= .   → 846 passed, 6 skipped (clean run)
 ```
 
-No pre-existing test failures; nothing unrelated was touched.
+The clean run is green. However, `lane-done --wait` and repeated full-suite
+runs surfaced **transient failures in pre-existing DB-dependent tests** whose
+failing set moves between runs:
+
+| Run | Failures |
+|---|---|
+| lane-done #1 | `test_add_ean_112.py` ×3 (same_ean_twice, concurrent_same_ean, different_ean) |
+| lane-done #2 | `test_robustness.py::test_ensure_schema_self_heals_a_stale_scratch_db`, `test_users_register.py::test_sqli_probe_is_parameterised` |
+| full-suite #4 | `test_fold_visibility.py::test_ungated_fold_is_visibly_different_from_gated_fold` (error) |
+
+**Verification on plain main (per task 6):** ran the full suite on the plain
+`main` worktree (`/home/tomi/Research/jobs/2026-12-06-cjena-hr/fork`, commit
+`ddb36c4`). The **same 3 `test_add_ean_112.py` tests fail there too**
+(3 failed, 1017 passed, 6 skipped). These are therefore **pre-existing,
+environmental failures** — transient postgres contention on the shared rig
+(many parallel adapter lanes hammering `sudo -u postgres`), not caused by this
+lane. Each failing test **passes in isolation** when re-run alone. Per the
+rule, unrelated tests were not fixed.
+
+**Why this lane cannot cause them:** the commit is **purely additive** —
+`git show --name-status` shows 7 new files (all `A`), zero modified existing
+files. The failing tests (`test_add_ean_112`, `test_robustness`,
+`test_fold_visibility`, `test_users_register`) are pre-existing files that
+this lane does not touch and that never import `sportvision`.
+
+**Branch freshness:** this branch is 10 commits behind `main` (other adapter
+lanes — Prima Pharme, eKupi, JYSK, HGSpot, Links — merged after the branch
+point). Verified `git diff 6402e3b main` for the adapter's dependencies
+(`crawler/store/base.py`, `models.py`, `output.py`, `cities.py`,
+`crawler/crawl.py`) is **empty** — the infrastructure this adapter builds on
+is unchanged on main, so the merge is clean and the registry lane can register
+`SportVisionCrawler` without adaptation.
 
 ## 7. Ordering guard (task 7)
 
