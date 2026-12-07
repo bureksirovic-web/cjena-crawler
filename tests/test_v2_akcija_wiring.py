@@ -173,7 +173,9 @@ def test_genuine_verdict_shows_all_numbers(client_factory):
         product=PRODUCT,
         cp_rows=CP_ROWS,
         latest_rows=[
-            _latest_row(regular=Decimal("4.99"), special=Decimal("2.99"), best30=Decimal("3.99"))
+            _latest_row(
+                regular=Decimal("4.99"), special=Decimal("2.99"), best30=Decimal("3.99")
+            )
         ],
         history_rows=[
             _history_row(16, "4.99"),
@@ -203,7 +205,9 @@ def test_not_genuine_against_chain_best(client_factory):
         product=PRODUCT,
         cp_rows=CP_ROWS,
         latest_rows=[
-            _latest_row(regular=Decimal("5.49"), special=Decimal("4.99"), best30=Decimal("2.49"))
+            _latest_row(
+                regular=Decimal("5.49"), special=Decimal("4.99"), best30=Decimal("2.49")
+            )
         ],
         history_rows=[],
         chain_rows=CHAIN_ROWS,
@@ -278,7 +282,12 @@ def test_chain_best_spans_all_stores(client_factory):
         cp_rows=CP_ROWS,
         latest_rows=[
             _latest_row(store_id=10, regular=Decimal("4.99"), special=Decimal("2.99")),
-            _latest_row(store_id=11, regular=Decimal("5.49"), special=None, best30=Decimal("2.49")),
+            _latest_row(
+                store_id=11,
+                regular=Decimal("5.49"),
+                special=None,
+                best30=Decimal("2.49"),
+            ),
         ],
         history_rows=[],
         chain_rows=CHAIN_ROWS,
@@ -296,7 +305,12 @@ def test_claim_is_the_cheapest_special_row(client_factory):
         product=PRODUCT,
         cp_rows=CP_ROWS,
         latest_rows=[
-            _latest_row(store_id=10, regular=Decimal("4.99"), special=Decimal("3.99"), best30=Decimal("3.49")),
+            _latest_row(
+                store_id=10,
+                regular=Decimal("4.99"),
+                special=Decimal("3.99"),
+                best30=Decimal("3.49"),
+            ),
             _latest_row(store_id=11, regular=Decimal("5.49"), special=Decimal("2.99")),
         ],
         history_rows=[],
@@ -337,7 +351,9 @@ def test_search_shape_unchanged(client_factory):
         product=PRODUCT,
         cp_rows=CP_ROWS,
         latest_rows=[
-            _latest_row(regular=Decimal("4.99"), special=Decimal("2.99"), best30=Decimal("3.99"))
+            _latest_row(
+                regular=Decimal("4.99"), special=Decimal("2.99"), best30=Decimal("3.99")
+            )
         ],
         history_rows=[],
         chain_rows=CHAIN_ROWS,
