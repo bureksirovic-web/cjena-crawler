@@ -1,0 +1,10 @@
+BEFORE: 1067 chain rows, 943 with a trusted name pack, 703 contradicting their name
+  kaufland | 'Mlinoprom Brašno oštro T-400 1kg_OC' | unit='kom' (name says mass)
+  plodine | 'PSENICNO BIJELO BRASNO OSTRO TIP 400 1 KG MLINOPROM' | base_quantity=None (name says 1.0); unit_price_min=7.5 (price/size=0.7500)
+  kaufland | 'Mlinoprom Brašno glatko pšenT-550 1kg_OC' | unit='kom' (name says mass)
+  plodine | 'PSENICNO BIJELO BRASNO GLATKO TIP 550 1 KG MLINOPROM' | unit='kom' (name says mass)
+  konzum | 'KOKOS BRAŠNO 200 g Š EXTRA' | base_quantity=None (name says 0.2)
+  kaufland | 'Mlinoprom Brašno glatko pšenT-550 5kg_OC' | unit='kom' (name says mass)
+  kaufland | 'Mlinoprom Brašno oštro T-400 5kg_OC' | unit='kom' (name says mass)
+  konzum | 'BRAŠNO HELJDINO 1kg PODRAVKA' | unit='kom' (name says mass)
+AFTER: 1067 chain rows, 943 with a trusted name pack, 0 contradicting their name

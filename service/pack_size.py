@@ -111,6 +111,7 @@ See pack-size-report.md and evidence/pack-size/ for the measured state.
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
@@ -118,10 +119,12 @@ from enum import Enum
 from typing import Sequence
 
 __all__ = [
+    "CanonicalPack",
     "OfferEvaluation",
     "PackComparison",
     "ProductOffer",
     "QuantityFamily",
+    "canonicalise_pack",
     "compare_pack_sizes",
 ]
 
@@ -147,6 +150,7 @@ _UNIT_ALIASES: dict[str, tuple[QuantityFamily, Decimal]] = {
     "g": (QuantityFamily.MASS, Decimal("0.001")),
     "gram": (QuantityFamily.MASS, Decimal("0.001")),
     "grams": (QuantityFamily.MASS, Decimal("0.001")),
+    "gr": (QuantityFamily.MASS, Decimal("0.001")),  # hrvatski skraćeni "gram"
     "dag": (QuantityFamily.MASS, Decimal("0.01")),
     "mg": (QuantityFamily.MASS, Decimal("0.000001")),
     # volume
@@ -167,6 +171,7 @@ _UNIT_ALIASES: dict[str, tuple[QuantityFamily, Decimal]] = {
     "ko": (QuantityFamily.PIECE, Decimal(1)),
     "kos": (QuantityFamily.PIECE, Decimal(1)),
     "komad": (QuantityFamily.PIECE, Decimal(1)),
+    "komada": (QuantityFamily.PIECE, Decimal(1)),
     "komadi": (QuantityFamily.PIECE, Decimal(1)),
     "com": (QuantityFamily.PIECE, Decimal(1)),
     "pcs": (QuantityFamily.PIECE, Decimal(1)),
@@ -754,4 +759,228 @@ def compare_pack_sizes(
         saving_percent=saving_percent,
         reason=None,
         evaluations=evaluated,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Canonical pack normalisation (cjena-hr issue #482)
+# ---------------------------------------------------------------------------
+#
+# The issue (owner phone screenshot, Đakovo, search "čokolino"): a 330 g
+# pack published as "330 kg" with a "€/kom" label. Root cause: the row's
+# sales unit ("kom") and the crawled quantity string are parsed without
+# ever looking at the product NAME, which carries the pack size in every
+# chain's own spelling ("330 G", "330G", "0,33 kg", ...).
+#
+# The fix is name-first: the name's own "<number> <unit>" size token is
+# the canonical pack; the chain quantity is parsed second and only used
+# to corroborate (or, when the name carries no size token, to fall back
+# on an explicit name annotation of the quantity column). On disagreement
+# the name wins and the disagreement is logged. When no source gives a
+# plausible size the pack is untrusted: callers publish no unit-price
+# label — never a wrong one.
+
+logger = logging.getLogger("pack_size")
+
+# A size token inside a display name: a number (Croatian decimal comma
+# accepted) immediately followed — optionally after whitespace — by a
+# unit alias ("330 G", "330G", "0,33 kg", "10 kom"). The alias check
+# happens after the match, so runs of letters that are not aliases
+# ("2.8%2", "1/5 VINDIJA") never produce a candidate.
+_NAME_SIZE_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)")
+
+# The crawl's "N/1" pack convention in names ("JAJA M 10/1" = a pack of
+# 10): the number before "/1" is the piece count. Same bounds as the
+# router's #222 name-pack recovery (2..99) — "SVJETLO 230/1" is a model
+# number, not a pack. Only tried when the name carries no "<number>
+# <unit>" token; "1/5" (one of five) never matches because "/1" is
+# required.
+_NAME_SLASH_PACK_RE = re.compile(r"(?<![\d])(\d{1,3})\s*/\s*1(?!\d)")
+_NAME_SLASH_PACK_MIN = Decimal(2)
+_NAME_SLASH_PACK_MAX = Decimal(99)
+
+# Sizes that agree for the purposes of the disagreement check: same
+# family and within 1 % of each other (relative), which covers the
+# crawl's own rounding ("0,330" vs "0,33", "330 G" vs ",33").
+_AGREE_REL_TOL = Decimal("0.01")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CanonicalPack:
+    """The one canonical pack for a product (cjena-hr #482).
+
+    ``family`` is the dimension (mass | volume | piece) and ``size`` the
+    pack size in the family's base unit (kg / l / one piece). ``trusted``
+    is False when neither the name nor the quantity gives a plausible
+    size — callers must then publish ``unit_price: null`` and no label,
+    never a wrong one. ``source`` records which input the canonical size
+    came from ("name", "quantity" or "name+quantity"); ``disagreement``
+    is True when the name and the chain quantity disagreed and the name
+    won (the disagreement is logged on the module logger).
+    """
+
+    family: QuantityFamily | None
+    size: Decimal | None
+    trusted: bool
+    source: str | None
+    disagreement: bool
+
+
+def _sizes_agree(a: Decimal, b: Decimal) -> bool:
+    """True when two normalised sizes are within the agreement tolerance."""
+    biggest = max(abs(a), abs(b))
+    return abs(a - b) <= biggest * _AGREE_REL_TOL
+
+
+def canonicalise_pack(
+    name: str | None,
+    quantity: str | None,
+    unit: str | None,
+    *,
+    context: str | None = None,
+) -> CanonicalPack:
+    """Return the canonical pack for one crawled row (cjena-hr #482).
+
+    Name first: the name's own "<number> <unit>" size token ("330 G",
+    "1KG", "0,5 L", "10 kom") is the canonical pack — the first token
+    whose size lands in the family's plausible retail range wins. The
+    chain quantity is parsed second (its embedded unit, else the ``unit``
+    field, else a trailing "(1 <unit>)" / "/1 <unit>" annotation on the
+    name) and only corroborates: on disagreement the name wins and the
+    disagreement is logged.
+
+    ``trusted`` is False when no source gives a plausible size. The
+    quantity string alone (embedded suffix or ``unit`` field) is never
+    trusted on its own — the #45 evidence gate (unit_price proving the
+    pack) stays the router's job; only the name and the name's own
+    annotations are trusted evidence here.
+
+    ``context`` is free-form text (e.g. the chain code) attached to the
+    disagreement log line. Pure function: no database, no network, no
+    clock.
+    """
+    # 1) A trailing "(1 <unit>)" / "/1 <unit>" annotation on the name
+    #    names the family the quantity column is expressed in. Strip it
+    #    so its "1" is not misread as a pack-size token, and remember
+    #    the family as name-side evidence.
+    annotated_family: QuantityFamily | None = None
+    scan_name = name
+    if name:
+        lowered = name.lower()
+        annotation = _UNIT_ANNOTATION_RE.search(lowered) or (
+            _UNIT_SLASH_ANNOTATION_RE.search(lowered)
+        )
+        if annotation is not None:
+            inner = annotation.group(1).strip().strip(".,/")
+            norm = _normalise_unit(inner) if inner else None
+            if norm is not None:
+                annotated_family = norm[0]
+                # Only strip when the annotation actually names a unit —
+                # otherwise "/1 <brand words>" (e.g. "JAJA M RAZRED 10/1
+                # KOKA TOMCRO") is the pack convention, and stripping it
+                # would delete the "/1" the fallback below needs.
+                scan_name = lowered[: annotation.start()]
+
+    # 2) Name size tokens: first plausible "<number> <unit alias>" wins.
+    #    When the name carries none, the "N/1" pack convention ("10/1" =
+    #    10 pieces) is tried as a fallback, within the #222 bounds.
+    name_candidate: tuple[QuantityFamily, Decimal] | None = None
+    if scan_name:
+        for match in _NAME_SIZE_RE.finditer(scan_name):
+            unit_norm = _UNIT_ALIASES.get(match.group(2).lower())
+            if unit_norm is None:
+                continue  # letters that are not a known unit: never guess
+            try:
+                value = Decimal(match.group(1).replace(",", "."))
+            except InvalidOperation:
+                continue
+            if value <= 0:
+                continue
+            family, multiplier = unit_norm
+            size = value * multiplier
+            low, high = _PLAUSIBLE_QUANTITY_RANGE[family]
+            if low <= size <= high:
+                name_candidate = (family, size)
+                break
+        if name_candidate is None:
+            for match in _NAME_SLASH_PACK_RE.finditer(scan_name):
+                pieces = Decimal(match.group(1))
+                if _NAME_SLASH_PACK_MIN <= pieces <= _NAME_SLASH_PACK_MAX:
+                    name_candidate = (QuantityFamily.PIECE, pieces)
+                    break
+
+    # 3) Quantity candidate: the quantity string's own unit, else the
+    #    ``unit`` field, else the name's annotation family (the quantity
+    #    column then reads as already expressed in the base unit).
+    quantity_candidate: tuple[QuantityFamily, Decimal] | None = None
+    quantity_source: str | None = None
+    if quantity:
+        parsed = _parse_quantity(quantity)
+        if parsed is not None:
+            value = parsed[0]
+            norm = _normalise_unit(quantity)
+            if norm is not None:
+                quantity_source = "quantity"
+            else:
+                norm = _normalise_unit(unit)
+                if norm is not None:
+                    quantity_source = "unit-field"
+                elif annotated_family is not None:
+                    norm = (annotated_family, Decimal(1))
+                    quantity_source = "name-annotation"
+            if norm is not None and value > 0:
+                family, multiplier = norm
+                size = value * multiplier
+                low, high = _PLAUSIBLE_QUANTITY_RANGE[family]
+                if low <= size <= high:
+                    quantity_candidate = (family, size)
+
+    # 4) The name wins. Disagreement with the quantity candidate is
+    #    logged; agreement upgrades the source label.
+    if name_candidate is not None:
+        family, size = name_candidate
+        disagreement = False
+        source = "name"
+        if quantity_candidate is not None:
+            q_family, q_size = quantity_candidate
+            if q_family is not family or not _sizes_agree(size, q_size):
+                disagreement = True
+                logger.warning(
+                    "cjena-hr #482 pack size disagreement (%s): name=%r "
+                    "quantity=%r unit=%r — name says %s %s, quantity says "
+                    "%s %s; using the name",
+                    context or "product",
+                    name,
+                    quantity,
+                    unit,
+                    family.value,
+                    size,
+                    q_family.value,
+                    q_size,
+                )
+            else:
+                source = "name+quantity"
+        return CanonicalPack(
+            family=family,
+            size=size,
+            trusted=True,
+            source=source,
+            disagreement=disagreement,
+        )
+
+    # 5) No name size token: only the name's own annotation (with the
+    #    quantity value) is trusted evidence — the quantity string or
+    #    unit field alone stays untrusted until the router's #45
+    #    unit_price evidence gate proves it.
+    if quantity_candidate is not None and quantity_source == "name-annotation":
+        family, size = quantity_candidate
+        return CanonicalPack(
+            family=family,
+            size=size,
+            trusted=True,
+            source="name+quantity",
+            disagreement=False,
+        )
+    return CanonicalPack(
+        family=None, size=None, trusted=False, source=None, disagreement=False
     )
