@@ -14,12 +14,19 @@ from .models import Product, Store
 
 logger = getLogger(__name__)
 
+# stores.csv is a public format: new columns go at the end, existing ones are
+# never removed or reordered (same rule as PRICE_COLUMNS below).
 STORE_COLUMNS = [
     "store_id",
     "type",
     "address",
     "city",
     "zipcode",
+    # Added later (issue #93): coordinates as published by the chain's store
+    # source. Empty when the chain publishes none; older archives lack the
+    # columns entirely, and readers treat an absent column as no coordinate.
+    "lat",
+    "lon",
 ]
 
 PRODUCT_COLUMNS = [
@@ -54,6 +61,10 @@ def store_row(store: Store) -> dict:
         "address": store.street_address,
         "city": normalize_city(store.city),
         "zipcode": store.zipcode,
+        # None becomes "" in clean_row: a chain that publishes no coordinate
+        # leaves the cell empty, it is never filled with a guess (#93).
+        "lat": store.lat,
+        "lon": store.lon,
     }
 
 
