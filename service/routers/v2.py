@@ -61,6 +61,16 @@ from common.barcodes import normalize_barcode
 from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
 from service.config import settings
+# cjena-crawler #45: the unit-price semantics ("EUR per base unit of the family"),
+# the unit-token -> family table and the per-family plausible pack-size range
+# live in service.pack_size; the router reuses them instead of duplicating
+# the tables (private names are deliberate: pack_size exposes no public
+# accessor for them).
+from service.pack_size import (
+    QuantityFamily,
+    _PLAUSIBLE_QUANTITY_RANGE,
+    _UNIT_ALIASES as _PACK_SIZE_UNITS,
+)
 from service.price_flags import (
     HISTORY_WINDOW_DAYS,
     FlagResult,
@@ -409,6 +419,153 @@ def parse_base_quantity(
     return q
 
 
+# ---------------------------------------------------------------------------
+# cjena-crawler #45: the sales unit vs. the unit unit_price is per.
+#
+# The crawler's unit column is the SALES unit ("kom" — how the product is
+# sold), but the DB prices.unit_price column is EUR per base unit of the
+# product's true quantity family (per kg / per l / per piece — see the
+# OfferEvaluation docstring in service/pack_size.py). Measured case: stridon
+# sells "MLIJEKO ZBREGOV 2.8% 1/5 VINDIJA" with unit "kom", quantity "1 L",
+# unit_price 2.25 — per LITRE (0.45 EUR per 0.2 L carton / 0.2 = 2.25) — so
+# the ProductCard rendered "2.25 EUR/kom" next to a per-litre price, while
+# another chain showed the same product as EUR/L.
+#
+# Measured facts this rule rests on (read-only on cjena, 2026-12-07):
+#   * crawler/store/base.py:811 — when a chain publishes no unit price, the
+#     crawler sets unit_price = price. So unit_price == price means the row
+#     is priced PER PIECE (or the pack is exactly one base unit): there is
+#     no separate per-base price to label.
+#   * Croatian retail unit prices ("cijena za jedinicu mjere") are per the
+#     family's base unit (per kg / per l), never per a sub-multiple; the
+#     service.pack_size table encodes exactly this.
+#   * The quantity column's numeric value is unreliable (the milk row says
+#     "1 L" while the carton is 0.2 L), but its unit TOKEN reliably names
+#     the family ("L" -> volume, "KG" -> mass).
+#
+# The relabel in _aggregate_chains therefore fires ONLY when the row data
+# itself proves unit_price is per the base unit of the quantity's family:
+#   * the chain carries at least one row with a unit_price (rows without one
+#     keep the previous behaviour — there is nothing to label);
+#   * the head quantity ends in a unit token that maps to a known family in
+#     service.pack_size, and that family differs from the published unit's
+#     family;
+#   * EVERY row carrying a unit_price is consistent with it being per that
+#     base unit: the unit_price differs from every price on the row
+#     (regular / special / effective — so it is not the per-piece price),
+#     and the implied pack size (effective price / unit_price, i.e. in the
+#     family's base unit) falls inside service.pack_size's plausible range
+#     for that family. No conversion factor is ever invented: unit_price is
+#     re-labelled, never re-computed.
+#   * One inconsistent row fails the relabel CLOSED: chains mix per-litre
+#     and per-piece rows (measured: stridon has both patterns), so a
+#     blanket rule would mislabel those.
+# ---------------------------------------------------------------------------
+
+# A quantity string of the form "<number> <unit token>" ("1 L", "0,400 KG").
+_QTY_TOKEN_RE = re.compile(r"^\s*([0-9]+(?:[.,][0-9]+)?)\s*([A-Za-zµ.]+?)\s*$")
+
+# Family -> the base-unit label this module publishes for it.
+_FAMILY_BASE_UNIT = {
+    QuantityFamily.MASS: "kg",
+    QuantityFamily.VOLUME: "L",
+    QuantityFamily.PIECE: "kom",
+}
+
+# Published (normalised) unit label -> family, for the "does the relabel
+# change the family" check. Labels outside this map (raw chain text like
+# "PAKIRANA HRANA I PIĆE", length "m") have no known family, which counts
+# as "differs" — the row check still has to prove the relabel.
+_PUBLISHED_FAMILY = {
+    "kg": QuantityFamily.MASS,
+    "g": QuantityFamily.MASS,
+    "L": QuantityFamily.VOLUME,
+    "kom": QuantityFamily.PIECE,
+}
+
+# Plausible pack-size range per family, in the family's BASE unit (float
+# view of service.pack_size._PLAUSIBLE_QUANTITY_RANGE).
+_FAMILY_PLAUSIBLE_RANGE = {
+    family: (float(low), float(high))
+    for family, (low, high) in _PLAUSIBLE_QUANTITY_RANGE.items()
+}
+
+
+def _quantity_unit_family(quantity: str | None) -> QuantityFamily | None:
+    """Family named by a "<number> <unit token>" quantity string, else None.
+
+    "1 L" -> VOLUME; "0,400 KG" -> MASS; "95 G" -> MASS (the token names
+    the family; its prefix multiplier is NOT applied — no conversion factor
+    is invented, the token only identifies which family the quantity is in).
+    "10" -> None (no token); "1 pak" -> None (unknown token, never guessed).
+    """
+    if not quantity:
+        return None
+    m = _QTY_TOKEN_RE.match(quantity.strip())
+    if m is None:
+        return None
+    entry = _PACK_SIZE_UNITS.get(m.group(2).strip().rstrip(".").lower())
+    if entry is None:
+        return None
+    return entry[0]
+
+
+def _unit_price_base_unit(
+    rows: list[dict[str, Any]],
+    cp_by_id: dict[int, dict[str, Any]],
+    head_quantity: str | None,
+    published_unit: str | None,
+) -> str | None:
+    """The base unit the chain's unit_price values are per, else None (#45).
+
+    See the block comment above for the rules. Returns a base-unit label
+    ("kg" / "L" / "kom") only when every rule holds; None means "keep the
+    published unit".
+    """
+    head_family = _quantity_unit_family(head_quantity)
+    if head_family is None:
+        return None  # family not determinable from the quantity token
+    if _PUBLISHED_FAMILY.get(published_unit) == head_family:
+        return None  # already published in the right family
+    base_unit = _FAMILY_BASE_UNIT[head_family]
+    low, high = _FAMILY_PLAUSIBLE_RANGE[head_family]
+    checked = 0
+    for row in rows:
+        unit_price = row.get("unit_price")
+        if unit_price is None:
+            continue  # contributes nothing to unit_price_min
+        up = float(unit_price)
+        if up <= 0:
+            continue  # a published 0 is "no unit price", not a price
+        cp = cp_by_id.get(row.get("chain_product_id"))
+        if cp is None:
+            return None  # cannot look the row's quantity up — fail closed
+        if _quantity_unit_family(cp.get("quantity")) != head_family:
+            return None  # this row's quantity names another family — fail closed
+        prices = [
+            float(row[key])
+            for key in ("regular_price", "special_price", "eff_price")
+            if row.get(key) is not None and float(row[key]) > 0
+        ]
+        if not prices:
+            return None  # unit_price with no price at all — fail closed
+        # unit_price equal to a price means the row is priced per piece (the
+        # crawler's fallback, base.py:811) — not proof of a per-base price.
+        if any(abs(up - p) <= max(0.01, 0.01 * up) for p in prices):
+            return None
+        # Otherwise the implied pack size (effective price / unit_price) must
+        # be a plausible size in the family's base unit.
+        eff = row.get("eff_price")
+        base_price = float(eff) if eff is not None and float(eff) > 0 else prices[0]
+        implied = base_price / up
+        if not (low <= implied <= high):
+            return None  # implausible pack size — fail closed
+        checked += 1
+    if checked == 0:
+        return None  # no unit_price anywhere on the chain — nothing to label
+    return base_unit
+
+
 def _flag_payload(result: FlagResult) -> dict[str, Any]:
     """FlagResult.numbers() with Decimals converted to floats for JSON."""
     n = result.numbers()
@@ -495,6 +652,11 @@ def _aggregate_chains(
     numbers, or None when the chain carries no special-price claim. When
     None (search/list paths), the key is absent: the response shape is
     unchanged for them.
+
+    `unit` (cjena-crawler #45): the sales unit, UNLESS the chain's unit_price
+    values are proven to be per the base unit of the quantity's family and
+    that family differs — then the base unit is published instead, so the
+    price and the unit it is per travel together. See _unit_price_base_unit.
     """
     cp_by_id = {cp["id"]: cp for cp in cps}
     by_chain: dict[int, list[dict[str, Any]]] = {}
@@ -526,6 +688,19 @@ def _aggregate_chains(
         chain_cps = [cp for cp in cps if cp["chain_id"] == chain_id]
         head = max(chain_cps, key=lambda cp: len(cp["name"] or ""))
         base_unit, _, raw_unit = parse_base_unit(head["unit"], name=head["name"])
+        published_unit = base_unit or head["unit"]
+        # cjena-crawler #45: when the chain's unit_price values are proven to be
+        # per the base unit of the quantity's family (and that family differs
+        # from the sales unit), publish that base unit instead — the price
+        # and the unit it is per must travel together. Rows without a
+        # unit_price, and rows the data cannot prove, keep the sales unit.
+        unit = published_unit
+        if unit_prices:
+            relabeled = _unit_price_base_unit(
+                rows, cp_by_id, head["quantity"], published_unit
+            )
+            if relabeled is not None:
+                unit = relabeled
         row: dict[str, Any] = {
             "chain": code,
             "chain_name": chain_display_name(code),
@@ -533,7 +708,7 @@ def _aggregate_chains(
             "name": head["name"],
             "brand": head["brand"],
             "category": head["category"],
-            "unit": base_unit or head["unit"],
+            "unit": unit,
             "raw_unit": raw_unit,
             "quantity": _s(head["quantity"]),
             "base_quantity": parse_base_quantity(
