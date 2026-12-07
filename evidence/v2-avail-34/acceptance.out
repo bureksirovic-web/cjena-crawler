@@ -1,0 +1,7 @@
+$ uv run --frozen ruff check
+All checks passed!
+
+$ uv run --frozen pytest -q -o addopts=
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+746 passed, 5 skipped, 17 warnings in 75.03s (0:01:15)

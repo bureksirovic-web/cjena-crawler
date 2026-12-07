@@ -730,19 +730,39 @@ def _aggregate_chains(
     return out
 
 
+# cjena-crawler #34 (F01, S1): availability must be judged against the LATEST
+# row per (chain_product_id, store_id), not per row. The old form carried the
+# `available` predicate inside the WHERE clause, so DISTINCT ON could fall
+# back to an OLDER row that was still available: yesterday's price revived
+# when today's row said unavailable, and search/basket quoted the obsolete
+# price and counted that store as complete. The inner query now picks the
+# latest row first (no availability predicate) and the OUTER query drops the
+# row only when that latest row says available IS FALSE — unless $4
+# (include_unavailable) is true. The flag binds at $4 exactly where the old
+# predicate was, so caller semantics are unchanged; the row shape returned to
+# callers is unchanged too (the inner `p.available` column feeds the outer
+# filter and is not re-exported).
 _LATEST_PRICES_SQL = """
-    SELECT DISTINCT ON (p.chain_product_id, p.store_id)
-           p.chain_product_id, p.store_id, p.price_date,
-           {eff} AS eff_price,
-           p.regular_price, p.special_price, p.unit_price,
-           p.anchor_price, p.anchor_price_date, p.special_sale_type,
-           p.best_price_30
-    FROM public.prices p
-    WHERE p.chain_product_id = ANY($1::int[])
-      AND p.price_date <= $2::date
-      AND ($3::int[] IS NULL OR p.store_id = ANY($3::int[]))
-      AND ($4::bool OR p.available IS DISTINCT FROM FALSE)
-    ORDER BY p.chain_product_id, p.store_id, p.price_date DESC
+    SELECT latest.chain_product_id, latest.store_id, latest.price_date,
+           latest.eff_price,
+           latest.regular_price, latest.special_price, latest.unit_price,
+           latest.anchor_price, latest.anchor_price_date,
+           latest.special_sale_type, latest.best_price_30
+    FROM (
+        SELECT DISTINCT ON (p.chain_product_id, p.store_id)
+               p.chain_product_id, p.store_id, p.price_date,
+               p.available,
+               {eff} AS eff_price,
+               p.regular_price, p.special_price, p.unit_price,
+               p.anchor_price, p.anchor_price_date, p.special_sale_type,
+               p.best_price_30
+        FROM public.prices p
+        WHERE p.chain_product_id = ANY($1::int[])
+          AND p.price_date <= $2::date
+          AND ($3::int[] IS NULL OR p.store_id = ANY($3::int[]))
+        ORDER BY p.chain_product_id, p.store_id, p.price_date DESC
+    ) latest
+    WHERE ($4::bool OR latest.available IS DISTINCT FROM FALSE)
 """
 
 # Own-history rows for the fake-discount check (cjena-hr #104): every price
