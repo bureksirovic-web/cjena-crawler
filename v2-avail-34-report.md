@@ -108,6 +108,25 @@ read-only role `cjena_ro`); no client or personal data. Live API (:8123),
 service/routers/v2.py` — the change is one SQL constant plus a new test file;
 no schema, config or deployment change.
 
+## Post-lane-done addendum (board correction)
+
+`lane-done` titles the PR "Fixes bureksirovic-web/cjena-hr#34", but issue #34
+lives in **cjena-crawler** (this repo), not cjena-hr (cjena-hr#34 is a different
+issue). Per the lead's addendum and the precedent of crawler PR #46, the PR body
+was corrected after lane-done ran:
+
+```
+$ gh pr edit 49 -R bureksirovic-web/cjena-crawler --body "Fixes bureksirovic-web/cjena-crawler#34 ..."
+```
+
+The first line of PR #49's body is now `Fixes bureksirovic-web/cjena-crawler#34`,
+followed by the original body unchanged. Verified:
+
+```
+$ gh pr view 49 -R bureksirovic-web/cjena-crawler --json body -q .body | head -1
+Fixes bureksirovic-web/cjena-crawler#34
+```
+
 ## Done-checklist notes
 
 - Acceptance criteria (issue #34 fix + offline tests): proven above.
