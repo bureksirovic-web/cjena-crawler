@@ -160,11 +160,13 @@ not `line.split(";")`); `DA` rows — 111 with `MPC < BAZNA`, 613 equal, 44 `MPC
 - **Store identity keyed on the PJ field** (new format) / place (old format), verified to
   produce identical slugs across the format change for all 12 locations (e.g. Split →
   `split_sucidar`), so identity is stable when the retailer changes format.
-- **Pre-existing flaky test (not fixed, not this lane's file).**
-  `tests/test_users_register.py::test_key_not_in_git_tracked_files` failed once during a full
-  suite run (transient `git grep` exit), then passed on rerun and 10/10 standalone. It is a
-  pre-existing test outside this lane's owned files; left as-is per the "don't fix unrelated"
-  rule.
+- **Pre-existing flaky test (filed, not fixed here — not this lane's file).**
+  `tests/test_users_register.py::test_key_not_in_git_tracked_files` intermittently fails CI
+  (~1/64 of runs) because a `secrets.token_urlsafe(32)` key can start with `-`, which git grep
+  then parses as an option (exit 129, not 1). It failed on this PR's first CI run and passed on
+  rerun; it is byte-identical on `main` and outside this lane's owned files, so it was left
+  as-is per the "don't fix unrelated" rule and **filed as cjena-hr#568** (one-line fix: add the
+  `--` separator). See §9.
 
 ## 8. Ordering guard (PR #511)
 
@@ -175,11 +177,24 @@ for NN 101/2026 retail coverage (#511)" merged 2026-12-07T20:44:46Z. This is str
 fast-forwarded to `gh/main` so the adapter sits directly on top of that merge (0 ahead /
 0 behind before this lane's commit). No sleep/recheck loop was needed.
 
-## 9. CI note (#503)
+## 9. CI outcome
 
-GitHub Actions has an account-wide billing outage (#503): jobs fail in ~2 s with "account
-payments have failed". If CI shows that, the correct status is **"CI blocked by #503; local
-check green"** — no retry loop. Local check is green (§4, item 8).
+The first CI run (Build, run 47922974902) failed on
+`tests/test_users_register.py::test_key_not_in_git_tracked_files` — **not** the #503 billing
+outage (lint and `ty` passed; pytest failed after 43 s, not ~2 s). This is a **pre-existing
+flaky test**, byte-identical on `main` and untouched by this lane: it runs
+`git grep -c --fixed-strings <key>` where `key = secrets.token_urlsafe(32)`; when the random
+key's first character happens to be `-` (~1/64 of runs), git grep parses it as an option and
+exits 129 instead of 1. Reproduced locally (exit 129 without `--`, exit 1 with `--`). One
+rerun of the same run went **green**.
+
+Filed as **cjena-hr#568** (S3, labels finding/S3/test/bug) with the one-line fix (add the `--`
+end-of-options separator). It is a CI-red finding, matching the repo convention of filing
+CI-red issues on their own (e.g. #552); no existing triage issue or duplicate was found.
+
+The #503 billing-outage note (jobs fail ~2 s with "account payments have failed") did not
+apply to this PR's CI; had it appeared, the status would be "CI blocked by #503; local check
+green" with no retry loop. Local check is green (§4, item 8) and CI is green after one rerun.
 
 ## Files changed (only allowed files)
 
