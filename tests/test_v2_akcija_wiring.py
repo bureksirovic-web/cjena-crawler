@@ -39,11 +39,13 @@ def _latest_row(
     unit_price: Decimal | None = None,
 ):
     """One canned `prices` row shaped like _LATEST_PRICES_SQL output."""
-    eff = None
-    if regular is not None or special is not None:
-        a = regular if regular is not None else special
-        b = special if special is not None else regular
-        eff = min(a, b)
+    eff: Decimal | None = None
+    if regular is not None and special is not None:
+        eff = regular if regular < special else special
+    elif regular is not None:
+        eff = regular
+    elif special is not None:
+        eff = special
     return {
         "chain_product_id": chain_product_id,
         "store_id": store_id,
