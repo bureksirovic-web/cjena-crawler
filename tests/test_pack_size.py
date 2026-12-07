@@ -39,6 +39,7 @@ def offer(
     product_id: int | None = 101,
     code: str | None = "SKU-101",
     brand: str | None = "DUKAT",
+    chain: str | None = None,
 ) -> ProductOffer:
     return ProductOffer(
         name=name,
@@ -46,6 +47,7 @@ def offer(
         quantity=quantity,
         unit=unit,
         brand=brand,
+        chain=chain,
         product_id=product_id,
         code=code,
     )
@@ -206,6 +208,59 @@ def test_annotated_live_unit_strings_are_normalised():
     assert result.comparable is True
     assert result.family is QuantityFamily.PIECE
     assert result.best is b
+
+
+def test_annotated_g_1kg_quantity_is_already_in_kg():
+    # Codex P2-1: for "g (1kg)" rows the crawl's quantity column is
+    # ALREADY expressed in kg (service/routers/v2.py:204-207, verified
+    # on live lidl rows). The head token "g" must NOT apply a 0.001
+    # multiplier — that inflated unit prices 1000x.
+    small = offer("3.50", "1", "g (1kg)")
+    large = offer("6.00", "2", "g (1kg)")
+    result = compare_pack_sizes([small, large])
+    assert result.comparable is True
+    assert result.family is QuantityFamily.MASS
+    # 3.50 and 3.00 EUR/kg — NOT 3500/3000 EUR/kg
+    assert result.best_unit_price == Decimal("3")
+    assert result.dearest_unit_price == Decimal("3.5")
+
+
+def test_annotated_ml_1L_quantity_is_already_in_litres():
+    # Codex P2-1: same rule for "ml (1 L)" rows — quantity in litres
+    half = offer("0.90", "0.5", "ml (1 L)")
+    litre = offer("1.60", "1", "ml (1 L)")
+    result = compare_pack_sizes([half, litre])
+    assert result.comparable is True
+    # 1.80 and 1.60 EUR/l — NOT 1800/1600 EUR/l
+    assert result.best_unit_price == Decimal("1.60")
+    assert result.dearest_unit_price == Decimal("1.80")
+
+
+def test_conflicting_quantities_refuse_instead_of_recommending():
+    # Codex P2-2: the live Duracell rows of product_id=530 carry
+    # quantities 4, 1 and 0.096 kom (measured 2026-12-07); the 0.096
+    # row alone produced a 66.5625 EUR/piece outlier and a 97.64%
+    # "saving". Quantities of one confirmed product that differ by
+    # more than a factor of 10 are recorded in different bases, not
+    # sold in different pack sizes.
+    a = offer("6.89", "4", "kom", product_id=530)
+    b = offer("6.39", "1", "kom", product_id=530)
+    c = offer("6.29", "0.096", "kom", product_id=530)
+    result = compare_pack_sizes([a, b, c])
+    assert result.comparable is False
+    assert "quantity inconsistency" in (result.reason or "")
+    # every offer still evaluated — no silent drops
+    assert all(e.excluded_reason is None for e in result.evaluations)
+
+
+def test_plausible_pack_size_spread_still_recommends():
+    # quantities 1 vs 4 (factor 4, within the tolerance of 10) are
+    # genuine pack sizes: the comparison proceeds
+    single = offer("2.50", "1", "kom")
+    multipack = offer("6.90", "4", "KOM")
+    result = compare_pack_sizes([single, multipack])
+    assert result.comparable is True
+    assert result.best is multipack  # 1.725 EUR/piece < 2.50
 
 
 def test_bare_bez_is_unknown_not_guessed():
@@ -404,13 +459,37 @@ def test_partial_product_id_refuses():
     assert "product_id missing" in (result.reason or "")
 
 
-def test_code_fallback_confirms_identity():
-    # no product_id anywhere, but every row carries the same code
-    a = offer("1.10", "1", "L", product_id=None, code="EAN123")
-    b = offer("1.99", "2", "L", product_id=None, code="EAN123")
+def test_code_fallback_confirms_identity_within_one_chain():
+    # no product_id anywhere, but every row carries the same code AND
+    # comes from the same chain: code is chain-local (import.py:172), so
+    # the fallback only holds within one chain (Codex P2-3)
+    a = offer("1.10", "1", "L", product_id=None, code="EAN123", chain="6")
+    b = offer("1.99", "2", "L", product_id=None, code="EAN123", chain="6")
     result = compare_pack_sizes([a, b])
     assert result.comparable is True
     assert result.best is b
+
+
+def test_code_fallback_across_chains_refuses():
+    # Codex P2-3: equal codes across chains do NOT confirm identity —
+    # service/db/import.py:172 maps each feed's chain-local product_id
+    # to ChainProduct.code, so two chains can reuse a code for different
+    # products
+    a = offer("1.10", "1", "L", product_id=None, code="EAN123", chain="6")
+    b = offer("1.99", "2", "L", product_id=None, code="EAN123", chain="7")
+    result = compare_pack_sizes([a, b])
+    assert result.comparable is False
+    assert "chain-local" in (result.reason or "")
+
+
+def test_code_fallback_without_chain_refuses():
+    # same code but no chain recorded anywhere: the shared-chain
+    # requirement cannot be verified, so identity is not confirmed
+    a = offer("1.10", "1", "L", product_id=None, code="EAN123")
+    b = offer("1.99", "2", "L", product_id=None, code="EAN123")
+    result = compare_pack_sizes([a, b])
+    assert result.comparable is False
+    assert "chain-local" in (result.reason or "")
 
 
 def test_different_codes_refuse():

@@ -1,0 +1,104 @@
+# Falsification P2 round — lane pack-size, issue #106, 2026-12-07
+# Method: run the 7 P2-round tests against the PRE-FIX module (git show 5d76057:service/pack_size.py,
+# the real implementation before the P2 fixes), then against the fixed module.
+# A stub is not needed: the pre-fix module is the real code, so 'fail without fix' is proven on real logic.
+
+## Run 1 — pre-fix module (HEAD 5d76057), expected: FAIL
+FFF..FF                                                                  [100%]
+=================================== FAILURES ===================================
+________________ test_annotated_g_1kg_quantity_is_already_in_kg ________________
+
+    def test_annotated_g_1kg_quantity_is_already_in_kg():
+        # Codex P2-1: for "g (1kg)" rows the crawl's quantity column is
+        # ALREADY expressed in kg (service/routers/v2.py:204-207, verified
+        # on live lidl rows). The head token "g" must NOT apply a 0.001
+        # multiplier — that inflated unit prices 1000x.
+        small = offer("3.50", "1", "g (1kg)")
+        large = offer("6.00", "2", "g (1kg)")
+        result = compare_pack_sizes([small, large])
+        assert result.comparable is True
+        assert result.family is QuantityFamily.MASS
+        # 3.50 and 3.00 EUR/kg — NOT 3500/3000 EUR/kg
+>       assert result.best_unit_price == Decimal("3")
+E       AssertionError: assert Decimal('3000.0000') == Decimal('3')
+E        +  where Decimal('3000.0000') = PackComparison(comparable=True, family=<QuantityFamily.MASS: 'mass'>, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l',...KU-101'), unit_price=Decimal('3000.0000'), family=<QuantityFamily.MASS: 'mass'>, excluded_reason=None, compared=True))).best_unit_price
+E        +  and   Decimal('3') = Decimal('3')
+
+tests/test_pack_size.py:224: AssertionError
+______________ test_annotated_ml_1L_quantity_is_already_in_litres ______________
+
+    def test_annotated_ml_1L_quantity_is_already_in_litres():
+        # Codex P2-1: same rule for "ml (1 L)" rows — quantity in litres
+        half = offer("0.90", "0.5", "ml (1 L)")
+        litre = offer("1.60", "1", "ml (1 L)")
+        result = compare_pack_sizes([half, litre])
+        assert result.comparable is True
+        # 1.80 and 1.60 EUR/l — NOT 1800/1600 EUR/l
+>       assert result.best_unit_price == Decimal("1.60")
+E       AssertionError: assert Decimal('1600.0000') == Decimal('1.60')
+E        +  where Decimal('1600.0000') = PackComparison(comparable=True, family=<QuantityFamily.VOLUME: 'volume'>, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1...01'), unit_price=Decimal('1600.0000'), family=<QuantityFamily.VOLUME: 'volume'>, excluded_reason=None, compared=True))).best_unit_price
+E        +  and   Decimal('1.60') = Decimal('1.60')
+
+tests/test_pack_size.py:235: AssertionError
+__________ test_conflicting_quantities_refuse_instead_of_recommending __________
+
+    def test_conflicting_quantities_refuse_instead_of_recommending():
+        # Codex P2-2: the live Duracell rows of product_id=530 carry
+        # quantities 4, 1 and 0.096 kom (measured 2026-12-07); the 0.096
+        # row alone produced a 66.5625 EUR/piece outlier and a 97.64%
+        # "saving". Quantities of one confirmed product that differ by
+        # more than a factor of 10 are recorded in different bases, not
+        # sold in different pack sizes.
+        a = offer("6.89", "4", "kom", product_id=530)
+        b = offer("6.39", "1", "kom", product_id=530)
+        c = offer("6.29", "0.096", "kom", product_id=530)
+        result = compare_pack_sizes([a, b, c])
+>       assert result.comparable is False
+E       AssertionError: assert True is False
+E        +  where True = PackComparison(comparable=True, family=<QuantityFamily.PIECE: 'piece'>, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1 l...KU-101'), unit_price=Decimal('65.5208'), family=<QuantityFamily.PIECE: 'piece'>, excluded_reason=None, compared=True))).comparable
+
+tests/test_pack_size.py:250: AssertionError
+___________________ test_code_fallback_across_chains_refuses ___________________
+
+    def test_code_fallback_across_chains_refuses():
+        # Codex P2-3: equal codes across chains do NOT confirm identity —
+        # service/db/import.py:172 maps each feed's chain-local product_id
+        # to ChainProduct.code, so two chains can reuse a code for different
+        # products
+        a = offer("1.10", "1", "L", product_id=None, code="EAN123", chain="6")
+        b = offer("1.99", "2", "L", product_id=None, code="EAN123", chain="7")
+        result = compare_pack_sizes([a, b])
+>       assert result.comparable is False
+E       AssertionError: assert True is False
+E        +  where True = PackComparison(comparable=True, family=<QuantityFamily.VOLUME: 'volume'>, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1...AN123'), unit_price=Decimal('0.9950'), family=<QuantityFamily.VOLUME: 'volume'>, excluded_reason=None, compared=True))).comparable
+
+tests/test_pack_size.py:481: AssertionError
+___________________ test_code_fallback_without_chain_refuses ___________________
+
+    def test_code_fallback_without_chain_refuses():
+        # same code but no chain recorded anywhere: the shared-chain
+        # requirement cannot be verified, so identity is not confirmed
+        a = offer("1.10", "1", "L", product_id=None, code="EAN123")
+        b = offer("1.99", "2", "L", product_id=None, code="EAN123")
+        result = compare_pack_sizes([a, b])
+>       assert result.comparable is False
+E       AssertionError: assert True is False
+E        +  where True = PackComparison(comparable=True, family=<QuantityFamily.VOLUME: 'volume'>, best=ProductOffer(name='MLIJEKO 2,8% DUKAT 1...AN123'), unit_price=Decimal('0.9950'), family=<QuantityFamily.VOLUME: 'volume'>, excluded_reason=None, compared=True))).comparable
+
+tests/test_pack_size.py:491: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_pack_size.py::test_annotated_g_1kg_quantity_is_already_in_kg
+FAILED tests/test_pack_size.py::test_annotated_ml_1L_quantity_is_already_in_litres
+FAILED tests/test_pack_size.py::test_conflicting_quantities_refuse_instead_of_recommending
+FAILED tests/test_pack_size.py::test_code_fallback_across_chains_refuses - As...
+FAILED tests/test_pack_size.py::test_code_fallback_without_chain_refuses - As...
+5 failed, 2 passed in 0.07s
+
+## Run 2 — fixed module (working tree), expected: PASS
+.......                                                                  [100%]
+7 passed in 0.02s
+
+# Controls: test_plausible_pack_size_spread_still_recommends and
+# test_code_fallback_confirms_identity_within_one_chain pass BOTH runs by design —
+# they pin against over-refusal (plausible 1-vs-4 spread must still compare;
+# same-chain code fallback must still confirm).

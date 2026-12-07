@@ -40,17 +40,23 @@ Decision rule (strict, so tests can falsify it; order matters):
 
 0. Product identity must be confirmable: every offer carries the same
    non-null ``product_id``, or (when none carries one) the same
-   non-empty ``code``; brands must agree. A display name alone never
+   non-empty ``code`` from the SAME chain (``code`` is chain-local:
+   service/db/import.py:172 maps each feed's chain-local product_id to
+   ChainProduct.code); brands must agree. A display name alone never
    confirms identity — generic names are shared across products.
    Without confirmed identity the module refuses to recommend.
 1. An offer is comparable only if it has a positive price, a positive
    numeric quantity, and a unit that maps to a known family (mass,
    volume, piece). Anything else is excluded with a reason.
-2. Unit resolution: the unit string must be a known alias, or contain a
-   known alias as a token (annotations like ``"bez (1 kom.)"`` resolve
-   through their annotation; punctuation like ``"kom."`` or ``"g/1kg"``
-   is split off). A bare unknown unit (e.g. the live ``PZ``, 560 rows,
-   meaning undocumented in the crawl code) is excluded — never guessed.
+2. Unit resolution: the unit string must be a known alias, or resolve
+   through a trailing ``"(1 <unit>)"`` annotation — the crawl's quantity
+   is already expressed in the BASE unit named in the parentheses
+   (service/routers/v2.py:204-207, verified on live ``"g (1kg)"`` rows),
+   so the annotation wins over the head token and no prefix multiplier
+   is misapplied — or contain a known alias as a token (punctuation like
+   ``"kom."`` or ``"g/1kg"`` is split off). A bare unknown unit (e.g. the
+   live ``PZ``, 560 rows, meaning undocumented in the crawl code) is
+   excluded — never guessed.
 3. If the quantity string embeds a unit token (``"1.00 l"``) that
    resolves to a DIFFERENT unit than the ``unit`` field, the offer is
    excluded (``quantity unit ... disagrees with unit ...``) — the two
@@ -67,12 +73,20 @@ Decision rule (strict, so tests can falsify it; order matters):
    same unit price there is no better buy: ``comparable=False``.
 6. Fewer than two comparable offers means no comparison:
    ``comparable=False`` plus a human-readable ``reason``.
-7. Product identity is confirmed by ``product_id`` or ``code``, never
-   by the display name: every chain spells the same product differently
-   (measured: product_id=530 carries six display names), and generic
-   names are shared across products. When identity is confirmed,
-   differing names are tolerated; without confirmed identity the module
-   refuses to recommend rather than guess.
+7. Product identity is confirmed by ``product_id``, or by ``code`` only
+   within one shared chain (``code`` is chain-local:
+   service/db/import.py:172), never by the display name: every chain
+   spells the same product differently (measured: product_id=530 carries
+   six display names), and generic names are shared across products.
+   When identity is confirmed, differing names are tolerated; without
+   confirmed identity the module refuses to recommend rather than guess.
+8. Quantity consistency: once identity is confirmed, comparable offers
+   whose normalised quantities (quantity x unit multiplier) differ by
+   more than a factor of 10 are treated as recorded in different bases —
+   not different pack sizes — and the comparison is refused
+   (``quantity inconsistency``). Measured: product_id=530 (Duracell)
+   rows carry quantities 4, 1 and 0.096 kom; accepting them produced a
+   66.5625 EUR/piece outlier and a 97.64% "saving".
 
 Module-first (Phase 2): no router wiring yet; endpoint wiring is a
 follow-up PR after this merge (same pattern as history-module #19).
@@ -154,9 +168,26 @@ _QTY_NUM = re.compile(r"^\s*([-+]?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+))")
 # include "bez (1 kom.)", "g (1kg)", "kom.", "g/1kg").
 _UNIT_SPLIT = re.compile(r"[\s().,/]+")
 
+# A trailing "(1 <unit>)" annotation names the BASE unit the crawl's
+# quantity column is already expressed in (service/routers/v2.py:204-207,
+# verified on live "g (1kg)" rows: unit_price = price / quantity). The
+# annotation must win over the head token, or the gram/millilitre prefix
+# multiplier is misapplied and unit prices inflate 1000x (Codex P2-1).
+# The slash form "/1 <unit>" (observed spelling "g/1kg", 0 live rows) is
+# the same annotation with different punctuation.
+_UNIT_ANNOTATION_RE = re.compile(r"\(\s*1\s*([A-Za-z.,\s]+?)\s*\)\s*$")
+_UNIT_SLASH_ANNOTATION_RE = re.compile(r"/\s*1\s*([A-Za-z.,\s]+?)\s*$")
+
 _PERCENT_SCALE = Decimal("100")
 _PERCENT_QUANT = Decimal("0.01")
 _UNIT_PRICE_QUANT = Decimal("0.0001")
+# Policy: pack sizes of one retail product rarely differ by more than an
+# order of magnitude. Quantities that differ by more than this factor are
+# almost certainly recorded in different bases rather than being genuinely
+# different pack sizes (measured: Duracell rows of product_id=530 carry
+# quantities 4, 1 and 0.096 kom — the 0.096 row alone produced a 66.5625
+# EUR/piece outlier and a 97.64% "saving"; Codex P2-2).
+_QUANTITY_CONSISTENCY_RATIO = Decimal(10)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -275,11 +306,14 @@ def _parse_quantity(raw: str) -> tuple[Decimal, str] | None:
 def _normalise_unit(raw: str | None) -> tuple[QuantityFamily, Decimal] | None:
     """Map a crawled unit string to (family, multiplier); None if unknown.
 
-    Resolution order: the whole string as an alias; otherwise the first
-    known alias token inside it (annotations like ``"bez (1 kom.)"``
-    resolve through their annotation; punctuation like ``"kom."`` or
-    ``"g/1kg"`` is split off). Bare unknown tokens (``"PZ"``, ``"bez"``)
-    are unknown — never guessed.
+    Resolution order: the whole string as an alias; otherwise a trailing
+    ``"(1 <unit>)"`` or ``"/1 <unit>"`` annotation — the crawl's quantity
+    column is already expressed in the BASE unit named in the annotation
+    (verified on live ``"g (1kg)"`` rows, service/routers/v2.py:204-207),
+    so the annotation wins over the head token and no prefix multiplier
+    is misapplied; otherwise the first known alias token inside it
+    (punctuation like ``"kom."`` is split off). Bare unknown tokens
+    (``"PZ"``, ``"bez"``) are unknown — never guessed.
     """
     if raw is None:
         return None
@@ -288,6 +322,13 @@ def _normalise_unit(raw: str | None) -> tuple[QuantityFamily, Decimal] | None:
         return None
     if token in _UNIT_ALIASES:
         return _UNIT_ALIASES[token]
+    annotation = _UNIT_ANNOTATION_RE.search(token) or (
+        _UNIT_SLASH_ANNOTATION_RE.search(token)
+    )
+    if annotation is not None:
+        inner = annotation.group(1).strip().strip(".,/")
+        if inner in _UNIT_ALIASES:
+            return _UNIT_ALIASES[inner]
     for word in _UNIT_SPLIT.split(token):
         if word in _UNIT_ALIASES:
             return _UNIT_ALIASES[word]
@@ -351,10 +392,13 @@ def _identity_problem(offers: Sequence[ProductOffer]) -> str | None:
 
     Identity is confirmed when every offer carries the same non-null
     ``product_id`` (the stable FK), or — when no offer carries one —
-    when every offer carries the same non-empty ``code``. A display
-    name alone is never enough: generic names are shared across
-    products (the live demo's "Kuhinjsko pomagalo" spans 22 rows whose
-    quantity semantics are ambiguous). Differing brands also refuse.
+    when every offer carries the same non-empty ``code`` from the SAME
+    chain (``code`` is chain-local: service/db/import.py:172 maps each
+    feed's chain-local product_id to ChainProduct.code, so two chains
+    can reuse a code for different products). A display name alone is
+    never enough: generic names are shared across products (the live
+    demo's "Kuhinjsko pomagalo" spans 22 rows whose quantity semantics
+    are ambiguous). Differing brands also refuse.
     Returns None when identity is confirmed, else the refusal reason.
     """
     brands = {
@@ -380,7 +424,20 @@ def _identity_problem(offers: Sequence[ProductOffer]) -> str | None:
         if (offer.code or "").strip()
     }
     if len(codes) == 1 and all((offer.code or "").strip() for offer in offers):
-        return None
+        # ``code`` is chain-local: service/db/import.py:172 maps each feed's
+        # chain-local product_id column to ChainProduct.code, so two chains
+        # can reuse the same code for different products. Equal codes only
+        # confirm identity WITHIN one chain; across chains (or with no chain
+        # recorded) the fallback must refuse (Codex P2-3).
+        chains = {(offer.chain or "").strip() for offer in offers}
+        if len(chains) == 1 and "" not in chains:
+            return None
+        return (
+            "product identity not verifiable: code is chain-local "
+            "(service/db/import.py:172), so the code fallback requires all "
+            "offers from the same chain — got chains: "
+            + ", ".join(sorted(chain or "(none)" for chain in chains))
+        )
     if len(codes) > 1:
         return "different product codes: " + ", ".join(sorted(codes))
     return (
@@ -504,6 +561,38 @@ def compare_pack_sizes(
         # input order, so ties go to the family seen first.
         chosen = max(candidate_families, key=lambda fam: len(by_family[fam]))
         members = by_family[chosen]
+
+    # Quantity consistency (Codex P2-2): confirmed identity does NOT mean
+    # the quantities are trustworthy. Rows of one product whose NORMALISED
+    # quantities (quantity x unit multiplier, in the family's base unit)
+    # differ by more than _QUANTITY_CONSISTENCY_RATIO were recorded in
+    # different bases, not sold in different pack sizes (measured:
+    # product_id=530 Duracell rows carry 4, 1 and 0.096 kom). Refuse
+    # instead of recommending an outlier-driven "saving".
+    quantities: list[Decimal] = []
+    for index in members:
+        raw_quantity = offers[index].quantity
+        raw_unit = offers[index].unit
+        assert raw_quantity is not None  # members passed _evaluate_offer
+        assert raw_unit is not None  # members passed _evaluate_offer
+        parsed = _parse_quantity(raw_quantity)
+        assert parsed is not None
+        normalised = _normalise_unit(raw_unit)
+        assert normalised is not None
+        quantities.append(parsed[0] * normalised[1])
+    spread = max(quantities) / min(quantities)
+    if spread > _QUANTITY_CONSISTENCY_RATIO:
+        return _not_comparable(
+            reason=(
+                "quantity inconsistency: quantities of the confirmed "
+                "product differ by a factor of "
+                f"{spread.quantize(Decimal('0.01'))} "
+                f"(> {_QUANTITY_CONSISTENCY_RATIO}) — the crawl recorded "
+                "them in different bases, not different pack sizes"
+            ),
+            family=family if family is not None else evaluations[members[0]].family,
+            evaluations=tuple(evaluations),
+        )
 
     member_set = set(members)
     # Best: lowest unit price, ties to the first offer in input order.

@@ -1,26 +1,33 @@
-# Live demo — lane pack-size, issue #106, 2026-12-07 (read-only, no writes, no credentials)
-# command: uv run --frozen python evidence/pack-size/live-demo.py
-# exit=0
-# Rows quoted verbatim from live cjena via sudo -u postgres psql -d cjena (peer auth).
-# See evidence/pack-size/live-demo.py for the queries and data-depth honesty notes.
 
-Demo A — product_id=530 (identity confirmed via product_id)
-  comparable: True
-  family: QuantityFamily.PIECE
-  best: BATERIJE DURACELL BASIC AA K4 (chain 14)
-  best unit price: 1.5725 EUR/piece
-  dearest: RB_Duracell Baterije Basic AA 4/1 (chain 13)
-  dearest unit price: 66.5625 EUR/piece
-  saving: 64.9900 EUR/piece = 97.64 %
-  row: 6 4 kom -> 1.7225 EUR/piece compared: True
-  row: 7 1,000 kom -> 6.3900 EUR/piece compared: True
-  row: 13 0,096 KOM -> 66.5625 EUR/piece compared: True
-  row: 14 4,0000 kom -> 1.5725 EUR/piece compared: True
-  row: 18 1 kom -> 6.5900 EUR/piece compared: True
-  row: 20 1,000 kom -> 6.9900 EUR/piece compared: True
+Demo A — product_id=530 (identity confirmed, quantities CONFLICT)
+  comparable: False
+  reason: quantity inconsistency: quantities of the confirmed product differ by a factor of 41.67 (> 10) — the crawl recorded them in different bases, not different pack sizes
+  row: 6 4 kom -> 1.7225 EUR/piece excluded: None
+  row: 7 1,000 kom -> 6.3900 EUR/piece excluded: None
+  row: 13 0,096 KOM -> 66.5625 EUR/piece excluded: None
+  row: 14 4,0000 kom -> 1.5725 EUR/piece excluded: None
+  row: 18 1 kom -> 6.5900 EUR/piece excluded: None
+  row: 20 1,000 kom -> 6.9900 EUR/piece excluded: None
 
 Demo B — generic name, 31 distinct product_ids (identity NOT confirmed)
   comparable: False
   reason: different product ids: 15352, 15372, 15426
   best: None
   saving: None
+
+Demo C — product_id=5852 (identity confirmed, quantities consistent)
+  comparable: True
+  family: QuantityFamily.PIECE
+  best: PAP.RUČ.VIOLETA LOVE 3SL.3/1 (chain 14)
+  best unit price: 0.9633 EUR/piece
+  dearest: Violeta papirnati ručnik Love 3 sl. 3/1 (chain 13)
+  dearest unit price: 6.8297 EUR/piece
+  saving: 5.8664 EUR/piece = 85.90 %
+  row: 4 1 KOM KOM -> 3.3200 EUR/piece compared: True excluded: None
+  row: 6 3 kom -> 1.1967 EUR/piece compared: True excluded: None
+  row: 7 3,000 kom -> 0.9967 EUR/piece compared: True excluded: None
+  row: 9 3.03 ko ko -> 1.2046 EUR/piece compared: True excluded: None
+  row: 11 516 G KG -> None EUR/piece compared: False excluded: quantity unit 'G' disagrees with unit 'KG'
+  row: 13 0,511 KOM -> 6.8297 EUR/piece compared: True excluded: None
+  row: 14 3,0000 kom -> 0.9633 EUR/piece compared: True excluded: None
+  row: 18 3 kom -> 0.9633 EUR/piece compared: True excluded: None
