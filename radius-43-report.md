@@ -143,4 +143,9 @@ Fixes bureksirovic-web/cjena-crawler#43, rest unchanged>"
 
 (Precedent: crawler PR #46.) Result recorded below once executed.
 
-- PR body correction: _pending — to be executed after lane-done._
+- PR body correction: DONE — lane-done titled PR #51
+  "Fixes bureksirovic-web/cjena-hr#43"; ran
+  `gh pr edit 51 -R bureksirovic-web/cjena-crawler --body ...` with first
+  line "Fixes bureksirovic-web/cjena-crawler#43" and the rest of the
+  original body unchanged (verified via `gh pr view 51`). PR:
+  https://github.com/bureksirovic-web/cjena-crawler/pull/51, CI green.
