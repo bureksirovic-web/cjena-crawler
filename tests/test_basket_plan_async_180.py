@@ -275,9 +275,9 @@ def test_over_cap_selects_nearest_80_deterministically(app_factory):
     from service.routers.v2 import MAX_PLAN_STORES
 
     assert MAX_PLAN_STORES == 80, "documented bound changed"
-    # far_cheap: the FARTHEST store (81) has the cheapest prices. If the
-    # nearest-80 selection works it is dropped and the plan runs on stores
-    # 1..80; without the bound (pre-fix) store 81 would win as single.
+    # far_cheap: the FARTHEST store (81) has the cheapest prices. Under
+    # cjena-hr#247 price-first selection it is COMPLETE, so it now WINS
+    # the over-cap subset (pre-#247 it was dropped by nearest-80).
     pool = _make_pool(81, 2, far_cheap=True)
     client = TestClient(app_factory(pool))
     r1 = client.post(PLAN_URL, json={"town": "zagreb", "items": _basket(2)})
@@ -285,8 +285,11 @@ def test_over_cap_selects_nearest_80_deterministically(app_factory):
     assert r1.status_code == 200, r1.text
     body = r1.json()
     assert body["stores_considered"] == 80
-    # Directional proof: the farthest (cheapest) store was NOT selected.
-    assert body["single"]["store_id"] != "81"
+    # cjena-hr#247 (orchestrator-granted flip): the farthest (cheapest)
+    # COMPLETE store now WINS the over-cap selection — price-first ranking
+    # replaces the old distance-only nearest-80 rule (pre-#247 this was
+    # `!= "81"`).
+    assert body["single"]["store_id"] == "81"
     # Determinism: two identical requests → byte-identical responses.
     assert r1.content == r2.content
 
