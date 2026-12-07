@@ -8,7 +8,7 @@ from urllib.parse import quote, unquote, urljoin
 
 from bs4 import BeautifulSoup
 
-from crawler.store.models import Store
+from crawler.store.models import Product, Store
 
 from .base import BaseCrawler, CrawlerBlocked
 
@@ -169,10 +169,10 @@ class InstarCrawler(BaseCrawler):
 
         return data
 
-    def keep_row(self, row: dict[str, str]) -> bool:
+    def parse_csv_row(self, row: dict) -> Product:
         # A row with more fields than the header puts the extras under the
-        # None key (csv's restkey), which parse_csv_row can't lowercase.
-        # Drop them rather than lose the whole row.
+        # None key (csv's restkey), which super() can't lowercase. Drop them
+        # rather than lose the whole row.
         if None in row:
             if not self._extra_fields_logged:
                 self._extra_fields_logged = True
@@ -180,8 +180,10 @@ class InstarCrawler(BaseCrawler):
                     f"{self.CHAIN}: row has more fields than the header, "
                     "dropping the extras"
                 )
-            row.pop(None)
+            row = {k: v for k, v in row.items() if k is not None}
+        return super().parse_csv_row(row)
 
+    def keep_row(self, row: dict[str, str]) -> bool:
         # Rows with no price at all carry nothing to publish; skipping them
         # here keeps them out of the per-row error log in parse_csv.
         price = (row.get("MaloprodajnaCijena") or "").strip()
