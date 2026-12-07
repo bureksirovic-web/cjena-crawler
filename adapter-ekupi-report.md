@@ -154,7 +154,7 @@ uv run --frozen pytest -q -o addopts= tests/crawler/store/test_ekupi.py
 | 3 | 2 real sample files in fixtures | `tests/fixtures/ekupi/*` (§4) | done, trimmed excerpts noted |
 | 4 | Parser tests vs BOTH fixtures, pytest passes | `uv run --frozen pytest -q -o addopts= tests/crawler/store/test_ekupi.py` | 15 passed |
 | 5 | Scratch-DB import proof, row counts verified | `evidence/adapter-ekupi/scratch-import.txt` (§6) | 1/1200/1200 rows, 0 failed chains; full file 67,450 proven |
-| 6 | Lint + full suite green | `uv run --frozen ruff check && uv run --frozen pytest -q -o addopts=` | ruff clean; 832 passed, 6 skipped |
+| 6 | Lint + full suite green | `uv run --frozen ruff check && uv run --frozen pytest -q -o addopts=` | ruff clean; 903 passed, 6 skipped |
 | 7 | Ordering guard (#511 before adapter PR) | `gh pr list ... --search "511"` + `gh pr list --state merged` (§8) | #511 merged as PR #60; proceeded, noted |
 
 ## 8. Ordering guard (#511)
@@ -184,6 +184,12 @@ noting per the issue instruction.
 - `barkod` values are not pure EANs (part numbers, comma-joined multiples,
   `.001` suffixes); non-8+-digit values fall back to the synthetic
   `ekupi:<sifra>` barcode in `products.csv` (371 of 1,200 fixture rows).
+- CI runs two checks beyond the lane check (`ruff format --check` and
+  `ty check`); both flagged this adapter and were fixed before merge:
+  `ruff format` applied to the adapter/tests/evidence scripts, and the XML
+  row filter renamed `keep_row` → `keep_xml_row` (the base `keep_row`
+  filters CSV rows, so overriding it with an lxml-element signature is an
+  invalid Liskov override). Final CI: GREEN (run 47927718785).
 
 ## 10. Follow-ups
 
