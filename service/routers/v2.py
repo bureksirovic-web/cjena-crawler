@@ -24,9 +24,12 @@ Nine frontend demands closed by this router (web-scaffold-report.md §f):
    can render €/kg and €/l.
 9. Basket — `/v2/basket/`: stores × items with totals; an incomplete store
    gets `total: null` + `missing_count` and can NEVER appear in `ranking`.
-10. Two-store basket plan — `POST /v2/basket/plan/` (owner ask, issue
-    bureksirovic-web/cjena-hr#89): where to buy the whole basket, one store
-    or two, via the vendored optimiser `service/basket_opt.py`.
+10. Basket plan — `POST /v2/basket/plan/` (owner ask, issue
+    bureksirovic-web/cjena-hr#89; threshold + three-store option, issue
+    #147): where to buy the whole basket, via the vendored optimiser
+    `service/basket_opt.py`. A two-store visit is recommended only when it
+    saves >= max(€2.00, 5 % of the best single-store total); a three-store
+    visit only when it beats the best two-store visit by the same threshold.
 
 Security properties (plan-v2 §11, P14 threat sketch):
 - Read-only by construction: queries run on `service.db.ro.ReadOnlyDatabase`,
@@ -1536,19 +1539,31 @@ class BasketPlanRequest(BaseModel):
 
 @router.post(
     "/basket/plan/",
-    summary="Two-store basket plan — one store or two, cheapest (public)",
+    summary="Basket plan — one, two or three stores, cheapest (public)",
 )
 async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
-    """Where to buy the whole basket in one town: one store, two, or none.
+    """Where to buy the whole basket in one town: one store, two, three, or none.
 
     Owner ask (issue bureksirovic-web/cjena-hr#89; GOAL.md features F7/F8):
     - F7 — only stores that stock EVERY basket item compete for "single";
       a store missing items can never be cheapest (the optimiser skips
       incomplete stores entirely, mirroring GET /v2/basket/'s ranking rule).
-    - F8 — a two-store visit is offered ONLY when the split saves more than
-      €0 over the best single store; ties and losses fall back to
-      "single". The frontend maps single/none to hiding the section
+    - F8 — a two-store visit is offered ONLY when the split saves enough to
+      be worth a second trip (see the threshold below); ties and losses fall
+      back to "single". The frontend maps single/none to hiding the section
       ("never render najjeftinije over an empty set").
+
+    Familiarity threshold (issue bureksirovic-web/cjena-hr#147): a live case
+    recommended a two-store visit saving €0.15. A two-store visit is now
+    RECOMMENDED only when its saving is >= max(€2.00, 5 % of the best
+    single-store total) (`min_saving_required_eur` in the response); below
+    that the recommendation stays "single" and the note says how much a
+    second visit would have saved. COMPLETION claims (no single store can
+    finish the basket) are exempt — there is no single total to take 5 % of.
+    A three-store visit is also evaluated and recommended only when it beats
+    the best two-store visit by the same threshold. `three_store`,
+    `three_store_reason` and `min_saving_required_eur` are ADDITIVE response
+    fields; `recommendation` may now also be "three_store".
 
     Contract (agreed seam, web/lib/api.ts getTwoStorePlan):
     - duplicate EANs are summed SERVER-SIDE (normalised via normalize_barcode,
@@ -1723,6 +1738,31 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
             ],
         }
 
+    three_store_out = None
+    if result.three_store is not None:
+        t3 = result.three_store
+        three_store_out = {
+            "store_a": _store_ref(t3.store_a_id),
+            "store_b": _store_ref(t3.store_b_id),
+            "store_c": _store_ref(t3.store_c_id),
+            "total": _f(t3.total),
+            "saving_vs_single": _f(t3.saving_vs_single),
+            "improvement_vs_pair": _f(t3.improvement_vs_pair),
+            "trustworthy": t3.trustworthy,
+            "untrustworthy_reason": t3.untrustworthy_reason,
+            "split": [
+                {
+                    "ean": line.ean,
+                    "store_id": line.store_id,
+                    "store_name": line.store_name,
+                    "unit_price": _f(line.unit_price),
+                    "qty": line.qty,
+                    "line_total": _f(line.line_total),
+                }
+                for line in t3.split
+            ],
+        }
+
     return {
         "town": payload.town,
         "town_name": t["name"],
@@ -1731,13 +1771,18 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
         "basket_size": result.basket_size,
         "stores_considered": result.stores_considered,
         "unknown_eans": unknown_eans,
-        "recommendation": result.recommendation,  # "pair" | "single" | "none"
+        "recommendation": result.recommendation,  # "three_store" | "pair" | "single" | "none"
         "degraded": result.degraded,
         "note": result.note,
         "single": single_out,
         "single_reason": result.single_reason,
         "pair": pair_out,
         "pair_reason": result.pair_reason,
+        # Additive fields (issue #147): the three-store option and the
+        # familiarity threshold actually applied. Safe for old frontends.
+        "three_store": three_store_out,
+        "three_store_reason": result.three_store_reason,
+        "min_saving_required_eur": _f(result.min_saving_required_eur),
         "coverage": {
             "basket_size": result.coverage.basket_size,
             "comparable_items": result.coverage.comparable_items,
@@ -1755,8 +1800,12 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
         },
         "rule": (
             "F7: only stores stocking EVERY item compete for 'single' — a "
-            "store missing items is never cheapest. F8: a two-store visit is "
-            "offered only when it saves > €0 over the best single store; "
-            "ties/losses fall back to 'single'."
+            "store missing items is never cheapest. F8/#147: a two-store "
+            "visit is recommended only when it saves >= max(€2.00, 5 % of "
+            "the best single-store total) (min_saving_required_eur); below "
+            "that the answer stays 'single'. A three-store visit is "
+            "recommended only when it beats the best two-store visit by the "
+            "same threshold. Completion claims (no single store finishes "
+            "the basket) are exempt from the threshold."
         ),
     }

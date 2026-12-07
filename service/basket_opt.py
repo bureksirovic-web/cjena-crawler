@@ -20,6 +20,12 @@
 #   3. mypy-style `type: ignore[rule]` comments rewritten to blanket
 #      `type: ignore` form (honoured by both pyright upstream and ty here),
 #      plus 2 added / 1 removed where ty's narrowing differs from pyright's.
+#   4. LOGIC CHANGE (f8-threshold lane, issue bureksirovic-web/cjena-hr#147,
+#      2026-12-07): familiarity threshold (pair recommended only when the
+#      saving is >= max(2.00 EUR, 5 % of the best single-store total), both
+#      settable) and a three-store evaluation ("three_store" recommendation,
+#      additive to the existing contract). Mirror these changes to the job
+#      repo (cjena_etl/basket_opt.py + tests/test_basket_opt.py) and re-vendored.
 """cjena_etl/basket_opt.py — cross-store basket optimisation (pure function).
 
 Owner: **basket-engine** (job 2026-12-06-cjena-hr). New file; no existing
@@ -58,6 +64,25 @@ The two-store rule, stated precisely:
    cheaper than the best single store, the single store is returned and the
    note says so — a second visit is never invented to look useful.
 
+The familiarity threshold (issue #147 — a live case recommended a two-store
+visit saving €0.15): a two-store visit is RECOMMENDED only when its saving
+is meaningful, i.e. at least ``max(DEFAULT_MIN_PAIR_SAVING_EUR,
+DEFAULT_MIN_PAIR_SAVING_FRACTION * best single-store total)`` — default
+€2.00 and 5 %, both settable per call (``min_pair_saving_eur`` /
+``min_pair_saving_fraction``). Below that the recommendation stays
+"single" and the note says how much a stranger store would have saved.
+The threshold gates SAVING claims only; a COMPLETION claim (no single
+store can finish the basket) is still recommended — there is no single
+total to take 5 % of, and the claim rests on exact arithmetic.
+
+The three-store option (issue #147; crawler #9): the optimiser also
+evaluates the best three-store visit. It is recommended only when it beats
+the best two-store visit by at least the same threshold and (when a single
+store exists) clears the threshold against that store; otherwise the
+two-store or single recommendation stands. ``recommendation`` may
+therefore also be "three_store" — an ADDITIVE value next to the existing
+"single" | "pair" | "none" contract.
+
 Cross-store comparison requires the same product identified across chains
 (``products.ean`` is the join key). Measured coverage on live ``cjena``
 (2026-12-06, see ``basket-engine-report.md``): only ~16 % of catalog
@@ -78,28 +103,54 @@ deduplicated (sound — identical vectors give identical eligibility and
 totals), item-availability bitmasks make the eligibility test O(1), and a
 global lower bound (sum of per-item minima across all stores) allows early
 exit once the best pair found is at or below it (no remaining pair can
-strictly improve).
+strictly improve). The three-store scan is O(S³·I) over the same
+deduplicated vectors, capped at ``TRIPLE_SCAN_MAX_STORES`` distinct stores
+(public-endpoint latency budget; measured towns carry 13–17 mapped stores)
+and uses the same global-lower-bound early exit.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any
 
 __all__ = [
+    "DEFAULT_MIN_PAIR_SAVING_EUR",
+    "DEFAULT_MIN_PAIR_SAVING_FRACTION",
     "BasketOptimization",
     "CoverageReport",
     "ItemCoverage",
     "PairOption",
     "PairSplitLine",
     "SingleOption",
+    "SplitLine",
     "StorePrices",
+    "ThreeStoreOption",
+    "TRIPLE_SCAN_MAX_STORES",
     "optimize_basket",
 ]
 
 _CENTS_PER_EUR = Decimal(100)
+
+# ---------------------------------------------------------------------------
+# Familiarity threshold (issue #147): a two-store visit is recommended only
+# when its saving is meaningful. Both defaults are owner-set and overridable
+# per call (see optimize_basket).
+# ---------------------------------------------------------------------------
+
+#: Absolute floor: a stranger store must save at least this much EUR.
+DEFAULT_MIN_PAIR_SAVING_EUR = Decimal("2.00")
+#: Relative floor: ... and at least this fraction of the best single-store
+#: total (0.05 = 5 %). The threshold is the MAX of the two.
+DEFAULT_MIN_PAIR_SAVING_FRACTION = Decimal("0.05")
+
+#: Latency cap for the three-store scan: distinct price vectors beyond this
+#: skip the O(S³) enumeration (the pair scan is unaffected; the response says
+#: why). Measured towns carry 13–17 mapped stores, so this only guards
+#: hypothetical mega-towns; public endpoints must stay bounded.
+TRIPLE_SCAN_MAX_STORES = 80
 
 
 # ---------------------------------------------------------------------------
@@ -191,6 +242,11 @@ class PairSplitLine:
     line_total: Decimal
 
 
+#: A three-store split has exactly the same shape as a pair's split: the
+#: cheapest of the THREE stores that carry the item (issue #147).
+SplitLine = PairSplitLine
+
+
 @dataclass(frozen=True)
 class PairOption:
     """The best eligible two-store visit, if one exists.
@@ -228,12 +284,60 @@ class PairOption:
 
 
 @dataclass(frozen=True)
+class ThreeStoreOption:
+    """The best eligible three-store visit, if one exists (issue #147).
+
+    Same exact arithmetic as ``PairOption`` over three price vectors: every
+    item is priced at the cheapest of the three stores that carry it, and
+    the triple is eligible only when the three together carry ALL items.
+
+    ``saving_vs_single`` is versus the best single store (``None`` when no
+    single store is complete). ``improvement_vs_pair`` is
+    ``pair.total - three_store.total`` — how much the third store adds on
+    top of the best two-store visit (``None`` when no pair exists). A
+    three-store visit is only RECOMMENDED when ``improvement_vs_pair``
+    clears the same familiarity threshold as the pair rule; otherwise the
+    pair (or single) stands and this object is reported for information.
+
+    ``trustworthy`` follows the same coverage gate as ``PairOption``.
+    """
+
+    store_a_id: str
+    store_b_id: str
+    store_c_id: str
+    store_a_name: str
+    store_b_name: str
+    store_c_name: str
+    store_a_chain: str
+    store_b_chain: str
+    store_c_chain: str
+    total: Decimal
+    #: single.total - three_store.total, in EUR; None when no single store
+    #: is complete.
+    saving_vs_single: Decimal | None
+    #: pair.total - three_store.total, in EUR; None when no pair exists.
+    improvement_vs_pair: Decimal | None
+    trustworthy: bool
+    untrustworthy_reason: str | None
+    #: Which store of the triple buys which item, in basket order.
+    split: tuple[SplitLine, ...] = ()
+
+
+@dataclass(frozen=True)
 class BasketOptimization:
     """The full result. ``recommendation`` is one of "single" | "pair" |
-    "none"; ``note`` is a plain-language sentence suitable for the UI;
-    ``degraded`` is True when the result carries a caveat (coverage too
-    thin for the saving claim) or no recommendation could be made (empty
-    basket, nothing available)."""
+    "three_store" | "none"; ``note`` is a plain-language sentence suitable
+    for the UI; ``degraded`` is True when the result carries a caveat
+    (coverage too thin for the saving claim) or no recommendation could be
+    made (empty basket, nothing available).
+
+    ``three_store`` / ``three_store_reason`` and ``min_saving_required_eur``
+    are ADDITIVE fields (issue #147): the pre-#147 contract — ``single``,
+    ``pair``, ``recommendation`` in {"single","pair","none"}, ``note``,
+    ``coverage``, ``degraded`` — is unchanged; ``recommendation`` may now
+    also be "three_store". ``min_saving_required_eur`` is the familiarity
+    threshold actually applied (``max(min_pair_saving_eur, fraction *
+    single.total)``; the EUR floor alone when no single store exists)."""
 
     basket_size: int
     stores_considered: int
@@ -247,6 +351,14 @@ class BasketOptimization:
     note: str
     coverage: CoverageReport
     degraded: bool
+    #: Best eligible three-store visit (issue #147), or None. Additive.
+    three_store: ThreeStoreOption | None = None
+    #: Why there is no three-store option (None when ``three_store`` is set).
+    three_store_reason: str | None = None
+    #: The familiarity threshold applied to the saving claim, in EUR
+    #: (``max(min_pair_saving_eur, fraction * single.total)``; the EUR floor
+    #: alone when no single store exists). Additive (issue #147).
+    min_saving_required_eur: Decimal | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -335,6 +447,37 @@ def _validate_stores(stores: Iterable[Any]) -> list[StorePrices]:
     return out
 
 
+def _validate_threshold(
+    value: Any,
+    default: Decimal,
+    *,
+    name: str,
+    maximum: Decimal | None = None,
+) -> Decimal:
+    """Coerce a familiarity-threshold argument to a finite, non-negative
+    Decimal (None -> ``default``). Mirrors ``_price_to_cents``'s coercion:
+    int/float/Decimal accepted, bool and str rejected (issue #147)."""
+    if value is None:
+        return default
+    if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
+        raise TypeError(
+            f"{name} must be int/float/Decimal or None, got {type(value).__name__}"
+        )
+    try:
+        d = Decimal(str(value)) if isinstance(value, float) else Decimal(value)
+    except (
+        InvalidOperation
+    ) as exc:  # pragma: no cover - Decimal(str) of a float is always valid
+        raise ValueError(f"{name} is not a number: {value!r}") from exc
+    if not d.is_finite():
+        raise ValueError(f"{name} is not finite: {value!r}")
+    if d < 0:
+        raise ValueError(f"{name} must be >= 0, got {value!r}")
+    if maximum is not None and d > maximum:
+        raise ValueError(f"{name} must be <= {maximum}, got {value!r}")
+    return d
+
+
 # ---------------------------------------------------------------------------
 # The optimiser
 # ---------------------------------------------------------------------------
@@ -346,8 +489,11 @@ def optimize_basket(
     *,
     min_comparable_fraction: float = 0.5,
     min_comparable_items: int = 2,
+    min_pair_saving_eur: Decimal | int | float | None = None,
+    min_pair_saving_fraction: Decimal | int | float | None = None,
+    max_triple_stores: int | None = None,
 ) -> BasketOptimization:
-    """Best single store and best two-store visit for ``basket``.
+    """Best single store and best multi-store visit(s) for ``basket``.
 
     Parameters
     ----------
@@ -362,11 +508,24 @@ def optimize_basket(
         The coverage floor below which a two-store saving is not trusted.
         Defaults: at least 50 % of basket items carried by >= 2 stores,
         and at least 2 comparable items in absolute terms.
+    min_pair_saving_eur / min_pair_saving_fraction:
+        The familiarity threshold of issue #147: a two-store visit is
+        recommended only when its saving is >= ``max(min_pair_saving_eur,
+        min_pair_saving_fraction * best single-store total)``. Defaults:
+        ``DEFAULT_MIN_PAIR_SAVING_EUR`` (€2.00) and
+        ``DEFAULT_MIN_PAIR_SAVING_FRACTION`` (5 %). The threshold gates
+        SAVING claims only; COMPLETION claims (no single store can finish
+        the basket) are recommended regardless.
+    max_triple_stores:
+        Cap on the number of distinct price vectors the O(S³) three-store
+        scan may enumerate (default ``TRIPLE_SCAN_MAX_STORES``); beyond it
+        the three-store option is skipped with a reason, keeping public
+        endpoint latency bounded.
 
     Raises
     ------
     ValueError on malformed input (bad qty, negative/non-finite price,
-    duplicate or empty store_id, non-numeric price).
+    duplicate or empty store_id, non-numeric price, bad threshold).
 
     Returns
     -------
@@ -378,6 +537,28 @@ def optimize_basket(
     eans = [ean for ean, _ in items]
     qtys = [qty for _, qty in items]
     store_list = _validate_stores(stores)
+    min_pair_saving_eur_val = _validate_threshold(
+        min_pair_saving_eur,
+        DEFAULT_MIN_PAIR_SAVING_EUR,
+        name="min_pair_saving_eur",
+    )
+    min_pair_saving_fraction_val = _validate_threshold(
+        min_pair_saving_fraction,
+        DEFAULT_MIN_PAIR_SAVING_FRACTION,
+        name="min_pair_saving_fraction",
+        maximum=Decimal(1),
+    )
+    if max_triple_stores is None:
+        max_triple_stores_val = TRIPLE_SCAN_MAX_STORES
+    elif isinstance(max_triple_stores, bool) or not isinstance(max_triple_stores, int):
+        raise TypeError(
+            f"max_triple_stores must be an int or None, "
+            f"got {type(max_triple_stores).__name__}"
+        )
+    elif max_triple_stores < 1:
+        raise ValueError(f"max_triple_stores must be >= 1, got {max_triple_stores}")
+    else:
+        max_triple_stores_val = max_triple_stores
     n_items = len(eans)
     n_stores = len(store_list)
 
@@ -472,6 +653,36 @@ def optimize_basket(
             else "no stores given"
         )
 
+    # -- shared store-set reductions (used by the pair and triple scans) -----
+    # Deduplicate identical price vectors: identical vectors give identical
+    # eligibility and totals, so the first representative is enough (sound
+    # reduction, measured in the report).
+    reps: dict[tuple[int | None, ...], int] = {}
+    for idx, vec in enumerate(vectors):
+        reps.setdefault(vec, idx)
+    # Fixed scan order = input order of first occurrence.
+    rep_indices = sorted(reps.values())
+    # Missing-item bitmasks: eligibility of a pair/triple is
+    # (mask_a & mask_b [& mask_c]) == 0.
+    masks = [
+        sum(1 << i for i, c in enumerate(vectors[idx]) if c is None)
+        for idx in rep_indices
+    ]
+    # Global lower bound on any multi-store total: sum of per-item minima
+    # across ALL stores. Once the best found total is <= LB, no remaining
+    # combination can strictly improve, so the scans can stop (ties keep the
+    # first found). Items no store carries are skipped (they make every
+    # multi-store combination ineligible anyway, via ``uncarryable``), and
+    # with no stores at all every scan is skipped.
+    lb = 0
+    if store_list:
+        for i in range(n_items):
+            col = [v[i] for v in vectors if v[i] is not None]
+            if col:
+                lb += min(col) * qtys[i]  # type: ignore
+    best_pair_total: int | None = None
+    best_pair: tuple[int, int] | None = None  # indices into rep_indices
+
     # -- 2. best two-store visit --------------------------------------------
     # Items no store carries make every pair ineligible; say so once.
     uncarryable = [
@@ -491,34 +702,13 @@ def optimize_basket(
     elif n_stores == 1:
         pair_reason = "only one store in town — a two-store visit is impossible"
     else:
-        # Deduplicate identical price vectors: identical vectors give
-        # identical eligibility and totals, so the first representative is
-        # enough (sound reduction, measured in the report).
-        reps: dict[tuple[int | None, ...], int] = {}
-        for idx, vec in enumerate(vectors):
-            reps.setdefault(vec, idx)
-        rep_indices = sorted(
-            reps.values()
-        )  # fixed scan order = input order of first occurrence
-        # Missing-item bitmasks: eligibility of a pair is (mask_a & mask_b) == 0.
-        masks = [
-            sum(1 << i for i, c in enumerate(vectors[idx]) if c is None)
-            for idx in rep_indices
-        ]
-        # Global lower bound on any pair total: sum of per-item minima across
-        # ALL stores. Once the best pair found is <= LB, no remaining pair can
-        # strictly improve, so the scan can stop (ties keep the first found).
-        lb = 0
-        for i in range(n_items):
-            col = [v[i] for v in vectors if v[i] is not None]
-            lb += min(col) * qtys[i]  # type: ignore
-        best_pair_total: int | None = None
-        best_pair: tuple[int, int] | None = None  # indices into rep_indices
-        n_rep = len(rep_indices)
-        for ai in range(n_rep):
+        # Missing-item bitmasks make the eligibility test O(1); the shared
+        # reductions above (reps / rep_indices / masks / lb) are reused here
+        # and by the three-store scan.
+        for ai in range(len(rep_indices)):
             va = vectors[rep_indices[ai]]
             ma = masks[ai]
-            for bi in range(ai + 1, n_rep):
+            for bi in range(ai + 1, len(rep_indices)):
                 if ma & masks[bi]:
                     continue  # some item missing from both
                 vb = vectors[rep_indices[bi]]
@@ -599,18 +789,261 @@ def optimize_basket(
                 split=tuple(split_lines),
             )
 
-    # -- 3. recommendation ---------------------------------------------------
-    # Two distinct claims a pair can make, trusted differently:
-    #   * a SAVING claim ("two stores beat the cheapest single store by
-    #     €X") rests on cross-store price comparison — it is only trusted
-    #     when coverage is not thin (see CoverageReport.thin);
-    #   * a COMPLETION claim ("no single store can finish the shop, but
-    #     these two together can, for €X") rests on exact arithmetic over
-    #     every item — eligibility already forbids dropped items — so it is
-    #     reported even when coverage is thin, with the caveat attached.
-    if pair is not None and (
-        single is None or (pair.trustworthy and pair.total < single.total)
-    ):
+    # -- 2b. best three-store visit (issue #147) ------------------------------
+    # Same exact arithmetic as the pair scan over three price vectors, with
+    # the same bitmask eligibility ((mask_a & mask_b & mask_c) == 0) and the
+    # same global-lower-bound early exit (a triple total is >= lb, so once
+    # the best triple found is <= lb no remaining triple can improve). The
+    # O(S³) scan is capped at max_triple_stores distinct price vectors to
+    # keep public-endpoint latency bounded.
+    three_store: ThreeStoreOption | None = None
+    three_store_reason: str | None = None
+
+    if n_stores == 0:
+        three_store_reason = "no stores given"
+    elif uncarryable:
+        three_store_reason = (
+            f"no three stores together carry all items: "
+            f"{len(uncarryable)} item(s) carried by no store ({', '.join(uncarryable[:5])}"
+            f"{', ...' if len(uncarryable) > 5 else ''})"
+        )
+    elif n_stores <= 2:
+        three_store_reason = (
+            f"only {n_stores} store{'s' if n_stores != 1 else ''} in town — "
+            f"a three-store visit is impossible"
+        )
+    elif len(rep_indices) > max_triple_stores_val:
+        three_store_reason = (
+            f"{len(rep_indices)} distinct price vectors exceed the three-store "
+            f"scan cap ({max_triple_stores_val}) — the pair result stands"
+        )
+    else:
+        best_triple_total: int | None = None
+        best_triple: tuple[int, int, int] | None = None
+        n_rep = len(rep_indices)
+        for ai in range(n_rep):
+            va = vectors[rep_indices[ai]]
+            ma = masks[ai]
+            for bi in range(ai + 1, n_rep):
+                # NB: no pair-level eligibility prune here — a triple is
+                # eligible when (mask_a & mask_b & mask_c) == 0, so two
+                # stores may miss a shared item as long as the third carries
+                # it (the pair scan's prune does not apply).
+                mb = masks[bi]
+                vb = vectors[rep_indices[bi]]
+                for ci in range(bi + 1, n_rep):
+                    if ma & mb & masks[ci]:
+                        continue  # some item missing from all three
+                    vc = vectors[rep_indices[ci]]
+                    total = 0
+                    for i in range(n_items):
+                        ca, cb, cc = va[i], vb[i], vc[i]
+                        cheapest = ca
+                        if cb is not None and (cheapest is None or cb < cheapest):
+                            cheapest = cb
+                        if cc is not None and (cheapest is None or cc < cheapest):
+                            cheapest = cc
+                        total += cheapest * qtys[i]  # type: ignore
+                    if best_triple_total is None or (
+                        total,
+                        rep_indices[ai],
+                        rep_indices[bi],
+                        rep_indices[ci],
+                    ) < (
+                        best_triple_total,
+                        rep_indices[best_triple[0]],  # type: ignore
+                        rep_indices[best_triple[1]],  # type: ignore
+                        rep_indices[best_triple[2]],  # type: ignore
+                    ):
+                        best_triple_total = total
+                        best_triple = (ai, bi, ci)
+                        if best_triple_total <= lb:
+                            break
+                if best_triple_total is not None and best_triple_total <= lb:
+                    break
+            if best_triple_total is not None and best_triple_total <= lb:
+                break
+
+        if best_triple is None and three_store_reason is None:
+            # Every item is carried by somebody, but no three of them together
+            # carry them all.
+            three_store_reason = "no three stores together carry all items"
+
+        if best_triple is not None:
+            ia, ib, ic = best_triple
+            sa = store_list[rep_indices[ia]]
+            sb = store_list[rep_indices[ib]]
+            sc = store_list[rep_indices[ic]]
+            va = vectors[rep_indices[ia]]
+            vb = vectors[rep_indices[ib]]
+            vc = vectors[rep_indices[ic]]
+            split_lines3: list[SplitLine] = []
+            for i, ean in enumerate(eans):
+                # Cheapest of the three stores that carry the item; eligibility
+                # guarantees at least one does.
+                candidates = [
+                    (s, p)
+                    for s, p in ((sa, va[i]), (sb, vb[i]), (sc, vc[i]))
+                    if p is not None
+                ]
+                winner, wprice = min(candidates, key=lambda sp: sp[1])
+                split_lines3.append(
+                    SplitLine(
+                        ean=ean,
+                        store_id=winner.store_id,
+                        store_name=winner.name,
+                        unit_price=_eur(wprice),
+                        qty=qtys[i],
+                        line_total=_eur(wprice * qtys[i]),
+                    )
+                )
+            three_saving_cents: int | None = None
+            if best_single_total is not None:
+                three_saving_cents = best_single_total - best_triple_total
+            improvement_cents: int | None = None
+            if best_pair_total is not None:
+                improvement_cents = best_pair_total - best_triple_total
+            three_store = ThreeStoreOption(
+                store_a_id=sa.store_id,
+                store_b_id=sb.store_id,
+                store_c_id=sc.store_id,
+                store_a_name=sa.name,
+                store_b_name=sb.name,
+                store_c_name=sc.name,
+                store_a_chain=sa.chain_code,
+                store_b_chain=sb.chain_code,
+                store_c_chain=sc.chain_code,
+                total=_eur(best_triple_total),  # type: ignore
+                saving_vs_single=_eur(three_saving_cents),
+                improvement_vs_pair=_eur(improvement_cents),
+                trustworthy=not thin,
+                untrustworthy_reason=(
+                    f"coverage too thin to trust a three-store saving: only "
+                    f"{comparable_items} of {n_items} basket items "
+                    f"({coverage_fraction:.0%}) are carried by 2+ stores"
+                    if thin
+                    else None
+                ),
+                split=tuple(split_lines3),
+            )
+
+    # -- 3. familiarity threshold (issue #147) --------------------------------
+    # The saving a multi-store visit must beat to be recommended at all:
+    # max(min_pair_saving_eur, min_pair_saving_fraction * best single-store
+    # total), in integer cents (the percentage part rounded UP, so the
+    # threshold is never looser than stated). When no single store exists
+    # the percentage term is vacuous and the threshold degrades to the
+    # EUR floor — a multi-store option in that territory is a completion
+    # claim, which the pair scan recommends ungated (see section 4).
+    floor_cents = int(
+        (min_pair_saving_eur_val * _CENTS_PER_EUR).to_integral_value(
+            rounding=ROUND_HALF_UP
+        )
+    )
+    if best_single_total is not None:
+        min_saving_cents = max(
+            floor_cents,
+            int(
+                (min_pair_saving_fraction_val * best_single_total).to_integral_value(
+                    rounding=ROUND_CEILING
+                )
+            ),
+        )
+    else:
+        min_saving_cents = floor_cents
+    min_saving_required_eur = _eur(min_saving_cents)
+
+    # -- 4. recommendation ----------------------------------------------------
+    # Two distinct claims a multi-store option can make, trusted differently:
+    #   * a SAVING claim ("two stores beat the cheapest single store by €X")
+    #     rests on cross-store price comparison — it is only trusted when
+    #     coverage is not thin (see CoverageReport.thin) AND the saving
+    #     clears the familiarity threshold above (issue #147: a live case
+    #     recommended a two-store visit saving €0.15);
+    #   * a COMPLETION claim ("no single store can finish the shop, but these
+    #     stores together can, for €X") rests on exact arithmetic over every
+    #     item — eligibility already forbids dropped items — so it is
+    #     reported even when coverage is thin, with the caveat attached, and
+    #     the threshold does not gate it (there is no single total to take a
+    #     percentage of).
+    # A three-store visit is recommended only when it beats the best
+    # two-store visit by the same threshold (or, when no pair exists, saves
+    # at least the threshold against the single store).
+    pair_recommended = pair is not None and (
+        single is None
+        or (
+            pair.trustworthy
+            and pair.saving_vs_single is not None
+            and pair.saving_vs_single > Decimal(0)  # never claim a zero saving
+            and pair.saving_vs_single * _CENTS_PER_EUR >= min_saving_cents
+        )
+    )
+
+    three_recommended = False
+    if three_store is not None:
+        if single is None and pair is None:
+            # Pure completion claim: no threshold gate (mirrors the pair's
+            # completion semantics); caveat attached to the note.
+            three_recommended = True
+        elif single is None:
+            # Completion territory with a pair present: the third store must
+            # earn its place against the pair by the same threshold (which
+            # here is the EUR floor — no single total to take a % of).
+            three_recommended = (
+                three_store.improvement_vs_pair is not None
+                and three_store.improvement_vs_pair > Decimal(0)
+                and three_store.improvement_vs_pair * _CENTS_PER_EUR >= min_saving_cents
+            )
+        elif pair is None:
+            # No two-store option exists: gate the three-store saving against
+            # the single store with the same threshold.
+            three_recommended = (
+                three_store.trustworthy
+                and three_store.saving_vs_single is not None
+                and three_store.saving_vs_single > Decimal(0)
+                and three_store.saving_vs_single * _CENTS_PER_EUR >= min_saving_cents
+            )
+        else:
+            # Pair exists: the third store must beat it by the threshold.
+            three_recommended = (
+                three_store.trustworthy
+                and three_store.improvement_vs_pair is not None
+                and three_store.improvement_vs_pair > Decimal(0)
+                and three_store.improvement_vs_pair * _CENTS_PER_EUR >= min_saving_cents
+            )
+
+    if three_recommended and three_store is not None:
+        recommendation = "three_store"
+        if single is None and pair is None:
+            note = (
+                f"No single store carries all {n_items} items; buying from "
+                f"{three_store.store_a_name or three_store.store_a_id}, "
+                f"{three_store.store_b_name or three_store.store_b_id} and "
+                f"{three_store.store_c_name or three_store.store_c_id} "
+                f"completes the basket for €{three_store.total}."
+            )
+        elif pair is None:
+            assert three_store.saving_vs_single is not None
+            note = (
+                f"Visit three stores ({three_store.store_a_name or three_store.store_a_id} + "
+                f"{three_store.store_b_name or three_store.store_b_id} + "
+                f"{three_store.store_c_name or three_store.store_c_id}) and save "
+                f"€{three_store.saving_vs_single} versus the cheapest single store."
+            )
+        else:
+            assert three_store.improvement_vs_pair is not None
+            note = (
+                f"Visit three stores ({three_store.store_a_name or three_store.store_a_id} + "
+                f"{three_store.store_b_name or three_store.store_b_id} + "
+                f"{three_store.store_c_name or three_store.store_c_id}): "
+                f"€{three_store.improvement_vs_pair} cheaper than the best "
+                f"two-store visit (total €{three_store.total})."
+            )
+        # The completion-territory branches are recommended even when
+        # coverage is thin (the pair's precedent); attach the caveat.
+        if not three_store.trustworthy:
+            note += f" Caveat: {three_store.untrustworthy_reason}."
+    elif pair_recommended and pair is not None:
         recommendation = "pair"
         if single is None:
             note = (
@@ -641,33 +1074,44 @@ def optimize_basket(
                 f"€{single.total}. A two-store visit could not be assessed: "
                 f"{pair.untrustworthy_reason}."
             )
+        elif pair.saving_vs_single == Decimal(0):
+            note = (
+                f"Buy everything at {single.name or single.store_id} for "
+                f"€{single.total}. The best two-store visit also totals "
+                f"€{pair.total} — a second visit saves nothing."
+            )
+        elif pair.saving_vs_single is not None and pair.saving_vs_single < Decimal(0):
+            extra = -pair.saving_vs_single
+            note = (
+                f"Buy everything at {single.name or single.store_id} for "
+                f"€{single.total}. A second visit would cost €{extra} more "
+                f"(best pair totals €{pair.total}) — one store is enough."
+            )
         else:
+            # 0 < saving < threshold: the issue #147 case — a second visit
+            # saves something, but not enough to be worth the trip.
             assert pair.saving_vs_single is not None
-            if pair.saving_vs_single > Decimal(0):
-                # Unreachable in this branch (a strictly cheaper pair would
-                # have been recommended), kept as a guard against regressions.
-                recommendation = "pair"  # pragma: no cover
-                note = "unreachable"  # pragma: no cover
-            elif pair.saving_vs_single == Decimal(0):
-                note = (
-                    f"Buy everything at {single.name or single.store_id} for "
-                    f"€{single.total}. The best two-store visit also totals "
-                    f"€{pair.total} — a second visit saves nothing."
-                )
-            else:
-                extra = -pair.saving_vs_single
-                note = (
-                    f"Buy everything at {single.name or single.store_id} for "
-                    f"€{single.total}. A second visit would cost €{extra} more "
-                    f"(best pair totals €{pair.total}) — one store is enough."
-                )
+            note = (
+                f"Buy everything at {single.name or single.store_id} for "
+                f"€{single.total}. A two-store visit would save only "
+                f"€{pair.saving_vs_single} — below the "
+                f"€{min_saving_required_eur} minimum to be worth the trip."
+            )
     else:
         recommendation = "none"
         note = (
             f"No store option available: {single_reason}. {pair_reason or ''}".strip()
         )
 
-    degraded = recommendation == "none" or (pair is not None and not pair.trustworthy)
+    degraded = (
+        recommendation == "none"
+        or (pair is not None and not pair.trustworthy)
+        or (
+            recommendation == "three_store"
+            and three_store is not None
+            and not three_store.trustworthy
+        )
+    )
 
     return BasketOptimization(
         basket_size=n_items,
@@ -680,4 +1124,7 @@ def optimize_basket(
         note=note,
         coverage=coverage,
         degraded=degraded,
+        three_store=three_store,
+        three_store_reason=three_store_reason,
+        min_saving_required_eur=min_saving_required_eur,
     )

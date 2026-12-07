@@ -17,9 +17,13 @@ Contract under test (agreed seam, web/lib/api.ts ``getTwoStorePlan``):
 - duplicate EANs are summed SERVER-SIDE (documented behaviour);
 - malformed qty (non-int, <1, bool, missing) → 400 (optimiser raises
   ValueError/TypeError, the endpoint maps it);
-- a two-store claim is made ONLY when the pair saves > €0 over the best
-  single store ("never render najjeftinije over an empty set"); ties and
-  losses fall back to ``recommendation: "single"``;
+- a two-store SAVING claim is made ONLY when the pair saves at least
+  max(€2.00, 5 % of the best single-store total) over the best single
+  store (issue #147: the live Virovitica case recommended a pair saving
+  €0.15); ties, losses and sub-threshold savings fall back to
+  ``recommendation: "single"`` — the pair is still computed and reported;
+- a three-store visit is recommended only when it beats the best pair by
+  the same threshold (additive ``three_store`` field);
 - price extraction is COALESCE(special_price, regular_price) — the same
   ``_EFF`` expression the existing ``/v2/basket/`` endpoint uses.
 """
@@ -136,7 +140,8 @@ def api(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# 1. Two-store plan with a positive saving → recommendation "pair"
+# 1. Two-store plan with a positive (but sub-threshold) saving → "single"
+#    (issue #147); the pair is still computed and reported in the body.
 # ---------------------------------------------------------------------------
 
 
@@ -173,8 +178,12 @@ def test_two_store_plan_with_positive_saving(api):
     )
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["recommendation"] == "pair"
+    # Issue #147: the €1.00 saving is below the €2.00 floor, so the
+    # recommendation is "single" — but the pair is still reported in full.
+    assert body["recommendation"] == "single"
     assert body["degraded"] is False
+    assert body["min_saving_required_eur"] == 2.0
+    assert "below the" in body["note"]
     assert body["pair"]["total"] == 4.00
     assert body["pair"]["saving_vs_single"] == 1.00
     assert body["pair"]["trustworthy"] is True
