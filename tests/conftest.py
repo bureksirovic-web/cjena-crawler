@@ -13,6 +13,16 @@ DSN resolution (in order):
 3. otherwise: SKIP — unless CJENA_REQUIRE_V2_DB=1, in which case FAIL.
    (R6 lesson from BOARD.md: skip counts must be visible, never silent. The
    proving commands in api-v2-report.md always set CJENA_REQUIRE_V2_DB=1.)
+
+CI (issue #41): .github/workflows/ci.yml provisions a postgres service
+container, loads service/db/psql.sql, creates the cjena_ro/cjena_rw/
+cjena_reg roles and the /etc/cjena/*.cred files, and sets the
+CJENA_REQUIRE_*_DB=1 flags — so the DB-backed tests RUN in CI. The
+fail-closed guard at the bottom of this file is the backstop: if any
+DB-availability skip still happens while a require flag is set, the whole
+session FAILS (non-zero exit, banner listing the skipped nodeids). Green
+in CI therefore means the database-backed group actually ran, never that
+it silently skipped.
 """
 
 from __future__ import annotations
@@ -22,6 +32,7 @@ import os
 import subprocess
 
 import pytest
+from _pytest.reports import TestReport
 
 
 def _resolve_ro_dsn() -> str | None:
@@ -114,3 +125,65 @@ def dbq(v2_dsn):
         return asyncio.run(_fetch_rows(v2_dsn, sql, *args))
 
     return _q
+
+
+# --- Fail-closed skip guard (issue #41) -------------------------------------
+#
+# The per-fixture guards above already turn "DB expected but missing" into
+# a pytest.fail when the matching CJENA_REQUIRE_*_DB=1 flag is set. This
+# session-level guard is the backstop for DB-availability skips raised
+# ANYWHERE else in the suite (e.g. tests/test_codex_fixes.py,
+# tests/test_add_ean_112.py, tests/test_fold_visibility.py,
+# tests/test_search_*.py probe their own DSNs): if a require flag is set
+# and such a skip still happened, the session exits NON-ZERO with a banner
+# listing every skipped nodeid. CI cannot go green by silently skipping
+# (R6). Data-dependent skips ("slug not in the test DB", "no products in
+# seed DB", ...) are NOT availability skips and stay tolerated — they are
+# the tests' designed behaviour when the DB exists but is sparser than the
+# assertion needs.
+_DB_AVAILABILITY_SKIP_MARKERS = (
+    "no cjena_api_test DSN available",
+    "no registration test DB available",
+    "no cjena_rw DSN available",
+    "no local postgres reachable via sudo",
+    "live cjena DB unreachable",
+    "cannot derive a live-DB DSN",
+)
+_REQUIRE_DB_FLAGS = (
+    "CJENA_REQUIRE_V2_DB",
+    "CJENA_REQUIRE_REG_DB",
+    "CJENA_REQUIRE_DB",
+    "CJENA_CODEXFIX_REQUIRE_DB",
+)
+_db_availability_skips: list[str] = []
+
+
+def pytest_runtest_logreport(report: TestReport) -> None:
+    if not report.skipped:
+        return
+    reason = getattr(report.longrepr, "reason", None) or str(report.longrepr)
+    if any(marker in reason for marker in _DB_AVAILABILITY_SKIP_MARKERS):
+        _db_availability_skips.append(f"{report.nodeid} :: {reason}")
+
+
+def pytest_sessionfinish(
+    session: pytest.Session, exitstatus: int | pytest.ExitCode
+) -> None:
+    if exitstatus != pytest.ExitCode.OK:
+        return
+    if not any(os.environ.get(flag) == "1" for flag in _REQUIRE_DB_FLAGS):
+        return
+    if not _db_availability_skips:
+        return
+    banner = "\n".join(_db_availability_skips)
+    print(
+        "\n"
+        "=" * 72 + "\nDB EXPECTED BUT MISSING — failing the session instead of "
+        "passing by skip (R6 / issue #41).\nA CJENA_REQUIRE_*_DB flag is "
+        "set, yet these DB-availability skips happened:\n"
+        + banner
+        + "\nFix the provisioning (CI service container, DSN env, cred "
+        "file) or unset the require flag deliberately.\n" + "=" * 72,
+        flush=True,
+    )
+    session.exitstatus = pytest.ExitCode.TESTS_FAILED
