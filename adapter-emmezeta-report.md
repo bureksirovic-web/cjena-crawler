@@ -1,10 +1,11 @@
 # adapter-emmezeta report — Cjena.hr issue #514
 
 **Lane:** `adapter-emmezeta` · **Branch:** `lane/adapter-emmezeta` · **Worktree:** `/home/tomi/worktrees/cjena-crawler/adapter-emmezeta`
+**PR:** https://github.com/bureksirovic-web/cjena-crawler/pull/82 (open, CI green)
 
 ## Verdict
 
-**DONE (local checks green).** A new Emmezeta price-list adapter is implemented,
+**DONE — PR #82 open, CI green.** A new Emmezeta price-list adapter is implemented,
 tested against two real published CSV files, and proven to import into a scratch
 database. Cjena.hr reads only PUBLISHED price-list files (NN 101/2026, superseded
 by NN 132/2026); it never scrapes product pages.
@@ -13,7 +14,10 @@ by NN 132/2026); it never scrapes product pages.
 - `pytest -q -o addopts= .` — **1054 passed, 6 skipped** (full suite, re-run after
   fast-forwarding the branch onto `main`).
 - New adapter tests: **34 passed** (`tests/crawler/store/test_emmezeta.py`).
-- Scratch-DB import proof: see `evidence/adapter-emmezeta/scratch-import.txt`.
+- Scratch-DB import proof: **PASS** — see `evidence/adapter-emmezeta/scratch-import.txt`.
+- CI (build 3.13): **GREEN** after pinning `ModuleSpec`/`loader` types in the proof
+  script (`ty check`); initial CI failure was a real type error in the evidence
+  script, fixed in commit `3e31d97`. Not the #503 billing outage.
 
 ## What was built
 
@@ -221,6 +225,6 @@ not registered here (registry lane owns `crawl.py`), so adding it to
   the adapter.
 - **ZD2** ("Ul. 159. brigade 1") sits between Zadar headings on the locations page;
   likely Zadar city — follow-up with enrichment.
-- **CI billing outage #503:** if CI fails at ~2 s with "account payments have
-  failed", this lane is DONE-by-local-checks; record "CI blocked by #503; local
-  check green", no retry loop.
+- **CI billing outage #503:** did not occur for this lane — CI ran green. (If a
+  future run fails at ~2 s with "account payments have failed", that is the
+  billing outage, not this code; record "CI blocked by #503; local check green".)
