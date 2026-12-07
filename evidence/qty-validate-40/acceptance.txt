@@ -1,0 +1,8 @@
+All checks passed!
+142 files already formatted
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+11 passed, 1 warning in 0.41s
+
+full suite (tests/ -q -o addopts=):
+810 passed, 6 skipped, 17 warnings in 143.95s
+note: one earlier full run showed tests/test_robustness.py::test_ensure_schema_self_heals_a_stale_scratch_db FAILED (order-dependent flake, excluded file, not touched by this diff); it passes in isolation with AND without the diff, and the re-run of the full suite is fully green.

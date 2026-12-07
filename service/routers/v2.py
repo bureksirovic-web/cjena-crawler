@@ -130,6 +130,13 @@ router = APIRouter(
 
 MAX_BASKET_ITEMS = 50
 MAX_PLAN_RAW_ITEMS = 1000  # raw POST body cap for /v2/basket/plan/ (#89)
+# Per-LINE quantity cap for /v2/basket/plan/ (issue #40 / audit F09-S2): the
+# optimiser only sees MERGED values, so without a per-line bound a garbage qty
+# (0, negative, absurdly large) either hides inside a valid-looking sum or
+# passes unbounded. 999 units of one EAN in a single basket line is absurd for
+# a household shop; anything above is a 400, never silently clamped (the seam
+# contract: a malformed qty anywhere is a 400, never dropped).
+MAX_BASKET_LINE_QTY = 999
 # Store-count bound for /v2/basket/plan/ (cjena-hr#180): the optimizer's pair
 # scan is O(S^2*I); 80 is the documented public-endpoint bound (same value as
 # basket_opt.TRIPLE_SCAN_MAX_STORES). Beyond it the plan is computed on the
@@ -2353,10 +2360,12 @@ class BasketPlanItem(BaseModel):
     """One requested basket line.
 
     Typed loosely ON PURPOSE: ``ean``/``qty`` stay ``Any`` so pydantic never
-    coerces them, and the vendored optimiser (the single source of truth for
-    basket validation) rejects malformed quantities with ValueError/TypeError,
-    which this endpoint maps to 400. Pydantic 422 is reserved for structural
-    body errors only (missing ``town``, ``items`` not a list).
+    coerces them. Each line's qty is validated in the endpoint BEFORE any
+    duplicate-EAN summing (issue #40 / audit F09-S2) and mapped to 400; the
+    vendored optimiser then rejects malformed MERGED quantities with
+    ValueError/TypeError, which this endpoint also maps to 400. Pydantic 422
+    is reserved for structural body errors only (missing ``town``, ``items``
+    not a list).
     """
 
     ean: Any = None
@@ -2402,8 +2411,10 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
 
     Contract (agreed seam, web/lib/api.ts getTwoStorePlan):
     - duplicate EANs are summed SERVER-SIDE (normalised via normalize_barcode,
-      first-seen order preserved); a malformed qty anywhere is a 400, never
-      silently dropped — the optimiser validates every value;
+      first-seen order preserved); every line's qty is validated BEFORE the
+      summing (issue #40 / audit F09-S2: int-only, >= 1, <= MAX_BASKET_LINE_QTY)
+      and a malformed qty anywhere is a 400, never silently dropped — the
+      optimiser then validates every merged value;
     - prices come from the SAME COALESCE(special_price, regular_price) path
       (`_latest_prices` / `_EFF`) as GET /v2/basket/;
     - `degraded: true` means the data is partial (thin coverage or no single
@@ -2445,19 +2456,37 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
     if t is None:
         raise HTTPException(status_code=404, detail=f"Town '{payload.town}' not found")
 
-    # Sum duplicate EANs server-side. The first occurrence's qty is kept
-    # UNTOUCHED (no arithmetic) so the optimiser — not the summation — stays
-    # the validator of qty types; only genuine duplicates are added.
+    # Sum duplicate EANs server-side. Each line's qty is validated BEFORE
+    # any summing (issue #40 / audit F09-S2): the optimiser only ever sees
+    # MERGED values, so a garbage individual qty (non-int, bool, < 1, absurdly
+    # large) used to disappear into a valid-looking sum (0 + 5 = 5) or sail
+    # through unbounded (no upper bound existed). The first occurrence's qty
+    # is still kept UNTOUCHED (no arithmetic); only genuine duplicates are
+    # added, and the optimiser remains the final validator of the merged
+    # basket. Error wording mirrors service/basket_opt.py's own messages so
+    # clients see one consistent vocabulary for qty rejections.
     basket: dict[Any, Any] = {}
     try:
         for item in payload.items:
             ean = item.ean
+            qty = item.qty
+            if isinstance(qty, bool) or not isinstance(qty, int):
+                raise ValueError(
+                    f"quantity for ean {ean!r} must be an int, got {type(qty).__name__}"
+                )
+            if qty < 1:
+                raise ValueError(f"quantity for ean {ean!r} must be >= 1, got {qty}")
+            if qty > MAX_BASKET_LINE_QTY:
+                raise ValueError(
+                    f"quantity for ean {ean!r} must be <= {MAX_BASKET_LINE_QTY}, "
+                    f"got {qty}"
+                )
             key: Any = normalize_barcode(ean) if isinstance(ean, str) and ean else ean
             if key in basket:
-                basket[key] = basket[key] + item.qty
+                basket[key] = basket[key] + qty
             else:
-                basket[key] = item.qty
-    except TypeError as exc:  # unhashable ean, or bad-type qty arithmetic
+                basket[key] = qty
+    except (TypeError, ValueError) as exc:  # unhashable ean, or bad qty
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     if len(basket) > MAX_BASKET_ITEMS:
         raise HTTPException(
