@@ -785,6 +785,46 @@ async def _latest_prices(
     return [dict(r) for r in rows]
 
 
+def _cheapest_price_rows(
+    price_rows: list[dict[str, Any]], ean_by_cp: dict[int, str | None]
+) -> dict[tuple[int, str], dict[str, Any]]:
+    """(store_id, ean) → the CHEAPEST price row for that key. cjena-crawler#36.
+
+    When several retailer codes (chain_products of different products) map to
+    the same global product EAN, one store can have multiple price rows for
+    the same (store_id, ean). The old code overwrote the dict key without
+    comparing rows — last row won — so the basket price depended on the
+    internal code ordering of the price rows, and search could advertise one
+    price while the basket charged another.
+
+    Deterministic rule (order-independent): among the rows sharing a key, the
+    row with the LOWEST effective price wins; rows with a NULL effective
+    price rank last (used only when no priced row exists for the key); ties
+    are broken by the lowest chain_product_id. The result never depends on
+    the order rows arrive in.
+    """
+
+    def _rank(row: dict[str, Any]) -> tuple[int, Any, int]:
+        eff = row["eff_price"]
+        # (null-last flag, effective price, chain_product_id tiebreak)
+        return (
+            1 if eff is None else 0,
+            eff if eff is not None else 0,
+            row["chain_product_id"],
+        )
+
+    index: dict[tuple[int, str], dict[str, Any]] = {}
+    for row in price_rows:
+        ean = ean_by_cp.get(row["chain_product_id"])
+        if not ean:
+            continue
+        key = (row["store_id"], ean)
+        current = index.get(key)
+        if current is None or _rank(row) < _rank(current):
+            index[key] = row
+    return index
+
+
 def _product_payload(
     product: dict[str, Any], chains_rows: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -1939,12 +1979,13 @@ async def basket(
             list(ean_by_cp.keys()), today, store_ids, include_unavailable
         )
 
-    # (store_id, ean) → price row
-    price_index: dict[tuple[int, str], dict[str, Any]] = {}
-    for row in price_rows:
-        ean = ean_by_cp.get(row["chain_product_id"])
-        if ean:
-            price_index[(row["store_id"], ean)] = row
+    # (store_id, ean) → price row. cjena-crawler#36: when several retailer
+    # codes map to one global product, the same key can appear more than
+    # once; the CHEAPEST row wins deterministically (see _cheapest_price_rows)
+    # instead of the old last-row-wins overwrite.
+    price_index: dict[tuple[int, str], dict[str, Any]] = _cheapest_price_rows(
+        price_rows, ean_by_cp
+    )
 
     stores_out = []
     for sr in store_rows:
@@ -2523,12 +2564,14 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
     if ean_by_cp:
         price_rows = await _latest_prices(list(ean_by_cp.keys()), today, store_ids)
 
-    # (store_id, ean) → eff_price; a missing key means "not carried".
-    price_index: dict[tuple[int, str], Any] = {}
-    for row in price_rows:
-        ean = ean_by_cp.get(row["chain_product_id"])
-        if ean:
-            price_index[(row["store_id"], ean)] = _f(row["eff_price"])
+    # (store_id, ean) → eff_price of the CHEAPEST row; a missing key means
+    # "not carried". cjena-crawler#36: duplicate keys (several retailer codes
+    # mapping to one global product) are resolved deterministically by
+    # _cheapest_price_rows instead of the old last-row-wins overwrite.
+    price_index: dict[tuple[int, str], Any] = {
+        key: _f(row["eff_price"])
+        for key, row in _cheapest_price_rows(price_rows, ean_by_cp).items()
+    }
 
     if over_cap:
         # cjena-hr#247: price-first selection on the over-cap subset, using
