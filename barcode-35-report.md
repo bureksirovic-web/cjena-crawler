@@ -109,8 +109,9 @@ re-ran `lane-done`.
 
 ## Notes
 
-- Addendum from lead (applies after lane-done): PR title must reference
-  `bureksirovic-web/cjena-crawler#35`, not `cjena-hr#35`. After lane-done
-  creates the PR: `gh pr edit <N> -R bureksirovic-web/cjena-crawler --body`
-  with the body's first line `Fixes bureksirovic-web/cjena-crawler#35`.
+- Addendum from lead (applies after lane-done): DONE. lane-done had titled the
+  PR body "Fixes bureksirovic-web/cjena-hr#35"; corrected via
+  `gh pr edit 47 -R bureksirovic-web/cjena-crawler --body ...` so the body's
+  first line is `Fixes bureksirovic-web/cjena-crawler#35` (PR title was already
+  correct). Precedent: crawler PR #46.
 - No live API (:8123), no :3210, nothing restarted.
