@@ -1,0 +1,4 @@
+id,chain_code,code,type,address,city,zipcode,lat,lon,phone
+1,testchain,0001,supermarket,Testna 1,Zagreb,10000,45.815399,15.966595,+38510000000
+2,testchain,0002,supermarket,Testna 2,Split,21000,43.508133,16.440194,+38521000000
+3,testchain,0003,kiosk,Testna 3,Osijek,31000,,,

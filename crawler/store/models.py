@@ -53,6 +53,13 @@ class Store(BaseModel):
     city: str  # City location
     street_address: str  # Street address
     zipcode: str = ""  # Postal code (empty default if not available)
+    # Coordinates exactly as the chain's store source publishes them (issue
+    # #93). None means the source publishes no coordinate for this store; a
+    # coordinate is never invented (no centroids, no interpolation). Only the
+    # enrichment store map carries them today; chains whose price files carry
+    # no coordinates leave these None.
+    lat: Optional[float] = None  # Latitude (WGS84), None if not published
+    lon: Optional[float] = None  # Longitude (WGS84), None if not published
     items: List[Product] = Field(default_factory=list)  # Products in this store
 
     def __str__(self):

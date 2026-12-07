@@ -1,0 +1,24 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/cjena-crawler/coords-93/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/cjena-crawler/coords-93
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 14 items
+
+tests/crawler/store/test_store_coords.py::test_mapped_store_passes_through_published_coordinates PASSED [  7%]
+tests/crawler/store/test_store_coords.py::test_mapped_store_second_row_keeps_its_own_coordinates PASSED [ 14%]
+tests/crawler/store/test_store_coords.py::test_mapped_store_without_coord_columns_keeps_none PASSED [ 21%]
+tests/crawler/store/test_store_coords.py::test_mapped_store_empty_coord_cells_keep_none PASSED [ 28%]
+tests/crawler/store/test_store_coords.py::test_mapped_store_unknown_store_keeps_none PASSED [ 35%]
+tests/crawler/store/test_store_coords.py::test_parse_coord_accepts_dot_and_comma_decimals PASSED [ 42%]
+tests/crawler/store/test_store_coords.py::test_parse_coord_rejects_absent_empty_and_garbage PASSED [ 50%]
+tests/crawler/store/test_store_coords.py::test_parse_coord_rejects_out_of_range PASSED [ 57%]
+tests/crawler/store/test_store_coords.py::test_store_model_defaults_to_no_coordinates PASSED [ 64%]
+tests/crawler/store/test_store_coords.py::test_store_columns_append_lat_lon_at_the_end PASSED [ 71%]
+tests/crawler/store/test_store_coords.py::test_store_row_carries_coordinates_when_published PASSED [ 78%]
+tests/crawler/store/test_store_coords.py::test_store_row_keeps_none_when_not_published PASSED [ 85%]
+tests/crawler/store/test_store_coords.py::test_chain_writer_writes_coordinates_and_empty_cells PASSED [ 92%]
+tests/crawler/store/test_scratch_import_coords.py::test_import_stores_with_and_without_coordinates PASSED [100%]
+
+============================== 14 passed in 2.38s ==============================

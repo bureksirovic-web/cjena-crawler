@@ -1,4 +1,5 @@
 import datetime
+import math
 import re
 import unicodedata
 from contextlib import contextmanager
@@ -183,6 +184,9 @@ class BaseCrawler:
         # unknown token can't produce one log line per row.
         self._unknown_bool_values: set[str] = set()
 
+        # Same once-per-value reporting for unparsable coordinates (#93).
+        self._unknown_coord_values: set[str] = set()
+
         # Logged once per run for the same reason
         self._scientific_barcode_logged = False
 
@@ -292,6 +296,44 @@ class BaseCrawler:
             self._unknown_bool_values.add(text)
             logger.warning(f"{self.CHAIN}: unknown boolean value {value!r}")
         return None
+
+    def parse_coord(self, value: str | None, limit: float) -> float | None:
+        """
+        Parse one coordinate published by a store source (issue #93).
+
+        Accepts a decimal float, with `.` or `,` as the decimal separator.
+        A value that does not parse, is not finite, or is outside the given
+        WGS84 range (pass 90 for latitude, 180 for longitude) returns None:
+        a coordinate the source does not really publish stays None, never a
+        guess. Unparsable values are reported once per distinct value, like
+        parse_bool.
+
+        Args:
+            value: Raw coordinate string, or None if the column is absent.
+            limit: Absolute value the coordinate must not exceed.
+
+        Returns:
+            The coordinate as float, or None when absent or unparsable.
+        """
+        if value is None:
+            return None
+
+        text = str(value).strip()
+        if not text:
+            return None
+
+        try:
+            coord = float(text.replace(",", "."))
+        except ValueError:
+            coord = float("nan")
+
+        if not math.isfinite(coord) or abs(coord) > limit:
+            if text not in self._unknown_coord_values:
+                self._unknown_coord_values.add(text)
+                logger.warning(f"{self.CHAIN}: unparsable coordinate {value!r}")
+            return None
+
+        return coord
 
     def _throttle(self, url: str) -> None:
         """
@@ -1014,12 +1056,17 @@ class BaseCrawler:
         For chains whose files carry no usable store address. An unknown store
         is kept with empty details, so its prices are not lost.
 
+        Coordinates are passed through exactly as the map carries them
+        (issue #93): a row without a lat/lon value, or with one the map does
+        not really publish, yields None — never an invented coordinate.
+
         Args:
             store_id: Store code, as in the code column of enrichment/stores.csv
             name: Store name
 
         Returns:
-            Store with the type and address from the map, without products
+            Store with the type, address and coordinates from the map,
+            without products
         """
         info = load_store_map(self.CHAIN).get(store_id)
         if info is None:
@@ -1037,6 +1084,8 @@ class BaseCrawler:
             city=info.get("city", ""),
             street_address=info.get("address", ""),
             zipcode=info.get("zipcode", ""),
+            lat=self.parse_coord(info.get("lat"), 90.0),
+            lon=self.parse_coord(info.get("lon"), 180.0),
         )
 
     def iter_stores(self, date: datetime.date) -> Generator[Store, None, None]:
