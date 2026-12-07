@@ -341,14 +341,32 @@ class PostgresDatabase(Database):
         """
         Add an empty product with only EAN barcode info.
 
+        Issue #112: two importers importing different chains concurrently
+        can hit the same EAN (measured collisions: 9062300131380 in both
+        plodine and spar, 4008600433750 in both bipa and spar); the bare
+        INSERT then raised UniqueViolationError (``products_ean_key``) and
+        an import interrupted mid products-phase poisoned the chain re-run.
+        Mirrors the ON CONFLICT form accepted in ``add_many_chain_products``
+        (issue #82): on conflict the row is left as-is and RETURNING still
+        yields the EXISTING id, so the same EAN twice is idempotent and
+        concurrent inserts of the same EAN both succeed. (The #82-style
+        ``WHERE ... IS DISTINCT FROM`` guard cannot be used here: a false
+        WHERE makes ON CONFLICT DO UPDATE return zero rows, and this
+        caller needs the id back via RETURNING.)
+
         Args:
             ean: The EAN code to add.
 
         Returns:
-            The database ID of the created product.
+            The database ID of the product — the existing row's id when
+            the EAN was already present (no exception).
         """
         return await self._fetchval(
-            "INSERT INTO products (ean) VALUES ($1) RETURNING id",
+            """
+            INSERT INTO products (ean) VALUES ($1)
+            ON CONFLICT (ean) DO UPDATE SET ean = EXCLUDED.ean
+            RETURNING id
+            """,
             ean,
         )
 

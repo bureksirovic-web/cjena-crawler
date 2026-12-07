@@ -1,0 +1,133 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/cjena-crawler/add-ean-race-112/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/cjena-crawler/add-ean-race-112
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 3 items
+
+tests/test_add_ean_112.py::test_same_ean_twice_returns_same_id FAILED    [ 33%]
+tests/test_add_ean_112.py::test_concurrent_same_ean_inserts_both_succeed FAILED [ 66%]
+tests/test_add_ean_112.py::test_different_ean_still_creates_new_row PASSED [100%]
+
+=================================== FAILURES ===================================
+_____________________ test_same_ean_twice_returns_same_id ______________________
+
+    def test_same_ean_twice_returns_same_id():
+        """(a) The core falsifier: inserting the same EAN twice returns the
+        SAME id and raises no error.
+    
+        Pre-fix (bare INSERT): the second call raises
+        asyncpg.exceptions.UniqueViolationError -> test FAILS (red).
+        Post-fix (ON CONFLICT DO UPDATE): both calls return the existing id.
+        """
+    
+        async def scenario(db):
+            id1 = await db.add_ean(EAN_A)
+            id2 = await db.add_ean(EAN_A)
+            assert id1 == id2, f"same EAN returned different ids: {id1} vs {id2}"
+    
+>       asyncio.run(_scenario(scenario))
+
+tests/test_add_ean_112.py:136: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/test_add_ean_112.py:109: in _scenario
+    return await corofn(db, *args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_add_ean_112.py:133: in scenario
+    id2 = await db.add_ean(EAN_A)
+          ^^^^^^^^^^^^^^^^^^^^^^^
+service/db/psql.py:350: in add_ean
+    return await self._fetchval(
+service/db/psql.py:115: in _fetchval
+    return await conn.fetchval(query, *args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/asyncpg/connection.py:714: in fetchval
+    data = await self._execute(query, args, 1, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/asyncpg/connection.py:1864: in _execute
+    result, _ = await self.__execute(
+.venv/lib/python3.13/site-packages/asyncpg/connection.py:1961: in __execute
+    result, stmt = await self._do_execute(
+.venv/lib/python3.13/site-packages/asyncpg/connection.py:2024: in _do_execute
+    result = await executor(stmt, None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+>   ???
+E   asyncpg.exceptions.UniqueViolationError: duplicate key value violates unique constraint "products_ean_key"
+E   DETAIL:  Key (ean)=(9900000000112) already exists.
+
+asyncpg/protocol/protocol.pyx:206: UniqueViolationError
+________________ test_concurrent_same_ean_inserts_both_succeed _________________
+
+    def test_concurrent_same_ean_inserts_both_succeed():
+        """(b) Two concurrent inserts of the same EAN (asyncio.gather over two
+        pooled connections) BOTH succeed and return the same id.
+    
+        This is the production race shape: two importer processes importing
+        different chains hit the same EAN at the same time. Pre-fix, one of
+        the two coroutines raises UniqueViolationError -> gather FAILS (red).
+        min_size=2 on the pool guarantees two distinct backend connections.
+        """
+    
+        async def scenario(db):
+            id1, id2 = await asyncio.gather(
+                db.add_ean(EAN_B),
+                db.add_ean(EAN_B),
+            )
+            assert id1 == id2, f"concurrent inserts returned different ids: {id1} vs {id2}"
+    
+>       asyncio.run(_scenario(scenario))
+
+tests/test_add_ean_112.py:156: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/test_add_ean_112.py:109: in _scenario
+    return await corofn(db, *args)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_add_ean_112.py:150: in scenario
+    id1, id2 = await asyncio.gather(
+service/db/psql.py:350: in add_ean
+    return await self._fetchval(
+service/db/psql.py:115: in _fetchval
+    return await conn.fetchval(query, *args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/asyncpg/connection.py:714: in fetchval
+    data = await self._execute(query, args, 1, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/asyncpg/connection.py:1864: in _execute
+    result, _ = await self.__execute(
+.venv/lib/python3.13/site-packages/asyncpg/connection.py:1961: in __execute
+    result, stmt = await self._do_execute(
+.venv/lib/python3.13/site-packages/asyncpg/connection.py:2024: in _do_execute
+    result = await executor(stmt, None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+>   ???
+E   asyncpg.exceptions.UniqueViolationError: duplicate key value violates unique constraint "products_ean_key"
+E   DETAIL:  Key (ean)=(9900000000129) already exists.
+
+asyncpg/protocol/protocol.pyx:206: UniqueViolationError
+=========================== short test summary info ============================
+FAILED tests/test_add_ean_112.py::test_same_ean_twice_returns_same_id - async...
+FAILED tests/test_add_ean_112.py::test_concurrent_same_ean_inserts_both_succeed
+========================= 2 failed, 1 passed in 0.61s ==========================
