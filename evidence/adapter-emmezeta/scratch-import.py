@@ -39,6 +39,7 @@ sys.path.insert(0, str(REPO_ROOT))
 _spec = importlib.util.spec_from_file_location(
     "_db_provision", REPO_ROOT / "tests" / "_db_provision.py"
 )
+assert _spec is not None and _spec.loader is not None
 _db_provision = importlib.util.module_from_spec(_spec)
 sys.modules["_db_provision"] = _db_provision
 _spec.loader.exec_module(_db_provision)
