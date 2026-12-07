@@ -270,11 +270,15 @@ def test_v2_router_has_no_mutating_routes(client):
     # POST /v2/basket/plan/ — pure computation over already-published prices
     # (no writes; bounded input; rate-limited; read-only SQL with a 2 s
     # statement_timeout; response carries public price data only).
+    # Issue #278 added a third: POST /v2/basket/lines — generic-line basket
+    # comparison, same threat class as #89 (pure computation over published
+    # prices; read-only cjena_ro pool; bounded input <=50 lines / qty,amount
+    # <=999 else 422; router-level rate limiting; public price data only).
     # Any new mutating route must be listed here deliberately — the
     # assertion fails closed on surprises.
     import service.main as main
 
-    sanctioned_post = {"/v2/users/", "/v2/basket/plan/"}
+    sanctioned_post = {"/v2/users/", "/v2/basket/plan/", "/v2/basket/lines"}
     for route in main.app.routes:
         path = getattr(route, "path", "")
         if path.startswith("/v2"):

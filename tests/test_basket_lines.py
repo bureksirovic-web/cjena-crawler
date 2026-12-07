@@ -1,0 +1,659 @@
+"""POST /v2/basket/lines tests — cjena-hr #278 (generic-line compare).
+
+Offline by construction: every test fakes the v2 pool
+(``service.routers.v2._v2db``) and the two price/match helpers
+(``_search_matched_product_ids``, ``_latest_prices``), so the whole contract
+is provable WITHOUT a database — the same pattern as
+tests/test_api_basket.py::test_basket_boundary_offline_fake_db.
+
+Covered (contract comment 7493017093, FROZEN):
+- line validation: 422 field-level errors (amount, unit, qty, both/neither
+  of query/ean, > 50 lines);
+- the F3 relevance whitelist: "mlijeko" matches "MLIJEKO 2,4 L" but NOT
+  "ČOKOLADA S MLIJEKOM" / "MLIJEČNI NAPITAK" / "VRČ ZA MLIJEKO";
+- unit pricing: chosen unit_price (€/kg|l|kom) × requested amount;
+- missing lines are never dropped (missing: true, price: null);
+- EAN lines bypass the guard; unknown EANs reported, not fatal;
+- ambiguous: <= 3 suggestions per unpinned line with >= 2 eligible
+  candidates; single-candidate lines are not ambiguous;
+- ranking: complete stores only, total asc (F7);
+- split: F8 threshold — offered only when saving >= max(€2.00, 5 % of the
+  best single total), else null; completion claims exempt.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+import service.basket_lines as bl
+import service.routers.v2 as v2mod
+
+
+# ---------------------------------------------------------------------------
+# Pure validation tests (no DB, no HTTP)
+# ---------------------------------------------------------------------------
+
+
+def test_validate_lines_defaults_and_ean():
+    parsed = bl._validate_lines(
+        [
+            {"query": "mlijeko"},  # amount defaults to 1, no unit
+            {"query": "ulje", "amount": 1, "unit": "l"},
+            {"ean": "3858881320017", "qty": 2},
+            {"ean": "3858881320017"},  # qty defaults to 1
+        ]
+    )
+    assert isinstance(parsed[0], bl.QueryLine)
+    assert parsed[0].amount == Decimal(1)
+    assert parsed[0].unit is None
+    assert parsed[0].family is None
+    assert isinstance(parsed[1], bl.QueryLine)
+    assert parsed[1].unit == "l"
+    assert parsed[1].family is v2mod.QuantityFamily.VOLUME
+    assert isinstance(parsed[2], bl.EanLine)
+    assert parsed[2].ean == "3858881320017"
+    assert parsed[2].qty == 2
+    assert isinstance(parsed[3], bl.EanLine)
+    assert parsed[3].qty == 1
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        [{"query": "mlijeko", "amount": "two"}],  # amount not a number
+        [{"query": "mlijeko", "amount": 0}],  # amount <= 0
+        [{"query": "mlijeko", "unit": "par"}],  # unknown unit token
+        [{"query": "mlijeko", "unit": 5}],  # unit not a string
+        [{"query": ""}],  # empty query
+        [{"query": "mlijeko", "ean": "123"}],  # both query and ean
+        [{}],  # neither query nor ean
+        ["mlijeko"],  # line not an object
+        [{"ean": "123", "qty": 1.5}],  # qty not an integer
+        [{"ean": "123", "qty": 0}],  # qty below range
+        [{"ean": "123", "qty": 1000}],  # qty above MAX_LINE_QTY
+        [{"ean": ""}],  # empty ean
+    ],
+)
+def test_validate_lines_field_errors(lines):
+    with pytest.raises(bl.LineValidationError) as exc:
+        bl._validate_lines(lines)
+    errors = exc.value.errors
+    assert errors, "expected at least one field-level error"
+    for err in errors:
+        assert "loc" in err and "msg" in err
+        assert err["loc"][0] == "lines"
+
+
+def test_validate_lines_over_bound():
+    with pytest.raises(bl.LineValidationError) as exc:
+        bl._validate_lines([{"query": f"q{i}"} for i in range(bl.MAX_LINES + 1)])
+    assert exc.value.errors[0]["loc"] == ["lines"]
+
+
+# ---------------------------------------------------------------------------
+# Relevance whitelist — the contract's worked example
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        ("MLIJEKO 2,4 L", True),  # whole word "mlijeko" present
+        ("DAVA MLIJEKO 2,4 L", True),  # brand prefix does not matter
+        ("ČOKOLADA S MLIJEKOM", False),  # "mlijekom" != "mlijeko"
+        ("MLIJEČNI NAPITAK", False),  # "mlijecni" != "mlijeko"
+        ("Mlijeko cijelo", True),  # case folded; whole word present
+    ],
+)
+def test_word_whitelist(name, expected):
+    assert bl._passes_word_whitelist(name, "mlijeko") is expected
+
+
+def test_accessory_guard():
+    # "VRČ ZA MLIJEKO" carries the accessory marker "za" -> demoted for the
+    # query "mlijeko" (the marker is not part of the query itself)
+    assert bl._passes_accessory_guard("VRČ ZA MLIJEKO", "mlijeko") is False
+    # #218: markers contained in the query itself are exempt — with the whole
+    # phrase as query, both "vrc" and "za" are exempt -> not demoted
+    assert bl._passes_accessory_guard("VRČ ZA MLIJEKO", "vrc za mlijeko") is True
+    assert bl._passes_accessory_guard("MLIJEKO 2,4 L", "mlijeko") is True
+
+
+# ---------------------------------------------------------------------------
+# Split threshold (F8 / #147) — pure function
+# ---------------------------------------------------------------------------
+
+
+def _store(sid):
+    return {"store_id": sid, "lat": 45.0, "lon": 18.0}
+
+
+def test_split_offered_when_saving_beats_threshold():
+    # best single = store 1 at 10.00; pair (1,2) = 5.00 -> saving 5.00
+    # >= max(2.00, 0.50) -> offered
+    prices = {1: {0: 5.00}, 2: {0: 6.00}}
+    out = bl._compute_split(
+        [_store(1), _store(2)], {"lat": 45.0, "lon": 18.0}, prices, 1, 10.00
+    )
+    assert out == {"store_a": 1, "store_b": 2, "total": 5.00, "saving": 5.00}
+
+
+def test_split_null_when_saving_below_threshold():
+    # best single = 10.00; pair saves 0.15 (the #147 live case) < max(2.00, 0.50)
+    prices = {1: {0: 9.85}, 2: {0: 10.00}}
+    out = bl._compute_split(
+        [_store(1), _store(2)], {"lat": 45.0, "lon": 18.0}, prices, 1, 10.00
+    )
+    assert out is None
+
+
+def test_split_null_when_no_pair_covers_every_line():
+    prices = {1: {0: 5.00}, 2: {1: 6.00}}  # each covers one line only
+    out = bl._compute_split(
+        [_store(1), _store(2)], {"lat": 45.0, "lon": 18.0}, prices, 2, 10.00
+    )
+    assert out is None
+
+
+def test_split_completion_claim_exempt():
+    # no single store completes the list -> best single total is None ->
+    # the covering pair is returned with saving: null (exempt, #147)
+    prices = {1: {0: 5.00}, 2: {1: 6.00}}
+    out = bl._compute_split(
+        [_store(1), _store(2)], {"lat": 45.0, "lon": 18.0}, prices, 2, None
+    )
+    assert out == {"store_a": 1, "store_b": 2, "total": 11.00, "saving": None}
+
+
+# ---------------------------------------------------------------------------
+# End-to-end through the route (fake DB)
+# ---------------------------------------------------------------------------
+
+
+def _make_client(
+    monkeypatch, town_row, stores, products, chain_products, prices, matches
+):
+    """Wire a FakeV2Db + helper stubs onto the v2 router and return a client.
+
+    ``prices`` maps chain_product_id -> {store_id: eff_price};
+    ``matches`` maps query -> [(product_id, score), ...] (search order).
+    """
+
+    class FakeV2Db:
+        async def fetchrow(self, sql, *args):
+            if "cjena.towns" in sql:
+                return town_row if args[0] == town_row["slug"] else None
+            return None
+
+        async def fetch(self, sql, *args):
+            if "cjena.store_town" in sql:
+                return stores
+            if "public.products" in sql and "ean = ANY" in sql:
+                ean = args[0][0]
+                return [p for p in products if p["ean"] == ean]
+            if "public.products" in sql:
+                ids = set(args[0])
+                return [p for p in products if p["id"] in ids]
+            if "public.chain_products" in sql:
+                pids = set(args[0])
+                return [cp for cp in chain_products if cp["product_id"] in pids]
+            return []
+
+    async def fake_matched(q, limit, chain_ids, fuzzy):
+        return matches.get(q, [])[:limit]
+
+    async def fake_latest(cp_ids, date, store_ids, include_unavailable=False):
+        rows = []
+        for cp_id in cp_ids:
+            for sid, eff in prices.get(cp_id, {}).items():
+                if store_ids is None or sid in store_ids:
+                    rows.append(
+                        {"chain_product_id": cp_id, "store_id": sid, "eff_price": eff}
+                    )
+        return rows
+
+    monkeypatch.setattr(v2mod, "_v2db", lambda: FakeV2Db())
+    monkeypatch.setattr(v2mod, "_search_matched_product_ids", fake_matched)
+    monkeypatch.setattr(v2mod, "_latest_prices", fake_latest)
+    app = FastAPI()
+    app.include_router(v2mod.router, prefix="/v2")
+    return TestClient(app)
+
+
+def test_endpoint_happy_path_whitelist_and_missing(monkeypatch):
+    """The contract's worked example end to end.
+
+    Town with two stores. Line 0 "mlijeko" amount 2: store 1 prices
+    "MLIJEKO 2,4 L" (2,40 € -> 1,00 €/l -> line price 2,00 €) while store 2
+    only carries the guard-rejected "ČOKOLADA S MLIJEKOM" and the accessory
+    "VRČ ZA MLIJEKO" -> store 2's line 0 is missing, never dropped. Line 1
+    "kruh" is missing everywhere. The EAN line bypasses the guard.
+    """
+    town = {"id": 1, "slug": "fakestown", "name": "Fakestown", "lat": 45.0, "lon": 18.0}
+    stores = [
+        {
+            "store_id": 1,
+            "chain_code": "lidl",
+            "store_code": "S1",
+            "address": "Ulica 1",
+            "lat": 45.0,
+            "lon": 18.0,
+        },
+        {
+            "store_id": 2,
+            "chain_code": "spar",
+            "store_code": "S2",
+            "address": "Ulica 2",
+            "lat": 45.1,
+            "lon": 18.1,
+        },
+    ]
+    products = [
+        {"id": 10, "ean": "111", "name": None},  # MLIJEKO 2,4 L (name on cp)
+        {"id": 20, "ean": "222", "name": None},  # ČOKOLADA S MLIJEKOM
+        {"id": 30, "ean": "333", "name": None},  # VRČ ZA MLIJEKO
+        {"id": 40, "ean": "444", "name": None},  # KRUH
+    ]
+    chain_products = [
+        {
+            "id": 100,
+            "product_id": 10,
+            "code": "c10",
+            "name": "MLIJEKO 2,4 L",
+            "unit": "L",
+            "quantity": "2,4",
+        },
+        {
+            "id": 200,
+            "product_id": 20,
+            "code": "c20",
+            "name": "ČOKOLADA S MLIJEKOM",
+            "unit": "kg",
+            "quantity": "0,2",
+        },
+        {
+            "id": 300,
+            "product_id": 30,
+            "code": "c30",
+            "name": "VRČ ZA MLIJEKO",
+            "unit": "ml",
+            "quantity": "250",
+        },
+        {
+            "id": 400,
+            "product_id": 40,
+            "code": "c40",
+            "name": "KRUH",
+            "unit": "kg",
+            "quantity": "0,5",
+        },
+    ]
+    prices = {
+        100: {1: Decimal("2.40")},  # store 1: milk 2,40 € / 2,4 l -> 1,00 €/l
+        200: {2: Decimal("3.00")},  # store 2: chocolate (guard-rejected)
+        300: {2: Decimal("1.50")},  # store 2: pitcher (accessory-demoted)
+        # bread (cp 400) has NO price row anywhere -> missing in every store
+    }
+    matches = {"mlijeko": [(10, 0.9), (20, 0.5), (30, 0.4)], "kruh": [(40, 0.8)]}
+    client = _make_client(
+        monkeypatch, town, stores, products, chain_products, prices, matches
+    )
+
+    r = client.post(
+        "/v2/basket/lines",
+        json={
+            "town": "fakestown",
+            "lines": [
+                {"query": "mlijeko", "amount": 2},
+                {"query": "kruh"},
+            ],
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["town"] == "fakestown"
+    assert body["town_name"] == "Fakestown"
+
+    by_id = {s["store_id"]: s for s in body["stores"]}
+    s1, s2 = by_id[1], by_id[2]
+
+    # store 1: milk priced 1,00 €/l × 2 = 2,00 €; bread missing (no price row)
+    line0 = s1["lines"][0]
+    assert line0["line"] == 0
+    assert line0["query"] == "mlijeko"
+    assert line0["missing"] is False
+    assert line0["chosen"]["name"] == "MLIJEKO 2,4 L"
+    assert line0["chosen"]["unit_price"] == "1,00 €/l"
+    assert line0["chosen"]["pack"] == "2,4 l"
+    assert line0["price"] == 2.0
+    assert s1["lines"][1]["missing"] is True
+    assert s1["lines"][1]["chosen"] is None
+    assert s1["lines"][1]["price"] is None
+    assert s1["complete"] is False
+    assert s1["missing_count"] == 1
+    assert s1["total"] is None
+
+    # store 2: milk line MISSING (only guard-rejected candidates priced)
+    assert s2["lines"][0]["missing"] is True
+    assert s2["missing_count"] == 2
+    assert s2["total"] is None
+
+    # ranking: complete stores only -> none complete here
+    assert body["ranking"] == []
+    # split: no pair covers both lines (store 1 lacks nothing? bread is
+    # missing everywhere) -> null
+    assert body["split"] is None
+    # ambiguous: "mlijeko" has exactly 1 eligible priced candidate -> not
+    # ambiguous; "kruh" has 0 -> not ambiguous
+    assert body["ambiguous"] == []
+    assert body["unknown_eans"] == []
+
+
+def test_endpoint_ambiguous_and_ean_lines(monkeypatch):
+    """Ambiguity: a query line with >= 2 eligible candidates priced in town
+    carries <= 3 suggestions. EAN lines bypass the guard (the product is
+    priced even when its name would fail the whitelist) and unknown EANs are
+    reported, not fatal."""
+    town = {"id": 1, "slug": "fakestown", "name": "Fakestown", "lat": 45.0, "lon": 18.0}
+    stores = [
+        {
+            "store_id": 1,
+            "chain_code": "lidl",
+            "store_code": "S1",
+            "address": "Ulica 1",
+            "lat": 45.0,
+            "lon": 18.0,
+        },
+    ]
+    products = [
+        {"id": 10, "ean": "111", "name": None},
+        {"id": 11, "ean": "112", "name": None},
+        {"id": 12, "ean": "113", "name": None},
+        {"id": 13, "ean": "114", "name": None},
+        {"id": 99, "ean": "999", "name": None},  # pinned by EAN; name fails whitelist
+    ]
+    chain_products = [
+        {
+            "id": 100,
+            "product_id": 10,
+            "code": "c10",
+            "name": "MLIJEKO 2,4 L",
+            "unit": "L",
+            "quantity": "2,4",
+        },
+        {
+            "id": 110,
+            "product_id": 11,
+            "code": "c11",
+            "name": "MLIJEKO 1 L",
+            "unit": "L",
+            "quantity": "1",
+        },
+        {
+            "id": 120,
+            "product_id": 12,
+            "code": "c12",
+            "name": "MLIJEKO 0,5 L",
+            "unit": "L",
+            "quantity": "0,5",
+        },
+        {
+            "id": 130,
+            "product_id": 13,
+            "code": "c13",
+            "name": "ČOKOLADA S MLIJEKOM",
+            "unit": "kg",
+            "quantity": "0,2",
+        },
+        {
+            "id": 990,
+            "product_id": 99,
+            "code": "c99",
+            "name": "ČOKOLADA S MLIJEKOM",
+            "unit": "kg",
+            "quantity": "0,1",
+        },
+    ]
+    prices = {
+        100: {1: Decimal("2.40")},
+        110: {1: Decimal("1.10")},
+        120: {1: Decimal("0.60")},
+        130: {1: Decimal("3.00")},  # guard-rejected for "mlijeko"
+        990: {1: Decimal("1.00")},  # EAN line: priced despite the name
+    }
+    matches = {
+        "mlijeko": [(10, 0.9), (11, 0.8), (12, 0.7), (13, 0.5)],
+    }
+    client = _make_client(
+        monkeypatch, town, stores, products, chain_products, prices, matches
+    )
+
+    r = client.post(
+        "/v2/basket/lines",
+        json={
+            "town": "fakestown",
+            "lines": [
+                {"query": "mlijeko"},
+                {"ean": "999", "qty": 2},
+                {"ean": "0000000000000"},  # unknown
+            ],
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+
+    # ambiguous: 3 eligible candidates priced (<= 3 suggestions), in
+    # relevance order; the chocolate is excluded.
+    assert len(body["ambiguous"]) == 1
+    amb = body["ambiguous"][0]
+    assert amb["line"] == 0
+    assert amb["query"] == "mlijeko"
+    assert [s["name"] for s in amb["suggestions"]] == [
+        "MLIJEKO 2,4 L",
+        "MLIJEKO 1 L",
+        "MLIJEKO 0,5 L",
+    ]
+
+    # EAN line: bypasses the guard — chosen even though the name would fail
+    # the whitelist; price = eff × qty = 1,00 × 2 = 2,00
+    ean_line = body["stores"][0]["lines"][1]
+    assert ean_line["missing"] is False
+    assert ean_line["chosen"]["ean"] == "999"
+    assert ean_line["price"] == 2.0
+
+    # unknown EAN reported, line missing, not fatal
+    assert body["unknown_eans"] == ["0000000000000"]
+    assert body["stores"][0]["lines"][2]["missing"] is True
+
+
+def test_endpoint_ranking_and_split(monkeypatch):
+    """Ranking: complete stores only, total asc. Split: offered only when the
+    saving beats max(€2.00, 5 % of the best single total)."""
+    town = {"id": 1, "slug": "fakestown", "name": "Fakestown", "lat": 45.0, "lon": 18.0}
+    stores = [
+        {
+            "store_id": 1,
+            "chain_code": "lidl",
+            "store_code": "S1",
+            "address": "Ulica 1",
+            "lat": 45.0,
+            "lon": 18.0,
+        },
+        {
+            "store_id": 2,
+            "chain_code": "spar",
+            "store_code": "S2",
+            "address": "Ulica 2",
+            "lat": 45.0,
+            "lon": 18.0,
+        },
+        {
+            "store_id": 3,
+            "chain_code": "konza",
+            "store_code": "S3",
+            "address": "Ulica 3",
+            "lat": 45.0,
+            "lon": 18.0,
+        },
+    ]
+    products = [
+        {"id": 10, "ean": "111", "name": None},
+        {"id": 20, "ean": "222", "name": None},
+    ]
+    chain_products = [
+        {
+            "id": 100,
+            "product_id": 10,
+            "code": "c10",
+            "name": "MLIJEKO 1 L",
+            "unit": "L",
+            "quantity": "1",
+        },
+        {
+            "id": 200,
+            "product_id": 20,
+            "code": "c20",
+            "name": "KRUH 1 kg",
+            "unit": "kg",
+            "quantity": "1",
+        },
+    ]
+    # store 1: milk 2.00 + bread 1.00 = 3.00 (complete)
+    # store 2: milk 1.00 + bread 2.50 = 3.50 (complete)
+    # store 3: milk 3.00 only (incomplete -> never ranked)
+    prices = {
+        100: {1: Decimal("2.00"), 2: Decimal("1.00"), 3: Decimal("3.00")},
+        200: {1: Decimal("1.00"), 2: Decimal("2.50")},
+    }
+    matches = {"mlijeko": [(10, 0.9)], "kruh": [(20, 0.9)]}
+    client = _make_client(
+        monkeypatch, town, stores, products, chain_products, prices, matches
+    )
+
+    r = client.post(
+        "/v2/basket/lines",
+        json={
+            "town": "fakestown",
+            "lines": [{"query": "mlijeko"}, {"query": "kruh"}],
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+
+    # ranking: complete stores only, total asc
+    assert body["ranking"] == [
+        {"store_id": 1, "total": 3.0},
+        {"store_id": 2, "total": 3.5},
+    ]
+    # best single = 3.00; best pair = store2 milk 1.00 + store1 bread 1.00
+    # = 2.00 -> saving 1.00 < max(2.00, 0.15) -> null (F8 threshold)
+    assert body["split"] is None
+
+
+def test_endpoint_split_offered_when_saving_big(monkeypatch):
+    """Split IS offered when the saving beats the threshold."""
+    town = {"id": 1, "slug": "fakestown", "name": "Fakestown", "lat": 45.0, "lon": 18.0}
+    stores = [
+        {
+            "store_id": 1,
+            "chain_code": "lidl",
+            "store_code": "S1",
+            "address": "Ulica 1",
+            "lat": 45.0,
+            "lon": 18.0,
+        },
+        {
+            "store_id": 2,
+            "chain_code": "spar",
+            "store_code": "S2",
+            "address": "Ulica 2",
+            "lat": 45.0,
+            "lon": 18.0,
+        },
+    ]
+    products = [
+        {"id": 10, "ean": "111", "name": None},
+        {"id": 20, "ean": "222", "name": None},
+    ]
+    chain_products = [
+        {
+            "id": 100,
+            "product_id": 10,
+            "code": "c10",
+            "name": "MLIJEKO 1 L",
+            "unit": "L",
+            "quantity": "1",
+        },
+        {
+            "id": 200,
+            "product_id": 20,
+            "code": "c20",
+            "name": "KRUH 1 kg",
+            "unit": "kg",
+            "quantity": "1",
+        },
+    ]
+    # store 1: milk 8.00 + bread 1.00 = 9.00; store 2: milk 1.00 + bread 6.00
+    # = 7.00. Best single 7.00; pair = 1.00 + 1.00 = 2.00 -> saving 5.00
+    # >= max(2.00, 0.35) -> offered.
+    prices = {
+        100: {1: Decimal("8.00"), 2: Decimal("1.00")},
+        200: {1: Decimal("1.00"), 2: Decimal("6.00")},
+    }
+    matches = {"mlijeko": [(10, 0.9)], "kruh": [(20, 0.9)]}
+    client = _make_client(
+        monkeypatch, town, stores, products, chain_products, prices, matches
+    )
+
+    r = client.post(
+        "/v2/basket/lines",
+        json={
+            "town": "fakestown",
+            "lines": [{"query": "mlijeko"}, {"query": "kruh"}],
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["split"] == {"store_a": 1, "store_b": 2, "total": 2.0, "saving": 5.0}
+
+
+def test_endpoint_422_and_404(monkeypatch):
+    town = {"id": 1, "slug": "fakestown", "name": "Fakestown", "lat": 45.0, "lon": 18.0}
+    stores = [
+        {
+            "store_id": 1,
+            "chain_code": "lidl",
+            "store_code": "S1",
+            "address": "Ulica 1",
+            "lat": 45.0,
+            "lon": 18.0,
+        },
+    ]
+    client = _make_client(monkeypatch, town, stores, [], [], {}, {})
+
+    # malformed line -> 422 with field-level errors
+    r = client.post(
+        "/v2/basket/lines",
+        json={"town": "fakestown", "lines": [{"query": "mlijeko", "amount": "abc"}]},
+    )
+    assert r.status_code == 422
+    detail = r.json()["detail"]
+    assert any(e["loc"] == ["lines", 0, "amount"] for e in detail)
+
+    # unknown town -> 404
+    r = client.post(
+        "/v2/basket/lines", json={"town": "nowhere", "lines": [{"query": "x"}]}
+    )
+    assert r.status_code == 404
+
+    # empty lines -> 422 from pydantic (min_length=1)
+    r = client.post("/v2/basket/lines", json={"town": "fakestown", "lines": []})
+    assert r.status_code == 422
+
+    # missing town -> 422 from pydantic
+    r = client.post("/v2/basket/lines", json={"lines": [{"query": "x"}]})
+    assert r.status_code == 422
