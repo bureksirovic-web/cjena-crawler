@@ -33,6 +33,7 @@ import logging
 import os
 import re
 import subprocess
+from typing import cast
 
 import asyncpg
 import pytest
@@ -473,7 +474,7 @@ def test_missing_columns_degrades_not_errors(monkeypatch, caplog):
 
             return _Ctx()
 
-    db._pool = _FakePool()
+    db._pool = cast(asyncpg.Pool, _FakePool())
     with caplog.at_level(logging.WARNING, logger="service.regdb"):
         result = asyncio.run(
             db.insert_user("Netko", "key" * 11, email="n@example.hr", phone="0123456")
