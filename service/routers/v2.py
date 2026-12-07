@@ -1125,7 +1125,9 @@ async def _search_matched_product_ids(
     # DB objects whose fetch() predates the override plumbing (e.g.
     # tests/test_v2_akcija_wiring.py::FakeDB).
     if set_config:
-        rows = await _v2db().fetch(sql, q, chain_ids, limit, like_q, set_config=set_config)
+        rows = await _v2db().fetch(
+            sql, q, chain_ids, limit, like_q, set_config=set_config
+        )
     else:
         rows = await _v2db().fetch(sql, q, chain_ids, limit, like_q)
     return [(r["product_id"], float(r["score"])) for r in rows]

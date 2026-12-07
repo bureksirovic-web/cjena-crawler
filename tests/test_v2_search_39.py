@@ -148,7 +148,7 @@ def test_backslash_and_quote_inputs_do_not_break(monkeypatch):
     v2 = _v2()
     db = RecordingDB(rows=[{"product_id": 7, "score": 0.5}])
     _patch_db(monkeypatch, db)
-    for q in ('100\\', '100"', "50%_\\"):
+    for q in ("100\\", '100"', "50%_\\"):
         out = asyncio.run(v2._search_matched_product_ids(q, 20, None, False))
         assert out == [(7, 0.5)]
     sql, args = db.calls[-1]
