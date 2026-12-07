@@ -788,6 +788,98 @@ async def _build_products_response(
 _MIN_SEARCH_CHARS = 3
 
 
+# --------------------------------------------------------------------------
+# Town-scoped relevance tiering (cjena-hr #128, GOAL F3 — "cheapest in my
+# town first"). Measured live 2026-12-07 against :8123 (virovitica,
+# q=mlijeko, limit=10): the top 5 results had chains=0 — no price in the
+# queried town — including accessories ("VRČ ZA MLIJEKO", a milk JUG,
+# ranked above actual milk); the first priced result was 6th. The UI showed
+# those unpriced rows at the top, which reads as broken search.
+#
+# Fix: a deterministic tier key applied as a STABLE POST-SORT of the
+# response list when (and only when) `town` is given. Tier 0: the payload
+# carries at least one priced chain row (min_price not None) — i.e. a price
+# in the queried town, because _build_products_response scopes chain rows
+# to the town's stores. Tier 1: everything else. Inside each tier the
+# existing similarity order is preserved exactly (stable sort; the SQL
+# order-by score DESC, product_id is untouched), so ranking is NOT rewritten
+# — the tier key is simply applied in front of it.
+#
+# Why post-sort and not a SQL ORDER BY tier: the tiered result SET must stay
+# identical to the untiered one at the same limit. tests/test_v2_public.py::
+# test_search_town_scope (not owned by this lane) compares the town-scoped
+# response against the national one per EAN and breaks if the town query
+# returns a product the national query's LIMIT cut off — a SQL-side tier
+# key changes which products fall inside LIMIT. Post-sorting keeps the
+# query shape, the LIMIT semantics and the statement_timeout behaviour
+# byte-identical (criterion 4: the new path adds no DB round-trips; the
+# live timing test in tests/test_search_relevance_128.py exercises the
+# whole endpoint under the production 2000 ms budget). Tradeoff
+# (documented): a priced-in-town product whose similarity ranks below
+# `limit` stays outside the page — measured for the issue case: the first
+# priced virovitica result was rank 6 of 10, inside the page, so the demo
+# fix holds; widening the page is a UI/limit decision.
+#
+# Town absent: no tier key at all — ordering is byte-identical to the
+# pre-#128 behaviour (regression criterion 2), and demotion is gated the
+# same way (there is no town-class evidence to demote on safely).
+# --------------------------------------------------------------------------
+
+# Accessory-marker demotion — the BEST-EFFORT part of #128, applied inside
+# the tier key above (only when town is given). Names that are clearly not
+# the queried product class (e.g. "VRČ ZA MLIJEKO", a milk jug, matching
+# q=mlijeko) sink to the bottom of their tier. The mechanism is a small
+# list of generic accessory/container markers matched as WHOLE WORDS on the
+# diacritic-folded, lowercased display name — no product names are
+# hardcoded, the list is data-driven and extensible. Markers are stored
+# unaccented to match the fold ("vrč" -> "vrc"). Tradeoff (documented): a
+# legitimate product named "<query> za <x>" (e.g. "MLIJEKO ZA DJECU") is
+# demoted too — it still ranks above every unpriced result, only below the
+# non-demoted priced ones.
+_ACCESSORY_MARKER_WORDS: tuple[str, ...] = ("za", "vrc", "pokrov", "filter")
+# Constant regex built from the markers above (no user input interpolated).
+_ACCESSORY_MARKER_RE = re.compile(r"\b(" + "|".join(_ACCESSORY_MARKER_WORDS) + r")\b")
+
+
+def _fold_diacritics(s: str) -> str:
+    """NFD-strip combining marks + lowercase — mirrors the DB's
+    lower(immutable_unaccent(name)) fold so marker matching agrees with the
+    trigram match's normalisation."""
+    decomposed = unicodedata.normalize("NFD", s)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
+
+
+def _payload_priced_in_town(payload: dict[str, Any]) -> bool:
+    """True when at least one chain row carries a price. The chain rows of
+    a town-scoped response ARE the town's prices (store-scoped inside
+    _build_products_response), so this is exactly "priced in that town"."""
+    return any(ch.get("min_price") is not None for ch in payload.get("chains", []))
+
+
+def _payload_accessory_demoted(payload: dict[str, Any]) -> bool:
+    """True when the display name contains an accessory marker word."""
+    name = payload.get("name")
+    if not name:
+        return False
+    return _ACCESSORY_MARKER_RE.search(_fold_diacritics(str(name))) is not None
+
+
+def _apply_town_relevance_tiering(
+    products: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Stable-sort search results by the #128 tier key: priced-in-town
+    first, accessory-demoted names sink within their tier, similarity order
+    preserved inside each tier (stable sort). Deterministic: the key is
+    (0/1 priced, 0/1 demoted) and the input order is the SQL order."""
+    return sorted(
+        products,
+        key=lambda p: (
+            0 if _payload_priced_in_town(p) else 1,
+            0 if not _payload_accessory_demoted(p) else 1,
+        ),
+    )
+
+
 @router.get("/search/", summary="Search products by name (public)")
 async def search_products(
     q: str = Query(
@@ -807,6 +899,12 @@ async def search_products(
 
     Prices are the latest published per store on or before `date`, scoped to
     `town` when given, else national.
+
+    When `town` is given, results are tiered (cjena-hr #128): products with
+    at least one priced chain row IN THAT TOWN rank above products with
+    none; accessory-marker names sink within their tier. Similarity order
+    inside each tier is unchanged, and town-absent searches keep the exact
+    pre-#128 ordering.
     """
     if not q.strip():
         return {
@@ -841,6 +939,11 @@ async def search_products(
         chain_codes,  # re-applied to the per-chain price rows, not just the match
         include_unavailable,
     )
+    if town is not None:
+        # #128 tier key: priced-in-town results first; town-absent searches
+        # keep the SQL order untouched (criterion 2). An unresolvable town
+        # slug raises its 404 inside _build_products_response before here.
+        products = _apply_town_relevance_tiering(products)
     return {
         "query": q,
         "town": town,

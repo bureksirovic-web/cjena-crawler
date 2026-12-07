@@ -1,0 +1,94 @@
+=== POST-CHANGE (new code, temp server :8129 against live cjena DB) ===
+
+post-mlijeko-virovitica:
+   1. MLIJE VINDI 2 l UHT 2,8 MM ČEP               priced=True min=1.68
+   2. MLIJ. NIVEA 250 ML ZA TIJELO                 priced=True min=39.9
+   3. MLIJEKO 0,1                                  priced=False min=None
+   4. MLIJEKO 0,2 ZB                               priced=False min=None
+   5. SNIŽENO MLIJEKO                              priced=False min=None
+   6. MLIJEKO 3.2%mm 1l                            priced=False min=None
+   7. MLIJEKO ZAMJ HIPP BIO 12+ 600g               priced=False min=None
+   8. VRČ ZA MLIJEKO                               priced=False min=None
+   9. VRĆ ZA MLIJEKO                               priced=False min=None
+  10. VRČ ZA MLIJEKO                               priced=False min=None
+
+post-kruh-virovitica:
+   1. TOST 500 g ZP KLARA                          priced=True min=2.2
+   2. NOŽ ZA KRUH PROMENCE                         priced=True min=3.85
+   3. PEKA KRUH                                    priced=False min=None
+   4. KRUH STARI                                   priced=False min=None
+   5. KRUH GASTRO                                  priced=False min=None
+   6. KRUH SUHI kg                                 priced=False min=None
+   7. KRUH SNIŽENI                                 priced=False min=None
+   8. KRUH SUHI KOM                                priced=False min=None
+   9. NOŽ ZA KRUH                                  priced=False min=None
+  10. KORPA ZA KRUH                                priced=False min=None
+
+post-jaja-virovitica:
+   1. Jaja                                         priced=True min=1.49
+   2. JAJA M 10/1                                  priced=True min=0.18
+   3. JAJA - SET 6 KOM VIŠEBOJNI                   priced=False min=None
+   4. JAJA 12/1                                    priced=False min=None
+   5. EMOJI JAJA - DEKORTIVNE NALJEPNICE           priced=False min=None
+   6. JAJA M RAZRED 10/1 KOKA TOMCRO               priced=False min=None
+   7. REZAČ JAJA                                   priced=False min=None
+   8. JAJA S 10/1                                  priced=False min=None
+   9. JAJA A KLASA RAZRED L GALA                   priced=False min=None
+  10. REZAČ ZA JAJA PVC                            priced=False min=None
+
+post-ulje-virovitica:
+   1. ULJE ZVIJE 1 l OMEGOL                        priced=True min=1.89
+   2. ATF-MAX 1/1 FOROL                            priced=True min=5.7
+   3. CBDREAM ULJE 3% 3#                           priced=True min=14.49
+   4. LANENO ULJE 250 ml                           priced=True min=4.55
+   5. ULJE STIHL 100 ml                            priced=True min=5.5
+   6. ULJE ZA KOSU OLIVAL AMLA 60 ml               priced=True min=5.19
+   7. Bučino ulje                                  priced=False min=None
+   8. MOTORNO ULJE STIHL 1:50 1L FL                priced=False min=None
+   9. ULJE SUNCOK.1L                               priced=False min=None
+  10. ULJE ZA KLIME                                priced=False min=None
+
+post-sol-virovitica:
+   1. SOL JODIRANA 135 g KOTANYI                   priced=True min=1.19
+   2. KUHINJSKA SOL 1/1 DERMA                      priced=True min=1.09
+   3. SOL SITNA 1 kg PAG                           priced=True min=0.84
+   4. SOL KRUPNA 1 kg PAG                          priced=True min=0.95
+   5. NITRITNA SOL                                 priced=True min=2.9
+   6. SOL                                          priced=False min=None
+   7. SOL 750G                                     priced=False min=None
+   8. VINSKA SOL                                   priced=False min=None
+   9. SET SOL PAPAR                                priced=False min=None
+  10. SOL TO GO 1g                                 priced=False min=None
+
+town-absent ordering identical (baseline vs post): True
+
+=== BASELINE (pre-change, :8123) q=mlijeko&town=virovitica ===
+   1. MLIJEKO 0,1                                  priced=False
+   2. MLIJEKO 0,2 ZB                               priced=False
+   3. VRČ ZA MLIJEKO                               priced=False
+   4. VRĆ ZA MLIJEKO                               priced=False
+   5. VRČ ZA MLIJEKO                               priced=False
+   6. MLIJE VINDI 2 l UHT 2,8 MM ČEP               priced=True
+   7. SNIŽENO MLIJEKO                              priced=False
+   8. MLIJEKO 3.2%mm 1l                            priced=False
+   9. MLIJEKO ZAMJ HIPP BIO 12+ 600g               priced=False
+  10. MLIJ. NIVEA 250 ML ZA TIJELO                 priced=True
+
+=== Criterion 4: statement_timeout (2000 ms) measurements, POST-change ===
+Endpoint latencies (limit=100, temp server :8129, new code, live DB):
+  q=mlijeko&town=virovitica  0.77 s
+  q=mlijeko (no town)        1.01 s
+  q=sol&town=virovitica      0.27 s
+  q=kruh&town=virovitica     0.33 s
+  q=jaja&town=virovitica     0.28 s
+  q=ulje&town=virovitica     0.21 s
+Router-path live test (pytest -s, test_live_town_search_priced_first_and_within_timeout):
+  mlijeko: 0.616 s (20 results, first_priced=1)
+  kruh:    0.288 s (20 results, first_priced=1)
+  jaja:    0.242 s (20 results, first_priced=1)
+  ulje:    0.194 s (18 results, first_priced=1)
+  sol:     0.229 s (11 results, first_priced=1)
+All far inside the 2.0 s statement_timeout. The tier key is a stable
+post-sort of the payload list: the SQL shape, LIMIT semantics and DB
+round-trip count are IDENTICAL to pre-#128 (asserted by
+test_town_absent_sql_shape_unaffected), so no new timeout exposure exists.
