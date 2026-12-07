@@ -112,13 +112,15 @@ class EkupiCrawler(BaseCrawler):
         super().__init__()
         self._skipped_no_price = 0
 
-    def keep_row(self, elem) -> bool:
+    def keep_xml_row(self, elem) -> bool:
         """
         Decide whether an XML product element is a row to keep.
 
         Rows with no price at all (all three price tags empty) are not
         products for sale; skipping them keeps them out of the per-row error
-        log.
+        log. Named ``keep_xml_row`` rather than an override of ``keep_row``
+        because the base filter takes a CSV row (``dict[str, str]``) while
+        this one takes an lxml element (ty: invalid-method-override).
         """
         return any(self._xml_text(elem, [tag]).strip() for tag in self.PRICE_TAGS)
 
@@ -265,7 +267,7 @@ class EkupiCrawler(BaseCrawler):
 
         products = []
         for product_elem in product_elems:
-            if not self.keep_row(product_elem):
+            if not self.keep_xml_row(product_elem):
                 self._skipped_no_price += 1
                 continue
             try:
