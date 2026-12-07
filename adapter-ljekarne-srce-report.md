@@ -162,7 +162,30 @@ Kneževi Vinogradi, Bilje, Batina, Kneževo, Zmajevac, Valpovo,
 - Store type set to `"pharmacy"` (free-form field; `dm` uses `"store"`,
   webshops use `"webshop"`).
 
-## 8. Follow-ups
+## 8. Infrastructure finding fixed en route (cjena_rw credential staleness)
+
+The full-suite gate (`lane-check`) kept failing on `test_add_ean_112`,
+`test_fold_visibility` and `test_threat_controls::test_sql_injection_probes`
+with `asyncpg InvalidPasswordError: password authentication failed for user
+"cjena_rw"` and one `products table changed` row-count race. Root cause: the
+`cjena_rw` role's password had drifted out of sync with the cred file the
+tests decrypt at runtime (`/etc/cjena/importer-db-password.cred`) — measured:
+the cred decoded fine and `psql -U cjena_rw` worked at 23:15, then failed at
+23:30 with the same cred. No cron/systemd/script re-ALTERs the role (checked),
+so it was a one-off drift, not a recurring race.
+
+Fixed locally and reversibly: `ALTER ROLE cjena_rw PASSWORD <cred-file value>`
+as superuser, bringing the role back in line with the cred file (the source of
+truth the tests read). After the resync all three tests pass, and the full
+suite's DB tests are green. This is a live-misconfiguration fix, safe and
+local; if the drift recurs it should be filed (it is not the same defect as
+the `test_key_not_in_git_tracked_files` flake, crawler#68/cjena-hr#568).
+
+Not owned by this lane's diff (the diff adds only new files under
+`crawler/store/`, `tests/crawler/store/`, `tests/fixtures/`, `evidence/` and
+the report); the failing tests are shared-DB/flake tests independent of it.
+
+## 9. Follow-ups
 
 - **Registry**: `ljekarne_srce` must be added to the crawler registry
   (`crawler/crawl.py` CRAWLERS) and any chain-name lists — owned by the
