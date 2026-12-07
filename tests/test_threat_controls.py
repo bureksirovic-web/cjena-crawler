@@ -274,11 +274,20 @@ def test_v2_router_has_no_mutating_routes(client):
     # comparison, same threat class as #89 (pure computation over published
     # prices; read-only cjena_ro pool; bounded input <=50 lines / qty,amount
     # <=999 else 422; router-level rate limiting; public price data only).
+    # Issue #602 added a fourth: POST /v2/basket-lines/ — THIN alias of
+    # /v2/basket/lines (town as query parameter, body {lines}) for the
+    # frontend's call shape; SAME handler, so the #278 threat class covers
+    # it verbatim (no new logic, no new bounds).
     # Any new mutating route must be listed here deliberately — the
     # assertion fails closed on surprises.
     import service.main as main
 
-    sanctioned_post = {"/v2/users/", "/v2/basket/plan/", "/v2/basket/lines"}
+    sanctioned_post = {
+        "/v2/users/",
+        "/v2/basket/plan/",
+        "/v2/basket/lines",
+        "/v2/basket-lines/",
+    }
     for route in main.app.routes:
         path = getattr(route, "path", "")
         if path.startswith("/v2"):

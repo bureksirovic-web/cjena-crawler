@@ -172,7 +172,13 @@ def test_v2_has_no_write_routes(client):
                                input (<=50 lines, qty/amount <=999, else 422);
                                router-level rate limiting; response carries
                                public price data only. ean lines bypass the
-                               relevance guard but are read-only lookups."""
+                               relevance guard but are read-only lookups.
+      - POST /v2/basket-lines/ THIN alias of /v2/basket/lines for the
+                               frontend's #602 call shape (town as a query
+                               parameter, body {lines}): SAME handler
+                               (service/basket_lines.basket_lines_response),
+                               so the #278 threat review above covers it
+                               verbatim — no new logic, no new bounds."""
     import service.main as main
 
     methods = set()
@@ -190,6 +196,7 @@ def test_v2_has_no_write_routes(client):
         ("/v2/users/", ("POST",)),
         ("/v2/basket/plan/", ("POST",)),
         ("/v2/basket/lines", ("POST",)),
+        ("/v2/basket-lines/", ("POST",)),
     }, mutating
 
 
