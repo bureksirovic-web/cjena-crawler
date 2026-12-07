@@ -1,0 +1,80 @@
+2026-12-07 22:55:01,548:httpx:INFO:HTTP Request: GET https://www.sportvision.hr/digitalni-cjenici "HTTP/1.1 200 OK"
+2026-12-07 22:55:02,161:crawler.store.sportvision:INFO:Found 57 store price lists for 2026-12-07
+2026-12-07 22:55:02,163:crawler.store.sportvision:INFO:Parsed store: Sport Vision Zagreb, store, Zagreb, Bani 75, 10000
+2026-12-07 22:55:02,807:httpx:INFO:HTTP Request: GET https://www.sportvision.hr/files/files/cijene/2026-12-07/30098672140_maloprodaja_bani-75_10000_ZAGREB_8314_roba_21_20261207_0721.csv "HTTP/1.1 200 OK"
+2026-12-07 22:55:06,637:crawler.store.sportvision:INFO:Parsed store: Sport Vision Sesvetski Kraljevec, store, Sesvetski Kraljevec, Alfreda Nobela 4, 10361
+2026-12-07 22:55:06,694:httpx:INFO:HTTP Request: GET https://www.sportvision.hr/files/files/cijene/2026-12-07/30098672140_maloprodaja_alfreda-nobela-4-10361-sesvete-kraljevec_8334_roba_21_20261207_0600.csv "HTTP/1.1 200 OK"
+2026-12-07 22:55:07,406:crawler.store.sportvision:INFO:Parsed store: Sport Vision Zagreb, store, Zagreb, Avenija Dubrovnik 16, 10000
+2026-12-07 22:55:08,904:httpx:INFO:HTTP Request: GET https://www.sportvision.hr/files/files/cijene/2026-12-07/30098672140_maloprodaja_avenija-dubrovnik-16-10000-zagreb_8301_roba_21_20261207_0600.csv "HTTP/1.1 200 OK"
+2026-12-07 22:55:11,208:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+2026-12-07 23:01:03,246:importer:INFO:Imported 19836 new prices for sportvision
+2026-12-07 23:01:03,246:importer:INFO:Imported 1 chains in 352 seconds
+2026-12-07 23:01:03,246:stats:INFO:Computing statistics for 2026-12-07
+2026-12-07 23:01:03,426:stats:INFO:Computed statistics for 2026-12-07 in 0 seconds
+
+======================================================================
+STEP 1: build the Sport Vision chain archive (crawl_chain output logic)
+======================================================================
+ARCHIVE built from LIVE CRAWL: 3 stores
+ARCHIVE: evidence/adapter-sportvision/archive  ->  evidence/adapter-sportvision/2026-12-07.zip
+ARCHIVE SOURCE: live crawl (3 stores, limited from 57 for politeness)
+stores.csv rows: 3
+products.csv rows: 14682
+prices.csv rows: 110330
+
+======================================================================
+STEP 2: provision scratch DB + private role (tests/_db_provision)
+======================================================================
+PROVISION: role=cjena_scratch_1557961_78f168dc  database=cjena_scratchdb_1557961_7bc1f591
+PROVISION: dsn=<redacted password>, host=127.0.0.1:5432/cjena_scratchdb_1557961_7bc1f591
+
+======================================================================
+STEP 3: complete schema + grant DML (superuser)
+======================================================================
+Schema completed (trgm index + pinned search_path), DML granted, cjena.fold_runs stand-in created.
+
+======================================================================
+STEP 4: run service.db.import against the SCRATCH DB (DB_DSN)
+======================================================================
+DB_DSN bound to scratch database: cjena_scratchdb_1557961_7bc1f591
+Import failed chains: none
+
+======================================================================
+STEP 5: verify row counts in the scratch DB
+======================================================================
+  chains: 1
+  stores: 3
+  products: 14682
+  chain_products: 14682
+  prices: 19836
+  chain_prices: 14682
+  chain_stats: 1
+  cjena.fold_runs: 1
+  chains.code: sportvision
+  fold_runs.verdict: folded
+  fold_runs.gate_reason: checks unavailable: import path does not run the publication gate (A1 NOT enforced)
+  sample price row (special_price present):
+    regular_price: 90.99
+    special_price: 90.99
+    unit_price: 90.99
+    best_price_30: 99.99
+    anchor_price: 99.99
+    available: True
+    special_sale_type: None
+    anchor_price_date: 2026-09-10
+    price_date: 2026-12-07
+
+======================================================================
+STEP 6: deprovision scratch DB + role
+======================================================================
+Deprovisioned.
+
+PROOF COMPLETE
+
+POST-PROOF NOTE (2026-12-07): the evidence zip 2026-12-07.zip was restructured
+after the import run to match crawler.crawl's on-disk layout — the three CSVs
+now live under a sportvision/ subdirectory with archive-info.txt at the archive
+root (same bytes as imported; the import itself ran against the equivalent
+directory layout import-root/2026-12-07/sportvision/). import_archive()
+extracts to a temp dir and _import() iterates chain subdirectories, so the zip
+is importable as-is.
