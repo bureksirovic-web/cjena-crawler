@@ -1,0 +1,12 @@
+$ .venv/bin/python -m pytest tests/ -q
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+625 passed, 1 skipped, 17 warnings in 35.53s
+
+$ .venv/bin/ruff check
+All checks passed!
+
+$ .venv/bin/ruff format --check
+116 files already formatted
+
+$ .venv/bin/ty check
+All checks passed!
