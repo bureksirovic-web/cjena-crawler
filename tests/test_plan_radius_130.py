@@ -343,10 +343,11 @@ def test_town_with_own_stores_never_widens(api):
 
 
 # ---------------------------------------------------------------------------
-# 6. #180 preserved on the widened set: >80 radius stores → the 80 NEAREST
-#    (deterministic), stores_considered stays the cap, the far cheap store
-#    is dropped. Falsification: without the cap the total is 0.01 (the far
-#    store) and stores_considered is 100.
+# 6. #180 bound preserved on the widened set: >80 radius stores → capped at
+#    MAX_PLAN_STORES, stores_considered stays the cap. cjena-hr#247: the cap
+#    selects by COMPLETE-basket price FIRST, so the far cheap store (sid
+#    100, 0.01) now WINS. Falsification: without the cap stores_considered
+#    is 100; pre-#247 the far store was dropped and sid 1 (1.00) won.
 # ---------------------------------------------------------------------------
 
 
@@ -387,11 +388,12 @@ def test_widened_set_is_capped_at_80_nearest(api):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["stores_considered"] == 80  # MAX_PLAN_STORES cap (#180)
-    # The far cheap store (sid 100, 0.01) was dropped; cheapest kept is
-    # sid 1 at 1.00.
+    # cjena-hr#247 (orchestrator-granted flip): price-first selection on the
+    # widened set — the far cheap store (sid 100, 0.01) is COMPLETE, so it
+    # now WINS instead of being dropped by the old distance-only cap.
     assert body["recommendation"] == "single"
-    assert body["single"]["store_id"] == "1"
-    assert body["single"]["total"] == 1.00
+    assert body["single"]["store_id"] == "100"
+    assert body["single"]["total"] == 0.01
 
 
 # ---------------------------------------------------------------------------

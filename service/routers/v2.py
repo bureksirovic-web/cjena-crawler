@@ -2285,14 +2285,27 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
 
     # Issue cjena-hr#180: bound the optimizer input explicitly. The pair scan
     # is O(S^2*I); past MAX_PLAN_STORES distinct stores the plan is computed
-    # on the MAX_PLAN_STORES stores NEAREST the town centre — bounded CPU
-    # (80 × items) without breaking demo towns like Zagreb (~701 mapped
-    # stores), where a hard 400 would make the frontend hide the plan.
-    # Ranking is deterministic: squared planar distance to the town centre,
-    # stores without coordinates rank last, ties break by store_id. Checked
-    # BEFORE any price lookup so the selection costs no optimizer CPU. 400
-    # only when the town itself has no coordinates to rank by.
-    if len(store_rows) > MAX_PLAN_STORES:
+    # on a bounded subset — bounded CPU (80 × items) without breaking demo
+    # towns like Zagreb (~702 mapped stores), where a hard 400 would make
+    # the frontend hide the plan.
+    # Issue cjena-hr#247: the subset is selected by COMPLETE-basket price
+    # FIRST (selection runs right after the price lookup below, reusing
+    # price_index — no extra query). The optimiser only scores stores
+    # carrying EVERY basket item for the "single" recommendation (rule F7),
+    # so the pre-#247 distance-only cap silently dropped the true cheapest
+    # complete store (live case: Zagreb — GET /v2/basket/ ranked Konzum
+    # Aleja Javora 2A at 8.20 € cheapest, while the plan answered Spar at
+    # 8.40 € because Konzum fell outside the 80-nearest subset). Stores
+    # carrying every requested EAN are ranked by that store's basket total
+    # (tie-break: squared distance to the town centre, then store_id);
+    # incomplete stores can never win "single", so they only fill remaining
+    # slots by distance (ties by store_id). When NO store is complete — or
+    # the basket cannot be priced — selection degenerates to the pre-#247
+    # nearest-MAX_PLAN_STORES rule exactly. Deterministic; the ≤80 bound,
+    # the response contract and the 400-only-when-no-town-coords behaviour
+    # are unchanged. Towns within the cap never reach this block.
+    over_cap = len(store_rows) > MAX_PLAN_STORES
+    if over_cap:
         town_lat, town_lon = t.get("lat"), t.get("lon")
         if town_lat is None or town_lon is None:
             raise HTTPException(
@@ -2303,19 +2316,6 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
                     f"{MAX_PLAN_STORES} stores"
                 ),
             )
-        tlat = float(town_lat)
-        tlon = float(town_lon)
-
-        def _rank(sr: dict[str, Any]) -> tuple[float, Any]:
-            lat, lon = sr.get("lat"), sr.get("lon")
-            if lat is None or lon is None:
-                dist = float("inf")  # unrankable stores go last
-            else:
-                dist = (float(lat) - tlat) ** 2 + (float(lon) - tlon) ** 2
-            return (dist, sr["store_id"])
-
-        store_rows = sorted(store_rows, key=_rank)[:MAX_PLAN_STORES]
-        store_meta = {str(r["store_id"]): r for r in store_rows}
 
     # Resolve EANs → product ids → chain_products → latest prices, reusing
     # the exact lookup path of GET /v2/basket/ (incl. _EFF COALESCE rule).
@@ -2348,6 +2348,52 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
         ean = ean_by_cp.get(row["chain_product_id"])
         if ean:
             price_index[(row["store_id"], ean)] = _f(row["eff_price"])
+
+    if over_cap:
+        # cjena-hr#247: price-first selection on the over-cap subset, using
+        # price_index (zero extra queries). "Complete" mirrors the optimiser
+        # rule exactly: a price for EVERY basket EAN, with a non-NULL
+        # effective price (missing key or NULL = not carried, F7).
+        str_eans = [e for e in basket if isinstance(e, str)]
+        qty_priced = all(
+            isinstance(q, int) and not isinstance(q, bool) for q in basket.values()
+        )
+        totals: dict[Any, float] = {}
+        if str_eans and len(str_eans) == len(basket) and qty_priced:
+            for sr in store_rows:
+                sid = sr["store_id"]
+                carried = {
+                    ean: price_index[(sid, ean)]
+                    for ean in basket
+                    if (sid, ean) in price_index and price_index[(sid, ean)] is not None
+                }
+                if len(carried) == len(basket):
+                    totals[sid] = sum(
+                        price_index[(sid, ean)] * basket[ean] for ean in basket
+                    )
+
+        def _dist2(sr: dict[str, Any]) -> float:
+            lat, lon = sr.get("lat"), sr.get("lon")
+            if lat is None or lon is None:
+                return float("inf")  # unrankable stores go last
+            # Town coords are non-None here: the 400 check above rejects
+            # over-cap towns without coordinates before any query runs.
+            return (float(lat) - float(t["lat"])) ** 2 + (
+                float(lon) - float(t["lon"])
+            ) ** 2
+
+        complete = [sr for sr in store_rows if sr["store_id"] in totals]
+        incomplete = [sr for sr in store_rows if sr["store_id"] not in totals]
+        # Complete stores first by basket total (tie: distance, then id);
+        # incomplete stores can never win "single", so they only fill the
+        # remaining slots by distance. With no complete stores this is
+        # exactly the pre-#247 nearest-MAX_PLAN_STORES ordering.
+        complete.sort(
+            key=lambda sr: (totals[sr["store_id"]], _dist2(sr), sr["store_id"])
+        )
+        incomplete.sort(key=lambda sr: (_dist2(sr), sr["store_id"]))
+        store_rows = (complete + incomplete)[:MAX_PLAN_STORES]
+        store_meta = {str(r["store_id"]): r for r in store_rows}
 
     store_prices = [
         StorePrices(

@@ -1,0 +1,82 @@
+FF...                                                                    [100%]
+=================================== FAILURES ===================================
+_______________ test_over_cap_picks_far_cheapest_complete_store ________________
+
+app_factory = <function app_factory.<locals>._make at 0x7f2f24e8bb00>
+
+    def test_over_cap_picks_far_cheapest_complete_store(app_factory):
+        """a1: 81 complete stores; the FARTHEST (81) is the cheapest.
+    
+        Pre-fix (nearest-80): store 81 is dropped and "single" is a nearer,
+        pricier store (store 1). Post-fix: store 81 wins — the true cheapest
+        complete store — even though it is the farthest away.
+        """
+        from service.routers.v2 import MAX_PLAN_STORES
+    
+        stores = _stores(81)
+        prices: list[dict[str, Any]] = []
+        for cp in (10000, 10001):
+            # Store 81: complete and cheapest (€1.00 per item → €2.00 total).
+            prices.append(_price_row(cp, 81, "1.00"))
+            # Stores 1..80: complete but expensive, increasing with sid.
+            for sid in range(1, 81):
+                prices.append(_price_row(cp, sid, f"{50 + sid // 100}.{sid % 100:02d}"))
+        pool = _pool(stores, prices)
+        client = TestClient(app_factory(pool))
+        r = client.post(PLAN_URL, json={"town": "zagreb", "items": _basket()})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["stores_considered"] == MAX_PLAN_STORES
+        assert body["recommendation"] == "single"
+        # The far cheapest COMPLETE store must win, not the nearest pricey one.
+>       assert body["single"]["store_id"] == "81", body["single"]
+E       AssertionError: {'store_id': '1', 'store_code': 'T1', 'address': 'Ulica 1', 'chain': 'test', ...}
+E       assert '1' == '81'
+E         
+E         - 81
+E         + 1
+
+tests/test_plan_cap_complete_247.py:199: AssertionError
+___________________ test_over_cap_only_complete_store_is_far ___________________
+
+app_factory = <function app_factory.<locals>._make at 0x7f2f24cd1940>
+
+    def test_over_cap_only_complete_store_is_far(app_factory):
+        """a2 (the Zagreb mirror): the only store carrying EVERY item is far.
+    
+        Stores 1..80 carry E000 only (cheap, near); store 81 (far) is the only
+        complete store. Pre-fix (nearest-80): store 81 is dropped, no store can
+        finish the basket → "single" is None and the note degrades. Post-fix:
+        store 81 is selected and wins "single".
+        """
+        from service.routers.v2 import MAX_PLAN_STORES
+    
+        stores = _stores(81)
+        prices: list[dict[str, Any]] = []
+        # E000: carried by every store, cheap near stores.
+        for sid in range(1, 82):
+            prices.append(_price_row(10000, sid, f"{1 + sid // 100}.{sid % 100:02d}"))
+        # E001: carried ONLY by the far store 81, at €2.00.
+        prices.append(_price_row(10001, 81, "2.00"))
+        pool = _pool(stores, prices)
+        client = TestClient(app_factory(pool))
+        r = client.post(PLAN_URL, json={"town": "zagreb", "items": _basket()})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["stores_considered"] == MAX_PLAN_STORES
+        # Pre-fix this is None (no complete store survived the distance-only cap).
+>       assert body["single"] is not None, body["single_reason"]
+E       AssertionError: no store carries all 2 items (best store misses 1)
+E       assert None is not None
+
+tests/test_plan_cap_complete_247.py:227: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /home/tomi/worktrees/cjena-crawler/plan-cap-247/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_plan_cap_complete_247.py::test_over_cap_picks_far_cheapest_complete_store
+FAILED tests/test_plan_cap_complete_247.py::test_over_cap_only_complete_store_is_far
+2 failed, 3 passed, 1 warning in 0.38s

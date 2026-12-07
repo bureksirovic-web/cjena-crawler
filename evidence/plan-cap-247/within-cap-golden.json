@@ -1,0 +1,132 @@
+{
+  "as_of": "2026-12-07",
+  "basket_size": 2,
+  "coverage": {
+    "basket_size": 2,
+    "comparable_items": 2,
+    "coverage_fraction": 1.0,
+    "per_item": [
+      {
+        "chains_with_price": 1,
+        "comparable": true,
+        "ean": "E000",
+        "stores_with_price": 5
+      },
+      {
+        "chains_with_price": 1,
+        "comparable": true,
+        "ean": "E001",
+        "stores_with_price": 5
+      }
+    ],
+    "thin": false
+  },
+  "degraded": false,
+  "items_requested": 2,
+  "min_saving_required_eur": 2.0,
+  "note": "Buy everything at Ulica 1 for \u20ac6.10. The best two-store visit also totals \u20ac6.10 \u2014 a second visit saves nothing.",
+  "pair": {
+    "saving_vs_single": 0.0,
+    "split": [
+      {
+        "ean": "E000",
+        "line_total": 3.0,
+        "qty": 1,
+        "store_id": "1",
+        "store_name": "Ulica 1",
+        "unit_price": 3.0
+      },
+      {
+        "ean": "E001",
+        "line_total": 3.1,
+        "qty": 1,
+        "store_id": "1",
+        "store_name": "Ulica 1",
+        "unit_price": 3.1
+      }
+    ],
+    "store_a": {
+      "address": "Ulica 1",
+      "chain": "test",
+      "chain_name": "test",
+      "store_code": "T1",
+      "store_id": "1"
+    },
+    "store_b": {
+      "address": "Ulica 2",
+      "chain": "test",
+      "chain_name": "test",
+      "store_code": "T2",
+      "store_id": "2"
+    },
+    "total": 6.1,
+    "trustworthy": true,
+    "untrustworthy_reason": null
+  },
+  "pair_reason": null,
+  "radius_km": null,
+  "radius_widened": false,
+  "recommendation": "single",
+  "rule": "F7: only stores stocking EVERY item compete for 'single' \u2014 a store missing items is never cheapest. F8/#147: a two-store visit is recommended only when it saves >= max(\u20ac2.00, 5 % of the best single-store total) (min_saving_required_eur); below that the answer stays 'single'. A three-store visit is recommended only when it beats the best two-store visit by the same threshold. Completion claims (no single store finishes the basket) are exempt from the threshold.",
+  "single": {
+    "address": "Ulica 1",
+    "chain": "test",
+    "chain_name": "test",
+    "store_code": "T1",
+    "store_id": "1",
+    "total": 6.1
+  },
+  "single_reason": null,
+  "store_source": "store_town",
+  "stores_considered": 5,
+  "three_store": {
+    "improvement_vs_pair": 0.0,
+    "saving_vs_single": 0.0,
+    "split": [
+      {
+        "ean": "E000",
+        "line_total": 3.0,
+        "qty": 1,
+        "store_id": "1",
+        "store_name": "Ulica 1",
+        "unit_price": 3.0
+      },
+      {
+        "ean": "E001",
+        "line_total": 3.1,
+        "qty": 1,
+        "store_id": "1",
+        "store_name": "Ulica 1",
+        "unit_price": 3.1
+      }
+    ],
+    "store_a": {
+      "address": "Ulica 1",
+      "chain": "test",
+      "chain_name": "test",
+      "store_code": "T1",
+      "store_id": "1"
+    },
+    "store_b": {
+      "address": "Ulica 2",
+      "chain": "test",
+      "chain_name": "test",
+      "store_code": "T2",
+      "store_id": "2"
+    },
+    "store_c": {
+      "address": "Ulica 3",
+      "chain": "test",
+      "chain_name": "test",
+      "store_code": "T3",
+      "store_id": "3"
+    },
+    "total": 6.1,
+    "trustworthy": true,
+    "untrustworthy_reason": null
+  },
+  "three_store_reason": null,
+  "town": "zagreb",
+  "town_name": "Zagreb",
+  "unknown_eans": []
+}
