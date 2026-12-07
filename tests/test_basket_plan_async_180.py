@@ -9,15 +9,19 @@ block the whole worker for seconds. These tests prove:
 2. the event loop stays RESPONSIVE while a plan runs — a trivial concurrent
    await ticks during the (deliberately slowed) optimizer call; without
    ``to_thread`` those ticks can only happen after the handler returns;
-3. the documented store-count cap (80, = basket_opt.TRIPLE_SCAN_MAX_STORES)
-   is enforced at the router: 81 stores → 400 with a clear message, and the
-   rejection happens BEFORE any price lookup (one query, no CPU);
+3. the documented store bound (80, = basket_opt.TRIPLE_SCAN_MAX_STORES) is
+   enforced at the router by SELECTION, not rejection (follow-up to the
+   merge gate: a hard 400 would make the frontend hide the plan in demo
+   towns like Zagreb): over-cap towns get the 80 stores NEAREST the town
+   centre (deterministic tie-break by store_id), chosen BEFORE any price
+   lookup; 400 only when the town has no coordinates to rank by;
 4. the cap boundary holds end-to-end: 80 stores × 50 items (the documented
    load-test point) is accepted and answered, with wall-clock recorded.
 
 Falsification: tests 1–2 fail against the pre-fix handler (direct call, same
-thread, no ticks during the request); test 3 fails if the cap is missing or
-checked after the price queries.
+thread, no ticks during the request); the selection tests fail against both
+the pre-fix handler (no bound at all) and a hard-400 variant (selection
+assertions).
 """
 
 from __future__ import annotations
@@ -85,22 +89,36 @@ class FakePool:
         return []
 
 
-TOWN = {"id": 1, "slug": "zagreb", "name": "Zagreb"}
+TOWN = {"id": 1, "slug": "zagreb", "name": "Zagreb", "lat": 45.0, "lon": 17.0}
 
 
-def _make_pool(n_stores: int, n_items: int) -> FakePool:
+def _make_pool(
+    n_stores: int,
+    n_items: int,
+    *,
+    town: dict[str, Any] | None = None,
+    far_cheap: bool = False,
+) -> FakePool:
     """Synthetic pool: one chain, ``n_stores`` stores, ``n_items`` products.
 
-    Prices are deterministic and pairwise-distinct per (item, store) so no
-    two stores share an identical price vector (no dedup) and every store
-    carries every item.
+    Stores sit on a deterministic ray from the town centre (store ``sid`` at
+    distance ~``sid``), so the 80-nearest selection is unambiguous. Prices
+    are deterministic and pairwise-distinct per (item, store) so no two
+    stores share an identical price vector (no dedup) and every store
+    carries every item; by default the NEAR stores are cheapest, and
+    ``far_cheap=True`` inverts that (the farthest store is cheapest — the
+    selection test uses it to prove the far store is dropped).
     """
+    town_row = dict(town) if town is not None else dict(TOWN)
+    tlat, tlon = town_row.get("lat"), town_row.get("lon")
     stores = [
         {
             "store_id": sid,
             "chain_code": "test",
             "store_code": f"T{sid}",
             "address": f"Ulica {sid}",
+            "lat": None if tlat is None else float(tlat) + sid * 0.001,
+            "lon": None if tlon is None else float(tlon) + sid * 0.001,
         }
         for sid in range(1, n_stores + 1)
     ]
@@ -112,7 +130,8 @@ def _make_pool(n_stores: int, n_items: int) -> FakePool:
     prices: list[dict[str, Any]] = []
     for i, cp in enumerate(chain_products):
         for sid in range(1, n_stores + 1):
-            eff = Decimal(100 + i + sid) / 100
+            base = 200 - sid if far_cheap else 100 + sid
+            eff = Decimal(base + i) / 100
             prices.append(
                 {
                     "chain_product_id": cp["id"],
@@ -125,7 +144,7 @@ def _make_pool(n_stores: int, n_items: int) -> FakePool:
                 }
             )
     return FakePool(
-        town=TOWN,
+        town=town_row,
         stores=stores,
         products=products,
         chain_products=chain_products,
@@ -246,23 +265,47 @@ def test_event_loop_responsive_while_plan_runs(app_factory, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# 3. The documented store-count cap (80) is enforced at the router.
+# 3. The documented store bound (80) is enforced by nearest-80 SELECTION
+#    (follow-up to the merge gate: a hard 400 hides the plan in demo towns
+#    like Zagreb), deterministic, and 400 only without town coordinates.
 # ---------------------------------------------------------------------------
 
 
-def test_over_cap_store_count_is_400(app_factory):
+def test_over_cap_selects_nearest_80_deterministically(app_factory):
     from service.routers.v2 import MAX_PLAN_STORES
 
-    assert MAX_PLAN_STORES == 80, "documented cap changed"
-    pool = _make_pool(81, 2)
+    assert MAX_PLAN_STORES == 80, "documented bound changed"
+    # far_cheap: the FARTHEST store (81) has the cheapest prices. If the
+    # nearest-80 selection works it is dropped and the plan runs on stores
+    # 1..80; without the bound (pre-fix) store 81 would win as single.
+    pool = _make_pool(81, 2, far_cheap=True)
+    client = TestClient(app_factory(pool))
+    r1 = client.post(PLAN_URL, json={"town": "zagreb", "items": _basket(2)})
+    r2 = client.post(PLAN_URL, json={"town": "zagreb", "items": _basket(2)})
+    assert r1.status_code == 200, r1.text
+    body = r1.json()
+    assert body["stores_considered"] == 80
+    # Directional proof: the farthest (cheapest) store was NOT selected.
+    assert body["single"]["store_id"] != "81"
+    # Determinism: two identical requests → byte-identical responses.
+    assert r1.content == r2.content
+
+
+def test_over_cap_without_town_coords_is_400(app_factory):
+    from service.routers.v2 import MAX_PLAN_STORES
+
+    pool = _make_pool(
+        81,
+        2,
+        town={"id": 1, "slug": "zagreb", "name": "Zagreb", "lat": None, "lon": None},
+    )
     client = TestClient(app_factory(pool))
     t0 = time.monotonic()
     r = client.post(PLAN_URL, json={"town": "zagreb", "items": _basket(2)})
     elapsed = time.monotonic() - t0
     assert r.status_code == 400, r.text
-    assert "80" in r.json()["detail"]
-    # Rejection, not a stall: the cap is checked before the price lookups,
-    # so no price query ran and no optimizer CPU was spent.
+    assert str(MAX_PLAN_STORES) in r.json()["detail"]
+    # Rejection, not a stall: no price query ran, no optimizer CPU spent.
     assert not any("FROM public.prices" in q for q in pool.queries), pool.queries
     assert elapsed < 5.0
 

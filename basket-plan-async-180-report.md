@@ -6,6 +6,19 @@ unauthenticated POST; one request can stall the whole worker. Lane branch
 `lane/basket-plan-async-180`, base 6246f50 (PR #18), worktree
 `/home/tomi/worktrees/cjena-crawler/basket-plan-async-180`.
 
+> **BEHAVIOUR CHANGE (merge-gate follow-up, same PR #19).** The first cut
+> rejected over-cap towns with a hard 400. That breaks the documented demo:
+> cjena-hr DEMO.md promises the egg EAN `4750456005079` pair renders in BOTH
+> demo towns, and Zagreb has ~701 mapped stores — the frontend's
+> `getTwoStorePlan` treats 400 as `ApiNotFound` and silently hides the plan
+> section, so the pair would never render in Zagreb. Over-cap behaviour is
+> now: **compute the plan on the 80 stores NEAREST the town centre**
+> (deterministic tie-break by store_id). This still bounds the optimizer
+> input explicitly at 80×items (satisfying #180) but keeps demo towns
+> working. The 400 is kept ONLY for the narrow case where the town itself
+> has no coordinates to rank by. Everything below reflects the final
+> (selection) behaviour.
+
 ## Changes (owned files only)
 
 1. **`service/routers/v2.py`** — basket/plan endpoint + constants ONLY
@@ -17,19 +30,26 @@ unauthenticated POST; one request can stall the whole worker. Lane branch
      change the response (proved below, criterion 1). `ValueError`/`TypeError`
      → 400 mapping is unchanged (to_thread propagates exceptions).
    - New constant `MAX_PLAN_STORES = 80` (documented public-endpoint bound,
-     same value as `basket_opt.TRIPLE_SCAN_MAX_STORES`) enforced at the
-     router after store-row dedup, **before** any price lookup: over-cap
-     requests get `400` with
-     `detail="Town '<t>' has <n> stores; a basket plan is limited to 80 stores"`
-     (same HTTPException style as the existing item caps), instead of silently
-     degrading or stalling. An over-cap request costs one town query + one
-     store query and zero optimizer CPU.
+     same value as `basket_opt.TRIPLE_SCAN_MAX_STORES`). Past it the plan is
+     computed on the 80 stores NEAREST the town centre — squared planar
+     distance to `cjena.towns.lat/lon`, stores without coordinates rank
+     last, ties break by `store_id` — selected BEFORE any price lookup so
+     the selection costs no optimizer CPU. A 400 (`detail="Town '<t>' has
+     <n> stores and no coordinates; a basket plan is limited to 80 stores"`,
+     same HTTPException style as the other caps) is raised only when the
+     town itself has no coordinates to rank by. Rationale: a hard 400 would
+     make the frontend (`web/lib/api.ts` `getTwoStorePlan`) hide the plan in
+     demo towns like Zagreb; selection bounds the CPU (80×items) and keeps
+     the demo working.
    - Docstring "Bounded:" updated to document both bounds.
 2. **`tests/test_basket_plan_async_180.py`** (new, matches owned glob
-   `tests/test_basket_plan*.py`) — 5 tests: optimizer runs off the event-loop
+   `tests/test_basket_plan*.py`) — 6 tests: optimizer runs off the event-loop
    thread; event loop keeps ticking while a plan runs (falsifiable: a slowed
-   optimizer + concurrent ticker); 81 stores → 400 with no price query issued;
-   80 stores → 200; 80×50 cap load point → 200 with wall-clock printed.
+   optimizer + concurrent ticker); over-cap (81 stores) selects the 80
+   nearest stores with a deterministic, byte-identical second run (verified
+   directionally: the farthest/cheapest store is dropped); over-cap town
+   WITHOUT coordinates → 400; 80 stores → 200; 80×50 cap load point → 200
+   with wall-clock printed.
 3. **`evidence/basket-plan-async-180/`** — load-test harness + output,
    probe app, and captured old/new responses (below).
 
@@ -62,36 +82,51 @@ BYTE-IDENTICAL
 ```
 
 The deployed (:8123) baseline is byte-identical to the new local code — the
-fix changes nothing for any town at or below the cap (virovitica: 31 stores).
-Regression safety is additionally pinned by the untouched existing suite
-(`tests/test_api_basket_plan.py`, 24 tests) — all still green.
+fix changes nothing for any town at or below the bound (virovitica: 31
+stores). Re-verified against the FINAL (selection) code: `cmp` passes both
+ways again. Regression safety is additionally pinned by the untouched
+existing suite (`tests/test_api_basket_plan.py`, 24 tests) — all still green.
 
-### 2. Over-cap request rejected, not a stall
+### 2. Over-cap towns are bounded, not rejected — and the demo still works
 
-Live data has towns above the cap (cjena.store_town counts: zagreb 713,
-split 167, rijeka 132, osijek 117, zadar 96, sisak 88, pula 83 rows).
-Old code accepted zagreb (200, `stores_considered: 701`, saved as
-`old-zagreb-response.json`); new code rejects it:
+Live data has towns above the bound (cjena.store_town counts: zagreb 701
+distinct imported stores, split 167, rijeka 132, osijek 117, zadar 96,
+sisak 88, pula 83, slavonski-brod 79 rows). With the final behaviour:
 
 ```console
 $ curl -s -X POST http://127.0.0.1:8199/v2/basket/plan/ -H 'Content-Type: application/json' \
-    -d '{"town":"zagreb","items":[{"ean":"3850108020656","qty":1},{"ean":"3858881320017","qty":1}]}'
-{"detail":"Town 'zagreb' has 701 stores; a basket plan is limited to 80 stores"}   # HTTP 400
+    -d '{"town":"zagreb","items":[{"ean":"3850108020656","qty":1},{"ean":"3858881320017","qty":1},{"ean":"4750456005079","qty":1}]}'
+# HTTP 200; stores_considered: 80  (plan computed on the 80 nearest stores)
 ```
 
-Boundary holds: slavonski-brod (79 stores) → HTTP 200
-(`new-slavonski-brod-response.json`, `stores_considered: 79`). Unit proof:
-`pytest tests/test_basket_plan_async_180.py::test_over_cap_store_count_is_400`
-asserts 400 + no `FROM public.prices` query issued (rejection before CPU).
-Falsification: the same test FAILS against pre-fix code (ran with v2.py
-stashed: `3 failed, 2 passed` — thread, responsiveness and cap tests fail
-without the fix, pass with it).
+Selection evidence (which 80 were chosen) archived in
+`evidence/basket-plan-async-180/zagreb-selection-sql.txt`: it replicates the
+router's ranking SQL against the live RO DB — 80 selected, max squared
+planar distance 4.406 from the town centre (45.16158, 18.0163), 0 unrankable
+stores inside the selection, plus the full ordered list of the 80 store_ids.
+Response archived as `new-zagreb-response.json` (`stores_considered: 80`;
+the egg EAN has no live prices in any store, so the plan honestly reports
+`recommendation: "none"` with the pair/three_store reasons — a data fact,
+not a cap artifact; both demo towns now reach the renderer).
 
-Note for the web frontend (`getTwoStorePlan`): mega-towns (zagreb et al.)
-now receive 400 where they previously received 200 with the three-store scan
-skipped. This is the documented cap enforcement the issue asks for ("bound
-the input explicitly at the router ... instead of silently degrading"); the
-error detail is human-readable. Demo towns are unaffected.
+Boundary and determinism proofs:
+
+- pula (83 rows) → HTTP 200 with `stores_considered: 80` (near-80 cut).
+- slavonski-brod (79 rows) → HTTP 200, `stores_considered: 79`, single store
+  (`new-slavonski-brod-response.json`) — untouched path.
+- Unit test `test_over_cap_selects_nearest_80_deterministically`: the
+  farthest store is deliberately the CHEAPEST; the test asserts it is
+  dropped (selection, not price-driven), `stores_considered == 80`, and two
+  identical requests return byte-identical bodies (determinism).
+- Unit test `test_over_cap_without_town_coords_is_400`: town with
+  `lat/lon = NULL` + 81 stores → 400, no `FROM public.prices` query issued
+  (rejection before any optimizer CPU).
+
+Falsification (ran both directions): with the selection change stashed
+(v2.py at the hard-400 HEAD), the selection test FAILS (`1 failed, 5
+passed` — the hard-400 variant returns 400 instead of a bounded 200); with
+all #180 changes stashed (pre-fix code) the thread, responsiveness and
+selection tests FAIL.
 
 ### 3. Event-loop responsiveness at the cap (harness archived)
 
@@ -123,24 +158,33 @@ clock through the real handler at 80×50 (TestClient): 15.0 ms
 ```console
 $ uv run --frozen ruff check
 All checks passed!
+$ uv run --frozen ruff format --check .
+115 files already formatted
 $ uv run --frozen pytest -q -o addopts=
-621 passed, 1 skipped, 17 warnings in 49.32s
+622 passed, 1 skipped, 17 warnings in 34.70s
 $ uv run --frozen ty check
 All checks passed!
 ```
 
-(621 passed = 616 pre-existing + 5 new.)
+(622 passed = 616 pre-existing + 6 new. CI runs `ruff check` + `ruff format
+--check` + `ty check` + `pytest`; all green.)
 
 ## Evidence files
 
 - `evidence/basket-plan-async-180/baseline-demo-response.json` — deployed
   :8123 (old code) demo response, pre-change capture.
 - `evidence/basket-plan-async-180/old-demo-response.json`,
-  `new-demo-response.json` — local old-vs-new demo captures (byte-identical).
-- `evidence/basket-plan-async-180/old-zagreb-response.json` (200, 701
-  stores), `new-zagreb-response.json` (400),
-  `new-slavonski-brod-response.json` (200, 79 stores) — cap behavior on live
-  data.
+  `new-demo-response.json` — local old-vs-new demo captures (byte-identical,
+  re-verified against the final selection code).
+- `evidence/basket-plan-async-180/old-zagreb-response.json` (old code, 200,
+  701 stores), `new-zagreb-response.json` (new code, HTTP 200,
+  `stores_considered: 80` — nearest-80),
+  `new-slavonski-brod-response.json` (200, 79 stores) — over-cap and
+  boundary behavior on live data.
+- `evidence/basket-plan-async-180/zagreb-selection-sql.txt` — SQL replication
+  of the router's nearest-80 ranking against the live RO DB: the 80 selected
+  store_ids (ordered by distance), max/min squared distance from the town
+  centre, and unrankable count.
 - `evidence/basket-plan-async-180/loadtest.py` + `loadtest-output.txt` —
   criterion 3 harness and archived output.
 - `evidence/basket-plan-async-180/probe_app.py` — minimal app (real v2
@@ -151,14 +195,18 @@ All checks passed!
 
 ## Rollback
 
-Single commit on the lane branch; `git revert` of the commit (or redeploy of
-the previous tag) restores inline execution. No DB migration, no config
-change; the 400 cap is code-only and reverts with it.
+`git revert` of the two commits on the lane branch (or redeploy of the
+previous tag) restores inline execution and removes the nearest-80 selection.
+No DB migration, no config change; both changes are code-only and revert with
+them.
 
 ## Not done / follow-ups
 
-- The web frontend could surface the over-cap 400 more gracefully (currently
-  a generic error); out of scope for this lane (owned files are crawler-side).
-- Per-request CPU beyond the cap (e.g. a future "plan for whole county")
-  would need a real async optimizer or job queue; filed implicitly by #180's
-  "cap must hold if limits rise" — the router cap is the guard.
+- Frontend note (not this lane): `getTwoStorePlan` still treats a 400 as
+  `ApiNotFound`; with the selection change Zagreb now returns 200 so the demo
+  pair renders, but the generic-400 handling could still be made more
+  graceful. Out of scope (owned files are crawler-side).
+- The selection ranks by raw squared planar distance (degrees), not a true
+  haversine; at town scale (≲0.1°) the ordering is unaffected and the
+  determinism/tie-break requirements hold. A haversine refinement would be a
+  future improvement, not needed for the 80-store bound.
