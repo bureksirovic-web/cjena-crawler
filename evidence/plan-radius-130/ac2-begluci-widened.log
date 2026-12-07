@@ -1,0 +1,74 @@
+=== AC2b: begluci (storeless, needs 15->30 km widening) ===
+{
+    "town": "begluci",
+    "town_name": "Begluci",
+    "as_of": "2026-12-07",
+    "items_requested": 1,
+    "basket_size": 1,
+    "stores_considered": 4,
+    "unknown_eans": [],
+    "recommendation": "single",
+    "degraded": true,
+    "note": "Buy everything at Obrova\u010dka 3 for \u20ac9.29. A two-store visit could not be assessed: coverage too thin to trust a two-store saving: only 1 of 1 basket items (100%) are carried by 2+ stores.",
+    "single": {
+        "store_id": "723",
+        "store_code": "10226",
+        "address": "Obrova\u010dka 3",
+        "chain": "tommy",
+        "chain_name": "Tommy",
+        "total": 9.29
+    },
+    "single_reason": null,
+    "pair": {
+        "store_a": {
+            "store_id": "7816",
+            "store_code": "T194",
+            "address": "Ivana Gorana Kova\u010di\u0107a 8",
+            "chain": "pivac",
+            "chain_name": "Pivac"
+        },
+        "store_b": {
+            "store_id": "8135",
+            "store_code": "Prod.68",
+            "address": "Kneza Branimira 13",
+            "chain": "stridon",
+            "chain_name": "Stridon"
+        },
+        "total": 9.29,
+        "saving_vs_single": 0.0,
+        "trustworthy": false,
+        "untrustworthy_reason": "coverage too thin to trust a two-store saving: only 1 of 1 basket items (100%) are carried by 2+ stores",
+        "split": [
+            {
+                "ean": "3830001716016",
+                "store_id": "7816",
+                "store_name": "Ivana Gorana Kova\u010di\u0107a 8",
+                "unit_price": 9.29,
+                "qty": 1,
+                "line_total": 9.29
+            }
+        ]
+    },
+    "pair_reason": null,
+    "three_store": null,
+    "three_store_reason": "no three stores together carry all items",
+    "min_saving_required_eur": 2.0,
+    "store_source": "town_radius",
+    "radius_km": 30.0,
+    "radius_widened": true,
+    "coverage": {
+        "basket_size": 1,
+        "comparable_items": 1,
+        "coverage_fraction": 1.0,
+        "thin": true,
+        "per_item": [
+            {
+                "ean": "3830001716016",
+                "stores_with_price": 4,
+                "chains_with_price": 3,
+                "comparable": true
+            }
+        ]
+    },
+    "rule": "F7: only stores stocking EVERY item compete for 'single' \u2014 a store missing items is never cheapest. F8/#147: a two-store visit is recommended only when it saves >= max(\u20ac2.00, 5 % of the best single-store total) (min_saving_required_eur); below that the answer stays 'single'. A three-store visit is recommended only when it beats the best two-store visit by the same threshold. Completion claims (no single store finishes the basket) are exempt from the threshold."
+}

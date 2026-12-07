@@ -1,0 +1,17 @@
+=== AC4: virovitica (demo town regression) ===
+{
+  "town": "virovitica",
+  "recommendation": "single",
+  "stores_considered": 31,
+  "store_source": "store_town",
+  "radius_km": null,
+  "radius_widened": false,
+  "single": {
+    "store_id": "2101",
+    "store_code": "0736",
+    "address": "Trg Dr. Franje Tuđmana 8",
+    "chain": "konzum",
+    "chain_name": "Konzum",
+    "total": 0.39
+  }
+}

@@ -1,0 +1,9 @@
+=== AC4: zagreb (demo town, over-cap #180) ===
+{
+  "town": "zagreb",
+  "recommendation": "single",
+  "stores_considered": 80,
+  "store_source": "store_town",
+  "radius_km": null,
+  "radius_widened": false
+}

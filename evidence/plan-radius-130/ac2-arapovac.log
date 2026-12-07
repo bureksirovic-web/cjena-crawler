@@ -1,0 +1,18 @@
+=== AC2: arapovac (storeless) ===
+{
+  "town": "arapovac",
+  "recommendation": "single",
+  "stores_considered": 7,
+  "store_source": "town_radius",
+  "radius_km": 15.0,
+  "radius_widened": false,
+  "single": {
+    "store_id": "7798",
+    "store_code": "T159",
+    "address": "Plitvička 10",
+    "chain": "pivac",
+    "chain_name": "Pivac",
+    "total": 1.15
+  },
+  "note": "Buy everything at Plitvička 10 for €1.15. A two-store visit could not be assessed: coverage too thin to trust a two-store saving: only 1 of 1 basket items (100%) are carried by 2+ stores."
+}

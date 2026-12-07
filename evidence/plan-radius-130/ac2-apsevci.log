@@ -1,0 +1,18 @@
+=== AC2: apsevci (storeless) ===
+{
+  "town": "apsevci",
+  "recommendation": "single",
+  "stores_considered": 10,
+  "store_source": "town_radius",
+  "radius_km": 15.0,
+  "radius_widened": false,
+  "single": {
+    "store_id": "10",
+    "store_code": "BANOVCI",
+    "address": "M.OREŠKOVIĆA 1",
+    "chain": "boso",
+    "chain_name": "Boso",
+    "total": 2.92
+  },
+  "note": "Buy everything at M.OREŠKOVIĆA 1 for €2.92. no two stores together carry all items"
+}

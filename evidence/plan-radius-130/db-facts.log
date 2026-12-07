@@ -1,0 +1,11 @@
+DB facts (read-only cjena, 2026-12-07):
+apsevci|45.07222|19.07278
+arapovac|45.09861|15.65889
+begluci|44.40442|16.13358
+gornji-bogicevci|45.25944|17.23611
+nova-gradiska|45.255|17.38306
+virovitica|45.83448|17.38555
+zagreb|45.81444|15.97798
+gornji-bogicevci store_town rows: 0
+gornji-bogicevci geocoded stores within 15km: 26
+begluci within 15km: 0 / within 30km: 4

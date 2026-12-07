@@ -1,0 +1,111 @@
+=== AC1: gornji-bogicevci (storeless, own coords) ===
+{
+    "town": "gornji-bogicevci",
+    "town_name": "Gornji Bogi\u010devci",
+    "as_of": "2026-12-07",
+    "items_requested": 1,
+    "basket_size": 1,
+    "stores_considered": 26,
+    "unknown_eans": [],
+    "recommendation": "single",
+    "degraded": true,
+    "note": "Buy everything at M.A.RELJKOVI\u0106A 34 for \u20ac0.39. A two-store visit could not be assessed: coverage too thin to trust a two-store saving: only 1 of 1 basket items (100%) are carried by 2+ stores.",
+    "single": {
+        "store_id": "107",
+        "store_code": "NOVA GRADI\u0160KA (RELJKOVI\u0106EVA)",
+        "address": "M.A.RELJKOVI\u0106A 34",
+        "chain": "boso",
+        "chain_name": "Boso",
+        "total": 0.39
+    },
+    "single_reason": null,
+    "pair": {
+        "store_a": {
+            "store_id": "6196",
+            "store_code": "126330",
+            "address": "Trg Hrvatskih branitelja 1",
+            "chain": "trgovina-krk",
+            "chain_name": "Trgovina Krk"
+        },
+        "store_b": {
+            "store_id": "115",
+            "store_code": "OKU\u010cANI",
+            "address": "STJEPANA RADI\u0106A 1",
+            "chain": "boso",
+            "chain_name": "Boso"
+        },
+        "total": 0.39,
+        "saving_vs_single": 0.0,
+        "trustworthy": false,
+        "untrustworthy_reason": "coverage too thin to trust a two-store saving: only 1 of 1 basket items (100%) are carried by 2+ stores",
+        "split": [
+            {
+                "ean": "3850102127252",
+                "store_id": "115",
+                "store_name": "STJEPANA RADI\u0106A 1",
+                "unit_price": 0.39,
+                "qty": 1,
+                "line_total": 0.39
+            }
+        ]
+    },
+    "pair_reason": null,
+    "three_store": {
+        "store_a": {
+            "store_id": "6196",
+            "store_code": "126330",
+            "address": "Trg Hrvatskih branitelja 1",
+            "chain": "trgovina-krk",
+            "chain_name": "Trgovina Krk"
+        },
+        "store_b": {
+            "store_id": "115",
+            "store_code": "OKU\u010cANI",
+            "address": "STJEPANA RADI\u0106A 1",
+            "chain": "boso",
+            "chain_name": "Boso"
+        },
+        "store_c": {
+            "store_id": "6505",
+            "store_code": "905110",
+            "address": "Ljudevita Gaja 15",
+            "chain": "tisak",
+            "chain_name": "Tisak"
+        },
+        "total": 0.39,
+        "saving_vs_single": 0.0,
+        "improvement_vs_pair": 0.0,
+        "trustworthy": false,
+        "untrustworthy_reason": "coverage too thin to trust a three-store saving: only 1 of 1 basket items (100%) are carried by 2+ stores",
+        "split": [
+            {
+                "ean": "3850102127252",
+                "store_id": "115",
+                "store_name": "STJEPANA RADI\u0106A 1",
+                "unit_price": 0.39,
+                "qty": 1,
+                "line_total": 0.39
+            }
+        ]
+    },
+    "three_store_reason": null,
+    "min_saving_required_eur": 2.0,
+    "store_source": "town_radius",
+    "radius_km": 15.0,
+    "radius_widened": false,
+    "coverage": {
+        "basket_size": 1,
+        "comparable_items": 1,
+        "coverage_fraction": 1.0,
+        "thin": true,
+        "per_item": [
+            {
+                "ean": "3850102127252",
+                "stores_with_price": 25,
+                "chains_with_price": 7,
+                "comparable": true
+            }
+        ]
+    },
+    "rule": "F7: only stores stocking EVERY item compete for 'single' \u2014 a store missing items is never cheapest. F8/#147: a two-store visit is recommended only when it saves >= max(\u20ac2.00, 5 % of the best single-store total) (min_saving_required_eur); below that the answer stays 'single'. A three-store visit is recommended only when it beats the best two-store visit by the same threshold. Completion claims (no single store finishes the basket) are exempt from the threshold."
+}

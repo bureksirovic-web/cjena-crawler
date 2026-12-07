@@ -1,0 +1,8 @@
+$ uv run --frozen ruff check
+All checks passed!
+exit: 0
+$ uv run --frozen ruff format --check .
+117 files already formatted
+$ uv run --frozen ty check
+All checks passed!
+exit: 0

@@ -126,6 +126,13 @@ MAX_PLAN_RAW_ITEMS = 1000  # raw POST body cap for /v2/basket/plan/ (#89)
 # stores), so an over-cap town is bounded, not rejected. 400 only when the
 # town has no coordinates to rank by.
 MAX_PLAN_STORES = 80
+# Radius widening for POST /v2/basket/plan/ (cjena-hr#130, GOAL F2 "never an
+# empty page"): a town with NO stores of its own widens to a geospatial
+# radius search around its centre — PLAN_WIDEN_RADIUS_KM first, then
+# PLAN_WIDEN_RADIUS_MAX_KM (with `radius_widened: true` in the response)
+# when the first ring is empty. Only towns with coordinates can widen.
+PLAN_WIDEN_RADIUS_KM = 15.0
+PLAN_WIDEN_RADIUS_MAX_KM = 30.0
 MAX_HISTORY_DAYS = 1095  # ~3 years; beyond that the UI uses weekly-only views
 MAX_LIST_LIMIT = 1000
 MAX_STORES_PER_TOWN = 500
@@ -1833,6 +1840,20 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
     - unknown EANs are reported (`unknown_eans`), not fatal;
     - an empty basket is valid and yields recommendation "none".
 
+    Issue cjena-hr#130 (GOAL F2 "never an empty page"): a town with NO
+    stores of its own used to answer recommendation "none" even when stores
+    were a few km away (live case: gornji-bogicevci — 0 store_town rows,
+    coords present, 26 geocoded stores within 15 km). The endpoint now
+    widens to a geospatial radius search around the town centre when — and
+    only when — the town's own store list is empty AND the town has
+    coordinates: first within PLAN_WIDEN_RADIUS_KM (15 km), then within
+    PLAN_WIDEN_RADIUS_MAX_KM (30 km) with `radius_widened: true`. The
+    response gains the ADDITIVE keys `store_source` ("store_town" or
+    "town_radius"), `radius_km` (the widening radius applied, null when the
+    town's own stores were used) and `radius_widened` (true only when the
+    15 km ring was empty and 30 km was used) — safe for old frontends. The
+    widened set goes through the same #180 nearest-MAX_PLAN_STORES cap.
+
     Bounded: raw body ≤ 1000 entries (seam cap), distinct items ≤ 50 (same
     as GET /v2/basket/), optimizer input ≤ 80 stores per town (cjena-hr#180:
     over-cap towns are computed on the 80 stores nearest the town centre —
@@ -1875,8 +1896,9 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
     # Same store-scoping query as GET /v2/basket/ (town → store_town → chains
     # → stores), no chain filter. st.lat/st.lon ride along ONLY to rank the
     # nearest-MAX_PLAN_STORES subset for over-cap towns (cjena-hr#180); the
-    # response fields are unchanged, so responses for towns within the cap
-    # stay byte-identical.
+    # pre-#130 response fields are unchanged, so the plan logic for towns
+    # with their own stores is untouched (the #130 keys store_source /
+    # radius_km / radius_widened are additive).
     store_rows = [
         dict(r)
         for r in await _v2db().fetch(
@@ -1910,6 +1932,52 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
             deduped_store_rows.append(r)
     store_rows = deduped_store_rows
     store_meta = {str(r["store_id"]): r for r in store_rows}
+
+    # Issue cjena-hr#130 (GOAL F2 "never an empty page"): when the town has
+    # NO stores of its own, widen to a geospatial radius search around the
+    # town centre — the same earth_box/earth_distance form as the #181
+    # stores fallback, so the GiST index on stores.earth_point is used.
+    # 15 km first; when that ring is empty, 30 km with `radius_widened`
+    # set. Towns without coordinates cannot widen (previous behaviour:
+    # "none"); a town WITH its own stores never widens (#180/#147/#89
+    # behaviour untouched). The widened set is bounded by
+    # MAX_STORES_PER_TOWN here and then goes through the #180
+    # nearest-MAX_PLAN_STORES cap below, exactly like a mapped set.
+    store_source = "store_town"
+    plan_radius_km: float | None = None
+    radius_widened = False
+    if not store_rows and t.get("lat") is not None and t.get("lon") is not None:
+        town_lat = _f(t["lat"])
+        town_lon = _f(t["lon"])
+        for radius_km, widened in (
+            (PLAN_WIDEN_RADIUS_KM, False),
+            (PLAN_WIDEN_RADIUS_MAX_KM, True),
+        ):
+            radius_rows = await _v2db().fetch(
+                """
+                SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
+                       s.address AS address, s.lat AS lat, s.lon AS lon
+                FROM public.stores s
+                JOIN public.chains c ON c.id = s.chain_id
+                WHERE s.earth_point IS NOT NULL
+                  AND s.earth_point && earth_box(ll_to_earth($2, $3), $1)
+                  AND earth_distance(s.earth_point, ll_to_earth($2, $3)) <= $1
+                ORDER BY earth_distance(s.earth_point, ll_to_earth($2, $3)),
+                         c.code, s.code
+                LIMIT $4
+                """,
+                radius_km * 1000.0,
+                town_lat,
+                town_lon,
+                MAX_STORES_PER_TOWN,
+            )
+            if radius_rows:
+                store_rows = [dict(r) for r in radius_rows]
+                store_meta = {str(r["store_id"]): r for r in store_rows}
+                store_source = "town_radius"
+                plan_radius_km = radius_km
+                radius_widened = widened
+                break
 
     # Issue cjena-hr#180: bound the optimizer input explicitly. The pair scan
     # is O(S^2*I); past MAX_PLAN_STORES distinct stores the plan is computed
@@ -2087,6 +2155,14 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
         "three_store": three_store_out,
         "three_store_reason": result.three_store_reason,
         "min_saving_required_eur": _f(result.min_saving_required_eur),
+        # Additive fields (issue #130, GOAL F2): which store set produced
+        # the plan and whether the radius was widened. `radius_km` is null
+        # when the town's own stores were used; `radius_widened` is true
+        # only when the 15 km ring was empty and 30 km was applied. Safe
+        # for old frontends.
+        "store_source": store_source,
+        "radius_km": plan_radius_km,
+        "radius_widened": radius_widened,
         "coverage": {
             "basket_size": result.coverage.basket_size,
             "comparable_items": result.coverage.comparable_items,
