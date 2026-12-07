@@ -150,7 +150,9 @@ def test_one_item_cart_gets_plain_note_not_thin_coverage(api):
         chain_products=[{"id": 1001, "chain_id": 1, "product_id": 101}],
         prices=[_price(1001, 1, 1.00), _price(1001, 2, 2.00)],
     )
-    r = api(pool).post(PLAN_URL, json={"town": "zagreb", "items": [{"ean": "X", "qty": 1}]})
+    r = api(pool).post(
+        PLAN_URL, json={"town": "zagreb", "items": [{"ean": "X", "qty": 1}]}
+    )
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["basket_size"] == 1
@@ -173,7 +175,10 @@ def test_one_item_cart_duplicate_ean_is_still_one_item(api):
     )
     r = api(pool).post(
         PLAN_URL,
-        json={"town": "zagreb", "items": [{"ean": "X", "qty": 1}, {"ean": "X", "qty": 2}]},
+        json={
+            "town": "zagreb",
+            "items": [{"ean": "X", "qty": 1}, {"ean": "X", "qty": 2}],
+        },
     )
     assert r.status_code == 200, r.text
     body = r.json()
@@ -193,7 +198,9 @@ def test_one_item_cart_no_store_carries_it_still_degrades(api):
         chain_products=[{"id": 1001, "chain_id": 1, "product_id": 101}],
         prices=[],  # in catalogue, no price rows → carried nowhere
     )
-    r = api(pool).post(PLAN_URL, json={"town": "zagreb", "items": [{"ean": "X", "qty": 1}]})
+    r = api(pool).post(
+        PLAN_URL, json={"town": "zagreb", "items": [{"ean": "X", "qty": 1}]}
+    )
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["basket_size"] == 1
@@ -236,7 +243,11 @@ def test_multi_item_thin_cart_keeps_thin_coverage_note(api):
         PLAN_URL,
         json={
             "town": "zagreb",
-            "items": [{"ean": "X", "qty": 1}, {"ean": "Y", "qty": 1}, {"ean": "Z", "qty": 1}],
+            "items": [
+                {"ean": "X", "qty": 1},
+                {"ean": "Y", "qty": 1},
+                {"ean": "Z", "qty": 1},
+            ],
         },
     )
     assert r.status_code == 200, r.text
@@ -267,7 +278,10 @@ def test_two_item_thin_cart_not_plain_note(api):
     )
     r = api(pool).post(
         PLAN_URL,
-        json={"town": "zagreb", "items": [{"ean": "X", "qty": 1}, {"ean": "Y", "qty": 1}]},
+        json={
+            "town": "zagreb",
+            "items": [{"ean": "X", "qty": 1}, {"ean": "Y", "qty": 1}],
+        },
     )
     assert r.status_code == 200, r.text
     body = r.json()

@@ -2395,7 +2395,9 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
         and result.recommendation == "single"
         and result.single is not None
     ):
-        result = dataclasses.replace(result, note=ONE_ITEM_NO_SPLIT_NOTE, degraded=False)
+        result = dataclasses.replace(
+            result, note=ONE_ITEM_NO_SPLIT_NOTE, degraded=False
+        )
 
     def _store_ref(store_id: str) -> dict[str, Any]:
         meta = store_meta.get(store_id, {})
