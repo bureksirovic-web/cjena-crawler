@@ -1,0 +1,64 @@
+...F..                                                                   [100%]
+=================================== FAILURES ===================================
+____________ test_stale_duplicate_row_does_not_overwrite_stored_row ____________
+
+db = <test_import._FakeDatabase object at 0x7f2a9db3a190>
+tmp_path = PosixPath('/tmp/cx14/test_stale_duplicate_row_does_0')
+
+    def test_stale_duplicate_row_does_not_overwrite_stored_row(db, tmp_path):
+        """Issue #100 P2: the within-file dedupe must run BEFORE the
+        unchanged-row filter, not after.
+    
+        The file carries code P1 twice: a STALE earlier row (B, different name
+        and barcode) and a LATER row (A) identical to what is already stored.
+        Last-row-wins dedupe must pick A; the filter must then see A as
+        unchanged and write nothing, leaving the stored row untouched.
+    
+        With the pre-fix order (filter first, dedupe last) the stale B row
+        passed the filter (it differs from stored A) and the dedupe then kept
+        it, so B was written OVER the stored A — persisting stale product
+        metadata. Falsification: on the pre-fix code B is written and the
+        assertions below fail.
+        """
+        # Stored row A: barcode 1234567890123 -> global product 42.
+        stored = ChainProduct(
+            chain_id=1,
+            product_id=42,
+            code="P1",
+            name="Mlijeko whole full 1L",
+            brand="Vindi",
+            category="Mlijeko",
+            unit="L",
+            quantity="1",
+        )
+        db.chain_products.append(stored)
+        barcodes = {"1234567890123": 42}
+    
+        path = tmp_path / "products.csv"
+        path.write_text(
+            "product_id,barcode,name,brand,category,unit,quantity\n"
+            # B: stale earlier row — different barcode AND different metadata.
+            "P1,9999999999999,Stara markacija,Brenda,stara,komp,0.5\n"
+            # A: later row — identical to the stored row (same barcode, same
+            # metadata). This is the row the last-row-wins dedupe must keep.
+            "P1,1234567890123,Mlijeko whole full 1L,Vindi,Mlijeko,L,1\n",
+            encoding="utf-8",
+        )
+    
+        asyncio.run(importer.process_products(path, 1, "testchain", barcodes))
+    
+        # Nothing may be written: the winning row A is unchanged, so the stale
+        # B row must never reach add_many_chain_products (pre-fix: B is written).
+>       assert len(db.chain_products) == 1, (
+            "stale duplicate row was written over the stored row; wrote: "
+            f"{db.chain_products[1:]!r}"
+        )
+E       AssertionError: stale duplicate row was written over the stored row; wrote: [ChainProduct(chain_id=1, product_id=1, code='P1', name='Stara markacija', brand='Brenda', category='stara', unit='komp', quantity='0.5')]
+E       assert 2 == 1
+E        +  where 2 = len([ChainProduct(chain_id=1, product_id=42, code='P1', name='Mlijeko whole full 1L', brand='Vindi', category='Mlijeko', u..._id=1, product_id=1, code='P1', name='Stara markacija', brand='Brenda', category='stara', unit='komp', quantity='0.5')])
+E        +    where [ChainProduct(chain_id=1, product_id=42, code='P1', name='Mlijeko whole full 1L', brand='Vindi', category='Mlijeko', u..._id=1, product_id=1, code='P1', name='Stara markacija', brand='Brenda', category='stara', unit='komp', quantity='0.5')] = <test_import._FakeDatabase object at 0x7f2a9db3a190>.chain_products
+
+tests/service/db/test_import.py:173: AssertionError
+=========================== short test summary info ============================
+FAILED tests/service/db/test_import.py::test_stale_duplicate_row_does_not_overwrite_stored_row
+1 failed, 5 passed in 0.06s

@@ -155,20 +155,34 @@ async def process_products(
         data["barcode"] = f"{chain_code}:{product_id}"
         return data
 
+    existing = await db.get_chain_products(chain_id)
+
+    # Issue #100 P2: dedupe WITHIN the file FIRST (last row per code wins),
+    # BEFORE the unchanged-row filter below. The filter compares each row
+    # against the STORED row; with the old order (filter first, dedupe last)
+    # a stale earlier duplicate (B) passed the filter because it differs from
+    # the stored row, and the dedupe then kept it — so B was written OVER the
+    # stored row even though the file's own later row (A) was identical to it
+    # and should have confirmed "unchanged". Deduping first makes the filter
+    # see only the winning row. This also keeps ON CONFLICT DO UPDATE safe:
+    # two rows of the same statement must not affect the same conflict key
+    # ("cannot affect row a second time"), which the old bare DO NOTHING
+    # silently tolerated (issue #65 territory).
+    by_code: dict[str, dict[str, Any]] = {}
+    for p in products_data:
+        cp = clean_barcode(p)
+        if len(cp["barcode"]) > MAX_BARCODE_LENGTH:
+            continue
+        by_code[cp["product_id"]] = cp  # last row per code wins
+
     # Issue #43: hand the database NEW-OR-CHANGED rows, not only new ones.
     # The old filter (``product_id not in chain_product_map``) dropped every
     # row whose code already existed, so a corrected name/brand/unit/quantity
     # in a re-imported archive was silently discarded before the database ever
     # saw it. add_many_chain_products now does a guarded DO UPDATE, so changed
     # rows land and unchanged rows are no-ops.
-    existing = await db.get_chain_products(chain_id)
-
     to_write: list[dict[str, Any]] = []
-    for p in products_data:
-        cp = clean_barcode(p)
-        if len(cp["barcode"]) > MAX_BARCODE_LENGTH:
-            continue
-
+    for cp in by_code.values():
         code = cp["product_id"]  # the CSV "product_id" column is the chain code
         cur = existing.get(code)
         if cur is None:
@@ -184,18 +198,6 @@ async def process_products(
 
         if _metadata_differs(cur, cp):
             to_write.append(cp)
-
-    # Safety net for duplicate codes WITHIN the file (issue #65 territory):
-    # ON CONFLICT DO UPDATE errors when two rows of the same statement affect
-    # the same conflict key ("cannot affect row a second time"), which the old
-    # bare DO NOTHING silently tolerated. Keep the LAST row per code —
-    # deterministic; cjena_etl/dedupe.py (issue #65) provides the evidence-based
-    # winner rule once it is wired into the import path, and this becomes a
-    # no-op then (it only fires on duplicates the wrapper did not remove).
-    by_code: dict[str, dict[str, Any]] = {}
-    for cp in to_write:
-        by_code[cp["product_id"]] = cp
-    to_write = list(by_code.values())
 
     if not to_write:
         return chain_product_map

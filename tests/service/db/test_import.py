@@ -5,6 +5,8 @@ from decimal import Decimal
 
 import pytest
 
+from service.db.models import ChainProduct
+
 # "import" is a keyword, so the module can't be imported with a statement
 importer = importlib.import_module("service.db.import")
 
@@ -122,6 +124,93 @@ def test_product_with_a_too_long_barcode_is_skipped(db, tmp_path):
 
     assert list(product_map) == ["10045"]
     assert db.eans == ["3182550728102"]
+
+
+def test_stale_duplicate_row_does_not_overwrite_stored_row(db, tmp_path):
+    """Issue #100 P2: the within-file dedupe must run BEFORE the
+    unchanged-row filter, not after.
+
+    The file carries code P1 twice: a STALE earlier row (B, different name
+    and barcode) and a LATER row (A) identical to what is already stored.
+    Last-row-wins dedupe must pick A; the filter must then see A as
+    unchanged and write nothing, leaving the stored row untouched.
+
+    With the pre-fix order (filter first, dedupe last) the stale B row
+    passed the filter (it differs from stored A) and the dedupe then kept
+    it, so B was written OVER the stored A — persisting stale product
+    metadata. Falsification: on the pre-fix code B is written and the
+    assertions below fail.
+    """
+    # Stored row A: barcode 1234567890123 -> global product 42.
+    stored = ChainProduct(
+        chain_id=1,
+        product_id=42,
+        code="P1",
+        name="Mlijeko whole full 1L",
+        brand="Vindi",
+        category="Mlijeko",
+        unit="L",
+        quantity="1",
+    )
+    db.chain_products.append(stored)
+    barcodes = {"1234567890123": 42}
+
+    path = tmp_path / "products.csv"
+    path.write_text(
+        "product_id,barcode,name,brand,category,unit,quantity\n"
+        # B: stale earlier row — different barcode AND different metadata.
+        "P1,9999999999999,Stara markacija,Brenda,stara,komp,0.5\n"
+        # A: later row — identical to the stored row (same barcode, same
+        # metadata). This is the row the last-row-wins dedupe must keep.
+        "P1,1234567890123,Mlijeko whole full 1L,Vindi,Mlijeko,L,1\n",
+        encoding="utf-8",
+    )
+
+    asyncio.run(importer.process_products(path, 1, "testchain", barcodes))
+
+    # Nothing may be written: the winning row A is unchanged, so the stale
+    # B row must never reach add_many_chain_products (pre-fix: B is written).
+    assert len(db.chain_products) == 1, (
+        "stale duplicate row was written over the stored row; wrote: "
+        f"{db.chain_products[1:]!r}"
+    )
+    assert db.chain_products[0] is stored
+    assert db.eans == [], f"stale row registered a new EAN: {db.eans!r}"
+
+
+def test_duplicate_code_last_row_wins_is_written(db, tmp_path):
+    """Companion to the #100 P2 test: when the file carries the same code
+    twice and BOTH rows differ from the stored row, the LAST row must be
+    the one written (last-row-wins dedupe, issue #65 territory). Passes on
+    the pre-fix code too — it pins the semantics the reorder must preserve.
+    """
+    stored = ChainProduct(
+        chain_id=1,
+        product_id=7,
+        code="P1",
+        name="Stara",
+        brand="B1",
+        category="C1",
+        unit="U1",
+        quantity="Q1",
+    )
+    db.chain_products.append(stored)
+    barcodes = {"1111111111111": 7}
+
+    path = tmp_path / "products.csv"
+    path.write_text(
+        "product_id,barcode,name,brand,category,unit,quantity\n"
+        "P1,2222222222222,Prvi,B1,C1,U1,Q1\n"
+        "P1,3333333333333,Drugi,B2,C2,U2,Q2\n",
+        encoding="utf-8",
+    )
+
+    asyncio.run(importer.process_products(path, 1, "testchain", barcodes))
+
+    # Exactly one row is written, and it is the LAST one (row 2).
+    assert len(db.chain_products) == 2, db.chain_products
+    assert db.chain_products[-1].name == "Drugi"
+    assert db.eans == ["3333333333333"], db.eans
 
 
 def test_a_failing_chain_does_not_stop_the_import(db, tmp_path, monkeypatch):
