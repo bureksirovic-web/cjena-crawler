@@ -159,7 +159,10 @@ Proving commands and full output: `evidence/adapter-tokic/scratch-import.txt`
 ## 7. Checks (step 6)
 
 - `uv run --frozen ruff check crawler/store/tokic.py tests/crawler/store/test_tokic.py` → All checks passed.
+- `uv run --frozen ruff format --check` on both files → already formatted (CI runs this; the first commit failed it, fixed in 0669fe1).
+- `uv run --frozen ty check` on both files → All checks passed (CI runs this; the second CI attempt failed on BeautifulSoup attribute typing, fixed in 11fe571).
 - `uv run --frozen pytest -q -o addopts= tests/crawler/store/test_tokic.py` → 27 passed.
+- Full suite via lane-done: 1047 passed, 6 skipped; CI GREEN (run 47943281069).
 
 ## 8. Ordering guard (step 7)
 
