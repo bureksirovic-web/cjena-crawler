@@ -1,0 +1,5 @@
+falsification: _reg_password on a NON-EXISTENT role (the previously-dead branch):
+  missing role -> None
+falsification: _reg_password on the EXISTING cjena_reg (cred path):
+  existing cjena_reg -> returns a password: True
+RUN_DATE derived once at import: 2026-12-07 date

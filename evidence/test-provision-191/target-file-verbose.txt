@@ -1,0 +1,12 @@
+rootdir: /home/tomi/worktrees/cjena-crawler/test-provision-191
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 5 items
+
+tests/test_codex_fixes.py::test_provision_sql_makes_insert_user_work PASSED [ 20%]
+tests/test_codex_fixes.py::test_insert_fails_without_sequence_grant PASSED [ 40%]
+tests/test_codex_fixes.py::test_missing_role_gets_random_password_and_insert_works PASSED [ 60%]
+tests/test_codex_fixes.py::test_missing_cred_file_skips_with_clear_reason PASSED [ 80%]
+tests/test_codex_fixes.py::test_run_date_derived_once_no_per_call_reads PASSED [100%]
+
+============================== 5 passed in 2.84s ===============================
