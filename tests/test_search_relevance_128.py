@@ -42,6 +42,7 @@ import time
 from decimal import Decimal
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 SEARCH_DATE = dt.date(2026, 12, 7)  # pinned so tests never depend on the clock
@@ -111,17 +112,26 @@ def test_accessory_markers_demoted_within_tier():
     ]
 
 
-def test_demoted_priced_still_above_unpriced():
-    """Tier beats demotion: a demoted name with a town price still ranks
-    above an unpriced non-demoted name (documented tradeoff in v2.py)."""
+def test_demoted_priced_sinks_below_unpriced_real_product():
+    """#803 (S2) inverted the old #128 tradeoff ("tier beats demotion"):
+    a DEMOTED name with a town price now sinks BELOW an unpriced non-demoted
+    name. Measured 2026-12-08 (:3210 demo): q=jaja&town=pazin — the only
+    priced "jaja" items were egg decorations/dyes, so under the old key
+    (priced first) they filled the top 3 while the real table eggs, unpriced
+    in Pazin, sat at #5-13. GOAL F3's proof case is "'jaja' -> eggs, not egg
+    dye", so name intent now gates the price tier: demotion first, priced-
+    above-unpriced WITHIN each demotion group."""
     from service.routers.v2 import _apply_town_relevance_tiering
 
     rows = [
-        _payload("MLIJEKO ZA DJECU 1 l", None),  # unpriced, marker "za"
-        _payload("VRČ ZA MLIJEKO", 3.5),  # priced, markers "vrc"/"za"
+        _payload("Jaja", None),  # real table eggs, unpriced, no marker
+        _payload("BOJA ZA JAJA", 0.25),  # egg dye, priced, markers "boja"/"za"
     ]
-    out = _apply_town_relevance_tiering(rows)
-    assert [p["name"] for p in out] == ["VRČ ZA MLIJEKO", "MLIJEKO ZA DJECU 1 l"]
+    out = _apply_town_relevance_tiering(rows, "jaja")
+    assert [p["name"] for p in out] == [
+        "Jaja",  # real product first even unpriced
+        "BOJA ZA JAJA",  # demoted accessory below it despite being priced
+    ]
 
 
 def test_diacritic_folding_and_word_boundaries():
@@ -407,8 +417,10 @@ def test_live_town_search_priced_first_and_within_timeout(live_dsn, monkeypatch)
 
     - q=mlijeko&town=virovitica: the first result is priced (criterion 1 —
       pre-fix the first 5 of 10 were unpriced, first priced was 6th).
-    - kruh/jaja/ulje/sol with town=virovitica: no priced result appears
-      below an unpriced one (criterion 3).
+    - kruh/jaja/ulje/sol with town=virovitica: no NON-DEMOTED priced result
+      appears below an unpriced one (criterion 3, #803 amendment: a demoted
+      priced accessory — bread knife, egg dye — may sink below unpriced real
+      products; that is the point of the fix).
     - every endpoint call completes well inside the 2.0 s budget (the
       tiering adds no SQL; each statement keeps the pre-#128 cost profile).
     """
@@ -429,27 +441,33 @@ def test_live_town_search_priced_first_and_within_timeout(live_dsn, monkeypatch)
                 products = await v2mod._build_products_response(
                     [pid for pid, _ in ids], SEARCH_DATE, "virovitica", None, False
                 )
-                tiered = v2mod._apply_town_relevance_tiering(products)
-                out[q] = (time.perf_counter() - t0, tiered)
+                # The endpoint passes the query (#218 marker guard); mirror it.
+                tiered = v2mod._apply_town_relevance_tiering(products, q)
+                out[q] = (time.perf_counter() - t0, tiered, q)
             return out
         finally:
             await db.close()
 
     results = asyncio.run(run())
     lines = []
-    for q, (elapsed, tiered) in results.items():
+    for q, (elapsed, tiered, query) in results.items():
         priced_flags = [
             any(ch.get("min_price") is not None for ch in p.get("chains", []))
             for p in tiered
         ]
-        # Criterion 3 invariant: once an unpriced row appears, no priced
-        # row may follow it.
+        demoted_flags = [v2mod._payload_accessory_demoted(p, query) for p in tiered]
+        # Criterion 3 invariant (#803 amendment): once an unpriced row
+        # appears, no NON-DEMOTED priced row may follow it. Demoted priced
+        # accessories (e.g. "NOŽ ZA KRUH") sink below unpriced real products
+        # by design — measured live 2026-12-08, :3210 demo.
         seen_unpriced = False
-        for i, priced in enumerate(priced_flags):
+        for i, (priced, demoted) in enumerate(zip(priced_flags, demoted_flags)):
             if not priced:
                 seen_unpriced = True
-            elif seen_unpriced:
-                pytest.fail(f"{q}: priced result #{i + 1} below an unpriced one")
+            elif seen_unpriced and not demoted:
+                pytest.fail(
+                    f"{q}: non-demoted priced result #{i + 1} below an unpriced one"
+                )
         lines.append(
             f"  {q}: {elapsed:.3f} s, {len(tiered)} results, "
             f"first_priced={priced_flags.index(True) + 1 if True in priced_flags else '-'}"
@@ -522,20 +540,21 @@ def test_tier0_cheapest_price_ranks_first():
 
 
 def test_price_tiebreak_keeps_tier_and_demotion_order():
-    """The price tiebreak is the THIRD key: tier (priced above unpriced) and
-    demotion (accessories sink) still win over price."""
+    """The price tiebreak is the THIRD key: demotion (accessories sink below
+    every non-demoted row) still wins over price, and priced-above-unpriced
+    applies WITHIN each demotion group (#803 key order)."""
     from service.routers.v2 import _apply_town_relevance_tiering
 
     rows = [
-        _payload("CHEAP UNPRICED", None),  # tier 1, cheap-looking but no price
-        _payload("VRČ ZA MLIJEKO", 3.5),  # tier 0, demoted, pricier
-        _payload("MLIJEKO VINDI", 1.68),  # tier 0, not demoted, cheaper
+        _payload("CHEAP UNPRICED", None),  # non-demoted, unpriced
+        _payload("VRČ ZA MLIJEKO", 3.5),  # demoted, priced
+        _payload("MLIJEKO VINDI", 1.68),  # non-demoted, priced
     ]
     out = _apply_town_relevance_tiering(rows, "mlijeko")
     assert [p["name"] for p in out] == [
-        "MLIJEKO VINDI",  # tier 0, not demoted
-        "VRČ ZA MLIJEKO",  # tier 0, demoted sinks below non-demoted
-        "CHEAP UNPRICED",  # tier 1
+        "MLIJEKO VINDI",  # non-demoted, priced
+        "CHEAP UNPRICED",  # non-demoted, unpriced
+        "VRČ ZA MLIJEKO",  # demoted sinks below every non-demoted row
     ]
 
 
@@ -647,3 +666,162 @@ def test_repeated_identical_requests_same_ranking(client_factory):
     client = client_factory(db)
     bodies = [_search(client, town="virovitica") for _ in range(3)]
     assert bodies[0] == bodies[1] == bodies[2]
+
+
+# --------------------------------------------------------------------------
+# 5. cjena-hr #803 — decoration/accessory markers + key order (S2).
+#    Measured 2026-12-08 on the :3210 demo, q=jaja&town=pazin: the top 3
+#    were egg-decoration stickers / coloured-egg set / egg dye (the only
+#    PRICED "jaja" items in Pazin) while real table eggs ranked #5-13, all
+#    unpriced. q=kruh in Umag (#802, same class): "NOŽ ZA KRUH" above real
+#    bread. New tests only; the sections above are untouched apart from the
+#    two tests that pinned the OLD #128 tradeoff this fix inverts (marked
+#    #803 in their docstrings).
+# --------------------------------------------------------------------------
+
+
+def test_803_markers_demote_decorations_and_accessories():
+    """The #803 marker additions demote the exact names measured on the
+    demo: egg decorations/dyes/coloured-egg sets and bread accessories."""
+    from service.routers.v2 import _payload_accessory_demoted
+
+    assert _payload_accessory_demoted({"name": "DEKOR. NALJEPNICE EM OJI JAJA"})
+    assert _payload_accessory_demoted({"name": "BOJA ZA JAJA"})
+    assert _payload_accessory_demoted({"name": "JAJA SET U BOJI 6 KOM"})
+    assert _payload_accessory_demoted({"name": "DEKOR. SET JAJA NATUR"})
+    assert _payload_accessory_demoted({"name": "NOŽ ZA KRUH"})
+    assert _payload_accessory_demoted({"name": "KOŠARA ZA KRUH"})
+    assert _payload_accessory_demoted({"name": "KUTIJA ZA KRUH"})
+    # Real staples are NOT demoted by the new markers.
+    assert not _payload_accessory_demoted({"name": "Jaja"})
+    assert not _payload_accessory_demoted({"name": "JAJA 12/1"})
+    assert not _payload_accessory_demoted({"name": "FIT KRUH 420g"})
+    # Word boundaries hold: marker letters inside a longer word do not match.
+    assert not _payload_accessory_demoted({"name": "KOSARICA SIR"})
+
+
+def test_803_query_guard_exempts_new_markers():
+    """The #218 query-aware guard also covers the new markers: a search FOR
+    the marker word itself (q="boja", q="set", q="noz") must not demote on
+    that marker. (Other markers still apply per the documented #218
+    tradeoff — e.g. a leftover "za" — so the names here carry no others.)"""
+    from service.routers.v2 import _payload_accessory_demoted
+
+    # q="boja": "boja" is part of the query -> exempt; no other marker hits.
+    assert not _payload_accessory_demoted({"name": "BOJA 1 KOM"}, "boja")
+    # q="set": "set" exempt; "BOJI" is not the marker "boja" (word match).
+    assert not _payload_accessory_demoted({"name": "JAJA SET U BOJI 6 KOM"}, "set")
+    # q="noz": "noz" exempt, no other marker in the name.
+    assert not _payload_accessory_demoted({"name": "NOŽ 1/1"}, "noz")
+    # Control: without the query guard the same names demote.
+    assert _payload_accessory_demoted({"name": "BOJA 1 KOM"})
+    assert _payload_accessory_demoted({"name": "NOŽ 1/1"})
+
+
+def test_803_pazin_reproduction_real_eggs_above_decorations():
+    """Unit-level reproduction of the issue case: with town=pazin the only
+    PRICED "jaja" items are decorations/dyes; the real table eggs are
+    unpriced. After the fix the real eggs rank first (names in SQL
+    similarity order preserved within each group)."""
+    from service.routers.v2 import _apply_town_relevance_tiering
+
+    def p(name, price, price_date=None):
+        chain = (
+            []
+            if price is None
+            else [{"n_stores": 1, "min_price": price, "price_date": price_date}]
+        )
+        return {"name": name, "chains": chain}
+
+    d = "2026-12-08"
+    rows = [
+        # SQL similarity order as returned by the endpoint:
+        p("DEKOR. NALJEPNICE EM OJI JAJA", 1.99, d),  # priced decoration
+        p("JAJA SET U BOJI 6 KOM", 4.99, d),  # priced coloured-egg set
+        p("BOJA ZA JAJA", 0.25, d),  # priced egg dye
+        p("Jaja", None),  # real table eggs, UNPRICED in Pazin
+        p("JAJA 12/1", None),
+        p('JAJA "M" 10/1', None),
+    ]
+    out = _apply_town_relevance_tiering(rows, "jaja")
+    names = [p["name"] for p in out]
+    assert names[:3] == ["Jaja", "JAJA 12/1", 'JAJA "M" 10/1'], names
+    # The decorations sink below, cheapest accessory first among them.
+    assert names[3:] == [
+        "BOJA ZA JAJA",
+        "DEKOR. NALJEPNICE EM OJI JAJA",
+        "JAJA SET U BOJI 6 KOM",
+    ]
+
+
+def test_803_kruh_accessories_sink_below_unpriced_bread():
+    """#802/#803 kruh case: bread accessories (knife, basket, box) sink
+    below real bread even when priced; real bread keeps similarity order."""
+    from service.routers.v2 import _apply_town_relevance_tiering
+
+    d = "2026-12-08"
+    rows = [
+        {"name": "FIT KRUH 420g", "chains": [{"min_price": 1.60, "price_date": d}]},
+        {"name": "NOŽ ZA KRUH", "chains": [{"min_price": 3.85, "price_date": d}]},
+        {"name": "KOŠARA ZA KRUH", "chains": []},
+        {"name": "PEKA KRUH", "chains": []},
+        {"name": "KRUH STARI", "chains": []},
+    ]
+    out = _apply_town_relevance_tiering(rows, "kruh")
+    assert [p["name"] for p in out] == [
+        "FIT KRUH 420g",  # real bread, priced
+        "PEKA KRUH",  # real bread, unpriced (similarity order)
+        "KRUH STARI",
+        "NOŽ ZA KRUH",  # accessories sink below every non-demoted row
+        "KOŠARA ZA KRUH",
+    ]
+
+
+def test_803_live_pazin_jaja_real_eggs_in_top3(live_dsn, monkeypatch):
+    """#803 acceptance against the LIVE cjena DB: q=jaja&town=pazin — the
+    top 3 results are real table eggs (no decoration/dye name), and no
+    non-demoted priced row appears below an unpriced one. Skipped when the
+    live DB is unreachable OR the live DB has no Pazin mapping (the CI
+    seed carries Zagreb/Virovitica/Varaždin only — same gating pattern as
+    the live_dsn fixture: the synthetic proof carries CI)."""
+    import service.routers.v2 as v2mod
+    from service.db.ro import ReadOnlyDatabase
+
+    async def run():
+        db = ReadOnlyDatabase(live_dsn, statement_timeout_ms=2000)
+        await db.connect()
+        try:
+            monkeypatch.setattr(v2mod, "_v2db", lambda: db)
+            ids = await v2mod._search_matched_product_ids("jaja", 20, None, True)
+            products = await v2mod._build_products_response(
+                [pid for pid, _ in ids], SEARCH_DATE, "pazin", None, False
+            )
+            return v2mod._apply_town_relevance_tiering(products, "jaja")
+        finally:
+            await db.close()
+
+    try:
+        tiered = asyncio.run(run())
+    except HTTPException as exc:  # noqa: PERF203 - skip on missing town
+        if exc.status_code == 404:
+            pytest.skip("live cjena DB has no 'pazin' town mapping (CI seed)")
+        raise
+    top3 = [p["name"].upper() for p in tiered[:3]]
+    banned = ("DEKOR", "BOJA", "NALJEPNICE", "SET U BOJI")
+    for name in top3:
+        assert not any(b in name for b in banned), (
+            f"q=jaja&town=pazin: decoration/dye in top 3: {top3}"
+        )
+    # At least one real table egg must be in the top 3.
+    assert any("JAJA" in n for n in top3), f"no eggs in top 3: {top3}"
+    # Criterion-3 invariant (#803 amendment): no non-demoted priced row
+    # below an unpriced one.
+    seen_unpriced = False
+    for i, p in enumerate(tiered):
+        priced = any(ch.get("min_price") is not None for ch in p.get("chains", []))
+        if not priced:
+            seen_unpriced = True
+        elif seen_unpriced and not v2mod._payload_accessory_demoted(p, "jaja"):
+            pytest.fail(
+                f"q=jaja&town=pazin: non-demoted priced #{i + 1} below unpriced"
+            )

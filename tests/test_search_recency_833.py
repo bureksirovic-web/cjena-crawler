@@ -174,21 +174,24 @@ def test_uniform_dates_keep_pre833_order():
 
 
 def test_tier_and_demotion_still_win_over_recency():
-    """Key order: tier (#128) and accessory demotion (#128/#218) still win
-    over recency — a demoted fresh row (a milk JUG for q=mlijeko) sinks
-    below a stale non-demoted one; unpriced stays below all priced."""
+    """Key order: accessory demotion (#128/#218, #803) and the price tier
+    (#128) still win over recency — a demoted fresh row (a milk JUG for
+    q=mlijeko) sinks below BOTH a stale non-demoted priced row AND an
+    unpriced non-demoted one; recency only groups within a demotion group.
+    (#803 key order: demotion first, then priced-above-unpriced, then
+    freshness — measured 2026-12-08, :3210 demo, q=jaja&town=pazin.)"""
     from service.routers.v2 import _apply_town_relevance_tiering
 
     rows = [
         _payload("VRČ ZA MLIJEKO", 3.50, FRESH_DATE),  # fresh but demoted
         _payload("MLIJEKO", 1.68, dt.date(2026, 10, 1)),  # stale, not demoted
-        _payload("MLIJEKO UNPRICED", None),  # tier 1
+        _payload("MLIJEKO UNPRICED", None),  # unpriced, not demoted
     ]
     out = _apply_town_relevance_tiering(rows, "mlijeko")
     assert [p["name"] for p in out] == [
-        "MLIJEKO",
-        "VRČ ZA MLIJEKO",
-        "MLIJEKO UNPRICED",
+        "MLIJEKO",  # non-demoted priced (stale, but demotion wins over recency)
+        "MLIJEKO UNPRICED",  # non-demoted unpriced
+        "VRČ ZA MLIJEKO",  # demoted sinks below every non-demoted row
     ]
 
 

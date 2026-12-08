@@ -1657,6 +1657,15 @@ _MIN_SEARCH_CHARS = 3
 # order-by score DESC, product_id is untouched), so ranking is NOT rewritten
 # — the tier key is simply applied in front of it.
 #
+# #803 amendment (S2, 2026-12-08): the key order was changed so the
+# accessory DEMOTION signal gates the price tier — demoted names sink below
+# every non-demoted row, priced above unpriced WITHIN each of the two
+# demotion groups. Reason (measured): in Pazin the only PRICED "jaja" items
+# were decorations/dyes, so the old key (priced first, demotion within tier)
+# kept them above the unpriced real eggs even after the marker list grew.
+# GOAL F3's proof case is "'jaja' -> eggs, not egg dye". The post-sort shape
+# (stable, no DB round-trips, LIMIT membership untouched) is unchanged.
+#
 # Why post-sort and not a SQL ORDER BY tier: the tiered result SET must stay
 # identical to the untiered one at the same limit. tests/test_v2_public.py::
 # test_search_town_scope (not owned by this lane) compares the town-scoped
@@ -1697,8 +1706,40 @@ _MIN_SEARCH_CHARS = 3
 # that query) still apply. Tradeoff (documented, kept from #128): a
 # legitimate product named "<query> za <x>" (e.g. "MLIJEKO ZA DJECU" for
 # q=mlijeko, whose query carries no marker) is still demoted — it ranks
-# above every unpriced result, only below the non-demoted priced ones.
-_ACCESSORY_MARKER_WORDS: tuple[str, ...] = ("za", "vrc", "pokrov", "filter")
+# below every non-demoted result, above nothing it does not sink past.
+#
+# Decoration/accessory markers (cjena-hr #803, S2): measured live 2026-12-08
+# on the :3210 demo, q=jaja&town=pazin ranked the only PRICED "jaja" items
+# — egg-decoration stickers ("DEKOR. NALJEPNICE ..."), a coloured-egg set
+# ("JAJA SET U BOJI") and egg dye ("BOJA ZA JAJA") — above the real table
+# eggs, which exist in the catalogue but are unpriced in Pazin; q=kruh in
+# Umag (#802, same class) ranked "NOŽ ZA KRUH" above unpriced bread. The
+# #128 marker list ("za", "vrc", "pokrov", "filter") did not cover these
+# decoration/accessory words, so the priced tier promoted them. The added
+# markers are the accessory/decoration words observed in those cases; the
+# same words already exclude basket staple matches (service/basket_lines.py
+# _STAPLE_EXCLUSIONS["jaja"] lists dekor/naljepnice/boja/set), so search
+# now agrees with the basket path. Whole-word matching + the query-aware
+# guard above keep q="boja"/q="set"/q="noz" searches undemoted.
+_ACCESSORY_MARKER_WORDS: tuple[str, ...] = (
+    "za",
+    "vrc",
+    "pokrov",
+    "filter",
+    # decoration / dye / coloured-egg accessories (#803)
+    "dekor",
+    "boja",
+    # kitchen accessories observed in #802/#803 (bread knife, basket, box)
+    "noz",
+    "kosara",
+    "korpa",
+    "kutija",
+    # multipack/decoration sets ("JAJA SET U BOJI", "DEKOR. SET JAJA");
+    # measured against the 10 GOAL F3 staples in cjena_api_test: every
+    # "<staple> + set" hit is an accessory/decor set or a table set, never
+    # a plain multipack of the staple itself.
+    "set",
+)
 # The matching regexes are built by _marker_regex() below (one per distinct
 # query-marker exclusion set); no user input is interpolated.
 # Small memo for the query-guarded regexes: key = tuple of marker words
@@ -1835,12 +1876,31 @@ def _payload_recency_stale(
 def _apply_town_relevance_tiering(
     products: list[dict[str, Any]], query: str | None = None
 ) -> list[dict[str, Any]]:
-    """Stable-sort search results by the #128 tier key: priced-in-town
-    first, accessory-demoted names sink within their tier, FRESH prices
-    above stale ones within their group (#833), cheapest town price first
-    otherwise. Similarity order is preserved otherwise (stable sort).
-    Deterministic: the key is (0/1 priced, 0/1 demoted, 0/1 stale, cheapest
-    town price None-last) and the input order is the SQL order.
+    """Stable-sort search results by the #128 tier key: accessory-demoted
+    names sink BELOW every non-demoted row (cjena-hr #803), priced-in-town
+    ranks above unpriced WITHIN the non-demoted group and within the
+    demoted group, FRESH prices above stale ones within their group (#833),
+    cheapest town price first otherwise. Similarity order is preserved
+    otherwise (stable sort). Deterministic: the key is (0/1 demoted,
+    0/1 priced, 0/1 stale, cheapest town price None-last) and the input
+    order is the SQL order.
+
+    Why demotion now beats the price tier (#803, S2): measured live
+    2026-12-08 on the :3210 demo, q=jaja&town=pazin returned the town's
+    only PRICED "jaja" items — egg decorations/dyes — above the real table
+    eggs, which are unpriced in Pazin. Under the old key
+    (priced, demoted, ...) a demoted priced accessory still outranked an
+    unpriced real product, so completing the marker list alone could not
+    fix the issue: all three decorations demoted, yet still filled the top
+    3. GOAL F3's proof case is "'jaja' -> eggs, not egg dye", and #802
+    (Umag, same class) asks for the price tier "as a tie-breaker within
+    the real-product tier, not across it" — so the name-intent signal (is
+    this row the queried product class at all?) now gates the price signal.
+    The #128 tradeoff this replaces ("demoted priced still above unpriced",
+    pinned by test_demoted_priced_still_above_unpriced) held only while
+    accessories and the real product shared one price tier; with #803's
+    marker list an accessory demoted to the bottom is the honest order:
+    real product first, priced accessories below it.
 
     Price tiebreak (cjena-hr #218 finding 3): inside each freshness group
     the cheapest town price ranks first, so the issue query's cheapest
@@ -1868,8 +1928,8 @@ def _apply_town_relevance_tiering(
     return sorted(
         products,
         key=lambda p: (
-            0 if _payload_priced_in_town(p) else 1,
             0 if not _payload_accessory_demoted(p, query) else 1,
+            0 if _payload_priced_in_town(p) else 1,
             0 if not _payload_recency_stale(p, latest_date) else 1,
             (0, _payload_min_price(p)) if _payload_priced_in_town(p) else (1, 0.0),
         ),
@@ -1896,14 +1956,15 @@ async def search_products(
     Prices are the latest published per store on or before `date`, scoped to
     `town` when given, else national.
 
-    When `town` is given, results are tiered (cjena-hr #128): products with
-    at least one priced chain row IN THAT TOWN rank above products with
-    none; accessory-marker names sink within their tier (marker words that
-    appear in the query itself are exempt — cjena-hr #218); prices more than
-    14 days older than the newest price observed in the results demote below
-    fresher same-tier rows (cjena-hr #833); the cheapest town price ranks
-    first within each group (#218). Similarity order is preserved otherwise,
-    and town-absent searches keep the exact pre-#128 ordering.
+    When `town` is given, results are tiered (cjena-hr #128): accessory-
+    marker names sink below every non-demoted row (cjena-hr #803 — marker
+    words that appear in the query itself are exempt, cjena-hr #218);
+    within each demotion group, products with at least one priced chain row
+    IN THAT TOWN rank above products with none; prices more than 14 days
+    older than the newest price observed in the results demote below fresher
+    same-group rows (cjena-hr #833); the cheapest town price ranks first
+    within each group (#218). Similarity order is preserved otherwise, and
+    town-absent searches keep the exact pre-#128 ordering.
     """
     if not q.strip():
         return {
