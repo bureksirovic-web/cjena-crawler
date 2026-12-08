@@ -1,0 +1,18 @@
+# See http://www.robotstxt.org/robotstxt.html for documentation on how to use the robots.txt file
+User-agent: *
+Disallow: /checkout
+Disallow: /cart
+Disallow: /orders
+Disallow: /user
+Disallow: /account
+Disallow: /api
+Disallow: /password
+Disallow: /newsletter
+Disallow: /shopping_preferences
+Disallow: /buying_lists
+Disallow: /user_aliases
+Disallow: /favorites
+Disallow: /autonomna-trgovina
+
+Sitemap: https://www.konzum.hr/sitemap_main.xml
+Sitemap: https://www.konzum.hr/sitemap_products.xml
