@@ -24,6 +24,7 @@ SCRIPT = REPO_ROOT / "ops" / "crawl-completeness.py"
 DAY = date(2026, 12, 6)
 
 spec = importlib.util.spec_from_file_location("crawl_completeness", SCRIPT)
+assert spec is not None and spec.loader is not None  # narrows ModuleSpec | None
 cc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cc)
 

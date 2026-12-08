@@ -105,13 +105,15 @@ def count_lines(path: Path) -> int:
         return sum(chunk.count(b"\n") for chunk in iter(lambda: f.read(1 << 20), b""))
 
 
-def count_rows(chain_dir: Path) -> tuple[int, int, int] | None:
+def count_rows(chain_dir: Path) -> tuple[int, ...] | None:
     """Mirror of crawler.cli.daily.count_rows: (stores, products, prices) or
-    None if any of the three CSV files is missing."""
+    None if any of the three CSV files is missing. Always length 3 (one per
+    COUNT_FIELDS entry), widened to tuple[int, ...] because the generator
+    expression is not inferred as a fixed-length tuple."""
     paths = [chain_dir / f"{name}.csv" for name in COUNT_FIELDS]
     if not all(path.is_file() for path in paths):
         return None
-    return tuple(max(count_lines(path) - 1, 0) for path in paths)  # type: ignore[return-value]
+    return tuple(max(count_lines(path) - 1, 0) for path in paths)
 
 
 def is_complete(counts, expected, threshold: float) -> bool:
