@@ -55,6 +55,7 @@ from crawler.store.centar_tehnike import CentarTehnikeCrawler
 from crawler.store.deichmann import DeichmannCrawler
 from crawler.store.ekupi import EkupiCrawler
 from crawler.store.emmezeta import EmmezetaCrawler
+from crawler.store.europa92 import Europa92Crawler
 from crawler.store.gljz import GljzCrawler
 from crawler.store.hgspot import HgspotCrawler
 from crawler.store.hocu_knjigu import HocuKnjiguCrawler
@@ -137,6 +138,11 @@ CRAWLERS = {
     DeichmannCrawler.CHAIN: DeichmannCrawler,
     # NN 101/2026 price-list adapter (bureksirovic-web/cjena-hr#542).
     LesninaXxxlCrawler.CHAIN: LesninaXxxlCrawler,
+    # Europa 92 price-list adapter (bureksirovic-web/cjena-hr#539, PR
+    # #111), registered per cjena-hr#663 (registry follow-up; the adapter
+    # file merged with this change, "merged during this registry change"
+    # pattern as above).
+    Europa92Crawler.CHAIN: Europa92Crawler,
 }
 
 

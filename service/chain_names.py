@@ -35,6 +35,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "ekupi": "eKupi",
     "emmezeta": "Emmezeta",
     "eurospin": "Eurospin",
+    "europa92": "Europa 92",
     "gavranovic": "Gavranović",
     "gljz": "Gradska ljekarna Zagreb",
     "hgspot": "HGSpot",
