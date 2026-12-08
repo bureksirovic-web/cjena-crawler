@@ -1357,11 +1357,20 @@ async def _build_products_response(
     `store_meta` (cjena-hr#607): optional out-dict filled with the
     provenance of the town's price scope — `store_source`
     ("store_town"|"town_radius"), `radius_km`, `radius_widened` — the
-    same additive keys GET /v2/basket/ carries. The return type stays a
-    plain list (unowned callers like tests/test_search_relevance_128.py
-    consume it directly); callers that own an envelope dict fold the
-    keys in themselves.
+    same additive keys GET /v2/basket/ carries. When `town_slug` is given
+    the dict ALWAYS ends up with all three keys (defaults
+    "store_town"/None/False, overwritten only when a radius ring finds
+    stores), so the wrappers can fold them in unconditionally — a
+    zero-match search or a town that cannot widen still explains its empty
+    scope (round-4 critic defect). The return type stays a plain list
+    (unowned callers like tests/test_search_relevance_128.py consume it
+    directly); callers that own an envelope dict fold the keys in
+    themselves.
     """
+    if town_slug is not None and store_meta is not None:
+        store_meta["store_source"] = "store_town"
+        store_meta["radius_km"] = None
+        store_meta["radius_widened"] = False
     if not product_ids:
         return []
 
@@ -1389,15 +1398,11 @@ async def _build_products_response(
             store_ids = [r["store_id"] for r in radius_rows]
             # Provenance (cjena-hr#607): mirror GET /v2/basket/ — the
             # scope only becomes "town_radius" when the fallback actually
-            # found stores; an empty ring keeps the documented empty scope.
+            # found stores; an empty ring keeps the defaults set above.
             if radius_rows and store_meta is not None:
                 store_meta["store_source"] = "town_radius"
                 store_meta["radius_km"] = radius_km
                 store_meta["radius_widened"] = radius_widened
-        elif store_meta is not None:
-            store_meta["store_source"] = "store_town"
-            store_meta["radius_km"] = None
-            store_meta["radius_widened"] = False
 
     chain_ids: list[int] | None = None
     if chain_codes is not None:

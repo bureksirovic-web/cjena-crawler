@@ -601,3 +601,76 @@ def test_search_mapped_town_unchanged(api):
     chains = {c["chain"]: c for c in payload["chains"]}
     assert chains["krk"]["min_price"] == 2.50
     assert not _saw_widen_sql(pool)
+    # Mapped town: defaults, no widen SQL, keys still present.
+    body = r.json()
+    assert body["store_source"] == "store_town"
+    assert body["radius_km"] is None
+    assert body["radius_widened"] is False
+
+
+# ---------------------------------------------------------------------------
+# Round-4 critic defect: the provenance keys must be present on EVERY
+# town-scoped response, including the empty-fallback paths.
+# ---------------------------------------------------------------------------
+
+
+def test_search_zero_match_still_carries_provenance(api):
+    # Zero matched products: _build_products_response returns before town
+    # resolution ever matters — the keys must still be emitted.
+    pool = _product_pool(
+        STORELESS_TOWN,
+        store_ids=[],
+        has_mapping=False,
+        matched_ids=[],  # no product matches the query
+    )
+    r = api(pool).get(SEARCH_URL, params={"q": "artikl", "town": "gornji-bogicevci"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["products"] == []
+    assert body["store_source"] == "store_town"
+    assert body["radius_km"] is None
+    assert body["radius_widened"] is False
+
+
+def test_search_no_coordinates_still_carries_provenance(api):
+    # Storeless town WITHOUT coordinates cannot widen; the empty scope is
+    # still explained by the contract keys.
+    pool = _product_pool(
+        COORDLESS_TOWN,
+        store_ids=[],
+        has_mapping=False,
+        radius_stores={15000.0: [_store(7, "krk", "126330", "Trg 1")]},
+        matched_ids=[101],
+    )
+    r = api(pool).get(SEARCH_URL, params={"q": "artikl", "town": "gornji-bogicevci"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["store_source"] == "store_town"
+    assert body["radius_km"] is None
+    assert body["radius_widened"] is False
+    assert not _saw_widen_sql(pool)
+
+
+def test_search_empty_rings_still_carry_provenance(api):
+    # Both rings find nothing (e.g. the chains filter excludes every store):
+    # the defaults survive, no crash, keys present.
+    pool = _product_pool(
+        STORELESS_TOWN,
+        store_ids=[],
+        has_mapping=False,
+        radius_stores={},  # nothing in 15 km or 30 km
+        matched_ids=[101],
+    )
+    r = api(pool).get(SEARCH_URL, params={"q": "artikl", "town": "gornji-bogicevci"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["store_source"] == "store_town"
+    assert body["radius_km"] is None
+    assert body["radius_widened"] is False
+    # product detail takes the same path (payload, not envelope)
+    r2 = api(pool).get("/v2/products/A1/", params={"town": "gornji-bogicevci"})
+    assert r2.status_code == 200, r2.text
+    payload = r2.json()
+    assert payload["store_source"] == "store_town"
+    assert payload["radius_km"] is None
+    assert payload["radius_widened"] is False
