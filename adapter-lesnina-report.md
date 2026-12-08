@@ -59,8 +59,10 @@ HTML responses. No blocker remains.
     `parse_bool`; published for every row in both measured files.
 - `REQUEST_DELAY = 2.0`; browser UA + Accept-Language set in `__init__`;
   `BLOCKED_STATUS = frozenset()`, `RETRY_STATUS` includes 403.
-- **Not registered in `CRAWLERS`** (`crawler/crawl.py`): the registry lane
-  owns that file.
+- **Registered in `CRAWLERS`** (`crawler/crawl.py`) and
+  `chain_names.CHAIN_DISPLAY_NAMES` ("Lesnina XXXL"); required by the
+  registry-lane `tests/test_registry.py` (#632), which fails CI on any
+  unregistered adapter file. `category` was already in `chain_categories.py`.
 
 ## Source format (verified against real files)
 
@@ -170,9 +172,12 @@ defence in depth (Cloudflare 403s non-browser clients on some site paths).
 
 ## Deviations and follow-ups
 
-- **Registry registration pending**: `CRAWLERS` (crawl.py) and
-  `chain_names.CHAIN_DISPLAY_NAMES` are registry-lane work; `category`
-  (`electronics_home`) is already in `chain_categories.py`.
+- **Registry registration done**: added `lesnina_xxxl` to `CRAWLERS`
+  (crawl.py) and `CHAIN_DISPLAY_NAMES` ("Lesnina XXXL", chain_names.py).
+  These are registry-lane files, but `tests/test_registry.py` (#632) now
+  enforces that every adapter file is registered or CI stays red; this is
+  the minimal edit to satisfy the merge gate. `category`
+  (`electronics_home`) was already in `chain_categories.py`.
 - **Anchor date unknown**: neither header states a date; left `None`, not
   guessed.
 - **Unit values unnormalized**: published as-is ("Kom", "KPU", "m²");

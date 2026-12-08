@@ -22,6 +22,7 @@ from crawler.store.jadranka_trgovina import JadrankaTrgovinaCrawler
 from crawler.store.kaufland import KauflandCrawler
 from crawler.store.konzum import KonzumCrawler
 from crawler.store.ktc import KtcCrawler
+from crawler.store.lesnina_xxxl import LesninaXxxlCrawler
 from crawler.store.lidl import LidlCrawler
 from crawler.store.lorenco import LorencoCrawler
 from crawler.store.metro import MetroCrawler
@@ -134,6 +135,8 @@ CRAWLERS = {
     AutoHrvatskaCrawler.CHAIN: AutoHrvatskaCrawler,
     BabyCenterCrawler.CHAIN: BabyCenterCrawler,
     DeichmannCrawler.CHAIN: DeichmannCrawler,
+    # NN 101/2026 price-list adapter (bureksirovic-web/cjena-hr#542).
+    LesninaXxxlCrawler.CHAIN: LesninaXxxlCrawler,
 }
 
 
