@@ -233,10 +233,15 @@ class BosoCrawler(BaseCrawler):
             logger.warning(f"Invalid store option format: {option_value}")
             return None
 
+        # Anchor from the right: the store code is always the last part and
+        # the city the second-to-last; any extra comma parts in the middle
+        # are address continuations. One rule covers both 4-part options and
+        # 5-part options such as "minimarket, NASELJE A. HEBRANGA, BLOK 4,
+        # Slavonski Brod, SB-SENA" seen in the live dropdown.
         store_type = parts[0]
-        street_address = parts[1]
-        city = parts[2]
-        store_code = parts[3]
+        street_address = ", ".join(parts[1:-2])
+        city = parts[-2]
+        store_code = parts[-1]
 
         return {
             "store_type": store_type,
