@@ -1,0 +1,11 @@
+cjena-hr #482 pack size disagreement (metro): name='500G KLARA TOAST CLASSIC' quantity='4000 G' unit='KG' — name says mass 0.500, quantity says mass 4.000; using the name
+cjena-hr #482 pack size disagreement (roto): name='TOAST 500g KLARA (8)' quantity='0,5' unit='KOM' — name says mass 0.500, quantity says piece 0.5; using the name
+chain        name                                       unit  qty        base_qty  min_px   up_min   verdict
+boso         DETER OPAL 375 ml METEOR                   L     375 ML     0.375     3.59     9.573333333333334 ok
+djelo_vodice FIT KRUH 420g                              kg    0,42 kg    0.42      2.09     4.976190476190476 ok
+bure         TOAST 500 g KLARA                          kg    None       0.5       2.69     5.38     ok
+metro        500G KLARA TOAST CLASSIC                   kg    500 G      0.5       2.26     4.52     ok
+stridon      TOAST 500 g KLARA A51027                   kg    500 G      0.5       2.14     4.28     ok
+metro        250G GLORIA MLJEVENA KAVA VRE              kg    250 G      0.25      5.09     20.36    ok
+metro        500G KLARA TOAST CLASSIC                   kg    4000 G     0.5       18.06    36.12    ok
+roto         TOAST 500g KLARA (8)                       kg    0,5        0.5       2.3      4.6      ok

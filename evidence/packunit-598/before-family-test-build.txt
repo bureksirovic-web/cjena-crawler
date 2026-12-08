@@ -1,0 +1,18 @@
+# BEFORE — family-test build (54b733c), uvicorn :8125, read-only GET, 2026-12-08
+# This build pins a crawler commit from BEFORE cjena-hr #482 (92b3c0e, merged 21:37);
+# the server started 19:54, before that merge, so it serves the pre-#482 router.
+
+## q=klara toast  (issue: expected 0.5 kg + EUR4.40/kg; bug shows 500 kg + EUR/kom)
+ product: 500G KLARA TOAST CLASSIC | product-level unit= kom base_quantity= 2.0
+   chain=bure          unit=kom  raw_unit=KOM    qty=None     base_qty=None    min=2.69   up_min=5.38
+   chain=djelo_vodice  unit=kg   raw_unit=KOMAD  qty=0,5 kg   base_qty=None    min=1.92   up_min=3.84
+   chain=gavranovic    unit=kg   raw_unit=kg     qty=,5       base_qty=None    min=3.75   up_min=7.5
+   chain=jadranka_trgovina unit=kom  raw_unit=KOM    qty=2        base_qty=2.0     min=1.59   up_min=3.18
+ product: TOAST 500g KLARA (8) | product-level unit= None base_quantity= None
+   chain=roto          unit=kom  raw_unit=KOM    qty=0,5      base_qty=None    min=2.3    up_min=4.6
+
+## q=opal 375  (issue: expected 0.375 l + EUR6.64/l; bug shows 375 l + EUR/kom)
+ product: 375ML OPAL KREM DETERDŽENT
+   chain=bipa          unit=L    raw_unit=ML     qty=None     base_qty=None    min=3.2    up_min=8.53
+   chain=boso          unit=L    raw_unit=KOM    qty=375 ML   base_qty=375.0   min=3.59   up_min=9.57
+   chain=branka        unit=kg   raw_unit=KOM    qty=0.375 KG base_qty=None    min=3.49   up_min=9.31
