@@ -377,6 +377,14 @@ async def process_products(
         product_id = data.get("product_id", "")
         if not product_id:
             logger.warning(f"Product has no barcode: {data}")
+            # Issue #718: degenerate rows (empty product_id AND a non-GTIN
+            # raw barcode) previously fell through with the raw string as a
+            # GLOBAL key, so the SAME raw string (e.g. "N/A", "0000") at two
+            # chains resolved to ONE products row and merged unrelated goods.
+            # Namespace the raw string with the chain code so it can never
+            # collide across chains; valid GTIN and ":"-prefixed barcodes are
+            # handled above and stay unchanged.
+            data["barcode"] = f"{chain_code}:{barcode}"
             return data
 
         # Construct a chain-specific barcode
