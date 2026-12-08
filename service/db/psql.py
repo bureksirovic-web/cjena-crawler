@@ -726,6 +726,23 @@ class PostgresDatabase(Database):
             )
 
     async def add_many_prices(self, prices: list[Price]) -> int:
+        # Issue #31 / review-60 S2: first-wins dedupe on the conflict key
+        # (chain_product_id, store_id, price_date) BEFORE the insert. Under
+        # the guarded DO UPDATE below, two rows of the SAME statement that
+        # hit the same conflict key error with "cannot affect row a second
+        # time" — the old bare DO NOTHING silently tolerated it. Keeping
+        # the FIRST row per key preserves the old DO NOTHING winner
+        # semantics exactly (the first row of a duplicate pair wins, the
+        # later ones were discarded), so measured importer proofs (e.g.
+        # tests/crawler/store/test_europa92.py, which pins which row wins
+        # a shared-barcode duplicate) stay green. The dict pass is the
+        # same pattern the importer uses for chain products (issue #100
+        # P2); placed here so every caller is protected, including
+        # process_prices (which does not dedupe today).
+        deduped: dict[tuple[int, int, date], Price] = {}
+        for p in prices:
+            deduped.setdefault((p.chain_product_id, p.store_id, p.price_date), p)
+        prices = list(deduped.values())
         async with self._atomic() as conn:
             await conn.execute(
                 """
@@ -791,7 +808,35 @@ class PostgresDatabase(Database):
                     source_url
                 )
                 SELECT * from temp_prices
-                ON CONFLICT DO NOTHING
+                -- Issue #31: bare DO NOTHING silently discarded corrected rows
+                -- on re-import (rollback-by-reimport was a no-op). DO UPDATE
+                -- applies the correction; the WHERE guard makes an unchanged
+                -- row a no-op (no row version, no index churn, and not counted
+                -- in the returned rowcount, so the caller's "expected N rows"
+                -- warning stays meaningful; rowcount is inserted + updated).
+                -- Same guarded form as add_many_chain_products (issue #43).
+                -- The conflict key is UNIQUE (chain_product_id, store_id,
+                -- price_date) in psql.sql; the provenance columns
+                -- (source_file, source_row, published_date, source_url) are
+                -- NOT in the update set: the first import's provenance stays
+                -- attached to the row.
+                ON CONFLICT (chain_product_id, store_id, price_date) DO UPDATE SET
+                    regular_price = EXCLUDED.regular_price,
+                    special_price = EXCLUDED.special_price,
+                    unit_price = EXCLUDED.unit_price,
+                    best_price_30 = EXCLUDED.best_price_30,
+                    anchor_price = EXCLUDED.anchor_price,
+                    available = EXCLUDED.available,
+                    special_sale_type = EXCLUDED.special_sale_type,
+                    anchor_price_date = EXCLUDED.anchor_price_date
+                WHERE prices.regular_price IS DISTINCT FROM EXCLUDED.regular_price
+                   OR prices.special_price IS DISTINCT FROM EXCLUDED.special_price
+                   OR prices.unit_price IS DISTINCT FROM EXCLUDED.unit_price
+                   OR prices.best_price_30 IS DISTINCT FROM EXCLUDED.best_price_30
+                   OR prices.anchor_price IS DISTINCT FROM EXCLUDED.anchor_price
+                   OR prices.available IS DISTINCT FROM EXCLUDED.available
+                   OR prices.special_sale_type IS DISTINCT FROM EXCLUDED.special_sale_type
+                   OR prices.anchor_price_date IS DISTINCT FROM EXCLUDED.anchor_price_date
                 """
             )
             await conn.execute("DROP TABLE temp_prices")
