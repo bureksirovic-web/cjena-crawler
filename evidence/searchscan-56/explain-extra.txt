@@ -1,0 +1,46 @@
+=== extra: parameterised generic plan, q=mlijeko, chain filter ===
+PREPARE
+SET
+                                                                                                                         QUERY PLAN                                                                                                                          
+-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=12549.79..12550.10 rows=122 width=12) (actual time=13.587..18.285 rows=0.00 loops=1)
+   Buffers: shared hit=2422 read=150
+   ->  Sort  (cost=12549.79..12552.83 rows=1216 width=12) (actual time=13.586..18.283 rows=0.00 loops=1)
+         Sort Key: (max(('1'::double precision - (lower(immutable_unaccent((((name)::text || ' '::text) || (COALESCE(brand, ''::character varying))::text))) <-> immutable_unaccent($1))))) DESC, product_id
+         Sort Method: quicksort  Memory: 25kB
+         Buffers: shared hit=2422 read=150
+         ->  Finalize GroupAggregate  (cost=12059.29..12487.48 rows=1216 width=12) (actual time=13.573..18.270 rows=0.00 loops=1)
+               Group Key: product_id
+               Buffers: shared hit=2419 read=150
+               ->  Gather Merge  (cost=12059.29..12469.23 rows=1219 width=12) (actual time=13.572..18.269 rows=0.00 loops=1)
+                     Workers Planned: 2
+                     Workers Launched: 2
+                     Buffers: shared hit=2419 read=150
+                     ->  Partial GroupAggregate  (cost=11059.26..11328.50 rows=508 width=12) (actual time=10.616..10.617 rows=0.00 loops=3)
+                           Group Key: product_id
+                           Buffers: shared hit=2419 read=150
+                           ->  Sort  (cost=11059.26..11060.53 rows=508 width=47) (actual time=10.615..10.616 rows=0.00 loops=3)
+                                 Sort Key: product_id
+                                 Sort Method: quicksort  Memory: 25kB
+                                 Buffers: shared hit=2419 read=150
+                                 Worker 0:  Sort Method: quicksort  Memory: 25kB
+                                 Worker 1:  Sort Method: quicksort  Memory: 25kB
+                                 ->  Parallel Bitmap Heap Scan on chain_products cp  (cost=46.20..11036.43 rows=508 width=47) (actual time=10.579..10.580 rows=0.00 loops=3)
+                                       Recheck Cond: (lower(immutable_unaccent((((name)::text || ' '::text) || (COALESCE(brand, ''::character varying))::text))) ~~ like_escape((('%'::text || lower(immutable_unaccent($4))) || '%'::text), '\'::text))
+                                       Filter: ((product_id IS NOT NULL) AND (($2 IS NULL) OR (chain_id = ANY ($2))))
+                                       Rows Removed by Filter: 1219
+                                       Heap Blocks: exact=946
+                                       Buffers: shared hit=2405 read=150
+                                       Worker 0:  Heap Blocks: exact=689
+                                       Worker 1:  Heap Blocks: exact=599
+                                       ->  Bitmap Index Scan on idx_chain_products_name_trgm  (cost=0.00..45.89 rows=4886 width=0) (actual time=2.864..2.865 rows=3656.00 loops=1)
+                                             Index Cond: (lower(immutable_unaccent((((name)::text || ' '::text) || (COALESCE(brand, ''::character varying))::text))) ~~ like_escape((('%'::text || lower(immutable_unaccent($4))) || '%'::text), '\'::text))
+                                             Index Searches: 1
+                                             Buffers: shared hit=58 read=29
+ Planning:
+   Buffers: shared hit=172 read=9
+ Planning Time: 0.712 ms
+ Execution Time: 18.892 ms
+(38 rows)
+
+RESET
