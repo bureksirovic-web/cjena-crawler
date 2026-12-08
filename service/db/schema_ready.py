@@ -55,7 +55,11 @@ MAINTENANCE
 -----------
 ``REQUIRED_*`` below is derived from ``upstream/service/db/psql.sql`` at the
 pinned commit. **Update it whenever the pin moves**, or the verification will
-report a current schema as stale (fail-loud, never fail-silent).
+report a current schema as stale (fail-loud, never fail-silent). One
+documented exception: the fork-side columns of issue #177 (geo_source,
+geo_quality, county on ``stores``), added by ``service/db/geo_migration_177.sql``
+and listed in ``REQUIRED_COLUMNS`` — they are part of the schema this fork
+requires, so a database without the migration is reported not-current.
 """
 
 from __future__ import annotations
@@ -95,6 +99,14 @@ REQUIRED_COLUMNS: tuple[tuple[str, str], ...] = (
     ("prices", "source_row"),
     ("prices", "published_date"),
     ("prices", "source_url"),
+    # Fork-side columns added by service/db/geo_migration_177.sql (issue
+    # #177, store map locations) — NOT from psql.sql at the pin. Listing
+    # them here means a database whose migration has not been applied is
+    # reported not-current (fail loud) instead of being silently accepted;
+    # the operator applies the migration before running the import.
+    ("stores", "geo_source"),
+    ("stores", "geo_quality"),
+    ("stores", "county"),
 )
 
 # Columns psql.sql forces to NOT NULL with ALTER TABLE ... SET NOT NULL.
