@@ -117,3 +117,14 @@ is denied chains UPDATE and users DELETE — the latter is the behaviour
 `test_role_delete_on_users_denied` pins). `ruff check`, `ruff format
 --check`, `ty check` all green on the committed tree. Full pytest run
 deferred to CI per operator deadline (targeted verification only).
+
+### Close-out (2026-12-08, final)
+
+Successor PR: **#107** (#58 closed by operator as stale; #42 half already
+merged via #103). First run on the rebased branch failed one test —
+`test_products_list_keyset_pagination` (needs total > 10 for a non-empty
+page 2; the seed had exactly 10 products). Fixed by adding 5 pure filler
+products (no chain_products/prices — fixtures untouched; verified locally:
+the keyset tests + full `test_v2_public.py`/`test_search_trgm.py`, 30 tests,
+green). Final run **47958156378** (head da6f7e2): build, gitleaks,
+pip-audit all **success**. PR commented with the green link; not merged.
