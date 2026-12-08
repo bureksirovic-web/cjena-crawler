@@ -25,7 +25,7 @@ async def _stream(rows):
 @pytest.fixture
 def dictionary():
     return load_abbreviations(
-        Path(__file__).resolve().parents[1] / "data/abbrev_hr.draft.tsv"
+        Path(__file__).resolve().parents[1] / "scripts/data/abbrev_hr.tsv"
     )
 
 
