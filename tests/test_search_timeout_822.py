@@ -1,4 +1,4 @@
-"""Force statement cancellation in each search mode and verify the degraded response (#822)."""
+"""Verify search recovery from PostgreSQL statement timeouts (#822)."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager, contextmanager
 from urllib.parse import urlsplit, urlunsplit
 
 import pytest
-from asyncpg import PostgresError, QueryCanceledError
+from asyncpg import PostgresError
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -16,9 +16,9 @@ from service.db.ro import ReadOnlyDatabase
 from service.ratelimit import SlidingWindowRateLimiter
 from tests._db_provision import deprovision, provision_scratch, require_local_postgres
 
-# The issue query (ASCII form of "šećer bijeli") and a seed product whose name
-# contains it as a substring, so the bounded LIKE-only fallback matches it.
+# Both search modes can match the seeded product for the issue query.
 QUERY = "secer bijeli"
+NO_MATCH_QUERY = "qqqqq"
 SEED_EAN = "8220000000001"
 SEED_CHAIN = "s822"
 SEED_STORE = "ST-822"
@@ -26,57 +26,26 @@ SEED_CP_CODE = "CP-822"
 SEED_PRICE_DATE = "2026-01-01"  # strictly in the past => always <= any run date
 
 
-# --------------------------------------------------------------------------
-# SQL-shape predicates: which search call is which branch
-# --------------------------------------------------------------------------
-
-
-def _is_search_sql(sql: str) -> bool:
-    """True for either search SQL shape (both GROUP BY cp.product_id)."""
-    return "GROUP BY cp.product_id" in sql
-
-
-def _is_fuzzy_search_sql(sql: str) -> bool:
-    """True when the search SQL uses the pg_trgm ``%`` operator (fuzzy branch).
-
-    The LIKE-only branch has no ``%`` operator; the fuzzy branch ORs it next to
-    the substring match. ``immutable_unaccent($1)`` appears in both (ORDER BY
-    score), so the ``%`` operator is the discriminator.
-    """
-    return "%>> lower(immutable_unaccent($1))" in sql
-
-
 class InjectTimeoutDB:
-    """Wraps a real read-only DB and injects failures into the search step.
+    """Force a PostgreSQL timeout for the selected search modes."""
 
-    ``fail_fuzzy`` makes the FUZZY search call raise ``QueryCanceledError``
-    (the statement_timeout the issue reports). ``fail_substring`` makes the
-    LIKE-only fallback raise it too. ``other_error`` injects a non-cancellation
-    DB error to prove the router does not swallow genuine failures. Every
-    non-search query passes through to the wrapped DB unchanged, so the rest of
-    the response assembly is real.
-    """
-
-    def __init__(
-        self, real, *, fail_fuzzy=False, fail_substring=False, other_error=None
-    ):
+    def __init__(self, real, *, fail_fuzzy=False, fail_lexical=False, other_error=None):
         self._real = real
         self.fail_fuzzy = fail_fuzzy
-        self.fail_substring = fail_substring
+        self.fail_lexical = fail_lexical
         self.other_error = other_error
         self.search_calls: list[str] = []
 
     async def fetch(self, sql, *args, set_config=()):
-        if _is_search_sql(sql):
-            # The fuzzy branch carries the pg_trgm threshold override via
-            # set_config for short/multi-word queries; the SQL also carries the
-            # `%` operator. Either marker identifies the fuzzy call.
-            fuzzy = _is_fuzzy_search_sql(sql) or bool(set_config)
-            self.search_calls.append("fuzzy" if fuzzy else "substring")
-            if fuzzy and self.fail_fuzzy:
-                raise QueryCanceledError("canceling statement due to statement timeout")
-            if (not fuzzy) and self.fail_substring:
-                raise QueryCanceledError("canceling statement due to statement timeout")
+        if "GROUP BY cp.product_id" in sql:
+            fuzzy = "%>> lower(immutable_unaccent($1))" in sql
+            self.search_calls.append("fuzzy" if fuzzy else "lexical")
+            if (fuzzy and self.fail_fuzzy) or (not fuzzy and self.fail_lexical):
+                await self._real.fetch(
+                    "SELECT pg_sleep(1)",
+                    set_config=(*set_config, ("statement_timeout", "50ms")),
+                )
+                pytest.fail("the test query should have timed out")
             if self.other_error is not None:
                 raise self.other_error
         return await self._real.fetch(sql, *args, set_config=set_config)
@@ -119,8 +88,7 @@ def _superuser_sql(sql: str, database: str) -> None:
 
 
 def _seed_822(provision) -> None:
-    """Seed one chain/store/product/chain_product/price so the bounded LIKE
-    fallback has a genuine row to return. Read-only role needs SELECT only."""
+    """Seed a real product and price for both search modes."""
     role = provision.role
     sql = f"""
 INSERT INTO public.chains (code) VALUES ('{SEED_CHAIN}')
@@ -167,7 +135,7 @@ def _search_client(
     monkeypatch,
     *,
     fail_fuzzy=False,
-    fail_substring=False,
+    fail_lexical=False,
     other_error=None,
     raise_server_exceptions=True,
 ):
@@ -176,11 +144,11 @@ def _search_client(
     the handful of requests here never 429."""
     import service.routers.v2 as v2mod
 
-    db = ReadOnlyDatabase(provision.dsn, min_size=1, max_size=2)
+    db = ReadOnlyDatabase(provision.dsn, min_size=1, max_size=1)
     wrapper = InjectTimeoutDB(
         db,
         fail_fuzzy=fail_fuzzy,
-        fail_substring=fail_substring,
+        fail_lexical=fail_lexical,
         other_error=other_error,
     )
     monkeypatch.setattr(v2mod, "_v2db", lambda: wrapper)
@@ -197,7 +165,7 @@ def _search_client(
     app = FastAPI(lifespan=lifespan)
     app.include_router(v2mod.router, prefix="/v2")
     with TestClient(app, raise_server_exceptions=raise_server_exceptions) as client:
-        yield client
+        yield client, wrapper.search_calls
 
 
 # --------------------------------------------------------------------------
@@ -206,43 +174,59 @@ def _search_client(
 
 
 def test_lexical_match_survives_without_trying_fuzzy(seeded_pg, monkeypatch):
-    with _search_client(seeded_pg, monkeypatch, fail_fuzzy=True) as client:
+    with _search_client(seeded_pg, monkeypatch, fail_fuzzy=True) as (client, calls):
         r = client.get("/v2/search/", params={"q": QUERY})
     assert r.status_code == 200, r.text
+    assert calls == ["lexical"]
     body = r.json()
     assert "degraded" not in body
+    assert "match" not in body
     assert body["products"][0]["ean"] == SEED_EAN
 
 
 @pytest.mark.parametrize(
-    ("query", "failed_branch"),
-    [(QUERY, "fail_substring"), ("qqqqq", "fail_fuzzy")],
+    ("query", "eans", "match"),
+    [(QUERY, [SEED_EAN], "fuzzy"), (NO_MATCH_QUERY, [], None)],
 )
-def test_search_timeout_returns_empty_degraded(
-    seeded_pg, monkeypatch, query, failed_branch
+def test_lexical_timeout_falls_back_to_fuzzy(
+    seeded_pg, monkeypatch, query, eans, match
 ):
-    with _search_client(seeded_pg, monkeypatch, **{failed_branch: True}) as client:
+    with _search_client(seeded_pg, monkeypatch, fail_lexical=True) as (client, calls):
         r = client.get("/v2/search/", params={"q": query})
     assert r.status_code == 200, r.text
+    assert calls == ["lexical", "fuzzy"]
+    body = r.json()
+    assert "degraded" not in body
+    assert body.get("match") == match
+    assert [product["ean"] for product in body["products"]] == eans
+
+
+@pytest.mark.parametrize(
+    ("query", "fail_lexical", "fuzzy", "expected_calls"),
+    [
+        (QUERY, True, True, ["lexical", "fuzzy"]),
+        (NO_MATCH_QUERY, False, True, ["lexical", "fuzzy"]),
+        (QUERY, True, False, ["lexical"]),
+    ],
+)
+def test_search_timeout_returns_empty_degraded(
+    seeded_pg, monkeypatch, query, fail_lexical, fuzzy, expected_calls
+):
+    with _search_client(
+        seeded_pg, monkeypatch, fail_lexical=fail_lexical, fail_fuzzy=True
+    ) as (client, calls):
+        r = client.get("/v2/search/", params={"q": query, "fuzzy": fuzzy})
+    assert r.status_code == 200, r.text
+    assert calls == expected_calls
     body = r.json()
     assert body["degraded"] is True
+    assert "match" not in body
     assert body["products"] == []
 
 
 # --------------------------------------------------------------------------
 # 2. Shape preservation + specificity (supporting guards)
 # --------------------------------------------------------------------------
-
-
-def test_normal_search_has_no_degraded_key(seeded_pg, monkeypatch):
-    """Shape preservation: a search that does NOT time out must not carry the
-    additive ``degraded`` key — normal responses stay byte-identical to the
-    pre-#822 shape."""
-    with _search_client(seeded_pg, monkeypatch) as client:
-        r = client.get("/v2/search/", params={"q": QUERY})
-    assert r.status_code == 200, (r.status_code, r.text)
-    body = r.json()
-    assert "degraded" not in body, body
 
 
 def test_genuine_db_error_still_raises_500(seeded_pg, monkeypatch):
@@ -253,6 +237,7 @@ def test_genuine_db_error_still_raises_500(seeded_pg, monkeypatch):
     err = PostgresError("simulated backend failure")
     with _search_client(
         seeded_pg, monkeypatch, other_error=err, raise_server_exceptions=False
-    ) as client:
+    ) as (client, calls):
         r = client.get("/v2/search/", params={"q": QUERY})
     assert r.status_code == 500, (r.status_code, r.text)
+    assert calls == ["lexical"]

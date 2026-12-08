@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 - Town product search and basket-line matching now check the selected stores' prices before ranking and limiting candidates (#171). Product search recognizes common milk abbreviations and both singular and plural tomato names, with fresh tomatoes ranked ahead of processed products.
-- Product search uses trigram suggestions only when text matching finds no eligible products, with a stricter similarity threshold and a `match: "fuzzy"` response flag (#172).
+- Product search uses trigram suggestions when text matching finds no eligible products or times out, with a stricter similarity threshold and a `match: "fuzzy"` response flag (#172).
 
 - Town search `/v2/towns/` now ranks a row whose municipality equals the town name (a town that is its own municipality seat) above same-name rows that are not, after the exact and prefix tiers. This puts a county seat above a same-name village: `q=sibenik` returns the city Šibenik (muni Šibenik) above the village Sibenik (muni Veliki Grđevac, ~253 km away), and `q=senj` returns the real Senj above the Buzet settlement. Applies the pending `evidence/towns-117/v2-search-towns-municipality.patch` to `search_towns` ORDER BY (a `f_unaccent(lower(municipality)) = name_norm` tier, `DESC NULLS LAST`) and un-skips the `tests/test_towns_117_fix.py` regression guard, which runs wherever the test DB holds the case towns (full-register rig DB) and skips with a measured data-dependent reason on the sparse CI fixture seed. Exact > prefix ordering and the search relevance threshold are unchanged. (Fixes bureksirovic-web/cjena-hr#784, crawler half; complements web PR #869.)
 

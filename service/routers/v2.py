@@ -1936,7 +1936,7 @@ async def search_products(
     limit: int = Query(20, ge=1, le=100),
     fuzzy: bool = Query(
         True,
-        description="Allow trigram suggestions when text matching finds no results",
+        description="Allow trigram suggestions when text matching finds no results or times out",
     ),
     include_unavailable: bool = Query(False),
 ) -> dict[str, Any]:
@@ -1981,30 +1981,26 @@ async def search_products(
     degraded = False
     fuzzy_match = False
     matched: list[tuple[int, float]] = []
-    try:
-        matched = await _search_matched_product_ids(
-            query,
-            limit,
-            chain_ids,
-            False,
-            store_ids=store_ids,
-            price_date=effective_date,
-            include_unavailable=include_unavailable,
-        )
-        if fuzzy and not matched:
+    match_modes = (False, True) if fuzzy else (False,)
+    for use_fuzzy in match_modes:
+        try:
             matched = await _search_matched_product_ids(
                 query,
                 limit,
                 chain_ids,
-                True,
+                use_fuzzy,
                 store_ids=store_ids,
                 price_date=effective_date,
                 include_unavailable=include_unavailable,
             )
-            fuzzy_match = bool(matched)
-    except QueryCanceledError:
-        # #822: preserve the degraded response on a statement timeout.
-        degraded = True
+        except QueryCanceledError:
+            degraded = True
+            continue
+        # A completed fuzzy lookup can recover from a lexical timeout.
+        degraded = False
+        if matched:
+            fuzzy_match = use_fuzzy
+            break
 
     products = await _build_products_response(
         [pid for pid, _ in matched],
