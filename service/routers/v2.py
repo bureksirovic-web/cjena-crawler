@@ -48,6 +48,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import datetime as dt
+import hmac
 import math
 import re
 from ipaddress import IPv4Address, IPv6Address, ip_address
@@ -152,9 +153,29 @@ def _rate_limit_key(address: IPv4Address | IPv6Address) -> str:
     return str(address)
 
 
+def _signed_ssr_ip(request: Request) -> IPv4Address | IPv6Address | None:
+    secret = settings.ssr_client_ip_secret
+    values = request.headers.getlist("x-cjena-ssr-client")
+    if not secret.strip() or len(values) != 1:
+        return None
+    ip, _, signature = values[0].partition(" ")
+    address = _ip_address(ip)
+    if not address or len(signature) != 64:
+        return None
+    expected = hmac.digest(secret.encode(), ip.encode(), "sha256").hex()
+    return (
+        address if hmac.compare_digest(signature.encode(), expected.encode()) else None
+    )
+
+
 def _client_key(request: Request) -> str:
     host = request.client.host if request.client else "unknown"
     peer = _ip_address(host)
+    local_proxy = (
+        settings.trust_client_ip_header and peer is not None and peer.is_loopback
+    )
+    if local_proxy and (address := _signed_ssr_ip(request)):
+        return _rate_limit_key(address)
     if settings.trust_cf_ip:
         if address := _header_ip(request, "cf-connecting-ip"):
             return _rate_limit_key(address)
@@ -164,7 +185,7 @@ def _client_key(request: Request) -> str:
     # trusting it unconditionally lets any local request pick its own rate
     # -limit key. Enable it only when the local web proxy sets the header
     # from its trusted edge input and discards any browser-supplied value.
-    if settings.trust_client_ip_header and peer is not None and peer.is_loopback:
+    if local_proxy:
         if address := _header_ip(request, "x-cjena-client-ip"):
             return _rate_limit_key(address)
     if settings.trust_x_forwarded_for:

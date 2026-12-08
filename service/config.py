@@ -82,6 +82,8 @@ class Settings:
         self.trust_client_ip_header: bool = os.getenv(
             "TRUST_CLIENT_IP_HEADER", "0"
         ).lower() in ("1", "true")
+        # Authenticate the separate Next.js SSR identity header (#179).
+        self.ssr_client_ip_secret: str = os.getenv("CJENA_SSR_CLIENT_IP_SECRET", "")
 
         # --- Cjena.hr registration (issues #66/#67) — additive ---
         # Dedicated INSERT-only DSN for the registration endpoint, the
