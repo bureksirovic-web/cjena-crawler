@@ -1,0 +1,13 @@
+26:MAX_BARCODE_LENGTH = 50
+405:    skipped_barcode_overflow = 0
+408:        if len(cp["barcode"]) > MAX_BARCODE_LENGTH:
+409:            skipped_barcode_overflow += 1
+413:                f"{len(cp['barcode'])} exceeds MAX_BARCODE_LENGTH "
+414:                f"({MAX_BARCODE_LENGTH})."
+492:    if skipped_barcode_overflow:
+494:            f"Chain {chain_code!r}: skipped {skipped_barcode_overflow} product "
+495:            f"row(s) with barcode longer than MAX_BARCODE_LENGTH "
+496:            f"({MAX_BARCODE_LENGTH}); not included in to_write or the shortfall "
+506:            f" ({skipped_barcode_overflow} row(s) were skipped earlier: barcode "
+507:            f"longer than {MAX_BARCODE_LENGTH} chars.)"
+508:            if skipped_barcode_overflow
