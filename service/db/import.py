@@ -562,6 +562,12 @@ async def process_prices(
                 special_sale_type=(price_row.get("special_sale_type") or "").strip()
                 or None,
                 anchor_price_date=clean_date(price_row.get("anchor_price_date")),
+                # Provenance columns added by crawler #110; older archives
+                # don't carry them, so .get() keeps those imports working.
+                source_file=(price_row.get("source_file") or "").strip() or None,
+                source_row=(price_row.get("source_row") or "").strip() or None,
+                published_date=clean_date(price_row.get("published_date")),
+                source_url=(price_row.get("source_url") or "").strip() or None,
             )
         )
 

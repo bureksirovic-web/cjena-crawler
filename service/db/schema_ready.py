@@ -85,6 +85,11 @@ REQUIRED_COLUMNS: tuple[tuple[str, str], ...] = (
     ("prices", "available"),
     ("prices", "special_sale_type"),
     ("prices", "anchor_price_date"),
+    # Provenance columns added by psql.sql for cjena-hr#660 part 1.
+    ("prices", "source_file"),
+    ("prices", "source_row"),
+    ("prices", "published_date"),
+    ("prices", "source_url"),
 )
 
 # Columns psql.sql forces to NOT NULL with ALTER TABLE ... SET NOT NULL.
