@@ -1,0 +1,25 @@
+=== FALSIFICATION RUN: fix reverted, tests must FAIL ===
+E             Full diff:
+E             + []
+E             - [
+E             -     'cepin',
+E             -     'cepinski-martinci',
+E             - ]
+
+tests/test_search_fold_868.py:240: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_search_fold_868.py::test_trailing_whitespace_does_not_dead_end
+FAILED tests/test_search_fold_868.py::test_leading_and_mixed_whitespace_does_not_dead_end
+========================= 2 failed, 4 passed in 10.29s =========================
+
+=== RESTORED RUN: fix restored, tests must PASS ===
+collecting ... collected 6 items
+
+tests/test_search_fold_868.py::test_uppercase_accented_query_resolves PASSED [ 16%]
+tests/test_search_fold_868.py::test_existing_case_variants_still_resolve PASSED [ 33%]
+tests/test_search_fold_868.py::test_trailing_whitespace_does_not_dead_end PASSED [ 50%]
+tests/test_search_fold_868.py::test_leading_and_mixed_whitespace_does_not_dead_end PASSED [ 66%]
+tests/test_search_fold_868.py::test_whitespace_only_query_returns_empty_list PASSED [ 83%]
+tests/test_search_fold_868.py::test_stored_name_norm_agrees_with_uppercase_fold PASSED [100%]
+
+============================== 6 passed in 3.20s ===============================

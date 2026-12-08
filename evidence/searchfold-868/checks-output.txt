@@ -1,0 +1,10 @@
+=== existing town tests (regression check, cjena_api_test via cjena_ro) ===
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+12 passed, 1 skipped, 1 warning in 0.87s
+
+=== ruff check + format --check (touched files) ===
+All checks passed!
+2 files already formatted
+
+=== ty check ===
+All checks passed!

@@ -1154,7 +1154,22 @@ async def search_towns(
     that is its own municipality) now rank above rows where it does not.
     NULLS LAST is explicit because municipality is nullable (manual residual
     rows) and DESC would otherwise float NULLs above false.
+
+    cjena-hr#868 (S3): trim leading/trailing whitespace before folding. A
+    padded query ("Čepin " / " ČEPIN") folded to a padded pattern that no
+    name_norm contains, dead-ending the LIKE (0 results) — the same class as
+    #820, and the same guard v1 product search already applies
+    (service/routers/v1.py: `if not q.strip(): return ...[]`). An
+    all-whitespace query now returns no towns instead of folding to a
+    whitespace-only LIKE pattern. The diacritic fold itself
+    (cjena.f_unaccent = unaccent extension rules) was measured complete for
+    every register name in upper, lower and NFD form (#868 diagnosis): the
+    issue's literal repro strings were client-side mis-encodings
+    ("%C4%8CPIN" decodes to ČPIN, missing the E), not fold gaps.
     """
+    q = q.strip()
+    if not q:
+        return {"towns": []}
     folded = await _v2db().fetchval("SELECT cjena.f_unaccent(lower($1))", q)
     # cjena-crawler#39: LIKE operands take the ESCAPED fold ($2); the exact
     # equality check keeps the RAW fold ($1). ESCAPE '\' is stated explicitly.
