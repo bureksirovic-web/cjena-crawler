@@ -121,6 +121,12 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # adapter lane's 1-store evidence run; hand-update after the first full
     # run (#23, #643 pattern).
     "lesnina_xxxl": (1, 181_643, 181_643),
+    # Europa 92 (bureksirovic-web/cjena-hr#539, PR #111; registered per
+    # #663). Lower bound from the adapter lane's 2-store scratch-import
+    # evidence run (evidence/adapter-europa92-539/scratch-import-output.txt:
+    # n_stores 2, n_products 23262, n_prices 32433); hand-update after the
+    # first full run (#23, #643 pattern).
+    "europa92": (2, 23_262, 32_433),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.

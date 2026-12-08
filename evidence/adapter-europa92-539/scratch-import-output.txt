@@ -1,0 +1,14 @@
+ERROR:crawler.store.base:Failed to parse row: {'Naziv': 'ADWS22J546print\xa0', 'Sifra': '', 'Marka': 'AD twenty', 'NetoKolicina': '', 'JM': 'kom', 'Cijena': '39,99', 'Prilika': '', 'CijenaJediniceMjere': '', 'Barkod': '', 'EANBarkod': '', 'BaznaCijena': '39,99'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/cjena-crawler/adapter-europa92-539/crawler/store/base.py", line 1009, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/cjena-crawler/adapter-europa92-539/crawler/store/base.py", line 898, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+failed: []
+n_prices => 32433
+n_stores => 2
+n_products => 23262
+n_fresh => 1
+n_anchor => 32433
+n_city => 2
