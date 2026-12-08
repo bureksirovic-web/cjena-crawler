@@ -1,0 +1,5 @@
+Crawl completeness for 2026-12-06 (source: data dir /tmp/cc-demo/root/data/2026-12-06)
+Expected chains: 61 (EXPECTED keys in crawler/cli/daily.py; complete = each count >= 95% of EXPECTED)
+Complete: 61/61
+PASS: 61/61 chains complete (threshold 61).
+exit=0
