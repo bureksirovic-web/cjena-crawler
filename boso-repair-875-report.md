@@ -59,11 +59,31 @@ SET name = translate(name, 'ÆÈÐæèð', 'ĆČĐćčđ')
 WHERE chain_id = (SELECT id FROM public.chains WHERE code = 'boso')
   AND name ~ '[ÆÈÐæèð]';"
 
-# 2b. Only if step 0 measured products rows > 0 (same mapping, same safety):
+# 2b. Only if step 0 measured products rows > 0. products is SHARED (EAN-keyed,
+#     no chain_id), so scope to products boso actually links to — via
+#     chain_products.product_id or via code = ean — so legitimate Æ/È/Ð in other
+#     chains' names are never touched. Preview first:
 sudo -u postgres psql -d cjena -v ON_ERROR_STOP=1 -c "
-UPDATE public.products
-SET name = translate(name, 'ÆÈÐæèð', 'ĆČĐćčđ')
-WHERE name ~ '[ÆÈÐæèð]';"
+SELECT p.id, p.name FROM public.products p
+WHERE p.name ~ '[ÆÈÐæèð]'
+  AND (EXISTS (SELECT 1 FROM public.chain_products cp
+               JOIN public.chains c ON c.id = cp.chain_id
+               WHERE cp.product_id = p.id AND c.code = 'boso')
+       OR p.ean IN (SELECT cp.code FROM public.chain_products cp
+                    JOIN public.chains c ON c.id = cp.chain_id
+                    WHERE c.code = 'boso'))
+LIMIT 20;"
+# then the scoped update (idempotent, same translate map):
+sudo -u postgres psql -d cjena -v ON_ERROR_STOP=1 -c "
+UPDATE public.products p
+SET name = translate(p.name, 'ÆÈÐæèð', 'ĆČĐćčđ')
+WHERE p.name ~ '[ÆÈÐæèð]'
+  AND (EXISTS (SELECT 1 FROM public.chain_products cp
+               JOIN public.chains c ON c.id = cp.chain_id
+               WHERE cp.product_id = p.id AND c.code = 'boso')
+       OR p.ean IN (SELECT cp.code FROM public.chain_products cp
+                    JOIN public.chains c ON c.id = cp.chain_id
+                    WHERE c.code = 'boso'));"
 
 # 3. Post-state (read-only). Expect 0; and the issue's example repaired:
 sudo -u postgres psql -d cjena -v ON_ERROR_STOP=1 -c "
