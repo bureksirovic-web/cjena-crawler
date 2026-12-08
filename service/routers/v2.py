@@ -75,7 +75,10 @@ from service.pack_size import (
     QuantityFamily,
     _PLAUSIBLE_QUANTITY_RANGE,
     _UNIT_ALIASES as _PACK_SIZE_UNITS,
+    _normalise_unit,
+    _parse_quantity,
     canonicalise_pack,
+    is_piece_goods,
 )
 from service.price_flags import (
     HISTORY_WINDOW_DAYS,
@@ -661,6 +664,26 @@ def _quantity_unit_family(quantity: str | None) -> QuantityFamily | None:
     return entry[0]
 
 
+def _retailer_pack(
+    quantity: str | None, raw_unit: str | None, unit: str | None
+) -> tuple[str | None, Decimal | None]:
+    """Use a positive retailer quantity when its unit can be established."""
+    parsed = _parse_quantity(quantity or "")
+    declared = _normalise_unit(raw_unit) or _normalise_unit(unit)
+    if parsed is None or parsed[0] <= 0 or declared is None:
+        return unit, None
+    value, suffix = parsed
+    measure = _normalise_unit(suffix) if suffix else declared
+    if measure is None or measure[0] != declared[0]:
+        return unit, None
+    family, multiplier = measure
+    size = value * multiplier
+    low, high = _PLAUSIBLE_QUANTITY_RANGE[family]
+    if not low <= size <= high or (family is QuantityFamily.PIECE and size % 1):
+        return unit, None
+    return _FAMILY_BASE_UNIT[family], size
+
+
 def _unit_price_base_unit(
     rows: list[dict[str, Any]],
     cp_by_id: dict[int, dict[str, Any]],
@@ -855,8 +878,8 @@ def _aggregate_chains(
     family's base unit, the canonical size as base_quantity, and
     unit_price_min = min price / canonical size (the issue's formula, so
     label and value are consistent by construction). When the name proves
-    nothing, the #45 evidence gate decides; when neither proves the label,
-    unit_price_min is null — never a wrong one.
+    nothing, a compatible retailer quantity or the #45 evidence gate
+    supplies the pack size.
     """
     cp_by_id = {cp["id"]: cp for cp in cps}
     by_chain: dict[int, list[dict[str, Any]]] = {}
@@ -870,7 +893,12 @@ def _aggregate_chains(
     for chain_id, rows in by_chain.items():
         code = chain_id_to_code.get(chain_id, "unknown")
         effs = [r["eff_price"] for r in rows if r["eff_price"] is not None]
-        unit_prices = [r["unit_price"] for r in rows if r["unit_price"] is not None]
+        min_price = min(effs) if effs else None
+        unit_prices = [
+            r["unit_price"]
+            for r in rows
+            if r["unit_price"] is not None and r["unit_price"] > 0
+        ]
         dates = [r["price_date"] for r in rows if r["price_date"] is not None]
         stores = {r["store_id"] for r in rows}
         # reference_price (demand 4): the sidrena/bazna cijena — the anchor of
@@ -892,12 +920,7 @@ def _aggregate_chains(
         # cjena-hr #482: one canonical pack per product — the name is the
         # first evidence ("330 G", "1KG", "0,5 L", "10 kom"), the chain
         # quantity corroborates, and on disagreement the name wins (the
-        # disagreement is logged). When the canonical pack is trusted, the
-        # label follows its family, base_quantity is its size, and
-        # unit_price_min = min price / size (the issue's formula). Untrusted
-        # canonical packs fall back to the previous behaviour (#45 evidence
-        # gate, #222 name-pack recovery); when neither the name nor the #45
-        # gate can prove the label, unit_price is null — never a wrong one.
+        # disagreement is logged).
         canonical = canonicalise_pack(
             name=head["name"],
             quantity=head["quantity"],
@@ -909,56 +932,31 @@ def _aggregate_chains(
             and canonical.family is not None
             and canonical.size is not None
         ):
-            # The name proves the pack (cjena-hr #482): the label follows
-            # its family and the unit price is price / size in base units —
-            # the issue's formula, so label and value are consistent by
-            # construction. The crawled unit_price is NOT trusted here: for
-            # "JAJA M 10/1" the crawler stored the per-piece fraction and
-            # its unit_price fallback is the per-pack price, which would
-            # mislabel as €/kom.
             unit = _FAMILY_BASE_UNIT[canonical.family]
-            base_quantity = float(canonical.size)
-            unit_price_value = _f(min(effs) / canonical.size) if effs else None
+            base_quantity = canonical.size
         else:
-            # cjena-crawler #45: when the chain's unit_price values are proven
-            # to be per the base unit of the quantity's family (and that
-            # family differs from the sales unit), publish that base unit
-            # instead — the price and the unit it is per must travel
-            # together. Rows without a unit_price, and rows the data cannot
-            # prove, keep the sales unit.
-            unit = published_unit
-            if unit_prices:
-                # cjena-hr #610: distinguish "already in the right family"
-                # from "#45 gate failed". Weighable produce ("BANANA",
-                # "JABUKA") carries no size token, so #482 cannot trust the
-                # pack, and _unit_price_base_unit returns None at its
-                # same-family check — but that None is NOT a gate failure:
-                # the chain already publishes in the quantity's own family,
-                # so the crawled unit_price IS per the base unit. Keep the
-                # minimum positive value; never wipe a valid unit_price_min.
-                head_family = _quantity_unit_family(head["quantity"])
-                if (
-                    head_family is not None
-                    and _PUBLISHED_FAMILY.get(published_unit) == head_family
-                ):
-                    positive = [float(u) for u in unit_prices if float(u) > 0]
-                    unit_price_value = _f(min(positive)) if positive else None
-                else:
-                    relabeled = _unit_price_base_unit(
-                        rows, cp_by_id, head["quantity"], published_unit
-                    )
-                    if relabeled is not None:
-                        unit = relabeled
-                        unit_price_value = _f(min(unit_prices))
-                    else:
-                        # #482: the size cannot be trusted (no name evidence,
-                        # #45 gate failed) — no label, never a wrong one.
-                        unit_price_value = None
-            else:
-                unit_price_value = None
-            base_quantity = parse_base_quantity(
-                head["quantity"], unit=base_unit, name=head["name"]
+            unit, base_quantity = _retailer_pack(
+                head["quantity"], raw_unit, published_unit
             )
+        piece_goods = is_piece_goods(head["name"])
+        if piece_goods and unit != "kom":
+            unit, base_quantity = "kom", None
+        unit_price_value = None
+        if base_quantity is not None and min_price is not None:
+            unit_price_value = min_price / base_quantity
+        elif not piece_goods and unit_prices and min_price is not None:
+            # #45 and #610: a valid crawler unit price can still supply a
+            # quote when the retailer quantity does not establish a pack.
+            head_family = _quantity_unit_family(head["quantity"])
+            if head_family is not None and _PUBLISHED_FAMILY.get(unit) == head_family:
+                unit_price_value = min(unit_prices)
+            elif relabeled := _unit_price_base_unit(
+                rows, cp_by_id, head["quantity"], published_unit
+            ):
+                unit = relabeled
+                unit_price_value = min(unit_prices)
+                if min_price > 0:
+                    base_quantity = min_price / unit_price_value
         row: dict[str, Any] = {
             "chain": code,
             "chain_name": chain_display_name(code),
@@ -968,12 +966,14 @@ def _aggregate_chains(
             "category": head["category"],
             "unit": unit,
             "raw_unit": raw_unit,
-            "quantity": _s(head["quantity"]),
-            "base_quantity": base_quantity,
-            "min_price": _f(min(effs)) if effs else None,
+            "quantity": (
+                None if piece_goods and base_quantity is None else _s(head["quantity"])
+            ),
+            "base_quantity": _f(base_quantity),
+            "min_price": _f(min_price),
             "max_price": _f(max(effs)) if effs else None,
             "avg_price": (_f(sum(effs) / len(effs)) if effs else None),
-            "unit_price_min": unit_price_value,
+            "unit_price_min": _f(unit_price_value),
             "price_date": max(dates).isoformat() if dates else None,
             "n_stores": len(stores),
             "reference_price": _f(ref_price),
