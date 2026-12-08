@@ -247,6 +247,69 @@ def test_city_hint_diacritic_folded():
     assert result is not None  # folded "požega" == "pozega"
 
 
+def test_city_hint_rejects_county_name_false_positive():
+    # S2 diff-check finding: Croatian county names contain the county-seat
+    # name ("Zagrebačka županija" contains "zagreb"), so a whole-string
+    # substring check let a Samobor/Velika Gorica hit pass a city="Zagreb"
+    # check. Token matching must reject it.
+    hit = {
+        "lat": "45.80",
+        "lon": "15.70",  # Samobor — wrong town, inside the bbox
+        "display_name": "Ilica 1, Samobor, Zagrebačka županija, 10430, Hrvatska",
+        "addresstype": "road",
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[hit])
+
+    result = _client_with(handler).geocode("Ilica 1", city="Zagreb")
+    assert result is None  # "Zagrebačka županija" is a county token, not the city
+
+
+def test_city_hint_accepts_county_seat_city():
+    # The inverse: a genuine hit in the hinted city must still pass even
+    # though the display name also carries a county token containing it.
+    hit = {
+        "lat": "43.508",
+        "lon": "16.440",
+        "display_name": "Ulica 5, Split, Splitsko-dalmatinska županija, 21000, Hrvatska",
+        "addresstype": "road",
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=[hit])
+
+    result = _client_with(handler).geocode("Ulica 5", city="Split")
+    assert result is not None
+
+
+def test_4xx_is_not_retried():
+    # S2 diff-check finding: a 4xx is a permanent "no result", not a
+    # transient failure — exactly one attempt, then None.
+    attempts = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        attempts.append(request)
+        return httpx.Response(400, text="bad query")
+
+    client = _client_with(handler)
+    assert client.geocode("Ilica 8, Zagreb") is None
+    assert len(attempts) == 1  # no retry on 4xx
+
+
+def test_5xx_is_retried_once():
+    # Contrast with the 4xx case: 5xx stays transient and retried once.
+    attempts = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        attempts.append(request)
+        return httpx.Response(503, text="service starting")
+
+    client = _client_with(handler)
+    assert client.geocode("Ilica 8, Zagreb") is None
+    assert len(attempts) == 2
+
+
 def test_quality_mapping_edge_cases():
     from crawler.store.geocoder_client import _quality
 

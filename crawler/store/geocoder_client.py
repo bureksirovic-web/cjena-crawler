@@ -104,6 +104,29 @@ def _fold(text: str) -> str:
     return stripped.replace("đ", "d")
 
 
+def _city_matches(display_name: str, city_folded: str) -> bool:
+    """Token-level city check against a Nominatim display_name.
+
+    Substring matching over the WHOLE display name is wrong: Croatian
+    county names contain the county-seat name ("Zagrebačka županija"
+    contains "zagreb", "Splitsko-dalmatinska županija" contains "split",
+    "Zadarska županija" contains "zadar"), so a hit in Samobor or Velika
+    Gorica would pass a city="Zagreb" check as a false positive.
+
+    Instead the display name is split on "," and only comma-delimited
+    tokens are matched (county tokens, which end in "županija", are
+    excluded): a candidate counts only if an actual city/town token
+    contains the folded city hint.
+    """
+    for token in display_name.split(","):
+        token_folded = _fold(token.strip())
+        if not token_folded or token_folded.endswith("zupanija"):
+            continue
+        if city_folded == token_folded or city_folded in token_folded:
+            return True
+    return False
+
+
 class GeocoderClient:
     """Thin synchronous client for the hosted Nominatim /search endpoint.
 
@@ -137,11 +160,12 @@ class GeocoderClient:
         not retry forever.
 
         ``city`` is an optional hint (the store's ``city`` column). When
-        given, a candidate only counts if its display name contains that
-        city (folded): a street match in the wrong town (measured: "Bartola
-        Kašića 70, Osijek" otherwise lands in Đakovo, ~40 km away) is worse
-        than no answer, because the town fallback is then at least in the
-        right place.
+        given, a candidate only counts if one of its comma-delimited
+        display-name tokens (folded, county tokens excluded — see
+        ``_city_matches``) contains that city: a street match in the wrong
+        town (measured: "Bartola Kašića 70, Osijek" otherwise lands in
+        Đakovo, ~40 km away) is worse than no answer, because the town
+        fallback is then at least in the right place.
         """
         query = (address or "").strip()
         if not query:
@@ -154,7 +178,7 @@ class GeocoderClient:
             result = self._to_result(item)
             if result is None:
                 continue
-            if city_folded and city_folded not in _fold(result.display_name):
+            if city_folded and not _city_matches(result.display_name, city_folded):
                 logger.info(
                     "geocoder: rejecting %r (city %r not in display name)",
                     result.display_name,
@@ -166,11 +190,25 @@ class GeocoderClient:
         return None
 
     def _search(self, query: str) -> list[dict[str, Any]] | None:
-        """Call /search once (retrying once on transient failure)."""
+        """Call /search once (retrying once on transient failure).
+
+        Retry policy: transport failures and 5xx are transient and retried
+        once. 4xx is permanent ("bad request / no such query" — a permanent
+        no-result, not a transient failure) and returns ``None`` immediately
+        without a second attempt.
+        """
         params = {"q": query, "format": "jsonv2", "limit": 5}
         for attempt in (1, 2):
             try:
                 response = self._client.get(f"{self.base_url}/search", params=params)
+                if 400 <= response.status_code < 500:
+                    # Permanent client error: do not retry.
+                    logger.info(
+                        "geocoder: %d for %r (permanent, no retry)",
+                        response.status_code,
+                        query,
+                    )
+                    return None
                 if response.status_code >= 500:
                     raise httpx.HTTPStatusError(
                         f"server error {response.status_code}",

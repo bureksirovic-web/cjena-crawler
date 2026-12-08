@@ -1,6 +1,6 @@
 # Geocoder verification (issue #177 lane 2)
 
-- timestamp (UTC): 2026-12-08T22:19:23Z
+- timestamp (UTC): 2026-12-08T22:29:43Z
 - service: http://127.0.0.1:8220 (self-hosted Nominatim 5.3.3)
 - Croatia bbox: lat 42.4-46.6, lon 13.4-19.5
 - **7/10 addresses geocoded inside the bbox**
