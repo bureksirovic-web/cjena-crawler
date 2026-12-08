@@ -29,6 +29,33 @@ from .models import (
     User,
 )
 
+# cjena-hr#785 (S2): placeholder brands leak into trigram/LIKE matches.
+# 2,078 live chain_products rows carry the source-data placeholder brand
+# "NO BRAND"/"No Brand" (fresh-produce rows). Folding name + brand together
+# lets the placeholder text pull in spurious candidates: e.g. for the
+# accent-free query "brahno", "mrkva no brand" scores 0.2222 and "radič no
+# brand" 0.2222 against the 0.15 pool threshold, while their NAME-only folds
+# score 0 — the match rides entirely on the placeholder brand text. The CASE
+# below drops placeholder brands to '' in the match expression so those rows
+# can only enter via their own name. "nema brend" is the Croatian placeholder
+# spelling. Real brands are untouched (brand is a legitimate search signal);
+# only the two literal placeholder values are excluded.
+#
+# Single source of truth for BOTH search paths: service/routers/v2.py
+# (_search_matched_product_ids) and this module's search_products /
+# fuzzy_search_products import it, so every %/LIKE/<-> predicate against
+# chain_products uses the SAME expression. MUST stay in sync with the GIN
+# index idx_chain_products_name_trgm in service/db/psql.sql (same
+# expression modulo the table alias — PostgreSQL strips aliases when
+# matching index expressions) and with any deployed reindex of that index,
+# or the predicates fall back to a seq scan under the 2 s statement budget.
+MATCH_EXPR_SQL = (
+    "lower(immutable_unaccent(cp.name || ' ' || "
+    "CASE WHEN lower(immutable_unaccent(COALESCE(cp.brand, ''))) "
+    "IN ('no brand', 'nema brend') THEN '' "
+    "ELSE COALESCE(cp.brand, '') END))"
+)
+
 
 class PostgresDatabase(Database):
     """PostgreSQL implementation of the database interface using asyncpg."""
@@ -564,8 +591,7 @@ class PostgresDatabase(Database):
         for word in words:
             params.append(word)
             where_conditions.append(
-                "lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))"
-                f" LIKE '%' || immutable_unaccent(${len(params)}) || '%'"
+                f"{MATCH_EXPR_SQL} LIKE '%' || immutable_unaccent(${len(params)}) || '%'"
             )
             # Whole-word variant of the same match. Regex metacharacters in
             # user input are escaped so inputs like "tost(" cannot produce an
@@ -575,7 +601,7 @@ class PostgresDatabase(Database):
             )
             params.append(escaped_word)
             boundary_conditions.append(
-                "lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))"
+                f"{MATCH_EXPR_SQL}"
                 f" ~ ('(^|[^a-z0-9])' || immutable_unaccent(${len(params)})"
                 " || '([^a-z0-9]|$)')"
             )
@@ -672,11 +698,11 @@ class PostgresDatabase(Database):
             FROM (
                 SELECT
                     cp.product_id,
-                    MAX(1 - (lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, ''))) <-> immutable_unaccent($1)))
+                    MAX(1 - ({MATCH_EXPR_SQL} <-> immutable_unaccent($1)))
                     AS similarity_score
                 FROM chain_products cp
                 JOIN chains_dates cd ON cd.chain_id = cp.chain_id
-                WHERE lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, ''))) % immutable_unaccent($1)
+                WHERE {MATCH_EXPR_SQL} % immutable_unaccent($1)
                   AND cp.product_id IS NOT NULL
                   {chain_filter}
                   AND EXISTS (

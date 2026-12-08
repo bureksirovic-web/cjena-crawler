@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Accent-free search no longer matches on placeholder brands: `/v2/search/` (and the v1 search paths) fold `name || brand` with `no brand`/`nema brend` CASEd out of the match expression, so rows whose brand is the source-data placeholder (2,078 live rows) can only enter via their own name — previously "mrkva no brand" scored 0.2222 vs "brahno" (≥ the 0.15 threshold) and MRKVA/RADIČ outranked every real flour entry. The GIN index `idx_chain_products_name_trgm` is redefined on the same expression; existing databases need the CONCURRENTLY reindex documented in `service/db/psql.sql` (Fixes bureksirovic-web/cjena-hr#785).
 - CI now collects and runs the crawl-completeness unit tests: the test file was renamed from `ops/crawl-completeness.test.py` (never collected: `testpaths` covered only `tests/` and the hyphenated name matched no `python_files` pattern) to `ops/test_crawl_completeness.py`, and `ops` was added to pytest `testpaths` (#148). The module under test, `ops/crawl-completeness.py`, is unchanged.
 - Town-scoped `/v2/search/` now demotes decoration/accessory names (egg dyes, decorated-egg sets, bread knives/baskets/boxes) below real products for staple queries: the name-intent signal gates the price tier, so priced decorations no longer outrank unpriced real eggs (Fixes bureksirovic-web/cjena-hr#803, same class as #802).
 - Basket-line comparison supports a town radius, searches each retailer's bounded candidate set, and prices comparable canonical packs with per-line alternatives and missing-line details.
