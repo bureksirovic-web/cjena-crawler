@@ -155,7 +155,14 @@ def _freshness(dsn: str) -> dict:
         try:
 
             class _DB:
-                async def fetch(self, sql, *args):
+                async def fetch(self, sql, *args, set_config=()):
+                    # Mirror ro.py's per-query GUC override (cjena-hr#860):
+                    # apply each (key, value) on this dedicated connection so
+                    # the raised statement_timeout behaves as in production.
+                    for key, value in set_config:
+                        await conn.execute(
+                            "SELECT set_config($1, $2, false)", key, value
+                        )
                     return await conn.fetch(sql, *args)
 
             with mock.patch.object(v2, "_v2db", lambda: _DB()):
