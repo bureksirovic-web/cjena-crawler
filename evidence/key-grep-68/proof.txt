@@ -1,0 +1,4 @@
+leading-dash key: -lJWuJywO_OQ...
+old invocation (no separator): returncode=129  (expected bug: 129)
+new invocation (-e):           returncode=1  (expected pass: 1)
+measured flake rate: 32/2000 = 1.60%
