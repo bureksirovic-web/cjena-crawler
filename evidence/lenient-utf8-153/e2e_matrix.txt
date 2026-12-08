@@ -1,0 +1,16 @@
+== flag OFF (default) (parser=httptools, flag=None) ==
+  raw /health?q=<raw UTF-8 secer>   : ('HTTP/1.1 400 Bad Request', b'{"error": "bad_request", "detail": "query string must be percent-encoded (RFC 3986)"}')
+  encoded /health?q=%c5%A1e%C4%87er : ('HTTP/1.1 200 OK', b'{"status":"healthy"}')
+  raw /v2/search/?q=x&limit=<raw>   : ('HTTP/1.1 400 Bad Request', b'{"error": "bad_request", "detail": "query string must be percent-encoded (RFC 3986)"}')
+== flag ON (parser=httptools, flag='1') ==
+  raw /health?q=<raw UTF-8 secer>   : ('HTTP/1.1 200 OK', b'{"status":"healthy"}')
+  encoded /health?q=%c5%A1e%C4%87er : ('HTTP/1.1 200 OK', b'{"status":"healthy"}')
+  raw /v2/search/?q=x&limit=<raw>   : ('HTTP/1.1 422 Unprocessable Content', b'{"detail":[{"type":"int_parsing","loc":["query","limit"],"msg":"Input should be a valid integer, unable to parse string as an integer","input":"\xc5\xa1e\xc4\x87er"}]}')
+== flag ON (parser=h11, flag='1') ==
+  raw /health?q=<raw UTF-8 secer>   : ('HTTP/1.1 200 OK', b'{"status":"healthy"}')
+  encoded /health?q=%c5%A1e%C4%87er : ('HTTP/1.1 200 OK', b'{"status":"healthy"}')
+  raw /v2/search/?q=x&limit=<raw>   : ('HTTP/1.1 422 Unprocessable Content', b'{"detail":[{"type":"int_parsing","loc":["query","limit"],"msg":"Input should be a valid integer, unable to parse string as an integer","input":"\xc5\xa1e\xc4\x87er"}]}')
+== flag OFF (default) (parser=h11, flag=None) ==
+  raw /health?q=<raw UTF-8 secer>   : ('HTTP/1.1 400 Bad Request', b'{"error": "bad_request", "detail": "query string must be percent-encoded (RFC 3986)"}')
+  encoded /health?q=%c5%A1e%C4%87er : ('HTTP/1.1 200 OK', b'{"status":"healthy"}')
+  raw /v2/search/?q=x&limit=<raw>   : ('HTTP/1.1 400 Bad Request', b'{"error": "bad_request", "detail": "query string must be percent-encoded (RFC 3986)"}')

@@ -1,0 +1,25 @@
+# PARSER INVESTIGATION — why no parser config accepts raw non-ASCII targets (#153)
+# Measured in this worktree's .venv: uvicorn 0.34.2, h11 0.16.0, httptools 0.6.4
+
+--- h11 ---
+(receive_data only buffers; the raise happens at next_event(), which uvicorn's
+handle_events() loop calls — the same pre-ASGI rejection point as httptools.)
+RemoteProtocolError: illegal request line: bytearray(b'GET /v2/search?q=\xc5\xa1e\xc4\x87er HTTP/1.1')
+
+--- httptools (default leniencies) ---
+HttpParserInvalidURLError: Invalid char in url query
+
+--- httptools set_dangerous_leniencies() available kwargs ---
+EXISTS: lenient_data_after_close
+EXISTS: lenient_version
+absent: lenient_quotes
+absent: lenient_spaces
+absent: lenient_responses
+absent: lenient_header_spaces
+
+Conclusion: no uvicorn HTTP parser config (h11 or httptools, incl. its
+dangerous-lenience flags) accepts raw non-ASCII in the request target.
+Upstream has no built-in lenient mode either (open PR Kludex/uvicorn#3201,
+'Add an opt-in setting to reject non-ASCII request targets' in Kludex/zttp).
+Acceptance must therefore happen BEFORE the parser: a data_received
+wrapper that percent-encodes raw target bytes. No new dependency needed.
