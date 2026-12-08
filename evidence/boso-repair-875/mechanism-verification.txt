@@ -1,0 +1,9 @@
+# Mechanism verification — cjena-hr#875 (text-level, no DB)
+# Generated 2026-12-08T19:45:14+01:00 by lane bosorepair-875
+
+CP1252_MISREAD = {'Æ': 'Ć', 'æ': 'ć', 'È': 'Č', 'è': 'č', 'Ð': 'Đ', 'ð': 'đ'}
+
+'ŠEÆER KRIST 1 kg VIRO' -> 'ŠEĆER KRIST 1 kg VIRO'
+all six pairs are real cp1250->cp1252 single-byte confusions
+idempotent on stored-mojibake, clean, foreign and empty inputs
+VERDICT: repair_cp1252_misread is CORRECT for every known pattern
