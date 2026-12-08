@@ -206,9 +206,11 @@ class PriceImportSummary:
     (chain, date) that the importer accepted (known products, valid
     barcodes); it is the ``prices_in`` value of the freshness row and
     stays stable across re-imports of the same file. ``inserted`` counts
-    the rows that actually landed (``add_many_prices`` is ON CONFLICT DO
-    NOTHING, so a re-import of unchanged data inserts nothing while the
-    publication itself is unchanged). ``stores`` counts the distinct
+    the rows that actually landed: ``add_many_prices`` is a guarded ON
+    CONFLICT DO UPDATE (issue #686) whose ``IS DISTINCT FROM`` WHERE guard
+    excludes unchanged rows, so the count is inserted + updated rows. A
+    re-import of unchanged data still inserts nothing while the
+    publication itself is unchanged. ``stores`` counts the distinct
     stores among the declared rows (the ``n_stores`` column).
     """
 
@@ -640,7 +642,7 @@ async def process_chain(
     # bookkeeping-row error.
     await record_freshness(chain_id, price_date, summary.declared, summary.stores)
 
-    logger.info(f"Imported {summary.inserted} new prices for {code}")
+    logger.info(f"Imported {summary.inserted} new-or-changed prices for {code}")
 
 
 async def import_archive(path: Path, compute_stats_flag: bool = True) -> list[str]:
