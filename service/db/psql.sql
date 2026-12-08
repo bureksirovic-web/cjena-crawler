@@ -138,6 +138,13 @@ CREATE TABLE IF NOT EXISTS prices (
     available BOOLEAN,
     special_sale_type VARCHAR(255),
     anchor_price_date DATE,
+    -- Per-price provenance (crawler #110 / cjena-hr#660): where the price
+    -- came from. NULL when the chain publishes no provenance, and for prices
+    -- imported before crawler #110.
+    source_file TEXT,
+    source_row TEXT,
+    published_date DATE,
+    source_url TEXT,
     UNIQUE (chain_product_id, store_id, price_date)
 );
 
@@ -146,10 +153,16 @@ ALTER TABLE prices ALTER COLUMN regular_price SET NOT NULL;
 
 -- Add new columns to existing prices table if they don't exist. NULL when
 -- the chain doesn't publish the value, and for prices imported before.
+-- The provenance columns (source_file, source_row, published_date,
+-- source_url) arrive with crawler #110 / cjena-hr#660 part 1.
 ALTER TABLE prices
 ADD COLUMN IF NOT EXISTS available BOOLEAN,
 ADD COLUMN IF NOT EXISTS special_sale_type VARCHAR(255),
-ADD COLUMN IF NOT EXISTS anchor_price_date DATE;
+ADD COLUMN IF NOT EXISTS anchor_price_date DATE,
+ADD COLUMN IF NOT EXISTS source_file TEXT,
+ADD COLUMN IF NOT EXISTS source_row TEXT,
+ADD COLUMN IF NOT EXISTS published_date DATE,
+ADD COLUMN IF NOT EXISTS source_url TEXT;
 
 -- To speed up compute_chain_prices() and compute_chain_stats()
 CREATE INDEX IF NOT EXISTS idx_prices_price_date_chain_product

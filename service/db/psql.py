@@ -740,7 +740,11 @@ class PostgresDatabase(Database):
                     anchor_price DECIMAL(10, 2),
                     available BOOLEAN,
                     special_sale_type VARCHAR(255),
-                    anchor_price_date DATE
+                    anchor_price_date DATE,
+                    source_file TEXT,
+                    source_row TEXT,
+                    published_date DATE,
+                    source_url TEXT
                 )
                 """
             )
@@ -759,6 +763,10 @@ class PostgresDatabase(Database):
                         p.available,
                         p.special_sale_type,
                         p.anchor_price_date,
+                        p.source_file,
+                        p.source_row,
+                        p.published_date,
+                        p.source_url,
                     )
                     for p in prices
                 ),
@@ -776,7 +784,11 @@ class PostgresDatabase(Database):
                     anchor_price,
                     available,
                     special_sale_type,
-                    anchor_price_date
+                    anchor_price_date,
+                    source_file,
+                    source_row,
+                    published_date,
+                    source_url
                 )
                 SELECT * from temp_prices
                 ON CONFLICT DO NOTHING

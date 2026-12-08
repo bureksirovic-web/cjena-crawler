@@ -100,6 +100,12 @@ class Price:
     available: Optional[bool] = None
     special_sale_type: Optional[str] = None
     anchor_price_date: Optional[date] = None
+    # Per-price provenance (crawler #110 / cjena-hr#660). Optional: None for
+    # prices imported before #110 and for chains that publish no provenance.
+    source_file: Optional[str] = None
+    source_row: Optional[str] = None
+    published_date: Optional[date] = None
+    source_url: Optional[str] = None
 
 
 @dataclass(frozen=True, slots=True)
