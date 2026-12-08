@@ -1,0 +1,3 @@
+1497 passed, 7 skipped, 17 warnings in 1172.02s (0:19:32)
+full suite: CJENA_REQUIRE_DB=1 CJENA_REQUIRE_V2_DB=1 CJENA_REQUIRE_REG_DB=1 uv run --frozen pytest -q -o addopts=
+(first run had 2 transient failures in crawler scratch-import proofs — machine load; isolated rerun: 2 passed in 927.36s; this second full run: 0 failed)

@@ -1,0 +1,2 @@
+2 passed in 927.36s (0:15:27)
+isolated rerun of tests/crawler/store/test_babycenter.py::test_import_into_scratch_db and tests/crawler/store/test_europa92.py::test_import_into_scratch_db (the two transient full-suite failures, machine-load sensitive; both exercise the untouched crawler importer path)

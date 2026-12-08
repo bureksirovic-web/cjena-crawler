@@ -21,7 +21,9 @@ D1/D2):
   (first 8 hex chars) instead (#67, auth-threat-report §5).
 - **Bounded writes (#67).** The endpoint reuses the existing v2 per-IP
   sliding-window rate limiter (imported from service.routers.v2 — the same
-  instance guarding every /v2 route), and ``name`` is capped at the
+  instance guarding every /v2 route), accounted for only after body
+  validation passes (#132: 422s do not consume the budget), and ``name``
+  is capped at the
   schema's own VARCHAR(255) bound; ``email`` at 320 (RFC 5321) and
   ``phone`` at 32 (the migration's own column bound).
 - **PII discipline in logs (#66/#67 allowances).** Log lines carry lengths
@@ -47,7 +49,7 @@ import re
 import secrets
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from service.config import settings
@@ -84,10 +86,13 @@ _PHONE_SEPARATORS = re.compile(r"[ \-().]")
 
 router = APIRouter(
     tags=["Registration (Cjena.hr)"],
-    # Same per-IP limiter instance as every /v2 route (#67 "reuse the
-    # existing v2 limiter"): registration spam also consumes the read
-    # budget, and read spam also consumes the registration budget.
-    dependencies=[Depends(enforce_rate_limit)],
+    # Per-IP limiter accounting happens INSIDE the handler, after body
+    # validation (#132): a malformed POST (422) must not consume the
+    # budget, so the check cannot be a route dependency evaluated before
+    # validation. Same per-IP limiter instance as every /v2 route (#67
+    # "reuse the existing v2 limiter"): registration spam also consumes
+    # the read budget, and read spam also consumes the registration
+    # budget.
 )
 
 
@@ -218,7 +223,9 @@ def _validate_phone(phone: str | None) -> str | None:
     summary="Register a display name (+ optional email/phone); returns a "
     "one-time api_key (Cjena.hr)",
 )
-async def register_user(payload: RegisterRequest) -> RegisterResponse:
+async def register_user(
+    request: Request, payload: RegisterRequest
+) -> RegisterResponse:
     name = payload.name.strip()
     if not name:
         # min_length=1 lets a whitespace-only string through pydantic; the
@@ -240,6 +247,16 @@ async def register_user(payload: RegisterRequest) -> RegisterResponse:
     # provided". Validation errors name the rule, never the input.
     email = _validate_email(_normalize_optional(payload.email))
     phone = _validate_phone(_normalize_optional(payload.phone))
+
+    # Rate-limit accounting (#132): only requests that PASSED body
+    # validation and are about to make a meaningful DB attempt consume
+    # the per-IP budget. As a route dependency this ran before pydantic
+    # validation, so malformed POSTs (422) burned the budget and five
+    # typo'd submissions could lock a shared CGNAT/office IP out for up
+    # to an hour. Placed after every 422-raising check above, before the
+    # DB path: a request that fails validation (422) does not increment
+    # the counter; a request that reaches the DB does.
+    await enforce_rate_limit(request)
 
     if not settings.reg_db_dsn.strip():
         # Fail closed, naming the variable — the #54/#66 pattern. Never
