@@ -1348,7 +1348,7 @@ async def _build_products_response(
         # finds nothing the scope stays empty (documented previous
         # behaviour: no in-town prices for that town).
         if not store_ids and not town.get("town_has_mapping"):
-            radius_rows, _, _ = await _radius_widen_stores(town)
+            radius_rows, _, _ = await _radius_widen_stores(town, chain_codes)
             store_ids = [r["store_id"] for r in radius_rows]
 
     chain_ids: list[int] | None = None
