@@ -19,7 +19,7 @@ CI HOLD honoured: no push, no PR, no merge. All work in a scratch clone under /t
 
 ## What was built (in the scratch clone, committed locally)
 
-- `ops/repair_boso_mojibake.py` — dry-run by default (read-only SELECT + in-memory repair + before/after sample); `--apply` only on explicit flag; refuses apply when backup table `cjena.chain_products_name_pre875` is missing (rc=1) or already populated (needs `--overwrite-backup` after refresh); one transactional UPDATE, chain-scoped (`chains.code='boso'`), column-scoped (`name`), predicate-guarded (`name ~ '[ÆÈÐæèð]'`) → idempotent; post-checks inside the same connection; prints the exact rollback statement. DSN required (`--dsn` / `CJENA_REPAIR_875_DSN`), no silent default — same rule as `ops/backfill_provenance.py`.
+- `ops/repair_boso_mojibake.py` — dry-run by default (read-only SELECT + in-memory repair + before/after sample); `--apply` only on explicit flag; refuses apply when backup table `cjena.chain_products_name_pre875` is missing, unreadable (missing `GRANT SELECT`), or holds fewer rows than will be affected — including 0 rows (needs `--allow-existing-backup` after verifying coverage); one transactional UPDATE, chain-scoped (`chains.code='boso'`, `--chain` restricted to boso), column-scoped (`name`), predicate-guarded (`name ~ '[ÆÈÐæèð]'`) → idempotent; post-checks inside the same connection; prints the exact rollback statement. DSN required (`--dsn` / `CJENA_REPAIR_875_DSN`), no silent default — same rule as `ops/backfill_provenance.py`.
 - `evidence/repair-boso-mojibake-875/` — live-dry-run.txt, scratch-cycle.txt, crosscheck-and-tests.txt (actual outputs).
 - Report + CHANGELOG entry under Unreleased.
 

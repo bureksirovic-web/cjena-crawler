@@ -1,5 +1,11 @@
 # boso-repair-875 — local verification + live-window prep (cjena-hr#875, S3)
 
+> **SUPERSEDED** (2026-12-08, PR #163 review; kept for history): the ~58-row
+> estimate and the raw psql commands below are outdated. The authoritative
+> repair is `ops/repair_boso_mojibake.py` (dry-run-first, backup-guarded,
+> idempotent); the measured live state (145 rows; Æ=60, È=95, Ð=7) and the
+> current runbook are in `fix-875-mojibake-report.md`.
+
 Lane: `bosorepair-875` · Date: 2026-12-08 · Repo: bureksirovic-web/cjena-crawler
 Scope: text-level verification only. Live demo DB, :3210/:3211/:8123/:8125/:8131/:3260
 and demo-frozen-* untouched. CI HOLD: local commit only — no push, no PR, no lane-done.

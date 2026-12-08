@@ -8,9 +8,10 @@ WHY
     arrived as "ŠEÆER" (EAN 3859888112049, issue #814). Crawler PR #157
     repaired the decode at crawl time, but rows already stored before the
     fix keep the mojibake (issue #875). Measured 2026-12-08 read-only on
-    the live demo DB: 145 boso chain_products rows carry it (58 Æ, 89 È,
-    7 Ð), all created 2026-12-06 by the one bad crawl; brand/category/
-    unit and the products table carry 0.
+    the live demo DB: 145 boso chain_products rows carry it (character
+    occurrences Æ=60, È=95, Ð=7 — evidence/repair-boso-mojibake-875/
+    live-dry-run.txt), all created 2026-12-06 by the one bad crawl;
+    brand/category/unit and the products table carry 0.
 
 WHAT IT DOES
     Reverses the misread with crawler.store.boso.repair_cp1252_misread
@@ -39,8 +40,12 @@ SAFETY / ORDER OF OPERATIONS (live window, requires operator go)
             SELECT id, name FROM public.chain_products
             WHERE chain_id = (SELECT id FROM public.chains WHERE code='boso')
               AND name ~ '[ÆÈÐæèð]';"
-       The script refuses when cjena.chain_products_name_pre875 already
-       holds rows (a previous apply) unless --overwrite-backup is given.
+       Grant the apply role read access to the backup table:
+         sudo -u postgres psql -d cjena -c \
+           "GRANT SELECT ON cjena.chain_products_name_pre875 TO cjena_rw;"
+       The script refuses when cjena.chain_products_name_pre875 holds fewer
+       rows than will be affected — including 0 rows (an empty rollback
+       table) — unless --allow-existing-backup is given.
     3. Apply, explicitly:
          uv run python ops/repair_boso_mojibake.py --dsn "$DSN" --apply
        One UPDATE ... WHERE ... AND name ~ '[ÆÈÐæèð]' inside a transaction,
@@ -89,6 +94,13 @@ WHERE c.code = $1 AND cp.name ~ $2
 ORDER BY cp.id
 """
 
+COUNT_AFFECTED = """
+SELECT count(*)
+FROM public.chain_products cp
+JOIN public.chains c ON c.id = cp.chain_id
+WHERE c.code = $1 AND cp.name ~ $2
+"""
+
 COUNT_ALL_BOSO = """
 SELECT count(*)
 FROM public.chain_products cp
@@ -132,13 +144,14 @@ async def dry_run(dsn: str, chain_code: str) -> int:
         await conn.close()
 
 
-async def apply(dsn: str, chain_code: str, overwrite_backup: bool) -> int:
+async def apply(dsn: str, chain_code: str, allow_existing_backup: bool) -> int:
     conn = await asyncpg.connect(dsn)
     try:
         # The backup must exist BEFORE the write (rule: rollback must
-        # exist before the live write). cjena_rw cannot CREATE on schema
-        # cjena, so the backup table is created by the operator as
-        # superuser; this only checks it.
+        # exist before the live write) and must hold at least as many rows
+        # as will be affected, so the rollback table can never be empty or
+        # partial. cjena_rw cannot CREATE on schema cjena, so the backup
+        # table is created by the operator as superuser; this only checks it.
         try:
             backup_rows = await conn.fetchval(BACKUP_EXISTS)
         except asyncpg.UndefinedTableError:
@@ -147,13 +160,22 @@ async def apply(dsn: str, chain_code: str, overwrite_backup: bool) -> int:
                 "Create it first as postgres superuser (dry-run output above\n"
                 "is the row set it must contain), then re-run with --apply."
             )
-        if backup_rows and not overwrite_backup:
+        except asyncpg.InsufficientPrivilegeError:
             sys.exit(
-                f"ERROR: {BACKUP_TABLE} already holds {backup_rows} rows.\n"
-                "Either a previous apply ran (repair is idempotent; re-running\n"
-                "is a no-op but the backup is stale) or a different row set is\n"
-                "backed up. Re-run with --overwrite-backup only after refreshing\n"
-                "the backup table to the current pre-repair state."
+                f"ERROR: no SELECT privilege on backup table {BACKUP_TABLE}.\n"
+                "Grant it as postgres superuser, then re-run with --apply:\n"
+                f"  GRANT SELECT ON {BACKUP_TABLE} TO cjena_rw;"
+            )
+        affected = await conn.fetchval(COUNT_AFFECTED, chain_code, MOJIBAKE_CLASS)
+        if backup_rows < affected and not allow_existing_backup:
+            sys.exit(
+                f"ERROR: {BACKUP_TABLE} holds {backup_rows} rows but {affected} "
+                "rows would be affected: the rollback table would not cover\n"
+                "every changed row (0 rows = an empty rollback table).\n"
+                "Refresh it as postgres superuser (runbook above), then re-run;\n"
+                "pass --allow-existing-backup only after verifying the existing\n"
+                "backup covers the affected set. The script never writes to the\n"
+                "backup table itself (cjena_rw has no write on schema cjena)."
             )
         async with conn.transaction():
             # Single UPDATE, chain-scoped, column-scoped, predicate-guarded
@@ -209,21 +231,29 @@ def main() -> int:
         help="Apply the repair (default is dry-run: read-only SELECT only).",
     )
     parser.add_argument(
-        "--overwrite-backup",
+        "--allow-existing-backup",
         action="store_true",
-        help="With --apply: allow proceed when the backup table already "
-        "holds rows (only after refreshing it to the current pre-state).",
+        help="With --apply: proceed even when the backup table holds fewer "
+        "rows than will be affected (e.g. empty or stale) — only after "
+        "verifying it covers the affected set. The script itself never "
+        "writes to the backup table (cjena_rw lacks write on schema cjena).",
     )
     parser.add_argument(
         "--chain",
         default="boso",
-        help="Chain code to repair (default: boso — the scope of #875).",
+        # Restricted to boso (PR #163 review): BACKUP_TABLE is hardcoded to
+        # the boso row set, and other chains carry legitimate è (mueller
+        # CAFFÈ, dm Crème) that the mapping would corrupt.
+        choices=["boso"],
+        help="Chain code to repair. Restricted to boso — the scope of #875; "
+        "other chains contain legitimate è (CAFFÈ, Crème) that would be "
+        "corrupted.",
     )
     args = parser.parse_args()
     if not args.dsn:
         parser.error("no DSN. Set CJENA_REPAIR_875_DSN or pass --dsn.")
     if args.apply:
-        return asyncio.run(apply(args.dsn, args.chain, args.overwrite_backup))
+        return asyncio.run(apply(args.dsn, args.chain, args.allow_existing_backup))
     return asyncio.run(dry_run(args.dsn, args.chain))
 
 
