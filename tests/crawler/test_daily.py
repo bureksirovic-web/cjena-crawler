@@ -119,6 +119,13 @@ def test_bure_baseline_is_verified_counts(monkeypatch: pytest.MonkeyPatch):
     assert daily.is_complete("bure", Counts(3, 15_845, 28_406)) is True
 
 
+def test_lidl_baseline_is_verified_counts(monkeypatch: pytest.MonkeyPatch):
+    """Issue #23: Lidl published 63 stores on 2026-12-06; refreshed baseline."""
+    assert REAL_EXPECTED["lidl"] == (63, 12_769, 1_087_674)
+    monkeypatch.setattr(daily, "EXPECTED", REAL_EXPECTED)
+    assert daily.is_complete("lidl", Counts(63, 12_769, 1_087_674)) is True
+
+
 @pytest.mark.parametrize(
     "new, current, force, replace",
     [

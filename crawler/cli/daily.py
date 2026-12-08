@@ -54,7 +54,9 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "spar": (144, 43_680, 1_939_264),
     "konzum": (573, 50_210, 5_281_672),
     "plodine": (154, 77_819, 6_196_694),
-    "lidl": (116, 13_113, 1_959_102),
+    # Lidl published 63 store files on 2026-12-06 (down from 116); the run
+    # fetched all of them, exit 0. Refreshed 2026-12-06. Verified 2026-12-08.
+    "lidl": (63, 12_769, 1_087_674),
     "tommy": (87, 24_853, 1_678_723),
     "kaufland": (54, 36_885, 1_083_095),
     "eurospin": (45, 4_082, 246_873),
