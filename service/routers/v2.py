@@ -239,22 +239,31 @@ async def _town_store_ids(town_id: int) -> list[int]:
     return [r["store_id"] for r in rows]
 
 
-async def _town_has_mapping(town_slug: str) -> bool:
-    """cjena-hr#607: does the town have ANY cjena.store_town mapping row?
+async def _resolve_town_with_mapping(slug: str) -> dict[str, Any] | None:
+    """cjena-hr#607: resolve the town AND, in the same query, whether it has
+    ANY cjena.store_town mapping rows.
 
-    Checked independently of the chains=/radius filters on the caller's
-    mapping query — the #181 rule: a filtered-empty result for a town that
-    HAS mapping rows must not trigger the storeless-town fallback.
+    The #181 pattern (the stores_by_town fallback in /stores/): the EXISTS
+    flag rides on the town row so it is checked independently of the
+    chains=/radius filters applied to the caller's mapping query — a
+    filtered-empty result for a town that HAS mapping rows must not trigger
+    the storeless-town fallback. One round trip; no separate EXISTS probe,
+    so a mapped town never issues geospatial SQL even when its filter
+    empties the mapped set.
     """
     row = await _v2db().fetchrow(
         """
-        SELECT EXISTS(
-            SELECT 1 FROM cjena.store_town WHERE town_slug = $1
-        ) AS has_mapping
+        SELECT id, slug, name, municipality, county, lat, lon,
+               EXISTS (
+                   SELECT 1
+                   FROM cjena.store_town st
+                   WHERE st.town_slug = cjena.towns.slug
+               ) AS town_has_mapping
+        FROM cjena.towns WHERE slug = $1
         """,
-        town_slug,
+        slug,
     )
-    return bool(row and row["has_mapping"])
+    return dict(row) if row else None
 
 
 async def _radius_widen_stores(
@@ -1323,7 +1332,11 @@ async def _build_products_response(
 
     store_ids: list[int] | None = None
     if town_slug is not None:
-        town = await _resolve_town(town_slug)
+        # cjena-hr#607: the mapping-existence flag rides on the town row
+        # (#181 pattern) — no separate EXISTS probe, so a mapped town never
+        # issues geospatial SQL even when its chains filter empties the
+        # mapped set.
+        town = await _resolve_town_with_mapping(town_slug)
         if town is None:
             raise HTTPException(status_code=404, detail=f"Town '{town_slug}' not found")
         store_ids = await _town_store_ids(town["id"])
@@ -1334,7 +1347,7 @@ async def _build_products_response(
         # store_town mapping rows and has coordinates. When the fallback
         # finds nothing the scope stays empty (documented previous
         # behaviour: no in-town prices for that town).
-        if not store_ids and not await _town_has_mapping(town_slug):
+        if not store_ids and not town.get("town_has_mapping"):
             radius_rows, _, _ = await _radius_widen_stores(town)
             store_ids = [r["store_id"] for r in radius_rows]
 
@@ -2159,7 +2172,9 @@ async def basket(
             detail=f"Basket is limited to {MAX_BASKET_ITEMS} items",
         )
 
-    t = await _resolve_town(town)
+    # cjena-hr#607: mapping-existence rides on the town row (#181 pattern);
+    # a chains= filter emptying a mapped town must not widen.
+    t = await _resolve_town_with_mapping(town)
     if t is None:
         raise HTTPException(status_code=404, detail=f"Town '{town}' not found")
 
@@ -2189,7 +2204,7 @@ async def basket(
     store_source = "store_town"
     fallback_radius_km: float | None = None
     radius_widened = False
-    if not store_rows and not await _town_has_mapping(town):
+    if not store_rows and not t.get("town_has_mapping"):
         radius_rows, fallback_radius_km, radius_widened = await _radius_widen_stores(
             t, chain_filter
         )

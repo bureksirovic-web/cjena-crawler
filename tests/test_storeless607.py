@@ -13,8 +13,9 @@ Server-side defect (this repo, service/routers/v2.py):
 Fix semantics (mirrored minimally from the plan endpoint, NOT refactored
 into it — #130/#181/#188-tested behaviour stays untouched):
 - the fallback fires ONLY when the town genuinely has no store_town mapping
-  rows (checked independently, the #181 rule: a chains= filter emptying a
-  mapped town stays empty) AND the town has coordinates;
+  rows (the flag rides on the town row, the #181 pattern: a chains= filter
+  emptying a mapped town stays empty, no separate EXISTS probe) AND the
+  town has coordinates;
 - 15 km first (PLAN_WIDEN_RADIUS_KM), then 30 km (PLAN_WIDEN_RADIUS_MAX_KM)
   with ``radius_widened: true`` — the same earth_box/earth_distance GiST form;
 - GET /v2/basket/ carries the additive keys ``store_source`` / ``radius_km``
@@ -103,8 +104,13 @@ class FakePool:
 
     async def fetchrow(self, sql: str, *args: Any):
         self.seen_sql.append(sql)
-        if "SELECT EXISTS" in sql:
-            return {"has_mapping": self.has_mapping}
+        if "town_has_mapping" in sql:
+            # #181 pattern: the mapping-existence flag rides on the town row.
+            return (
+                dict(self.town, town_has_mapping=self.has_mapping)
+                if self.town
+                else None
+            )
         if "FROM cjena.towns" in sql:
             return dict(self.town) if self.town else None
         if "public.products WHERE ean = $1" in sql:
@@ -125,9 +131,6 @@ class FakePool:
 
     async def fetch(self, sql: str, *args: Any):
         self.seen_sql.append(sql)
-        # --- town mapping existence (#181 rule, checked independently) ---
-        if "SELECT EXISTS" in sql:
-            return [{"has_mapping": self.has_mapping}]
         # --- #607 geospatial fallback (earth_box ring) ---
         if "earth_box" in sql:
             radius_m = args[0]
@@ -382,7 +385,8 @@ def test_basket_fallback_respects_chains_filter(api):
 
 def test_basket_mapped_town_unchanged(api):
     # Regression guard: a town WITH mapped stores never widens and never
-    # issues the mapping-existence or geospatial queries.
+    # issues geospatial SQL; the mapping-existence flag rides on the town
+    # row (#181 pattern), so no separate EXISTS probe is issued either.
     pool = FakePool(
         town=MAPPED_TOWN,
         mapped_stores=[_store(7, "krk", "126330", "Trg 1")],
