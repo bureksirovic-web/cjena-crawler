@@ -16,7 +16,6 @@ tests/conftest.py; it is never printed.
 
 import asyncio
 import subprocess
-import unicodedata
 
 import asyncpg
 
@@ -32,7 +31,7 @@ def _ro_dsn(database: str) -> str:
 
 async def main() -> None:
     dsn = _ro_dsn("cjena")
-    print(f"connecting read-only to: cjena (dsn password redacted)")
+    print("connecting read-only to: cjena (dsn password redacted)")
     conn = await asyncpg.connect(dsn)
     try:
         # 1. the issue's literal strings and what they really decode to
