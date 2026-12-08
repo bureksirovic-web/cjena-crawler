@@ -25,6 +25,11 @@ db = settings.get_db()
 # products.ean is VARCHAR(50)
 MAX_BARCODE_LENGTH = 50
 
+# Longest valid GS1 GTIN (GTIN-14). Issue #718: an all-digit string outside
+# 8..MAX_GTIN_LENGTH digits is NOT a valid GTIN shape, so it must not resolve
+# through the global cross-chain product map (see clean_barcode).
+MAX_GTIN_LENGTH = 14
+
 # ---------------------------------------------------------------------------
 # Issue #129: the import path must record the freshness/gate row.
 # ---------------------------------------------------------------------------
@@ -320,6 +325,11 @@ def product_map_key(barcode: str, chain_code: str) -> str:
     code at two chains yields two different keys — and therefore two
     different ``products`` rows via ``db.add_ean`` (UNIQUE on ``ean``).
 
+    Degenerate barcodes (not a valid GTIN shape, not empty, not ``:``-scoped)
+    never arrive here bare: ``clean_barcode`` chain-scopes them upstream
+    (issue #718), so the same raw string at two chains stays two products
+    there as well.
+
     Args:
         barcode: The canonicalized barcode from ``clean_barcode``.
         chain_code: Code of the chain the barcode belongs to.
@@ -370,7 +380,7 @@ async def process_products(
         if ":" in barcode:
             return data
 
-        if len(barcode) >= 8 and barcode.isdigit():
+        if 8 <= len(barcode) <= MAX_GTIN_LENGTH and barcode.isdigit():
             # Canonicalize real EANs (strip leading zeros) so zero-padded and
             # bare variants of the same GTIN map to one global product.
             data["barcode"] = normalize_barcode(barcode)
@@ -378,6 +388,30 @@ async def process_products(
 
         product_id = data.get("product_id", "")
         if not product_id:
+            if barcode:
+                # Issue #718: degenerate raw barcode — not ":"-scoped and not
+                # a valid GTIN shape (fewer than 8 digits, more than GTIN-14
+                # digits, or non-numeric) — with no product_id to fall back
+                # on. Pre-fix this row was returned UNCHANGED: the raw string
+                # ("N/A", "0000", a name fragment, ...) survived as the
+                # barcode, flowed through product_map_key unscoped
+                # (is_restricted is False for such strings) and reached
+                # db.add_ean as a GLOBAL cross-chain key, so the same raw
+                # string at two chains merged into one product. Chain-scope
+                # it instead (the same synthetic chain:code convention
+                # restricted codes get, #35): the same raw string at two
+                # chains stays two products. Chosen over dropping the row:
+                # non-destructive — the row and its prices still import,
+                # just confined to this chain — and the warning keeps the
+                # loss of global identity visible (cjena-hr#717 logging
+                # pattern).
+                logger.warning(
+                    f"Product has degenerate barcode {barcode!r} and no "
+                    f"product_id; chain-scoping to {chain_code}:{barcode} "
+                    f"to prevent a cross-chain merge"
+                )
+                data["barcode"] = f"{chain_code}:{barcode}"
+                return data
             logger.warning(f"Product has no barcode: {data}")
             return data
 
