@@ -1,0 +1,22 @@
+Re-verification of bure source ZIP, 2026-12-08 (lane bure57, issue #57)
+
+URL: https://www.bure.hr/cjenici-arhiva/572/preuzmi-zip
+HTTP 200, content-disposition filename="bure_price_file_2026-12-07.zip"
+Downloaded size: 1,142,171 bytes (5 XML entries)
+
+Entries:
+  Prodavaonica-BUTINA_26_MURTER-06-...      (store 06)
+  Prodavaonica-FORTOŠKA_ULICA_4_UGLJAN-08-... (store 08)
+  Prodavaonica-ODRANSKA_15_BIOGRAD_NA_MORU-20-... (store 20)
+  Prodavaonica-null-45-...                  (skipped: clothing)
+  Prodavaonica-null_null-55-...             (skipped: café)
+
+Counts over the 3 real stores (skipping 45/55, as the crawler does):
+  product rows:        28,406  (= "prices" count)
+  unique SifraProizvoda: 15,845  (= "products" count)
+  stores:                  3
+
+Matches the 2026-12-07 crawl logs (crawl-root/logs/2026-12-07/bure.log:
+"3 stores, 15845 products, 28406 prices" on both attempts) and the new
+EXPECTED["bure"] = (3, 15_845, 28_406). The ZIP was not kept in the repo;
+counts recorded here.
