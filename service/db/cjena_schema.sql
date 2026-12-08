@@ -56,6 +56,16 @@ CREATE TABLE cjena.chain_weekly (
     n_days integer NOT NULL
 );
 
+-- Issue #168 (cjena-hr): per-chain newest price date, maintained by
+-- service.db.import (GREATEST upsert) and scripts/backfill_freshness.py,
+-- read by GET /v2/freshness/ instead of the 4.9 s grouped scan of
+-- public.prices. Migration for the live DB:
+-- service/db/migrations/2026-12-08_chain_latest_price.sql.
+CREATE TABLE cjena.chain_latest_price (
+    chain_id integer NOT NULL,
+    latest_price date NOT NULL
+);
+
 CREATE TABLE cjena.fold_runs (
     chain_id integer NOT NULL,
     price_date date NOT NULL,
@@ -176,6 +186,9 @@ ALTER TABLE ONLY cjena.chain_daily
 ALTER TABLE ONLY cjena.chain_weekly
     ADD CONSTRAINT chain_weekly_pkey PRIMARY KEY (chain_id, product_id, week_start);
 
+ALTER TABLE ONLY cjena.chain_latest_price
+    ADD CONSTRAINT chain_latest_price_pkey PRIMARY KEY (chain_id);
+
 ALTER TABLE ONLY cjena.fold_runs
     ADD CONSTRAINT fold_runs_pkey PRIMARY KEY (chain_id, price_date);
 
@@ -205,6 +218,9 @@ ALTER TABLE ONLY cjena.chain_weekly
 
 ALTER TABLE ONLY cjena.chain_weekly
     ADD CONSTRAINT chain_weekly_product_id_fkey FOREIGN KEY (product_id) REFERENCES public.products(id);
+
+ALTER TABLE ONLY cjena.chain_latest_price
+    ADD CONSTRAINT chain_latest_price_chain_id_fkey FOREIGN KEY (chain_id) REFERENCES public.chains(id);
 
 ALTER TABLE ONLY cjena.fold_runs
     ADD CONSTRAINT fold_runs_chain_id_fkey FOREIGN KEY (chain_id) REFERENCES public.chains(id);

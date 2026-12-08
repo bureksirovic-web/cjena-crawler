@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Backfill ``cjena.fold_runs`` freshness rows for chains loaded before the
-issue #129 fix (S2, bureksirovic-web/cjena-hr).
+issue #129 fix (S2, bureksirovic-web/cjena-hr), and seed the issue #168
+``cjena.chain_latest_price`` freshness summary.
 
 WHY
     GET /v2/freshness/ (service/routers/v2.py, Demand 6) answers "what is
@@ -14,6 +15,16 @@ WHY
     (``record_freshness`` in service/db/import.py); this script heals the
     rows already missed.
 
+    Issue #168 (S2 Speed) additionally had /v2/freshness/ recompute
+    ``max(price_date)`` per chain with a parallel sequential scan of
+    ``public.prices`` (~4.9 s). It now reads the one-row-per-chain summary
+    ``cjena.chain_latest_price``. ``service.db.import`` keeps that table
+    current on every NEW import, but the data already in the DB needs a
+    seed — which is what this script's summary step does (see
+    ``seed_chain_latest_price`` below). The summary step is a graceful
+    skip when the table is absent (migration not applied yet): the endpoint
+    falls back to the legacy grouped-scan query in that case.
+
 WHAT IT WRITES
     One ``cjena.fold_runs`` row per chain for its newest price date (or for
     ``--date`` if given), with ``verdict='folded'``, the real
@@ -24,6 +35,13 @@ WHAT IT WRITES
     date is real (the prices are in ``public.prices`` and served from
     there); the trust marker is honest until the ETL folds the day with the
     real publication gate, whose own upsert replaces this row.
+
+    PLUS (issue #168) one ``cjena.chain_latest_price`` row per chain with
+    prices holding that chain's newest price date — the O(1) summary
+    /v2/freshness/ reads. This is seeded with the full per-chain max and is
+    NOT restricted by ``--date`` (the summary is always the true newest
+    date). It uses the importer's monotone GREATEST upsert, so re-running
+    only ever advances it.
 
 GUARDS (same semantics as service.db.import.record_freshness)
     * Existing rows the gate validated are NEVER touched: gated 'folded'
@@ -151,6 +169,20 @@ WHERE cjena.fold_runs.gate_reason LIKE '%A1 NOT enforced%'
        OR cjena.fold_runs.verdict <> 'folded')
 """
 
+# ---------------------------------------------------------------------------
+# Issue #168 (cjena-hr, S2 Speed): the O(1) freshness summary.
+# ---------------------------------------------------------------------------
+# /v2/freshness/ used to recompute max(price_date) per chain with a parallel
+# sequential scan of public.prices (45.7M rows, measured ~4.9 s). It now
+# reads cjena.chain_latest_price (one PK lookup). service.db.import keeps
+# that table current at import time; THIS script seeds/repairs it for the
+# data already in the DB (the import hook only fires on NEW imports). The
+# upsert is the importer's monotone GREATEST form (single source of truth):
+# a fresh seed inserts the exact per-chain max, and a re-run can only ever
+# advance it, never leave a stale value behind.
+SUMMARY_EXISTS_SQL = "SELECT to_regclass('cjena.chain_latest_price') IS NOT NULL"
+SUMMARY_UPSERT_SQL = _importer.CHAIN_LATEST_PRICE_UPSERT_SQL
+
 
 def _dsn_username(dsn: str) -> str:
     """Extract the role name from a DSN (``postgresql://user:pw@host/db``)."""
@@ -243,6 +275,56 @@ def _print_plan(plan: list[dict], apply: bool) -> None:
         )
 
 
+async def seed_chain_latest_price(conn, apply: bool) -> int:
+    """Seed/repair ``cjena.chain_latest_price`` (issue #168, S2 Speed).
+
+    ``/v2/freshness/`` reads this one-row-per-chain summary (a PK lookup)
+    instead of rescanning ``public.prices`` (~4.9 s). ``service.db.import``
+    keeps it current on every NEW import; this seeds/repairs it for the data
+    already in the DB. The write is the importer's monotone GREATEST upsert
+    (SUMMARY_UPSERT_SQL), so a fresh seed inserts each chain's exact newest
+    price date and a re-run can only advance it — never leave it stale.
+
+    The table is optional: if it is absent (migration not applied yet) the
+    endpoint falls back to the legacy grouped-scan query, so this is a
+    graceful skip, not an error. When present and ``--apply``, the exact
+    per-chain max is computed with PLAN_SQL (the same grouped pass the
+    fold_runs plan uses) and upserted in one transaction. ``--date`` does
+    NOT restrict the summary: the summary is always the chain's true newest
+    price date, independent of the fold_runs ``--date`` filter.
+
+    Returns:
+        0 on success or graceful skip; raises on a database error (the
+        caller maps that to exit 1).
+    """
+    exists = await conn.fetchval(SUMMARY_EXISTS_SQL)
+    if not exists:
+        logger.info(
+            "cjena.chain_latest_price does not exist on this database; "
+            "/v2/freshness/ will keep using the legacy grouped-scan query "
+            "until the migration "
+            "service/db/migrations/2026-12-08_chain_latest_price.sql is "
+            "applied — skipping the summary seed"
+        )
+        return 0
+    if not apply:
+        print(
+            "DRY RUN: cjena.chain_latest_price exists; --apply would seed it "
+            "with each chain's newest price date (full max, not restricted "
+            "by --date)."
+        )
+        return 0
+    rows = await conn.fetch(PLAN_SQL)
+    if not rows:
+        print("cjena.chain_latest_price: no chains have prices; nothing to seed.")
+        return 0
+    async with conn.transaction():
+        for r in rows:
+            await conn.execute(SUMMARY_UPSERT_SQL, r["chain_id"], r["price_date"])
+    print(f"Seeded cjena.chain_latest_price for {len(rows)} chain(s).")
+    return 0
+
+
 async def run(dsn: str, apply: bool, target_date: date | None) -> int:
     conn = await asyncpg.connect(dsn)
     try:
@@ -272,26 +354,28 @@ async def run(dsn: str, apply: bool, target_date: date | None) -> int:
         plan = await build_plan(conn, target_date)
         _print_plan(plan, apply)
 
-        if not apply:
-            return 0
+        if apply:
+            writes = [p for p in plan if p["action"] in ("INSERT", "REFRESH")]
+            if writes:
+                async with conn.transaction():
+                    for p in writes:
+                        await conn.execute(
+                            UPSERT_SQL,
+                            p["chain_id"],
+                            p["price_date"],
+                            FRESHNESS_GATE_LABEL,
+                            p["prices_in"],
+                            p["n_stores"],
+                        )
+                print(f"Wrote {len(writes)} freshness row(s).")
+            else:
+                print("Nothing to write — every chain already has a gate row.")
 
-        writes = [p for p in plan if p["action"] in ("INSERT", "REFRESH")]
-        if not writes:
-            print("Nothing to write — every chain already has a gate row.")
-            return 0
-
-        async with conn.transaction():
-            for p in writes:
-                await conn.execute(
-                    UPSERT_SQL,
-                    p["chain_id"],
-                    p["price_date"],
-                    FRESHNESS_GATE_LABEL,
-                    p["prices_in"],
-                    p["n_stores"],
-                )
-        print(f"Wrote {len(writes)} freshness row(s).")
-        return 0
+        # Issue #168: seed/repair cjena.chain_latest_price. Independent of
+        # the fold_runs rows above — it runs even when every fold row was
+        # skipped, and in a dry run too (so the operator sees the summary
+        # step before committing to --apply).
+        return await seed_chain_latest_price(conn, apply)
     finally:
         await conn.close()
 

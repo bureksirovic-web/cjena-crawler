@@ -99,6 +99,23 @@ WHERE cjena.fold_runs.gate_reason LIKE '%A1 NOT enforced%'
        OR cjena.fold_runs.verdict <> 'folded')
 """
 
+#: Issue #168 (cjena-hr, S2 Speed): the O(1) freshness summary the
+#: /v2/freshness/ endpoint reads instead of recomputing ``max(price_date)``
+#: per chain over the 45.7M-row ``public.prices`` (measured ~4.9 s; the
+#: endpoint now does a PK lookup). One row per chain; ``latest_price`` is
+#: the newest price date the chain has published. Kept current here with a
+#: monotone GREATEST upsert (an import can only ever ADVANCE a chain's
+#: newest date — prices are append-only per date) and seeded/repaired by
+#: scripts/backfill_freshness.py. Migration:
+#: service/db/migrations/2026-12-08_chain_latest_price.sql.
+CHAIN_LATEST_PRICE_UPSERT_SQL = """
+INSERT INTO cjena.chain_latest_price (chain_id, latest_price)
+VALUES ($1, $2)
+ON CONFLICT (chain_id) DO UPDATE SET
+    latest_price = GREATEST(cjena.chain_latest_price.latest_price,
+                            EXCLUDED.latest_price)
+"""
+
 
 def _freshness_row_replaceable(
     existing_verdict: str,
@@ -196,6 +213,63 @@ async def record_freshness(
             "Could not write the freshness row for chain %s %s; "
             "/v2/freshness/ will not show this date until a fold or "
             "scripts/backfill_freshness.py records it",
+            chain_id,
+            price_date,
+            exc_info=True,
+        )
+        return False
+
+
+async def update_chain_latest_price(chain_id: int, price_date: date) -> bool:
+    """Advance the O(1) freshness summary for a just-imported (chain, date).
+
+    Issue #168 (cjena-hr, S2 Speed): ``/v2/freshness/`` used to recompute
+    ``max(price_date)`` per chain with a parallel sequential scan of
+    ``public.prices`` (45.7M rows, measured ~4.9 s). It now reads
+    ``cjena.chain_latest_price`` (one PK lookup) when that table is present
+    and non-empty. This function keeps the summary current at the same
+    point in the import flow as :func:`record_freshness`: every chain load
+    advances the chain's newest published date.
+
+    The write is a monotone GREATEST upsert — an import can only ever move
+    a chain's newest date FORWARD (prices are appended per date), so a
+    re-import of an older file never regresses the summary. It is O(1) (a
+    single-row upsert), unlike a per-chain ``max()`` recompute, which is a
+    full ``public.prices`` scan (~2.2 s measured) and far too slow to run
+    per import.
+
+    Best-effort, exactly like :func:`record_freshness`: any failure is
+    logged and returned as ``False``; it never fails the chain import (the
+    prices are already committed). A missed update leaves the summary one
+    import behind until the next import or ``scripts/backfill_freshness.py``
+    reseeds it — the endpoint stays correct, just marginally staler for one
+    cycle.
+
+    Returns:
+        True when the summary row was written or advanced, False when the
+        write could not be attempted.
+    """
+    atomic = getattr(db, "_atomic", None)
+    if atomic is None:
+        logger.warning(
+            "Database %r does not support transactional writes; skipping "
+            "the freshness summary for chain %s %s — /v2/freshness/ will "
+            "not show this date until scripts/backfill_freshness.py "
+            "records it",
+            type(db).__name__,
+            chain_id,
+            price_date,
+        )
+        return False
+    try:
+        async with atomic() as conn:
+            await conn.execute(CHAIN_LATEST_PRICE_UPSERT_SQL, chain_id, price_date)
+        return True
+    except Exception:
+        logger.warning(
+            "Could not update the freshness summary for chain %s %s; "
+            "/v2/freshness/ will not show this date until the next import "
+            "or scripts/backfill_freshness.py records it",
             chain_id,
             price_date,
             exc_info=True,
@@ -736,6 +810,17 @@ async def process_chain(
     # prices are already committed and must not be rolled back by a
     # bookkeeping-row error.
     await record_freshness(chain_id, price_date, summary.declared, summary.stores)
+
+    # Issue #168 (cjena-hr, S2 Speed): keep the O(1) freshness summary
+    # current at the same point in the flow, so /v2/freshness/ can answer
+    # from cjena.chain_latest_price (a PK lookup) instead of rescanning
+    # public.prices (~4.9 s). Only advance the summary when the file
+    # actually published prices for this date (declared > 0): a quiet day
+    # (no rows) must not claim a date the chain never published. Best
+    # effort, exactly like record_freshness above — a summary-write error
+    # is logged, never rolls back the committed prices.
+    if summary.declared > 0:
+        await update_chain_latest_price(chain_id, price_date)
 
     logger.info(f"Imported {summary.inserted} new-or-changed prices for {code}")
 

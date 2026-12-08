@@ -1,0 +1,71 @@
+                                                                                          QUERY PLAN                                                                                          
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join  (cost=983553.19..988720.15 rows=510 width=123) (actual time=8710.369..9042.453 rows=36.00 loops=1)
+   Join Filter: (px.chain_id = c.id)
+   Rows Removed by Join Filter: 630
+   Buffers: shared hit=8603 read=477548 written=160, temp read=159110 written=159204
+   ->  Nested Loop Left Join  (cost=9.67..4918.38 rows=510 width=158) (actual time=233.794..235.857 rows=36.00 loops=1)
+         Buffers: shared hit=73 read=4 written=3
+         ->  Index Scan using chains_code_key on chains c  (cost=0.15..55.80 rows=510 width=122) (actual time=0.050..0.062 rows=36.00 loops=1)
+               Index Searches: 1
+               Buffers: shared hit=2
+         ->  Limit  (cost=9.52..9.52 rows=1 width=36) (actual time=0.062..0.062 rows=0.92 loops=36)
+               Buffers: shared hit=71 read=4 written=3
+               ->  Sort  (cost=9.52..9.52 rows=1 width=36) (actual time=0.062..0.062 rows=0.92 loops=36)
+                     Sort Key: fr.price_date DESC
+                     Sort Method: quicksort  Memory: 25kB
+                     Buffers: shared hit=71 read=4 written=3
+                     ->  Bitmap Heap Scan on fold_runs fr  (cost=4.16..9.51 rows=1 width=36) (actual time=0.059..0.059 rows=0.92 loops=36)
+                           Recheck Cond: (chain_id = c.id)
+                           Filter: (verdict = 'folded'::text)
+                           Rows Removed by Filter: 0
+                           Heap Blocks: exact=36
+                           Buffers: shared hit=68 read=4 written=3
+                           ->  Bitmap Index Scan on fold_runs_pkey  (cost=0.00..4.16 rows=2 width=0) (actual time=0.002..0.002 rows=1.00 loops=36)
+                                 Index Cond: (chain_id = c.id)
+                                 Index Searches: 36
+                                 Buffers: shared hit=34 read=2 written=1
+   ->  Materialize  (cost=983543.52..983553.68 rows=32 width=8) (actual time=235.460..244.626 rows=18.50 loops=36)
+         Storage: Memory  Maximum Storage: 18kB
+         Buffers: shared hit=8530 read=477544 written=157, temp read=159110 written=159204
+         ->  Subquery Scan on px  (cost=983543.52..983553.52 rows=32 width=8) (actual time=8476.538..8806.492 rows=36.00 loops=1)
+               Buffers: shared hit=8530 read=477544 written=157, temp read=159110 written=159204
+               ->  Finalize GroupAggregate  (cost=983543.52..983553.20 rows=32 width=8) (actual time=8476.534..8806.484 rows=36.00 loops=1)
+                     Group Key: cp.chain_id
+                     Buffers: shared hit=8530 read=477544 written=157, temp read=159110 written=159204
+                     ->  Gather Merge  (cost=983543.52..983552.49 rows=77 width=8) (actual time=8476.513..8806.450 rows=108.00 loops=1)
+                           Workers Planned: 2
+                           Workers Launched: 2
+                           Buffers: shared hit=8530 read=477544 written=157, temp read=159110 written=159204
+                           ->  Sort  (cost=982543.50..982543.58 rows=32 width=8) (actual time=8452.465..8452.720 rows=36.00 loops=3)
+                                 Sort Key: cp.chain_id
+                                 Sort Method: quicksort  Memory: 25kB
+                                 Buffers: shared hit=8530 read=477544 written=157, temp read=159110 written=159204
+                                 Worker 0:  Sort Method: quicksort  Memory: 25kB
+                                 Worker 1:  Sort Method: quicksort  Memory: 25kB
+                                 ->  Partial HashAggregate  (cost=982542.38..982542.70 rows=32 width=8) (actual time=8452.432..8452.691 rows=36.00 loops=3)
+                                       Group Key: cp.chain_id
+                                       Batches: 1  Memory Usage: 32kB
+                                       Buffers: shared hit=8516 read=477544 written=157, temp read=159110 written=159204
+                                       Worker 0:  Batches: 1  Memory Usage: 32kB
+                                       Worker 1:  Batches: 1  Memory Usage: 32kB
+                                       ->  Parallel Hash Join  (cost=24867.24..887380.13 rows=19032450 width=8) (actual time=3867.502..6751.196 rows=15225959.67 loops=3)
+                                             Hash Cond: (p.chain_product_id = cp.id)
+                                             Buffers: shared hit=8516 read=477544 written=157, temp read=159110 written=159204
+                                             ->  Parallel Seq Scan on prices p  (cost=0.00..662269.50 rows=19032450 width=8) (actual time=2.339..1403.571 rows=15225959.67 loops=3)
+                                                   Buffers: shared hit=5406 read=466539 written=78
+                                             ->  Parallel Hash  (cost=18186.66..18186.66 rows=407166 width=8) (actual time=365.835..365.836 rows=325733.00 loops=3)
+                                                   Buckets: 262144  Batches: 8  Memory Usage: 6912kB
+                                                   Buffers: shared hit=3110 read=11005 written=79, temp written=2988
+                                                   ->  Parallel Seq Scan on chain_products cp  (cost=0.00..18186.66 rows=407166 width=8) (actual time=63.964..269.502 rows=325733.00 loops=3)
+                                                         Buffers: shared hit=3110 read=11005 written=79
+ Planning:
+   Buffers: shared hit=337 read=43 written=14
+ Planning Time: 5.269 ms
+ JIT:
+   Functions: 70
+   Options: Inlining true, Optimization true, Expressions true, Deforming true
+   Timing: Generation 3.895 ms (Deform 0.921 ms), Inlining 157.587 ms, Optimization 152.633 ms, Emission 115.019 ms, Total 429.134 ms
+ Execution Time: 9070.369 ms
+(67 rows)
+

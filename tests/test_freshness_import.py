@@ -44,18 +44,29 @@ class _FakeConn:
         row = self._fake.fold_runs.get((chain_id, price_date))
         return None if row is None else dict(row)
 
-    async def execute(
-        self, sql, chain_id, price_date, verdict, gate_reason, prices_in, n_stores
-    ):
-        assert "INSERT INTO cjena.fold_runs" in sql
-        assert "ON CONFLICT (chain_id, price_date) DO UPDATE" in sql
-        self._fake.upsert_calls += 1
-        self._fake.fold_runs[(chain_id, price_date)] = {
-            "verdict": verdict,
-            "gate_reason": gate_reason,
-            "prices_in": prices_in,
-            "n_stores": n_stores,
-        }
+    async def execute(self, sql, *args):
+        if "INSERT INTO cjena.fold_runs" in sql:
+            assert "ON CONFLICT (chain_id, price_date) DO UPDATE" in sql
+            chain_id, price_date, verdict, gate_reason, prices_in, n_stores = args
+            self._fake.upsert_calls += 1
+            self._fake.fold_runs[(chain_id, price_date)] = {
+                "verdict": verdict,
+                "gate_reason": gate_reason,
+                "prices_in": prices_in,
+                "n_stores": n_stores,
+            }
+        elif "INSERT INTO cjena.chain_latest_price" in sql:
+            # Issue #168: the O(1) summary upsert. Emulate the SQL
+            # GREATEST so the monotonicity is testable offline.
+            assert "ON CONFLICT (chain_id) DO UPDATE" in sql
+            assert "GREATEST(cjena.chain_latest_price.latest_price" in sql
+            chain_id, latest_price = args
+            self._fake.summary_calls += 1
+            cur = self._fake.chain_latest_price.get(chain_id)
+            if cur is None or latest_price > cur:
+                self._fake.chain_latest_price[chain_id] = latest_price
+        else:
+            raise AssertionError(f"unexpected execute: {sql}")
 
 
 class _FakeDatabase:
@@ -71,6 +82,9 @@ class _FakeDatabase:
         self.fold_runs = {}
         self.upsert_calls = 0
         self.atomic_raises = False
+        # Issue #168: cjena.chain_latest_price stand-in (chain_id -> date)
+        self.chain_latest_price = {}
+        self.summary_calls = 0
 
     @asynccontextmanager
     async def _atomic(self):
@@ -308,6 +322,59 @@ def test_record_freshness_swallows_database_errors(db):
     db.atomic_raises = True
     assert asyncio.run(importer.record_freshness(7, date(2026, 12, 6), 1, 1)) is False
     assert db.fold_runs == {}
+
+
+# ---------------------------------------------------------------------------
+# Issue #168 (S2 Speed): the O(1) cjena.chain_latest_price summary
+# ---------------------------------------------------------------------------
+
+
+def test_process_chain_updates_the_summary(db, tmp_path):
+    """Issue #168: a chain load advances cjena.chain_latest_price for that
+    chain to the imported date, so /v2/freshness/ can answer from the
+    summary (a PK lookup) instead of rescanning public.prices."""
+    chain_dir = _write_chain_dir(tmp_path, "konzum", n_price_rows=2)
+    asyncio.run(importer.process_chain(date(2026, 12, 6), chain_dir, barcodes={}))
+    # The chain got id 1 (the fake's first add_chain).
+    assert db.chain_latest_price == {1: date(2026, 12, 6)}
+    assert db.summary_calls == 1
+
+
+def test_reimport_older_date_does_not_regress_the_summary(db, tmp_path):
+    """The summary upsert is monotone GREATEST: importing an OLDER date
+    after a newer one must not pull the served date backwards."""
+    chain_dir = _write_chain_dir(tmp_path, "spar", n_price_rows=1)
+    asyncio.run(importer.process_chain(date(2026, 12, 6), chain_dir, barcodes={}))
+    assert db.chain_latest_price[1] == date(2026, 12, 6)
+    # A later import of an older file must not regress the summary.
+    asyncio.run(importer.process_chain(date(2026, 12, 1), chain_dir, barcodes={}))
+    assert db.chain_latest_price[1] == date(2026, 12, 6)
+
+
+def test_quiet_day_does_not_advance_the_summary(db, tmp_path):
+    """A chain directory with no price rows (declared == 0) publishes
+    nothing, so the summary must not claim a date the chain never
+    published (NN 132/2026: a quiet day is lawful, not a new date)."""
+    chain_dir = _write_chain_dir(tmp_path, "lidl", n_price_rows=0)
+    asyncio.run(importer.process_chain(date(2026, 12, 6), chain_dir, barcodes={}))
+    assert db.chain_latest_price == {}
+    assert db.summary_calls == 0
+
+
+def test_update_chain_latest_price_is_best_effort_without_atomic(db, monkeypatch):
+    monkeypatch.delattr(type(db), "_atomic")
+    assert (
+        asyncio.run(importer.update_chain_latest_price(7, date(2026, 12, 6))) is False
+    )
+    assert db.chain_latest_price == {}
+
+
+def test_update_chain_latest_price_swallows_database_errors(db):
+    db.atomic_raises = True
+    assert (
+        asyncio.run(importer.update_chain_latest_price(7, date(2026, 12, 6))) is False
+    )
+    assert db.chain_latest_price == {}
 
 
 # ---------------------------------------------------------------------------
