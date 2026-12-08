@@ -40,7 +40,9 @@ Security properties (plan-v2 §11, P14 threat sketch):
 - Every query is parameterised (`$n`); no string interpolation of user input.
 - Every endpoint is bounded: query limits, basket ≤ 50 items, history range
   ≤ 1095 days, keyset pagination, plus a server-side `statement_timeout`
-  (default 2 s) and a per-IP sliding-window rate limit (default 120 req/min).
+  (default 2 s; /v2/freshness/ is the one documented exception — cjena-hr#860
+  raises it transaction-locally to 15 s) and a per-IP sliding-window rate
+  limit (default 120 req/min).
 """
 
 from __future__ import annotations
@@ -2346,6 +2348,67 @@ async def price_history(
 # Demand 6 — freshness (newest price date per chain)
 # --------------------------------------------------------------------------
 
+# cjena-hr#860 (S2, demo-critical): the public.prices side of the freshness
+# aggregate below is a full-table GROUP BY over ~45.7M live rows (measured
+# 2026-12-08: 45,677,879 rows) and takes ~4.5 s (measured live: 4567.9 ms) —
+# more than the pool's 2 s statement_timeout, so the statement is canceled
+# (SQLSTATE 57014) and GET /v2/freshness/ answers HTTP 500 (reproduced 3/3
+# on the live demo). Freshness is a LOW-FREQUENCY aggregate, not a hot path,
+# so raising its budget is safe: this is the #619 mechanism — a transaction-
+# local set_config override applied by ReadOnlyDatabase.fetch inside its
+# always-rolled-back transaction (service/db/ro.py) — scoped to THIS endpoint
+# ONLY. The global 2 s default (V2_STATEMENT_TIMEOUT_MS, service/config.py)
+# is untouched for every other endpoint. Measured 4.5 s => 15 s budget: 3.3x
+# head room for data growth (evidence/freshtime-860/live_repro_2s_timeout.txt:
+# canceled at 2177.1 ms at the default; live_fix_15s_timeout.txt: completed
+# in 4567.9 ms, 36 rows, under the override). The budget is operator-tunable
+# via V2_FRESHNESS_STATEMENT_TIMEOUT_MS (service/config.py).
+_FRESHNESS_STATEMENT_TIMEOUT_FALLBACK_MS = 15000
+
+
+def _freshness_set_config() -> tuple[tuple[str, str], ...]:
+    """Transaction-local statement_timeout override for /v2/freshness/ (#860).
+
+    Pure function — unit-tested without a DB
+    (tests/test_freshness_timeout_860.py). Mirrors _fuzzy_set_config
+    (#166/#619): the entries are applied with ``set_config(..., true)``
+    inside a transaction that ReadOnlyDatabase.fetch ALWAYS rolls back, so
+    the raised timeout can never leak to the next query on the same pooled
+    connection.
+
+    ``max`` with the pool default: the override RAISES the budget for this
+    endpoint and never LOWERS it, so an operator who tightens or raises
+    ``V2_STATEMENT_TIMEOUT_MS`` globally keeps freshness at the larger of the
+    two. The getattr fallback keeps the override working on a partially
+    patched settings object (test doubles) and matches the config default.
+    """
+    budget_ms = max(
+        getattr(
+            settings,
+            "v2_freshness_statement_timeout_ms",
+            _FRESHNESS_STATEMENT_TIMEOUT_FALLBACK_MS,
+        ),
+        settings.v2_statement_timeout_ms,
+    )
+    return (("statement_timeout", str(budget_ms)),)
+
+
+async def _fetch_freshness_rows(sql: str) -> list[Any]:
+    """Run the freshness aggregate with the #860 raised timeout.
+
+    The TypeError fallback keeps duck-typed test doubles written against the
+    pre-#166 ``ReadOnlyDatabase.fetch`` signature (no ``set_config``
+    parameter — tests/test_freshness_36of36.py::_DB) working: the override is
+    a performance guard, not result semantics, so a double without the
+    parameter runs the query unraised instead of the call failing. The real
+    pool always takes the override path (pinned by
+    tests/test_freshness_timeout_860.py).
+    """
+    try:
+        return await _v2db().fetch(sql, set_config=_freshness_set_config())
+    except TypeError:
+        return await _v2db().fetch(sql)
+
 
 @router.get(
     "/freshness/",
@@ -2391,8 +2454,7 @@ async def freshness() -> dict[str, Any]:
     the very date being served. The matched token is fold.py's documented
     labelling contract, not free-form prose parsing.
     """
-    rows = await _v2db().fetch(
-        """
+    freshness_sql = """
         -- #763: latest_price_date is the newest date the chain ACTUALLY
         -- published: GREATEST(newest folded fold_runs day, newest public.prices
         -- day). fold_runs alone (the pre-#763 source) reported null for chains
@@ -2439,7 +2501,24 @@ async def freshness() -> dict[str, Any]:
         ) px ON px.chain_id = c.id
         ORDER BY c.code
         """
-    )
+    # cjena-hr#860 + #822 pattern: run with the raised per-endpoint timeout;
+    # a still-cancelled aggregate degrades to an empty envelope, never 500.
+    try:
+        rows = await _fetch_freshness_rows(freshness_sql)
+    except QueryCanceledError:
+        # cjena-hr#822 pattern (search): even with the raised #860 budget the
+        # aggregate can still be canceled (data growth, load). Degrade to an
+        # EMPTY envelope with an additive `degraded` flag instead of HTTP 500:
+        # the UI keeps rendering (badges absent) instead of showing the
+        # full-outage banner. Additive key — a normal response stays
+        # byte-identical to the pre-#860 shape (same contract as #822). Only
+        # QueryCanceledError is caught; a genuine DB error still surfaces 5xx.
+        return {
+            "generated_at": dt.date.today().isoformat(),
+            "latest_price_date": None,
+            "chains": [],
+            "degraded": True,
+        }
     chains_out = []
     global_latest: dt.date | None = None
     today = dt.date.today()

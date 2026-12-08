@@ -65,6 +65,19 @@ class Settings:
         self.v2_statement_timeout_ms: int = int(
             os.getenv("V2_STATEMENT_TIMEOUT_MS", "2000")
         )
+        # Per-endpoint statement-timeout override for GET /v2/freshness/ ONLY
+        # (cjena-hr#860, S2 demo-critical). The public.prices side of the
+        # freshness aggregate is a full-table GROUP BY over ~45.7M rows; it
+        # needs ~4.5 s (measured live 2026-12-08) and was canceled by the 2 s
+        # global default -> HTTP 500. Freshness is a LOW-FREQUENCY aggregate,
+        # not a hot path, so raising its budget is safe. The router applies
+        # this transaction-locally via set_config (service/db/ro.py), so the
+        # global v2_statement_timeout_ms above is untouched for every other
+        # endpoint. Default 15000 ms = ~3.3x the measured 4.5 s (head room for
+        # data growth). Evidence: evidence/freshtime-860/.
+        self.v2_freshness_statement_timeout_ms: int = int(
+            os.getenv("V2_FRESHNESS_STATEMENT_TIMEOUT_MS", "15000")
+        )
         # Per-IP sliding-window budget for /v2 (plan-v2 §11 "rate limits").
         self.v2_rate_limit_per_min: int = int(os.getenv("V2_RATE_LIMIT_PER_MIN", "120"))
         self.public_mode: bool = os.getenv("PUBLIC_MODE", "0").lower() in ("1", "true")

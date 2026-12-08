@@ -1,0 +1,5 @@
+status: OK (no exception)
+degraded flag present: False
+chains returned: 36
+latest_price_date: 2026-12-06
+wall-clock: 5152.1 ms

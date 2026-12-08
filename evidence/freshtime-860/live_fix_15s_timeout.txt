@@ -1,0 +1,44 @@
+Timing is on.
+SET
+Time: 0.152 ms
+       code        | latest_date 
+-------------------+-------------
+ bipa              | 2026-12-06
+ boso              | 2026-12-06
+ branka            | 2026-12-04
+ bure              | 2026-12-06
+ djelo_vodice      | 2026-12-06
+ dm                | 2026-12-04
+ dukat             | 2026-11-30
+ eurospin          | 2026-12-06
+ gavranovic        | 2026-12-06
+ ina               | 2026-12-06
+ inovine           | 2026-12-06
+ jadranka_trgovina | 2026-12-06
+ kaufland          | 2026-12-06
+ konzum            | 2026-12-06
+ ktc               | 2026-12-06
+ lidl              | 2026-12-06
+ lorenco           | 2026-10-31
+ metro             | 2026-12-06
+ mueller           | 2026-12-06
+ ntl               | 2026-12-06
+ petcentar         | 2026-12-06
+ petrol            | 2026-12-06
+ pivac             | 2026-12-06
+ plodine           | 2026-12-06
+ ribola            | 2026-12-06
+ roto              | 2026-12-04
+ spar              | 2026-12-06
+ stridon           | 2026-12-06
+ studenac          | 2026-12-06
+ tisak             | 2026-12-06
+ tommy             | 2026-12-06
+ trgocentar        | 2026-12-05
+ trgovina-krk      | 2026-12-06
+ vrutak            | 2026-12-05
+ zabac             | 2026-12-05
+ zoocity           | 2026-12-06
+(36 rows)
+
+Time: 4567.917 ms (00:04.568)

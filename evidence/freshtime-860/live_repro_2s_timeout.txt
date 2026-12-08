@@ -1,0 +1,5 @@
+Timing is on.
+SET
+Time: 0.104 ms
+psql:/tmp/fresh860_repro.sql:20: ERROR:  canceling statement due to statement timeout
+Time: 2177.131 ms (00:02.177)
