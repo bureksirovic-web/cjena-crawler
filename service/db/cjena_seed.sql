@@ -146,7 +146,16 @@ INSERT INTO public.products (ean, name, quantity, unit) VALUES
     ('3858001000065', 'Sir', 0.5, 'kg'),
     ('3858001000072', 'Sabun', 1.0, 'kom'),
     ('3858001000089', 'Sok', 1.5, 'L'),
-    ('3858881320017', 'Tost', 0.5, 'kg');
+    ('3858881320017', 'Tost', 0.5, 'kg'),
+    -- Filler products so keyset pagination has a second page (the
+    -- test_products_list_keyset_pagination walk needs total > one page).
+    -- Pure products rows on purpose: no chain_products/prices, so the
+    -- search, basket and price fixtures above are untouched.
+    ('3858001000102', 'Kava', 0.5, 'kg'),
+    ('3858001000119', 'Čaj', 0.25, 'kg'),
+    ('3858001000126', 'Voda', 1.5, 'L'),
+    ('3858001000133', 'Toaletni papir', 8.0, 'kom'),
+    ('3858001000140', 'Deterđent za veš', 1.0, 'L');
 
 -- chain_products. The milk row's name is the trigram-band instrument:
 -- similarity('mljeko', lower(unaccent(name || ' ' || coalesce(brand,''))))
