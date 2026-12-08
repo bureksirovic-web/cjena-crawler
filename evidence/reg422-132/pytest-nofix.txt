@@ -1,0 +1,74 @@
+F.F                                                                      [100%]
+=================================== FAILURES ===================================
+__________________ test_malformed_422s_do_not_consume_budget ___________________
+
+app_client = (<starlette.testclient.TestClient object at 0x7f9a8d182510>, ScratchProvision(role='cjena_scratch_1312019_df6803c9', database='cjena_scratchdb_1312019_e0a6611c', dsn=<redacted-password>))
+
+    def test_malformed_422s_do_not_consume_budget(app_client):
+        """Issue #132 acceptance: N malformed (422) registration POSTs do NOT
+        consume the budget; a valid registration afterwards still succeeds."""
+        c, prov = app_client
+        restore = _fresh_limiter(max_requests=5)
+        try:
+            # 6 malformed bodies against a budget of 5: under the bug even the
+            # 6th malformed POST would 429; with the fix all answer 422 and the
+            # budget is untouched.
+            codes = [
+                c.post("/v2/users/", json=body).status_code
+                for body in MALFORMED_BODIES
+            ]
+>           assert codes == [422] * len(MALFORMED_BODIES), codes
+E           AssertionError: [422, 422, 422, 422, 422, 429]
+E           assert [422, 422, 422, 422, 422, 429] == [422, 422, 422, 422, 422, 422]
+E             
+E             At index 5 diff: 429 != 422
+E             Use -v to get more diff
+
+evidence/reg422-132/test_register_422_budget_132.py:152: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  service.ratelimit:ratelimit.py:80 rate_limit_denial key=testclient window_hits=5 max_requests=5 retry_after=60.0s
+____________________ test_malformed_then_valid_then_exhaust ____________________
+
+app_client = (<starlette.testclient.TestClient object at 0x7f9a8d182510>, ScratchProvision(role='cjena_scratch_1312019_df6803c9', database='cjena_scratchdb_1312019_e0a6611c', dsn=<redacted-password>))
+
+    def test_malformed_then_valid_then_exhaust(app_client):
+        """The issue's exact probe, end to end: 5x {"name": ""} -> [422]*5,
+        then a valid registration succeeds (the bug answer was 429 on the 6th
+        attempt); subsequent valid registrations then consume the budget and
+        the one past the budget 429s."""
+        c, _prov = app_client
+        restore = _fresh_limiter(max_requests=5)
+        try:
+            probe = [
+                c.post("/v2/users/", json={"name": ""}).status_code
+                for _ in range(5)
+            ]
+            assert probe == [422] * 5, probe
+            r = c.post("/v2/users/", json={"name": "Probe Survivor"})
+>           assert r.status_code == 201, r.text
+E           AssertionError: {"detail":"Rate limit exceeded — try again later."}
+E           assert 429 == 201
+E            +  where 429 = <Response [429 Too Many Requests]>.status_code
+
+evidence/reg422-132/test_register_422_budget_132.py:198: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  service.ratelimit:ratelimit.py:80 rate_limit_denial key=testclient window_hits=5 max_requests=5 retry_after=60.0s
+=============================== warnings summary ===============================
+evidence/reg422-132/test_register_422_budget_132.py::test_malformed_422s_do_not_consume_budget
+  /home/tomi/worktrees/cjena-crawler/reg422-132/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+evidence/reg422-132/test_register_422_budget_132.py::test_malformed_422s_do_not_consume_budget
+  /home/tomi/worktrees/cjena-crawler/reg422-132/.venv/lib/python3.13/site-packages/fastapi/routing.py:328: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    return await dependant.call(**values)
+
+evidence/reg422-132/test_register_422_budget_132.py::test_malformed_422s_do_not_consume_budget
+  /home/tomi/worktrees/cjena-crawler/reg422-132/service/routers/users.py:241: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    email = _validate_email(_normalize_optional(payload.email))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED evidence/reg422-132/test_register_422_budget_132.py::test_malformed_422s_do_not_consume_budget
+FAILED evidence/reg422-132/test_register_422_budget_132.py::test_malformed_then_valid_then_exhaust
+2 failed, 1 passed, 3 warnings in 4.76s
+exit=1
