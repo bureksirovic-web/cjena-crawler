@@ -1,0 +1,920 @@
+{
+    "town": "virovitica",
+    "town_name": "Virovitica",
+    "as_of": "2026-12-08",
+    "items_requested": 3,
+    "unknown_eans": [],
+    "stores": [
+        {
+            "chain": "bipa",
+            "chain_name": "Bipa",
+            "store_code": "P-7207",
+            "address": "Trg dr. Franje Tu\u0111mana 2",
+            "store_type": "prodavaonica",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "eurospin",
+            "chain_name": "Eurospin",
+            "store_code": "310036",
+            "address": "Ulica Ote Horvata 1 33000 Virovitica",
+            "store_type": "diskontna_prodavaonica",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "ina",
+            "chain_name": "INA",
+            "store_code": "S002",
+            "address": "Stjepana Radi\u0107a 96",
+            "store_type": "benzinska_postaja",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "ina",
+            "chain_name": "INA",
+            "store_code": "S020",
+            "address": "Ulica Josipa Jurja Strossmayera 246",
+            "store_type": "benzinska_postaja",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "inovine",
+            "chain_name": "iNovine",
+            "store_code": "911",
+            "address": "Trg Bonifacija Gerbera (Autobusni kolodvor)",
+            "store_type": "kiosk",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "kaufland",
+            "chain_name": "Kaufland",
+            "store_code": "2930",
+            "address": "Sajmiste 2",
+            "store_type": "hipermarket",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "konzum",
+            "chain_name": "Konzum",
+            "store_code": "0736",
+            "address": "Trg Dr. Franje Tu\u0111mana 8",
+            "store_type": "maxi",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "konzum",
+            "chain_name": "Konzum",
+            "store_code": "1407",
+            "address": "Trg Bana Josipa Jela\u010di\u0107a 21",
+            "store_type": "mali",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "konzum",
+            "chain_name": "Konzum",
+            "store_code": "1410",
+            "address": "Osje\u010dka 6",
+            "store_type": "maxi",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "ktc",
+            "chain_name": "KTC",
+            "store_code": "PJPJ46",
+            "address": "Vukovarska 3 A",
+            "store_type": "trgovina",
+            "complete": false,
+            "missing_count": 2,
+            "missing_eans": [
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": 3.29,
+                    "unit_price": 1.1,
+                    "regular_price": 3.29,
+                    "special_price": null,
+                    "price_date": "2026-12-06"
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "lidl",
+            "chain_name": "Lidl",
+            "store_code": "153",
+            "address": "Stjepana Radi\u0107a 68",
+            "store_type": "supermarket",
+            "complete": false,
+            "missing_count": 2,
+            "missing_eans": [
+                "8594163901493",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": 1.49,
+                    "unit_price": 1.49,
+                    "regular_price": 1.49,
+                    "special_price": null,
+                    "price_date": "2026-12-06"
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "mueller",
+            "chain_name": "M\u00fcller",
+            "store_code": "4968",
+            "address": "Osje\u010dka ulica bb",
+            "store_type": "",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "petrol",
+            "chain_name": "Petrol",
+            "store_code": "5188",
+            "address": "Ulica Stjepana Radi\u0107a 105",
+            "store_type": "benzinska_postaja",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "pivac",
+            "chain_name": "Pivac",
+            "store_code": "T322",
+            "address": "Trg fra Bonifacija Gerbera 9",
+            "store_type": "mesnica",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "plodine",
+            "chain_name": "Plodine",
+            "store_code": "024",
+            "address": "Vukovarska Cesta 5A",
+            "store_type": "supermarket",
+            "complete": false,
+            "missing_count": 2,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": 8.49,
+                    "unit_price": 0.22,
+                    "regular_price": 8.49,
+                    "special_price": null,
+                    "price_date": "2026-12-06"
+                }
+            ]
+        },
+        {
+            "chain": "stridon",
+            "chain_name": "Stridon",
+            "store_code": "Prod.81",
+            "address": "Stjepana Radi\u0107a 72",
+            "store_type": "market",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "studenac",
+            "chain_name": "Studenac",
+            "store_code": "1495",
+            "address": "Peja\u010devi\u0107eva Ulica 2",
+            "store_type": "prodavaonica",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "tisak",
+            "chain_name": "Tisak",
+            "store_code": "914080",
+            "address": "Ljudevita Gaja 21",
+            "store_type": "kiosk",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "tisak",
+            "chain_name": "Tisak",
+            "store_code": "921580",
+            "address": "Trg Bana Josipa Jela\u010di\u0107a 1",
+            "store_type": "kiosk",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "tisak",
+            "chain_name": "Tisak",
+            "store_code": "929600",
+            "address": "Trg Franje Tu\u0111mana 2",
+            "store_type": "kiosk",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "trgovina-krk",
+            "chain_name": "Trgovina Krk",
+            "store_code": "121301",
+            "address": "Dr. Franje Tudmana 2",
+            "store_type": "minimarket",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "trgovina-krk",
+            "chain_name": "Trgovina Krk",
+            "store_code": "121302",
+            "address": "Trg fra Bonifacija Gerbera 14",
+            "store_type": "supermarket",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "trgovina-krk",
+            "chain_name": "Trgovina Krk",
+            "store_code": "121304",
+            "address": "Sv. Kriz 1, Milanovac",
+            "store_type": "minimarket",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "trgovina-krk",
+            "chain_name": "Trgovina Krk",
+            "store_code": "121310",
+            "address": "M. Gupca 73",
+            "store_type": "minimarket",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "trgovina-krk",
+            "chain_name": "Trgovina Krk",
+            "store_code": "121313",
+            "address": "Pavla Radica 13",
+            "store_type": "minimarket",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "trgovina-krk",
+            "chain_name": "Trgovina Krk",
+            "store_code": "121315",
+            "address": "Skolski Trg 2, Korija",
+            "store_type": "minimarket",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "trgovina-krk",
+            "chain_name": "Trgovina Krk",
+            "store_code": "121321",
+            "address": "Pejaceviceva 5",
+            "store_type": "minimarket",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "trgovina-krk",
+            "chain_name": "Trgovina Krk",
+            "store_code": "121324",
+            "address": "Osjecka 50",
+            "store_type": "minimarket",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "trgovina-krk",
+            "chain_name": "Trgovina Krk",
+            "store_code": "121328",
+            "address": "Strosmajerova 65",
+            "store_type": "minimarket",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "trgovina-krk",
+            "chain_name": "Trgovina Krk",
+            "store_code": "121351",
+            "address": "Viroviticka 1, Podgorje",
+            "store_type": "minimarket",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        },
+        {
+            "chain": "zoocity",
+            "chain_name": "ZooCity",
+            "store_code": "62",
+            "address": "Ote Horvata 1",
+            "store_type": "trgovina",
+            "complete": false,
+            "missing_count": 3,
+            "missing_eans": [
+                "8594163901493",
+                "4750456005079",
+                "3856025806502"
+            ],
+            "total": null,
+            "items": [
+                {
+                    "ean": "8594163901493",
+                    "price": null
+                },
+                {
+                    "ean": "4750456005079",
+                    "price": null
+                },
+                {
+                    "ean": "3856025806502",
+                    "price": null
+                }
+            ]
+        }
+    ],
+    "ranking": [],
+    "cheapest": null,
+    "rule": "Incomplete stores (missing_count > 0) never enter the ranking; total is null."
+}
