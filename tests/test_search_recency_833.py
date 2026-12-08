@@ -228,7 +228,7 @@ QUERY_DATE = dt.date(2026, 12, 8)  # the issue's audit date; pinned, no clock
 # price_date. A is the issue's stale-cheapest #1; B the fresh 2026-12-06
 # row that must outrank it; C fresh and cheaper than B (price order inside
 # the fresh group); D stale and pricier (price order inside the stale
-# group); E unpriced (tier 1 — the #128 tier signal must still hold).
+# group); E unpriced (ineligible for town search under #171).
 ITEMS = [
     ("0000000008331", "lidl", "s833-lidl", "SNIŽENO MLIJEKO", "0.13", "2026-10-31"),
     ("0000000008332", "spar", "s833-spar", "MLIJEKO 0,2 ZB", "0.71", "2026-12-06"),
@@ -238,7 +238,7 @@ ITEMS = [
 ]
 
 # Expected town-scoped order after the fix: fresh group by price (C 0.50,
-# B 0.71), then stale group by price (A 0.13, D 2.00), then unpriced (E).
+# B 0.71), then stale group by price (A 0.13, D 2.00).
 # Pre-fix the order was price-ascending over ALL priced rows: A, C, B, D —
 # so every assertion below is falsifiable by dropping the recency factor.
 EXPECTED_TOWN_ORDER = [
@@ -246,7 +246,6 @@ EXPECTED_TOWN_ORDER = [
     "MLIJEKO 0,2 ZB",
     "SNIŽENO MLIJEKO",
     "MLIJEKO D 2L",
-    "MLIJEKO E",
 ]
 
 
@@ -428,26 +427,15 @@ def test_fresh_outranks_stale_in_town_search(seeded_client):
     assert any(ch["min_price"] == 0.13 for ch in stale["chains"])
 
 
-def test_town_membership_equals_national_membership(seeded_client):
-    """The recency post-sort never changes WHICH rows the SQL LIMIT
-    selected: the town-scoped page carries exactly the same EANs as the
-    national page at the same limit (the #128/#218 LIMIT-membership
-    property, re-pinned on the real-DB path)."""
-    town_eans = sorted(
-        p["ean"] for p in _search(seeded_client, town=TOWN_SLUG)["products"]
-    )
-    nat_eans = sorted(p["ean"] for p in _search(seeded_client)["products"])
-    assert town_eans == nat_eans
-    assert len(town_eans) == len(ITEMS)
+def test_town_membership_excludes_the_unpriced_listing(seeded_client):
+    town_eans = {p["ean"] for p in _search(seeded_client, town=TOWN_SLUG)["products"]}
+    national_eans = {p["ean"] for p in _search(seeded_client)["products"]}
+    assert national_eans == {item[0] for item in ITEMS}
+    assert town_eans == {item[0] for item in ITEMS if item[4] is not None}
 
 
 def test_national_search_not_recency_tiered(seeded_client, seeded_pg):
-    """Scope guard: the GLOBAL ranking is unchanged. The national response
-    (no town) keeps the SQL order — score DESC, product_id — verified
-    against an independent SQL probe on the same scratch database with the
-    same trigram GUC the pool applies. If recency (or tiering) leaked into
-    the national path, the orders would diverge."""
-    from service.db.ro import DEFAULT_TRGM_SIMILARITY_THRESHOLD
+    """National lexical results keep their SQL order without town tiering."""
     import asyncpg
 
     body = _search(seeded_client)  # no town -> national path
@@ -456,34 +444,17 @@ def test_national_search_not_recency_tiered(seeded_client, seeded_pg):
     async def probe() -> list[str]:
         conn = await asyncpg.connect(seeded_pg.dsn)
         try:
-            # The endpoint's pool applies this GUC per connection
-            # (service/db/ro.py); "mlijeko" is longer than the 5-char
-            # short-query bound, so the router leaves the pool default in
-            # place — the probe must run at the same threshold.
-            await conn.execute(
-                "SELECT set_config('pg_trgm.similarity_threshold', $1, false)",
-                DEFAULT_TRGM_SIMILARITY_THRESHOLD,
-            )
-            # Independent replica of _search_matched_product_ids' fuzzy
-            # SQL (trigram % OR escaped LIKE), same ORDER BY/LIMIT.
             rows = await conn.fetch(
                 """
                 SELECT pr.ean
                 FROM public.chain_products cp
                 JOIN public.products pr ON pr.id = cp.product_id
-                WHERE cp.product_id IS NOT NULL
-                  AND ((lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))
-                        % immutable_unaccent($1))
-                       OR (lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))
-                           LIKE '%' || lower(immutable_unaccent($2)) || '%' ESCAPE '\\'))
+                WHERE lower(immutable_unaccent(cp.name)) LIKE '%mlijeko%'
                 GROUP BY cp.product_id, pr.ean
-                ORDER BY MAX(1 - (lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))
-                             <-> immutable_unaccent($1))) DESC, cp.product_id
-                LIMIT $3
+                ORDER BY MAX(similarity(lower(immutable_unaccent(cp.name)), 'mlijeko')) DESC,
+                         cp.product_id
+                LIMIT 20
                 """,
-                "mlijeko",
-                "mlijeko",
-                20,
             )
             return [r["ean"] for r in rows]
         finally:

@@ -529,14 +529,20 @@ async def _query_line_candidates(
         MAX_LINE_MATCHES,
         chain_ids,
         False,
+        store_ids=store_ids,
+        price_date=today,
         basket_patterns=("|".join(anchors), "|".join(matches_all)),
     )
     fuzzy_only = not matched
     if fuzzy_only:
-        # Fuzzy names are suggestions only. The basket never prices a typo match.
+        # Relaxed text and fuzzy matches are suggestions only.
         matched = await v2mod._search_matched_product_ids(
-            line.query, 12, chain_ids, True
+            line.query, 12, chain_ids, False, store_ids=store_ids, price_date=today
         )
+        if not matched:
+            matched = await v2mod._search_matched_product_ids(
+                line.query, 12, chain_ids, True, store_ids=store_ids, price_date=today
+            )
         if not matched:
             return {}, []
 

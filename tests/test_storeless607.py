@@ -135,7 +135,7 @@ class FakePool:
             )
         return None
 
-    async def fetch(self, sql: str, *args: Any):
+    async def fetch(self, sql: str, *args: Any, set_config=()):
         self.seen_sql.append(sql)
         # --- #607 geospatial fallback (earth_box ring) ---
         if "earth_box" in sql:
