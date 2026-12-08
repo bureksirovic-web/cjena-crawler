@@ -62,6 +62,13 @@ no longer errors.
   omitted qty summing with explicit duplicates (1+2=3), explicit null (→400),
   qty=0 (→400 ">= 1"), qty negative (→400 ">= 1"), qty string (→400
   "must be an int, got str", no NoneType leak), qty valid (→200).
+- `tests/test_api_basket_plan.py` — one-line removal: the parametrize entry
+  `{"ean": "X"},  # TypeError: missing qty (None)` encoded the OLD buggy
+  behavior (omitted qty → 400); with the fix an omitted qty is valid
+  (defaults to 1), so the entry is stale. Ownership for this file was
+  extended by the orchestrator after the full-suite run flagged it
+  (`test_malformed_qty_is_400[item5]` was the only failure; 1649 passed).
+  The other 7 malformed items are intact.
 
 ## Verification
 

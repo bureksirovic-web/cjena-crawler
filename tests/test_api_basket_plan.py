@@ -457,7 +457,6 @@ def test_duplicate_eans_normalise_before_summing(api):
         {"ean": "X", "qty": 1.5},  # TypeError: not an int
         {"ean": "X", "qty": "3"},  # TypeError: not an int (string never coerced)
         {"ean": "X", "qty": True},  # TypeError: bool is not a quantity
-        {"ean": "X"},  # TypeError: missing qty (None)
         {"ean": "", "qty": 1},  # ValueError: empty ean
         {"qty": 1},  # ValueError: missing ean (None)
     ],
