@@ -1,6 +1,11 @@
 # ci-41-42c report — 2026-12-07
 
-**PR: https://github.com/bureksirovic-web/cjena-crawler/pull/58** (branch `lane/ci-41-42c`, base `main` @ 6402e3b). Not merged, per instructions.
+**PR history: #58 CLOSED 2026-12-08T00:35Z by the operator** (stale: build failed,
+#42 half merged separately via #103; operator filing a fresh focused lane for
+#41 only). This branch `lane/ci-41-42c` was rebased onto gh/main (2d56ff5)
+with the security-job hunks resolved to main's #103 versions, and is the
+successor for the #41 half. Original PR:
+https://github.com/bureksirovic-web/cjena-crawler/pull/58 (base was 6402e3b).
 
 ## Recovery execution
 
