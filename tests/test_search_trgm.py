@@ -1,30 +1,4 @@
-"""Fuzzy-search threshold policy (cjena-hr #166/#167).
-
-Root cause: the v2 pool ran EVERY query at pg_trgm.similarity_threshold=0.15
-(service/db/ro.py server_settings). Short queries (<=5 chars) share trigrams
-with most of the live 977K-row chain_products table, so the candidate set
-exploded and every issue query (secer, sir, sabun, sok, sace, sce, scec,
-pastu) was cancelled by the 2000 ms statement_timeout — GET /v2/search/
-returned 500.
-
-Fix: the pool keeps the historic 0.15 default (long queries — and the typo
-tolerance tests that depend on them — are untouched), and the router raises
-the threshold transaction-locally to 0.3 (the pg_trgm default) for queries
-<=5 chars, where 0.15 was measured to blow the timeout (worst case at 0.3:
-0.8 s vs the 2.0 s budget). Tradeoff: a typo inside a <=5-char query may
-miss (documented in search-fuzzy-166-report.md).
-
-Test layers:
-1. Unit: the threshold-selection rule is a pure function — no DB needed.
-2. Integration (test DB cjena_api_test, skipped without a DSN): endpoint
-   regressions, typo tolerance, and the set_config plumbing (override
-   applies, never leaks to the next query on the same pooled connection).
-3. Live-DB timing proof (skipped when the live cjena DB is unreachable):
-   the REAL router code path runs every issue query against the live
-   read-only DB with the production statement_timeout of 2000 ms. The
-   test DB (155K rows) answers everything in <0.6 s, so it cannot
-   reproduce the timeout — only the live DB can prove criterion 1.
-"""
+"""Regression tests for short trigram searches (#166/#167)."""
 
 from __future__ import annotations
 
@@ -63,56 +37,6 @@ TEST_DB_NONEMPTY_ISSUE_QUERIES = ["secer", "sir", "sabun", "sok", "šećer"]
 # --------------------------------------------------------------------------
 
 
-def test_fuzzy_threshold_rule_boundaries():
-    from service.routers.v2 import (
-        _SHORT_QUERY_FUZZY_THRESHOLD,
-        _SHORT_QUERY_MAX_LEN,
-        _fuzzy_set_config,
-    )
-
-    assert _SHORT_QUERY_MAX_LEN == 5
-    assert _SHORT_QUERY_FUZZY_THRESHOLD == "0.3"
-
-    # Every issue query is short: raised to 0.3 via transaction-local
-    # override (at 0.15 they were all cancelled at 2.0 s on the live DB).
-    for q in ISSUE_QUERIES:
-        assert len(q.strip()) <= 5, q
-        assert _fuzzy_set_config(q) == (("pg_trgm.similarity_threshold", "0.3"),), q
-    # Long queries keep the historic pool default 0.15 (typo tolerance).
-    assert _fuzzy_set_config("mljeko") == ()
-    assert _fuzzy_set_config("mlijeko") == ()
-    # The boundary itself: 5 chars -> override, 6 chars -> none.
-    assert _fuzzy_set_config("abcde") == (("pg_trgm.similarity_threshold", "0.3"),)
-    assert _fuzzy_set_config("abcdef") == ()
-
-
-def test_pool_default_threshold_is_historic_value():
-    from service.db.ro import DEFAULT_TRGM_SIMILARITY_THRESHOLD
-
-    # The pool default stays at the historic 0.15: long-query behaviour
-    # (and the typo test in tests/test_v2_public.py) is unchanged.
-    assert DEFAULT_TRGM_SIMILARITY_THRESHOLD == "0.15"
-
-
-def test_nfd_composed_short_query_takes_the_override():
-    """S2 fix (review of PR #16): 'šećer' sent NFD-composed is 7 code
-    points (s + U+030C + e + c + U+0301 + e + r). Raw len(q) would classify
-    it as long and run it at 0.15, which timed out at 2.001 s on the live
-    DB. The rule measures the unaccented base length, so NFD and NFC forms
-    both take the 0.3 override."""
-    import unicodedata
-
-    from service.routers.v2 import _fuzzy_set_config
-
-    nfc = unicodedata.normalize("NFC", "šećer")
-    nfd = unicodedata.normalize("NFD", "šećer")
-    assert len(nfc) == 5
-    assert len(nfd) == 7  # the trap: raw code-point count says "long"
-    expected = (("pg_trgm.similarity_threshold", "0.3"),)
-    assert _fuzzy_set_config(nfc) == expected
-    assert _fuzzy_set_config(nfd) == expected
-
-
 def test_short_non_fuzzy_query_skips_the_override(monkeypatch):
     """Pin: the substring (fuzzy=false) path NEVER receives a set_config
     override — the trigram threshold is irrelevant for LIKE queries, and
@@ -138,9 +62,9 @@ def test_short_non_fuzzy_query_skips_the_override(monkeypatch):
     asyncio.run(run())
     assert len(seen) == 2
     assert seen[0] == {}, f"fuzzy=false must pass no kwargs, got {seen[0]}"
-    assert seen[1].get("set_config") == (("pg_trgm.similarity_threshold", "0.3"),), (
-        seen[1]
-    )
+    assert seen[1].get("set_config") == (
+        ("pg_trgm.strict_word_similarity_threshold", "0.45"),
+    ), seen[1]
 
 
 # --------------------------------------------------------------------------

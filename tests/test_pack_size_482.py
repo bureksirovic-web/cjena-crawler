@@ -411,7 +411,7 @@ def test_untrusted_size_publishes_no_unit_price(client_factory):
             "brand": None,
             "category": None,
             "unit": "kom",
-            "quantity": "1",
+            "quantity": None,
         }
     ]
     db = FakeDB(

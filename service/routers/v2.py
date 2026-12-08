@@ -75,7 +75,10 @@ from service.pack_size import (
     QuantityFamily,
     _PLAUSIBLE_QUANTITY_RANGE,
     _UNIT_ALIASES as _PACK_SIZE_UNITS,
+    _normalise_unit,
+    _parse_quantity,
     canonicalise_pack,
+    is_piece_goods,
 )
 from service.price_flags import (
     HISTORY_WINDOW_DAYS,
@@ -661,6 +664,26 @@ def _quantity_unit_family(quantity: str | None) -> QuantityFamily | None:
     return entry[0]
 
 
+def _retailer_pack(
+    quantity: str | None, raw_unit: str | None, unit: str | None
+) -> tuple[str | None, Decimal | None]:
+    """Use a positive retailer quantity when its unit can be established."""
+    parsed = _parse_quantity(quantity or "")
+    declared = _normalise_unit(raw_unit) or _normalise_unit(unit)
+    if parsed is None or parsed[0] <= 0 or declared is None:
+        return unit, None
+    value, suffix = parsed
+    measure = _normalise_unit(suffix) if suffix else declared
+    if measure is None or measure[0] != declared[0]:
+        return unit, None
+    family, multiplier = measure
+    size = value * multiplier
+    low, high = _PLAUSIBLE_QUANTITY_RANGE[family]
+    if not low <= size <= high or (family is QuantityFamily.PIECE and size % 1):
+        return unit, None
+    return _FAMILY_BASE_UNIT[family], size
+
+
 def _unit_price_base_unit(
     rows: list[dict[str, Any]],
     cp_by_id: dict[int, dict[str, Any]],
@@ -855,8 +878,8 @@ def _aggregate_chains(
     family's base unit, the canonical size as base_quantity, and
     unit_price_min = min price / canonical size (the issue's formula, so
     label and value are consistent by construction). When the name proves
-    nothing, the #45 evidence gate decides; when neither proves the label,
-    unit_price_min is null — never a wrong one.
+    nothing, a compatible retailer quantity or the #45 evidence gate
+    supplies the pack size.
     """
     cp_by_id = {cp["id"]: cp for cp in cps}
     by_chain: dict[int, list[dict[str, Any]]] = {}
@@ -870,7 +893,12 @@ def _aggregate_chains(
     for chain_id, rows in by_chain.items():
         code = chain_id_to_code.get(chain_id, "unknown")
         effs = [r["eff_price"] for r in rows if r["eff_price"] is not None]
-        unit_prices = [r["unit_price"] for r in rows if r["unit_price"] is not None]
+        min_price = min(effs) if effs else None
+        unit_prices = [
+            r["unit_price"]
+            for r in rows
+            if r["unit_price"] is not None and r["unit_price"] > 0
+        ]
         dates = [r["price_date"] for r in rows if r["price_date"] is not None]
         stores = {r["store_id"] for r in rows}
         # reference_price (demand 4): the sidrena/bazna cijena — the anchor of
@@ -892,12 +920,7 @@ def _aggregate_chains(
         # cjena-hr #482: one canonical pack per product — the name is the
         # first evidence ("330 G", "1KG", "0,5 L", "10 kom"), the chain
         # quantity corroborates, and on disagreement the name wins (the
-        # disagreement is logged). When the canonical pack is trusted, the
-        # label follows its family, base_quantity is its size, and
-        # unit_price_min = min price / size (the issue's formula). Untrusted
-        # canonical packs fall back to the previous behaviour (#45 evidence
-        # gate, #222 name-pack recovery); when neither the name nor the #45
-        # gate can prove the label, unit_price is null — never a wrong one.
+        # disagreement is logged).
         canonical = canonicalise_pack(
             name=head["name"],
             quantity=head["quantity"],
@@ -909,56 +932,31 @@ def _aggregate_chains(
             and canonical.family is not None
             and canonical.size is not None
         ):
-            # The name proves the pack (cjena-hr #482): the label follows
-            # its family and the unit price is price / size in base units —
-            # the issue's formula, so label and value are consistent by
-            # construction. The crawled unit_price is NOT trusted here: for
-            # "JAJA M 10/1" the crawler stored the per-piece fraction and
-            # its unit_price fallback is the per-pack price, which would
-            # mislabel as €/kom.
             unit = _FAMILY_BASE_UNIT[canonical.family]
-            base_quantity = float(canonical.size)
-            unit_price_value = _f(min(effs) / canonical.size) if effs else None
+            base_quantity = canonical.size
         else:
-            # cjena-crawler #45: when the chain's unit_price values are proven
-            # to be per the base unit of the quantity's family (and that
-            # family differs from the sales unit), publish that base unit
-            # instead — the price and the unit it is per must travel
-            # together. Rows without a unit_price, and rows the data cannot
-            # prove, keep the sales unit.
-            unit = published_unit
-            if unit_prices:
-                # cjena-hr #610: distinguish "already in the right family"
-                # from "#45 gate failed". Weighable produce ("BANANA",
-                # "JABUKA") carries no size token, so #482 cannot trust the
-                # pack, and _unit_price_base_unit returns None at its
-                # same-family check — but that None is NOT a gate failure:
-                # the chain already publishes in the quantity's own family,
-                # so the crawled unit_price IS per the base unit. Keep the
-                # minimum positive value; never wipe a valid unit_price_min.
-                head_family = _quantity_unit_family(head["quantity"])
-                if (
-                    head_family is not None
-                    and _PUBLISHED_FAMILY.get(published_unit) == head_family
-                ):
-                    positive = [float(u) for u in unit_prices if float(u) > 0]
-                    unit_price_value = _f(min(positive)) if positive else None
-                else:
-                    relabeled = _unit_price_base_unit(
-                        rows, cp_by_id, head["quantity"], published_unit
-                    )
-                    if relabeled is not None:
-                        unit = relabeled
-                        unit_price_value = _f(min(unit_prices))
-                    else:
-                        # #482: the size cannot be trusted (no name evidence,
-                        # #45 gate failed) — no label, never a wrong one.
-                        unit_price_value = None
-            else:
-                unit_price_value = None
-            base_quantity = parse_base_quantity(
-                head["quantity"], unit=base_unit, name=head["name"]
+            unit, base_quantity = _retailer_pack(
+                head["quantity"], raw_unit, published_unit
             )
+        piece_goods = is_piece_goods(head["name"])
+        if piece_goods and unit != "kom":
+            unit, base_quantity = "kom", None
+        unit_price_value = None
+        if base_quantity is not None and min_price is not None:
+            unit_price_value = min_price / base_quantity
+        elif not piece_goods and unit_prices and min_price is not None:
+            # #45 and #610: a valid crawler unit price can still supply a
+            # quote when the retailer quantity does not establish a pack.
+            head_family = _quantity_unit_family(head["quantity"])
+            if head_family is not None and _PUBLISHED_FAMILY.get(unit) == head_family:
+                unit_price_value = min(unit_prices)
+            elif relabeled := _unit_price_base_unit(
+                rows, cp_by_id, head["quantity"], published_unit
+            ):
+                unit = relabeled
+                unit_price_value = min(unit_prices)
+                if min_price > 0:
+                    base_quantity = min_price / unit_price_value
         row: dict[str, Any] = {
             "chain": code,
             "chain_name": chain_display_name(code),
@@ -968,12 +966,14 @@ def _aggregate_chains(
             "category": head["category"],
             "unit": unit,
             "raw_unit": raw_unit,
-            "quantity": _s(head["quantity"]),
-            "base_quantity": base_quantity,
-            "min_price": _f(min(effs)) if effs else None,
+            "quantity": (
+                None if piece_goods and base_quantity is None else _s(head["quantity"])
+            ),
+            "base_quantity": _f(base_quantity),
+            "min_price": _f(min_price),
             "max_price": _f(max(effs)) if effs else None,
             "avg_price": (_f(sum(effs) / len(effs)) if effs else None),
-            "unit_price_min": unit_price_value,
+            "unit_price_min": _f(unit_price_value),
             "price_date": max(dates).isoformat() if dates else None,
             "n_stores": len(stores),
             "reference_price": _f(ref_price),
@@ -1317,64 +1317,40 @@ async def town_stores(
 # Demands 2/4/5/7/8 — search and product detail (town-scoped)
 # --------------------------------------------------------------------------
 
-# Fuzzy-match similarity threshold policy (issues #166/#167). The read-only
-# pool runs at the historic 0.15 typo-tolerance bar (service/db/ro.py);
-# queries of _SHORT_QUERY_MAX_LEN chars or fewer are RAISED to 0.3 (the
-# pg_trgm default) via a transaction-local override, because at 0.15 every
-# issue query of <=5 chars was cancelled by the 2 s statement_timeout on
-# the live 977K-row DB. Longer SINGLE-WORD queries keep 0.15 unchanged
-# (worst measured 1.1 s vs the 2.0 s budget), so the typo tolerance that
-# tests/test_v2_public.py::test_search_typo_tolerance_and_chain_filter
-# relies on is untouched. Tradeoff (documented in
-# search-fuzzy-166-report.md): a typo inside a <=5-char query may miss.
-# cjena-hr#251 kept the 0.3 threshold (lowering it would widen the trigram
-# scan for every short query) and instead added a literal-substring OR
-# branch in _search_matched_product_ids, mirroring the v1 fix (PR #27).
-#
-# cjena-hr#619: MULTI-WORD queries are ALSO raised to 0.3. A multi-word
-# query (e.g. "pasta za zube") combines several common words, so at 0.15
-# the trigram ``%`` branch matches a huge candidate set (measured on the
-# live 977K-row DB: 296,194 index rows, heap scan 2.44 s) and is cancelled
-# by the 2 s statement_timeout -> HTTP 500. Raising to 0.3 cuts the scan to
-# ~0.8 s while keeping the SAME top-ranked results (verified identical for
-# the issue repro); single long words still run at 0.15, so the typo
-# guarantee above is unchanged. Evidence: evidence/search500-619/.
-_SHORT_QUERY_MAX_LEN = 5
-_SHORT_QUERY_FUZZY_THRESHOLD = "0.3"
-
-
-def _query_base_len(q: str) -> int:
-    """Length of ``q`` with combining marks removed (NFD form).
-
-    The <=5-char rule must measure the query the way the DB does: a client
-    may send 'šećer' NFD-composed (7 code points: s + U+030C + e + c +
-    U+0301 + e + r — copy-paste from documents, some keyboards/IMEs), and
-    raw ``len(q)`` would then classify it as "long" and run it at 0.15,
-    which times out (review finding, PR #16). Counting the unaccented
-    characters makes the classification encoding-independent.
-    """
-    decomposed = unicodedata.normalize("NFD", q)
-    return sum(1 for c in decomposed if not unicodedata.combining(c))
-
-
-def _fuzzy_set_config(q: str) -> tuple[tuple[str, str], ...]:
-    """Transaction-local GUC overrides for one fuzzy search query.
-
-    Returns the pg_trgm threshold override (0.3) for short queries (at most
-    ``_SHORT_QUERY_MAX_LEN`` base characters, combining marks excluded) AND
-    for multi-word queries (cjena-hr#619: at the 0.15 pool default the
-    trigram scan of a multi-word query is cancelled by the 2 s
-    statement_timeout); longer single-word queries get no override and run
-    at the pool default. Pure function — unit-tested without a DB.
-    """
-    if _query_base_len(q) <= _SHORT_QUERY_MAX_LEN:
-        return (("pg_trgm.similarity_threshold", _SHORT_QUERY_FUZZY_THRESHOLD),)
-    if len(q.split()) > 1:
-        # cjena-hr#619: multi-word queries explode the candidate set at 0.15
-        # (common words share trigrams with most of the table), exactly like
-        # the <=5-char queries did in issues #166/#167.
-        return (("pg_trgm.similarity_threshold", _SHORT_QUERY_FUZZY_THRESHOLD),)
-    return ()
+# Use the best whole-word extent of the listing for typos in long names.
+# The strict word operator can use the existing GIN trigram index.
+_SEARCH_FUZZY_CONFIG = (("pg_trgm.strict_word_similarity_threshold", "0.45"),)
+_TOMATO_FORMS = frozenset(("rajcica", "rajcice"))
+_TOMATO_OTHER_WORDS = (
+    "sjeck|pasir|umak|um[.]|sos|pelat|pire|p[ou]lpa|konc|kecap|ketchup|"
+    "susen|oguljen|drobljen|sjemen|sjeme|sadnic|pizza|juha|sok|namaz|"
+    "tjesteni|tun[aei]|filet|pas(tet|sat)|mesne|brus(ch|h)|burger|dvopek|"
+    "focaccia|gotov|mozzarella|cips"
+)
+_TOMATO_OTHER_RE = re.compile(r"\b(?:" + _TOMATO_OTHER_WORDS + ")")
+_MILK_COSMETIC_WORDS = "gel|sapun|losion|spf|sampon|kupk|tus|balzam"
+_MILK_COSMETIC_RE = re.compile(r"\b(?:" + _MILK_COSMETIC_WORDS + ")")
+# As in _latest_prices, only the newest row on or before the requested date
+# can qualify. Keep the eligibility check a per-listing index probe.
+_SEARCH_PRICE_SCOPE_SQL = """
+    AND EXISTS (
+        SELECT 1
+        FROM public.prices p
+        WHERE p.chain_product_id = cp.id
+          AND p.store_id = ANY({stores}::int[])
+          AND p.price_date <= {date}::date
+          AND ({unavailable}::bool OR p.available IS DISTINCT FROM FALSE)
+          AND {eff} IS NOT NULL
+          AND NOT EXISTS (
+              SELECT 1 FROM public.prices newer
+              WHERE newer.chain_product_id = p.chain_product_id
+                AND newer.store_id = p.store_id
+                AND newer.price_date > p.price_date
+                AND newer.price_date <= {date}::date
+          )
+        OFFSET 0
+    )
+"""
 
 
 def _escape_like(s: str) -> str:
@@ -1398,72 +1374,94 @@ async def _search_matched_product_ids(
     chain_ids: list[int] | None,
     fuzzy: bool,
     *,
+    store_ids: list[int] | None = None,
+    price_date: dt.date | None = None,
+    include_unavailable: bool = False,
     basket_patterns: tuple[str, str] | None = None,
 ) -> list[tuple[int, float]]:
-    """Trigram/substring search, optionally capped per retailer for baskets."""
-    # cjena-hr#785: the match expression CASEs out the placeholder brands
-    # ("NO BRAND"/"No Brand", "nema brend") so their text cannot pull
-    # spurious candidates into the trigram/LIKE match (measured: "mrkva no
-    # brand" scores 0.2222 vs "brahno" at the 0.15 pool threshold; the
-    # name-only fold scores 0). Shared constant with the v1 path in
-    # service/db/psql.py and the GIN index idx_chain_products_name_trgm in
-    # service/db/psql.sql — all three must carry the same expression.
+    """Rank one match mode, using only eligible chain listings in a store scope."""
+    if store_ids == []:
+        return []
     expr = MATCH_EXPR_SQL
-    set_config = _fuzzy_set_config(q) if fuzzy else ()
-    # cjena-crawler#39: the LIKE operand gets the ESCAPED input ($4); the
-    # trigram % operator and the <-> distance keep the RAW input ($1) so
-    # similarity scoring is unchanged. Both params are always referenced.
-    like_q = _escape_like(q)
-    if fuzzy:
-        # cjena-hr#251: substring branch OR'ed next to the % operator. The
-        # demo item "TOST 500 g ZP KLARA" (EAN 3858881320017) has a best
-        # trigram similarity of 0.2941 to "tost" — below the 0.3
-        # short-query threshold — so the % operator alone excluded every
-        # row of the product at any limit. LIKE-only matches necessarily
-        # score BELOW the %-match threshold (a literal substring of a long
-        # name has similarity < threshold), so this branch only fills the
-        # ranking tail: top results cannot regress (verified identical
-        # top-5 for kruh/klara/toast/secer/mlijeko on the live DB). Both
-        # branches are trigram-indexable on idx_chain_products_name_trgm
-        # (planner picks a BitmapOr of two bitmap index scans; measured
-        # 367 ms on the live 977K-row DB vs the 2 s statement budget).
-        # Mirrors the per-word substring match PR #27 added to
-        # psql.py::search_products for the v1 path.
-        predicate = (
-            f"({expr} % immutable_unaccent($1)"
-            f" OR {expr} LIKE '%' || lower(immutable_unaccent($4)) || '%' ESCAPE '\\')"
-        )
+    args: list[Any] = [q, chain_ids, limit]
+    folded_q = "lower(immutable_unaccent($1))"
+    score = f"1 - ({expr} <-> {folded_q})"
+    query_folded = _fold_diacritics(q)
+    group_order = "score DESC, cp.product_id"
+    if basket_patterns is not None:
+        args.extend(basket_patterns)
+        predicate = f"{expr} ~ $4 AND lower(immutable_unaccent(cp.name)) ~ $5"
+    elif fuzzy:
+        predicate = f"{expr} %>> {folded_q}"
+        score = f"strict_word_similarity({folded_q}, {expr})"
     else:
+        args.append(_escape_like(q))
         predicate = (
             f"{expr} LIKE '%' || lower(immutable_unaccent($4)) || '%' ESCAPE '\\'"
         )
-    # $2 is ALWAYS referenced (asyncpg sends all args; PG must be able to
-    # infer the type of every $n in the statement text).
-    chain_clause = "AND ($2::int[] IS NULL OR cp.chain_id = ANY($2::int[]))"
-    sql = f"""
-        SELECT cp.product_id,
-               MAX(1 - ({expr} <-> immutable_unaccent($1))) AS score
+        if query_folded in _TOMATO_FORMS:
+            # Singular and plural labels share a lexical match tier. Keep
+            # processed forms and gardening supplies below fresh produce.
+            args.append(r"\mrajcic(a|e|i|u|om|ama)\M")
+            predicate = f"({predicate} OR {expr} ~ $5)"
+            group_order = (
+                f"bool_or(lower(immutable_unaccent(cp.name)) ~ "
+                f"'\\m({_TOMATO_OTHER_WORDS})'), {group_order}"
+            )
+        elif query_folded == "mlijeko":
+            args.append(r"\mmlije\M")
+            predicate = f"({predicate} OR {expr} ~ $5)"
+        else:
+            words = q.split()
+            if len(words) > 1 and all(word.isalnum() for word in words):
+                # Match prefixes in reordered descriptions such as
+                # "maslac od kikirikija" as well as a contiguous phrase.
+                anchor = max(words, key=len)
+                args.extend(
+                    (
+                        r"\m" + anchor,
+                        "^" + "".join(r"(?=.*\m" + word + ")" for word in words),
+                    )
+                )
+                predicate = (
+                    f"({predicate} OR ({expr} ~ lower(immutable_unaccent($5)) "
+                    f"AND {expr} ~ lower(immutable_unaccent($6))))"
+                )
+    if query_folded == "mljeko" and basket_patterns is None:
+        # A misspelling in a cosmetic label must not suppress milk suggestions.
+        predicate += (
+            f" AND lower(immutable_unaccent(cp.name)) !~ '\\m({_MILK_COSMETIC_WORDS})'"
+        )
+    scope_clause = ""
+    if store_ids is not None:
+        scope_clause = _SEARCH_PRICE_SCOPE_SQL.format(
+            eff=_EFF.format(a="p"),
+            stores=f"${len(args) + 1}",
+            date=f"${len(args) + 2}",
+            unavailable=f"${len(args) + 3}",
+        )
+        args.extend((store_ids, price_date, include_unavailable))
+    eligible = f"""
         FROM public.chain_products cp
         WHERE cp.product_id IS NOT NULL
           AND {predicate}
-          {chain_clause}
-        GROUP BY cp.product_id
-        ORDER BY score DESC, cp.product_id
-        LIMIT $3
+          AND ($2::int[] IS NULL OR cp.chain_id = ANY($2::int[]))
+          {scope_clause}
+    """
+    if basket_patterns is None:
+        sql = f"""
+            SELECT cp.product_id, MAX({score}) AS score
+            {eligible}
+            GROUP BY cp.product_id
+            ORDER BY {group_order}
+            LIMIT $3
         """
-    if basket_patterns is not None:
-        # The basket needs recall across retailers before comparing prices.
-        # Rank the actual chain listing, then cap each retailer's contribution.
-        rows = await _v2db().fetch(
-            f"""
+    else:
+        # Apply the same availability gate before each retailer's cap.
+        sql = f"""
             WITH matches AS (
-                SELECT cp.chain_id, cp.product_id,
-                       MAX(1 - ({expr} <-> immutable_unaccent($1))) AS score
-                FROM public.chain_products cp
-                WHERE cp.product_id IS NOT NULL
-                  AND {expr} ~ $4
-                  AND lower(immutable_unaccent(cp.name)) ~ $5
-                  {chain_clause}
+                SELECT cp.chain_id, cp.product_id, MAX({score}) AS score
+                {eligible}
                 GROUP BY cp.chain_id, cp.product_id
             ), ranked AS (
                 SELECT *, row_number() OVER (
@@ -1476,23 +1474,39 @@ async def _search_matched_product_ids(
             WHERE position <= $3
             GROUP BY product_id
             ORDER BY score DESC, product_id
-            """,
-            q,
-            chain_ids,
-            limit,
-            *basket_patterns,
-        )
-        return [(r["product_id"], float(r["score"])) for r in rows]
-    # set_config is passed only when non-empty: tests inject duck-typed fake
-    # DB objects whose fetch() predates the override plumbing (e.g.
-    # tests/test_v2_akcija_wiring.py::FakeDB).
+        """
+    set_config = _SEARCH_FUZZY_CONFIG if fuzzy else ()
+    if store_ids is not None:
+        # JIT compilation can dominate these short index-driven lookups.
+        set_config += (("jit", "off"),)
     if set_config:
-        rows = await _v2db().fetch(
-            sql, q, chain_ids, limit, like_q, set_config=set_config
-        )
+        rows = await _v2db().fetch(sql, *args, set_config=set_config)
     else:
-        rows = await _v2db().fetch(sql, q, chain_ids, limit, like_q)
+        rows = await _v2db().fetch(sql, *args)
     return [(r["product_id"], float(r["score"])) for r in rows]
+
+
+async def _product_store_scope(
+    town_slug: str,
+    chain_codes: list[str] | None,
+    store_meta: dict[str, Any],
+) -> list[int]:
+    store_meta.update(store_source="store_town", radius_km=None, radius_widened=False)
+    town = await _resolve_town_with_mapping(town_slug)
+    if town is None:
+        raise HTTPException(status_code=404, detail=f"Town '{town_slug}' not found")
+    store_ids = await _town_store_ids(town["id"])
+    if store_ids or town.get("town_has_mapping"):
+        return store_ids
+    # Preserve the storeless-town radius fallback from cjena-hr#607.
+    rows, radius_km, radius_widened = await _radius_widen_stores(town, chain_codes)
+    if rows:
+        store_meta.update(
+            store_source="town_radius",
+            radius_km=radius_km,
+            radius_widened=radius_widened,
+        )
+    return [r["store_id"] for r in rows]
 
 
 async def _build_products_response(
@@ -1503,6 +1517,8 @@ async def _build_products_response(
     include_unavailable: bool = False,
     with_akcija: bool = False,
     store_meta: dict[str, Any] | None = None,
+    *,
+    store_ids: list[int] | None = None,
 ) -> list[dict[str, Any]]:
     """Assemble product payloads with per-chain town-scoped prices.
 
@@ -1512,53 +1528,16 @@ async def _build_products_response(
 
     `store_meta` (cjena-hr#607): optional out-dict filled with the
     provenance of the town's price scope — `store_source`
-    ("store_town"|"town_radius"), `radius_km`, `radius_widened` — the
-    same additive keys GET /v2/basket/ carries. When `town_slug` is given
-    the dict ALWAYS ends up with all three keys (defaults
-    "store_town"/None/False, overwritten only when a radius ring finds
-    stores), so the wrappers can fold them in unconditionally — a
-    zero-match search or a town that cannot widen still explains its empty
-    scope (round-4 critic defect). The return type stays a plain list
-    (unowned callers like tests/test_search_relevance_128.py consume it
-    directly); callers that own an envelope dict fold the keys in
-    themselves.
+    ("store_town"|"town_radius"), `radius_km`, `radius_widened`. Search
+    passes the store IDs it already resolved for candidate eligibility.
     """
-    if town_slug is not None and store_meta is not None:
-        store_meta["store_source"] = "store_town"
-        store_meta["radius_km"] = None
-        store_meta["radius_widened"] = False
     if not product_ids:
         return []
-
-    store_ids: list[int] | None = None
-    if town_slug is not None:
-        # cjena-hr#607: the mapping-existence flag rides on the town row
-        # (#181 pattern) — no separate EXISTS probe, so a mapped town never
-        # issues geospatial SQL even when its chains filter empties the
-        # mapped set.
-        town = await _resolve_town_with_mapping(town_slug)
-        if town is None:
-            raise HTTPException(status_code=404, detail=f"Town '{town_slug}' not found")
-        store_ids = await _town_store_ids(town["id"])
-        # cjena-hr#607 (GOAL F2): a storeless town used to price nothing in
-        # town (GET /search/ and GET /products/{ean}/ dead-ended on an empty
-        # store scope). Widen to the geospatial fallback exactly like
-        # POST /basket/plan/ (#130) — only when the town genuinely has no
-        # store_town mapping rows and has coordinates. When the fallback
-        # finds nothing the scope stays empty (documented previous
-        # behaviour: no in-town prices for that town).
-        if not store_ids and not town.get("town_has_mapping"):
-            radius_rows, radius_km, radius_widened = await _radius_widen_stores(
-                town, chain_codes
-            )
-            store_ids = [r["store_id"] for r in radius_rows]
-            # Provenance (cjena-hr#607): mirror GET /v2/basket/ — the
-            # scope only becomes "town_radius" when the fallback actually
-            # found stores; an empty ring keeps the defaults set above.
-            if radius_rows and store_meta is not None:
-                store_meta["store_source"] = "town_radius"
-                store_meta["radius_km"] = radius_km
-                store_meta["radius_widened"] = radius_widened
+    scoped_search = store_ids is not None
+    if town_slug is not None and store_ids is None:
+        store_ids = await _product_store_scope(
+            town_slug, chain_codes, store_meta if store_meta is not None else {}
+        )
 
     chain_ids: list[int] | None = None
     if chain_codes is not None:
@@ -1644,8 +1623,15 @@ async def _build_products_response(
         # order-independent; ties are impossible to break differently
         # because equal strings sort equal.
         if not payload.get("name"):
+            # A local offer's label is more representative for town search
+            # when retailers record different names under the same EAN.
+            names = (
+                [ch["name"] for ch in chains_rows if ch["name"]]
+                if scoped_search
+                else []
+            )
             payload["name"] = min(
-                (cp["name"] for cp in cps if cp.get("name")), default=None
+                names or [cp["name"] for cp in cps if cp.get("name")], default=None
             )
         # product-level base unit/quantity: first chain row that has one
         for row in chains_rows:
@@ -1676,49 +1662,9 @@ _MIN_SEARCH_CHARS = 3
 
 
 # --------------------------------------------------------------------------
-# Town-scoped relevance tiering (cjena-hr #128, GOAL F3 — "cheapest in my
-# town first"). Measured live 2026-12-07 against :8123 (virovitica,
-# q=mlijeko, limit=10): the top 5 results had chains=0 — no price in the
-# queried town — including accessories ("VRČ ZA MLIJEKO", a milk JUG,
-# ranked above actual milk); the first priced result was 6th. The UI showed
-# those unpriced rows at the top, which reads as broken search.
-#
-# Fix: a deterministic tier key applied as a STABLE POST-SORT of the
-# response list when (and only when) `town` is given. Tier 0: the payload
-# carries at least one priced chain row (min_price not None) — i.e. a price
-# in the queried town, because _build_products_response scopes chain rows
-# to the town's stores. Tier 1: everything else. Inside each tier the
-# existing similarity order is preserved exactly (stable sort; the SQL
-# order-by score DESC, product_id is untouched), so ranking is NOT rewritten
-# — the tier key is simply applied in front of it.
-#
-# #803 amendment (S2, 2026-12-08): the key order was changed so the
-# accessory DEMOTION signal gates the price tier — demoted names sink below
-# every non-demoted row, priced above unpriced WITHIN each of the two
-# demotion groups. Reason (measured): in Pazin the only PRICED "jaja" items
-# were decorations/dyes, so the old key (priced first, demotion within tier)
-# kept them above the unpriced real eggs even after the marker list grew.
-# GOAL F3's proof case is "'jaja' -> eggs, not egg dye". The post-sort shape
-# (stable, no DB round-trips, LIMIT membership untouched) is unchanged.
-#
-# Why post-sort and not a SQL ORDER BY tier: the tiered result SET must stay
-# identical to the untiered one at the same limit. tests/test_v2_public.py::
-# test_search_town_scope (not owned by this lane) compares the town-scoped
-# response against the national one per EAN and breaks if the town query
-# returns a product the national query's LIMIT cut off — a SQL-side tier
-# key changes which products fall inside LIMIT. Post-sorting keeps the
-# query shape, the LIMIT semantics and the statement_timeout behaviour
-# byte-identical (criterion 4: the new path adds no DB round-trips; the
-# live timing test in tests/test_search_relevance_128.py exercises the
-# whole endpoint under the production 2000 ms budget). Tradeoff
-# (documented): a priced-in-town product whose similarity ranks below
-# `limit` stays outside the page — measured for the issue case: the first
-# priced virovitica result was rank 6 of 10, inside the page, so the demo
-# fix holds; widening the page is a UI/limit decision.
-#
-# Town absent: no tier key at all — ordering is byte-identical to the
-# pre-#128 behaviour (regression criterion 2), and demotion is gated the
-# same way (there is no town-class evidence to demote on safely).
+# Town-scoped results are sorted after price assembly so accessory, recency
+# and price ordering can use the offers actually returned to the caller.
+# Candidate eligibility and the match limit are applied separately in SQL.
 # --------------------------------------------------------------------------
 
 # Accessory-marker demotion — the BEST-EFFORT part of #128, applied inside
@@ -1824,7 +1770,12 @@ def _payload_accessory_demoted(
         return False
     excluded: tuple[str, ...] = ()
     if query:
-        query_words = frozenset(_fold_diacritics(str(query)).split())
+        folded_query = _fold_diacritics(query)
+        if folded_query in {"mlijeko", "mljeko"} and _MILK_COSMETIC_RE.search(
+            _fold_diacritics(str(name))
+        ):
+            return True
+        query_words = frozenset(folded_query.split())
         excluded = tuple(m for m in _ACCESSORY_MARKER_WORDS if m in query_words)
     pattern = _marker_regex(excluded)
     if pattern is None:
@@ -1983,23 +1934,17 @@ async def search_products(
     chains: str | None = Query(None, description="Comma-separated chain codes"),
     date: dt.date | None = Query(None, description="Price date, defaults to today"),
     limit: int = Query(20, ge=1, le=100),
-    fuzzy: bool = Query(True, description="Trigram fuzzy match (default) or substring"),
+    fuzzy: bool = Query(
+        True,
+        description="Allow trigram suggestions when text matching finds no results or times out",
+    ),
     include_unavailable: bool = Query(False),
 ) -> dict[str, Any]:
-    """Public product search (diacritic-insensitive trigram, upstream's index).
+    """Search folded product names, with trigram suggestions as a fallback.
 
-    Prices are the latest published per store on or before `date`, scoped to
-    `town` when given, else national.
-
-    When `town` is given, results are tiered (cjena-hr #128): accessory-
-    marker names sink below every non-demoted row (cjena-hr #803 — marker
-    words that appear in the query itself are exempt, cjena-hr #218);
-    within each demotion group, products with at least one priced chain row
-    IN THAT TOWN rank above products with none; prices more than 14 days
-    older than the newest price observed in the results demote below fresher
-    same-group rows (cjena-hr #833); the cheapest town price ranks first
-    within each group (#218). Similarity order is preserved otherwise, and
-    town-absent searches keep the exact pre-#128 ordering.
+    Town-scoped candidates need a price at one of the selected stores as of
+    the requested date. Town results retain the accessory, recency and
+    price tiers. Standalone tomato searches place fresh produce first.
     """
     if not q.strip():
         return {
@@ -2026,54 +1971,63 @@ async def search_products(
             "SELECT id FROM public.chains WHERE code = ANY($1::text[])", chain_codes
         )
         chain_ids = [r["id"] for r in rows]
-    # cjena-hr#822 (S2): the fuzzy trigram scan can still exceed the pool's
-    # statement_timeout even with the #619 threshold override — the override
-    # only SHRINKS the candidate set, it does not CAP it (high-frequency word
-    # pairs, data growth, or load can push a query past the budget). Before
-    # #822 that surfaced as an unhandled QueryCanceledError -> HTTP 500 and the
-    # UI showed the full-outage banner. Degrade gracefully instead: retry with
-    # the bounded substring-only branch (the LIKE predicate alone — index-
-    # friendly, no `%` operator; measured ~39 ms for the issue repro on the
-    # live 977K-row DB) and flag the envelope `degraded: true` so the UI can
-    # say "search was slow — showing a shorter list". If the fallback ALSO
-    # times out, return an empty list with the flag rather than a 500. Only
-    # QueryCanceledError (statement_timeout, SQLSTATE 57014) is caught — a
-    # genuine DB error still surfaces as a 5xx.
+    query = q.strip()
+    store_meta: dict[str, Any] = {}
+    store_ids = (
+        await _product_store_scope(town, chain_codes, store_meta)
+        if town is not None
+        else None
+    )
     degraded = False
-    try:
-        matched = await _search_matched_product_ids(q.strip(), limit, chain_ids, fuzzy)
-    except QueryCanceledError:
-        degraded = True
+    fuzzy_match = False
+    matched: list[tuple[int, float]] = []
+    match_modes = (False, True) if fuzzy else (False,)
+    for use_fuzzy in match_modes:
         try:
             matched = await _search_matched_product_ids(
-                q.strip(), limit, chain_ids, False
+                query,
+                limit,
+                chain_ids,
+                use_fuzzy,
+                store_ids=store_ids,
+                price_date=effective_date,
+                include_unavailable=include_unavailable,
             )
         except QueryCanceledError:
-            matched = []
-    # cjena-hr#607: the fallback provenance keys ride on the envelope when
-    # a town is given (same additive keys as GET /v2/basket/).
-    store_meta: dict[str, Any] = {}
+            degraded = True
+            continue
+        # A completed fuzzy lookup can recover from a lexical timeout.
+        degraded = False
+        if matched:
+            fuzzy_match = use_fuzzy
+            break
+
     products = await _build_products_response(
         [pid for pid, _ in matched],
         effective_date,
         town,
-        chain_codes,  # re-applied to the per-chain price rows, not just the match
+        chain_codes,
         include_unavailable,
-        store_meta=store_meta,
+        store_ids=store_ids,
     )
     if town is not None:
-        # #128 tier key: priced-in-town results first; town-absent searches
-        # keep the SQL order untouched (criterion 2). An unresolvable town
-        # slug raises its 404 inside _build_products_response before here.
-        # The query is passed so marker words contained in it are exempt
-        # from demotion (#218 finding 1).
-        products = _apply_town_relevance_tiering(products, q.strip())
+        products = _apply_town_relevance_tiering(products, query)
+        if _fold_diacritics(query) in _TOMATO_FORMS:
+            products.sort(
+                key=lambda p: any(
+                    _TOMATO_OTHER_RE.search(_fold_diacritics(ch["name"])) is not None
+                    for ch in p["chains"]
+                    if ch["min_price"] is not None
+                )
+            )
     body: dict[str, Any] = {
         "query": q,
         "town": town,
         "date": effective_date.isoformat(),
         "products": products,
     }
+    if fuzzy_match and products:
+        body["match"] = "fuzzy"
     if degraded:
         # Additive key, present ONLY on a degraded search (cjena-hr#822):
         # normal responses stay byte-identical to the pre-#822 shape.

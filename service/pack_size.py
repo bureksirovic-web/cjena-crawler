@@ -126,6 +126,7 @@ __all__ = [
     "QuantityFamily",
     "canonicalise_pack",
     "compare_pack_sizes",
+    "is_piece_goods",
 ]
 
 
@@ -795,9 +796,25 @@ _NAME_SIZE_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)")
 # number, not a pack. Only tried when the name carries no "<number>
 # <unit>" token; "1/5" (one of five) never matches because "/1" is
 # required.
-_NAME_SLASH_PACK_RE = re.compile(r"(?<![\d])(\d{1,3})\s*/\s*1(?!\d)")
+_NAME_SLASH_PACK_RE = re.compile(r"(?<!\d)(\d{1,4})\s*/\s*1(?![\d/])")
 _NAME_SLASH_PACK_MIN = Decimal(2)
 _NAME_SLASH_PACK_MAX = Decimal(99)
+
+_PIECE_GOODS_RE = re.compile(
+    r"\b(?:pampers|pel(?:en[ae])?|ga[ćc]ic[ae]|ga[ćc]e|maramic[ae]|"
+    r"vl\.?\s*mar(?:am)?|tablet[ae]|tabl?|tbl|kapsul[ae]|vre[ćc]ic[ae])\b",
+    re.IGNORECASE,
+)
+_EGGS_RE = re.compile(r"\bjaja\b", re.IGNORECASE)
+_EGG_ACCESSORY_RE = re.compile(r"\bza\s+(?:\w+\s+)?jaja\b", re.IGNORECASE)
+_PIECE_MULTIPACK_RE = re.compile(
+    r"(?<![\d.,])(\d{1,4})\s*[x×]\s*(\d{1,4})(?=$|\W|kom\b|pcs\b)",
+    re.IGNORECASE,
+)
+_MEASURED_MULTIPACK_SUFFIX_RE = re.compile(
+    r"\s*(?:[.,]\d|[x×]\s*\d|(?:mm|cm|m|mg|g|gr|dag|kg|ml|dl|l)\b)",
+    re.IGNORECASE,
+)
 
 # Sizes that agree for the purposes of the disagreement check: same
 # family and within 1 % of each other (relative), which covers the
@@ -832,6 +849,39 @@ def _sizes_agree(a: Decimal, b: Decimal) -> bool:
     return abs(a - b) <= biggest * _AGREE_REL_TOL
 
 
+def is_piece_goods(name: str | None) -> bool:
+    """Recognise names of products sold by count in retailer listings."""
+    return bool(
+        name
+        and (
+            _PIECE_GOODS_RE.search(name)
+            or (_EGGS_RE.search(name) and not _EGG_ACCESSORY_RE.search(name))
+        )
+    )
+
+
+def _named_piece_count(name: str, scan_name: str) -> Decimal | None:
+    # A multipack may include "kom" after the inner count or end in "/1".
+    # Measurement units and three-dimensional sizes are excluded.
+    _, max_count = _PLAUSIBLE_QUANTITY_RANGE[QuantityFamily.PIECE]
+    for match in _PIECE_MULTIPACK_RE.finditer(scan_name):
+        if not _MEASURED_MULTIPACK_SUFFIX_RE.match(scan_name, match.end()):
+            count = Decimal(match.group(1)) * Decimal(match.group(2))
+            if 1 <= count <= max_count:
+                return count
+    for match in _NAME_SIZE_RE.finditer(scan_name):
+        unit = _UNIT_ALIASES.get(match.group(2).lower())
+        if unit is not None and unit[0] is QuantityFamily.PIECE:
+            count = Decimal(match.group(1).replace(",", "."))
+            if 1 <= count <= max_count and count == count.to_integral_value():
+                return count
+    for match in _NAME_SLASH_PACK_RE.finditer(name):
+        count = Decimal(match.group(1))
+        if 1 <= count <= max_count:
+            return count
+    return None
+
+
 def canonicalise_pack(
     name: str | None,
     quantity: str | None,
@@ -841,7 +891,9 @@ def canonicalise_pack(
 ) -> CanonicalPack:
     """Return the canonical pack for one crawled row (cjena-hr #482).
 
-    Name first: the name's own "<number> <unit>" size token ("330 G",
+    For piece goods, the name's count takes precedence over weight
+    (including a diaper's weight range). For other goods, the name's
+    "<number> <unit>" size token ("330 G",
     "1KG", "0,5 L", "10 kom") is the canonical pack — the first token
     whose size lands in the family's plausible retail range wins. The
     chain quantity is parsed second (its embedded unit, else the ``unit``
@@ -885,7 +937,12 @@ def canonicalise_pack(
     #    When the name carries none, the "N/1" pack convention ("10/1" =
     #    10 pieces) is tried as a fallback, within the #222 bounds.
     name_candidate: tuple[QuantityFamily, Decimal] | None = None
-    if scan_name:
+    piece_goods = is_piece_goods(name)
+    if name and scan_name and piece_goods:
+        count = _named_piece_count(name, scan_name)
+        if count is not None:
+            name_candidate = (QuantityFamily.PIECE, count)
+    elif scan_name:
         for match in _NAME_SIZE_RE.finditer(scan_name):
             unit_norm = _UNIT_ALIASES.get(match.group(2).lower())
             if unit_norm is None:
@@ -972,7 +1029,11 @@ def canonicalise_pack(
     #    quantity value) is trusted evidence — the quantity string or
     #    unit field alone stays untrusted until the router's #45
     #    unit_price evidence gate proves it.
-    if quantity_candidate is not None and quantity_source == "name-annotation":
+    if (
+        quantity_candidate is not None
+        and quantity_source == "name-annotation"
+        and (not piece_goods or quantity_candidate[0] is QuantityFamily.PIECE)
+    ):
         family, size = quantity_candidate
         return CanonicalPack(
             family=family,
