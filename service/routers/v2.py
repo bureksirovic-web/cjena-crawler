@@ -52,10 +52,10 @@ import math
 import re
 import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from common.barcodes import normalize_barcode
 from service.basket_lines import BasketLinesRequest, basket_lines_response
@@ -2540,6 +2540,19 @@ async def basket(
 MAX_RADIUS_KM = 50.0
 
 
+def _empty_to_none(v: Any) -> Any:
+    """#783: `?radius_km=` (empty, or whitespace-only) means "no radius given".
+
+    FastAPI/pydantic coerce the empty string to a float and answer 422; a
+    client that clears a filter field should get the unfiltered list instead.
+    Anything else passes through untouched, so `abc`, `0` and `>50` still 422
+    via the Query(gt=0, le=MAX_RADIUS_KM) constraints.
+    """
+    if isinstance(v, str) and not v.strip():
+        return None
+    return v
+
+
 @router.get(
     "/stores/",
     summary="Stores in a town, optionally within a radius (public)",
@@ -2551,14 +2564,17 @@ async def stores_by_town(
         max_length=100,
         description="Town slug (from GET /v2/towns/)",
     ),
-    radius_km: float | None = Query(
-        None,
-        gt=0,
-        le=MAX_RADIUS_KM,
-        description="Keep only stores within this many km of the town centre "
-        "(uses the stores.earth_point GiST index; stores without coordinates "
-        "are excluded when a radius is given)",
-    ),
+    radius_km: Annotated[
+        float | None,
+        Query(
+            gt=0,
+            le=MAX_RADIUS_KM,
+            description="Keep only stores within this many km of the town centre "
+            "(uses the stores.earth_point GiST index; stores without coordinates "
+            "are excluded when a radius is given)",
+        ),
+        BeforeValidator(_empty_to_none),
+    ] = None,
     chains: str | None = Query(None, description="Comma-separated chain codes"),
     limit: int = Query(
         200,
