@@ -17,6 +17,79 @@ zero-stripped one (see :func:`_is_restricted`).
 
 from __future__ import annotations
 
+import re
+from logging import getLogger
+
+# cjena-hr#719: the URL contract of the web product route. parseId accepts a
+# chain-prefixed pseudo-EAN only as lowercase letters/digits joined by `_` or
+# `.` (web/app/proizvod/[id]/page.tsx, regex `^[a-z0-9]+(?:[._][a-z0-9]+)*:`
+# followed by a digit-or-slash product id). A CHAIN outside this charset —
+# e.g. a hyphenated one — makes every one of its product URLs 404 silently,
+# exactly like #217 before 8607aa7 (PR #223). The web grammar stays as it is;
+# this is the crawler-side half of the contract.
+WEB_CHAIN_CODE_RE = re.compile(r"^[a-z0-9]+(?:[._][a-z0-9]+)*$")
+
+# Chains already known to violate the charset, warned about once per process
+# instead of once per row (754 trgovina-krk stores would otherwise log the
+# same warning thousands of times a day). Resettable for tests.
+_chain_code_warned: set[str] = set()
+
+
+def is_web_chain_code(chain: str) -> bool:
+    """Whether ``chain`` matches the web parseId chain-code charset (#719).
+
+    True for lowercase letters/digits joined by `_` or `.` (single segment or
+    dotted), e.g. ``spar``, ``auto_hrvatska``, ``lesnina_xxxl``. False for
+    anything parseId would not accept, e.g. ``trgovina-krk``.
+    """
+    if not chain:
+        return False
+    return bool(WEB_CHAIN_CODE_RE.match(chain))
+
+
+def synthesize_chain_code(chain: str, product_id: str) -> str:
+    """Build the synthetic ``<chain>:<product_id>`` barcode, validated (#719).
+
+    The crawler synthesizes ``f"{chain}:{product_id}"`` for products whose
+    published barcode is empty (BaseCrawler.fix_product_data and the
+    product_row fallback in output.py; the importer's clean_barcode does the
+    same for older archives). The web product route only accepts such codes
+    when ``chain`` matches the parseId chain-code charset; anything else
+    404s every product URL of the chain, silently. The checks here:
+
+    * an empty ``product_id`` raises ValueError — a synthesized ``chain:``
+      tail can never match the route's product-id pattern, so the row is
+      garbage and better dropped (with the error logged by the row-level
+      callers) than written under an unresolvable code;
+    * a ``chain`` outside the charset is warned about once per process and
+      the code is kept as-is — no row is lost for chains that already live
+      outside the grammar (trgovina-krk since 2025-07-05); their URLs 404
+      until the chain code is migrated (option (b) of #719) or the web side
+      learns the charset. The enumeration test in
+      tests/test_chain_code_charset.py pins the exception list, so a NEW
+      violating chain fails CI instead of slipping through.
+
+    Raises:
+        ValueError: if ``product_id`` is empty after stripping.
+    """
+    product_id = (product_id or "").strip()
+    if not product_id:
+        raise ValueError(
+            f"chain {chain!r}: cannot synthesize a barcode without a "
+            f"product_id (cjena-hr#719)"
+        )
+    code = f"{chain}:{product_id}"
+    if not is_web_chain_code(chain) and chain not in _chain_code_warned:
+        _chain_code_warned.add(chain)
+        getLogger(__name__).warning(
+            "chain code %r does not match the web parseId charset "
+            "(lowercase letters/digits joined by '_' or '.'): product URLs "
+            "for synthesized codes of this chain 404 (cjena-hr#719); "
+            "keep the code for now, migrate it or extend the web grammar",
+            chain,
+        )
+    return code
+
 
 def _is_restricted(digits: str) -> bool:
     """Whether a zero-stripped numeric barcode is a GS1 Restricted Circulation

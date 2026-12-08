@@ -18,6 +18,8 @@ from zipfile import ZipFile
 import httpx
 from bs4 import BeautifulSoup
 
+from common.barcodes import synthesize_chain_code
+
 from .models import Product, Store
 from .utils import load_store_map
 
@@ -810,7 +812,14 @@ class BaseCrawler:
             data["barcode"] = ""
 
         if data["barcode"] == "":
-            data["barcode"] = f"{self.CHAIN}:{data['product_id']}"
+            # cjena-hr#719: validated against the web parseId charset at
+            # synthesis time. An empty product_id raises (the row-level
+            # callers log and drop it); a CHAIN outside the charset warns
+            # once per process and keeps the code, so no row is lost for
+            # chains that already live outside the grammar (trgovina-krk).
+            data["barcode"] = synthesize_chain_code(
+                self.CHAIN, data.get("product_id", "")
+            )
         data["barcode"] = data["barcode"].replace('"', "").replace("'", "").strip()
 
         if "special_price" not in data:
