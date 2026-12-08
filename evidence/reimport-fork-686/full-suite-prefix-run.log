@@ -1,0 +1,389 @@
+........................................................................ [  4%]
+........................................................................ [  9%]
+........................................................................ [ 14%]
+.......................................F................................ [ 19%]
+.............................................F.......................... [ 24%]
+........................................................................ [ 29%]
+........................................................................ [ 34%]
+........................................................................ [ 38%]
+........................................................................ [ 43%]
+........................................................................ [ 48%]
+........................................................................ [ 53%]
+........................................................................ [ 58%]
+........................................................................ [ 63%]
+........................................................................ [ 68%]
+........................................................................ [ 72%]
+.....................................................................sss [ 77%]
+s....................................................................... [ 82%]
+........................................................................ [ 87%]
+........................................................................ [ 92%]
+..s...................s....s............................................ [ 97%]
+..........................................                               [100%]
+=================================== FAILURES ===================================
+_________________________ test_import_into_scratch_db __________________________
+
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-am6h8rcl/test_import_into_scratch_db3')
+dhr1_products = [Product(product='NV', product_id='1542932', brand='Victory', quantity='', unit='', price=Decimal('3.31'), unit_price=...ne, initial_price=None, date_added=None, source_file=None, source_row=None, published_date=None, source_url=None), ...]
+dhr20_products = [Product(product='U NK ED LTWT ANKLE 3P 132', product_id='39376199', brand='Nike', quantity='', unit='', price=Decimal...ne, initial_price=None, date_added=None, source_file=None, source_row=None, published_date=None, source_url=None), ...]
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1bc1f81790>
+
+    def test_import_into_scratch_db(tmp_path, dhr1_products, dhr20_products, monkeypatch):
+        from tests._db_provision import (
+            deprovision,
+            provision_scratch,
+            require_local_postgres,
+        )
+    
+        require_local_postgres()
+        from service.db.psql import PostgresDatabase
+        from crawler.store.output import ChainWriter, create_archive
+    
+        prov = provision_scratch(with_schema=True)
+        try:
+            # The private role needs DML on the tables the superuser created,
+            # and the minimal cjena.fold_runs mirror the importer's freshness
+            # gate (#129) writes to (same prep as the sibling adapter proofs).
+            _su(f"GRANT USAGE ON SCHEMA public TO {prov.role}", prov.database)
+            _su(
+                f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES "
+                f"IN SCHEMA public TO {prov.role}",
+                prov.database,
+            )
+            _su(
+                f"GRANT USAGE, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {prov.role}",
+                prov.database,
+            )
+            _su("CREATE SCHEMA IF NOT EXISTS cjena", prov.database)
+            _su(
+                "CREATE TABLE IF NOT EXISTS cjena.fold_runs ("
+                "chain_id INTEGER NOT NULL REFERENCES chains(id), "
+                "price_date DATE NOT NULL, "
+                "folded_at TIMESTAMPTZ NOT NULL, "
+                "verdict TEXT NOT NULL, "
+                "gate_reason TEXT, "
+                "prices_in INTEGER, "
+                "n_stores INTEGER, "
+                "PRIMARY KEY (chain_id, price_date))",
+                prov.database,
+            )
+            _su(f"GRANT USAGE ON SCHEMA cjena TO {prov.role}", prov.database)
+            _su(
+                f"GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA cjena "
+                f"TO {prov.role}",
+                prov.database,
+            )
+    
+            db = PostgresDatabase(prov.dsn, min_size=1, max_size=2)
+            # Point the real importer at the scratch DSN, never the live DB.
+            monkeypatch.setattr(importer, "db", db)
+    
+            # Build the archive the crawler would write for the two files:
+            # one physical store per file.
+            day = tmp_path / "2026-12-07"
+            writer = ChainWriter(day / "deichmann")
+            store1 = Store(
+                chain="deichmann",
+                store_id="DHR1",
+                name="Deichmann ZAGREB AVENUE MALL AVENIJA DUBROVNIK 16",
+                store_type="store",
+                city="",
+                street_address="",
+                zipcode="",
+                items=dhr1_products,
+            )
+            store20 = Store(
+                chain="deichmann",
+                store_id="DHR20",
+                name="Deichmann SPLIT CITY CENTER ONE VUKOVARSKA 207",
+                store_type="store",
+                city="",
+                street_address="",
+                zipcode="",
+                items=dhr20_products,
+            )
+            writer.add(store1)
+            writer.add(store20)
+            writer.finish()
+    
+            archive = tmp_path / "2026-12-07.zip"
+            create_archive(day, archive)
+    
+            async def _go():
+                await db.connect()
+                try:
+                    failed = await importer.import_archive(
+                        archive, compute_stats_flag=False
+                    )
+                    assert failed == []
+    
+                    async with db._get_conn() as conn:
+                        n_prices = await conn.fetchval("SELECT count(*) FROM prices")
+                        n_stores = await conn.fetchval("SELECT count(*) FROM stores")
+                        n_products = await conn.fetchval(
+                            "SELECT count(*) FROM chain_products WHERE chain_id = "
+                            "(SELECT id FROM chains WHERE code = 'deichmann')"
+                        )
+                        n_fresh = await conn.fetchval(
+                            "SELECT count(*) FROM cjena.fold_runs WHERE chain_id = "
+                            "(SELECT id FROM chains WHERE code = 'deichmann')"
+                        )
+                    return n_prices, n_stores, n_products, n_fresh
+                finally:
+                    await db.close()
+    
+>           n_prices, n_stores, n_products, n_fresh = asyncio.run(_go())
+                                                      ^^^^^^^^^^^^^^^^^^
+
+tests/crawler/store/test_deichmann.py:358: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def _go():
+        await db.connect()
+        try:
+            failed = await importer.import_archive(
+                archive, compute_stats_flag=False
+            )
+>           assert failed == []
+E           AssertionError: assert ['deichmann'] == []
+E             
+E             Left contains one more item: 'deichmann'
+E             Use -v to get more diff
+
+tests/crawler/store/test_deichmann.py:341: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    importer:import.py:715 Failed to import chain deichmann
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/cjena-crawler/reimport-fork-686/service/db/import.py", line 713, in _import
+    await process_chain(price_date, chain_dir, barcodes)
+  File "/home/tomi/worktrees/cjena-crawler/reimport-fork-686/service/db/import.py", line 628, in process_chain
+    summary = await process_prices(
+              ^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/reimport-fork-686/service/db/import.py", line 575, in process_prices
+    n_inserted = await db.add_many_prices(prices_to_create)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tomi/worktrees/cjena-crawler/reimport-fork-686/service/db/psql.py", line 784, in add_many_prices
+    result = await conn.execute(
+             ^^^^^^^^^^^^^^^^^^^
+    ...<51 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/reimport-fork-686/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 349, in execute
+    result = await self._protocol.query(query, timeout)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 375, in query
+asyncpg.exceptions.CardinalityViolationError: ON CONFLICT DO UPDATE command cannot affect row a second time
+HINT:  Ensure that no rows proposed for insertion within the same command have duplicate constrained values.
+ERROR    importer:import.py:721 Failed to import 1 chain(s): deichmann
+_________________________ test_import_into_scratch_db __________________________
+
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-am6h8rcl/test_import_into_scratch_db4')
+crawler = <crawler.store.europa92.Europa92Crawler object at 0x7f1bc1d292b0>
+products_7 = [Product(product='Majica logo kr lager', product_id='1005454 7184-L', brand='Mustang', quantity='', unit='kom', price=...ne, initial_price=None, date_added=None, source_file=None, source_row=None, published_date=None, source_url=None), ...]
+products_22 = [Product(product='Hlače', product_id='0613-2832', brand='UZORAK', quantity='', unit='kom', price=Decimal('15.99'), uni...ne, initial_price=None, date_added=None, source_file=None, source_row=None, published_date=None, source_url=None), ...]
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f1bbd0c1950>
+
+    def test_import_into_scratch_db(
+        tmp_path, crawler, products_7, products_22, monkeypatch
+    ):
+        from tests._db_provision import (
+            deprovision,
+            provision_scratch,
+            require_local_postgres,
+        )
+    
+        require_local_postgres()
+        from service.db.psql import PostgresDatabase
+        from crawler.store.output import ChainWriter, create_archive
+    
+        prov = provision_scratch(with_schema=True)
+        try:
+            # The private role needs DML on the tables the superuser created,
+            # and the minimal cjena.fold_runs mirror the importer's freshness
+            # gate (#129) writes to (same prep as the sibling adapter proofs).
+            _su(f"GRANT USAGE ON SCHEMA public TO {prov.role}", prov.database)
+            _su(
+                f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES "
+                f"IN SCHEMA public TO {prov.role}",
+                prov.database,
+            )
+            _su(
+                f"GRANT USAGE, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {prov.role}",
+                prov.database,
+            )
+            _su("CREATE SCHEMA IF NOT EXISTS cjena", prov.database)
+            _su(
+                "CREATE TABLE IF NOT EXISTS cjena.fold_runs ("
+                "chain_id INTEGER NOT NULL REFERENCES chains(id), "
+                "price_date DATE NOT NULL, "
+                "folded_at TIMESTAMPTZ NOT NULL, "
+                "verdict TEXT NOT NULL, "
+                "gate_reason TEXT, "
+                "prices_in INTEGER, "
+                "n_stores INTEGER, "
+                "PRIMARY KEY (chain_id, price_date))",
+                prov.database,
+            )
+            _su(f"GRANT USAGE ON SCHEMA cjena TO {prov.role}", prov.database)
+            _su(
+                f"GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA cjena "
+                f"TO {prov.role}",
+                prov.database,
+            )
+    
+            db = PostgresDatabase(prov.dsn, min_size=1, max_size=2)
+            # Point the real importer at the scratch DSN, never the live DB.
+            monkeypatch.setattr(importer, "db", db)
+    
+            # Build the archive the crawler would write for the two fixture
+            # stores, with the store details parsed from their file names.
+            day = tmp_path / "2026-12-07"
+            writer = ChainWriter(day / "europa92")
+            store7 = crawler.build_store("7", "Importanne", FILE_7)
+            store7.items = products_7
+            store22 = crawler.build_store("22", "Split Joker", FILE_22)
+            store22.items = products_22
+            writer.add(store7)
+            writer.add(store22)
+            writer.finish()
+    
+            archive = tmp_path / "2026-12-07.zip"
+            create_archive(day, archive)
+    
+            async def _go():
+                await db.connect()
+                try:
+                    failed = await importer.import_archive(
+                        archive, compute_stats_flag=False
+                    )
+                    assert failed == []
+    
+                    async with db._get_conn() as conn:
+                        n_prices = await conn.fetchval("SELECT count(*) FROM prices")
+                        n_stores = await conn.fetchval("SELECT count(*) FROM stores")
+                        n_products = await conn.fetchval(
+                            "SELECT count(*) FROM chain_products WHERE chain_id = "
+                            "(SELECT id FROM chains WHERE code = 'europa92')"
+                        )
+                        n_fresh = await conn.fetchval(
+                            "SELECT count(*) FROM cjena.fold_runs WHERE chain_id = "
+                            "(SELECT id FROM chains WHERE code = 'europa92')"
+                        )
+                        # The anchor price and the city made it into the DB.
+                        n_anchor = await conn.fetchval(
+                            "SELECT count(*) FROM prices WHERE anchor_price IS NOT NULL"
+                        )
+                        n_city = await conn.fetchval(
+                            "SELECT count(*) FROM stores WHERE city != ''"
+                        )
+                    return n_prices, n_stores, n_products, n_fresh, n_anchor, n_city
+                finally:
+                    await db.close()
+    
+>           result = asyncio.run(_go())
+                     ^^^^^^^^^^^^^^^^^^
+
+tests/crawler/store/test_europa92.py:397: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def _go():
+        await db.connect()
+        try:
+            failed = await importer.import_archive(
+                archive, compute_stats_flag=False
+            )
+>           assert failed == []
+E           AssertionError: assert ['europa92'] == []
+E             
+E             Left contains one more item: 'europa92'
+E             Use -v to get more diff
+
+tests/crawler/store/test_europa92.py:373: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    importer:import.py:715 Failed to import chain europa92
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/cjena-crawler/reimport-fork-686/service/db/import.py", line 713, in _import
+    failed = []
+            ^^^
+  File "/home/tomi/worktrees/cjena-crawler/reimport-fork-686/service/db/import.py", line 628, in process_chain
+    store_map = await process_stores(stores_path, chain_id)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+        chain_id,
+    
+  File "/home/tomi/worktrees/cjena-crawler/reimport-fork-686/service/db/import.py", line 575, in process_prices
+    )
+    
+  File "/home/tomi/worktrees/cjena-crawler/reimport-fork-686/service/db/psql.py", line 784, in add_many_prices
+    result = await conn.execute(
+             ^^^^^^^^^^^^^^^^^^^
+    ...<51 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/reimport-fork-686/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 349, in execute
+    result = await self._protocol.query(query, timeout)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 375, in query
+asyncpg.exceptions.CardinalityViolationError: ON CONFLICT DO UPDATE command cannot affect row a second time
+HINT:  Ensure that no rows proposed for insertion within the same command have duplicate constrained values.
+ERROR    importer:import.py:721 Failed to import 1 chain(s): europa92
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /home/tomi/worktrees/cjena-crawler/reimport-fork-686/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_register_contacts.py::test_validate_email_accepts_shapes_and_rejects_garbage
+  /home/tomi/worktrees/cjena-crawler/reimport-fork-686/tests/test_register_contacts.py:192: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    _validate_email(bad)
+
+tests/test_register_contacts.py::test_validate_email_error_never_quotes_the_input
+  /home/tomi/worktrees/cjena-crawler/reimport-fork-686/tests/test_register_contacts.py:204: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    _validate_email(probe_email.replace("example", "exam#ple"))
+
+tests/test_register_contacts.py::test_validate_phone_counts_digits_not_separators
+  /home/tomi/worktrees/cjena-crawler/reimport-fork-686/tests/test_register_contacts.py:217: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    _validate_phone(bad)
+
+tests/test_register_contacts.py::test_validate_phone_error_never_quotes_the_input
+  /home/tomi/worktrees/cjena-crawler/reimport-fork-686/tests/test_register_contacts.py:227: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    _validate_phone("call-me-maybe")
+
+tests/test_register_contacts.py: 10 warnings
+  /home/tomi/worktrees/cjena-crawler/reimport-fork-686/service/routers/users.py:241: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    email = _validate_email(_normalize_optional(payload.email))
+
+tests/test_register_contacts.py::test_invalid_phone_rejected_422
+  /home/tomi/worktrees/cjena-crawler/reimport-fork-686/service/routers/users.py:242: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    phone = _validate_phone(_normalize_optional(payload.phone))
+
+tests/test_users_register.py::test_blank_name_rejected
+  /home/tomi/worktrees/cjena-crawler/reimport-fork-686/.venv/lib/python3.13/site-packages/fastapi/routing.py:328: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    return await dependant.call(**values)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/crawler/store/test_deichmann.py::test_import_into_scratch_db - A...
+FAILED tests/crawler/store/test_europa92.py::test_import_into_scratch_db - As...
+2 failed, 1473 passed, 7 skipped, 17 warnings in 1054.46s (0:17:34)

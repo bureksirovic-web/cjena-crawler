@@ -206,10 +206,13 @@ class PriceImportSummary:
     (chain, date) that the importer accepted (known products, valid
     barcodes); it is the ``prices_in`` value of the freshness row and
     stays stable across re-imports of the same file. ``inserted`` counts
-    the rows that actually landed (``add_many_prices`` is ON CONFLICT DO
-    NOTHING, so a re-import of unchanged data inserts nothing while the
-    publication itself is unchanged). ``stores`` counts the distinct
-    stores among the declared rows (the ``n_stores`` column).
+    the rows that actually landed: ``add_many_prices`` uses a guarded
+    ``ON CONFLICT (...) DO UPDATE ... WHERE ... IS DISTINCT FROM``
+    (cjena-hr#686, upstream #31), so its rowcount is inserted + updated
+    rows — a re-import of unchanged data is a no-op and counts nothing,
+    while a re-import carrying corrected prices applies them and counts
+    them. ``stores`` counts the distinct stores among the declared rows
+    (the ``n_stores`` column).
     """
 
     inserted: int

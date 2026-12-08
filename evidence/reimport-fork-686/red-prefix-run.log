@@ -1,0 +1,165 @@
+FF.FF.                                                                   [100%]
+=================================== FAILURES ===================================
+__________________ test_add_many_prices_has_guarded_do_update __________________
+
+    def test_add_many_prices_has_guarded_do_update():
+        sql = _add_many_prices_sql()
+        # The verified conflict target (psql.sql: UNIQUE (chain_product_id,
+        # store_id, price_date)) — a bare DO NOTHING is gone from this method.
+>       assert "ON CONFLICT DO NOTHING" not in sql
+E       AssertionError: assert 'ON CONFLICT DO NOTHING' not in 'INSERT INTO...            '
+E         
+E         'ON CONFLICT DO NOTHING' is contained here:
+E         Strings contain only whitespace, escaping them using repr()
+E           '          ON CONFLICT DO NOTHING\n                '
+
+tests/test_reimport_31_686.py:95: AssertionError
+________________ test_reimport_changed_price_applies_correction ________________
+
+scratch_provision = ScratchProvision(role='cjena_scratch_2044963_5810db3d', database='cjena_scratchdb_2044963_fd3283db', dsn=<redacted-password>)
+
+    def test_reimport_changed_price_applies_correction(scratch_provision):
+        """(a) A corrected price on re-import overwrites the stale value and
+        is counted in the rowcount."""
+        prov = scratch_provision
+    
+        async def _go():
+            db = PostgresDatabase(prov.dsn, min_size=1, max_size=2)
+            await db.connect()
+            try:
+                cp_id, store_id = await _setup(db)
+                first = await db.add_many_prices([_price(cp_id, store_id, "9.99")])
+                # Same key, corrected price: the whole point of the fix.
+                second = await db.add_many_prices([_price(cp_id, store_id, "5.55")])
+                async with db._get_conn() as conn:
+                    row = await conn.fetchrow(
+                        "SELECT regular_price FROM prices "
+                        "WHERE chain_product_id = $1 AND store_id = $2 "
+                        "AND price_date = $3",
+                        cp_id,
+                        store_id,
+                        date(2026, 12, 6),
+                    )
+                return first, second, row["regular_price"]
+            finally:
+                await db.close()
+    
+        first, second, stored = _run(_go())
+        assert first == 1, "initial import must count the inserted row"
+>       assert second == 1, "a changed re-import must count the updated row"
+E       AssertionError: a changed re-import must count the updated row
+E       assert 0 == 1
+
+tests/test_reimport_31_686.py:236: AssertionError
+___________________ test_provenance_columns_kept_on_conflict ___________________
+
+scratch_provision = ScratchProvision(role='cjena_scratch_2044963_501ec220', database='cjena_scratchdb_2044963_f68fd819', dsn=<redacted-password>)
+
+    def test_provenance_columns_kept_on_conflict(scratch_provision):
+        """(c) Conservative choice: provenance keeps first-import values; a
+        corrected re-import updates the price but not source_file/source_row/
+        published_date/source_url."""
+        prov = scratch_provision
+    
+        async def _go():
+            db = PostgresDatabase(prov.dsn, min_size=1, max_size=2)
+            await db.connect()
+            try:
+                cp_id, store_id = await _setup(db)
+                await db.add_many_prices(
+                    [
+                        _price(
+                            cp_id,
+                            store_id,
+                            "9.99",
+                            source_file="file-a.csv",
+                            source_row="42",
+                            published_date=date(2026, 12, 1),
+                            source_url="https://example.com/a",
+                        )
+                    ]
+                )
+                # Corrected price from a *different* file: price updates,
+                # provenance stays at first import.
+                await db.add_many_prices(
+                    [
+                        _price(
+                            cp_id,
+                            store_id,
+                            "5.55",
+                            source_file="file-b.csv",
+                            source_row="77",
+                            published_date=date(2026, 12, 5),
+                            source_url="https://example.com/b",
+                        )
+                    ]
+                )
+                async with db._get_conn() as conn:
+                    row = await conn.fetchrow(
+                        "SELECT regular_price, source_file, source_row, "
+                        "published_date, source_url FROM prices "
+                        "WHERE chain_product_id = $1 AND store_id = $2 "
+                        "AND price_date = $3",
+                        cp_id,
+                        store_id,
+                        date(2026, 12, 6),
+                    )
+                return row
+            finally:
+                await db.close()
+    
+        row = _run(_go())
+>       assert row["regular_price"] == Decimal("5.55")
+E       AssertionError: assert Decimal('9.99') == Decimal('5.55')
+E        +  where Decimal('5.55') = Decimal('5.55')
+
+tests/test_reimport_31_686.py:347: AssertionError
+__________________ test_mixed_batch_counts_only_changed_rows ___________________
+
+scratch_provision = ScratchProvision(role='cjena_scratch_2044963_b9826b86', database='cjena_scratchdb_2044963_98500f2f', dsn=<redacted-password>)
+
+    def test_mixed_batch_counts_only_changed_rows(scratch_provision):
+        """(d) A batch with one unchanged, one changed and one new row counts
+        exactly 2 (changed + new), not 3. Each row uses a distinct conflict
+        key (within-batch duplicates are a separate case — see
+        test_within_batch_duplicates_do_not_raise)."""
+        prov = scratch_provision
+    
+        async def _go():
+            db = PostgresDatabase(prov.dsn, min_size=1, max_size=2)
+            await db.connect()
+            try:
+                cp_id, store_id = await _setup(db)
+                # Seed two rows on distinct dates.
+                await db.add_many_prices(
+                    [
+                        _price(cp_id, store_id, "9.99", price_date=date(2026, 12, 6)),
+                        _price(cp_id, store_id, "1.11", price_date=date(2026, 12, 7)),
+                    ]
+                )
+                batch = await db.add_many_prices(
+                    [
+                        # unchanged -> no-op
+                        _price(cp_id, store_id, "9.99", price_date=date(2026, 12, 6)),
+                        # changed -> counted
+                        _price(cp_id, store_id, "8.88", price_date=date(2026, 12, 7)),
+                        # new row -> counted
+                        _price(cp_id, store_id, "4.44", price_date=date(2026, 12, 8)),
+                    ]
+                )
+                return batch
+            finally:
+                await db.close()
+    
+        batch = _run(_go())
+>       assert batch == 2, f"expected exactly the changed + new rows, got {batch}"
+E       AssertionError: expected exactly the changed + new rows, got 1
+E       assert 1 == 2
+
+tests/test_reimport_31_686.py:388: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_reimport_31_686.py::test_add_many_prices_has_guarded_do_update
+FAILED tests/test_reimport_31_686.py::test_reimport_changed_price_applies_correction
+FAILED tests/test_reimport_31_686.py::test_provenance_columns_kept_on_conflict
+FAILED tests/test_reimport_31_686.py::test_mixed_batch_counts_only_changed_rows
+4 failed, 2 passed in 10.98s
