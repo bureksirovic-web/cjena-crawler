@@ -1,0 +1,10 @@
+Live adapter run, 2026-12-09 (issue cjena-hr #968), 2 requests:
+  GET https://webljekarna.vasezdravlje.com/sidrene-cijene -> 301 -> /objava-cjenika 200
+  GET .../Documents/cjenici/vasezdravlje-hr/aktualni.csv?v=1796768767 -> 200
+
+n_stores 1 n_products 7251 n_prices 7251
+Store: name="Ljekarne Vaše zdravlje webshop" store_id="webshop" store_type="webshop"
+First product: Klompe Bio-Soft 601 Crne, 35 | barcode vasezdravlje:C048777 |
+  price 41.14 | unit_price 41.14 | anchor 41.14 (2026-09-10) | available False
+Sale rows (posebni_oblik_prodaje=1): 91, special_sale_type "Kataloška akcija"
+Matches tests/test_vasezdravlje.py fixture parses and the daily.EXPECTED baseline (1, 7_251, 7_251).
