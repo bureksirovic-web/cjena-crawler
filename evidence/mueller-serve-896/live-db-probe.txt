@@ -1,0 +1,20 @@
+# Live staging DB probe (cjena_ro @127.0.0.1:5432/cjena) — read-only, 2026-12-08
+
+## public.stores for Müller (the served source): type='' + NULL address/city/zipcode
+type distinct: []
+address NULL: 95 city NULL: 95 zipcode NULL: 95 / 95
+
+## cjena.store_town for Müller (the mapping the query joins): real address+city, 95/95
+address NULL: 0 city NULL: 0 zipcode NULL: 95
+mueller:1947 -> addr=Trg bana Josipa Jelačića 8 city=Zagreb
+mueller:4983 -> addr=Murvica 1 city=Zadar
+
+## NEW projection run read-only on the live DB — Zadar Müller now serves address+city:
+4955 | store_type=(null) | address=Ulica Akcije Maslenica 1 | city=Zadar
+4983 | store_type=(null) | address=Murvica 1 | city=Zadar
+5002 | store_type=(null) | address=Stjepana Radića 2 | city=Zadar
+5093 | store_type=(null) | address=Ulica Matije Gupca 59 | city=Zadar
+
+## store_type='prodavaonica' exists NOWHERE in the live DB for Müller (only in enrichment CSV / 2026-12-08 crawl):
+0 rows with type=prodavaonica among mueller
+  -> serving 'prodavaonica' needs a public.stores.type data backfill (follow-up), not a projection change.
