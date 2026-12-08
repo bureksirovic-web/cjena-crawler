@@ -8,6 +8,7 @@ from urllib.parse import urljoin
 from bs4 import BeautifulSoup
 from lxml import etree  # type: ignore
 
+from common.barcodes import is_all_zero_barcode
 from crawler.store.models import Product, Store
 
 from .base import BaseCrawler
@@ -283,16 +284,38 @@ class TrgocentarCrawler(BaseCrawler):
             product_elems = root.xpath("//cjenik")
             self.check_xml_columns(product_elems)
 
+            # cjena-hr#845 (S2, data): Trgocentar uses all-zero barcodes as
+            # chain sample slots — measured 2026-12-08: <cjenik> row sif_art
+            # 3201830 "BOCA ŽABA 0,20" carries ean_kod 0000000000000 and
+            # resolves as a real product page. No GS1 company prefix is ever
+            # assigned all-zeros, so the code is a slot, not a barcode. The
+            # row is dropped (the issue's "drop or badge" — drop is chosen
+            # because the slot resolves as a real product otherwise).
+            skipped_all_zero = 0
             for product_elem in product_elems:
                 try:
                     product = self.parse_xml_product(product_elem)
-                    products.append(product)
                 except Exception as e:
                     logger.warning(
                         f"Failed to parse product: {etree.tostring(product_elem)}: {e}",
                         exc_info=True,
                     )
                     continue
+                if is_all_zero_barcode(product.barcode):
+                    skipped_all_zero += 1
+                    logger.debug(
+                        f"Skipping all-zero-barcode sample slot "
+                        f"(cjena-hr#845): {product.product!r} "
+                        f"barcode {product.barcode!r}"
+                    )
+                    continue
+                products.append(product)
+
+            if skipped_all_zero:
+                logger.info(
+                    f"Trgocentar: skipped {skipped_all_zero} row(s) with "
+                    f"all-zero barcode (chain sample slot, cjena-hr#845)"
+                )
 
             logger.debug(f"Parsed {len(products)} products from XML")
             return products

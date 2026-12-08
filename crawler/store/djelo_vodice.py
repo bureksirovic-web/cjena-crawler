@@ -10,6 +10,7 @@ from urllib.parse import unquote
 import openpyxl
 from bs4 import BeautifulSoup
 
+from common.barcodes import is_all_zero_barcode
 from crawler.store.models import Product, Store
 
 from .base import BaseCrawler, CrawlerBlocked
@@ -302,6 +303,7 @@ class DjeloVodiceCrawler(BaseCrawler):
             )
 
         products = []
+        skipped_all_zero = 0
         for row_idx, row in enumerate(rows, start=2):
             if not any(cell_str(value) for value in row):
                 continue
@@ -327,12 +329,27 @@ class DjeloVodiceCrawler(BaseCrawler):
                 if self.parse_bool(cell(row, "Akcija")):
                     data["special_price"] = data["price"]
                 data = self.fix_product_data(data)
+                # cjena-hr#845 (S2, data): Djelo Vodice uses all-zero
+                # barcodes as chain sample slots — measured 2026-12-08:
+                # row 016258 "KNJIGA RAZNA" carries Barkod 0000000000000
+                # and resolves as a real product page. No GS1 company
+                # prefix is ever assigned all-zeros, so the code is a
+                # slot, not a barcode; the row is dropped (checked after
+                # fix_product_data, where the barcode is final).
+                if is_all_zero_barcode(data["barcode"]):
+                    skipped_all_zero += 1
+                    continue
                 products.append(Product(**data))
             except Exception as e:
                 row_txt = "; ".join("" if v is None else str(v) for v in row)
                 logger.warning(f"Failed to parse row {row_idx}: `{row_txt}`: {e}")
                 continue
 
+        if skipped_all_zero:
+            logger.info(
+                f"Djelo Vodice: skipped {skipped_all_zero} row(s) with "
+                f"all-zero barcode (chain sample slot, cjena-hr#845)"
+            )
         logger.debug(f"Parsed {len(products)} products for store {store_id}")
         return store, products
 
