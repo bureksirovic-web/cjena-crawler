@@ -162,3 +162,24 @@ locator endpoints are identified; the framework is ready for it.
 None. Both directed chains are implemented and verified live. The only
 caveat is NTL's weak address join (~36 %), which is a data-quality gap lane 3
 must fall through on, not a defect in this lane.
+## S2 fixes from hydrogen on PR #197 (2026-12-09)
+
+Three S2 findings on this lane's `crawler/store/locator.py` were fixed in a
+follow-up commit on `lane/locator-177`; full details in
+`locator-197-fix-report.md` (untracked: not in this lane's commit globs).
+
+1. **Resource leak** — `fetch_chain_locator` now closes the `LocatorHttp` it
+   creates (try/finally); `LocatorHttp` gained `__enter__`/`__exit__`, and
+   caller-supplied clients stay the caller's responsibility (documented).
+2. **Redirects bypassed robots.txt + throttling** — `follow_redirects=False`;
+   `get()` follows redirects manually hop by hop, re-running the robots
+   check (fetching the target host's robots.txt on cross-host hops) and the
+   per-host throttle on every redirect target; `MAX_REDIRECTS = 10` bounds
+   loops. robots.txt's own 3xx hops are followed manually too.
+3. **robots.txt failures defaulted to allow-all** — now fail closed
+   (disallow all) on 5xx/429/network errors per RFC 9309; allow-all kept
+   only for 4xx-except-429. New `LocatorHttpStatus` carries the status code.
+
+Verification: `uv run pytest tests/test_locator.py -q` → 29 passed
+(11 new tests); `ruff check` + `ruff format --check` clean on both owned
+files. Not merged.

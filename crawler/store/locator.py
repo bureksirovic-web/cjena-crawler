@@ -29,7 +29,12 @@ Network etiquette (mandatory, geo-177-contract.md)
 Every request goes through :class:`LocatorHttp`, which enforces, per host:
 
 * at most one request per second (:attr:`LocatorHttp.MIN_INTERVAL`),
-* ``robots.txt`` fetched and honoured before the first crawl request,
+* ``robots.txt`` fetched and honoured before the first crawl request;
+  redirects are followed manually, hop by hop, and every redirect target
+  is re-checked against ``robots.txt`` and throttled before it is fetched,
+* ``robots.txt`` failures fail closed (RFC 9309): 4xx except 429 is
+  treated as "no rules" (allow all), while 429, 5xx and network errors
+  disallow everything for that host,
 * a generic user agent,
 * a timeout plus exactly one retry on a transient failure,
 * a log line (timestamp, method, URL, status, bytes) for every fetch,
@@ -50,7 +55,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx
@@ -76,12 +81,24 @@ class LocatorError(Exception):
     """A locator fetch or parse failed in a way the caller should report."""
 
 
+class LocatorHttpStatus(LocatorError):
+    """An HTTP error response; :attr:`status_code` carries the status."""
+
+    def __init__(self, message: str, status_code: int):
+        super().__init__(message)
+        self.status_code = status_code
+
+
 class LocatorUnsupported(LocatorError):
     """No locator fetcher is registered for this chain code."""
 
 
 class LocatorBlocked(LocatorError):
     """Upstream refuses us: robots.txt disallow, or an HTTP 403."""
+
+    def __init__(self, message: str, status_code: int | None = None):
+        super().__init__(message)
+        self.status_code = status_code
 
 
 @dataclass(frozen=True)
@@ -131,6 +148,11 @@ class LocatorHttp:
     Enforces the network etiquette in the module docstring. Pass a
     ``transport`` (e.g. ``httpx.MockTransport``) and ``min_interval=0`` in
     tests to avoid live network access and sleeps.
+
+    Owns an ``httpx.Client`` connection pool: close it with :meth:`close`
+    (or ``with LocatorHttp() as http:``) when you are done. Callers that
+    pass a client into :func:`fetch_chain_locator` keep ownership and must
+    close it themselves.
     """
 
     USER_AGENT = (
@@ -145,6 +167,8 @@ class LocatorHttp:
     RETRY_BACKOFF = 2.0
     """Seconds to wait before the retry attempt."""
     RETRY_STATUS = frozenset({408, 425, 429, 500, 502, 503, 504})
+    MAX_REDIRECTS = 10
+    """Maximum redirects followed per request before giving up."""
 
     def __init__(
         self,
@@ -162,7 +186,10 @@ class LocatorHttp:
         self._robots: dict[str, RobotFileParser | None] = {}
         self._client = httpx.Client(
             timeout=self.TIMEOUT,
-            follow_redirects=True,
+            # Redirects are followed manually in get()/_ensure_robots() so
+            # every hop can be re-checked against robots.txt and throttled;
+            # httpx's internal following would bypass both (S2 finding #2).
+            follow_redirects=False,
             transport=transport,
             headers={
                 "User-Agent": self.USER_AGENT,
@@ -171,7 +198,14 @@ class LocatorHttp:
         )
 
     def close(self) -> None:
+        """Close the underlying connection pool."""
         self._client.close()
+
+    def __enter__(self) -> LocatorHttp:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
 
     # -- etiquette primitives ------------------------------------------------
 
@@ -201,24 +235,56 @@ class LocatorHttp:
     def _ensure_robots(self, url: str) -> None:
         """Fetch and parse robots.txt for this host once; cache the result.
 
-        A missing or unparsable robots.txt means "no rules", i.e. allow all,
-        which is what :class:`RobotFileParser` does with an empty rule set.
+        Failure modes are handled asymmetrically, per RFC 9309:
+
+        * 2xx: the file is parsed; unparsable content degrades to "no
+          rules", i.e. allow all (what :class:`RobotFileParser` does with
+          an empty rule set).
+        * 4xx except 429 (e.g. 403/404/410): MAY be treated as empty,
+          i.e. allow all.
+        * 429, 5xx and network failures: FAIL CLOSED — every path on the
+          host is disallowed for the lifetime of this client, so a
+          transient outage never silently turns into allow-all scraping.
         """
         parts = urlsplit(url)
         host = parts.netloc
         if host in self._robots:
             return
         robots_url = f"{parts.scheme}://{host}/robots.txt"
-        parser: RobotFileParser | None = None
+        parser: RobotFileParser | None
         try:
             resp = self._fetch(robots_url)
+            # robots.txt itself may redirect (e.g. www -> apex); follow
+            # those hops manually — the redirect target IS the robots
+            # file, so no rules re-check applies to it.
+            hops = 0
+            while (
+                300 <= resp.status_code < 400
+                and resp.headers.get("location") is not None
+                and hops < self.MAX_REDIRECTS
+            ):
+                resp = self._fetch(urljoin(robots_url, resp.headers["location"]))
+                hops += 1
             parser = RobotFileParser()
             parser.parse(resp.text.splitlines())
         except LocatorError as exc:
-            logger.info(
-                "locator: no usable robots.txt for %s (%s); allowing all", host, exc
-            )
-            parser = None
+            status = getattr(exc, "status_code", None)
+            if status is not None and status < 500 and status != 429:
+                logger.info(
+                    "locator: robots.txt for %s returned HTTP %s; allowing all",
+                    host,
+                    status,
+                )
+                parser = None
+            else:
+                logger.info(
+                    "locator: robots.txt for %s unavailable (%s); "
+                    "failing closed (disallow all)",
+                    host,
+                    exc,
+                )
+                parser = RobotFileParser()
+                parser.parse(["User-agent: *", "Disallow: /"])
         self._robots[host] = parser
 
     def _allowed(self, url: str) -> bool:
@@ -244,22 +310,41 @@ class LocatorHttp:
 
             self._log(method, url, resp.status_code, len(resp.content))
             if resp.status_code == 403:
-                raise LocatorBlocked(f"{url}: HTTP 403, upstream refused")
+                raise LocatorBlocked(
+                    f"{url}: HTTP 403, upstream refused", status_code=403
+                )
             if resp.status_code < 400:
                 return resp
             if resp.status_code in self.RETRY_STATUS and attempt < self.MAX_ATTEMPTS:
                 time.sleep(self.retry_backoff)
                 continue
-            raise LocatorError(f"{url}: HTTP {resp.status_code}")
+            raise LocatorHttpStatus(f"{url}: HTTP {resp.status_code}", resp.status_code)
 
         raise LocatorError(f"{url}: exhausted {self.MAX_ATTEMPTS} attempts")
 
     def get(self, url: str) -> httpx.Response:
-        """GET a URL after honouring robots.txt for its host."""
-        self._ensure_robots(url)
-        if not self._allowed(url):
-            raise LocatorBlocked(f"{url}: disallowed by robots.txt")
-        return self._fetch(url)
+        """GET a URL after honouring robots.txt for its host.
+
+        Redirects are followed manually, hop by hop: every redirect target
+        gets its own ``robots.txt`` check (fetching and caching that host's
+        robots.txt if the hop crosses hosts) and its own throttle slot
+        before it is fetched, so a redirect to a disallowed path or another
+        host cannot bypass the etiquette rules (S2 finding #2).
+        """
+        current = url
+        for _ in range(self.MAX_REDIRECTS + 1):
+            self._ensure_robots(current)
+            if not self._allowed(current):
+                raise LocatorBlocked(f"{current}: disallowed by robots.txt")
+            resp = self._fetch(current)
+            if resp.status_code < 300 or resp.status_code >= 400:
+                return resp
+            location = resp.headers.get("location")
+            if location is None:
+                # 3xx without a Location header: nothing to follow.
+                return resp
+            current = urljoin(current, location)
+        raise LocatorError(f"{url}: more than {self.MAX_REDIRECTS} redirects")
 
     def get_json(self, url: str) -> object:
         resp = self.get(url)
@@ -304,10 +389,17 @@ def fetch_chain_locator(
 ) -> list[LocatorHit]:
     """Return every store the named chain's official locator publishes.
 
+    When ``http`` is None, a :class:`LocatorHttp` is created for this call
+    and closed again before returning — its connection pool would otherwise
+    leak sockets/file descriptors on repeated calls (S2 finding #1). When
+    ``http`` is passed, the caller owns it and is responsible for closing
+    it (or use it as a context manager: ``with LocatorHttp() as http:``).
+
     Raises:
         LocatorUnsupported: no fetcher is registered for ``chain_code``; the
             caller should fall through to the geocoder.
-        LocatorBlocked: robots.txt disallows, or the upstream returns 403.
+        LocatorBlocked: robots.txt disallows (including fail-closed hosts),
+            or the upstream returns 403.
         LocatorError: the fetch or parse failed.
     """
     fn = _FETCHERS.get(chain_code)
@@ -316,7 +408,13 @@ def fetch_chain_locator(
             f"no store locator registered for chain {chain_code!r}; "
             f"supported: {supported_chains()}"
         )
-    return fn(http if http is not None else LocatorHttp())
+    if http is not None:
+        return fn(http)
+    owned = LocatorHttp()
+    try:
+        return fn(owned)
+    finally:
+        owned.close()
 
 
 # -- Konzum -----------------------------------------------------------------
