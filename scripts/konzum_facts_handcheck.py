@@ -93,9 +93,11 @@ async def main() -> int:
                 continue
             checks: list[str] = []
             # nutrition: independent proximity regex vs stored jsonb
-            stored = (
-                (row["nutrition"] or {}).get("values", {}) if row["nutrition"] else {}
-            )
+            # asyncpg returns jsonb as str; parse defensively either way.
+            nut = row["nutrition"]
+            if isinstance(nut, str):
+                nut = json.loads(nut) if nut else {}
+            stored = (nut or {}).get("values", {})
             for field, pattern in NUTRIENT_PATTERNS.items():
                 m = re.search(pattern, html)
                 raw_val = dec(m.group(1)) if m else None
