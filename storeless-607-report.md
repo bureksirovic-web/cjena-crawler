@@ -44,7 +44,11 @@ it (#130/#181/#188-tested behaviour stays untouched):
   `radius_km`, `radius_widened` — same conventions as `POST /basket/plan/`.
 - `_build_products_response`: same guard on its town row; radius store ids
   scope the prices, and the rings carry the endpoint's chains filter
-  (round-2 critic fix).
+  (round-2 critic fix). An optional `store_meta` out-dict reports the
+  scope provenance; `GET /v2/search/` and `GET /v2/products/{ean}/` fold
+  `store_source` / `radius_km` / `radius_widened` into their envelopes when
+  a town is given (round-3 critic fix) — all three #607 paths now emit the
+  same additive keys.
 
 The issue's proposed shared `_resolve_town_stores` helper was deliberately
 NOT extracted: the plan and `/v2/stores/` endpoints are covered by their own
@@ -54,7 +58,7 @@ lines of ring SQL; extracting later is a clean follow-up.
 
 ## Tests
 
-`tests/test_storeless607.py` — 9 tests, in-memory FakePool (pattern of
+`tests/test_storeless607.py` — 12 tests, in-memory FakePool (pattern of
 tests/test_nullprice609.py), no live DB:
 
 - basket storeless town → non-empty stores/ranking/cheapest,
@@ -65,8 +69,12 @@ tests/test_nullprice609.py), no live DB:
 - fallback honours chains filter;
 - mapped town unchanged (no separate EXISTS probe, no geospatial SQL issued);
 - search storeless town → radius store's price in scope, out-of-scope store
-  stays out;
-- product detail storeless town → same;
+  stays out; envelope carries `store_source: town_radius`, `radius_km`,
+  `radius_widened`;
+- product detail storeless town → same, payload carries the provenance keys;
+- search + product detail chains-filter regressions: 15 km ring holds only
+  the excluded chain → widening continues to 30 km and prices the requested
+  chain; both ring queries carry the filter (round-3 critic fix);
 - search mapped town unchanged.
 
 Targeted regression re-runs (no full-suite re-run per operator instruction):

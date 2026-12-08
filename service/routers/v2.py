@@ -1326,12 +1326,21 @@ async def _build_products_response(
     chain_codes: list[str] | None,
     include_unavailable: bool = False,
     with_akcija: bool = False,
+    store_meta: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Assemble product payloads with per-chain town-scoped prices.
 
     `with_akcija` (cjena-hr #104): additionally fetch the product's own
     history in the 30-day window before `date` and attach the per-chain
     fake-discount verdict (row key `akcija`). Off for search/list.
+
+    `store_meta` (cjena-hr#607): optional out-dict filled with the
+    provenance of the town's price scope — `store_source`
+    ("store_town"|"town_radius"), `radius_km`, `radius_widened` — the
+    same additive keys GET /v2/basket/ carries. The return type stays a
+    plain list (unowned callers like tests/test_search_relevance_128.py
+    consume it directly); callers that own an envelope dict fold the
+    keys in themselves.
     """
     if not product_ids:
         return []
@@ -1354,8 +1363,21 @@ async def _build_products_response(
         # finds nothing the scope stays empty (documented previous
         # behaviour: no in-town prices for that town).
         if not store_ids and not town.get("town_has_mapping"):
-            radius_rows, _, _ = await _radius_widen_stores(town, chain_codes)
+            radius_rows, radius_km, radius_widened = await _radius_widen_stores(
+                town, chain_codes
+            )
             store_ids = [r["store_id"] for r in radius_rows]
+            # Provenance (cjena-hr#607): mirror GET /v2/basket/ — the
+            # scope only becomes "town_radius" when the fallback actually
+            # found stores; an empty ring keeps the documented empty scope.
+            if radius_rows and store_meta is not None:
+                store_meta["store_source"] = "town_radius"
+                store_meta["radius_km"] = radius_km
+                store_meta["radius_widened"] = radius_widened
+        elif store_meta is not None:
+            store_meta["store_source"] = "store_town"
+            store_meta["radius_km"] = None
+            store_meta["radius_widened"] = False
 
     chain_ids: list[int] | None = None
     if chain_codes is not None:
@@ -1680,12 +1702,16 @@ async def search_products(
         )
         chain_ids = [r["id"] for r in rows]
     matched = await _search_matched_product_ids(q.strip(), limit, chain_ids, fuzzy)
+    # cjena-hr#607: the fallback provenance keys ride on the envelope when
+    # a town is given (same additive keys as GET /v2/basket/).
+    store_meta: dict[str, Any] = {}
     products = await _build_products_response(
         [pid for pid, _ in matched],
         effective_date,
         town,
         chain_codes,  # re-applied to the per-chain price rows, not just the match
         include_unavailable,
+        store_meta=store_meta,
     )
     if town is not None:
         # #128 tier key: priced-in-town results first; town-absent searches
@@ -1694,12 +1720,15 @@ async def search_products(
         # The query is passed so marker words contained in it are exempt
         # from demotion (#218 finding 1).
         products = _apply_town_relevance_tiering(products, q.strip())
-    return {
+    body: dict[str, Any] = {
         "query": q,
         "town": town,
         "date": effective_date.isoformat(),
         "products": products,
     }
+    if town is not None:
+        body.update(store_meta)
+    return body
 
 
 # --------------------------------------------------------------------------
@@ -1786,6 +1815,9 @@ async def product_detail(
     )
     if product is None:
         raise HTTPException(status_code=404, detail=f"Product with EAN {ean} not found")
+    # cjena-hr#607: the fallback provenance keys ride on the payload when
+    # a town is given (same additive keys as GET /v2/basket/).
+    store_meta: dict[str, Any] = {}
     products = await _build_products_response(
         [product["id"]],
         effective_date,
@@ -1793,13 +1825,17 @@ async def product_detail(
         _parse_chain_param(chains),
         include_unavailable,
         with_akcija=True,
+        store_meta=store_meta,
     )
     if not products:
         raise HTTPException(
             status_code=404,
             detail=f"No priced product information found for EAN {ean}",
         )
-    return products[0]
+    payload = products[0]
+    if town is not None:
+        payload.update(store_meta)
+    return payload
 
 
 # --------------------------------------------------------------------------

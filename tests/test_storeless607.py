@@ -479,6 +479,10 @@ def test_search_storeless_town_prices_radius_stores(api):
     assert chains["krk"]["min_price"] == 2.50
     assert "boso" not in chains
     assert _saw_widen_sql(pool)
+    # Round-3 critic blocker: the envelope must carry the provenance keys.
+    assert body["store_source"] == "town_radius"
+    assert body["radius_km"] == 15.0
+    assert body["radius_widened"] is False
 
 
 def test_product_detail_storeless_town_prices_radius_stores(api):
@@ -495,6 +499,10 @@ def test_product_detail_storeless_town_prices_radius_stores(api):
     assert chains["krk"]["min_price"] == 2.50
     assert "boso" not in chains
     assert _saw_widen_sql(pool)
+    # Round-3 critic blocker: the payload must carry the provenance keys.
+    assert payload["store_source"] == "town_radius"
+    assert payload["radius_km"] == 15.0
+    assert payload["radius_widened"] is False
 
 
 def test_product_detail_fallback_chains_filter_widens_past_excluded_ring(api):
@@ -544,6 +552,38 @@ def test_product_detail_fallback_chains_filter_stops_at_15km(api):
     chains = {c["chain"]: c for c in payload["chains"]}
     assert chains["krk"]["min_price"] == 2.50
     assert pool.ring_chains == [["krk"]]
+
+
+def test_search_fallback_chains_filter_widens_past_excluded_ring(api):
+    # Round-3 critic defect: the search path must get the same regression
+    # as the product path. The 15 km ring holds ONLY the excluded chain's
+    # store; with the filter honoured that ring is empty, the widening
+    # continues to 30 km and prices the requested chain's store.
+    pool = _product_pool(
+        STORELESS_TOWN,
+        store_ids=[],
+        has_mapping=False,
+        radius_stores={
+            15000.0: [_store(8, "boso", "OKUCANI", "Ulica 2")],
+            30000.0: [_store(7, "krk", "126330", "Trg 1")],
+        },
+        matched_ids=[101],
+    )
+    r = api(pool).get(
+        SEARCH_URL,
+        params={"q": "artikl", "town": "gornji-bogicevci", "chains": "krk"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    payload = body["products"][0]
+    chains = {c["chain"]: c for c in payload["chains"]}
+    assert chains["krk"]["min_price"] == 2.50
+    # both rings carried the requested chain filter
+    assert pool.ring_chains == [["krk"], ["krk"]]
+    # provenance: widened to the 30 km ring
+    assert body["store_source"] == "town_radius"
+    assert body["radius_km"] == 30.0
+    assert body["radius_widened"] is True
 
 
 def test_search_mapped_town_unchanged(api):
