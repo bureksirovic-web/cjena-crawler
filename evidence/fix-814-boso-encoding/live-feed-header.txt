@@ -1,0 +1,1 @@
+naziv;šifra;marka;neto količina;jedinica mjere;MPC;posebni oblik prodaje;cijena za jedinicu mjere;barkod;ean barkod;bazna cijena
