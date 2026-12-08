@@ -1199,6 +1199,24 @@ async def town_stores(
     upstream's substring city match. Works from the mapping alone; `store_type`
     and `imported` reflect `public.stores` once the import has run.
 
+    cjena-hr#808 (S2): `cjena.store_town` carries NULL `address`/`city`/
+    `zipcode`/`lat`/`lon` for the coordinate-only kiosk rows (method
+    `geocode`, e.g. Tisak/iNovine: the mapping input carried coordinates but
+    no street data — 737 of 5,821 rows on the live DB), while `public.stores`
+    holds the real values for the same stores (imported via the crawler). The
+    towns endpoint used to project ONLY the mapping-table columns, so it
+    returned `address: null, city: null` where `GET /v2/stores/?town=` already
+    had the real data — the town store list rendered code-only fallback names
+    (Delnice: 2 of 10 stores). The projection now falls back column-by-column
+    to the `public.stores` row this query already LEFT JOINs: every
+    `store_town` value is preserved exactly where present, so no existing row
+    changes, and only the NULLs are filled from `public.stores` (measured on
+    the live DB: 736 address, 736 city, 763 zipcode, 977 lat/lon fills).
+    Where BOTH tables carry a value the mapping table stays authoritative, so
+    the residual cross-table drift (68 address / 157 lat disagreements, incl.
+    genuinely different street addresses) is unchanged here and remains a
+    data-side concern, not a projection one.
+
     Issue #188 (S2) — bounded rows + pagination: at most `limit` rows are
     returned per request (default 200, hard cap 2000); `offset` skips rows
     so clients can page through a town. The response carries the additive
@@ -1213,8 +1231,14 @@ async def town_stores(
     rows = await _v2db().fetch(
         """
         SELECT st.chain_code, st.store_code,
-               COALESCE(st.address, st.city) AS address,
-               st.city, st.zipcode, st.lat, st.lon,
+               -- cjena-hr#808: fall back to public.stores (already joined
+               -- below) column-by-column; mapping-table values win where
+               -- present, so existing rows are unchanged and only NULLs fill.
+               COALESCE(st.address, st.city, s.address) AS address,
+               COALESCE(st.city, s.city) AS city,
+               COALESCE(st.zipcode, s.zipcode) AS zipcode,
+               COALESCE(st.lat, s.lat) AS lat,
+               COALESCE(st.lon, s.lon) AS lon,
                s.type AS store_type,
                (s.id IS NOT NULL) AS imported,
                count(*) OVER () AS total_count
