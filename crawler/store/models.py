@@ -37,6 +37,15 @@ class Product(BaseModel):
     )
     date_added: Optional[date] = None  # When the product was added (if available)
 
+    # Per-price provenance (issue #581): where this price was published.
+    # Optional with None defaults, so adapters that publish no provenance are
+    # unaffected; normalization writes an empty cell for a None value, never
+    # a guess.
+    source_file: Optional[str] = None  # Original published file name
+    source_row: Optional[int | str] = None  # Row identifier within that file
+    published_date: Optional[date] = None  # Retailer's list publication date
+    source_url: Optional[str] = None  # URL the file was downloaded from
+
     def __str__(self):
         return f"{self.brand.title()} {self.product.title()} (EAN: {self.barcode})"
 
