@@ -1,0 +1,13 @@
+=== cjena-hr#30 field-preservation evidence (lane kiosk-fields-30, 2026-12-08) ===
+
+--- parsers preserve city/address/postcode into Store (offline, no network) ---
+tisak  make_store -> 'KARLOVAC' '47104' 'Miroslava Krleže 8'
+inovine make_store -> 'Rijeka' '51000' 'Vukovarska 120 (autobusna stanica)'
+inovine padded-code -> 'Rijeka' '51000' 'Vukovarska 120 (autobusna stanica)'
+
+--- registry enrichment/stores.csv: kiosk rows have empty city/address/zipcode ---
+736 kiosk rows, 736 empty city
+sample kiosk registry rows (city/address/zipcode empty, coords present):
+,inovine,009,,,,,45.3420136,14.4143071,
+,inovine,011,,,,,45.362097,14.392881,
+,inovine,012,,,,,45.326134,14.446044,
