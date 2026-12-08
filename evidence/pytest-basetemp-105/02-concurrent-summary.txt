@@ -1,0 +1,4 @@
+RC-a=0 RC-b=0
+BASETEMP-PROBE: /home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-5noroxcu
+BASETEMP-PROBE: /home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-d10j_q29
+residue-after-concurrent: NONE (both cleaned)

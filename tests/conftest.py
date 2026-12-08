@@ -29,10 +29,36 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shutil
 import subprocess
+import tempfile
 
 import pytest
 from _pytest.reports import TestReport
+
+# ---------------------------------------------------------------------------
+# Issue #105 guard: PRIVATE per-run temp dir (mirror of cjena-hr#87 / PR #616,
+# which fixed the identical exposure there).
+#
+# Concurrent pytest runs (two lanes, or CI + local) share one TMPDIR and
+# clobber each other's tmp_path: false failures AND false greens from another
+# run's leftover state. This hook gives every run a uniquely-named private
+# basetemp. Idempotent: it sets basetemp only when nothing else already did,
+# so an explicit --basetemp — or a future repo-root conftest.py guard — is
+# always respected (whichever setter runs first wins, the other is a no-op).
+# The dir THIS file created is removed at session end (pytest_sessionfinish
+# cleanup below); a SIGKILLed run leaves its uniquely-named residue behind,
+# which cannot be another run's state.
+# ---------------------------------------------------------------------------
+
+_PRIVATE_BASETEMP_ATTR = "_cjena_crawler_conftest_private_basetemp"
+
+
+def pytest_configure(config):
+    """Give this pytest run a private temp dir unless one was already set."""
+    if config.option.basetemp is None:
+        config.option.basetemp = tempfile.mkdtemp(prefix="cjena-crawler-pytest-")
+        setattr(config, _PRIVATE_BASETEMP_ATTR, config.option.basetemp)
 
 
 def _resolve_ro_dsn() -> str | None:
@@ -169,6 +195,13 @@ def pytest_runtest_logreport(report: TestReport) -> None:
 def pytest_sessionfinish(
     session: pytest.Session, exitstatus: int | pytest.ExitCode
 ) -> None:
+    # Issue #105 guard cleanup: remove the private basetemp THIS file created.
+    # An explicit --basetemp, or one set by a repo-root conftest.py, belongs
+    # to its setter and is left alone (that setter removes its own). Placed
+    # before the early returns below so cleanup runs even on failed runs.
+    private = getattr(session.config, _PRIVATE_BASETEMP_ATTR, None)
+    if private:
+        shutil.rmtree(private, ignore_errors=True)
     if exitstatus != pytest.ExitCode.OK:
         return
     if not any(os.environ.get(flag) == "1" for flag in _REQUIRE_DB_FLAGS):
