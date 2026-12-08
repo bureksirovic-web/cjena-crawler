@@ -182,6 +182,47 @@ def normalize_barcode(barcode: str | None) -> str | None:
     return stripped
 
 
+def is_valid_ean(barcode: str | None) -> bool:
+    """Whether ``barcode`` is a real GTIN whose GS1 check digit validates.
+
+    Added for issue #178 (product facts): the owner ruling keys facts by the
+    EXACT valid EAN — check digit included — never by product name. This is
+    the check-digit gate the facts merge uses before it matches a source row
+    to a product.
+
+    Accepts the four GTIN lengths (GTIN-8, GTIN-12/UPC-A, GTIN-13/EAN-13,
+    GTIN-14) and validates the GS1 mod-10 check digit on the zero-extended
+    14-digit form, so every length shares one algorithm: pad the front to 14
+    digits, weight the first 13 digits 3,1,3,1,... from the left, and compare
+    ``(10 - sum % 10) % 10`` with the last digit. Leading-zero padding is
+    therefore validation-safe (a padded UPC-A and its bare form get the same
+    verdict), unlike the check digit of the STRIPPED form, which is not a
+    standard GTIN length — callers validate the code as published and only
+    then normalize it with :func:`normalize_barcode` for storage/matching.
+
+    Synthetic ``chain:product_id`` codes, non-numeric values, values outside
+    8-14 digits, and degenerate all-zero codes are never valid.
+
+    Note: a valid check digit does NOT imply the code is globally unique —
+    GS1 Restricted Circulation Numbers (in-store codes) carry a valid check
+    digit but are chain-scoped. Callers that merge facts ACROSS chains should
+    also exclude :func:`is_restricted` codes (issue #178 does; issue #35
+    established the same policy for the product map).
+    """
+    if not barcode:
+        return False
+    bc = barcode.strip()
+    if ":" in bc or not (8 <= len(bc) <= 14) or not bc.isdigit():
+        return False
+    if not bc.lstrip("0"):
+        return False  # degenerate all-zero sample slot, not a GTIN
+    digits = bc.zfill(14)
+    total = sum(
+        int(d) * (3 if i % 2 == 0 else 1) for i, d in enumerate(digits[:13])
+    )
+    return (10 - total % 10) % 10 == int(digits[13])
+
+
 # ---------------------------------------------------------------------------
 # cjena-hr#845 (S2, data): chain-internal test/sample article slots.
 # ---------------------------------------------------------------------------
