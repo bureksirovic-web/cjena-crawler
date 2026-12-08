@@ -1,0 +1,4 @@
+store_id,chain_code,store_code,city,zipcode,address,lat,lon,method,method_detail,confidence,flags,candidate_towns,reason,suggested_town,suggested_confidence
+ntl:20206,ntl,20206,Slatina,,TRG SV. JOSIPA 2,,,manual-pending,city-name-ambiguous-no-evidence,0.00,city_name_ambiguous,"slatina,slatina-2",city-name-ambiguous-no-evidence,,
+plodine:090,plodine,090,Tar-Vabriga,52465,Brajde 7,45.29619,13.61843,manual,alias:Tar-Vabriga,0.88,alias,vabriga,alias:Tar-Vabriga,,
+zoocity:webshop,zoocity,webshop,,,,,,manual-pending,no-locating-evidence,0.00,unmappable,,no-locating-evidence,,

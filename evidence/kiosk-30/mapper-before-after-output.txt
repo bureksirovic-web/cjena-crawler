@@ -1,0 +1,73 @@
+register towns      : 6791 (2 manual)
+store rows          : 2635
+alias entries       : 10
+geocode cache rows  : 0  (no network calls made)
+
+method             rows  >=0.90
+zipcode             142     142
+city               1744    1744
+geocode             736     736
+manual               11      10
+manual-pending        2       0
+
+store rows                       : 2635
+distinct (chain, code) stores    : 2557
+mapped (method != manual-pending): 2633  (99.92 %)
+mapped at confidence >= 0.90     : 2632  (99.89 %)
+residual (confidence < 0.90)     : 3
+
+method_detail:
+   1607  city-name
+    736  geocode-reverse-centroid
+    142  zipcode-exact
+    128  city+zip-narrowed
+      9  city+coords-narrowed
+      2  alias:Strožanac
+      2  alias:Višnjan
+      2  manual-town-row
+      1  alias:Dicmo
+      1  alias:Runovići
+      1  alias:Tar-Vabriga
+      1  alias:Trnovec Bartolovečki
+      1  alias:Umag-Umago
+      1  city-name-ambiguous-no-evidence
+      1  no-locating-evidence
+register towns      : 6791 (2 manual)
+store rows          : 2635
+alias entries       : 10
+geocode cache rows  : 0  (no network calls made)
+
+method             rows  >=0.90
+zipcode             195     195
+city               2424    2424
+manual               14      13
+manual-pending        2       0
+
+store rows                       : 2635
+distinct (chain, code) stores    : 2557
+mapped (method != manual-pending): 2633  (99.92 %)
+mapped at confidence >= 0.90     : 2632  (99.89 %)
+residual (confidence < 0.90)     : 3
+
+method_detail:
+   2248  city-name
+    195  zipcode-exact
+    167  city+zip-narrowed
+      9  city+coords-narrowed
+      3  manual-town-row
+      2  alias:Strožanac
+      2  alias:Trnovec Bartolovečki
+      2  alias:Umag-Umago
+      2  alias:Višnjan
+      1  alias:Dicmo
+      1  alias:Runovići
+      1  alias:Tar-Vabriga
+      1  city-name-ambiguous-no-evidence
+      1  no-locating-evidence
+kiosk rows (736)
+before: {'rows': 736, 'methods': {'geocode': 736}, 'confidence': {'0.93': 75, '0.97': 418, '0.95': 167, '0.90': 76}, 'empty_city': 736}
+after:  {'rows': 736, 'methods': {'city': 680, 'zipcode': 53, 'manual': 3}, 'confidence': {'0.98': 685, '0.93': 41, '0.95': 2, '0.92': 3, '0.90': 5}, 'empty_city': 0}
+rows whose town changed: 149
+conf>=0.98: before 0 -> after 685
+before_store_town.csv geocode rows across all chains: 736 of 2635
+after_store_town.csv geocode rows across all chains: 0 of 2635
