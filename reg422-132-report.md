@@ -107,4 +107,9 @@ No other file committed (pre-commit hook enforces owned globs; it was not bypass
 
 ## Rollback
 
-`git revert` of the single users.py commit on this branch restores the route-dependency limiter.
+`git revert` of the two commits on this branch (3b77874 the fix, 6e1ab24 the formatting-only
+follow-up CI required — the CI build runs `ruff format --check`, the lane-check only `ruff check`)
+restores the route-dependency limiter.
+
+PR: https://github.com/bureksirovic-web/cjena-crawler/pull/139 (coordination note with cr#83 in
+the PR body).
