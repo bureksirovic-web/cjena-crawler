@@ -148,7 +148,7 @@ def _clean_allergens(value: Any) -> list[str] | None:
         items = [str(part).strip() for part in value]
     else:
         return None
-    cleaned = [item[len("en:"):] if item.startswith("en:") else item for item in items]
+    cleaned = [item[len("en:") :] if item.startswith("en:") else item for item in items]
     cleaned = [item for item in cleaned if item]
     return cleaned or None
 
@@ -269,9 +269,7 @@ def merge_product_info(
     chain_lookup = dict(chains)
     for field in _FACT_FIELDS:
         off_val = _clean_field(off, field)
-        chain_vals = [
-            (code, _clean_field(row, field)) for code, row in chains
-        ]
+        chain_vals = [(code, _clean_field(row, field)) for code, row in chains]
         chain_vals = [(code, val) for code, val in chain_vals if val is not None]
 
         # Winner: Open Food Facts if present, else the first chain that has it.
@@ -292,7 +290,11 @@ def merge_product_info(
                     logger.warning(
                         "product_info conflict: EAN %s field %r — off=%r vs "
                         "chain %s=%r; keeping off",
-                        key, field, off_val, code, val,
+                        key,
+                        field,
+                        off_val,
+                        code,
+                        val,
                     )
         elif len(chain_vals) > 1:
             winner_val = chain_vals[0][1]
@@ -301,7 +303,12 @@ def merge_product_info(
                     logger.warning(
                         "product_info conflict: EAN %s field %r — chain %s=%r "
                         "vs chain %s=%r; keeping first",
-                        key, field, chain_vals[0][0], winner_val, code, val,
+                        key,
+                        field,
+                        chain_vals[0][0],
+                        winner_val,
+                        code,
+                        val,
                     )
 
         if chosen_val is not None:
@@ -363,9 +370,10 @@ def merge_product_info(
     if merged_nut:
         record["nutrition"] = merged_nut
         sources["nutrition"] = {
-            nutrient: {"source": src, "retrieved": _retrieved(
-                off if src == "off" else chain_lookup.get(src)
-            )}
+            nutrient: {
+                "source": src,
+                "retrieved": _retrieved(off if src == "off" else chain_lookup.get(src)),
+            }
             for nutrient, src in nut_sources.items()
         }
 
@@ -467,7 +475,9 @@ async def upsert_product_info(conn: Any, record: dict[str, Any]) -> None:
         record.get("net_qty"),
         record.get("ingredients"),
         record.get("allergens"),
-        json.dumps(record["nutrition"]) if record.get("nutrition") is not None else None,
+        json.dumps(record["nutrition"])
+        if record.get("nutrition") is not None
+        else None,
         record.get("storage"),
         record.get("origin"),
         record.get("producer"),

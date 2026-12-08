@@ -76,6 +76,7 @@ SKYR_KONZUM = {
 
 # --- EAN gate: exact valid EAN only (check digit), never a name -------------
 
+
 def test_valid_ean_check_digit():
     # Active Zone Skyr: a real EAN-13 with a valid GS1 check digit.
     assert is_valid_ean(SKYR_EAN) is True
@@ -111,6 +112,7 @@ def test_merge_rejects_invalid_ean():
 
 # --- The merge rule: OFF if present, else first chain; conflicts logged ------
 
+
 def test_skyr_all_from_chain_when_off_absent():
     """Skyr with no OFF row: every field comes from the konzum chain row, and
     the nutrition matches the printed label exactly."""
@@ -145,8 +147,10 @@ def test_chain_image_link_pointer_is_not_promoted():
 
 
 def test_off_image_is_taken_with_license():
-    off = {"image_url": "https://images.openfoodfacts.org/x.jpg",
-           "image_license": "CC-BY-SA 4.0"}
+    off = {
+        "image_url": "https://images.openfoodfacts.org/x.jpg",
+        "image_license": "CC-BY-SA 4.0",
+    }
     rec = merge_product_info(SKYR_EAN, off, [("konzum", SKYR_KONZUM)])
     assert rec["image_url"] == "https://images.openfoodfacts.org/x.jpg"
     assert rec["image_license"] == "CC-BY-SA 4.0"
@@ -166,7 +170,8 @@ def test_off_wins_and_conflict_is_logged(caplog):
     assert rec["sources"]["brand"]["source"] == "off"
     # The brand conflict (OFF 'ACTIVE ZONE' vs chain 'KARWENDEL WERKE') is logged.
     brand_conflicts = [
-        r for r in caplog.records
+        r
+        for r in caplog.records
         if "conflict" in r.getMessage() and "brand" in r.getMessage()
     ]
     assert brand_conflicts, "expected a logged brand conflict"
@@ -200,6 +205,7 @@ def test_no_facts_at_all_yields_none():
 
 
 # --- Nutrition normalisation -------------------------------------------------
+
 
 def test_off_nutrition_keys_map_to_canonical():
     off_blob = {

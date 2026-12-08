@@ -217,9 +217,7 @@ def is_valid_ean(barcode: str | None) -> bool:
     if not bc.lstrip("0"):
         return False  # degenerate all-zero sample slot, not a GTIN
     digits = bc.zfill(14)
-    total = sum(
-        int(d) * (3 if i % 2 == 0 else 1) for i, d in enumerate(digits[:13])
-    )
+    total = sum(int(d) * (3 if i % 2 == 0 else 1) for i, d in enumerate(digits[:13]))
     return (10 - total % 10) % 10 == int(digits[13])
 
 
