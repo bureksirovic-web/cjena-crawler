@@ -2346,6 +2346,21 @@ async def price_history(
 # Demand 6 — freshness (newest price date per chain)
 # --------------------------------------------------------------------------
 
+# cjena-hr#860 (S2): the freshness prices subquery is a full grouped pass
+# over public.prices — measured 4443 ms (issue) / 5597 ms (re-measured
+# 2026-12-08, EXPLAIN ANALYZE, Parallel Seq Scan, 45.7M rows) against the
+# pool's 2000 ms statement_timeout default -> QueryCanceledError -> 500.
+# Freshness is a low-frequency aggregate (UI staleness badges), not a hot
+# path, so instead of raising the pool-wide default (which would weaken the
+# plan-v2 §11 protection for every endpoint) or adding a covering index
+# (permanent write amplification on the continuously-ingested prices table),
+# this endpoint gets a transaction-local statement_timeout override via the
+# ro.py set_config mechanism (same pattern as the #166/#619 pg_trgm
+# overrides): 10 s, the measured worst case plus margin. The override is
+# applied inside an always-rolled-back transaction, so it cannot leak to
+# the next query on the pooled connection.
+_FRESHNESS_STATEMENT_TIMEOUT_MS = "10000"
+
 
 @router.get(
     "/freshness/",
@@ -2438,7 +2453,9 @@ async def freshness() -> dict[str, Any]:
             GROUP BY cp.chain_id
         ) px ON px.chain_id = c.id
         ORDER BY c.code
-        """
+        """,
+        # cjena-hr#860: per-endpoint timeout override (see constant above).
+        set_config=[("statement_timeout", _FRESHNESS_STATEMENT_TIMEOUT_MS)],
     )
     chains_out = []
     global_latest: dt.date | None = None
