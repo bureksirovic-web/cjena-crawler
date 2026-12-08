@@ -377,6 +377,17 @@ async def process_products(
     def clean_barcode(data: dict[str, Any]) -> dict:
         barcode = data.get("barcode", "").strip()
 
+        # Issue #717: an over-length raw barcode must reach the caller's
+        # MAX_BARCODE_LENGTH check AS-IS so the row is skipped and logged
+        # (products.ean is VARCHAR(50)). Issue #718's chain-scoping must not
+        # rewrite it into a short synthetic key (``chain:product_id`` or
+        # ``chain:raw``), or an over-length row would silently survive the
+        # drop it used to get — e.g. a 51-digit barcode is outside the
+        # valid-GTIN shape (8..14 digits) and would fall through to the
+        # product_id fallback, bypassing the overflow skip entirely.
+        if len(barcode) > MAX_BARCODE_LENGTH:
+            return data
+
         if ":" in barcode:
             return data
 
