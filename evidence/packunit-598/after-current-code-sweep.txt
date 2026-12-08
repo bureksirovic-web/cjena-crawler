@@ -1,0 +1,568 @@
+cjena-hr #482 pack size disagreement (boso): name='GRAH ZOREL 800 g SMEĐI' quantity='480 G' unit='KOM' — name says mass 0.800, quantity says mass 0.480; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠLAG DOZA 250 ml HALTA BILJNI' quantity='250 G' unit='KOM' — name says volume 0.250, quantity says mass 0.250; using the name
+cjena-hr #482 pack size disagreement (boso): name='DESER DUKAT 6*50 g VOĆ.DUKATINO' quantity='300 G' unit='KOM' — name says mass 0.050, quantity says mass 0.300; using the name
+cjena-hr #482 pack size disagreement (boso): name='PRAŠ. PEC. 12 g PODRAVKA' quantity='13 G' unit='KOM' — name says mass 0.012, quantity says mass 0.013; using the name
+cjena-hr #482 pack size disagreement (boso): name='JOGUR DUKAT 180 g 3.2%MM ČVRSTI' quantity='200 ML' unit='KOM' — name says mass 0.180, quantity says volume 0.200; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAJ NATUR 20x1,5 g UVIN H FILT' quantity='30 G' unit='KOM' — name says mass 0.0015, quantity says mass 0.030; using the name
+cjena-hr #482 pack size disagreement (boso): name='KOMPO MIKAD 850 ml BRESKVA' quantity='485 G' unit='KOM' — name says volume 0.850, quantity says mass 0.485; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČOKOL NESTL 23,5 g FINTESS CHOCO' quantity='24 G' unit='KOM' — name says mass 0.0235, quantity says mass 0.024; using the name
+cjena-hr #482 pack size disagreement (boso): name='OSVJE BRAIT 40 g WC KOTL.PINE' quantity='50 G' unit='KOM' — name says mass 0.040, quantity says mass 0.050; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAJ NATUR 20x1,5 g KOPRIVA' quantity='30 G' unit='KOM' — name says mass 0.0015, quantity says mass 0.030; using the name
+cjena-hr #482 pack size disagreement (boso): name='LIZAL FLORY 8 g' quantity='8 KOM' unit='KOM' — name says mass 0.008, quantity says piece 8; using the name
+cjena-hr #482 pack size disagreement (boso): name='INSEK AUTAN 100 ml LOSION FAMILY' quantity='1 KOM' unit='KOM' — name says volume 0.100, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZAČIN KOTAN 18 g ZEL.POVR.JUHA' quantity='22 G' unit='KOM' — name says mass 0.018, quantity says mass 0.022; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUD PVC 2 l ZA ZAČINE 172' quantity='1 KOM' unit='KOM' — name says volume 2, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='VINO BELJE 0,75 l GRAŠ.KVAL.' quantity='1 ML' unit='KOM' — name says volume 0.75, quantity says volume 0.001; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŽICA BONUS 1/1 INOX SPIR.30 g' quantity='1 KOM' unit='KOM' — name says mass 0.030, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='GRAH PODRA 800 g CRVENI' quantity='460 G' unit='KOM' — name says mass 0.800, quantity says mass 0.460; using the name
+cjena-hr #482 pack size disagreement (boso): name='GRAH PODRA 400 g CRVENI LIM.' quantity='230 G' unit='KOM' — name says mass 0.400, quantity says mass 0.230; using the name
+cjena-hr #482 pack size disagreement (boso): name='GRAH PODRA 400 g BIJELO LIM.' quantity='230 G' unit='KOM' — name says mass 0.400, quantity says mass 0.230; using the name
+cjena-hr #482 pack size disagreement (boso): name='GRAH PODRA 400 g SMEĐI' quantity='230 G' unit='KOM' — name says mass 0.400, quantity says mass 0.230; using the name
+cjena-hr #482 pack size disagreement (boso): name='GRAH PODRA 800 g SMEĐI' quantity='460 G' unit='KOM' — name says mass 0.800, quantity says mass 0.460; using the name
+cjena-hr #482 pack size disagreement (boso): name="KEFIR Z'BRE 200 g 3.5%MM" quantity='200 ML' unit='KOM' — name says mass 0.200, quantity says volume 0.200; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZAČIN KOTAN 50 g CHILI PRAH BO' quantity='48 G' unit='KOM' — name says mass 0.050, quantity says mass 0.048; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZAČIN KOTAN 50 g CURRY STAKLO' quantity='38 G' unit='KOM' — name says mass 0.050, quantity says mass 0.038; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZAČIN KOTAN 70 g ČEŠNJ.U GRAN.' quantity='61 G' unit='KOM' — name says mass 0.070, quantity says mass 0.061; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZAČIN KOTAN 50 g MUŠKAT.ORAŠ.M' quantity='43 G' unit='KOM' — name says mass 0.050, quantity says mass 0.043; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZAČIN KOTAN 12 g ORIGANO MLJ.B' quantity='15 G' unit='KOM' — name says mass 0.012, quantity says mass 0.015; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZAČIN KOTAN 11 g PERŠIN BOČ.' quantity='12 G' unit='KOM' — name says mass 0.011, quantity says mass 0.012; using the name
+cjena-hr #482 pack size disagreement (boso): name='PUDING 4*125 g CHOCO-LOCO' quantity='500 G' unit='KOM' — name says mass 0.125, quantity says mass 0.500; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZAČIN KOTAN 40 g LUK U GRAN.BO' quantity='45 G' unit='KOM' — name says mass 0.040, quantity says mass 0.045; using the name
+cjena-hr #482 pack size disagreement (boso): name='CIKLA PODRA 660 g' quantity='380 G' unit='KOM' — name says mass 0.660, quantity says mass 0.380; using the name
+cjena-hr #482 pack size disagreement (boso): name='KRAST PODRA 670 g' quantity='370 G' unit='KOM' — name says mass 0.670, quantity says mass 0.370; using the name
+cjena-hr #482 pack size disagreement (boso): name='KEKS HANUT 44 g' quantity='47 G' unit='KOM' — name says mass 0.044, quantity says mass 0.047; using the name
+cjena-hr #482 pack size disagreement (boso): name='KOREK OPTIM 20 g FLUID P10/240' quantity='1 KOM' unit='KOM' — name says mass 0.020, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='TEMP. SCOOLY 1/10 12 ml' quantity='1 KOM' unit='KOM' — name says volume 0.012, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml OSJEČKO PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml OSJEČKO PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml PAN PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml PAN PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml TUBORG PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 330 ml OŽUJSKO' quantity='1 KOM' unit='KOM' — name says volume 0.330, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 330 ml OŽUJSKO' quantity='1 KOM' unit='KOM' — name says volume 0.330, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml STARO ČEŠKO P' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 250 ml FANTA' quantity='1 KOM' unit='KOM' — name says volume 0.250, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 250 ml STUD.ZELENA' quantity='1 KOM' unit='KOM' — name says volume 0.250, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 350 ml PIVO PAN' quantity='1 KOM' unit='KOM' — name says volume 0.350, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml TUBORG' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='LJEP. KARB. 35 g 12297-EC TUBA' quantity='1 KOM' unit='KOM' — name says mass 0.035, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 250 ml SCHWE. BL' quantity='1 KOM' unit='KOM' — name says volume 0.250, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POKL. PAKET br.1 BOŽIĆNI 570 g' quantity='547 G' unit='KOM' — name says mass 0.570, quantity says mass 0.547; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 250 ml STUDENA BIJ.' quantity='1 KOM' unit='KOM' — name says volume 0.250, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml TOMISLAV PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='MAJON ZVIJE 165 g TUBA' quantity='170 G' unit='KOM' — name says mass 0.165, quantity says mass 0.170; using the name
+cjena-hr #482 pack size disagreement (boso): name='MAJON ZVIJE 95 g LAGANA PVC' quantity='100 G' unit='KOM' — name says mass 0.095, quantity says mass 0.100; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml UNION PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml UNION PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml LAŠKO PIVO' quantity='250 ML' unit='KOM' — name says volume 0.500, quantity says volume 0.250; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml LAŠKO PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml JELEN PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml JELEN PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SALAT ZOREL 670 g MIJEŠANA' quantity='360 G' unit='KOM' — name says mass 0.670, quantity says mass 0.360; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 330 ml KARLOV.PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.330, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 330 ml KARLOV.PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.330, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SMOKVA SUHA 180 g II KL' quantity='500 G' unit='KOM' — name says mass 0.180, quantity says mass 0.500; using the name
+cjena-hr #482 pack size disagreement (boso): name='GRAH PODRA 800 g BIJELI' quantity='460 G' unit='KOM' — name says mass 0.800, quantity says mass 0.460; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml PIVO BECKS' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml PIVO BECKS' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml OŽUJSKO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='DESER DUKAT 4*62 g ÈOKO LJEŠNJ.' quantity='248 G' unit='KOM' — name says mass 0.062, quantity says mass 0.248; using the name
+cjena-hr #482 pack size disagreement (boso): name='KUKUR ZOREL 340 g ŠEĆERAC' quantity='285 G' unit='KOM' — name says mass 0.340, quantity says mass 0.285; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml STAROPRAM.PIV' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml STAROPRAM.PIV' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='TUNA MARE 185 g KOMADI MARE' quantity='130 G' unit='KOM' — name says mass 0.185, quantity says mass 0.130; using the name
+cjena-hr #482 pack size disagreement (boso): name='MLIJE DUKAT 8*1 l TRAJ.2,8% PET' quantity='8000 ML' unit='KOM' — name says volume 1, quantity says volume 8.000; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL.BOCA 500 ml LAV PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL.GAJBA 500 ml LAV PIVO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 400 ml PIVO HEINEKEN' quantity='1 KOM' unit='KOM' — name says volume 0.400, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 400 ml PIVO HEINEKE' quantity='1 KOM' unit='KOM' — name says volume 0.400, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUDA VATR.3 l OVAL.S POKL.' quantity='1 KOM' unit='KOM' — name says volume 3, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BILJ. A4/D S-LINE 52 l' quantity='1 KOM' unit='KOM' — name says volume 52, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='MOP MAG. VJEŠT 120 g' quantity='1 KOM' unit='KOM' — name says mass 0.120, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SPREJ DUNLOP UNIV.500 ml ZA PODM' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICE 150 ml SMILE' quantity='1 KOM' unit='KOM' — name says volume 0.150, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SOKOVNIK STAKL. PVC POKL. 450 ml' quantity='1 KOM' unit='KOM' — name says volume 0.450, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SET STAKL. ZA SOL I PAPAR 25 ml' quantity='1 KOM' unit='KOM' — name says volume 0.025, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='OSVJ. ZRAKA 130 gr ACTIVE AIR' quantity='1 KOM' unit='KOM' — name says mass 0.130, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='LONČIĆ 10 cm 0,6 l D TONKA' quantity='1 KOM' unit='KOM' — name says volume 0.6, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='LONČIĆ 12 cm 1 l D TONKA' quantity='1 KOM' unit='KOM' — name says volume 1, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 300 ml NAJBOLJA BAKA' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 300 ml NAJBOLJA MAMA' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 300 ml NAJBOLJA SESTRA' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 300 ml NAJBOLJI BRAT' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 300 ml NAJBOLJI DJED' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 300 ml NAJBOLJI TATA' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 300 ml ZABLISTAJ OD JUTRA' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 300 ml NE PITAJ ME' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOJE VODENE 19/1 EDCO 55 g' quantity='1 KOM' unit='KOM' — name says mass 0.055, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='OCJEĐIVAČ AGRUMA 300 ml STAKLENI' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠICE ZA ŽESTOKO 4/1 45 ml EDCO' quantity='1 KOM' unit='KOM' — name says volume 0.045, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='OSVJ. ZA AUTO 150 ml LAVANDA' quantity='1 KOM' unit='KOM' — name says volume 0.150, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='OSVJ. ZA AUTO 150 ml OCEAN' quantity='1 KOM' unit='KOM' — name says volume 0.150, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA PVC SA SLAMKOM 400 ml NTL 2' quantity='1 KOM' unit='KOM' — name says volume 0.400, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA ZA ULJE/OCAT 75/225 ml STA' quantity='1 KOM' unit='KOM' — name says volume 0.225, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA PORC. 320 ml SRCE 23' quantity='1 KOM' unit='KOM' — name says volume 0.320, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠICE ZA ŽEST.MILANO 6/1 65 ml' quantity='1 KOM' unit='KOM' — name says volume 0.065, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='I TRAVA ZA GLODAVCE 130 g' quantity='1 KOM' unit='KOM' — name says mass 0.130, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 310 ml SA ZL.RUČKOM NTL' quantity='1 KOM' unit='KOM' — name says volume 0.310, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PUHALICA 35 ml UNICORN E23' quantity='1 KOM' unit='KOM' — name says volume 0.035, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 370 ml PASTEL KER. NTL23' quantity='1 KOM' unit='KOM' — name says volume 0.370, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 460 ml PASTEL KER. NTL23' quantity='1 KOM' unit='KOM' — name says volume 0.460, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='MOP PAMUČ 300 g RADION' quantity='1 KOM' unit='KOM' — name says mass 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SPREJ ZA ČIŠĆ.UNUT.AUTA 225 ml' quantity='1 KOM' unit='KOM' — name says volume 0.225, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 320 ml 3 SORT SPARKLE' quantity='1 KOM' unit='KOM' — name says volume 0.320, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 180 ml 3 SORT SPARKLE' quantity='1 KOM' unit='KOM' — name says volume 0.180, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='VRČ PVC 1 l S KOCKIC.ZA LED 12/1' quantity='1 KOM' unit='KOM' — name says volume 1, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KOREKTOR 20 ml TOPWRITE' quantity='1 KOM' unit='KOM' — name says volume 0.020, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠE STAK.LUNA SET 6/1 245 ml' quantity='1 KOM' unit='KOM' — name says volume 0.245, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='DOZATOR ZA MUF/PALAČ.900 ml ALP' quantity='1 KOM' unit='KOM' — name says volume 0.900, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUDE ZA HRANU 10/1 PVC 750 ml+' quantity='1 KOM' unit='KOM' — name says volume 0.750, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICE 3/1 STAKLENE 200 ml ALPIN' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA S RASPRŠIV.500 ml PVC EDCO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='OSVJE WC 3*30 g ACTIV.AIR' quantity='1 KOM' unit='KOM' — name says mass 0.030, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SVIJE U STAKLU 20 H 130 gr EDCO' quantity='1 KOM' unit='KOM' — name says mass 0.130, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SVIJE FUMARE 85 g MIRIS.MIX EDCO' quantity='1 KOM' unit='KOM' — name says mass 0.085, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SHAKER PVC 500 ml PASTEL K' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SHAKER 750 ml PASTEL K' quantity='1 KOM' unit='KOM' — name says volume 0.750, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUDA ZA SOL/PAPAR INOX 94 ml' quantity='1 KOM' unit='KOM' — name says volume 0.094, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KUTIJA ZA DETERDŽENT 5 l MAŠINA' quantity='1 KOM' unit='KOM' — name says volume 5, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KUTIJA ZA DETERDŽENT 5 l KVAČICE' quantity='1 KOM' unit='KOM' — name says volume 5, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIÆ KONFETI BOCA 40 g' quantity='1 KOM' unit='KOM' — name says mass 0.040, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='IGRAČ PLASTELIN 100 g DISPLAY' quantity='1 KOM' unit='KOM' — name says mass 0.100, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='IGRAČ SLIME 6 BOJA 21 g' quantity='1 KOM' unit='KOM' — name says mass 0.021, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KREMA DAYBREAK 75 ml ZA RUKE' quantity='1 KOM' unit='KOM' — name says volume 0.075, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KREMA SCENT 300 ml ZA TIJELO' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA ZA VODU 600 ml 3 BOJE ALPIN' quantity='1 KOM' unit='KOM' — name says volume 0.600, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SET ZA ULJE I OCAT STAK.250 ml' quantity='1 KOM' unit='KOM' — name says volume 0.250, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 6/1 220 ml STAKL.ALPINA' quantity='1 KOM' unit='KOM' — name says volume 0.220, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 150 ml SORT BOJA EDCO' quantity='1 KOM' unit='KOM' — name says volume 0.150, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZDJELICA KEARM.4Sort 500 ml EDCO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZDJELICA KERAM.6sort 340 ml EDCO' quantity='1 KOM' unit='KOM' — name says volume 0.340, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 350 ml NBC ZLATNI NATPIS' quantity='1 KOM' unit='KOM' — name says volume 0.350, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA ZA VODU 500 ml ALPINA PRES.' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='LAŠTILO ZA OBUĆU 75ml 3 SORT' quantity='1 KOM' unit='KOM' — name says volume 0.075, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='OSVJ. EDCO 2*140 g GEL' quantity='1 KOM' unit='KOM' — name says mass 0.140, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='OSVJ. EDCO 2*100 g GEL' quantity='1 KOM' unit='KOM' — name says mass 0.100, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 350 ml BIJELA EDCO' quantity='1 KOM' unit='KOM' — name says volume 0.350, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 350 ml CRNA EDCO' quantity='1 KOM' unit='KOM' — name says volume 0.350, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 350 ml BEŽ EDCO' quantity='1 KOM' unit='KOM' — name says volume 0.350, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 200 ml PLAVO-BIJ.BEZ RUČK' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 200 ml BEŽ-SIVA BEZ RUČKE' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ŠALICA 300 ml BIJELO ZL.24' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUDE PVC 3/1 900 ml PASTEL 24' quantity='1 KOM' unit='KOM' — name says volume 0.900, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUDE PVC 2/1 2000 ml PASTEL 24' quantity='1 KOM' unit='KOM' — name says volume 2.000, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='OCJEĐ. AGRUMA PVC 480 ml PASTEL' quantity='1 KOM' unit='KOM' — name says volume 0.480, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUDA PVC 600 ml S PREGR.+POKL.' quantity='1 KOM' unit='KOM' — name says volume 0.600, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA ZA ULJE /OCAT 300 ml ST.K24' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠE 4/1 ST. 390 ml TUMBLER K24' quantity='1 KOM' unit='KOM' — name says volume 0.390, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠE 4/1 ST. 360 ml TUMBLER K24' quantity='1 KOM' unit='KOM' — name says volume 0.360, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠE 4/1 ST. 440 ml TUMBLER K24' quantity='1 KOM' unit='KOM' — name says volume 0.440, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 220 ml 3/1 PAS K24' quantity='1 KOM' unit='KOM' — name says volume 0.220, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZDJELICA KER. 480ml ASHLEY D.K24' quantity='1 KOM' unit='KOM' — name says volume 0.480, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČEŠE 6/1 ZA ŽESTOKO 40 ml K24' quantity='1 KOM' unit='KOM' — name says volume 0.040, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠE 4/1 ST. 230 ml DEZEN K24' quantity='1 KOM' unit='KOM' — name says volume 0.230, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA JURASSIC 340 ml KER.' quantity='1 KOM' unit='KOM' — name says volume 0.340, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA NOGOMET 340 ml KER.' quantity='1 KOM' unit='KOM' — name says volume 0.340, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ŠALICA 340 ml KIDS 24' quantity='1 KOM' unit='KOM' — name says volume 0.340, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA STAKLENA 250 ml ZLAT.ČEP' quantity='1 KOM' unit='KOM' — name says volume 0.250, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ŠALICA 320 ml RED/W.NAT.24' quantity='1 KOM' unit='KOM' — name says volume 0.320, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA ZA GIN 820 ml PAŠEMO SI KO' quantity='1 KOM' unit='KOM' — name says volume 0.820, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA ZA GIN 820 ml PROGNOZA ZA V' quantity='1 KOM' unit='KOM' — name says volume 0.820, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA ZA GIN 820 ml TOČI UŽIVAJ' quantity='1 KOM' unit='KOM' — name says volume 0.820, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA ZA PIVO 500 ml ŽIVJELI' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA ZA PIVO 500 ml NAJBOL.TATA' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA ZA VINO 360 ml METLA JOJ SE' quantity='1 KOM' unit='KOM' — name says volume 0.360, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA ZA VINO 720 ml ČAROBNI NAP.' quantity='1 KOM' unit='KOM' — name says volume 0.720, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA ZA VINO 720 ml ŠUTI I TOČI' quantity='1 KOM' unit='KOM' — name says volume 0.720, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA ZA VINO 360 ml DANAS JE MOJ' quantity='1 KOM' unit='KOM' — name says volume 0.360, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA ZA VINO 360 ml NAJBOLJA' quantity='1 KOM' unit='KOM' — name says volume 0.360, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA ZA VINO 360 ml SRETAN ROĐ.' quantity='1 KOM' unit='KOM' — name says volume 0.360, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA ZA VINO 360 ml SVIJET JE TV' quantity='1 KOM' unit='KOM' — name says volume 0.360, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='OSVJ. ZA AUTO 70 g U LIMENCI' quantity='1 KOM' unit='KOM' — name says mass 0.070, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠE BOUQUET ST. VISO.6/1 350 ml' quantity='1 KOM' unit='KOM' — name says volume 0.350, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA ZA VODU 550 ml PVC WATER' quantity='1 KOM' unit='KOM' — name says volume 0.550, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='IGRAČ PIŠT.ZA MJEH.19cm 60 ml 25' quantity='1 KOM' unit='KOM' — name says volume 0.060, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA ZA VODU 500ml PVC 6 BOJA 25' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICE 4/1 200 ml KUTIJI PASTEL' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUDA S POKL. ST.ZA BOMB.80 ml' quantity='1 KOM' unit='KOM' — name says volume 0.080, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUDA S POKLOPCEM ST.200ml BOM.' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠE 3/1 220 ml ST. ALPINA 25' quantity='1 KOM' unit='KOM' — name says volume 0.220, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='OSVJ. EDCO 120 g GEL' quantity='1 KOM' unit='KOM' — name says mass 0.120, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='IGRAČ PUHALICA 50 ml BER.26' quantity='1 KOM' unit='KOM' — name says volume 0.050, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='OCJEĐICAČ AGRUMA 300 ml STAK.ALP' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ŠALICA 340 ml BIJ.S PAH.25' quantity='1 KOM' unit='KOM' — name says volume 0.340, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ŠALICA 400 ml ŽIVOTINJE 25' quantity='1 KOM' unit='KOM' — name says volume 0.400, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ POSUDA KOLAČ.900 ml st.25' quantity='1 KOM' unit='KOM' — name says volume 0.900, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='LABELO BALZAM ZA USNE 4,8 g' quantity='1 KOM' unit='KOM' — name says mass 0.0048, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SJEME VITA B.KUPUS VARAŽD.2 g' quantity='1 KOM' unit='KOM' — name says mass 0.002, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SJEME MARCON ROTKVICA 10 g SAXA' quantity='1 KOM' unit='KOM' — name says mass 0.010, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SJEME MARCON TIKVICA ZELENA 4 g' quantity='1 KOM' unit='KOM' — name says mass 0.004, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SJEME MARCON PAPRIKA 1 g ŠOROKŠ.' quantity='1 KOM' unit='KOM' — name says mass 0.001, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SJEME MARCON KUPUS 4 g VARAŽD.' quantity='1 KOM' unit='KOM' — name says mass 0.004, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SJEME MARCON CIKLA 6 g' quantity='1 KOM' unit='KOM' — name says mass 0.006, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SJEME MARCON 5 g MRKVA TOUCHON' quantity='1 KOM' unit='KOM' — name says mass 0.005, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SJEME MARCON 12 g ŠPINAT MATADOR' quantity='1 KOM' unit='KOM' — name says mass 0.012, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZDJELICE ABENA 480 ml 25/1' quantity='25 KOM' unit='KOM' — name says volume 0.480, quantity says piece 25; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČASA ZA KAVU 50/1 80 ml' quantity='50 KOM' unit='KOM' — name says volume 0.080, quantity says piece 50; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČASA TVRDA 10/1 300 ml' quantity='10 KOM' unit='KOM' — name says volume 0.300, quantity says piece 10; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ŠALICA 350 ml JELEN 25' quantity='1 KOM' unit='KOM' — name says volume 0.350, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ŠALICA 380 ml ZVI.RUČKA 25' quantity='1 KOM' unit='KOM' — name says volume 0.380, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ŠALICA 320 ml BLU/WH ZL.25' quantity='1 KOM' unit='KOM' — name says volume 0.320, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='VALEN ŠALICA 330 ml MEDO SRCE' quantity='1 KOM' unit='KOM' — name says volume 0.330, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='VALEN ŠALICA 350 ml PORC. VOZILA' quantity='1 KOM' unit='KOM' — name says volume 0.350, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='VALEN ŠALICA 300 ml RED/PINK SRC' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KER.370ml PLAVA 4 SORT 25' quantity='1 KOM' unit='KOM' — name says volume 0.370, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KER.370ml BIJEL.4 SORT 25' quantity='1 KOM' unit='KOM' — name says volume 0.370, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KER.370ml BEŽ 4 SORT 25' quantity='1 KOM' unit='KOM' — name says volume 0.370, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUDA ZA ŠEČER ST.200ml S POKL.' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUDA ST. 700ml DRV.POKLOPAC' quantity='1 KOM' unit='KOM' — name says volume 0.700, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUDA ST. 1000ml DRV.POKLOPAC' quantity='1 KOM' unit='KOM' — name says volume 1.000, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUDA ZA SOL I PAPAR 94ml CR/BI' quantity='1 KOM' unit='KOM' — name says volume 0.094, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='DOZER ZA MUFFINE/PALAČ.900ml KOO' quantity='1 KOM' unit='KOM' — name says volume 0.900, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='IGRAÈ PLASTELIN 12/1 40g+8 MODL.' quantity='1 KOM' unit='KOM' — name says mass 0.040, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČETK. KIDS 3-8 g SOFT NAR' quantity='1 KOM' unit='KOM' — name says mass 0.008, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ÈETK. KIDS 3-8 g SOFT' quantity='1 KOM' unit='KOM' — name says mass 0.008, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='GEL ZA TUŠ. TULIPAN 650 ml GINSE' quantity='50 ML' unit='KOM' — name says volume 0.650, quantity says volume 0.050; using the name
+cjena-hr #482 pack size disagreement (boso): name='PRIBADAČE 400 KOM 50 g FORNAX' quantity='50 KOM' unit='KOM' — name says piece 400, quantity says piece 50; using the name
+cjena-hr #482 pack size disagreement (boso): name='PLJOSKA 190ml' quantity='1 KOM' unit='KOM' — name says volume 0.190, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='TERMOS A A 450ml' quantity='1 KOM' unit='KOM' — name says volume 0.450, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOMB. FILLED LADY BIRD 12,5g' quantity='13 G' unit='KOM' — name says mass 0.0125, quantity says mass 0.013; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOMB. 5 g + VODENI PIŠTOLJ' quantity='1 KOM' unit='KOM' — name says mass 0.005, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KAVA JACOBS ICE COFFEE3U1 12,7g' quantity='13 G' unit='KOM' — name says mass 0.0127, quantity says mass 0.013; using the name
+cjena-hr #482 pack size disagreement (boso): name="BALZ. L'ANG B ZA USNE PAM 4,8g" quantity='5 G' unit='KOM' — name says mass 0.0048, quantity says mass 0.005; using the name
+cjena-hr #482 pack size disagreement (boso): name='VINO CHARDONAY 0,75 ml' quantity='750 ML' unit='KOM' — name says volume 0.00075, quantity says volume 0.750; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOMB. MENTOS COLA 37,5g' quantity='38 G' unit='KOM' — name says mass 0.0375, quantity says mass 0.038; using the name
+cjena-hr #482 pack size disagreement (boso): name='SAPUN PALM. 90g IRRESISTIB' quantity='90 ML' unit='KOM' — name says mass 0.090, quantity says volume 0.090; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA SA RASPRŠIV.480 ml PASTEL' quantity='1 KOM' unit='KOM' — name says volume 0.480, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA SRCE 300 ml K26' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA TERMOS SA SLAMK.900 ml SORT' quantity='1 KOM' unit='KOM' — name says volume 0.900, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 3/1 MIREL 200ml' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠE ZA GIN 2/1 500 ml 26' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='IGRAČ PUHALICA 50ml PLA./PINK 26' quantity='1 KOM' unit='KOM' — name says volume 0.050, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='IGRAČ PUHALICA 60 ml SORT 26' quantity='1 KOM' unit='KOM' — name says volume 0.060, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA STAKLO 220 ml' quantity='1 KOM' unit='KOM' — name says volume 0.220, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KAMENA 350 ml MAČKA SORT' quantity='1 KOM' unit='KOM' — name says volume 0.350, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KER.350ml.SRCE SORT 26' quantity='1 KOM' unit='KOM' — name says volume 0.350, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZDJELICA KERAM.320ml BEŽ4SORT 26' quantity='1 KOM' unit='KOM' — name says volume 0.320, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠE ZA APERITIV/PREDJ. 6/1 80ml' quantity='1 KOM' unit='KOM' — name says volume 0.080, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZDJELICE ZA POHR.5/1 200ml ALPIN' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA 450 ml PVC+SLAMKA 26' quantity='1 KOM' unit='KOM' — name says volume 0.450, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA ZA VODU 250 ml + SLAMKA' quantity='1 KOM' unit='KOM' — name says volume 0.250, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KER. 320 ml SORT RUČK 26' quantity='1 KOM' unit='KOM' — name says volume 0.320, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KAMEN 380 ml 4 ASS 26' quantity='1 KOM' unit='KOM' — name says volume 0.380, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 180 ml SPARKLE EDCO 26' quantity='1 KOM' unit='KOM' — name says volume 0.180, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ŠALICA 540 ml SORT 26' quantity='1 KOM' unit='KOM' — name says volume 0.540, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ŠALICA 340 ml ZVIJ.SORT 26' quantity='1 KOM' unit='KOM' — name says volume 0.340, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KOLAČ JAFFA 133 g NUTRI CARROT' quantity='115 G' unit='KOM' — name says mass 0.133, quantity says mass 0.115; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUD FRIGO 2,4 l VISOKA OVALNA' quantity='1 KOM' unit='KOM' — name says volume 2.4, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BALZ. KONJSKI 250 ml' quantity='1 ML' unit='KOM' — name says volume 0.250, quantity says volume 0.001; using the name
+cjena-hr #482 pack size disagreement (boso): name='MARG. ZVIJE 15 g MARGO' quantity='1 KOM' unit='KOM' — name says mass 0.015, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='UMAK ZVIJE 165 g TARTAR' quantity='165 KOM' unit='KOM' — name says mass 0.165, quantity says piece 165; using the name
+cjena-hr #482 pack size disagreement (boso): name='DODAT BISTR 80 g FIŠ LJUTI' quantity='90 G' unit='KOM' — name says mass 0.080, quantity says mass 0.090; using the name
+cjena-hr #482 pack size disagreement (boso): name='DODAT BISTR 80 g FIŠ BLAGI' quantity='90 G' unit='KOM' — name says mass 0.080, quantity says mass 0.090; using the name
+cjena-hr #482 pack size disagreement (boso): name='VODKA SAVAGE RABBIT 40% 0,7 l' quantity='1 KOM' unit='KOM' — name says volume 0.7, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČOKOL VREĆI 65 g USKRšNJA COSM' quantity='65 KOM' unit='KOM' — name says mass 0.065, quantity says piece 65; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA ČOKAN 0,05 l' quantity='1 KOM' unit='KOM' — name says volume 0.05, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='MLIJE DUKAT 6*1 l TRAJ. 2,8% MM' quantity='6000 ML' unit='KOM' — name says volume 1, quantity says volume 6.000; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml PIVO AMSTEL' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml PIVO AMSTEL' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KROAS 7 DAY 185 g MINI CACAO' quantity='220 G' unit='KOM' — name says mass 0.185, quantity says mass 0.220; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml PIVO BUDWEISE' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml PIVO BUDWEISE' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 750 ml ROEMERQUELLE' quantity='1 KOM' unit='KOM' — name says volume 0.750, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 750 ml ROEMERQUELLE' quantity='1 KOM' unit='KOM' — name says volume 0.750, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml KARLOV.RETRO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 355 ml 4 SORT 8x11 cm' quantity='1 KOM' unit='KOM' — name says volume 0.355, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠAMPI MIKAD 2650 ml REZANI' quantity='1380 G' unit='KOM' — name says volume 2.650, quantity says mass 1.380; using the name
+cjena-hr #482 pack size disagreement (boso): name='PIĆE FLEXWAT. ISO 710 ml VIŠNJA' quantity='760 ML' unit='KOM' — name says volume 0.710, quantity says volume 0.760; using the name
+cjena-hr #482 pack size disagreement (boso): name='PIĆE FLEXWAT. ISO 710 ml ŠUM.VOĆ' quantity='760 ML' unit='KOM' — name says volume 0.710, quantity says volume 0.760; using the name
+cjena-hr #482 pack size disagreement (boso): name='LJEP. KARBOFIX 100 g BIJELO' quantity='1 KOM' unit='KOM' — name says mass 0.100, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOMB. MENTO 37,5 g DUGINE BOJE' quantity='38 G' unit='KOM' — name says mass 0.0375, quantity says mass 0.038; using the name
+cjena-hr #482 pack size disagreement (boso): name='TEMP. KARBON 10/1 12 ml' quantity='1 KOM' unit='KOM' — name says volume 0.012, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PUDIN DR.OE 38 g PRAH VANIL.' quantity='40 G' unit='KOM' — name says mass 0.038, quantity says mass 0.040; using the name
+cjena-hr #482 pack size disagreement (boso): name='MASLI ZVIJE 720 ml CRNE ODGORČ.' quantity='400 G' unit='KOM' — name says volume 0.720, quantity says mass 0.400; using the name
+cjena-hr #482 pack size disagreement (boso): name='MASLI ZVIJE 720 ml ZELENE ODGORČ' quantity='400 G' unit='KOM' — name says volume 0.720, quantity says mass 0.400; using the name
+cjena-hr #482 pack size disagreement (boso): name='MASLI ZVIJE 720 ml ZELENE PAPRIK' quantity='400 G' unit='KOM' — name says volume 0.720, quantity says mass 0.400; using the name
+cjena-hr #482 pack size disagreement (boso): name='MLIJE DUKAT 500 ml BIJELA ČOKOLA' quantity='500 KOM' unit='KOM' — name says volume 0.500, quantity says piece 500; using the name
+cjena-hr #482 pack size disagreement (boso): name='NES CAFE 16,5 g 3U1 CLASSIC' quantity='17 G' unit='KOM' — name says mass 0.0165, quantity says mass 0.017; using the name
+cjena-hr #482 pack size disagreement (boso): name='NES CAFE 16,5 g 3U1 BROWN SUGA' quantity='17 G' unit='KOM' — name says mass 0.0165, quantity says mass 0.017; using the name
+cjena-hr #482 pack size disagreement (boso): name='VEGET PODRA 250 g+50 g GRATIS' quantity='300 G' unit='KOM' — name says mass 0.250, quantity says mass 0.300; using the name
+cjena-hr #482 pack size disagreement (boso): name='KUKUR ZVIJE 340 g ŠEĆERAC' quantity='285 G' unit='KOM' — name says mass 0.340, quantity says mass 0.285; using the name
+cjena-hr #482 pack size disagreement (boso): name='MAHUNE FRESHY 600 g ZAMRZNUTE' quantity='600 KOM' unit='KOM' — name says mass 0.600, quantity says piece 600; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZAČIN KOTAN 180 g BOSILJAK G.US' quantity='1200 G' unit='KOM' — name says mass 0.180, quantity says mass 1.200; using the name
+cjena-hr #482 pack size disagreement (boso): name='PELEN VIOLE 104 DC MAXI 7-18 kg' quantity='104 KOM' unit='KOM' — name says mass 18, quantity says piece 104; using the name
+cjena-hr #482 pack size disagreement (boso): name='PELEN VIOLE JUN.94 11-25 kg' quantity='94 KOM' unit='KOM' — name says mass 25, quantity says piece 94; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA 6/1 HABITAT 202 ml U KUTIJI' quantity='1 KOM' unit='KOM' — name says volume 0.202, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='DRESS ZVIJE 250 ml JOGURT 259 g' quantity='259 G' unit='KOM' — name says volume 0.250, quantity says mass 0.259; using the name
+cjena-hr #482 pack size disagreement (boso): name='DRESS ZVIJE 250 ml AMERIČ.259 g' quantity='259 G' unit='KOM' — name says volume 0.250, quantity says mass 0.259; using the name
+cjena-hr #482 pack size disagreement (boso): name='DRESS ZVIJE 250 ml ČEŠNJAK 259 g' quantity='259 G' unit='KOM' — name says volume 0.250, quantity says mass 0.259; using the name
+cjena-hr #482 pack size disagreement (boso): name='SERV. ŠAL/TANJ 12dj 200ml 1094 N' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 330 ml 1100 GOLD NATPIS' quantity='1 KOM' unit='KOM' — name says volume 0.330, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SERV. ŠAL/TANJ 12dj 200ml 1162 B' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='TEGLA 720 ml + POKLOPAC 6/1' quantity='1 KOM' unit='KOM' — name says volume 0.720, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA PASSATA 750 ml+ČEP 6/1 ST' quantity='1 KOM' unit='KOM' — name says volume 0.750, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA PORC. 330 ml BOJE 1889' quantity='1 KOM' unit='KOM' — name says volume 0.330, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA ZA PSE 450 ml' quantity='1 KOM' unit='KOM' — name says volume 0.450, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KREMA ZA CIPELE 55 ml ERDAL NEUT' quantity='1 KOM' unit='KOM' — name says volume 0.055, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='TEGLA 370 ml + POKLOPAC 6/1' quantity='1 KOM' unit='KOM' — name says volume 0.370, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SERV. ŠAL/TANJ 12dj 200ml 2589 R' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA NBC 360 ml SA ZLATNOM RUČ' quantity='1 KOM' unit='KOM' — name says volume 0.360, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PAŠTE ASCOM 100 g JUNEĆA' quantity='100 KOM' unit='KOM' — name says mass 0.100, quantity says piece 100; using the name
+cjena-hr #482 pack size disagreement (boso): name='PAŠTE ASCOM 100 g PILEĆA' quantity='100 KOM' unit='KOM' — name says mass 0.100, quantity says piece 100; using the name
+cjena-hr #482 pack size disagreement (boso): name='SERV. ŠAL./TANJ.5504 220 ml BIJ.' quantity='1 KOM' unit='KOM' — name says volume 0.220, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 320 ml NBC GOLD' quantity='1 KOM' unit='KOM' — name says volume 0.320, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 330 ml CRNA/BIJELA TOÈKIC' quantity='1 KOM' unit='KOM' — name says volume 0.330, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KRIGLA SA SLAMKOM 430 ml PELIKAN' quantity='1 KOM' unit='KOM' — name says volume 0.430, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SJEKIRA DRV.DRŠKA 600 g' quantity='1 KOM' unit='KOM' — name says mass 0.600, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PRAŠ. PEC. 12 g 5+1 PODRAVKA' quantity='78 G' unit='KOM' — name says mass 0.012, quantity says mass 0.078; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA STAKLENA 385 ml ABA 26' quantity='1 KOM' unit='KOM' — name says volume 0.385, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA STAKLO 400 ml TKAN.NATP.K26' quantity='1 KOM' unit='KOM' — name says volume 0.400, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA PORC. 370 ml BIJELA K26' quantity='1 KOM' unit='KOM' — name says volume 0.370, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KAPUČ GLORI 200 g IRISH' quantity='200 KOM' unit='KOM' — name says mass 0.200, quantity says piece 200; using the name
+cjena-hr #482 pack size disagreement (boso): name='AROMA DR.OE 37,51 g RUM U BOČICI' quantity='38 G' unit='KOM' — name says mass 0.03751, quantity says mass 0.038; using the name
+cjena-hr #482 pack size disagreement (boso): name='POJIL ICA 4 l' quantity='1 KOM' unit='KOM' — name says volume 4, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='MOP MAGIČNI 150 g' quantity='1 KOM' unit='KOM' — name says mass 0.150, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KUTIJ PVC 2 kg ZA KOLAÈE' quantity='1 KOM' unit='KOM' — name says mass 2, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KUTIJ PVC 300 g PREKLOPNA 853' quantity='1 KOM' unit='KOM' — name says mass 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KUTIJ PVC 750 g PREKLOPNA 854' quantity='1 KOM' unit='KOM' — name says mass 0.750, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BANJI 35 l ART.71' quantity='1 KOM' unit='KOM' — name says volume 35, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BANJI 55 l ART.72' quantity='1 KOM' unit='KOM' — name says volume 55, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='NAPIT ALPRO 1 l SOJA BEZ ŠEĆER' quantity='1017 ML' unit='KOM' — name says volume 1, quantity says volume 1.017; using the name
+cjena-hr #482 pack size disagreement (boso): name='KORITO PVC 90 l ČETVRTASTO AGRO' quantity='1 KOM' unit='KOM' — name says volume 90, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KUTIJ PVC 500 g PREKLOPNA 840' quantity='1 KOM' unit='KOM' — name says mass 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KAVA FRANCK 2u1 VRE 12 g' quantity='288 KOM' unit='KOM' — name says mass 0.012, quantity says piece 288; using the name
+cjena-hr #482 pack size disagreement (boso): name='KAVA FRANCK 3u1 VRE 165 g' quantity='165 KOM' unit='KOM' — name says mass 0.165, quantity says piece 165; using the name
+cjena-hr #482 pack size disagreement (boso): name='USKRS ŠALICA 340 ml ZEC 25' quantity='1 KOM' unit='KOM' — name says volume 0.340, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='VANIL ŠEĆER 8 g DOLCELA 5+1 GRAT' quantity='48 G' unit='KOM' — name says mass 0.008, quantity says mass 0.048; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOMB. FRUTT 6,7 g MIX' quantity='7 G' unit='KOM' — name says mass 0.0067, quantity says mass 0.007; using the name
+cjena-hr #482 pack size disagreement (boso): name='VREĆICA UKRASNA B-3 l' quantity='260 KOM' unit='KOM' — name says volume 3, quantity says piece 260; using the name
+cjena-hr #482 pack size disagreement (boso): name='PLASTELIN OPTIMA 200 g 10 BOJA' quantity='1 KOM' unit='KOM' — name says mass 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='IGRAČ GLINA ZA MODEL.120 g 12/1' quantity='1 KOM' unit='KOM' — name says mass 0.120, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PRALI 280 g PEPERMINT' quantity='280 KOM' unit='KOM' — name says mass 0.280, quantity says piece 280; using the name
+cjena-hr #482 pack size disagreement (boso): name='LJEP. UHU 7 ml UNIVERZALNO' quantity='1 KOM' unit='KOM' — name says volume 0.007, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='VANIL ŠEĆER 8 g 5+1 DR.OETKER' quantity='48 G' unit='KOM' — name says mass 0.008, quantity says mass 0.048; using the name
+cjena-hr #482 pack size disagreement (boso): name='LJEP. UHU 8.2 g STICK' quantity='8 G' unit='KOM' — name says mass 0.0082, quantity says mass 0.008; using the name
+cjena-hr #482 pack size disagreement (boso): name='KROAS 7 DAY 70 g MIDI OREO KR' quantity='70 KOM' unit='KOM' — name says mass 0.070, quantity says piece 70; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 6/1 340 ml NTL VIŠEN.' quantity='6 KOM' unit='KOM' — name says volume 0.340, quantity says piece 6; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOMB. ŽELE 11 g CREPPY' quantity='10 G' unit='KOM' — name says mass 0.011, quantity says mass 0.010; using the name
+cjena-hr #482 pack size disagreement (boso): name='KUKUR FLORA 425 ml ŠEĆERAC' quantity='420 G' unit='KOM' — name says volume 0.425, quantity says mass 0.420; using the name
+cjena-hr #482 pack size disagreement (boso): name='KVAS. DI-GO 7 g SUHI INST.4+1 GR' quantity='35 G' unit='KOM' — name says mass 0.007, quantity says mass 0.035; using the name
+cjena-hr #482 pack size disagreement (boso): name='LEĆA PODRA 400 g LIMENKA' quantity='240 G' unit='KOM' — name says mass 0.400, quantity says mass 0.240; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZDJELA ZA MIKSANJE 1800 ml PVC' quantity='1 KOM' unit='KOM' — name says volume 1.800, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZDJELA PVC+POKL.428 ml' quantity='1 KOM' unit='KOM' — name says volume 0.428, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUDE ALPINA 5/1 200 ml' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PUDIN PODRA 45 g ČOKOLADA 3+1 GR' quantity='180 G' unit='KOM' — name says mass 0.045, quantity says mass 0.180; using the name
+cjena-hr #482 pack size disagreement (boso): name='PUDIN PODRA 37 g VANILIJA 3+1 GR' quantity='148 G' unit='KOM' — name says mass 0.037, quantity says mass 0.148; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČIPS LAYS 200 g LJUTA PAPRIKA' quantity='200 ML' unit='KOM' — name says mass 0.200, quantity says volume 0.200; using the name
+cjena-hr #482 pack size disagreement (boso): name='NAPIT ALPRO 1 l SOJA S KALCIJE' quantity='1023 ML' unit='KOM' — name says volume 1, quantity says volume 1.023; using the name
+cjena-hr #482 pack size disagreement (boso): name='PIĆE VINDI 250 ml MULTI B+C+E' quantity='3 ML' unit='KOM' — name says volume 0.250, quantity says volume 0.003; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KERAM. 300 ml PAS/MAÈKA' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOMB. KINDER 46 g SCHOCO BO.T1x1' quantity='12 G' unit='KOM' — name says mass 0.046, quantity says mass 0.012; using the name
+cjena-hr #482 pack size disagreement (boso): name='NOODLES FINI-MINI 225 g TERIYAKI' quantity='255 G' unit='KOM' — name says mass 0.225, quantity says mass 0.255; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KERAM 300 ml GL.BORDO CRV' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KERAM 300 ml GL.SREBRNA' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PIĆE SCHWE 500 ml PINK GRAPEFR.' quantity='500 G' unit='KOM' — name says volume 0.500, quantity says mass 0.500; using the name
+cjena-hr #482 pack size disagreement (boso): name='TEMP. SCOLLY 1/5 12 ml BIJELA' quantity='1 KOM' unit='KOM' — name says volume 0.012, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAJ NATUR 20x2,5 g ŠIPAK HIBIS' quantity='50 G' unit='KOM' — name says mass 0.0025, quantity says mass 0.050; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAJ NATUR 20x2,3 g BRUSN.NAR.' quantity='46 G' unit='KOM' — name says mass 0.0023, quantity says mass 0.046; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KERAM 300 ml GL.ZELENA' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 6/1 BIS.LIKER 60 ml' quantity='1 KOM' unit='KOM' — name says volume 0.060, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PARF. ECONOMIC 20 ml WOM.No.334' quantity='78 KOM' unit='KOM' — name says volume 0.020, quantity says piece 78; using the name
+cjena-hr #482 pack size disagreement (boso): name='PARF. ECONOMIC 20 ml WOM.No.335' quantity='78 KOM' unit='KOM' — name says volume 0.020, quantity says piece 78; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 300 ml DRŽIM LINIJU' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='DODAT FANT 45 g UMAK OD GLJIVA' quantity='48 G' unit='KOM' — name says mass 0.045, quantity says mass 0.048; using the name
+cjena-hr #482 pack size disagreement (boso): name='RIŽA DUGO Z. EURICO 1000g' quantity='1 KOM' unit='KOM' — name says mass 1.000, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KEKS OREO 66 g' quantity='60 G' unit='KOM' — name says mass 0.066, quantity says mass 0.060; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŽICA GOLIAT 1/1 METALNA 80 g' quantity='1 KOM' unit='KOM' — name says mass 0.080, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŽVAKA JOKER 35 g CIGAR' quantity='35 KOM' unit='KOM' — name says mass 0.035, quantity says piece 35; using the name
+cjena-hr #482 pack size disagreement (boso): name='SERV. 12 dj SAL./TANJ.180 ml SRE' quantity='1 KOM' unit='KOM' — name says volume 0.180, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KRAST ZVIJE 670 g DELIKATES' quantity='350 G' unit='KOM' — name says mass 0.670, quantity says mass 0.350; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČOKOL USKRSNA 85 g' quantity='80 G' unit='KOM' — name says mass 0.085, quantity says mass 0.080; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 4/1 230 ml YE6300830' quantity='4 KOM' unit='KOM' — name says volume 0.230, quantity says piece 4; using the name
+cjena-hr #482 pack size disagreement (boso): name='CIKLA ZVIJE 670 g' quantity='360 G' unit='KOM' — name says mass 0.670, quantity says mass 0.360; using the name
+cjena-hr #482 pack size disagreement (boso): name='LJEP. UHU 3 ml SUPER GLU JUM' quantity='1 KOM' unit='KOM' — name says volume 0.003, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PIĆE HIDRA ISO 500 ml POV' quantity='500 KOM' unit='KOM' — name says volume 0.500, quantity says piece 500; using the name
+cjena-hr #482 pack size disagreement (boso): name='DŽEZVA ZA KAVU 550 ml INDUK.0,7' quantity='1 KOM' unit='KOM' — name says volume 0.550, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PIĆE HIDRA 500 ml VITAL PET' quantity='500 MM' unit='KOM' — name says volume 0.500, quantity says piece 500; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SA SLAMKOM 460 ml FROZEN' quantity='1 KOM' unit='KOM' — name says volume 0.460, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KERAM 330 ml FROZEN' quantity='1 KOM' unit='KOM' — name says volume 0.330, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KERAM 330 ml MICKEY' quantity='1 KOM' unit='KOM' — name says volume 0.330, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČOKOL DORIN 200 g BIJELA ZA KUHA' quantity='220 G' unit='KOM' — name says mass 0.200, quantity says mass 0.220; using the name
+cjena-hr #482 pack size disagreement (boso): name='SJEKIRA DRV.DRŠKA 1250 g' quantity='1 KOM' unit='KOM' — name says mass 1.250, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KERAM 300 ml LJUBAV JE U' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KERAM 300 ml TI SI MOJE N' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KER. BIJ.K.300 ml N.MAMA' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml PIVO SOKOL' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KEKS MCVIT 133 g DIGESTIVE BŠ' quantity='13 G' unit='KOM' — name says mass 0.133, quantity says mass 0.013; using the name
+cjena-hr #482 pack size disagreement (boso): name='KEKS MCVIT 150 g DIG.DARK CHOCO' quantity='15 G' unit='KOM' — name says mass 0.150, quantity says mass 0.015; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 6/1 215 ml NTL VODU' quantity='6 KOM' unit='KOM' — name says volume 0.215, quantity says piece 6; using the name
+cjena-hr #482 pack size disagreement (boso): name='VREĆ. SMEĆE 10 l 50/1 FINO' quantity='50 KOM' unit='KOM' — name says volume 10, quantity says piece 50; using the name
+cjena-hr #482 pack size disagreement (boso): name='OSVJE GLODY 300 ml VIOLET' quantity='1 ML' unit='KOM' — name says volume 0.300, quantity says volume 0.001; using the name
+cjena-hr #482 pack size disagreement (boso): name='SERV. PORC. 12/1 180 ml SIVA LIN' quantity='1 KOM' unit='KOM' — name says volume 0.180, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SERV. PORC. 12/1 180 ml CVJETNI' quantity='1 KOM' unit='KOM' — name says volume 0.180, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SVIJE PARTY HAPPY B.35 g 13/EDCO' quantity='1 KOM' unit='KOM' — name says mass 0.035, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SVIJE PARTY HAPPY B.23 g SL.EDCO' quantity='1 KOM' unit='KOM' — name says mass 0.023, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 340 ml NBC FAITH 23' quantity='1 KOM' unit='KOM' — name says volume 0.340, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='JOGUR SMOOTHIE 330 g JAGODA ANA.' quantity='12 G' unit='KOM' — name says mass 0.330, quantity says mass 0.012; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 340 ml NBC HOPE 23' quantity='1 KOM' unit='KOM' — name says volume 0.340, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='MLIJE DUKAT 200 ml JUNIOR ČOKOL.' quantity='200 G' unit='KOM' — name says volume 0.200, quantity says mass 0.200; using the name
+cjena-hr #482 pack size disagreement (boso): name='MLIJE DUKAT 4X0,5l ČOK.+LIP BA.' quantity='2000 ML' unit='KOM' — name says volume 0.5, quantity says volume 2.000; using the name
+cjena-hr #482 pack size disagreement (boso): name='GRAŠAK FRESHY 600 g ZAMRZNUTI' quantity='600 KOM' unit='KOM' — name says mass 0.600, quantity says piece 600; using the name
+cjena-hr #482 pack size disagreement (boso): name='CARSKO POVR. FRESHY 600 g ZAMRZ.' quantity='600 KOM' unit='KOM' — name says mass 0.600, quantity says piece 600; using the name
+cjena-hr #482 pack size disagreement (boso): name='GRAŠAK-MRKVA FRESHY 600 g ZAMRZ.' quantity='600 KOM' unit='KOM' — name says mass 0.600, quantity says piece 600; using the name
+cjena-hr #482 pack size disagreement (boso): name='KRAST FRESHY 680 g 6-9 cm' quantity='380 G' unit='KOM' — name says mass 0.680, quantity says mass 0.380; using the name
+cjena-hr #482 pack size disagreement (boso): name='SALAT FRESHY 680 g MIJEŠANA' quantity='360 G' unit='KOM' — name says mass 0.680, quantity says mass 0.360; using the name
+cjena-hr #482 pack size disagreement (boso): name='CIKLA FRESHY 700 g REZANA' quantity='400 G' unit='KOM' — name says mass 0.700, quantity says mass 0.400; using the name
+cjena-hr #482 pack size disagreement (boso): name='FEFER FRESHY 330 g BLAGI' quantity='170 G' unit='KOM' — name says mass 0.330, quantity says mass 0.170; using the name
+cjena-hr #482 pack size disagreement (boso): name='PAPRI FRESHY 680 g CRVENA PEČENA' quantity='360 G' unit='KOM' — name says mass 0.680, quantity says mass 0.360; using the name
+cjena-hr #482 pack size disagreement (boso): name='AJVAR FRESHY 680 g LJUTI' quantity='680 KOM' unit='KOM' — name says mass 0.680, quantity says piece 680; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 350 ml KER.LAPIS' quantity='1 KOM' unit='KOM' — name says volume 0.350, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PROTEINSKI NAPITAK 0,3l PISTAC.' quantity='1 KOM' unit='KOM' — name says volume 0.3, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='TABL. MEGAF 86 g MULTIVIT.' quantity='90 G' unit='KOM' — name says mass 0.086, quantity says mass 0.090; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZAČIN KOTAN 1200 ml GRILL MEXICO' quantity='1200 G' unit='KOM' — name says volume 1.200, quantity says mass 1.200; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 6/1 ŽEST.PARTY 48 ml' quantity='1 KOM' unit='KOM' — name says volume 0.048, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠPAGA 2 mm/100 g BP' quantity='1 KOM' unit='KOM' — name says mass 0.100, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SERV. 12DJ ŠAL/TANJ 200 ml 0806' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SERV. 12DJ ŠAL/TANJ 200 ml 0837' quantity='1 KOM' unit='KOM' — name says volume 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA ČAJ 0875 400ml PORC.+FILT' quantity='1 KOM' unit='KOM' — name says volume 0.400, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA VIGO BIO 25/1 250 ml PAPIR.' quantity='25 KOM' unit='KOM' — name says volume 0.250, quantity says piece 25; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA NBC 360 ml LAVANDA 61657' quantity='1 KOM' unit='KOM' — name says volume 0.360, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='IGRAČ MASA ZA MODEL 55 g MINI CR' quantity='1 KOM' unit='KOM' — name says mass 0.055, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ČEŠE 300 ml 3/1' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SET ZAZZY ZA KUPANJE BOMB 45 g' quantity='1 KOM' unit='KOM' — name says mass 0.045, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 280 ml KER.MADISON' quantity='1 KOM' unit='KOM' — name says volume 0.280, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA STAK. 290 ml FROZEN ELSA' quantity='1 KOM' unit='KOM' — name says volume 0.290, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA STAK. 290 ml FROZEN NOKK' quantity='1 KOM' unit='KOM' — name says volume 0.290, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SJEKIRA DRV.DRŠKA 1000 g' quantity='1 KOM' unit='KOM' — name says mass 1.000, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KRIGLA S POKL. I SLAMKOM 370 ml' quantity='1 KOM' unit='KOM' — name says volume 0.370, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='DUHAN 110 g WEST MYO SILVER' quantity='100 G' unit='KOM' — name says mass 0.110, quantity says mass 0.100; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml PHP CRVENA' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠTRUDLA LASTA 200 g ČOKO-NAR' quantity='1 KOM' unit='KOM' — name says mass 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOMBONJERA STAK.TOSCANA 400 ml' quantity='1 KOM' unit='KOM' — name says volume 0.400, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PLASTELIN S-LINE 160 g 12 BOJA' quantity='1 KOM' unit='KOM' — name says mass 0.160, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠPAGA FOKUS 2,5/2 100 g' quantity='1 KOM' unit='KOM' — name says mass 0.100, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PELEN SMILEY 40/1 (7-16 kg)MAX.4' quantity='40 KOM' unit='KOM' — name says mass 16, quantity says piece 40; using the name
+cjena-hr #482 pack size disagreement (boso): name='PELEN SMILEY 36/1 (11-25 kg)JU.5' quantity='36 KOM' unit='KOM' — name says mass 25, quantity says piece 36; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 369 ml ANIMAL PRINT SORT' quantity='1 KOM' unit='KOM' — name says volume 0.369, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 310 ml FANTASY FLOW.2SORT' quantity='1 KOM' unit='KOM' — name says volume 0.310, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 310 ml NATURE PRINT 2SORT' quantity='1 KOM' unit='KOM' — name says volume 0.310, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 361 ml JUNGLE 4SORT' quantity='1 KOM' unit='KOM' — name says volume 0.361, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 361 ml KIDS QUIRKY 6SORT' quantity='1 KOM' unit='KOM' — name says volume 0.361, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 250 ml RADENSKA' quantity='250 KOM' unit='KOM' — name says volume 0.250, quantity says piece 250; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ŠALICA 330ml 0537 ŠAREN.25' quantity='1 KOM' unit='KOM' — name says volume 0.330, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KER.B&W 330 ml KB SORT' quantity='1 KOM' unit='KOM' — name says volume 0.330, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='MOKATE BJELILO ZA KAVU 200g' quantity='1 KOM' unit='KOM' — name says mass 0.200, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KAVA FRANCK 3u1 VREĆ 16,5 g' quantity='408 KOM' unit='KOM' — name says mass 0.0165, quantity says piece 408; using the name
+cjena-hr #482 pack size disagreement (boso): name='VREĆ. ZA ZAMRZ 3 kg 38/1 LD PRIM' quantity='1 KOM' unit='KOM' — name says mass 3, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠICE ZA ŽEST.6/1 DAMASCO 60 ml' quantity='1 KOM' unit='KOM' — name says volume 0.060, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠE 3/1 270 ml ST. ALPINA 25' quantity='3 KOM' unit='KOM' — name says volume 0.270, quantity says piece 3; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml HIDRA 20/1' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='NES CAFE 15,5 g 3U1 CLASSIC' quantity='16 G' unit='KOM' — name says mass 0.0155, quantity says mass 0.016; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 250 ml HEINEKEN' quantity='1 KOM' unit='KOM' — name says volume 0.250, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 250 ml HEINEKEN 24/1' quantity='1 KOM' unit='KOM' — name says volume 0.250, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='CHUPA CHU.LIZ. STRANGER THI.12g' quantity='1 KOM' unit='KOM' — name says mass 0.012, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČOKOL MILKA 90 g HAZELNUTS' quantity='90 KOM' unit='KOM' — name says mass 0.090, quantity says piece 90; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA PVC FROZEN 260 ml' quantity='1 KOM' unit='KOM' — name says volume 0.260, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA PVC MINNIE 260 ml' quantity='1 KOM' unit='KOM' — name says volume 0.260, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA PVC SPIDERMAN 260 ml' quantity='1 KOM' unit='KOM' — name says volume 0.260, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name="ČAŠA PVC GABBY'S 260 ml" quantity='1 KOM' unit='KOM' — name says volume 0.260, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA PVC 380 ml GABBY' quantity='1 KOM' unit='KOM' — name says volume 0.380, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SLADO LEDO 1500 ml QUAT.PLAZMA' quantity='1500 mj' unit='KOM' — name says volume 1.500, quantity says piece 1500; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA S RASPRŠIV.550 ml PVC EDCO' quantity='1 KOM' unit='KOM' — name says volume 0.550, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SLADO LEDO 450 ml KING DESIRE Č.' quantity='450 G' unit='KOM' — name says volume 0.450, quantity says mass 0.450; using the name
+cjena-hr #482 pack size disagreement (boso): name='SLADO LEDO 900 ml VELVET VANILIJ' quantity='6 ML' unit='KOM' — name says volume 0.900, quantity says volume 0.006; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA PVC 260 ml FROZEN' quantity='1 KOM' unit='KOM' — name says volume 0.260, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='LISNATO TIJESTO LEDO 450g' quantity='1 KOM' unit='KOM' — name says mass 0.450, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA PVC 260 ml SIRENA' quantity='1 KOM' unit='KOM' — name says volume 0.260, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PIĆE URAGAN 250 ml TORN.JABUKA' quantity='262 ML' unit='KOM' — name says volume 0.250, quantity says volume 0.262; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠVARGL BOĐIR 300 g' quantity='1 KOM' unit='KOM' — name says mass 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZDJELA PVC+POKL.220 ml' quantity='1 KOM' unit='KOM' — name says volume 0.220, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZDJELA PVC+POKL.1100 ml' quantity='1 KOM' unit='KOM' — name says volume 1.100, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZDJELA PVC+POKL.4000 ml' quantity='1 KOM' unit='KOM' — name says volume 4.000, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 300 ml SMILE' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZDJELICA 270 ml NTL Q75600330' quantity='1 KOM' unit='KOM' — name says volume 0.270, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PIĆE VINDI 235 ml DIS.NEK.MULTIV' quantity='235 MM' unit='KOM' — name says volume 0.235, quantity says piece 235; using the name
+cjena-hr #482 pack size disagreement (boso): name='TEGLA 720 ml + POKLOPAC 4/1' quantity='1 KOM' unit='KOM' — name says volume 0.720, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 4/1 240 ml ZA KOKTEL' quantity='1 KOM' unit='KOM' — name says volume 0.240, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA STONEWARE 340 ml 4/1' quantity='1 KOM' unit='KOM' — name says volume 0.340, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 6/1 62 ml NTL ZA LIKER' quantity='6 KOM' unit='KOM' — name says volume 0.062, quantity says piece 6; using the name
+cjena-hr #482 pack size disagreement (boso): name='PIĆE ALOE VERA 500 ml STRAWBERRY' quantity='519 ML' unit='KOM' — name says volume 0.500, quantity says volume 0.519; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA 6/1 240 ml VIŠENAMJENSKA' quantity='6 KOM' unit='KOM' — name says volume 0.240, quantity says piece 6; using the name
+cjena-hr #482 pack size disagreement (boso): name='PJENA TAFT POWER CASHMERE 200 ml' quantity='250 ML' unit='KOM' — name says volume 0.200, quantity says volume 0.250; using the name
+cjena-hr #482 pack size disagreement (boso): name='POSUD ZA MLIJEKO 150 ml 5,5 cm I' quantity='1 KOM' unit='KOM' — name says volume 0.150, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA SAFIR 2/1 250 ml STAKL.' quantity='1 KOM' unit='KOM' — name says volume 0.250, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ŠALICA 380 ml STAKLO' quantity='1 KOM' unit='KOM' — name says volume 0.380, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KRAST ZDRAVO 1400 g DELIK.3-6 cm' quantity='800 G' unit='KOM' — name says mass 1.400, quantity says mass 0.800; using the name
+cjena-hr #482 pack size disagreement (boso): name='DETER FAKS 1,1kg AQUAMARINE 20p' quantity='1 KOM' unit='KOM' — name says mass 1.1, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='DETER FAKS 1,1kg SUPERAKTIV 20p' quantity='1100 KOM' unit='KOM' — name says mass 1.1, quantity says piece 1100; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KERAM 300 ml GL.ZLATNA' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='DET. FAKS 900 ml GEL UNIVER. 20' quantity='956 ML' unit='KOM' — name says volume 0.900, quantity says volume 0.956; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA DEKOR 380 ml MR/MRS' quantity='1 KOM' unit='KOM' — name says volume 0.380, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 350 ml ZELENI PRINT KERAM' quantity='1 KOM' unit='KOM' — name says volume 0.350, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA PORC. 300 ml BIJELA' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA 4/1 250 ml ZA MARGARITU' quantity='1 KOM' unit='KOM' — name says volume 0.250, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='LIZAL K POP 5,5 g + PHOTOCARDS' quantity='6 G' unit='KOM' — name says mass 0.0055, quantity says mass 0.006; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA 300 ml ŽENA MAJKA KRALJIC' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ZDJELA APLINA 620 ml' quantity='1 KOM' unit='KOM' — name says volume 0.620, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='GUMICE ZA ZIMNICU 10 g' quantity='1 KOM' unit='KOM' — name says mass 0.010, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='GEL TAFT 150 ml STAND UP' quantity='1 KOM' unit='KOM' — name says volume 0.150, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='NAPIT TOCO LOCO 550 g LIMUN' quantity='550 ML' unit='KOM' — name says mass 0.550, quantity says volume 0.550; using the name
+cjena-hr #482 pack size disagreement (boso): name='LJULJAČKA 5037 19 kg' quantity='1 KOM' unit='KOM' — name says mass 19, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 6/1 395 ml NTL VIŠEN.' quantity='6 KOM' unit='KOM' — name says volume 0.395, quantity says piece 6; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČUTURICA BOCA ST.0,7 l ŽIVJELI' quantity='1 KOM' unit='KOM' — name says volume 0.7, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SERV. PORC. 12/1 180 ml TOČK/LIN' quantity='1 KOM' unit='KOM' — name says volume 0.180, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='VALEN ŠALICA 330 ml SA SRCIMA' quantity='1 KOM' unit='KOM' — name says volume 0.330, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='SANIT LABUD 2*750 ml' quantity='1500 ML' unit='KOM' — name says volume 0.750, quantity says volume 1.500; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 6/1 350 ml NTL SOK' quantity='6 KOM' unit='KOM' — name says volume 0.350, quantity says piece 6; using the name
+cjena-hr #482 pack size disagreement (boso): name='SLANUTAK GIANA 400 g' quantity='240 G' unit='KOM' — name says mass 0.400, quantity says mass 0.240; using the name
+cjena-hr #482 pack size disagreement (boso): name='SERV. 12 dj ŠAL./TANJ.180 ml CR.' quantity='6 KOM' unit='KOM' — name says volume 0.180, quantity says piece 6; using the name
+cjena-hr #482 pack size disagreement (boso): name='RASPRŠIVAČ ULJA 100 ml STAKL.ALP' quantity='1 KOM' unit='KOM' — name says volume 0.100, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PIĆE JAMNI 330 ml NARANČADA CAN' quantity='330 G' unit='KOM' — name says volume 0.330, quantity says mass 0.330; using the name
+cjena-hr #482 pack size disagreement (boso): name='LJEP. UHU 8 ml KOREKT.U OLOVCI' quantity='35 ML' unit='KOM' — name says volume 0.008, quantity says volume 0.035; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA ZA PIVO 500 ml NAJBOLJI KUM' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČOKOL TWIX 22,5 g WAFER ROLLS' quantity='23 G' unit='KOM' — name says mass 0.0225, quantity says mass 0.023; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KER. BIJ.K.300 ml Ž.M.ŠEF' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA KER. BIJ.K.300 ml UZ TEBE' quantity='1 KOM' unit='KOM' — name says volume 0.300, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='GRAH GIANA 800 g U SL.VODI ŠARE' quantity='480 G' unit='KOM' — name says mass 0.800, quantity says mass 0.480; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOŽIĆ ŠALICA 325 ml' quantity='1 KOM' unit='KOM' — name says volume 0.325, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='DŽEZVA ROYAL 700 ml INOX' quantity='1 KOM' unit='KOM' — name says volume 0.700, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='DŽEZVA ROYAL 550 ml INOX' quantity='1 KOM' unit='KOM' — name says volume 0.550, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL GAJBA 500 ml PIVO SOKOL' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name="SVJEŽ Z'BRE 1,75 ml MLIJ.3,2% MM" quantity='1750 ML' unit='KOM' — name says volume 0.00175, quantity says volume 1.750; using the name
+cjena-hr #482 pack size disagreement (boso): name='IGRAČ PUHALICA 60 ml SPIDERMAN' quantity='1 KOM' unit='KOM' — name says volume 0.060, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='TUŠ OPTIMA 30 ml CRNI' quantity='1 KOM' unit='KOM' — name says volume 0.030, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='UMAK YAMASA 500 ml SOY FANCY' quantity='500 G' unit='KOM' — name says volume 0.500, quantity says mass 0.500; using the name
+cjena-hr #482 pack size disagreement (boso): name='TABLE CLEOX ZA ČIŠ PERIL.3X20 g' quantity='60 G' unit='KOM' — name says mass 0.020, quantity says mass 0.060; using the name
+cjena-hr #482 pack size disagreement (boso): name='KRAST FRESHY 680 g 3-6 cm' quantity='380 G' unit='KOM' — name says mass 0.680, quantity says mass 0.380; using the name
+cjena-hr #482 pack size disagreement (boso): name='KRAST FRESHY 1500 g 3-6 cm' quantity='800 G' unit='KOM' — name says mass 1.500, quantity says mass 0.800; using the name
+cjena-hr #482 pack size disagreement (boso): name='PAPRI FRESHY 690 g ŽUTA REZANA' quantity='390 G' unit='KOM' — name says mass 0.690, quantity says mass 0.390; using the name
+cjena-hr #482 pack size disagreement (boso): name='AJVAR FRESHY 350 g LJUTI' quantity='350 KOM' unit='KOM' — name says mass 0.350, quantity says piece 350; using the name
+cjena-hr #482 pack size disagreement (boso): name='KROAS 7 DAY 60 g MIDI CACAO' quantity='65 G' unit='KOM' — name says mass 0.060, quantity says mass 0.065; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml OŽUJ.HOPPY' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 3/1 275 ml FESTIVAL DIA' quantity='1 KOM' unit='KOM' — name says volume 0.275, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 6/1 OCTA BASE 265 ml' quantity='6 KOM' unit='KOM' — name says volume 0.265, quantity says piece 6; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 3/1 350 ml FRESSIA DIAM' quantity='3 KOM' unit='KOM' — name says volume 0.350, quantity says piece 3; using the name
+cjena-hr #482 pack size disagreement (boso): name='TUNA KFJ 160 g MEXICO' quantity='160 ML' unit='KOM' — name says mass 0.160, quantity says volume 0.160; using the name
+cjena-hr #482 pack size disagreement (boso): name='VREĆ. SMEĆE 35 l , LIMUN PELY' quantity='12 KOM' unit='KOM' — name says volume 35, quantity says piece 12; using the name
+cjena-hr #482 pack size disagreement (boso): name='BOCA ZA VODU 350 ml PEPPA PIG' quantity='1 KOM' unit='KOM' — name says volume 0.350, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA VIGO BIO 6/1 250 ml PAPIR.' quantity='6 KOM' unit='KOM' — name says volume 0.250, quantity says piece 6; using the name
+cjena-hr #482 pack size disagreement (boso): name='AMBAL BOCA 500 ml AMBER LAŠKO' quantity='1 KOM' unit='KOM' — name says volume 0.500, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='GEL PALM. 220 ml MEN REFRESH' quantity='220 G' unit='KOM' — name says volume 0.220, quantity says mass 0.220; using the name
+cjena-hr #482 pack size disagreement (boso): name='PELEN SMILEY 36/1(5-9 kg) MIDI 3' quantity='36 KOM' unit='KOM' — name says mass 9, quantity says piece 36; using the name
+cjena-hr #482 pack size disagreement (boso): name='ŠALICA MAGIC M.BOJ.320 ml BAT' quantity='1 KOM' unit='KOM' — name says volume 0.320, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 4/1 STAKL.280 ml' quantity='1 KOM' unit='KOM' — name says volume 0.280, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='PLIN BOCA 10 kg ROGULJIĆ' quantity='1 KOM' unit='KOM' — name says mass 10, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='KROAS 7 DAY 60 g MINI KAK-VANI' quantity='65 G' unit='KOM' — name says mass 0.060, quantity says mass 0.065; using the name
+cjena-hr #482 pack size disagreement (boso): name='DŽEZVA JUGUAR 600 ml ZA KAVU' quantity='1 KOM' unit='KOM' — name says volume 0.600, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='DŽEZVA JUGUAR 800 ml ZA KAVU' quantity='1 KOM' unit='KOM' — name says volume 0.800, quantity says piece 1; using the name
+cjena-hr #482 pack size disagreement (boso): name='ČAŠA SET 6/1 TANGO STAKL.290 ml' quantity='1 KOM' unit='KOM' — name says volume 0.290, quantity says piece 1; using the name
+sampled 4000 chain_products with pack tokens in name
+fetched 363279 latest-price rows
+checked 4000 aggregated chain rows across 4000 products
+
+[A] €/kom mislabel (unit_price_min != min_price under unit=kom): 1 rows
+    ('boso', 'PRIBADAČE 400 KOM 50 g FORNAX', 0.57, 0.001425, 400.0)
+
+[B] sub-scale base_quantity under kg/l label: 0 rows
+
+[C] unit=kom, no base_quantity, but unit_price_min present: 0 rows
