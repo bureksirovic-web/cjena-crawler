@@ -52,10 +52,10 @@ import math
 import re
 import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from common.barcodes import normalize_barcode
 from service.basket_lines import BasketLinesRequest, basket_lines_response
@@ -2173,15 +2173,23 @@ async def price_history(
 async def freshness() -> dict[str, Any]:
     """Per-chain freshness for the UI's "Podaci od DD.MM." badges.
 
-    Source of truth is `cjena.fold_runs` (the publication gate —
-    schema-reconcile §0b withdrew `v_chain_freshness`). Deliberately
-    consumer-safe per the lead's ratification (2026-12-06): NO operational
-    state (`fold_runs.verdict`, `n_stores`, ingest status) is exposed here.
+    `latest_price_date` comes from the ACTUAL published prices —
+    `public.prices` via `chain_products`, the same source /v2/search/
+    serves from — because a chain whose fold landed verdict='blocked'
+    (gate rule 7; lidl, studenac, tommy) still has real prices, and
+    deriving the date only from `fold_runs` reported `null` for them
+    (#763). `gate_verified` still comes from `cjena.fold_runs` (the
+    publication gate — schema-reconcile §0b withdrew `v_chain_freshness`):
+    it is the verification status of the served date, not its source.
+    Deliberately consumer-safe per the lead's ratification (2026-12-06):
+    NO operational state (`fold_runs.verdict`, `n_stores`, ingest status)
+    is exposed here.
     Under NN 132/2026 a chain that published nothing on a day it changed
     nothing is LAWFUL — a quiet day renders as the ordinary staleness badge,
     never as an alarm. Ops reads fold_runs directly; this endpoint answers
     exactly one consumer question: "what is the newest price date I can trust
-    for this chain?" (verdict='folded' only).
+    for this chain?" (the date from public.prices; gate_verified from
+    verdict='folded' rows only).
 
     Issue #61 (fold-visibility): "trust" is a claim, and a fold written with
     the documented escape hatch — `fold_chain_day(gate=None,
@@ -2191,9 +2199,12 @@ async def freshness() -> dict[str, Any]:
     not tell a gate-cleared day from an unvalidated one, so the trust question
     above was answered dishonestly for ungated folds. `gate_verified` carries
     that fact to the consumer:
-      true  — the newest folded day passed the publication gate (the gate ran);
-      false — the newest folded day was folded ungated (A1 NOT enforced);
-      null  — no folded day exists for this chain (nothing to verify).
+      true  — the served date is a folded day that passed the publication
+              gate (the gate ran);
+      false — the served date was folded ungated (A1 NOT enforced), or it
+              comes from public.prices with no folded day behind it (#763:
+              a prices-only date has no gate verification);
+      null  — the chain has no date at all (no folded day and no prices).
     This is not the operational state the 2026-12-06 ratification hid:
     verdict/n_stores/ingest stay hidden; this is the verification status of
     the very date being served. The matched token is fold.py's documented
@@ -2201,19 +2212,35 @@ async def freshness() -> dict[str, Any]:
     """
     rows = await _v2db().fetch(
         """
-        -- #61: the gate status of the LATEST folded day per chain (not of all
-        -- days). 'A1 NOT enforced' is the token cjena_etl/fold.py writes into
+        -- #763: latest_price_date is the newest date the chain ACTUALLY
+        -- published: GREATEST(newest folded fold_runs day, newest public.prices
+        -- day). fold_runs alone (the pre-#763 source) reported null for chains
+        -- whose newest fold was verdict='blocked' (gate rule 7; lidl,
+        -- studenac, tommy on the demo DB) even though public.prices held their
+        -- real prices — the same source /v2/search/ and /v2/products/ read.
+        -- GREATEST ignores NULLs, so a chain with only one of the two sources
+        -- still gets its date. The prices side is ONE non-correlated grouped
+        -- pass: a per-chain LATERAL would rescan public.prices once per chain
+        -- and times out on the 13.8M-row test DB (measured).
+        -- #61: gate_verified is the verification status of the SERVED date.
+        -- 'A1 NOT enforced' is the token cjena_etl/fold.py writes into
         -- fold_runs.gate_reason for every allow_missing_checks=True run; the
         -- ETL docstring makes that label a contract. PK (chain_id, price_date)
         -- => at most one row per date => ORDER BY ... LIMIT 1 has no ties.
         -- A gated fold that passed with advisory reasons still has gate_reason
-        -- without the token => verified. Chains with no folded row => NULL.
+        -- without the token => verified.
         SELECT c.code,
-               lr.price_date AS latest_folded_date,
-               CASE WHEN lr.price_date IS NULL THEN NULL
-                    ELSE lr.gate_reason IS NULL
-                         OR lr.gate_reason NOT LIKE '%A1 NOT enforced%'
-                   END AS gate_verified
+               GREATEST(lr.price_date, px.latest_price) AS latest_date,
+               CASE
+                   WHEN lr.price_date IS NULL AND px.latest_price IS NULL
+                       THEN NULL
+                   WHEN lr.price_date IS NOT NULL
+                        AND (px.latest_price IS NULL
+                             OR lr.price_date >= px.latest_price)
+                       THEN lr.gate_reason IS NULL
+                            OR lr.gate_reason NOT LIKE '%A1 NOT enforced%'
+                   ELSE false
+               END AS gate_verified
         FROM public.chains c
         LEFT JOIN LATERAL (
             SELECT fr.price_date, fr.gate_reason
@@ -2223,6 +2250,12 @@ async def freshness() -> dict[str, Any]:
             ORDER BY fr.price_date DESC
             LIMIT 1
         ) lr ON true
+        LEFT JOIN (
+            SELECT cp.chain_id, max(p.price_date) AS latest_price
+            FROM public.prices p
+            JOIN public.chain_products cp ON cp.id = p.chain_product_id
+            GROUP BY cp.chain_id
+        ) px ON px.chain_id = c.id
         ORDER BY c.code
         """
     )
@@ -2230,7 +2263,10 @@ async def freshness() -> dict[str, Any]:
     global_latest: dt.date | None = None
     today = dt.date.today()
     for r in rows:
-        latest = r["latest_folded_date"]
+        # #763: the served date is GREATEST(newest folded day, newest price
+        # day) — computed in SQL as latest_date. A chain with neither source
+        # reports null (latest_date NULL), keeping the pre-#763 shape.
+        latest = r["latest_date"]
         if latest is not None and (global_latest is None or latest > global_latest):
             global_latest = latest
         chains_out.append(
@@ -2239,7 +2275,8 @@ async def freshness() -> dict[str, Any]:
                 "chain_name": chain_display_name(r["code"]),
                 "latest_price_date": latest.isoformat() if latest else None,
                 "stale_days": (today - latest).days if latest else None,
-                # #61: bool when a folded day exists, None when it does not.
+                # #61/#763: explicit bool whenever a date is served (folded or
+                # prices-only); None only when the chain has no date at all.
                 "gate_verified": r["gate_verified"],
             }
         )
@@ -2503,6 +2540,19 @@ async def basket(
 MAX_RADIUS_KM = 50.0
 
 
+def _empty_to_none(v: Any) -> Any:
+    """#783: `?radius_km=` (empty, or whitespace-only) means "no radius given".
+
+    FastAPI/pydantic coerce the empty string to a float and answer 422; a
+    client that clears a filter field should get the unfiltered list instead.
+    Anything else passes through untouched, so `abc`, `0` and `>50` still 422
+    via the Query(gt=0, le=MAX_RADIUS_KM) constraints.
+    """
+    if isinstance(v, str) and not v.strip():
+        return None
+    return v
+
+
 @router.get(
     "/stores/",
     summary="Stores in a town, optionally within a radius (public)",
@@ -2514,14 +2564,17 @@ async def stores_by_town(
         max_length=100,
         description="Town slug (from GET /v2/towns/)",
     ),
-    radius_km: float | None = Query(
-        None,
-        gt=0,
-        le=MAX_RADIUS_KM,
-        description="Keep only stores within this many km of the town centre "
-        "(uses the stores.earth_point GiST index; stores without coordinates "
-        "are excluded when a radius is given)",
-    ),
+    radius_km: Annotated[
+        float | None,
+        Query(
+            gt=0,
+            le=MAX_RADIUS_KM,
+            description="Keep only stores within this many km of the town centre "
+            "(uses the stores.earth_point GiST index; stores without coordinates "
+            "are excluded when a radius is given)",
+        ),
+        BeforeValidator(_empty_to_none),
+    ] = None,
     chains: str | None = Query(None, description="Comma-separated chain codes"),
     limit: int = Query(
         200,
