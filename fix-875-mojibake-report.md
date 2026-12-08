@@ -71,7 +71,7 @@ Ordering per #761/#703 (mapping-apply ordering, same rule as #850): this repair 
 ## Local branch + commit
 
 - Scratch clone: `/tmp/lane-875/cjena-crawler` (branch `lane/mojibake-875`, based on prior lane's `ebb1cbe` = `lane/boso-repair-875` text-level verification).
-- Commit: **`6127793`** — "ops: dry-run-first one-time repair for stored boso cp1252-misread rows (cjena-hr#875)" (ops script, drift-guard tests, evidence, CHANGELOG, this report). Resolve with `git rev-parse lane/mojibake-875`.
+- Commits on `lane/mojibake-875`: `6127793` (ops script, drift-guard tests, evidence, CHANGELOG, report), `7ae677a` (report SHA/triage disposition), plus this sync commit. Branch HEAD: `git rev-parse lane/mojibake-875`.
 - NOT pushed. Push + PR only when operator posts "CI open".
 
 ## Follow-ups filed
