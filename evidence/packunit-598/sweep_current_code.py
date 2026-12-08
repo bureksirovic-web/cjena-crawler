@@ -56,7 +56,9 @@ async def main():
             )
         ]
         print(f"fetched {len(latest)} latest-price rows")
-        codes = {r["id"]: r["code"] for r in await conn.fetch("SELECT id, code FROM chains")}
+        codes = {
+            r["id"]: r["code"] for r in await conn.fetch("SELECT id, code FROM chains")
+        }
     finally:
         await conn.close()
 
@@ -74,11 +76,7 @@ async def main():
     flags = {"A": [], "B": [], "C": []}
     checked = 0
     for pid, group in by_product.items():
-        rows = [
-            r
-            for c in group
-            for r in latest_by_cp.get(c["id"], [])
-        ]
+        rows = [r for c in group for r in latest_by_cp.get(c["id"], [])]
         if not rows:
             continue
         grouped = _aggregate_chains(group, rows, codes)
@@ -89,7 +87,12 @@ async def main():
                 mp = row.get("min_price")
                 upm = row.get("unit_price_min")
                 bq = row.get("base_quantity")
-                if u == "kom" and mp is not None and upm is not None and abs(upm - mp) > 1e-9:
+                if (
+                    u == "kom"
+                    and mp is not None
+                    and upm is not None
+                    and abs(upm - mp) > 1e-9
+                ):
                     flags["A"].append((code, row["name"], mp, upm, bq))
                 if u in ("kg", "L") and bq is not None and bq > 100:
                     flags["B"].append((code, row["name"], u, bq, mp, upm))

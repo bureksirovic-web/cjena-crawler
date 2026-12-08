@@ -21,7 +21,7 @@ CP_IDS = [
     934545,  # roto    TOAST 500g KLARA (8)         (q=0,5, unit=KOM)
     180787,  # metro   500G KLARA TOAST CLASSIC     (q=4000 G, unit=KG)
     190068,  # metro   500G KLARA TOAST CLASSIC     (q=500 G, unit=KG)
-    4727,    # boso    DETER OPAL 375 ml METEOR     (q=375 ML, unit=KOM)
+    4727,  # boso    DETER OPAL 375 ml METEOR     (q=375 ML, unit=KOM)
     172542,  # chain11 250G GLORIA MLJEVENA KAVA    (q=250 G, unit=KG)
     654868,  # chain29 FIT KRUH 420g                (q=0,42 kg, unit=KOMAD)
     605802,  # chain28 TOAST 500 g KLARA A51027     (q=500 G, unit=kom)
@@ -73,8 +73,7 @@ async def main():
             )
         ]
         codes = {
-            r["id"]: r["code"]
-            for r in await conn.fetch("SELECT id, code FROM chains")
+            r["id"]: r["code"] for r in await conn.fetch("SELECT id, code FROM chains")
         }
     finally:
         await conn.close()
