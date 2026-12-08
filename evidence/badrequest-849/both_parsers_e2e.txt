@@ -1,0 +1,18 @@
+# Both uvicorn parser paths verified end-to-end with the fix, on ephemeral
+# ports, raw UTF-8 target /v2/search?q=<raw šećer>, scratch DB, local uvicorn.
+
+## httptools (--http httptools, the parser uvicorn "auto" selects here)
+HTTP/1.1 400 Bad Request
+content-type: application/json
+content-length: 85
+connection: close
+
+{"error": "bad_request", "detail": "query string must be percent-encoded (RFC 3986)"}
+
+## h11 (--http h11, the fallback parser; verified via a --http h11 probe)
+HTTP/1.1 400 Bad Request
+content-type: application/json
+content-length: 85
+connection: close
+
+{"error": "bad_request", "detail": "query string must be percent-encoded (RFC 3986)"}

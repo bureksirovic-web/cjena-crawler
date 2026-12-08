@@ -1,0 +1,6 @@
+# POST-FIX: local uvicorn on ephemeral port, scratch DB (service/main.py patched)
+# Raw ?q=šećer now returns an honest application/json 400; percent-encoded still 200.
+{
+  "raw_non_ascii": "HTTP/1.1 400 Bad Request\r\ndate: Tue, 08 Dec 2026 15:31:04 GMT\r\nserver: uvicorn\r\ncontent-type: application/json\r\ncontent-length: 85\r\nconnection: close\r\n\r\n{\"error\": \"bad_request\", \"detail\": \"query string must be percent-encoded (RFC 3986)\"}",
+  "percent_encoded": "HTTP/1.1 200 OK\r\ndate: Tue, 08 Dec 2026 15:31:04 GMT\r\nserver: uvicorn\r\ncontent-length: 20\r\ncontent-type: application/json\r\nvary: Origin\r\nconnection: close\r\n\r\n{\"status\":\"healthy\"}"
+}

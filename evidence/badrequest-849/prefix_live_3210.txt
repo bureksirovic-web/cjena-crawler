@@ -1,0 +1,5 @@
+# PRE-FIX: live :3210 (web proxy / Node parser), read-only, 2026-12-08
+$ curl -s -D- "http://127.0.0.1:3210/api/v2/search?q=šećer&town=prelog"
+HTTP/1.1 400 Bad Request
+Connection: close
+
