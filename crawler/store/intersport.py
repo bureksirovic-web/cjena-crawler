@@ -20,10 +20,14 @@ class IntersportCrawler(BaseCrawler):
     https://www.intersport.hr/media/pricelist/hr_hr/<YYYY-MM-DD>/<file>.csv.
     The /cjenici page itself is a JS SPA behind Cloudflare Turnstile, but the
     SPA loads its file list from an ungated JSON endpoint,
-    /api/intersport/shared/Api/fetchPriceLists (plain POST, no challenge,
-    verified 2026-12-07/08), which lists the last ~31 days of files with
-    their URLs. Only published files are read; product pages are never
-    scraped.
+    /api/intersport/shared/Api/fetchPriceLists (plain POST), which lists the
+    last ~31 days of files with their URLs (verified 2026-12-07/08). Cloudflare
+    fronts the whole site and intermittently answers that endpoint with a 403
+    "Just a moment..." challenge to non-rig client IPs (measured 2026-12-08:
+    the GitHub Actions runner got a 403 while the rig got a 200 on the same
+    request minutes earlier), so a challenge 403 is retried as a rate limit
+    rather than treated as a ban — the Pevex precedent. Only published files
+    are read; product pages are never scraped.
 
     File names encode the store type and identity, e.g.
     "PRODAVAONICA_11373_ZAGREB_4_ARENA_VICE_VUKOVA_6_10000_ZAGREB_3179_
@@ -72,6 +76,15 @@ class IntersportCrawler(BaseCrawler):
     # 44 files per date on one host; two seconds between requests keeps the
     # crawl well inside "polite" for the media host.
     REQUEST_DELAY = 2.0
+
+    # Cloudflare rejects the default httpx UA with a 403 challenge page, and
+    # intermittently challenges non-rig client IPs on the API too (measured
+    # 2026-12-08: CI runner 403, rig 200 on the same request minutes apart —
+    # issue #92). A challenge 403 is transient, not a ban: retry it like any
+    # other rate limit (the Pevex precedent). A sustained 403 exhausts
+    # MAX_RETRIES and fails the chain with the last status.
+    BLOCKED_STATUS = frozenset()
+    RETRY_STATUS = frozenset({408, 425, 429, 403})
 
     # "<KIND>_<store id>_<...address...>_<ddmmyyyy>_<hhmm>.csv". KIND is
     # WEBTRGOVINA (webshop) or PRODAVAONICA (physical store).

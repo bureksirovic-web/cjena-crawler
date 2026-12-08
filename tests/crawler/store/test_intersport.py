@@ -19,8 +19,11 @@ from decimal import Decimal
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import httpx
 import pytest
 
+from crawler.store import base
+from crawler.store.base import CrawlerBlocked
 from crawler.store.intersport import IntersportCrawler
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "intersport"
@@ -285,3 +288,55 @@ def test_iter_stores_yields_stores_with_products(crawler, monkeypatch):
     assert len(stores) == 2
     assert all(store.items for store in stores)
     assert {store.store_type for store in stores} == {"webshop", "store"}
+
+
+def test_403_is_a_challenge_not_a_ban():
+    """Issue #92: Cloudflare intermittently challenges the API with a 403
+    (measured 2026-12-08: CI runner 403, rig 200 minutes apart), so the
+    adapter follows the Pevex precedent — no status is a ban, and 403 is
+    retried like any other rate limit."""
+    assert IntersportCrawler.BLOCKED_STATUS == frozenset()
+    assert 403 in IntersportCrawler.RETRY_STATUS
+
+
+def test_api_403_challenge_is_retried_then_succeeds(monkeypatch):
+    """A challenge-403 on the API is retried, not treated as a ban."""
+    slept: list[float] = []
+    monkeypatch.setattr(base, "sleep", lambda s: slept.append(s))
+    monkeypatch.setattr(base, "uniform", lambda _lo, _hi: 1.0)
+
+    responses = [
+        httpx.Response(403, headers={"server": "cloudflare"}),
+        httpx.Response(200, json=API_DAYS),
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return responses.pop(0)
+
+    crawler = IntersportCrawler()
+    crawler.client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    assert crawler.post_json(IntersportCrawler.API_URL, {}) == API_DAYS
+    assert crawler.blocked is False
+    assert len(slept) >= 1  # backed off between the two attempts
+
+
+def test_sustained_403_exhausts_retries_and_fails_without_banning(monkeypatch):
+    """A persistent 403 still ends the chain — with the last status, not a
+    CrawlerBlocked — so the ban machinery stays available for real bans."""
+    monkeypatch.setattr(base, "sleep", lambda _s: None)
+    monkeypatch.setattr(base, "uniform", lambda _lo, _hi: 1.0)
+
+    crawler = IntersportCrawler()
+    crawler.client = httpx.Client(
+        transport=httpx.MockTransport(
+            lambda _request: httpx.Response(403, headers={"server": "cloudflare"})
+        )
+    )
+
+    with pytest.raises(httpx.HTTPStatusError) as exc_info:
+        crawler.post_json(IntersportCrawler.API_URL, {}, attempts=2)
+
+    assert exc_info.value.response.status_code == 403
+    assert crawler.blocked is False
+    assert not isinstance(exc_info.value, CrawlerBlocked)
