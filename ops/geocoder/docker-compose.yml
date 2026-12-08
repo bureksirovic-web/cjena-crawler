@@ -1,0 +1,33 @@
+# Self-hosted Nominatim geocoder for issue #177 (lane 2). Loopback ONLY.
+# Decision + rationale + runbook: docs/geocoder-177.md
+# Data (PBF, postgres) lives in ./data and ./pgdata (both git-ignored).
+services:
+  nominatim:
+    image: mediagis/nominatim:5.3 # Nominatim 5.3.3; mediagis/nominatim-docker, CC0-1.0
+    container_name: cjena-geocoder-177
+    restart: unless-stopped
+    ports:
+      # Loopback only. Host 5432 is the host postgres — never exposed here;
+      # the geocoder's postgres stays inside this container.
+      - "127.0.0.1:8220:8080"
+    environment:
+      # Import from the local Geofabrik Croatia extract (mounted read-only-ish below).
+      PBF_PATH: /nominatim/data/croatia-latest.osm.pbf
+      # Update wiring for future refreshes (runbook: docs/geocoder-177.md).
+      REPLICATION_URL: https://download.geofabrik.de/europe/croatia-updates/
+      UPDATE_MODE: none
+      IMPORT_WIKIPEDIA: "false"
+      NOMINATIM_PASSWORD: ${NOMINATIM_PASSWORD:?set NOMINATIM_PASSWORD in ops/geocoder/.env}
+      THREADS: "8"
+      # Modest postgres tuning: this rig shares RAM with other services.
+      POSTGRES_SHARED_BUFFERS: 2GB
+      POSTGRES_MAINTENANCE_WORK_MEM: 4GB
+      POSTGRES_EFFECTIVE_CACHE_SIZE: 8GB
+      WARMUP_ON_STARTUP: "false"
+    volumes:
+      - ./data:/nominatim/data
+      # Mount the PARENT dir, not the data dir itself: initdb refuses a mount
+      # point that contains dot-files (our .gitignore). pgdata/main/ is a clean
+      # subdir initdb populates; it persists across container recreation.
+      - ./pgdata:/var/lib/postgresql/16
+    shm_size: 1g
