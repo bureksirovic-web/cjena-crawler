@@ -1,0 +1,17 @@
+Falsification (2026-12-08): the recency key element was removed from
+_apply_town_relevance_tiering (pre-fix behaviour) and the new test file
+was re-run:
+
+  5 failed, 5 passed — the 5 failures are exactly the recency-dependent
+  tests:
+  FAILED tests/test_search_recency_833.py::test_fresh_row_outranks_stale_row_same_tier
+  FAILED tests/test_search_recency_833.py::test_price_order_preserved_within_freshness_groups
+  FAILED tests/test_search_recency_833.py::test_window_boundary_exactly_14_days_fresh_15_days_stale
+  FAILED tests/test_search_recency_833.py::test_undated_priced_rows_not_demoted
+  FAILED tests/test_search_recency_833.py::test_fresh_outranks_stale_in_town_search
+
+The 5 regression guards (uniform dates, tier/demotion precedence, pure
+permutation, national-membership, national-not-tiered) still pass — they
+do not depend on the new key element.
+
+With the fix restored: 10 passed (evidence/recency-833/test_output.txt).

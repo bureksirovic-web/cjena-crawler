@@ -1696,28 +1696,110 @@ def _payload_min_price(payload: dict[str, Any]) -> float | None:
     return min(prices) if prices else None
 
 
+# --------------------------------------------------------------------------
+# Recency factor (cjena-hr #833, S3): town-scoped search ranked stale prices
+# above fresh ones of the same product. Measured live 2026-12-08 on the demo
+# (Pag, q=mlijeko&town=pag): #1 SNIŽENO MLIJEKO 0,13 € (price_date
+# 2026-10-31, 5+ weeks old) and #2 MLIJEKO 0,2 ZB 0,66 € (2026-10-31)
+# outranked #3 MEGA 0,71 € (2026-12-06) — within a name-match tier the
+# ordering is price ascending, recency-blind — while the page banner claimed
+# "Podaci od 06.12.2026.".
+#
+# Fix (additive, post-sort only — the #128 shape): within the priced-in-town
+# tier, a row whose freshest priced price_date is more than
+# _RECENCY_FRESH_WINDOW_DAYS days older than the newest priced price_date
+# observed in the result set demotes below the fresher same-tier rows; the
+# price order is preserved inside each freshness group. The reference date
+# comes from the response itself, so the change adds NO DB round-trips (the
+# #128 criterion-4 property holds), and a town whose prices are uniformly
+# old keeps its pre-#833 ordering (every row is fresh relative to the newest
+# observed date). A priced row without a price_date (impossible in the
+# production schema — prices.price_date is NOT NULL — but possible in
+# synthetic payloads) is NOT demoted: the issue demotes rows with a provable
+# age over the window, and an unprovable age is not stale.
+#
+# Key order keeps the existing signals on top: the tier (#128) and the
+# accessory demotion (#128/#218) still win over recency; recency only groups
+# within them.
+# --------------------------------------------------------------------------
+_RECENCY_FRESH_WINDOW_DAYS = 14
+
+
+def _payload_freshest_price_date(payload: dict[str, Any]) -> dt.date | None:
+    """The newest price_date the payload carries among its PRICED chain
+    rows — the product's freshest in-town price date. None when the payload
+    carries no priced chain row with a date."""
+    best: dt.date | None = None
+    for ch in payload.get("chains", []):
+        if ch.get("min_price") is None:
+            continue
+        raw = ch.get("price_date")
+        if not raw:
+            continue
+        try:
+            d = dt.date.fromisoformat(str(raw))
+        except ValueError:
+            continue
+        if best is None or d > best:
+            best = d
+    return best
+
+
+def _payload_recency_stale(
+    payload: dict[str, Any], latest_date: dt.date | None
+) -> bool:
+    """True when the payload's freshest priced price_date is more than
+    _RECENCY_FRESH_WINDOW_DAYS days older than `latest_date` (the newest
+    priced price_date observed in the result set). False when the payload is
+    unpriced, carries no dated priced row, or no reference date exists —
+    only a provable age over the window demotes (#833)."""
+    if latest_date is None:
+        return False
+    freshest = _payload_freshest_price_date(payload)
+    if freshest is None:
+        return False
+    return (latest_date - freshest).days > _RECENCY_FRESH_WINDOW_DAYS
+
+
 def _apply_town_relevance_tiering(
     products: list[dict[str, Any]], query: str | None = None
 ) -> list[dict[str, Any]]:
     """Stable-sort search results by the #128 tier key: priced-in-town
-    first, accessory-demoted names sink within their tier, similarity order
-    preserved otherwise (stable sort). Deterministic: the key is
-    (0/1 priced, 0/1 demoted, cheapest town price None-last) and the input
-    order is the SQL order.
+    first, accessory-demoted names sink within their tier, FRESH prices
+    above stale ones within their group (#833), cheapest town price first
+    otherwise. Similarity order is preserved otherwise (stable sort).
+    Deterministic: the key is (0/1 priced, 0/1 demoted, 0/1 stale, cheapest
+    town price None-last) and the input order is the SQL order.
 
-    Price tiebreak (cjena-hr #218 finding 3): inside each group the cheapest
-    town price ranks first, so the issue query's cheapest result (€0.44) no
-    longer sits at rank 8 behind pricier near-identical rows. This is a
-    POST-SORT of the already-LIMITed list — it reorders rows, never adds or
-    drops them — so LIMIT membership is byte-identical to the untiered query
-    at the same limit (the reason PR #17 rejected a SQL-side tier key: a SQL
-    ORDER BY tier changes which rows fall inside LIMIT). Ties keep the SQL
+    Price tiebreak (cjena-hr #218 finding 3): inside each freshness group
+    the cheapest town price ranks first, so the issue query's cheapest
+    result (€0.44) no longer sits at rank 8 behind pricier near-identical
+    rows. Recency factor (cjena-hr #833): a priced row whose freshest
+    price_date is more than _RECENCY_FRESH_WINDOW_DAYS days older than the
+    newest priced price_date observed in the result set sinks below the
+    fresher same-tier rows — a 2026-10-31 price no longer outranks a
+    2026-12-06 price of the same product. This is a POST-SORT of the
+    already-LIMITed list — it reorders rows, never adds or drops them — so
+    LIMIT membership is byte-identical to the untiered query at the same
+    limit (the reason PR #17 rejected a SQL-side tier key: a SQL ORDER BY
+    tier changes which rows fall inside LIMIT). Ties keep the SQL
     similarity order (stable sort)."""
+    # #833 recency reference: the newest priced price_date observed in the
+    # result set itself — computed here, no DB round-trip. None when no row
+    # carries a dated price -> nothing demotes (pre-#833 ordering).
+    latest_date: dt.date | None = None
+    for p in products:
+        if not _payload_priced_in_town(p):
+            continue
+        d = _payload_freshest_price_date(p)
+        if d is not None and (latest_date is None or d > latest_date):
+            latest_date = d
     return sorted(
         products,
         key=lambda p: (
             0 if _payload_priced_in_town(p) else 1,
             0 if not _payload_accessory_demoted(p, query) else 1,
+            0 if not _payload_recency_stale(p, latest_date) else 1,
             (0, _payload_min_price(p)) if _payload_priced_in_town(p) else (1, 0.0),
         ),
     )
@@ -1746,10 +1828,11 @@ async def search_products(
     When `town` is given, results are tiered (cjena-hr #128): products with
     at least one priced chain row IN THAT TOWN rank above products with
     none; accessory-marker names sink within their tier (marker words that
-    appear in the query itself are exempt — cjena-hr #218); the cheapest
-    town price ranks first within each group (#218). Similarity order is
-    preserved otherwise, and town-absent searches keep the exact pre-#128
-    ordering.
+    appear in the query itself are exempt — cjena-hr #218); prices more than
+    14 days older than the newest price observed in the results demote below
+    fresher same-tier rows (cjena-hr #833); the cheapest town price ranks
+    first within each group (#218). Similarity order is preserved otherwise,
+    and town-absent searches keep the exact pre-#128 ordering.
     """
     if not q.strip():
         return {
