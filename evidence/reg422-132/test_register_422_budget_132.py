@@ -146,8 +146,7 @@ def test_malformed_422s_do_not_consume_budget(app_client):
         # 6th malformed POST would 429; with the fix all answer 422 and the
         # budget is untouched.
         codes = [
-            c.post("/v2/users/", json=body).status_code
-            for body in MALFORMED_BODIES
+            c.post("/v2/users/", json=body).status_code for body in MALFORMED_BODIES
         ]
         assert codes == [422] * len(MALFORMED_BODIES), codes
 
@@ -189,10 +188,7 @@ def test_malformed_then_valid_then_exhaust(app_client):
     c, _prov = app_client
     restore = _fresh_limiter(max_requests=5)
     try:
-        probe = [
-            c.post("/v2/users/", json={"name": ""}).status_code
-            for _ in range(5)
-        ]
+        probe = [c.post("/v2/users/", json={"name": ""}).status_code for _ in range(5)]
         assert probe == [422] * 5, probe
         r = c.post("/v2/users/", json={"name": "Probe Survivor"})
         assert r.status_code == 201, r.text

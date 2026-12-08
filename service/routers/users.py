@@ -223,9 +223,7 @@ def _validate_phone(phone: str | None) -> str | None:
     summary="Register a display name (+ optional email/phone); returns a "
     "one-time api_key (Cjena.hr)",
 )
-async def register_user(
-    request: Request, payload: RegisterRequest
-) -> RegisterResponse:
+async def register_user(request: Request, payload: RegisterRequest) -> RegisterResponse:
     name = payload.name.strip()
     if not name:
         # min_length=1 lets a whitespace-only string through pydantic; the
