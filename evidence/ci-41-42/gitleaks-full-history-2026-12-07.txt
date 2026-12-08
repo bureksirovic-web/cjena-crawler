@@ -1,0 +1,4 @@
+gitleaks version is set by build process full-history scan of fork repo, 2026-12-07T15:58 local; rc=1
+440 commits scanned, ~10.56 MB, 1.96s; WRN leaks found: 1
+Finding: RuleID=generic-api-key File=tests/crawler/store/test_bakmaz.py Commit=1bf930c628bc67ab26898fddd2b76b0a726c09dd ('crawler: add Bakmaz', reachable only via origin/bakmaz-crawler-26, NOT in origin/main; file deleted at HEAD)
+Content: benign store-metadata fixture (store name/address/city/dates) — FALSE POSITIVE, accepted baseline in ci.yml

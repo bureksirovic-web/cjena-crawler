@@ -35,6 +35,15 @@ tests/test_codex_fixes.py): provisioning needs a local postgres reachable
 via ``sudo -u postgres``. On CI runners without postgres the tests SKIP
 with a visible count; set CJENA_REQUIRE_DB=1 on the rig to fail closed
 instead of skipping (R6: skip counts must be visible, never silent).
+
+CI mode (issue #41): when ``CJENA_CI_DSN`` is set, provisioning talks to
+that server over TCP with ``psql`` (the GitHub Actions postgres service
+container) instead of ``sudo -u postgres`` on a unix socket. The rig path
+is unchanged when the variable is unset. With CI mode active, the
+availability gate above is satisfied by the service container, so the
+DB-backed provisioning tests RUN in CI instead of skipping; combined with
+CJENA_REQUIRE_DB=1 / CJENA_CODEXFIX_REQUIRE_DB=1 a broken service turns
+the session red instead of green-by-skip (fail-closed, R6).
 """
 
 from __future__ import annotations
@@ -45,6 +54,7 @@ import secrets
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 import pytest
 
@@ -55,6 +65,24 @@ FORBIDDEN_ALTER_TARGETS = ("cjena_rw", "cjena_ro", "cjena_reg")
 
 _PASSWORD_RE = re.compile(r"^[0-9a-f]{32}$")
 _ROLE_PREFIX = "cjena_scratch"
+
+
+def ci_admin_dsn() -> str | None:
+    """Superuser DSN for the CI postgres service container (issue #41).
+
+    Set ``CJENA_CI_DSN`` (e.g. ``postgresql://postgres:postgres@localhost:
+    5432/postgres``) and provisioning talks to that server over TCP with
+    ``psql`` instead of ``sudo -u postgres``. Unset => rig behaviour,
+    unchanged.
+    """
+    dsn = os.environ.get("CJENA_CI_DSN", "").strip()
+    return dsn or None
+
+
+def _dsn_for_db(dsn: str, database: str) -> str:
+    """The same DSN with its database component replaced by ``database``."""
+    parts = urlsplit(dsn)
+    return urlunsplit(parts._replace(path=f"/{database}"))
 
 
 @dataclass
@@ -78,7 +106,20 @@ class ScratchProvision:
 
 
 def local_postgres_available() -> bool:
-    """True when a local postgres is reachable via sudo -u postgres."""
+    """True when a postgres is reachable: the CI service container
+    (CJENA_CI_DSN, over TCP) or a local one via sudo -u postgres (rig)."""
+    admin = ci_admin_dsn()
+    if admin is not None:
+        try:
+            r = subprocess.run(
+                ["psql", admin, "-tAc", "SELECT 1"],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return r.returncode == 0 and r.stdout.strip() == "1"
     try:
         r = subprocess.run(
             ["sudo", "-n", "-u", "postgres", "psql", "-tAc", "SELECT 1"],
@@ -108,7 +149,24 @@ def require_local_postgres() -> None:
 
 
 def _pg(sql: str, *, database: str | None = None) -> str:
-    """Run SQL as the postgres superuser via sudo; return stdout."""
+    """Run SQL as the provisioning superuser; return stdout.
+
+    CI mode (CJENA_CI_DSN): psql over TCP. Rig mode: sudo -u postgres psql.
+    """
+    admin = ci_admin_dsn()
+    if admin is not None:
+        cmd = [
+            "psql",
+            _dsn_for_db(admin, database) if database else admin,
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-tAc",
+            sql,
+        ]
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        if r.returncode != 0:
+            pytest.fail(f"psql failed: {r.stderr.strip()}")
+        return r.stdout
     cmd = [
         "sudo",
         "-n",
@@ -165,18 +223,28 @@ def provision_scratch(
     pw = _new_password()
 
     _pg(f"DROP DATABASE IF EXISTS {db}")
-    r = subprocess.run(
-        ["sudo", "-n", "-u", "postgres", "createdb", db],
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-    if r.returncode != 0:
-        pytest.fail(f"createdb {db} failed: {r.stderr.strip()}")
+    admin = ci_admin_dsn()
+    if admin is not None:
+        # CI mode: CREATE DATABASE over TCP against the service container's
+        # maintenance database (always present, unlike a scratch DB name).
+        _pg(f"CREATE DATABASE {db}", database="postgres")
+    else:
+        r = subprocess.run(
+            ["sudo", "-n", "-u", "postgres", "createdb", db],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if r.returncode != 0:
+            pytest.fail(f"createdb {db} failed: {r.stderr.strip()}")
 
     if with_schema:
         schema_sql = Path(__file__).resolve().parents[1] / "service" / "db" / "psql.sql"
-        cmd = ["sudo", "-n", "-u", "postgres", "psql", "-d", db]
+        cmd = (
+            ["psql", _dsn_for_db(admin, db)]
+            if admin is not None
+            else ["sudo", "-n", "-u", "postgres", "psql", "-d", db]
+        )
         s = subprocess.run(
             cmd,
             input=schema_sql.read_text(),
@@ -204,8 +272,18 @@ def provision_scratch(
     # private role needs it to build its own tables in the scratch DB.
     _pg(f"GRANT CREATE ON SCHEMA public TO {role}", database=db)
 
+    if admin is not None:
+        # CI mode: the private role's DSN points at the service container's
+        # host/port, not the rig's unix-socket-local 127.0.0.1 default.
+        parts = urlsplit(admin)
+        host = parts.hostname or "localhost"
+        port = parts.port or 5432
+        dsn = f"postgresql://{role}:{pw}@{host}:{port}/{db}"
+    else:
+        dsn = f"postgresql://{role}:{pw}@127.0.0.1:5432/{db}"
+
     return ScratchProvision(
-        dsn=f"postgresql://{role}:{pw}@127.0.0.1:5432/{db}",
+        dsn=dsn,
         role=role,
         database=db,
         password=pw,
@@ -221,20 +299,50 @@ def deprovision(provision: ScratchProvision) -> None:
     a 30 s dropdb TimeoutExpired under concurrent load made cleanup itself
     the failure; best-effort means best-effort, timeouts included).
     """
-    for cmd in (
-        ["sudo", "-n", "-u", "postgres", "dropdb", "--if-exists", provision.database],
-        [
-            "sudo",
-            "-n",
-            "-u",
-            "postgres",
-            "psql",
-            "-v",
-            "ON_ERROR_STOP=1",
-            "-tAc",
-            f"DROP ROLE IF EXISTS {provision.role}",
-        ],
-    ):
+    admin = ci_admin_dsn()
+    if admin is not None:
+        cmds = [
+            [
+                "psql",
+                admin,
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-tAc",
+                f"DROP DATABASE IF EXISTS {provision.database}",
+            ],
+            [
+                "psql",
+                admin,
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-tAc",
+                f"DROP ROLE IF EXISTS {provision.role}",
+            ],
+        ]
+    else:
+        cmds = [
+            [
+                "sudo",
+                "-n",
+                "-u",
+                "postgres",
+                "dropdb",
+                "--if-exists",
+                provision.database,
+            ],
+            [
+                "sudo",
+                "-n",
+                "-u",
+                "postgres",
+                "psql",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-tAc",
+                f"DROP ROLE IF EXISTS {provision.role}",
+            ],
+        ]
+    for cmd in cmds:
         try:
             subprocess.run(
                 cmd,
@@ -274,17 +382,30 @@ def reap_stale_scratch_roles() -> int:
         db = "cjena_scratchdb_" + "_".join(parts[2:])
         if db in dbs:
             continue
+        admin = ci_admin_dsn()
+        drop_cmd = (
+            [
+                "psql",
+                admin,
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-tAc",
+                f"DROP ROLE IF EXISTS {role}",
+            ]
+            if admin is not None
+            else [
+                "sudo",
+                "-n",
+                "-u",
+                "postgres",
+                "psql",
+                "-tAc",
+                f"DROP ROLE IF EXISTS {role}",
+            ]
+        )
         try:
             r = subprocess.run(
-                [
-                    "sudo",
-                    "-n",
-                    "-u",
-                    "postgres",
-                    "psql",
-                    "-tAc",
-                    f"DROP ROLE IF EXISTS {role}",
-                ],
+                drop_cmd,
                 capture_output=True,
                 text=True,
                 timeout=30,
