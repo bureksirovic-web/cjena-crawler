@@ -72,7 +72,11 @@ class FakeDB:
         self.chain_rows = chain_rows
         self.seen_sql: list[str] = []
 
-    async def fetch(self, sql, *args):
+    async def fetch(self, sql, *args, set_config=()):
+        # cjena-hr#619: the router passes set_config= for queries that raise
+        # the pg_trgm threshold (short AND multi-word). This fake predates that
+        # plumbing and returns canned rows, so it accepts and ignores the
+        # override rather than modeling it.
         self.seen_sql.append(sql)
         if "DISTINCT ON (p.chain_product_id" in sql:
             return self.latest_rows
