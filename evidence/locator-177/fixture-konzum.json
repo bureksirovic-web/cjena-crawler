@@ -1,0 +1,109 @@
+{
+ "locations": [
+  {
+   "id": 7,
+   "type": [
+    "MALI"
+   ],
+   "coordinates": {
+    "lat": 45.817079,
+    "lng": 15.872899
+   },
+   "name": "Konzum",
+   "address": "Gajnice 34, 10000 Zagreb",
+   "phone_number": "0800 400 000",
+   "work_hours": "[{\"name\": \"Utorak\", \"short_name\": \"Uto\", \"from_hour\": \"2026-12-08T07:00:00\", \"to_hour\": \"2026-12-08T21:00:00\"}, {\"name\": \"Srijeda\", \"short_name\": \"Sri\", \"from_hour\": \"2026-12-09T07:00:00\", \"to_hour\": \"2026-12-09T21:00:00\"}, {\"name\": \"\\u010cetvrtak\", \"short_name\": \"\\u010cet\", \"from_hour\": \"2026-12-10T07:00:00\", \"to_hour\": \"2026-12-10T21:00:00\"}, {\"name\": \"Petak\", \"short_name\": \"Pet\", \"from_hour\": \"2026-12-11T07:00:00\", \"to_hour\": \"2026-12-11T21:00:00\"}, {\"name\": \"Subota\", \"short_name\": \"Sub\", \"from_hour\": \"2026-12-12T07:00:00\", \"to_hour\": \"2026-12-12T21:00:00\"}, {\"name\": \"Nedjelja\", \"short_name\": \"Ned\", \"from_hour\": \"2026-12-13T07:00:00\", \"to_hour\": \"2026-12-13T14:00:00\"}, {\"name\": \"Ponedjeljak\", \"short_name\": \"Pon\", \"from_hour\": \"2026-12-14T07:00:00\", \"to_hour\": \"2026-12-14T21:00:00\"}, {\"name\": \"Utorak\", \"short_name\": \"Uto\", \"from_hour\": \"2026-12-15T07:00:00\", \"to_hour\": \"2026-12-15T21:00:00\"}, {\"name\": \"Srijeda\", \"short_name\": \"Sri\", \"from_hour\": \"2026-12-16T07:00:00\", \"to_hour\": \"2026-12-16T21:00:00\"}, {\"name\": \"\\u010cetvrtak\", \"short_name\": \"\\u010cet\", \"from_hour\": \"2026-12-17T07:00:00\", \"to_hour\": \"2026-12-17T21:00:00\"}]",
+   "holidays": "[]",
+   "open_this_sunday": true
+  },
+  {
+   "id": 262,
+   "type": [
+    "MALI"
+   ],
+   "coordinates": {
+    "lat": 45.6918741,
+    "lng": 15.7419271
+   },
+   "name": "Konzum",
+   "address": "Karlovačka 7, 10450 Klinča Sela",
+   "phone_number": "0800 400 000",
+   "work_hours": "[{\"name\": \"Utorak\", \"short_name\": \"Uto\", \"from_hour\": \"2026-12-08T07:00:00\", \"to_hour\": \"2026-12-08T21:00:00\"}, {\"name\": \"Srijeda\", \"short_name\": \"Sri\", \"from_hour\": \"2026-12-09T07:00:00\", \"to_hour\": \"2026-12-09T21:00:00\"}, {\"name\": \"\\u010cetvrtak\", \"short_name\": \"\\u010cet\", \"from_hour\": \"2026-12-10T07:00:00\", \"to_hour\": \"2026-12-10T21:00:00\"}, {\"name\": \"Petak\", \"short_name\": \"Pet\", \"from_hour\": \"2026-12-11T07:00:00\", \"to_hour\": \"2026-12-11T21:00:00\"}, {\"name\": \"Subota\", \"short_name\": \"Sub\", \"from_hour\": \"2026-12-12T07:00:00\", \"to_hour\": \"2026-12-12T21:00:00\"}, {\"name\": \"Nedjelja\", \"short_name\": \"Ned\", \"from_hour\": \"2026-12-13T08:00:00\", \"to_hour\": \"2026-12-13T13:00:00\"}, {\"name\": \"Ponedjeljak\", \"short_name\": \"Pon\", \"from_hour\": \"2026-12-14T07:00:00\", \"to_hour\": \"2026-12-14T21:00:00\"}, {\"name\": \"Utorak\", \"short_name\": \"Uto\", \"from_hour\": \"2026-12-15T07:00:00\", \"to_hour\": \"2026-12-15T21:00:00\"}, {\"name\": \"Srijeda\", \"short_name\": \"Sri\", \"from_hour\": \"2026-12-16T07:00:00\", \"to_hour\": \"2026-12-16T21:00:00\"}, {\"name\": \"\\u010cetvrtak\", \"short_name\": \"\\u010cet\", \"from_hour\": \"2026-12-17T07:00:00\", \"to_hour\": \"2026-12-17T21:00:00\"}]",
+   "holidays": "[]",
+   "open_this_sunday": true
+  },
+  {
+   "id": 394,
+   "type": [
+    "MALI"
+   ],
+   "coordinates": {
+    "lat": 45.7509062,
+    "lng": 18.7305018
+   },
+   "name": "Konzum",
+   "address": "Ulica hrvatske republike 8, 31309 Grabovac",
+   "phone_number": "0800 400 000",
+   "work_hours": "[{\"name\": \"Utorak\", \"short_name\": \"Uto\", \"from_hour\": \"2026-12-08T06:30:00\", \"to_hour\": \"2026-12-08T20:00:00\"}, {\"name\": \"Srijeda\", \"short_name\": \"Sri\", \"from_hour\": \"2026-12-09T06:30:00\", \"to_hour\": \"2026-12-09T20:00:00\"}, {\"name\": \"\\u010cetvrtak\", \"short_name\": \"\\u010cet\", \"from_hour\": \"2026-12-10T06:30:00\", \"to_hour\": \"2026-12-10T20:00:00\"}, {\"name\": \"Petak\", \"short_name\": \"Pet\", \"from_hour\": \"2026-12-11T06:30:00\", \"to_hour\": \"2026-12-11T20:00:00\"}, {\"name\": \"Subota\", \"short_name\": \"Sub\", \"from_hour\": \"2026-12-12T06:30:00\", \"to_hour\": \"2026-12-12T20:00:00\"}, {\"name\": \"Nedjelja\", \"short_name\": \"Ned\", \"from_hour\": null, \"to_hour\": null}, {\"name\": \"Ponedjeljak\", \"short_name\": \"Pon\", \"from_hour\": \"2026-12-14T06:30:00\", \"to_hour\": \"2026-12-14T20:00:00\"}, {\"name\": \"Utorak\", \"short_name\": \"Uto\", \"from_hour\": \"2026-12-15T06:30:00\", \"to_hour\": \"2026-12-15T20:00:00\"}, {\"name\": \"Srijeda\", \"short_name\": \"Sri\", \"from_hour\": \"2026-12-16T06:30:00\", \"to_hour\": \"2026-12-16T20:00:00\"}, {\"name\": \"\\u010cetvrtak\", \"short_name\": \"\\u010cet\", \"from_hour\": \"2026-12-17T06:30:00\", \"to_hour\": \"2026-12-17T20:00:00\"}]",
+   "holidays": "[]",
+   "open_this_sunday": false
+  },
+  {
+   "id": 1509,
+   "type": [
+    "MALI"
+   ],
+   "coordinates": {
+    "lat": 45.4071292,
+    "lng": 13.9626568
+   },
+   "name": "Konzum",
+   "address": "Augustina Vivode 1, 52420 Buzet",
+   "phone_number": "0800 400 000",
+   "work_hours": "[{\"name\": \"Utorak\", \"short_name\": \"Uto\", \"from_hour\": \"2026-12-08T07:00:00\", \"to_hour\": \"2026-12-08T20:00:00\"}, {\"name\": \"Srijeda\", \"short_name\": \"Sri\", \"from_hour\": \"2026-12-09T07:00:00\", \"to_hour\": \"2026-12-09T20:00:00\"}, {\"name\": \"\\u010cetvrtak\", \"short_name\": \"\\u010cet\", \"from_hour\": \"2026-12-10T07:00:00\", \"to_hour\": \"2026-12-10T20:00:00\"}, {\"name\": \"Petak\", \"short_name\": \"Pet\", \"from_hour\": \"2026-12-11T07:00:00\", \"to_hour\": \"2026-12-11T20:00:00\"}, {\"name\": \"Subota\", \"short_name\": \"Sub\", \"from_hour\": \"2026-12-12T07:00:00\", \"to_hour\": \"2026-12-12T20:00:00\"}, {\"name\": \"Nedjelja\", \"short_name\": \"Ned\", \"from_hour\": \"2026-12-13T07:00:00\", \"to_hour\": \"2026-12-13T14:00:00\"}, {\"name\": \"Ponedjeljak\", \"short_name\": \"Pon\", \"from_hour\": \"2026-12-14T07:00:00\", \"to_hour\": \"2026-12-14T20:00:00\"}, {\"name\": \"Utorak\", \"short_name\": \"Uto\", \"from_hour\": \"2026-12-15T07:00:00\", \"to_hour\": \"2026-12-15T20:00:00\"}, {\"name\": \"Srijeda\", \"short_name\": \"Sri\", \"from_hour\": \"2026-12-16T07:00:00\", \"to_hour\": \"2026-12-16T20:00:00\"}, {\"name\": \"\\u010cetvrtak\", \"short_name\": \"\\u010cet\", \"from_hour\": \"2026-12-17T07:00:00\", \"to_hour\": \"2026-12-17T20:00:00\"}]",
+   "holidays": "[]",
+   "open_this_sunday": true
+  },
+  {
+   "id": 1400,
+   "type": [
+    "MALI"
+   ],
+   "coordinates": {
+    "lat": 46.3939639,
+    "lng": 16.4769461
+   },
+   "name": "Konzum",
+   "address": "Braće Radić 46, 40000 Pribislavec",
+   "phone_number": "0800 400 000",
+   "work_hours": "[{\"name\": \"Utorak\", \"short_name\": \"Uto\", \"from_hour\": \"2026-12-08T07:00:00\", \"to_hour\": \"2026-12-08T20:00:00\"}, {\"name\": \"Srijeda\", \"short_name\": \"Sri\", \"from_hour\": \"2026-12-09T07:00:00\", \"to_hour\": \"2026-12-09T20:00:00\"}, {\"name\": \"\\u010cetvrtak\", \"short_name\": \"\\u010cet\", \"from_hour\": \"2026-12-10T07:00:00\", \"to_hour\": \"2026-12-10T20:00:00\"}, {\"name\": \"Petak\", \"short_name\": \"Pet\", \"from_hour\": \"2026-12-11T07:00:00\", \"to_hour\": \"2026-12-11T20:00:00\"}, {\"name\": \"Subota\", \"short_name\": \"Sub\", \"from_hour\": \"2026-12-12T07:00:00\", \"to_hour\": \"2026-12-12T20:00:00\"}, {\"name\": \"Nedjelja\", \"short_name\": \"Ned\", \"from_hour\": \"2026-12-13T08:00:00\", \"to_hour\": \"2026-12-13T14:00:00\"}, {\"name\": \"Ponedjeljak\", \"short_name\": \"Pon\", \"from_hour\": \"2026-12-14T07:00:00\", \"to_hour\": \"2026-12-14T20:00:00\"}, {\"name\": \"Utorak\", \"short_name\": \"Uto\", \"from_hour\": \"2026-12-15T07:00:00\", \"to_hour\": \"2026-12-15T20:00:00\"}, {\"name\": \"Srijeda\", \"short_name\": \"Sri\", \"from_hour\": \"2026-12-16T07:00:00\", \"to_hour\": \"2026-12-16T20:00:00\"}, {\"name\": \"\\u010cetvrtak\", \"short_name\": \"\\u010cet\", \"from_hour\": \"2026-12-17T07:00:00\", \"to_hour\": \"2026-12-17T20:00:00\"}]",
+   "holidays": "[]",
+   "open_this_sunday": true
+  },
+  {
+   "id": 151,
+   "type": [
+    "MALI"
+   ],
+   "coordinates": {
+    "lat": 45.761837,
+    "lng": 16.202604
+   },
+   "name": "Konzum",
+   "address": "Dugoselska 4, 10370 Jalševec Nartski",
+   "phone_number": "0800 400 000",
+   "work_hours": "[{\"name\": \"Utorak\", \"short_name\": \"Uto\", \"from_hour\": \"2026-12-08T07:00:00\", \"to_hour\": \"2026-12-08T20:00:00\"}, {\"name\": \"Srijeda\", \"short_name\": \"Sri\", \"from_hour\": \"2026-12-09T07:00:00\", \"to_hour\": \"2026-12-09T20:00:00\"}, {\"name\": \"\\u010cetvrtak\", \"short_name\": \"\\u010cet\", \"from_hour\": \"2026-12-10T07:00:00\", \"to_hour\": \"2026-12-10T20:00:00\"}, {\"name\": \"Petak\", \"short_name\": \"Pet\", \"from_hour\": \"2026-12-11T07:00:00\", \"to_hour\": \"2026-12-11T20:00:00\"}, {\"name\": \"Subota\", \"short_name\": \"Sub\", \"from_hour\": \"2026-12-12T07:00:00\", \"to_hour\": \"2026-12-12T20:00:00\"}, {\"name\": \"Nedjelja\", \"short_name\": \"Ned\", \"from_hour\": null, \"to_hour\": null}, {\"name\": \"Ponedjeljak\", \"short_name\": \"Pon\", \"from_hour\": \"2026-12-14T07:00:00\", \"to_hour\": \"2026-12-14T20:00:00\"}, {\"name\": \"Utorak\", \"short_name\": \"Uto\", \"from_hour\": \"2026-12-15T07:00:00\", \"to_hour\": \"2026-12-15T20:00:00\"}, {\"name\": \"Srijeda\", \"short_name\": \"Sri\", \"from_hour\": \"2026-12-16T07:00:00\", \"to_hour\": \"2026-12-16T20:00:00\"}, {\"name\": \"\\u010cetvrtak\", \"short_name\": \"\\u010cet\", \"from_hour\": \"2026-12-17T07:00:00\", \"to_hour\": \"2026-12-17T20:00:00\"}]",
+   "holidays": "[]",
+   "open_this_sunday": false
+  }
+ ],
+ "location_types": {
+  "MINUTE": "MINUTE by KONZUM",
+  "MALI": "Konzum",
+  "MAXI": "Maxi Konzum",
+  "SUPER": "Super Konzum",
+  "POKUPI": "Usluga POKUPI"
+ },
+ "holidays": [],
+ "catalog": "https://www.konzum.hr/katalozi"
+}
