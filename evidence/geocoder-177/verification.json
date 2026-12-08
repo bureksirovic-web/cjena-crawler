@@ -1,0 +1,120 @@
+{
+  "timestamp_utc": "2026-12-08T20:59:46Z",
+  "service": "http://127.0.0.1:8220 (self-hosted Nominatim 5.3.3)",
+  "croatia_bbox": [
+    42.4,
+    13.4,
+    46.6,
+    19.5
+  ],
+  "total": 10,
+  "inside_bbox": 7,
+  "missed": 3,
+  "rows": [
+    {
+      "chain_id": "4",
+      "address": "Bartola Kašića 70",
+      "city": "Osijek",
+      "result": null,
+      "in_croatia_bbox": false
+    },
+    {
+      "chain_id": "4",
+      "address": "Eugen Kumičića 51",
+      "city": "Slavonski Brod",
+      "result": null,
+      "in_croatia_bbox": false
+    },
+    {
+      "chain_id": "4",
+      "address": "Kralja Zvonimira 128 A",
+      "city": "Vinkovci",
+      "result": {
+        "lat": 45.3032005,
+        "lon": 18.8119417,
+        "quality": "street",
+        "display_name": "Ulica kralja Zvonimira, Slavija, Mjesni odbor \"Slavija\", Vinkovci, Grad Vinkovci, Vukovarsko-srijemska županija, 32101, Hrvatska"
+      },
+      "in_croatia_bbox": true
+    },
+    {
+      "chain_id": "5",
+      "address": "Ulica Franje Glada 13",
+      "city": "Prelog",
+      "result": {
+        "lat": 46.3436345,
+        "lon": 16.6104517,
+        "quality": "street",
+        "display_name": "Caffe bar Daj maj, 13, Ulica Franje Glada, Sajmište, Črnilec, Prelog, Grad Prelog, Međimurska županija, 40323, Hrvatska"
+      },
+      "in_croatia_bbox": true
+    },
+    {
+      "chain_id": "5",
+      "address": "Ulica Benkovačke Bojne 1A",
+      "city": "Benkovac",
+      "result": {
+        "lat": 44.0249841,
+        "lon": 15.6172615,
+        "quality": "street",
+        "display_name": "Ulica benkovačke bojne, Barice, Benkovac, Grad Benkovac, Zadarska županija, 23420, Hrvatska"
+      },
+      "in_croatia_bbox": true
+    },
+    {
+      "chain_id": "6",
+      "address": "Frana Galovica 11A",
+      "city": "Krapina",
+      "result": {
+        "lat": 46.1525065,
+        "lon": 15.8739277,
+        "quality": "street",
+        "display_name": "Ulica Frana Galovića, Krapina, Grad Krapina, Krapinsko-zagorska županija, 49000, Hrvatska"
+      },
+      "in_croatia_bbox": true
+    },
+    {
+      "chain_id": "6",
+      "address": "Augusta Senoe 12",
+      "city": "Varaždin",
+      "result": {
+        "lat": 46.3098648,
+        "lon": 16.3387634,
+        "quality": "street",
+        "display_name": "August, 12, Ulica Augusta Šenoe, Ciglenica, Kozarčeva, Centar, Varaždin, Grad Varaždin, Varaždinska županija, 42000, Hrvatska"
+      },
+      "in_croatia_bbox": true
+    },
+    {
+      "chain_id": "6",
+      "address": "Alojzija Stepinca 8B",
+      "city": "Zaprešić",
+      "result": {
+        "lat": 45.8539835,
+        "lon": 15.8063697,
+        "quality": "street",
+        "display_name": "Ulica kardinala Alojzija Stepinca, Jelice, Gradska četvrt Zaprešić Centar, Zaprešić, Grad Zaprešić, Zagrebačka županija, 10290, Hrvatska"
+      },
+      "in_croatia_bbox": true
+    },
+    {
+      "chain_id": "6",
+      "address": "P.Preradovića 35",
+      "city": "Đakovo",
+      "result": null,
+      "in_croatia_bbox": false
+    },
+    {
+      "chain_id": "6",
+      "address": "Sime Kurelica 28",
+      "city": "Pazin",
+      "result": {
+        "lat": 45.2407204,
+        "lon": 13.9151382,
+        "quality": "street",
+        "display_name": "Plodine, 28, Šime Kurelića, Kompleks Pazinka, Gortanov brijeg, Pazin, Grad Pazin, Istarska županija, 52000, Hrvatska"
+      },
+      "in_croatia_bbox": true
+    }
+  ]
+}
