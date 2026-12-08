@@ -130,11 +130,10 @@ def test_keeps_minimum_across_stores():
     assert row["unit_price_min"] == 1.59
 
 
-def test_zero_unit_price_not_preserved():
-    # A published 0 is "no unit price", not a price (#45 gate semantics):
-    # the positive-value guard still publishes None.
+def test_zero_crawler_unit_price_is_recomputed_from_pack():
+    # #167: a known pack gets a unit price even when the crawler sends zero.
     row = _chain_rows("BANANA", "kg", "1 KG", [_row(unit_price="0", regular="1.89")])
-    assert row["unit_price_min"] is None
+    assert row["unit_price_min"] == 1.89
     assert row["unit"] == "kg"
 
 
@@ -178,8 +177,7 @@ def test_cross_family_relabel_unaffected():
     assert row["unit_price_min"] == 2.25
 
 
-def test_no_unit_price_rows_keep_previous_behaviour():
-    # Rows without any unit_price: unit_price_min stays None (unchanged).
+def test_missing_crawler_unit_price_is_computed_from_pack():
     row = _chain_rows("BANANA", "kg", "1 KG", [_row(unit_price=None, regular="1.89")])
     assert row["unit"] == "kg"
-    assert row["unit_price_min"] is None
+    assert row["unit_price_min"] == 1.89
