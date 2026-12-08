@@ -47,7 +47,7 @@ def is_web_chain_code(chain: str) -> bool:
     return bool(WEB_CHAIN_CODE_RE.match(chain))
 
 
-def synthesize_chain_code(chain: str, product_id: str) -> str:
+def synthesize_chain_code(chain: str, product_id: str | None) -> str:
     """Build the synthetic ``<chain>:<product_id>`` barcode, validated (#719).
 
     The crawler synthesizes ``f"{chain}:{product_id}"`` for products whose
