@@ -42,6 +42,7 @@ import time
 from decimal import Decimal
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 SEARCH_DATE = dt.date(2026, 12, 7)  # pinned so tests never depend on the clock
@@ -780,7 +781,9 @@ def test_803_live_pazin_jaja_real_eggs_in_top3(live_dsn, monkeypatch):
     """#803 acceptance against the LIVE cjena DB: q=jaja&town=pazin — the
     top 3 results are real table eggs (no decoration/dye name), and no
     non-demoted priced row appears below an unpriced one. Skipped when the
-    live DB is unreachable (same gating as the #128 live test)."""
+    live DB is unreachable OR the live DB has no Pazin mapping (the CI
+    seed carries Zagreb/Virovitica/Varaždin only — same gating pattern as
+    the live_dsn fixture: the synthetic proof carries CI)."""
     import service.routers.v2 as v2mod
     from service.db.ro import ReadOnlyDatabase
 
@@ -797,7 +800,12 @@ def test_803_live_pazin_jaja_real_eggs_in_top3(live_dsn, monkeypatch):
         finally:
             await db.close()
 
-    tiered = asyncio.run(run())
+    try:
+        tiered = asyncio.run(run())
+    except HTTPException as exc:  # noqa: PERF203 - skip on missing town
+        if exc.status_code == 404:
+            pytest.skip("live cjena DB has no 'pazin' town mapping (CI seed)")
+        raise
     top3 = [p["name"].upper() for p in tiered[:3]]
     banned = ("DEKOR", "BOJA", "NALJEPNICE", "SET U BOJI")
     for name in top3:
