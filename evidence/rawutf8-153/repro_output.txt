@@ -1,0 +1,14 @@
+=== parser=h11 port=55579 ===
+raw /v2/search?q=šećer           -> 400 content-type='application/json'
+    body: b'{"error": "bad_request", "detail": "query string must be percent-encoded (RFC 3986)"}'
+raw /health?q=šećer              -> 400 content-type='application/json'
+    body: b'{"error": "bad_request", "detail": "query string must be percent-encoded (RFC 3986)"}'
+encoded /health (control)        -> 200 content-type='application/json'
+    body: b'{"status":"healthy"}'
+=== parser=httptools port=45759 ===
+raw /v2/search?q=šećer           -> 400 content-type='application/json'
+    body: b'{"error": "bad_request", "detail": "query string must be percent-encoded (RFC 3986)"}'
+raw /health?q=šećer              -> 400 content-type='application/json'
+    body: b'{"error": "bad_request", "detail": "query string must be percent-encoded (RFC 3986)"}'
+encoded /health (control)        -> 200 content-type='application/json'
+    body: b'{"status":"healthy"}'
