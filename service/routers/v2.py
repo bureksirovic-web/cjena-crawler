@@ -530,7 +530,11 @@ def _unit_price_base_unit(
 
     See the block comment above for the rules. Returns a base-unit label
     ("kg" / "L" / "kom") only when every rule holds; None means "keep the
-    published unit".
+    published unit". None carries two meanings the caller must tell apart
+    (cjena-hr #610): "already published in the right family" — the crawled
+    unit_price is valid, keep it — and a genuine gate failure — publish no
+    unit_price. _aggregate_chains distinguishes them via the same-family
+    check below.
     """
     head_family = _quantity_unit_family(head_quantity)
     if head_family is None:
@@ -783,16 +787,32 @@ def _aggregate_chains(
             # prove, keep the sales unit.
             unit = published_unit
             if unit_prices:
-                relabeled = _unit_price_base_unit(
-                    rows, cp_by_id, head["quantity"], published_unit
-                )
-                if relabeled is not None:
-                    unit = relabeled
-                    unit_price_value = _f(min(unit_prices))
+                # cjena-hr #610: distinguish "already in the right family"
+                # from "#45 gate failed". Weighable produce ("BANANA",
+                # "JABUKA") carries no size token, so #482 cannot trust the
+                # pack, and _unit_price_base_unit returns None at its
+                # same-family check — but that None is NOT a gate failure:
+                # the chain already publishes in the quantity's own family,
+                # so the crawled unit_price IS per the base unit. Keep the
+                # minimum positive value; never wipe a valid unit_price_min.
+                head_family = _quantity_unit_family(head["quantity"])
+                if (
+                    head_family is not None
+                    and _PUBLISHED_FAMILY.get(published_unit) == head_family
+                ):
+                    positive = [float(u) for u in unit_prices if float(u) > 0]
+                    unit_price_value = _f(min(positive)) if positive else None
                 else:
-                    # #482: the size cannot be trusted (no name evidence,
-                    # #45 gate failed) — no label, never a wrong one.
-                    unit_price_value = None
+                    relabeled = _unit_price_base_unit(
+                        rows, cp_by_id, head["quantity"], published_unit
+                    )
+                    if relabeled is not None:
+                        unit = relabeled
+                        unit_price_value = _f(min(unit_prices))
+                    else:
+                        # #482: the size cannot be trusted (no name evidence,
+                        # #45 gate failed) — no label, never a wrong one.
+                        unit_price_value = None
             else:
                 unit_price_value = None
             base_quantity = parse_base_quantity(
