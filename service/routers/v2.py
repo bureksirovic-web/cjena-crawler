@@ -126,19 +126,40 @@ def _header_ip(
     return _ip_address(value)
 
 
+def _rate_limit_key(address: IPv4Address | IPv6Address) -> str:
+    """The rate-limit key for a parsed client address.
+
+    IPv6 is keyed by its /64 PREFIX (first four groups), not the exact
+    /128 (PR #83 review, Hydrogen BLOCK): a single IPv6 client presents
+    many /128 addresses from one prefix (SLAAC / privacy addresses), so
+    exact-/128 keying lets one client spread its budget over unlimited
+    buckets. IPv4 stays exact.
+    """
+    if isinstance(address, IPv6Address):
+        # First four groups = the upper 64 bits; mask the host part off.
+        return str(IPv6Address(int(address) >> 64 << 64))
+    return str(address)
+
+
 def _client_key(request: Request) -> str:
     host = request.client.host if request.client else "unknown"
     peer = _ip_address(host)
     if settings.trust_cf_ip:
         if address := _header_ip(request, "cf-connecting-ip"):
-            return str(address)
-    if peer is not None and peer.is_loopback:
+            return _rate_limit_key(address)
+    # X-Cjena-Client-IP is trusted from a loopback peer ONLY when the
+    # operator opts in with TRUST_CLIENT_IP_HEADER=1 (PR #83 review,
+    # Hydrogen BLOCK — default off): the header is browser-spoofable, so
+    # trusting it unconditionally lets any local request pick its own rate
+    # -limit key. Enable it only when the local web proxy sets the header
+    # from its trusted edge input and discards any browser-supplied value.
+    if settings.trust_client_ip_header and peer is not None and peer.is_loopback:
         if address := _header_ip(request, "x-cjena-client-ip"):
-            return str(address)
+            return _rate_limit_key(address)
     if settings.trust_x_forwarded_for:
         if address := _header_ip(request, "x-forwarded-for", last_hop=True):
-            return str(address)
-    return str(peer) if peer is not None else host
+            return _rate_limit_key(address)
+    return _rate_limit_key(peer) if peer is not None else host
 
 
 def check_rate_limit(request: Request, limiter: SlidingWindowRateLimiter) -> None:

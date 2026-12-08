@@ -73,6 +73,15 @@ class Settings:
         self.trust_x_forwarded_for: bool = os.getenv(
             "TRUST_X_FORWARDED_FOR", "0"
         ).lower() in ("1", "true")
+        # Trust X-Cjena-Client-IP from a LOOPBACK peer (PR #83 review,
+        # Hydrogen BLOCK). Opt-in, DEFAULT OFF: the header is
+        # browser-spoofable, so an unconditional trust let any local request
+        # pick its own rate-limit key. Enable (=1) only when the local web
+        # proxy sets the header from its trusted edge input and discards any
+        # browser-supplied value.
+        self.trust_client_ip_header: bool = os.getenv(
+            "TRUST_CLIENT_IP_HEADER", "0"
+        ).lower() in ("1", "true")
 
         # --- Cjena.hr registration (issues #66/#67) — additive ---
         # Dedicated INSERT-only DSN for the registration endpoint, the

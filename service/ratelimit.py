@@ -8,7 +8,12 @@ no new dependency (the rig rule: `uv run --frozen`, lockfile untouched).
 Design notes / limits of this implementation (threat sketch §"abuse paths"):
 - Sliding window over a per-key deque of monotonic timestamps. Exact within
   the window, O(hits) per check, memory bounded by `max_keys` and the window.
-  The registration budget retains active keys when the table is full.
+  The key map is bounded by EVICTION (PR #83 review, Hydrogen BLOCK): when
+  full, the coldest (least recently hit) key is dropped to admit a fresh
+  one — a full map never 429s a new key. (The previous `preserve_active_keys`
+  mode rejected NEW keys when the oldest bucket was still active, so an
+  attacker filling the map with fresh keys locked everyone else out for the
+  whole window.)
 - Single-process only. The MVP serves one uvicorn process on one host; if the
   API is ever scaled to N workers, the effective limit becomes N×this value or
   the limiter must move to Redis/the edge (Caddy `rate_limit` plugin).
@@ -44,13 +49,10 @@ class SlidingWindowRateLimiter:
         window_seconds: float = 60.0,
         max_keys: int = 65_536,
         clock=time.monotonic,
-        *,
-        preserve_active_keys: bool = False,
     ) -> None:
         self.max_requests = max_requests
         self.window_seconds = window_seconds
         self.max_keys = max_keys
-        self.preserve_active_keys = preserve_active_keys
         self._clock = clock
         self._hits: OrderedDict[str, deque[float]] = OrderedDict()
 
@@ -62,15 +64,12 @@ class SlidingWindowRateLimiter:
         dq = self._hits.get(key)
         if dq is None:
             if len(self._hits) >= self.max_keys:
-                oldest = next(iter(self._hits.values()))
-                if self.preserve_active_keys and oldest[-1] > cutoff:
-                    retry_after = oldest[-1] + self.window_seconds - now
-                    logger.warning(
-                        "rate_limit_capacity max_keys=%d retry_after=%.1fs",
-                        self.max_keys,
-                        retry_after,
-                    )
-                    return False, retry_after
+                # Bounded eviction (PR #83 review): a FULL key map must never
+                # 429 a fresh key. Drop the coldest (least recently hit) key
+                # to admit the new one. The old preserve_active_keys mode
+                # rejected NEW keys when the oldest bucket was still active,
+                # so an attacker filling the map with fresh keys locked out
+                # everyone else for the whole window.
                 self._hits.popitem(last=False)
             dq = deque()
             self._hits[key] = dq
@@ -79,7 +78,12 @@ class SlidingWindowRateLimiter:
             dq.popleft()
 
         if len(dq) >= self.max_requests:
-            retry_after = dq[0] + self.window_seconds - now
+            # max_requests <= 0 can reach this branch with an EMPTY dq
+            # (0 >= 0 and negatives too), where dq[0] would raise
+            # IndexError. A non-positive budget means "deny, wait a full
+            # window"; a positive budget always has hits here, so dq[0]
+            # is safe.
+            retry_after = (dq[0] if dq else now) + self.window_seconds - now
             # Issue #60: make every denial visible. Additive only — the
             # return values above/below are unchanged, so limiter semantics
             # (#56's territory) are untouched.

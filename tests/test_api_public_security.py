@@ -88,12 +88,13 @@ def test_auth_cache_drops_misses_then_least_recently_used_hits(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "peer, cf, forwarded, headers, expected",
+    "peer, cf, forwarded, client_ip, headers, expected",
     [
         (
             "192.0.2.1",
             True,
             True,
+            False,
             [("cf-connecting-ip", "203.0.113.1"), ("x-forwarded-for", "203.0.113.2")],
             "203.0.113.1",
         ),
@@ -101,11 +102,13 @@ def test_auth_cache_drops_misses_then_least_recently_used_hits(monkeypatch):
             "192.0.2.1",
             False,
             True,
+            False,
             [("x-forwarded-for", "203.0.113.99, 203.0.113.2")],
             "203.0.113.2",
         ),
         (
             "192.0.2.1",
+            False,
             False,
             False,
             [
@@ -116,8 +119,24 @@ def test_auth_cache_drops_misses_then_least_recently_used_hits(monkeypatch):
             "192.0.2.1",
         ),
         (
+            # Default OFF (PR #83 review): a loopback peer with a spoofed
+            # X-Cjena-Client-IP falls through to the next trusted source.
             "::1",
             False,
+            True,
+            False,
+            [
+                ("x-cjena-client-ip", "::ffff:203.0.113.3"),
+                ("x-forwarded-for", "203.0.113.2"),
+            ],
+            "203.0.113.2",
+        ),
+        (
+            # Opt-in ON: TRUST_CLIENT_IP_HEADER=1 trusts the header from a
+            # loopback peer, ahead of X-Forwarded-For.
+            "::1",
+            False,
+            True,
             True,
             [
                 ("x-cjena-client-ip", "::ffff:203.0.113.3"),
@@ -127,6 +146,7 @@ def test_auth_cache_drops_misses_then_least_recently_used_hits(monkeypatch):
         ),
         (
             "127.0.0.1",
+            True,
             True,
             True,
             [
@@ -139,11 +159,14 @@ def test_auth_cache_drops_misses_then_least_recently_used_hits(monkeypatch):
         ),
     ],
 )
-def test_client_key_trust(peer, cf, forwarded, headers, expected, monkeypatch):
+def test_client_key_trust(
+    peer, cf, forwarded, client_ip, headers, expected, monkeypatch
+):
     from service.routers import v2
 
     monkeypatch.setenv("TRUST_CF_IP", "1" if cf else "0")
     monkeypatch.setenv("TRUST_X_FORWARDED_FOR", "1" if forwarded else "0")
+    monkeypatch.setenv("TRUST_CLIENT_IP_HEADER", "1" if client_ip else "0")
     monkeypatch.setattr(v2, "settings", type(v2.settings)())
     request = Request(
         {
@@ -153,6 +176,34 @@ def test_client_key_trust(peer, cf, forwarded, headers, expected, monkeypatch):
         }
     )
     assert v2._client_key(request) == expected
+
+
+def test_client_key_ipv6_keyed_by_64_prefix(monkeypatch):
+    """PR #83 review (Hydrogen BLOCK): IPv6 rate-limit keys are /64 prefixes.
+
+    Two different /128 addresses inside the same /64 must share ONE bucket;
+    a different /64 gets its own key; IPv4 stays exact.
+    """
+    from service.ratelimit import SlidingWindowRateLimiter
+    from service.routers import v2
+
+    monkeypatch.setenv("TRUST_CLIENT_IP_HEADER", "0")
+    monkeypatch.setattr(v2, "settings", type(v2.settings)())
+
+    def key_for(peer):
+        request = Request({"type": "http", "client": (peer, 1), "headers": []})
+        return v2._client_key(request)
+
+    # Same /64 (first four groups) -> one key; IPv4 unchanged.
+    assert key_for("2001:db8::1") == key_for("2001:db8::abcd") == "2001:db8::"
+    assert key_for("2001:db8:0:1::1") == "2001:db8:0:1::"
+    assert key_for("192.0.2.1") == "192.0.2.1"
+
+    # Sharing a key means sharing a bucket: the second /128 in the same
+    # /64 consumes the first one's budget.
+    limiter = SlidingWindowRateLimiter(max_requests=1, window_seconds=60)
+    assert limiter.allow(key_for("2001:db8::1"), now=100) == (True, 0)
+    assert limiter.allow(key_for("2001:db8::abcd"), now=101) == (False, 59)
 
 
 def test_registration_hour_window_and_generic_errors(monkeypatch):
@@ -166,6 +217,10 @@ def test_registration_hour_window_and_generic_errors(monkeypatch):
         limiter.reset()
         monkeypatch.setattr(limiter, "_clock", lambda: now)
     monkeypatch.setattr(users.settings, "reg_db_dsn", "")
+    # The test client is loopback and forges X-Cjena-Client-IP; that trust
+    # is opt-in (TRUST_CLIENT_IP_HEADER, default off) since the PR #83
+    # review, so enable it for this scenario.
+    monkeypatch.setattr(users.settings, "trust_client_ip_header", True)
     client = TestClient(main.app, client=("127.0.0.1", 1))
 
     def register(ip):
@@ -201,13 +256,43 @@ def test_registration_db_exception_is_private(monkeypatch):
     assert response.json() == {"detail": "Registration is temporarily unavailable."}
 
 
-def test_registration_limiter_keeps_active_buckets_at_capacity():
+def test_registration_limiter_evicts_oldest_key_at_capacity():
+    """PR #83 review (Hydrogen BLOCK): a full key map EVICTS, never rejects.
+
+    The old preserve_active_keys mode 429'd a FRESH key when the oldest
+    bucket was still active — an attacker filling the map with fresh keys
+    locked everyone else out for the whole window. Now the coldest key is
+    dropped to admit the new one.
+    """
     from service.ratelimit import SlidingWindowRateLimiter
 
-    limiter = SlidingWindowRateLimiter(
-        max_requests=1, window_seconds=3600, max_keys=1, preserve_active_keys=True
-    )
+    limiter = SlidingWindowRateLimiter(max_requests=1, window_seconds=3600, max_keys=1)
     assert limiter.allow("203.0.113.1", now=100) == (True, 0)
-    assert limiter.allow("203.0.113.2", now=101) == (False, 3599)
-    assert limiter.allow("203.0.113.1", now=102) == (False, 3598)
-    assert limiter.allow("203.0.113.2", now=3700) == (True, 0)
+    # Map is full and the oldest key is still active: the FRESH key is
+    # still admitted (the oldest bucket is evicted instead).
+    assert limiter.allow("203.0.113.2", now=101) == (True, 0)
+    # The retained key still enforces its own budget.
+    assert limiter.allow("203.0.113.2", now=102) == (False, 3599)
+
+
+def test_fresh_key_never_429_when_key_map_full():
+    """Eviction under pressure: flooding fresh keys stays bounded and every
+    new key is admitted — a full map never produces a 429 for a fresh key."""
+    from service.ratelimit import SlidingWindowRateLimiter
+
+    limiter = SlidingWindowRateLimiter(max_requests=10, window_seconds=60, max_keys=2)
+    for i in range(50):
+        allowed, _ = limiter.allow(f"2001:db8::{i:x}", now=100.0 + i)
+        assert allowed, f"fresh key {i} was rejected on a full map"
+    assert len(limiter._hits) <= 2
+
+
+def test_nonpositive_max_requests_denies_without_index_error():
+    """Hydrogen MINOR: max_requests <= 0 used to raise IndexError on dq[0]
+    (empty deque still satisfies len(dq) >= max_requests)."""
+    from service.ratelimit import SlidingWindowRateLimiter
+
+    limiter = SlidingWindowRateLimiter(max_requests=0, window_seconds=60)
+    allowed, retry_after = limiter.allow("203.0.113.1", now=100.0)
+    assert allowed is False
+    assert retry_after == 60.0

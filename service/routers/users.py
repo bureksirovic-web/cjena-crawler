@@ -58,9 +58,10 @@ from service.ratelimit import SlidingWindowRateLimiter
 from service.routers.v2 import check_rate_limit, enforce_rate_limit
 
 logger = logging.getLogger("service.register")
-_registration_limiter = SlidingWindowRateLimiter(
-    max_requests=5, window_seconds=3600, preserve_active_keys=True
-)
+# Bounded key map with eviction (PR #83 review): when the map is full the
+# coldest key is dropped, never the NEW key rejected — a full map must not
+# lock out fresh registrants for the hour-long window.
+_registration_limiter = SlidingWindowRateLimiter(max_requests=5, window_seconds=3600)
 _UNAVAILABLE = "Registration is temporarily unavailable."
 
 
