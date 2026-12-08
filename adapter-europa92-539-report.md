@@ -5,9 +5,20 @@ branch `lane/adapter-europa92-539`. Date of work: 2026-12-08.
 
 ## Verdict
 
-Adapter implemented, tests green (including an inline scratch-DB import
-proof), evidence saved. PR opened; merge gate enforced — not merged by
-this lane.
+Adapter implemented, tests green locally (1270 passed, 7 skipped, full
+suite), scratch-DB import proof PASS, evidence saved. PR #111 opened;
+merge gate enforced — not merged by this lane.
+
+CI verdict on PR #111 (run 47961173362): ruff, format, ty, gitleaks,
+pip-audit all green; pytest red on ONE test only —
+`tests/test_registry.py::test_no_adapter_file_is_unregistered`:
+"adapter files missing from CRAWLERS: ['europa92']". That guard was
+added by registry PR #98 (cjena-hr#632) and requires every adapter file
+to be registered in `crawler/crawl.py` CRAWLERS (+ `crawler/cli/daily.py`
+EXPECTED), which are registry-lane files outside this lane's owned glob.
+Filed as bureksirovic-web/cjena-hr#663 (registry follow-up, same
+division as #632; Lesnina #104 is the precedent of an adapter lane
+registering itself after the guard landed). Not fixable from this lane.
 
 ## STEP 0 re-verification (done first)
 
@@ -69,8 +80,9 @@ Only published files were read; no product pages scraped.
    europa92 yet, which is expected and `tests/test_chain_categories.py`
    still passes.
 6. **PR "Fixes bureksirovic-web/cjena-hr#539", CI green, then merge.**
-   PR opened with that exact closing line; `gh pr checks` watched;
-   verdict reported to the orchestrator. Not merged by this lane.
+   PR #111 opened with that exact closing line; CI watched via
+   `gh run watch`; verdict reported to the orchestrator (red on the
+   registry guard only, filed as cjena-hr#663). Not merged by this lane.
 
 ## Measurements on the real files (2026-12-08)
 
@@ -116,7 +128,11 @@ No prices in (0, 0.05). All Cijena values parse as decimals.
 
 ## Not done / follow-ups
 
-- Not merged (merge gate: orchestrator merges after CI verdict).
-- europa92 absent from `crawler/crawl.py` CRAWLERS and
-  `service/chain_names.py` — registry lane's scope, left untouched per
-  criterion 5.
+- Not merged (merge gate: orchestrator merges after the CI verdict).
+- CI red on `test_registry.py::test_no_adapter_file_is_unregistered`
+  only: europa92 must be registered in `crawler/crawl.py` CRAWLERS +
+  `crawler/cli/daily.py` EXPECTED (registry-lane files). Filed as
+  bureksirovic-web/cjena-hr#663; the adapter lane is barred from those
+  edits by its owned glob (criterion 5).
+- europa92 absent from `service/chain_names.py` — registry-lane scope
+  (display name), left untouched per criterion 5.
