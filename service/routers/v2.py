@@ -59,7 +59,7 @@ from asyncpg import QueryCanceledError
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, BeforeValidator, Field
 
-from common.barcodes import normalize_barcode
+from common.barcodes import global_ean_key, normalize_barcode
 from service.basket_lines import BasketLinesRequest, basket_lines_response
 from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
@@ -1562,7 +1562,11 @@ async def _build_products_response(
         chain_ids = [r["id"] for r in rows]
 
     products = await _v2db().fetch(
-        "SELECT id, ean, brand, name, quantity, unit FROM public.products WHERE id = ANY($1::int[])",
+        """
+        SELECT id, ean, brand, name, quantity, unit,
+               to_jsonb(products)->>'display_name' AS display_name
+        FROM public.products WHERE id = ANY($1::int[])
+        """,
         product_ids,
     )
     products = [dict(p) for p in products]
@@ -1608,54 +1612,54 @@ async def _build_products_response(
             )
     chain_id_to_code = await _chain_id_to_code()
 
-    # group latest rows per product via cp map
-    cp_product = {cp["id"]: cp["product_id"] for cp in cp_rows}
+    listings_by_product: dict[int, list[dict[str, Any]]] = {}
+    for cp in cp_rows:
+        listings_by_product.setdefault(cp["product_id"], []).append(cp)
+    product_id_by_listing = {cp["id"]: cp["product_id"] for cp in cp_rows}
     latest_by_product: dict[int, list[dict[str, Any]]] = {}
     for row in latest:
-        pid = cp_product.get(row["chain_product_id"])
+        pid = product_id_by_listing.get(row["chain_product_id"])
         if pid is not None:
             latest_by_product.setdefault(pid, []).append(row)
 
     product_by_id = {p["id"]: p for p in products}
-    out: list[dict[str, Any]] = []
-    for pid in product_ids:  # preserve ranking order
+    groups: dict[tuple[str | int, str], list[int]] = {}
+    for pid in dict.fromkeys(product_ids):  # preserve candidate order
         product = product_by_id.get(pid)
-        if product is None:
+        cps = listings_by_product.get(pid)
+        if product is None or not cps:
             continue
-        cps = [cp for cp in cp_rows if cp["product_id"] == pid]
-        if not cps:
-            continue
-        grouped = _aggregate_chains(
-            cps, latest_by_product.get(pid, []), chain_id_to_code, history_by_cp
-        )
-        # flatten {chain: [rows]} to a list sorted by chain code
+        ean = global_ean_key(product["ean"])
+        key = ("ean", ean) if ean else min((cp["chain_id"], cp["code"]) for cp in cps)
+        groups.setdefault(key, []).append(pid)
+
+    out: list[dict[str, Any]] = []
+    for pids in groups.values():
+        product = product_by_id[pids[0]]
+        cps = [cp for pid in pids for cp in listings_by_product[pid]]
+        prices = [row for pid in pids for row in latest_by_product.get(pid, ())]
+        grouped = _aggregate_chains(cps, prices, chain_id_to_code, history_by_cp)
         chains_rows = [row for code in sorted(grouped) for row in grouped[code]]
         payload = _product_payload(product, chains_rows)
-        # The crawler only fills names on chain_products rows —
-        # public.products.name is NULL for every imported row (measured:
-        # 121,591/121,591). Fall back to a chain-level name so the public
-        # payload always carries a display name. The pick is DETERMINISTIC
-        # (cjena-hr #218 finding 2): the cp_rows query carries no ORDER BY,
-        # so "first non-null name" could differ between requests for the
-        # products whose chain rows carry mixed names (92 for mlijeko) — and
-        # the #128 demotion verdict keys off this name, so the ranking could
-        # flip between identical requests. MIN over the names is
-        # order-independent; ties are impossible to break differently
-        # because equal strings sort equal.
-        if not payload.get("name") or (
-            listing_filter is not None
-            and not listing_filter.accepts(payload["name"], None)
+        raw_name = payload["name"]
+        if not raw_name or (
+            listing_filter is not None and not listing_filter.accepts(raw_name, None)
         ):
-            # A local offer's label is more representative for town search
-            # when retailers record different names under the same EAN.
+            # Prefer town offer names in scoped searches. Use the minimum
+            # so the fallback and accessory ranking stay deterministic (#218).
             names = (
                 [ch["name"] for ch in chains_rows if ch["name"]]
                 if scoped_search
                 else []
             )
-            payload["name"] = min(
+            raw_name = min(
                 names or [cp["name"] for cp in cps if cp.get("name")], default=None
             )
+        display_name = next(
+            (name for pid in pids if (name := product_by_id[pid].get("display_name"))),
+            raw_name,
+        )
+        payload.update(name=display_name, display_name=display_name, raw_name=raw_name)
         # product-level base unit/quantity: first chain row that has one
         for row in chains_rows:
             if row.get("base_quantity") is not None:
@@ -1788,7 +1792,7 @@ def _payload_accessory_demoted(
     query itself are excluded from the check — they are part of the searched
     phrase, not an accessory signal. `query=None` keeps the full marker list
     (the pre-#218 behaviour, used by the unit tests)."""
-    name = payload.get("name")
+    name = payload.get("raw_name", payload.get("name"))
     if not name:
         return False
     excluded: tuple[str, ...] = ()
@@ -2088,7 +2092,8 @@ async def products_list(
     """
     rows = await _v2db().fetch(
         """
-        SELECT id, ean, name, brand, unit, quantity
+        SELECT id, ean, name, brand, unit, quantity,
+               to_jsonb(products)->>'display_name' AS display_name
         FROM public.products
         WHERE id > $1
         ORDER BY id
@@ -2101,7 +2106,9 @@ async def products_list(
         {
             "id": r["id"],
             "ean": r["ean"],
-            "name": r["name"],
+            "name": r.get("display_name") or r["name"],
+            "display_name": r.get("display_name") or r["name"],
+            "raw_name": r["name"],
             "brand": r["brand"],
             "unit": r["unit"],
             "quantity": _f(r["quantity"]),
