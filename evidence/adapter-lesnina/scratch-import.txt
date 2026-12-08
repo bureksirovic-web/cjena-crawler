@@ -1,0 +1,43 @@
+== Step 1: crawl lesnina_xxxl for 2026-12-07 (live fetch) ==
+  store HV (Lesnina Sijanska cesta 60 Vodnjan): 181643 products
+  cap reached (1 stores); stopping the crawl
+archive written via live: 1 store(s), 181643 product(s), 181643 price row(s)
+
+== Step 2: provision scratch DB (private role, never the live DB) ==
+scratch database: cjena_scratchdb_3653640_0998fe77
+scratch role:     cjena_scratch_3653640_6863fbf0
+DSN:              postgresql://cjena_scratch_3653640_6863fbf0:<password>@127.0.0.1:5432/cjena_scratchdb_3653640_0998fe77
+synchronous_commit=off set for the scratch database
+schema_ready requirements applied (proconfig + trigram index)
+grants + cjena.fold_runs mirror in place
+
+== Step 3: run the importer (DB_DSN -> scratch DB) ==
+importer exit code: 0
+--- importer stdout+stderr (tail) ---
+2026-12-08 01:40:30,890:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+2026-12-08 01:41:23,465:importer:INFO:Imported 181643 new prices for lesnina_xxxl
+2026-12-08 01:41:23,470:importer:INFO:Imported 1 chains in 52 seconds
+2026-12-08 01:41:23,471:stats:INFO:Computing statistics for 2026-12-07
+2026-12-08 01:41:23,783:stats:INFO:Computed statistics for 2026-12-07 in 0 seconds
+
+== Step 4: row counts in the scratch DB ==
+chains: 1
+stores: 1
+products: 176999
+chain_products: 181643
+prices: 181643
+chain_prices (stats): 13154
+chain_stats: 1
+prices with special_price set: 10415
+prices with anchor_price NULL: 4
+prices with available NULL: 0
+prices with available true/false: 13154/168489
+fold_runs rows: folded prices_in=181643 n_stores=1
+chain code: lesnina_xxxl
+store rows:
+HV|store|Sijanska cesta 60|Vodnjan|52215
+
+== Step 5: deprovision scratch DB and role ==
+scratch DB and role dropped
+
+PROOF COMPLETE
