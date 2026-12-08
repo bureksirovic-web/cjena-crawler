@@ -25,6 +25,15 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    # pip-audit: dependency-advisory auditing (issue #42; mirrors cjena-hr CI).
+    # The CI job (pip-audit in .github/workflows/ci.yml) runs `uv export` +
+    # `uvx pip-audit==2.10.1` — the version pinned THERE, not here — because
+    # uv.lock is not owned by the lane that adds this declaration and cannot
+    # be regenerated in the same PR (follow-up issue #101 tracks the lock
+    # refresh; until then `uv sync`/`uv lock` re-resolve it, verified
+    # additive-only). 2.10.1 is the version cjena-hr validated (2026-12-06)
+    # and the current PyPI release as of 2026-12-08.
+    "pip-audit>=2.10.1",
     "pre-commit>=4.2.0",
     "pyright>=1.1.400",
     "pytest>=8.0.0",

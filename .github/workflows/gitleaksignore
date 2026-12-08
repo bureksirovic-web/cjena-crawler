@@ -1,0 +1,23 @@
+# gitleaks ignore file for the CI secret scan (.github/workflows/ci.yml,
+# gitleaks job, issue #42). Referenced with `-i .github/workflows/gitleaksignore`.
+#
+# Format: one gitleaks FINGERPRINT per line (commit:file:rule:line), as
+# documented since gitleaks v8.10.0. Comment lines (#) are allowed (verified
+# against gitleaks 8.30.1, the CI pin, 2026-12-08).
+#
+# Entries are fingerprint-scoped on purpose: a new finding anywhere — or the
+# same file moved/changed enough to shift the fingerprint — still fails the
+# scan. Do NOT add broad path or rule wildcards here.
+#
+# To regenerate a fingerprint after re-recording an evidence file:
+#   gitleaks git . --no-banner --redact --report-format json --report-path r.json
+#   # copy the "Fingerprint" field of the verified false positive into this file.
+
+# Verified false positive (2026-12-08, issue #42 lane): the target site's OWN
+# public Azure Application Insights telemetry key, captured verbatim in a
+# saved snapshot of hocuknjigu.hr's public index page (evidence committed in
+# eaf93be, "Add Hoću knjigu price-list adapter"). InstrumentationKeys ship in
+# every visitor's browser by design (public client-side telemetry, not a
+# credential): they cannot read data, only submit telemetry. The generic-api-key
+# rule matches the InstrumentationKey=<guid> pattern regardless.
+eaf93bed19afccdfdd269161c692b5343743e0c0:evidence/adapter-hocu-knjigu/cjenici_index_20261208.html:generic-api-key:66
