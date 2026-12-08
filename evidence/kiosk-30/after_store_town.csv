@@ -1,0 +1,2636 @@
+store_id,chain_code,store_code,city,zipcode,town_slug,town_name,method,confidence
+bipa:P-7102,bipa,P-7102,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7104,bipa,P-7104,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7106,bipa,P-7106,Sesvete,10360,sesvete,Sesvete,city,0.93
+bipa:P-7107,bipa,P-7107,Zaprešić,10290,zapresic,Zaprešić,city,0.98
+bipa:P-7109,bipa,P-7109,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7110,bipa,P-7110,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7112,bipa,P-7112,Samobor,10430,samobor,Samobor,city,0.98
+bipa:P-7114,bipa,P-7114,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7115,bipa,P-7115,Zagreb,10090,zagreb,Zagreb,city,0.90
+bipa:P-7117,bipa,P-7117,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7118,bipa,P-7118,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7119,bipa,P-7119,Krapina,49000,krapina,Krapina,city,0.98
+bipa:P-7121,bipa,P-7121,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7123,bipa,P-7123,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7125,bipa,P-7125,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7127,bipa,P-7127,Karlovac,47000,karlovac,Karlovac,city,0.98
+bipa:P-7128,bipa,P-7128,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7130,bipa,P-7130,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7131,bipa,P-7131,Karlovac,47000,karlovac,Karlovac,city,0.98
+bipa:P-7132,bipa,P-7132,Zaprešić,10290,zapresic,Zaprešić,city,0.98
+bipa:P-7133,bipa,P-7133,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7134,bipa,P-7134,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7135,bipa,P-7135,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7136,bipa,P-7136,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7137,bipa,P-7137,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7138,bipa,P-7138,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+bipa:P-7139,bipa,P-7139,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+bipa:P-7140,bipa,P-7140,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7142,bipa,P-7142,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7143,bipa,P-7143,Zabok,49210,zabok,Zabok,city,0.98
+bipa:P-7144,bipa,P-7144,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7146,bipa,P-7146,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7148,bipa,P-7148,Ivanić-Grad,10310,ivanic-grad,Ivanić-Grad,city,0.98
+bipa:P-7149,bipa,P-7149,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7151,bipa,P-7151,Vrbovec,10340,vrbovec,Vrbovec,city,0.98
+bipa:P-7152,bipa,P-7152,Zagreb,10040,zagreb,Zagreb,city,0.90
+bipa:P-7153,bipa,P-7153,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7154,bipa,P-7154,Zagreb,10040,zagreb,Zagreb,city,0.90
+bipa:P-7155,bipa,P-7155,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7156,bipa,P-7156,Zagreb,10090,zagreb,Zagreb,city,0.90
+bipa:P-7158,bipa,P-7158,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7160,bipa,P-7160,Sesvete,10360,sesvete,Sesvete,city,0.93
+bipa:P-7161,bipa,P-7161,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7166,bipa,P-7166,Jastrebarsko,10450,jastrebarsko,Jastrebarsko,city,0.98
+bipa:P-7167,bipa,P-7167,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7168,bipa,P-7168,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7170,bipa,P-7170,Zagreb,10000,zagreb,Zagreb,city,0.98
+bipa:P-7172,bipa,P-7172,Dugo Selo,10370,dugo-selo,Dugo Selo,city,0.98
+bipa:P-7173,bipa,P-7173,Pregrada,49218,pregrada,Pregrada,city,0.98
+bipa:P-7174,bipa,P-7174,Samobor,10430,samobor,Samobor,city,0.98
+bipa:P-7201,bipa,P-7201,Donji Miholjac,31540,donji-miholjac,Donji Miholjac,city,0.98
+bipa:P-7202,bipa,P-7202,Nova Gradiška,35400,nova-gradiska,Nova Gradiška,city,0.98
+bipa:P-7203,bipa,P-7203,Đakovo,31400,djakovo,Đakovo,city,0.98
+bipa:P-7204,bipa,P-7204,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+bipa:P-7205,bipa,P-7205,Beli Manastir,31300,beli-manastir,Beli Manastir,city,0.98
+bipa:P-7207,bipa,P-7207,Virovitica,33000,virovitica,Virovitica,city,0.98
+bipa:P-7208,bipa,P-7208,Vukovar,32000,vukovar,Vukovar,city,0.98
+bipa:P-7209,bipa,P-7209,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+bipa:P-7210,bipa,P-7210,Garešnica,43280,garesnica,Garešnica,city,0.98
+bipa:P-7211,bipa,P-7211,Osijek,31000,osijek,Osijek,city,0.98
+bipa:P-7213,bipa,P-7213,Sisak,44000,sisak,Sisak,city,0.98
+bipa:P-7214,bipa,P-7214,Valpovo,31550,valpovo,Valpovo,city,0.98
+bipa:P-7215,bipa,P-7215,Osijek,31000,osijek,Osijek,city,0.98
+bipa:P-7216,bipa,P-7216,Kutina,44320,kutina,Kutina,city,0.98
+bipa:P-7217,bipa,P-7217,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+bipa:P-7218,bipa,P-7218,Sisak,44000,sisak,Sisak,city,0.98
+bipa:P-7219,bipa,P-7219,Osijek,31000,osijek,Osijek,city,0.98
+bipa:P-7220,bipa,P-7220,Našice,31500,nasice,Našice,city,0.98
+bipa:P-7224,bipa,P-7224,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+bipa:P-7225,bipa,P-7225,Županja,32270,zupanja,Županja,zipcode,0.98
+bipa:P-7226,bipa,P-7226,Daruvar,43500,daruvar,Daruvar,city,0.98
+bipa:P-7227,bipa,P-7227,Požega,34000,pozega,Požega,city,0.98
+bipa:P-7229,bipa,P-7229,Slatina,33520,slatina,Slatina,city,0.93
+bipa:P-7232,bipa,P-7232,Petrinja,44250,petrinja,Petrinja,city,0.98
+bipa:P-7236,bipa,P-7236,Osijek,31000,osijek,Osijek,city,0.98
+bipa:P-7237,bipa,P-7237,Pakrac,34550,pakrac,Pakrac,city,0.98
+bipa:P-7239,bipa,P-7239,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+bipa:P-7301,bipa,P-7301,Rijeka,51000,rijeka,Rijeka,city,0.98
+bipa:P-7302,bipa,P-7302,Rab,51280,rab,Rab,city,0.98
+bipa:P-7304,bipa,P-7304,Opatija,51410,opatija,Opatija,zipcode,0.98
+bipa:P-7305,bipa,P-7305,Mali Lošinj,51550,mali-losinj,Mali Lošinj,city,0.98
+bipa:P-7306,bipa,P-7306,Crikvenica,51260,crikvenica,Crikvenica,zipcode,0.98
+bipa:P-7307,bipa,P-7307,Rijeka,51000,rijeka,Rijeka,city,0.98
+bipa:P-7308,bipa,P-7308,Omišalj,51513,omisalj,Omišalj,zipcode,0.98
+bipa:P-7309,bipa,P-7309,Pazin,52000,pazin,Pazin,city,0.98
+bipa:P-7310,bipa,P-7310,Senj,53270,senj-2,Senj,city,0.93
+bipa:P-7312,bipa,P-7312,Rijeka,51000,rijeka,Rijeka,city,0.98
+bipa:P-7313,bipa,P-7313,Poreč,52440,porec-2,Poreč,city,0.93
+bipa:P-7314,bipa,P-7314,Matulji,51211,matulji,Matulji,city,0.98
+bipa:P-7316,bipa,P-7316,Ogulin,47300,ogulin,Ogulin,city,0.98
+bipa:P-7317,bipa,P-7317,Kastav,51215,kastav,Kastav,zipcode,0.98
+bipa:P-7318,bipa,P-7318,Rovinj,52210,rovinj,Rovinj,city,0.98
+bipa:P-7320,bipa,P-7320,Umag,52470,umag,Umag,city,0.98
+bipa:P-7321,bipa,P-7321,Viškovo,51216,viskovo,Viškovo,city,0.98
+bipa:P-7322,bipa,P-7322,Pula,52100,pula,Pula,city,0.98
+bipa:P-7323,bipa,P-7323,Pula,52100,pula,Pula,city,0.98
+bipa:P-7324,bipa,P-7324,Rijeka,51000,rijeka,Rijeka,city,0.98
+bipa:P-7326,bipa,P-7326,Poreč,52440,porec-2,Poreč,city,0.93
+bipa:P-7327,bipa,P-7327,Krk,51500,krk,Krk,city,0.98
+bipa:P-7328,bipa,P-7328,Rovinj,52210,rovinj,Rovinj,city,0.98
+bipa:P-7329,bipa,P-7329,Kukuljanovo,51227,kukuljanovo,Kukuljanovo,zipcode,0.98
+bipa:P-7330,bipa,P-7330,Labin,52220,labin,Labin,city,0.93
+bipa:P-7331,bipa,P-7331,Ogulin,47300,ogulin,Ogulin,city,0.98
+bipa:P-7332,bipa,P-7332,Pula,52100,pula,Pula,city,0.98
+bipa:P-7401,bipa,P-7401,Metković,20350,metkovic,Metković,city,0.98
+bipa:P-7402,bipa,P-7402,Zadar,23000,zadar,Zadar,city,0.98
+bipa:P-7403,bipa,P-7403,Split,21000,split,Split,city,0.98
+bipa:P-7404,bipa,P-7404,Vodice,22211,vodice-3,Vodice,city,0.93
+bipa:P-7405,bipa,P-7405,Imotski,21260,imotski,Imotski,city,0.98
+bipa:P-7406,bipa,P-7406,Zadar,23000,zadar,Zadar,city,0.98
+bipa:P-7407,bipa,P-7407,Split,21000,split,Split,city,0.98
+bipa:P-7408,bipa,P-7408,Sinj,21230,sinj,Sinj,city,0.98
+bipa:P-7409,bipa,P-7409,Makarska,21300,makarska,Makarska,city,0.98
+bipa:P-7410,bipa,P-7410,Zadar,23000,zadar,Zadar,city,0.98
+bipa:P-7411,bipa,P-7411,Knin,22300,knin,Knin,city,0.98
+bipa:P-7412,bipa,P-7412,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+bipa:P-7413,bipa,P-7413,Split,21000,split,Split,city,0.98
+bipa:P-7414,bipa,P-7414,Solin,21210,solin,Solin,city,0.98
+bipa:P-7415,bipa,P-7415,Split,21000,split,Split,city,0.98
+bipa:P-7416,bipa,P-7416,Split,21000,split,Split,city,0.98
+bipa:P-7417,bipa,P-7417,Split,21000,split,Split,city,0.98
+bipa:P-7418,bipa,P-7418,Trogir,21220,trogir,Trogir,city,0.98
+bipa:P-7419,bipa,P-7419,Korčula,20260,korcula,Korčula,zipcode,0.98
+bipa:P-7420,bipa,P-7420,Bibinje,23205,bibinje,Bibinje,zipcode,0.98
+bipa:P-7421,bipa,P-7421,Novalja,53291,novalja,Novalja,city,0.98
+bipa:P-7422,bipa,P-7422,Benkovac,23420,benkovac-2,Benkovac,city,0.93
+bipa:P-7423,bipa,P-7423,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+bipa:P-7424,bipa,P-7424,Split,21000,split,Split,city,0.98
+bipa:P-7425,bipa,P-7425,Makarska,21300,makarska,Makarska,city,0.98
+bipa:P-7426,bipa,P-7426,Biograd na Moru,23210,biograd-na-moru,Biograd na Moru,zipcode,0.98
+bipa:P-7427,bipa,P-7427,Rakovica,47245,rakovica,Rakovica,city,0.98
+bipa:P-7428,bipa,P-7428,Split,21000,split,Split,city,0.98
+bipa:P-7429,bipa,P-7429,Zadar,23000,zadar,Zadar,city,0.98
+bipa:P-7430,bipa,P-7430,Split,21000,split,Split,city,0.98
+bipa:P-7432,bipa,P-7432,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+bipa:P-7434,bipa,P-7434,Trogir,21220,trogir,Trogir,city,0.98
+bipa:P-7435,bipa,P-7435,Gospić,53000,gospic,Gospić,city,0.98
+bipa:P-7438,bipa,P-7438,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+bipa:P-7501,bipa,P-7501,Varaždin,42000,varazdin,Varaždin,city,0.98
+bipa:P-7502,bipa,P-7502,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+bipa:P-7503,bipa,P-7503,Donji Kneginec,42204,donji-kneginec,Donji Kneginec,city,0.98
+bipa:P-7504,bipa,P-7504,Čakovec,40000,cakovec,Čakovec,city,0.98
+bipa:P-7505,bipa,P-7505,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+bipa:P-7509,bipa,P-7509,Zlatar,49250,zlatar,Zlatar,city,0.98
+bipa:P-7511,bipa,P-7511,Lepoglava,42250,lepoglava,Lepoglava,city,0.98
+bipa:P-7512,bipa,P-7512,Ludbreg,42230,ludbreg,Ludbreg,city,0.98
+bipa:P-7513,bipa,P-7513,Križevci,48260,krizevci,Križevci,city,0.98
+bipa:P-7515,bipa,P-7515,Varaždin,42000,varazdin,Varaždin,city,0.98
+bipa:P-7516,bipa,P-7516,Ivanec,42240,ivanec,Ivanec,city,0.98
+bipa:P-7517,bipa,P-7517,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+bipa:P-7518,bipa,P-7518,Novi Marof,42220,novi-marof,Novi Marof,city,0.98
+bipa:P-7519,bipa,P-7519,Prelog,40323,prelog,Prelog,city,0.98
+bipa:P-7523,bipa,P-7523,Zlatar,49250,zlatar,Zlatar,city,0.98
+bipa:P-7524,bipa,P-7524,Marija Bistrica,49246,marija-bistrica,Marija Bistrica,city,0.98
+djelo_vodice:02066,djelo_vodice,02066,Krković,22214,krkovic,Krković,city,0.98
+eurospin:310002,eurospin,310002,Zagreb,10000,zagreb,Zagreb,city,0.98
+eurospin:310003,eurospin,310003,Zadar,23000,zadar,Zadar,city,0.98
+eurospin:310004,eurospin,310004,Požega,34000,pozega,Požega,city,0.98
+eurospin:310005,eurospin,310005,Samobor,10430,samobor,Samobor,city,0.98
+eurospin:310006,eurospin,310006,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+eurospin:310007,eurospin,310007,Križevci,48260,krizevci,Križevci,city,0.98
+eurospin:310008,eurospin,310008,Čakovec,40000,cakovec,Čakovec,city,0.98
+eurospin:310009,eurospin,310009,Vrbovec,10340,vrbovec,Vrbovec,city,0.98
+eurospin:310010,eurospin,310010,Poreč,52440,porec-2,Poreč,city,0.93
+eurospin:310011,eurospin,310011,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+eurospin:310012,eurospin,310012,Sisak,44000,sisak,Sisak,city,0.98
+eurospin:310013,eurospin,310013,Pula,52100,pula,Pula,city,0.98
+eurospin:310014,eurospin,310014,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+eurospin:310015,eurospin,310015,Split,21000,split,Split,city,0.98
+eurospin:310016,eurospin,310016,Viškovo,51216,viskovo,Viškovo,city,0.98
+eurospin:310017,eurospin,310017,Osijek,31000,osijek,Osijek,city,0.98
+eurospin:310018,eurospin,310018,Zagreb,10360,zagreb,Zagreb,city,0.90
+eurospin:310019,eurospin,310019,Zaprešić,10290,zapresic,Zaprešić,city,0.98
+eurospin:310021,eurospin,310021,Zadar,23000,zadar,Zadar,city,0.98
+eurospin:310023,eurospin,310023,Biograd na Moru,23000,biograd-na-moru,Biograd na Moru,city,0.90
+eurospin:310024,eurospin,310024,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+eurospin:310026,eurospin,310026,Labin,52220,labin,Labin,city,0.93
+eurospin:310027,eurospin,310027,Pazin,52000,pazin,Pazin,city,0.98
+eurospin:310028,eurospin,310028,Đakovo,31400,djakovo,Đakovo,city,0.98
+eurospin:310030,eurospin,310030,Matulji,51211,matulji,Matulji,city,0.98
+eurospin:310032,eurospin,310032,Dugo Selo,10370,dugo-selo,Dugo Selo,city,0.98
+eurospin:310033,eurospin,310033,Ludbreg,42230,ludbreg,Ludbreg,city,0.98
+eurospin:310034,eurospin,310034,Jastrebarsko,10450,jastrebarsko,Jastrebarsko,city,0.98
+eurospin:310035,eurospin,310035,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+eurospin:310036,eurospin,310036,Virovitica,33000,virovitica,Virovitica,city,0.98
+eurospin:310037,eurospin,310037,Karlovac,,karlovac,Karlovac,city,0.95
+ina:S001,ina,S001,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+ina:S002,ina,S002,Virovitica,33000,virovitica,Virovitica,city,0.98
+ina:S003,ina,S003,Nova Rača,43272,nova-raca,Nova Rača,city,0.98
+ina:S004,ina,S004,Suhopolje,33410,suhopolje,Suhopolje,city,0.98
+ina:S005,ina,S005,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+ina:S006,ina,S006,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+ina:S007,ina,S007,Đurđevac,48350,djurdjevac,Đurđevac,city,0.98
+ina:S008,ina,S008,Križevci,48260,krizevci,Križevci,city,0.98
+ina:S009,ina,S009,Predavac,43000,predavac,Predavac,city,0.90
+ina:S010,ina,S010,Čazma,43240,cazma,Čazma,city,0.98
+ina:S011,ina,S011,Đelekovec,48316,djelekovec,Đelekovec,city,0.98
+ina:S012,ina,S012,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+ina:S013,ina,S013,Ivanska,43231,ivanska,Ivanska,city,0.98
+ina:S014,ina,S014,Križevci,48260,krizevci,Križevci,city,0.98
+ina:S015,ina,S015,Virje,48326,virje,Virje,city,0.98
+ina:S016,ina,S016,Novigrad Podravski,48325,novigrad-podravski,Novigrad Podravski,city,0.98
+ina:S017,ina,S017,Pitomača,33405,pitomaca,Pitomača,city,0.98
+ina:S018,ina,S018,Sveti Ivan Žabno,48214,sveti-ivan-zabno,Sveti Ivan Žabno,city,0.98
+ina:S020,ina,S020,Virovitica,33000,virovitica,Virovitica,city,0.98
+ina:S021,ina,S021,Kalinovac,48361,kalinovac,Kalinovac,city,0.98
+ina:S023,ina,S023,Daruvar,43500,daruvar,Daruvar,city,0.98
+ina:S024,ina,S024,Garešnica,43280,garesnica,Garešnica,city,0.98
+ina:S025,ina,S025,Veliki Zdenci,43293,veliki-zdenci,Veliki Zdenci,city,0.98
+ina:S026,ina,S026,Slatina,33520,slatina,Slatina,city,0.93
+ina:S027,ina,S027,Grubišno Polje,43290,grubisno-polje,Grubišno Polje,city,0.98
+ina:S029,ina,S029,Daruvar,43500,daruvar,Daruvar,city,0.98
+ina:S030,ina,S030,Veliki Grđevac,43270,veliki-grdjevac,Veliki Grđevac,city,0.98
+ina:S031,ina,S031,Mikleuš,33517,mikleus,Mikleuš,city,0.98
+ina:S032,ina,S032,Čađavica,33523,cadjavica,Čađavica,city,0.98
+ina:S033,ina,S033,Donji Čaglić,34551,donji-caglic,Donji Čaglić,city,0.98
+ina:S034,ina,S034,Pakrac,34550,pakrac,Pakrac,city,0.98
+ina:S035,ina,S035,Poljana,34543,poljana,Poljana,city,0.93
+ina:S037,ina,S037,Dubrovnik,20236,dubrovnik,Dubrovnik,city,0.90
+ina:S038,ina,S038,Krvavac II,20350,krvavac-ii,Krvavac II,city,0.90
+ina:S039,ina,S039,Uble,20289,uble,Uble,city,0.92
+ina:S040,ina,S040,Potomje,20244,potomje,Potomje,zipcode,0.98
+ina:S041,ina,S041,Vela Luka,20270,vela-luka,Vela Luka,city,0.98
+ina:S042,ina,S042,Opuzen,20355,opuzen,Opuzen,city,0.98
+ina:S044,ina,S044,Čilipi,20213,cilipi,Čilipi,city,0.98
+ina:S045,ina,S045,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+ina:S047,ina,S047,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+ina:S048,ina,S048,Zaton Doli,20231,zaton-doli,Zaton Doli,city,0.92
+ina:S049,ina,S049,Dubrovnik,20236,dubrovnik,Dubrovnik,city,0.90
+ina:S051,ina,S051,Korčula,20260,korcula,Korčula,zipcode,0.98
+ina:S056,ina,S056,Kupari,20207,kupari,Kupari,city,0.98
+ina:S057,ina,S057,Donji Lapac,53250,donji-lapac,Donji Lapac,city,0.98
+ina:S058,ina,S058,Brinje,53260,brinje,Brinje,city,0.98
+ina:S060,ina,S060,Gospić,53000,gospic,Gospić,city,0.98
+ina:S061,ina,S061,Vrhovine,53223,vrhovine,Vrhovine,city,0.98
+ina:S062,ina,S062,Otočac,53220,otocac,Otočac,city,0.98
+ina:S063,ina,S063,Karlobag,53288,karlobag,Karlobag,city,0.98
+ina:S064,ina,S064,Udbina,53234,udbina,Udbina,city,0.98
+ina:S065,ina,S065,Korenica,53230,korenica,Korenica,city,0.98
+ina:S066,ina,S066,Gračac,23440,gracac,Gračac,city,0.93
+ina:S067,ina,S067,Brinje,53260,brinje,Brinje,city,0.98
+ina:S068,ina,S068,Brinje,53260,brinje,Brinje,city,0.98
+ina:S069,ina,S069,Mogorić,53000,mogoric,Mogorić,city,0.90
+ina:S070,ina,S070,Mogorić,53000,mogoric,Mogorić,city,0.90
+ina:S071,ina,S071,Josipdol,47303,josipdol,Josipdol,city,0.98
+ina:S072,ina,S072,Karlovac,47000,karlovac,Karlovac,city,0.98
+ina:S073,ina,S073,Slunj,47240,slunj,Slunj,city,0.98
+ina:S075,ina,S075,Ogulin,47300,ogulin,Ogulin,city,0.98
+ina:S076,ina,S076,Karlovac,47000,karlovac,Karlovac,city,0.98
+ina:S077,ina,S077,Karlovac,47000,karlovac,Karlovac,city,0.98
+ina:S078,ina,S078,Vojnić,47220,vojnic,Vojnić,city,0.98
+ina:S079,ina,S079,Duga Resa,47250,duga-resa,Duga Resa,city,0.98
+ina:S080,ina,S080,Karlovac,47000,karlovac,Karlovac,city,0.98
+ina:S082,ina,S082,Plaški,47304,plaski,Plaški,city,0.98
+ina:S087,ina,S087,Magadenovac,31542,magadenovac,Magadenovac,city,0.98
+ina:S088,ina,S088,Beli Manastir,31300,beli-manastir,Beli Manastir,city,0.98
+ina:S089,ina,S089,Osijek,31000,osijek,Osijek,city,0.98
+ina:S091,ina,S091,Podgorač,31433,podgorac,Podgorač,city,0.98
+ina:S092,ina,S092,Markovac Našički,31500,markovac-nasicki,Markovac Našički,city,0.98
+ina:S094,ina,S094,Osijek,31000,osijek,Osijek,city,0.98
+ina:S095,ina,S095,Donji Miholjac,31540,donji-miholjac,Donji Miholjac,city,0.98
+ina:S096,ina,S096,Našice,31500,nasice,Našice,city,0.98
+ina:S097,ina,S097,Valpovo,31550,valpovo,Valpovo,city,0.98
+ina:S098,ina,S098,Beli Manastir,31300,beli-manastir,Beli Manastir,city,0.98
+ina:S099,ina,S099,Đakovo,31400,djakovo,Đakovo,city,0.98
+ina:S100,ina,S100,Osijek,31000,osijek,Osijek,city,0.98
+ina:S101,ina,S101,Osijek,31000,osijek,Osijek,city,0.98
+ina:S102,ina,S102,Osijek,31000,osijek,Osijek,city,0.98
+ina:S103,ina,S103,Osijek,31000,osijek,Osijek,city,0.98
+ina:S104,ina,S104,Bilje,31327,bilje,Bilje,city,0.98
+ina:S107,ina,S107,Dalj,31226,dalj,Dalj,zipcode,0.98
+ina:S108,ina,S108,Feričanci,31512,fericanci,Feričanci,city,0.98
+ina:S109,ina,S109,Kneževi Vinogradi,31309,knezevi-vinogradi,Kneževi Vinogradi,city,0.98
+ina:S110,ina,S110,Darda,31326,darda,Darda,city,0.98
+ina:S111,ina,S111,Đakovo,31400,djakovo,Đakovo,city,0.98
+ina:S112,ina,S112,Valpovo,31550,valpovo,Valpovo,city,0.98
+ina:S113,ina,S113,Donji Miholjac,31540,donji-miholjac,Donji Miholjac,city,0.98
+ina:S114,ina,S114,Rovinj,52210,rovinj,Rovinj,city,0.98
+ina:S115,ina,S115,Barban,52207,barban,Barban,city,0.98
+ina:S116,ina,S116,Buje,52460,buje,Buje,city,0.98
+ina:S119,ina,S119,Tar,52465,tar,Tar,city,0.98
+ina:S120,ina,S120,Umag,52470,umag,Umag,city,0.98
+ina:S121,ina,S121,Labin,52220,labin,Labin,city,0.93
+ina:S122,ina,S122,Vozilići,52234,vozilici,Vozilići,city,0.98
+ina:S124,ina,S124,Pula,52100,pula,Pula,city,0.98
+ina:S126,ina,S126,Poreč,52440,porec-2,Poreč,city,0.93
+ina:S127,ina,S127,Rovinj,52210,rovinj,Rovinj,city,0.98
+ina:S128,ina,S128,Pazin,52000,pazin,Pazin,city,0.98
+ina:S129,ina,S129,Buzet,52420,buzet,Buzet,city,0.98
+ina:S130,ina,S130,Baderna,52445,baderna,Baderna,city,0.98
+ina:S131,ina,S131,Pula,52100,pula,Pula,city,0.98
+ina:S132,ina,S132,Plovanija,52460,plovanija,Plovanija,city,0.98
+ina:S134,ina,S134,Rovinj,52210,rovinj,Rovinj,city,0.98
+ina:S136,ina,S136,Fažana,52212,fazana,Fažana,city,0.98
+ina:S139,ina,S139,Vodnjan,52215,vodnjan,Vodnjan,city,0.98
+ina:S140,ina,S140,Pula,52100,pula,Pula,city,0.98
+ina:S141,ina,S141,Pula,52100,pula,Pula,city,0.98
+ina:S142,ina,S142,Medulin,52203,medulin,Medulin,zipcode,0.98
+ina:S143,ina,S143,Motovun,52424,motovun,Motovun,city,0.98
+ina:S144,ina,S144,Rijeka,51000,rijeka,Rijeka,city,0.98
+ina:S145,ina,S145,Cres,51557,cres,Cres,city,0.98
+ina:S146,ina,S146,Crikvenica,51260,crikvenica,Crikvenica,zipcode,0.98
+ina:S148,ina,S148,Fužine,51322,fuzine,Fužine,city,0.98
+ina:S149,ina,S149,Rab,51280,rab,Rab,city,0.98
+ina:S150,ina,S150,Krk,51500,krk,Krk,city,0.98
+ina:S151,ina,S151,Delnice,51300,delnice,Delnice,city,0.98
+ina:S152,ina,S152,Čavle,51219,cavle,Čavle,city,0.98
+ina:S153,ina,S153,Rijeka,51000,rijeka,Rijeka,city,0.98
+ina:S154,ina,S154,Opatija,51410,opatija,Opatija,zipcode,0.98
+ina:S155,ina,S155,Lovran,51415,lovran,Lovran,city,0.98
+ina:S156,ina,S156,Crikvenica,51260,crikvenica,Crikvenica,zipcode,0.98
+ina:S157,ina,S157,Novi Vinodolski,51250,novi-vinodolski,Novi Vinodolski,city,0.98
+ina:S158,ina,S158,Senj,53270,senj-2,Senj,city,0.93
+ina:S159,ina,S159,Rijeka,51000,rijeka,Rijeka,city,0.98
+ina:S160,ina,S160,Krk,51500,krk,Krk,city,0.98
+ina:S161,ina,S161,Mali Lošinj,51550,mali-losinj,Mali Lošinj,city,0.98
+ina:S162,ina,S162,Kostrena,51221,kostrena,Kostrena,zipcode,0.98
+ina:S163,ina,S163,Kraljevica,51262,kraljevica,Kraljevica,zipcode,0.98
+ina:S164,ina,S164,Jablanac,53287,jablanac,Jablanac,city,0.98
+ina:S165,ina,S165,Čabar,51306,cabar,Čabar,city,0.98
+ina:S166,ina,S166,Rijeka,51000,rijeka,Rijeka,city,0.98
+ina:S167,ina,S167,Rijeka,51000,rijeka,Rijeka,city,0.98
+ina:S169,ina,S169,Rab,51280,rab,Rab,city,0.98
+ina:S170,ina,S170,Šapjane,51214,sapjane,Šapjane,city,0.98
+ina:S171,ina,S171,Rijeka,51000,rijeka,Rijeka,city,0.98
+ina:S172,ina,S172,Opatija,51410,opatija,Opatija,zipcode,0.98
+ina:S173,ina,S173,Severin na Kupi,51329,severin-na-kupi,Severin na Kupi,city,0.98
+ina:S174,ina,S174,Rijeka,51000,rijeka,Rijeka,city,0.98
+ina:S175,ina,S175,Cres,51557,cres,Cres,city,0.98
+ina:S176,ina,S176,Čavle,51219,cavle,Čavle,city,0.98
+ina:S177,ina,S177,Vrbovsko,51326,vrbovsko,Vrbovsko,city,0.98
+ina:S178,ina,S178,Ravna Gora,51314,ravna-gora,Ravna Gora,city,0.98
+ina:S179,ina,S179,Matulji,51211,matulji,Matulji,city,0.98
+ina:S180,ina,S180,Mali Lošinj,51550,mali-losinj,Mali Lošinj,city,0.98
+ina:S181,ina,S181,Rijeka,51000,rijeka,Rijeka,city,0.98
+ina:S182,ina,S182,Benkovac Fužinski,51322,benkovac-fuzinski,Benkovac Fužinski,city,0.98
+ina:S183,ina,S183,Banova Jaruga,44321,banova-jaruga,Banova Jaruga,city,0.98
+ina:S184,ina,S184,Novska,44330,novska,Novska,city,0.98
+ina:S185,ina,S185,Gređani,44415,gredjani-2,Gređani,city,0.93
+ina:S186,ina,S186,Vrginmost,44410,vrginmost,Vrginmost,city,0.98
+ina:S187,ina,S187,Kutina,44320,kutina,Kutina,city,0.98
+ina:S188,ina,S188,Kutina,44320,kutina,Kutina,city,0.98
+ina:S189,ina,S189,Sisak,44000,sisak,Sisak,city,0.98
+ina:S190,ina,S190,Paklenica,44330,paklenica,Paklenica,city,0.98
+ina:S191,ina,S191,Paklenica,44330,paklenica,Paklenica,city,0.98
+ina:S193,ina,S193,Petrinja,44250,petrinja,Petrinja,city,0.98
+ina:S194,ina,S194,Sisak,44000,sisak,Sisak,city,0.98
+ina:S196,ina,S196,Sunja,44210,sunja,Sunja,city,0.98
+ina:S197,ina,S197,Sisak,44000,sisak,Sisak,city,0.98
+ina:S198,ina,S198,Dvor,44440,dvor,Dvor,city,0.98
+ina:S199,ina,S199,Lekenik,44272,lekenik,Lekenik,city,0.98
+ina:S200,ina,S200,Sisak,44000,sisak,Sisak,city,0.98
+ina:S201,ina,S201,Popovača,44317,popovaca,Popovača,city,0.98
+ina:S207,ina,S207,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+ina:S208,ina,S208,Okučani,35430,okucani,Okučani,city,0.98
+ina:S209,ina,S209,Čaglin,34350,caglin,Čaglin,city,0.98
+ina:S210,ina,S210,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+ina:S213,ina,S213,Nova Gradiška,35400,nova-gradiska,Nova Gradiška,city,0.98
+ina:S215,ina,S215,Požega,34000,pozega,Požega,city,0.98
+ina:S216,ina,S216,Velika,34330,velika,Velika,city,0.98
+ina:S217,ina,S217,Požega,34000,pozega,Požega,city,0.98
+ina:S218,ina,S218,Pleternica,34310,pleternica,Pleternica,city,0.98
+ina:S219,ina,S219,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+ina:S220,ina,S220,Kutjevo,34340,kutjevo,Kutjevo,city,0.98
+ina:S221,ina,S221,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+ina:S222,ina,S222,Oriovac,35250,oriovac,Oriovac,city,0.98
+ina:S224,ina,S224,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+ina:S225,ina,S225,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+ina:S226,ina,S226,Split,21000,split,Split,city,0.98
+ina:S227,ina,S227,Split,21000,split,Split,city,0.98
+ina:S228,ina,S228,Vrlika,21236,vrlika,Vrlika,city,0.98
+ina:S229,ina,S229,Bol,21420,bol,Bol,city,0.98
+ina:S231,ina,S231,Split,21000,split,Split,city,0.98
+ina:S232,ina,S232,Vrboska,21463,vrboska,Vrboska,zipcode,0.98
+ina:S233,ina,S233,Trogir,21220,trogir,Trogir,city,0.98
+ina:S234,ina,S234,Rogač,21430,rogac,Rogač,city,0.98
+ina:S235,ina,S235,Milna,21405,milna,Milna,city,0.98
+ina:S236,ina,S236,Split,21000,split,Split,city,0.98
+ina:S237,ina,S237,Split,21000,split,Split,city,0.98
+ina:S238,ina,S238,Sinj,21230,sinj,Sinj,city,0.98
+ina:S240,ina,S240,Hvar,21450,hvar,Hvar,city,0.98
+ina:S241,ina,S241,Imotski,21260,imotski,Imotski,city,0.98
+ina:S242,ina,S242,Makarska,21300,makarska,Makarska,city,0.98
+ina:S244,ina,S244,Omiš,21310,omis,Omiš,city,0.98
+ina:S246,ina,S246,Vis,21480,vis,Vis,city,0.98
+ina:S247,ina,S247,Vrgorac,21276,vrgorac,Vrgorac,city,0.98
+ina:S249,ina,S249,Split,21000,split,Split,city,0.98
+ina:S250,ina,S250,Kaštel Lukšić,21215,kastel-luksic,Kaštel Lukšić,zipcode,0.98
+ina:S251,ina,S251,Zadvarje,21255,zadvarje,Zadvarje,city,0.92
+ina:S252,ina,S252,Split,21000,split,Split,city,0.98
+ina:S253,ina,S253,Makarska,21300,makarska,Makarska,city,0.98
+ina:S254,ina,S254,Trilj,21240,trilj,Trilj,city,0.98
+ina:S255,ina,S255,Split,21000,split,Split,city,0.98
+ina:S256,ina,S256,Split,21000,split,Split,city,0.98
+ina:S257,ina,S257,Kaštel Lukšić,21215,kastel-luksic,Kaštel Lukšić,zipcode,0.98
+ina:S258,ina,S258,Makarska,21300,makarska,Makarska,city,0.98
+ina:S259,ina,S259,Split,21000,split,Split,city,0.98
+ina:S260,ina,S260,Solin,21210,solin,Solin,city,0.98
+ina:S261,ina,S261,Trogir,21220,trogir,Trogir,city,0.98
+ina:S262,ina,S262,Blaca,21210,blaca,Blaca,city,0.98
+ina:S263,ina,S263,Blaca,21210,blaca,Blaca,city,0.98
+ina:S264,ina,S264,Kistanje,22305,kistanje,Kistanje,city,0.98
+ina:S266,ina,S266,Vodice,22211,vodice-3,Vodice,city,0.93
+ina:S267,ina,S267,Jezera,22242,jezera,Jezera,zipcode,0.98
+ina:S268,ina,S268,Murter,22243,murter,Murter,city,0.98
+ina:S271,ina,S271,Šibenik,22020,donje-polje,Donje Polje,zipcode,0.93
+ina:S272,ina,S272,Vodice,22211,vodice-3,Vodice,city,0.93
+ina:S273,ina,S273,Knin,22300,knin,Knin,city,0.98
+ina:S274,ina,S274,Drniš,22320,drnis,Drniš,city,0.98
+ina:S275,ina,S275,Primošten,22202,primosten,Primošten,city,0.98
+ina:S276,ina,S276,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+ina:S277,ina,S277,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+ina:S278,ina,S278,Skradin,22222,skradin,Skradin,city,0.98
+ina:S279,ina,S279,Skradin,22222,skradin,Skradin,city,0.98
+ina:S280,ina,S280,Varaždinske Toplice,42223,varazdinske-toplice,Varaždinske Toplice,city,0.98
+ina:S281,ina,S281,Lepoglava,42250,lepoglava,Lepoglava,city,0.98
+ina:S282,ina,S282,Donja Dubrava,40328,donja-dubrava,Donja Dubrava,zipcode,0.98
+ina:S283,ina,S283,Donje Vratno,42207,donje-vratno,Donje Vratno,city,0.98
+ina:S284,ina,S284,Varaždin,42000,varazdin,Varaždin,city,0.98
+ina:S285,ina,S285,Čakovec,40000,cakovec,Čakovec,city,0.98
+ina:S286,ina,S286,Ludbreg,42230,ludbreg,Ludbreg,city,0.98
+ina:S287,ina,S287,Ivanec,42240,ivanec,Ivanec,city,0.98
+ina:S288,ina,S288,Tomaševec Biškupečki,42204,tomasevec-biskupecki,Tomaševec Biškupečki,city,0.90
+ina:S289,ina,S289,Goričan,40332,gorican,Goričan,city,0.92
+ina:S290,ina,S290,Novi Marof,42220,novi-marof,Novi Marof,city,0.98
+ina:S291,ina,S291,Prelog,40323,prelog,Prelog,city,0.98
+ina:S292,ina,S292,Čakovec,40000,cakovec,Čakovec,city,0.98
+ina:S293,ina,S293,Vidovec,42205,vidovec,Vidovec,city,0.98
+ina:S294,ina,S294,Štrigova,40312,strigova,Štrigova,city,0.98
+ina:S295,ina,S295,Varaždin,42000,varazdin,Varaždin,city,0.98
+ina:S296,ina,S296,Mursko Središće,40315,mursko-sredisce,Mursko Središće,city,0.98
+ina:S297,ina,S297,Ljubešćica,42222,ljubescica,Ljubešćica,city,0.98
+ina:S298,ina,S298,Ljubešćica,42222,ljubescica,Ljubešćica,city,0.98
+ina:S299,ina,S299,Vukovar,32010,lipovaca-2,Lipovača,zipcode,0.90
+ina:S300,ina,S300,Županja,32270,zupanja,Županja,zipcode,0.98
+ina:S301,ina,S301,Bošnjaci,32275,bosnjaci,Bošnjaci,zipcode,0.98
+ina:S302,ina,S302,Babina Greda,32276,babina-greda,Babina Greda,zipcode,0.98
+ina:S303,ina,S303,Drenovci,32257,drenovci,Drenovci,zipcode,0.98
+ina:S304,ina,S304,Vukovar,32000,vukovar,Vukovar,city,0.98
+ina:S305,ina,S305,Vukovar,32000,vukovar,Vukovar,city,0.98
+ina:S306,ina,S306,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+ina:S307,ina,S307,Županja,32270,zupanja,Županja,zipcode,0.98
+ina:S308,ina,S308,Gunja,32260,gunja,Gunja,zipcode,0.98
+ina:S309,ina,S309,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+ina:S310,ina,S310,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+ina:S311,ina,S311,Lipovac,32246,lipovac-4,Lipovac,city,0.93
+ina:S312,ina,S312,Županja,32270,zupanja,Županja,zipcode,0.98
+ina:S313,ina,S313,Tovarnik,32249,tovarnik,Tovarnik,zipcode,0.98
+ina:S314,ina,S314,Otok,32252,otok-4,Otok,zipcode,0.93
+ina:S315,ina,S315,Nijemci,32245,nijemci,Nijemci,city,0.98
+ina:S316,ina,S316,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+ina:S317,ina,S317,Markušica,32213,markusica,Markušica,city,0.98
+ina:S318,ina,S318,Ivankovo,32281,ivankovo,Ivankovo,zipcode,0.98
+ina:S319,ina,S319,Mikluševci,32238,miklusevci,Mikluševci,city,0.98
+ina:S320,ina,S320,Preko,23273,preko,Preko,city,0.98
+ina:S321,ina,S321,Stankovci,23422,stankovci-2,Stankovci,city,0.93
+ina:S322,ina,S322,Biograd na Moru,23210,biograd-na-moru,Biograd na Moru,zipcode,0.98
+ina:S323,ina,S323,Novalja,53291,novalja,Novalja,city,0.98
+ina:S324,ina,S324,Zadar,23000,zadar,Zadar,city,0.98
+ina:S325,ina,S325,Zadar,23000,zadar,Zadar,city,0.98
+ina:S326,ina,S326,Zadar,23000,zadar,Zadar,city,0.98
+ina:S327,ina,S327,Zadar,23000,zadar,Zadar,city,0.98
+ina:S328,ina,S328,Starigrad,23244,starigrad-3,Starigrad,city,0.93
+ina:S329,ina,S329,Biograd na Moru,23210,biograd-na-moru,Biograd na Moru,zipcode,0.98
+ina:S330,ina,S330,Biograd na Moru,23210,biograd-na-moru,Biograd na Moru,zipcode,0.98
+ina:S331,ina,S331,Obrovac,23450,obrovac,Obrovac,city,0.98
+ina:S332,ina,S332,Pag,23250,pag,Pag,city,0.98
+ina:S333,ina,S333,Zadar,23000,zadar,Zadar,city,0.98
+ina:S335,ina,S335,Zadar,23000,zadar,Zadar,city,0.98
+ina:S337,ina,S337,Zagreb,10020,zagreb,Zagreb,city,0.90
+ina:S338,ina,S338,Zagreb,10020,zagreb,Zagreb,city,0.90
+ina:S339,ina,S339,Zagreb,10090,zagreb,Zagreb,city,0.90
+ina:S340,ina,S340,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S341,ina,S341,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S342,ina,S342,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S343,ina,S343,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S344,ina,S344,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S345,ina,S345,Zagreb,10020,zagreb,Zagreb,city,0.90
+ina:S346,ina,S346,Zagreb,10040,zagreb,Zagreb,city,0.90
+ina:S348,ina,S348,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S349,ina,S349,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S350,ina,S350,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S351,ina,S351,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S352,ina,S352,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S353,ina,S353,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S354,ina,S354,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S355,ina,S355,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S356,ina,S356,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S357,ina,S357,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S358,ina,S358,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S359,ina,S359,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S361,ina,S361,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S362,ina,S362,Zagreb,10020,zagreb,Zagreb,city,0.90
+ina:S363,ina,S363,Zagreb,10090,zagreb,Zagreb,city,0.90
+ina:S364,ina,S364,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S367,ina,S367,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S368,ina,S368,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S369,ina,S369,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S370,ina,S370,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S371,ina,S371,Zagreb,10020,zagreb,Zagreb,city,0.90
+ina:S372,ina,S372,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S373,ina,S373,Ježevo,10370,jezevo,Ježevo,city,0.98
+ina:S375,ina,S375,Kloštar Ivanić,10312,klostar-ivanic,Kloštar Ivanić,city,0.98
+ina:S376,ina,S376,Bedekovčina,49221,bedekovcina,Bedekovčina,city,0.98
+ina:S377,ina,S377,Donja Stubica,49240,donja-stubica,Donja Stubica,city,0.98
+ina:S378,ina,S378,Vrtnjakovec,49217,vrtnjakovec,Vrtnjakovec,city,0.98
+ina:S379,ina,S379,Velika Mlaka,10408,velika-mlaka,Velika Mlaka,zipcode,0.98
+ina:S380,ina,S380,Vezišće,10315,vezisce,Vezišće,city,0.98
+ina:S381,ina,S381,Okešinec,10315,okesinec,Okešinec,city,0.98
+ina:S382,ina,S382,Zlatar,49250,zlatar,Zlatar,city,0.98
+ina:S386,ina,S386,Jakovlje,10297,jakovlje,Jakovlje,city,0.98
+ina:S387,ina,S387,Jakovlje,10297,jakovlje,Jakovlje,city,0.98
+ina:S388,ina,S388,Pisarovina,10451,pisarovina,Pisarovina,city,0.98
+ina:S389,ina,S389,Kumrovec,49295,kumrovec,Kumrovec,city,0.98
+ina:S390,ina,S390,Krapina,49000,krapina,Krapina,city,0.98
+ina:S391,ina,S391,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+ina:S392,ina,S392,Božjakovina,10370,bozjakovina,Božjakovina,city,0.98
+ina:S393,ina,S393,Sveti Ivan Zelina,10380,sveti-ivan-zelina,Sveti Ivan Zelina,city,0.98
+ina:S394,ina,S394,Oroslavje,49243,oroslavje,Oroslavje,city,0.98
+ina:S396,ina,S396,Jastrebarsko,10450,jastrebarsko,Jastrebarsko,city,0.98
+ina:S397,ina,S397,Sesvete,10360,sesvete,Sesvete,city,0.93
+ina:S398,ina,S398,Ivanić-Grad,10310,ivanic-grad,Ivanić-Grad,city,0.98
+ina:S399,ina,S399,Zabok,49210,zabok,Zabok,city,0.98
+ina:S400,ina,S400,Krapina,49000,krapina,Krapina,city,0.98
+ina:S401,ina,S401,Vrbovec,10340,vrbovec,Vrbovec,city,0.98
+ina:S402,ina,S402,Velika Mlaka,10408,velika-mlaka,Velika Mlaka,zipcode,0.98
+ina:S403,ina,S403,Zaprešić,10290,zapresic,Zaprešić,city,0.98
+ina:S404,ina,S404,Dugo Selo,10370,dugo-selo,Dugo Selo,city,0.98
+ina:S405,ina,S405,Sesvete,10360,sesvete,Sesvete,city,0.93
+ina:S406,ina,S406,Dubrava,10342,dubrava-3,Dubrava,city,0.93
+ina:S407,ina,S407,Marija Bistrica,49246,marija-bistrica,Marija Bistrica,city,0.98
+ina:S409,ina,S409,Celine Samoborske,10430,celine-samoborske,Celine Samoborske,city,0.98
+ina:S410,ina,S410,Gradna,10430,gradna,Gradna,city,0.98
+ina:S415,ina,S415,Sesvete,10360,sesvete,Sesvete,city,0.93
+ina:S422,ina,S422,Višnjan,52463,visnjan-visignano,Višnjan - Visignano,manual,0.90
+ina:S423,ina,S423,Višnjan,52463,visnjan-visignano,Višnjan - Visignano,manual,0.90
+ina:S428,ina,S428,Koška,31224,koska,Koška,city,0.98
+ina:S430,ina,S430,Straža,47250,straza,Straža,city,0.90
+ina:S434,ina,S434,Donji Macelj,49225,donji-macelj,Donji Macelj,city,0.98
+ina:S435,ina,S435,Zagreb,10020,zagreb,Zagreb,city,0.90
+ina:S436,ina,S436,Galižana,52216,galizana,Galižana,zipcode,0.98
+ina:S437,ina,S437,Galižana,52216,galizana,Galižana,zipcode,0.98
+ina:S438,ina,S438,Rašćane Gornje,21270,rascane-gornje,Rašćane Gornje,city,0.98
+ina:S440,ina,S440,Labin,52220,labin,Labin,city,0.93
+ina:S442,ina,S442,Dubrovnik,20236,dubrovnik,Dubrovnik,city,0.90
+ina:S444,ina,S444,Vukovar,32000,vukovar,Vukovar,city,0.98
+ina:S445,ina,S445,Čepin,31431,cepin,Čepin,city,0.98
+ina:S446,ina,S446,Petrijevci,31208,petrijevci,Petrijevci,zipcode,0.98
+ina:S447,ina,S447,Osijek,31000,osijek,Osijek,city,0.98
+ina:S448,ina,S448,Babina Greda,32276,babina-greda,Babina Greda,zipcode,0.98
+ina:S449,ina,S449,Đurđenovac,31511,djurdjenovac,Đurđenovac,city,0.98
+ina:S450,ina,S450,Orahovica,33515,orahovica,Orahovica,city,0.98
+ina:S451,ina,S451,Supetar,21400,supetar,Supetar,city,0.98
+ina:S452,ina,S452,Jelsa,21465,jelsa,Jelsa,city,0.98
+ina:S453,ina,S453,Novi Vinodolski,51250,novi-vinodolski,Novi Vinodolski,city,0.98
+ina:S454,ina,S454,Sveta Nedelja,10431,sveta-nedelja,Sveta Nedelja,city,0.98
+ina:S455,ina,S455,Jastrebarsko,10450,jastrebarsko,Jastrebarsko,city,0.98
+ina:S456,ina,S456,Posedarje,23242,posedarje,Posedarje,city,0.98
+ina:S457,ina,S457,Posedarje,23242,posedarje,Posedarje,city,0.98
+ina:S458,ina,S458,Benkovac,23420,benkovac-2,Benkovac,city,0.93
+ina:S459,ina,S459,Ploče,20340,ploce,Ploče,city,0.98
+ina:S460,ina,S460,Jurdani,51213,jurdani,Jurdani,city,0.98
+ina:S461,ina,S461,Zagreb,10000,zagreb,Zagreb,city,0.98
+ina:S464,ina,S464,Imotski,21260,imotski,Imotski,city,0.98
+ina:S465,ina,S465,Umag,52470,umag,Umag,city,0.98
+ina:S466,ina,S466,Rakovica,47245,rakovica,Rakovica,city,0.98
+ina:S473,ina,S473,Krapina,49000,krapina,Krapina,city,0.98
+ina:S474,ina,S474,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+ina:S475,ina,S475,Opuzen,20355,opuzen,Opuzen,city,0.98
+ina:S481,ina,S481,Lesišćina,52426,lesiscina,Lesišćina,city,0.98
+ina:S482,ina,S482,Klis,21231,klis,Klis,city,0.98
+ina:S485,ina,S485,Belišće,31551,belisce,Belišće,city,0.98
+ina:S486,ina,S486,Osijek,31000,osijek,Osijek,city,0.98
+ina:S487,ina,S487,Zabok,49310,zabok,Zabok,city,0.92
+ina:S488,ina,S488,Ježevo,10370,jezevo,Ježevo,city,0.98
+ina:S489,ina,S489,Opatija,51410,opatija,Opatija,zipcode,0.98
+ina:S491,ina,S491,Jurovski Brod,47276,jurovski-brod,Jurovski Brod,city,0.98
+ina:S492,ina,S492,Čakovec,40000,cakovec,Čakovec,city,0.98
+inovine:009,inovine,009,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:011,inovine,011,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:012,inovine,012,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:013,inovine,013,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:018,inovine,018,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:021,inovine,021,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:024,inovine,024,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:029,inovine,029,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:030,inovine,030,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:031,inovine,031,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:032,inovine,032,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:034,inovine,034,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:035,inovine,035,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:038,inovine,038,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:040,inovine,040,Čavle,51219,cavle,Čavle,city,0.98
+inovine:043,inovine,043,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:044,inovine,044,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:046,inovine,046,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:047,inovine,047,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:048,inovine,048,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:049,inovine,049,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:050,inovine,050,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:058,inovine,058,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:059,inovine,059,Dražice,51218,drazice,Dražice,city,0.98
+inovine:065,inovine,065,Viškovo,51216,viskovo,Viškovo,city,0.98
+inovine:072,inovine,072,Selce,51266,selce,Selce,zipcode,0.98
+inovine:073,inovine,073,Novi Vinodolski,51250,novi-vinodolski,Novi Vinodolski,city,0.98
+inovine:077,inovine,077,Crikvenica,51260,crikvenica,Crikvenica,zipcode,0.98
+inovine:084,inovine,084,Delnice,51300,delnice,Delnice,city,0.98
+inovine:085,inovine,085,Šilo,51515,silo,Šilo,city,0.98
+inovine:086,inovine,086,Gospić,53000,gospic,Gospić,city,0.98
+inovine:090,inovine,090,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:097,inovine,097,Raša,52223,rasa,Raša,city,0.98
+inovine:099,inovine,099,Kostrena,51221,kostrena,Kostrena,zipcode,0.98
+inovine:100,inovine,100,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:101,inovine,101,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:1010,inovine,1010,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+inovine:1017,inovine,1017,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:1019,inovine,1019,Vrsar,52450,vrsar,Vrsar,city,0.98
+inovine:1021,inovine,1021,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:1025,inovine,1025,Rovinj,52210,rovinj,Rovinj,city,0.98
+inovine:1028,inovine,1028,Osijek,31000,osijek,Osijek,city,0.98
+inovine:103,inovine,103,Mali Lošinj,51550,mali-losinj,Mali Lošinj,city,0.98
+inovine:1031,inovine,1031,Pula,52100,pula,Pula,city,0.98
+inovine:1038,inovine,1038,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+inovine:1041,inovine,1041,Poreč,52440,porec-2,Poreč,city,0.93
+inovine:113,inovine,113,Jurdani,51213,jurdani,Jurdani,city,0.98
+inovine:114,inovine,114,Rovinj,52210,rovinj,Rovinj,city,0.98
+inovine:115,inovine,115,Lovran,51415,lovran,Lovran,city,0.98
+inovine:116,inovine,116,Ičići,51414,icici,Ičići,city,0.98
+inovine:117,inovine,117,Opatija,51410,opatija,Opatija,zipcode,0.98
+inovine:122,inovine,122,Opatija,51410,opatija,Opatija,zipcode,0.98
+inovine:126,inovine,126,Poreč,52440,porec-2,Poreč,city,0.93
+inovine:128,inovine,128,Poreč,52440,porec-2,Poreč,city,0.93
+inovine:133,inovine,133,Pula,52100,pula,Pula,city,0.98
+inovine:139,inovine,139,Pula,52100,pula,Pula,city,0.98
+inovine:141,inovine,141,Pula,52100,pula,Pula,city,0.98
+inovine:144,inovine,144,Pula,52100,pula,Pula,city,0.98
+inovine:145,inovine,145,Pula,52100,pula,Pula,city,0.98
+inovine:147,inovine,147,Rovinj,52210,rovinj,Rovinj,city,0.98
+inovine:148,inovine,148,Rovinj,52210,rovinj,Rovinj,city,0.98
+inovine:166,inovine,166,Rovinj,52210,rovinj,Rovinj,city,0.98
+inovine:169,inovine,169,Labin,52220,labin,Labin,city,0.93
+inovine:170,inovine,170,Umag-Umago,52470,umag,Umag,manual,0.95
+inovine:178,inovine,178,Funtana,52452,funtana,Funtana,zipcode,0.98
+inovine:183,inovine,183,Kaštel Gomilica,21213,kastel-gomilica,Kaštel Gomilica,zipcode,0.98
+inovine:196,inovine,196,Labin,52220,labin,Labin,city,0.93
+inovine:206,inovine,206,Petrinja,44250,petrinja,Petrinja,city,0.98
+inovine:208,inovine,208,Sisak,44000,sisak,Sisak,city,0.98
+inovine:214,inovine,214,Glina,44400,glina,Glina,city,0.98
+inovine:308,inovine,308,Varaždin,42000,varazdin,Varaždin,city,0.98
+inovine:310,inovine,310,Ivanec,42240,ivanec,Ivanec,city,0.98
+inovine:312,inovine,312,Kotoriba,40329,kotoriba,Kotoriba,zipcode,0.98
+inovine:315,inovine,315,Čakovec,40000,cakovec,Čakovec,city,0.98
+inovine:318,inovine,318,Čakovec,40000,cakovec,Čakovec,city,0.98
+inovine:320,inovine,320,Prelog,40323,prelog,Prelog,city,0.98
+inovine:322,inovine,322,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+inovine:333,inovine,333,Varaždin,42000,varazdin,Varaždin,city,0.98
+inovine:335,inovine,335,Turčin,42204,turcin,Turčin,city,0.98
+inovine:353,inovine,353,Prelog,40323,prelog,Prelog,city,0.98
+inovine:356,inovine,356,Mursko Središće,40315,mursko-sredisce,Mursko Središće,city,0.98
+inovine:370,inovine,370,Čakovec,40000,cakovec,Čakovec,city,0.98
+inovine:401,inovine,401,Karlovac,47000,karlovac,Karlovac,city,0.98
+inovine:402,inovine,402,Karlovac,47000,karlovac,Karlovac,city,0.98
+inovine:403,inovine,403,Karlovac,47000,karlovac,Karlovac,city,0.98
+inovine:407,inovine,407,Tušilović,47241,tusilovic,Tušilović,city,0.92
+inovine:408,inovine,408,Karlovac,47000,karlovac,Karlovac,city,0.98
+inovine:415,inovine,415,Jastrebarsko,10450,jastrebarsko,Jastrebarsko,city,0.98
+inovine:457,inovine,457,Karlovac,47000,karlovac,Karlovac,city,0.98
+inovine:459,inovine,459,Karlovac,47000,karlovac,Karlovac,city,0.98
+inovine:462,inovine,462,Karlovac,47000,karlovac,Karlovac,city,0.98
+inovine:502,inovine,502,Krapinske Toplice,49217,krapinske-toplice,Krapinske Toplice,city,0.98
+inovine:527,inovine,527,Korčula,20260,korcula,Korčula,zipcode,0.98
+inovine:528,inovine,528,Split,21000,split,Split,city,0.98
+inovine:531,inovine,531,Split,21000,split,Split,city,0.98
+inovine:535,inovine,535,Trogir,21220,trogir,Trogir,city,0.98
+inovine:543,inovine,543,Split,21000,split,Split,city,0.98
+inovine:546,inovine,546,Split,21000,split,Split,city,0.98
+inovine:547,inovine,547,Baška Voda,21320,baska-voda,Baška Voda,city,0.98
+inovine:551,inovine,551,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+inovine:564,inovine,564,Biograd na Moru,23210,biograd-na-moru,Biograd na Moru,zipcode,0.98
+inovine:567,inovine,567,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+inovine:571,inovine,571,Split,21000,split,Split,city,0.98
+inovine:575,inovine,575,Brela,21322,brela,Brela,zipcode,0.98
+inovine:576,inovine,576,Trpanj,20240,trpanj,Trpanj,city,0.98
+inovine:601,inovine,601,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:604,inovine,604,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:605,inovine,605,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:606,inovine,606,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:607,inovine,607,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:608,inovine,608,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:609,inovine,609,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:611,inovine,611,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:613,inovine,613,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:621,inovine,621,Garešnica,43280,garesnica,Garešnica,city,0.98
+inovine:622,inovine,622,Novska,44330,novska,Novska,city,0.98
+inovine:623,inovine,623,Kutina,44320,kutina,Kutina,city,0.98
+inovine:625,inovine,625,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:630,inovine,630,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:631,inovine,631,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:634,inovine,634,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:641,inovine,641,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:642,inovine,642,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:646,inovine,646,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:651,inovine,651,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:652,inovine,652,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:653,inovine,653,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:654,inovine,654,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:659,inovine,659,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:662,inovine,662,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:667,inovine,667,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:669,inovine,669,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:675,inovine,675,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:678,inovine,678,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+inovine:680,inovine,680,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+inovine:683,inovine,683,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:685,inovine,685,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:690,inovine,690,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:695,inovine,695,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:696,inovine,696,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:697,inovine,697,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:699,inovine,699,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:702,inovine,702,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:704,inovine,704,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:706,inovine,706,Sesvete,10360,sesvete,Sesvete,city,0.93
+inovine:708,inovine,708,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:712,inovine,712,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:716,inovine,716,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:720,inovine,720,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:725,inovine,725,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:727,inovine,727,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:729,inovine,729,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:730,inovine,730,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:734,inovine,734,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:735,inovine,735,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:741,inovine,741,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:744,inovine,744,Sesvete,10360,sesvete,Sesvete,city,0.93
+inovine:753,inovine,753,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:754,inovine,754,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:757,inovine,757,Donja Pušća,10294,donja-pusca,Donja Pušća,city,0.98
+inovine:758,inovine,758,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:761,inovine,761,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:764,inovine,764,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:765,inovine,765,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:767,inovine,767,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:806,inovine,806,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:827,inovine,827,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:842,inovine,842,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:844,inovine,844,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:846,inovine,846,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:847,inovine,847,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:877,inovine,877,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:878,inovine,878,Zagreb,10000,zagreb,Zagreb,city,0.98
+inovine:911,inovine,911,Virovitica,33000,virovitica,Virovitica,city,0.98
+inovine:969,inovine,969,Pula,52100,pula,Pula,city,0.98
+inovine:972,inovine,972,Zadar,23000,zadar,Zadar,city,0.98
+inovine:973,inovine,973,Zadar,23000,zadar,Zadar,city,0.98
+inovine:974,inovine,974,Pazin,52000,pazin,Pazin,city,0.98
+inovine:975,inovine,975,Bakar,51222,bakar,Bakar,zipcode,0.98
+inovine:978,inovine,978,Rijeka,51000,rijeka,Rijeka,city,0.98
+inovine:979,inovine,979,Rovinj,52210,rovinj,Rovinj,city,0.98
+kaufland:1030,kaufland,1030,Karlovac,,karlovac,Karlovac,city,0.95
+kaufland:1130,kaufland,1130,Čakovec,,cakovec,Čakovec,city,0.95
+kaufland:1230,kaufland,1230,Koprivnica,,koprivnica,Koprivnica,city,0.95
+kaufland:1330,kaufland,1330,Đakovo,31400,djakovo,Đakovo,city,0.98
+kaufland:1430,kaufland,1430,Vinkovci,,vinkovci,Vinkovci,city,0.95
+kaufland:1530,kaufland,1530,Sisak,,sisak,Sisak,city,0.95
+kaufland:1630,kaufland,1630,Split,21000,split,Split,city,0.98
+kaufland:1730,kaufland,1730,Rijeka,51000,rijeka,Rijeka,city,0.98
+kaufland:1830,kaufland,1830,Zagreb,10000,zagreb,Zagreb,city,0.98
+kaufland:1930,kaufland,1930,Zagreb,10000,zagreb,Zagreb,city,0.98
+kaufland:2030,kaufland,2030,Zadar,23000,zadar,Zadar,city,0.98
+kaufland:2130,kaufland,2130,Nova Gradiška,,nova-gradiska,Nova Gradiška,city,0.95
+kaufland:2230,kaufland,2230,Velika Gorica,,velika-gorica,Velika Gorica,city,0.95
+kaufland:2330,kaufland,2330,Varaždin,,varazdin,Varaždin,city,0.95
+kaufland:2530,kaufland,2530,Šibenik,,sibenik-2,Šibenik,city,0.95
+kaufland:2630,kaufland,2630,Pula,,pula,Pula,city,0.95
+kaufland:2730,kaufland,2730,Požega,,pozega,Požega,city,0.95
+kaufland:2830,kaufland,2830,Slavonski Brod,,slavonski-brod,Slavonski Brod,city,0.95
+kaufland:2930,kaufland,2930,Virovitica,,virovitica,Virovitica,city,0.95
+kaufland:3030,kaufland,3030,Bjelovar,,bjelovar,Bjelovar,city,0.95
+kaufland:3130,kaufland,3130,Osijek,,osijek,Osijek,city,0.95
+kaufland:3230,kaufland,3230,Kutina,,kutina,Kutina,city,0.95
+kaufland:3330,kaufland,3330,Zaprešić,,zapresic,Zaprešić,city,0.95
+kaufland:3430,kaufland,3430,Sesvete,10360,sesvete,Sesvete,city,0.93
+kaufland:3530,kaufland,3530,Samobor,,samobor,Samobor,city,0.95
+kaufland:3630,kaufland,3630,Zagreb,10040,zagreb,Zagreb,city,0.90
+kaufland:3830,kaufland,3830,Rovinj,52210,rovinj,Rovinj,city,0.98
+kaufland:4130,kaufland,4130,Makarska,,makarska,Makarska,city,0.95
+kaufland:4230,kaufland,4230,Trogir,,trogir,Trogir,city,0.95
+kaufland:4330,kaufland,4330,Sinj,,sinj,Sinj,city,0.95
+kaufland:4430,kaufland,4430,Zagreb,10010,zagreb,Zagreb,city,0.90
+kaufland:4630,kaufland,4630,Split,21000,split,Split,city,0.98
+kaufland:4730,kaufland,4730,Vukovar,,vukovar,Vukovar,city,0.95
+kaufland:5030,kaufland,5030,Dugo Selo,,dugo-selo,Dugo Selo,city,0.95
+kaufland:5130,kaufland,5130,Poreč,,porec-2,Poreč,city,0.95
+kaufland:5230,kaufland,5230,Zagreb,,zagreb,Zagreb,city,0.95
+kaufland:5630,kaufland,5630,Zagreb,10000,zagreb,Zagreb,city,0.98
+kaufland:5830,kaufland,5830,Zagreb,10000,zagreb,Zagreb,city,0.98
+kaufland:5930,kaufland,5930,Zagreb,10000,zagreb,Zagreb,city,0.98
+kaufland:6030,kaufland,6030,Umag,,umag,Umag,city,0.95
+kaufland:6130,kaufland,6130,Zadar,23000,zadar,Zadar,city,0.98
+kaufland:6230,kaufland,6230,Zagreb,10000,zagreb,Zagreb,city,0.98
+kaufland:6330,kaufland,6330,Rijeka,51000,rijeka,Rijeka,city,0.98
+kaufland:6530,kaufland,6530,Biograd na Moru,23210,biograd-na-moru,Biograd na Moru,zipcode,0.98
+kaufland:6730,kaufland,6730,Vodice,,vodice-3,Vodice,city,0.95
+kaufland:6830,kaufland,6830,Varaždin,42000,varazdin,Varaždin,city,0.98
+kaufland:7130,kaufland,7130,Zagreb,10000,zagreb,Zagreb,city,0.98
+kaufland:7330,kaufland,7330,Zabok,,zabok,Zabok,city,0.95
+kaufland:7430,kaufland,7430,Čibača,,cibaca,Čibača,city,0.95
+kaufland:7830,kaufland,7830,Ivanec,,ivanec,Ivanec,city,0.95
+konzum:0001,konzum,0001,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0005,konzum,0005,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0010,konzum,0010,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0013,konzum,0013,Vir,23234,vir,Vir,zipcode,0.98
+konzum:0018,konzum,0018,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0037,konzum,0037,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0060,konzum,0060,Knin,22300,knin,Knin,city,0.98
+konzum:0067,konzum,0067,Drniš,22320,drnis,Drniš,city,0.98
+konzum:0115,konzum,0115,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+konzum:0130,konzum,0130,Krapina,49000,krapina,Krapina,city,0.98
+konzum:0133,konzum,0133,Murter,22243,murter,Murter,city,0.98
+konzum:0154,konzum,0154,Hum na Sutli,49231,hum-na-sutli,Hum na Sutli,city,0.98
+konzum:0158,konzum,0158,Split,21000,split,Split,city,0.98
+konzum:0159,konzum,0159,Sveti Ivan Zelina,10380,sveti-ivan-zelina,Sveti Ivan Zelina,city,0.98
+konzum:0181,konzum,0181,Oriovac,35250,oriovac,Oriovac,city,0.98
+konzum:0185,konzum,0185,Zlatar Bistrica,49247,zlatar-bistrica,Zlatar bistrica,city,0.98
+konzum:0195,konzum,0195,Garešnica,43280,garesnica,Garešnica,city,0.98
+konzum:0200,konzum,0200,Zaprešić,10290,zapresic,Zaprešić,city,0.98
+konzum:0201,konzum,0201,Sesvete,10360,sesvete,Sesvete,city,0.93
+konzum:0202,konzum,0202,Samobor,10430,samobor,Samobor,city,0.98
+konzum:0203,konzum,0203,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0204,konzum,0204,Ivanić-Grad,10310,ivanic-grad,Ivanić-Grad,city,0.98
+konzum:0205,konzum,0205,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0206,konzum,0206,Krk,51500,krk,Krk,city,0.98
+konzum:0207,konzum,0207,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0208,konzum,0208,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+konzum:0209,konzum,0209,Brckovljani,10370,brckovljani,Brckovljani,city,0.98
+konzum:0214,konzum,0214,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0216,konzum,0216,Zagreb,10090,zagreb,Zagreb,city,0.90
+konzum:0220,konzum,0220,Zagreb,10040,zagreb,Zagreb,city,0.90
+konzum:0222,konzum,0222,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0228,konzum,0228,Sesvetski Kraljevec,10361,sesvetski-kraljevec,Sesvetski Kraljevec,manual,0.90
+konzum:0229,konzum,0229,Ilok,32236,ilok,Ilok,zipcode,0.98
+konzum:0233,konzum,0233,Jastrebarsko,10450,jastrebarsko,Jastrebarsko,city,0.98
+konzum:0272,konzum,0272,Split,21000,split,Split,city,0.98
+konzum:0277,konzum,0277,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0284,konzum,0284,Delnice,51300,delnice,Delnice,city,0.98
+konzum:0286,konzum,0286,Vodnjan,52215,vodnjan,Vodnjan,city,0.98
+konzum:0301,konzum,0301,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+konzum:0323,konzum,0323,Sesvete,10360,sesvete,Sesvete,city,0.93
+konzum:0328,konzum,0328,Rovinj,52210,rovinj,Rovinj,city,0.98
+konzum:0333,konzum,0333,Zaprešić,10290,zapresic,Zaprešić,city,0.98
+konzum:0341,konzum,0341,Rovinj,52210,rovinj,Rovinj,city,0.98
+konzum:0342,konzum,0342,Rovinj,52210,rovinj,Rovinj,city,0.98
+konzum:0354,konzum,0354,Rovinj,52210,rovinj,Rovinj,city,0.98
+konzum:0432,konzum,0432,Banjole,52100,banjole,Banjole,city,0.98
+konzum:0440,konzum,0440,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0444,konzum,0444,Ivanić-Grad,10310,ivanic-grad,Ivanić-Grad,city,0.98
+konzum:0445,konzum,0445,Dugo Selo,10370,dugo-selo,Dugo Selo,city,0.98
+konzum:0450,konzum,0450,Opatija,51410,opatija,Opatija,zipcode,0.98
+konzum:0451,konzum,0451,Lovran,51415,lovran,Lovran,city,0.98
+konzum:0453,konzum,0453,Otočac,53220,otocac,Otočac,city,0.98
+konzum:0454,konzum,0454,Gospić,53000,gospic,Gospić,city,0.98
+konzum:0458,konzum,0458,Matulji,51211,matulji,Matulji,city,0.98
+konzum:0463,konzum,0463,Rubeši,51215,kastav,Kastav,zipcode,0.90
+konzum:0501,konzum,0501,Crikvenica,51260,crikvenica,Crikvenica,zipcode,0.98
+konzum:0503,konzum,0503,Novi Vinodolski,51250,novi-vinodolski,Novi Vinodolski,city,0.98
+konzum:0521,konzum,0521,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+konzum:0530,konzum,0530,Čakovec,40000,cakovec,Čakovec,city,0.98
+konzum:0536,konzum,0536,Knin,22300,knin,Knin,city,0.98
+konzum:0590,konzum,0590,Split,21000,split,Split,city,0.98
+konzum:0602,konzum,0602,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0603,konzum,0603,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0604,konzum,0604,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:0612,konzum,0612,Vrsar,52450,vrsar,Vrsar,city,0.98
+konzum:0613,konzum,0613,Vrsar,52450,vrsar,Vrsar,city,0.98
+konzum:0626,konzum,0626,Poreč,52440,porec-2,Poreč,city,0.93
+konzum:0638,konzum,0638,Pazin,52000,pazin,Pazin,city,0.98
+konzum:0640,konzum,0640,Varaždin,42000,varazdin,Varaždin,city,0.98
+konzum:0700,konzum,0700,Vrsar,52450,vrsar,Vrsar,city,0.98
+konzum:0715,konzum,0715,Metković,20350,metkovic,Metković,city,0.98
+konzum:0720,konzum,0720,Varaždin,42000,varazdin,Varaždin,city,0.98
+konzum:0732,konzum,0732,Čakovec,40000,cakovec,Čakovec,city,0.98
+konzum:0734,konzum,0734,Ogulin,47300,ogulin,Ogulin,city,0.98
+konzum:0736,konzum,0736,Virovitica,33000,virovitica,Virovitica,city,0.98
+konzum:0737,konzum,0737,Sisak,44000,sisak,Sisak,city,0.98
+konzum:0738,konzum,0738,Zabok,49210,zabok,Zabok,city,0.98
+konzum:0756,konzum,0756,Trogir,21220,trogir,Trogir,city,0.98
+konzum:0760,konzum,0760,Sinj,21230,sinj,Sinj,city,0.98
+konzum:0767,konzum,0767,Biograd na Moru,23210,biograd-na-moru,Biograd na Moru,zipcode,0.98
+konzum:0772,konzum,0772,Gospić,53000,gospic,Gospić,city,0.98
+konzum:0787,konzum,0787,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+konzum:0803,konzum,0803,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+konzum:0865,konzum,0865,Primošten,22202,primosten,Primošten,city,0.98
+konzum:0872,konzum,0872,Zadar,23000,zadar,Zadar,city,0.98
+konzum:0888,konzum,0888,Makarska,21300,makarska,Makarska,city,0.98
+konzum:0892,konzum,0892,Hvar,21450,hvar,Hvar,city,0.98
+konzum:0893,konzum,0893,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+konzum:0895,konzum,0895,Umag,52470,umag,Umag,city,0.98
+konzum:0897,konzum,0897,Mali Lošinj,51550,mali-losinj,Mali Lošinj,city,0.98
+konzum:0901,konzum,0901,Belišće,31551,belisce,Belišće,city,0.98
+konzum:0902,konzum,0902,Čepin,31431,cepin,Čepin,city,0.98
+konzum:0903,konzum,0903,Osijek,31000,osijek,Osijek,city,0.98
+konzum:0904,konzum,0904,Beli Manastir,31300,beli-manastir,Beli Manastir,city,0.98
+konzum:0905,konzum,0905,Valpovo,31550,valpovo,Valpovo,city,0.98
+konzum:0906,konzum,0906,Osijek,31000,osijek,Osijek,city,0.98
+konzum:0907,konzum,0907,Osijek,31000,osijek,Osijek,city,0.98
+konzum:0908,konzum,0908,Osijek,31000,osijek,Osijek,city,0.98
+konzum:0909,konzum,0909,Vukovar,32000,vukovar,Vukovar,city,0.98
+konzum:0910,konzum,0910,Đakovo,31400,djakovo,Đakovo,city,0.98
+konzum:0912,konzum,0912,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+konzum:0913,konzum,0913,Županja,32270,zupanja,Županja,zipcode,0.98
+konzum:0915,konzum,0915,Osijek,31000,osijek,Osijek,city,0.98
+konzum:1200,konzum,1200,Vrbovec,10340,vrbovec,Vrbovec,city,0.98
+konzum:1210,konzum,1210,Zagreb,10020,zagreb,Zagreb,city,0.90
+konzum:1231,konzum,1231,Zagreb,10010,zagreb,Zagreb,city,0.90
+konzum:1232,konzum,1232,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:1240,konzum,1240,Zagreb,10090,zagreb,Zagreb,city,0.90
+konzum:1241,konzum,1241,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:1242,konzum,1242,Zagreb,10040,zagreb,Zagreb,city,0.90
+konzum:1258,konzum,1258,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:1259,konzum,1259,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:1260,konzum,1260,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:1270,konzum,1270,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:1300,konzum,1300,Karlovac,47000,karlovac,Karlovac,city,0.98
+konzum:1312,konzum,1312,Nova Gradiška,35400,nova-gradiska,Nova Gradiška,city,0.98
+konzum:1325,konzum,1325,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+konzum:1401,konzum,1401,Ivanec,42240,ivanec,Ivanec,city,0.98
+konzum:1404,konzum,1404,Veliko Trgovišće,49214,veliko-trgovisce,Veliko Trgovišće,city,0.98
+konzum:1405,konzum,1405,Lepoglava,42250,lepoglava,Lepoglava,city,0.98
+konzum:1406,konzum,1406,Kotoriba,40329,kotoriba,Kotoriba,zipcode,0.98
+konzum:1410,konzum,1410,Virovitica,33000,virovitica,Virovitica,city,0.98
+konzum:1411,konzum,1411,Novi Marof,42220,novi-marof,Novi Marof,city,0.98
+konzum:1412,konzum,1412,Krapina,49000,krapina,Krapina,city,0.98
+konzum:1415,konzum,1415,Donji Kneginec,42204,donji-kneginec,Donji Kneginec,city,0.98
+konzum:1420,konzum,1420,Đurđevac,48350,djurdjevac,Đurđevac,city,0.98
+konzum:1425,konzum,1425,Pitomača,33405,pitomaca,Pitomača,city,0.98
+konzum:1435,konzum,1435,Križevci,48260,krizevci,Križevci,city,0.98
+konzum:1506,konzum,1506,Lopar,51281,lopar,Lopar,zipcode,0.98
+konzum:1510,konzum,1510,Crikvenica,51260,crikvenica,Crikvenica,zipcode,0.98
+konzum:1513,konzum,1513,Rab,51280,rab,Rab,city,0.98
+konzum:1528,konzum,1528,Pula,52100,pula,Pula,city,0.98
+konzum:1531,konzum,1531,Pula,52100,pula,Pula,city,0.98
+konzum:1540,konzum,1540,Kukuljanovo,51227,kukuljanovo,Kukuljanovo,zipcode,0.98
+konzum:1601,konzum,1601,Novalja,53291,novalja,Novalja,city,0.98
+konzum:1620,konzum,1620,Zadar,23000,zadar,Zadar,city,0.98
+konzum:1621,konzum,1621,Zadar,23000,zadar,Zadar,city,0.98
+konzum:1625,konzum,1625,Vodice,22211,vodice-3,Vodice,city,0.93
+konzum:1700,konzum,1700,Imotski,21260,imotski,Imotski,city,0.98
+konzum:1710,konzum,1710,Mlini,20207,mlini,Mlini,city,0.98
+konzum:1722,konzum,1722,Korčula,20260,korcula,Korčula,zipcode,0.98
+konzum:1730,konzum,1730,Makarska,21300,makarska,Makarska,city,0.98
+konzum:1735,konzum,1735,Kupari,20207,kupari,Kupari,city,0.98
+konzum:1737,konzum,1737,Orebić,20250,orebic,Orebić,city,0.98
+konzum:1750,konzum,1750,Supetar,21400,supetar,Supetar,city,0.98
+konzum:1800,konzum,1800,Našice,31500,nasice,Našice,city,0.98
+konzum:1816,konzum,1816,Bilje,31327,bilje,Bilje,city,0.98
+konzum:1818,konzum,1818,Vukovar,32000,vukovar,Vukovar,city,0.98
+konzum:1820,konzum,1820,Donji Miholjac,31540,donji-miholjac,Donji Miholjac,city,0.98
+konzum:1830,konzum,1830,Osijek,31000,osijek,Osijek,city,0.98
+konzum:3200,konzum,3200,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:3201,konzum,3201,Samobor,10430,samobor,Samobor,city,0.98
+konzum:3202,konzum,3202,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:3203,konzum,3203,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:3204,konzum,3204,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+konzum:3205,konzum,3205,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:3206,konzum,3206,Zagreb,10000,zagreb,Zagreb,city,0.98
+konzum:3220,konzum,3220,Novska,44330,novska,Novska,city,0.98
+konzum:3221,konzum,3221,Karlovac,47000,karlovac,Karlovac,city,0.98
+konzum:3222,konzum,3222,Daruvar,43500,daruvar,Daruvar,city,0.98
+konzum:3224,konzum,3224,Ozalj,47280,ozalj,Ozalj,city,0.98
+konzum:3228,konzum,3228,Duga Resa,47250,duga-resa,Duga Resa,city,0.98
+konzum:3250,konzum,3250,Varaždin,42000,varazdin,Varaždin,city,0.98
+konzum:3251,konzum,3251,Čakovec,40000,cakovec,Čakovec,city,0.98
+konzum:3254,konzum,3254,Mursko Središće,40315,mursko-sredisce,Mursko Središće,city,0.98
+konzum:3255,konzum,3255,Trnovec Bartolovečki,42202,trnovec-2,Trnovec,manual,0.95
+konzum:3256,konzum,3256,Ludbreg,42230,ludbreg,Ludbreg,city,0.98
+konzum:3259,konzum,3259,Prelog,40323,prelog,Prelog,city,0.98
+konzum:3262,konzum,3262,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+konzum:3270,konzum,3270,Pula,52100,pula,Pula,city,0.98
+konzum:3271,konzum,3271,Rijeka,51000,rijeka,Rijeka,city,0.98
+konzum:3272,konzum,3272,Rovinj,52210,rovinj,Rovinj,city,0.98
+konzum:3273,konzum,3273,Labin,52220,labin,Labin,city,0.93
+konzum:3274,konzum,3274,Novigrad,52466,novigrad-2,Novigrad,city,0.93
+konzum:3280,konzum,3280,Zadar,23000,zadar,Zadar,city,0.98
+konzum:3281,konzum,3281,Biograd na Moru,23210,biograd-na-moru,Biograd na Moru,zipcode,0.98
+konzum:3282,konzum,3282,Korenica,53230,korenica,Korenica,city,0.98
+konzum:3290,konzum,3290,Solin,21210,solin,Solin,city,0.98
+konzum:3291,konzum,3291,Kaštel Sućurac,21212,kastel-sucurac,Kaštel Sućurac,zipcode,0.98
+konzum:3292,konzum,3292,Metković,20350,metkovic,Metković,city,0.98
+konzum:3295,konzum,3295,Jablanovec,10290,jablanovec,Jablanovec,city,0.98
+konzum:3298,konzum,3298,Osijek,31000,osijek,Osijek,city,0.98
+konzum:3299,konzum,3299,Otok,32252,otok-4,Otok,zipcode,0.93
+ktc:PJPJ06,ktc,PJPJ06,Križevci,48260,krizevci,Križevci,city,0.98
+ktc:PJPJ07,ktc,PJPJ07,Križevci,48260,krizevci,Križevci,city,0.98
+ktc:PJPJ40,ktc,PJPJ40,Koprivnica,,koprivnica,Koprivnica,city,0.95
+ktc:PJPJ41,ktc,PJPJ41,Sisak,,sisak,Sisak,city,0.95
+ktc:PJPJ42,ktc,PJPJ42,Pitomača,,pitomaca,Pitomača,city,0.95
+ktc:PJPJ43,ktc,PJPJ43,Slatina,,slatina,Slatina,city,0.95
+ktc:PJPJ44,ktc,PJPJ44,Požega,,pozega,Požega,city,0.95
+ktc:PJPJ46,ktc,PJPJ46,Virovitica,33000,virovitica,Virovitica,city,0.98
+ktc:PJPJ48,ktc,PJPJ48,Vrbovec,,vrbovec,Vrbovec,city,0.95
+ktc:PJPJ50,ktc,PJPJ50,Bjelovar,,bjelovar,Bjelovar,city,0.95
+ktc:PJPJ54,ktc,PJPJ54,Kutina,,kutina,Kutina,city,0.95
+ktc:PJPJ58,ktc,PJPJ58,Ivanec,42240,ivanec,Ivanec,city,0.98
+ktc:PJPJ59,ktc,PJPJ59,Đurđevac,48350,djurdjevac,Đurđevac,city,0.98
+ktc:PJPJ60,ktc,PJPJ60,Zabok,,zabok,Zabok,city,0.95
+ktc:PJPJ62,ktc,PJPJ62,Prelog,,prelog,Prelog,city,0.95
+ktc:PJPJ64,ktc,PJPJ64,Čakovec,,cakovec,Čakovec,city,0.95
+ktc:PJPJ69,ktc,PJPJ69,Pakrac,,pakrac,Pakrac,city,0.95
+ktc:PJPJ73,ktc,PJPJ73,Sisak,,sisak,Sisak,city,0.95
+ktc:PJPJ74,ktc,PJPJ74,Jalžabet,42203,jalzabet,Jalžabet,city,0.98
+ktc:PJPJ75,ktc,PJPJ75,Bjelovar,,bjelovar,Bjelovar,city,0.95
+ktc:PJPJ76,ktc,PJPJ76,Grubišno Polje,,grubisno-polje,Grubišno Polje,city,0.95
+ktc:PJPJ77,ktc,PJPJ77,Krapina,,krapina,Krapina,city,0.95
+ktc:PJPJ78,ktc,PJPJ78,Daruvar,,daruvar,Daruvar,city,0.95
+ktc:PJPJ79,ktc,PJPJ79,Petrinja,,petrinja,Petrinja,city,0.95
+ktc:PJPJ7B,ktc,PJPJ7B,Varaždin,,varazdin,Varaždin,city,0.95
+ktc:PJPJ86,ktc,PJPJ86,Mursko Središće,,mursko-sredisce,Mursko Središće,city,0.95
+ktc:PJPJ87,ktc,PJPJ87,Varaždin,,varazdin,Varaždin,city,0.95
+ktc:PJPJ88,ktc,PJPJ88,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+ktc:PJPJ89,ktc,PJPJ89,Čazma,,cazma,Čazma,city,0.95
+ktc:PJPJ8A,ktc,PJPJ8A,Karlovac,,karlovac,Karlovac,city,0.95
+ktc:PJPJ8B,ktc,PJPJ8B,Velika Gorica,,velika-gorica,Velika Gorica,city,0.95
+ktc:PJPJ90,ktc,PJPJ90,Dugo Selo,,dugo-selo,Dugo Selo,city,0.95
+ktc:PJPJ93,ktc,PJPJ93,Križevci,,krizevci,Križevci,city,0.95
+ktc:PJPJ95,ktc,PJPJ95,Križevci,,krizevci,Križevci,city,0.95
+lidl:104,lidl,104,Jastrebarsko,10450,jastrebarsko,Jastrebarsko,city,0.98
+lidl:105,lidl,105,Osijek,31000,osijek,Osijek,city,0.98
+lidl:109,lidl,109,Županja,32270,zupanja,Županja,zipcode,0.98
+lidl:110,lidl,110,Varaždin,42000,varazdin,Varaždin,city,0.98
+lidl:111,lidl,111,Valpovo,31550,valpovo,Valpovo,city,0.98
+lidl:112,lidl,112,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+lidl:113,lidl,113,Gospić,53000,gospic,Gospić,city,0.98
+lidl:114,lidl,114,Sisak,44000,sisak,Sisak,city,0.98
+lidl:118,lidl,118,Petrinja,44250,petrinja,Petrinja,city,0.98
+lidl:120,lidl,120,Metković,20350,metkovic,Metković,city,0.98
+lidl:121,lidl,121,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+lidl:124,lidl,124,Labin,52220,labin,Labin,city,0.93
+lidl:125,lidl,125,Sinj,21230,sinj,Sinj,city,0.98
+lidl:126,lidl,126,Kutina,44320,kutina,Kutina,city,0.98
+lidl:127,lidl,127,Solin,21210,solin,Solin,city,0.98
+lidl:128,lidl,128,Nova Gradiška,35400,nova-gradiska,Nova Gradiška,city,0.98
+lidl:129,lidl,129,Našice,31500,nasice,Našice,city,0.98
+lidl:130,lidl,130,Split,21000,split,Split,city,0.98
+lidl:131,lidl,131,Ploče,20340,ploce,Ploče,city,0.98
+lidl:132,lidl,132,Đurđevac,48350,djurdjevac,Đurđevac,city,0.98
+lidl:133,lidl,133,Imotski,21260,imotski,Imotski,city,0.98
+lidl:135,lidl,135,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:136,lidl,136,Knin,22300,knin,Knin,city,0.98
+lidl:139,lidl,139,Beli Manastir,31300,beli-manastir,Beli Manastir,city,0.98
+lidl:141,lidl,141,Donji Miholjac,31540,donji-miholjac,Donji Miholjac,city,0.98
+lidl:143,lidl,143,Karlovac,47000,karlovac,Karlovac,city,0.98
+lidl:144,lidl,144,Ivanec,42240,ivanec,Ivanec,city,0.98
+lidl:145,lidl,145,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+lidl:147,lidl,147,Pula,52100,pula,Pula,city,0.98
+lidl:148,lidl,148,Slatina,33520,slatina,Slatina,city,0.93
+lidl:150,lidl,150,Daruvar,43500,daruvar,Daruvar,city,0.98
+lidl:152,lidl,152,Vrbovec,10340,vrbovec,Vrbovec,city,0.98
+lidl:153,lidl,153,Virovitica,33000,virovitica,Virovitica,city,0.98
+lidl:154,lidl,154,Kaštela,21212,kastel-sucurac,Kaštel Sućurac,zipcode,0.98
+lidl:155,lidl,155,Split,21000,split,Split,city,0.98
+lidl:156,lidl,156,Zadar,23000,zadar,Zadar,city,0.98
+lidl:157,lidl,157,Ogulin,47300,ogulin,Ogulin,city,0.98
+lidl:158,lidl,158,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:159,lidl,159,Rovinj,52210,rovinj,Rovinj,city,0.98
+lidl:165,lidl,165,Požega,34000,pozega,Požega,city,0.98
+lidl:166,lidl,166,Vodice,22211,vodice-3,Vodice,city,0.93
+lidl:169,lidl,169,Otočac,53220,otocac,Otočac,city,0.98
+lidl:170,lidl,170,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:174,lidl,174,Križevci,48260,krizevci,Križevci,city,0.98
+lidl:177,lidl,177,Karlovac,47000,karlovac,Karlovac,city,0.98
+lidl:180,lidl,180,Rijeka,51000,rijeka,Rijeka,city,0.98
+lidl:181,lidl,181,Trogir,21220,trogir,Trogir,city,0.98
+lidl:182,lidl,182,Dugo Selo,10370,dugo-selo,Dugo Selo,city,0.98
+lidl:183,lidl,183,Vukovar,32000,vukovar,Vukovar,city,0.98
+lidl:184,lidl,184,Biograd na Moru,23210,biograd-na-moru,Biograd na Moru,zipcode,0.98
+lidl:187,lidl,187,Pazin,52000,pazin,Pazin,city,0.98
+lidl:188,lidl,188,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+lidl:190,lidl,190,Novska,44330,novska,Novska,city,0.98
+lidl:191,lidl,191,Samobor,10430,samobor,Samobor,city,0.98
+lidl:192,lidl,192,Sesvete,10360,sesvete,Sesvete,city,0.93
+lidl:193,lidl,193,Makarska,21300,makarska,Makarska,city,0.98
+lidl:194,lidl,194,Ivanić-Grad,10310,ivanic-grad,Ivanić-Grad,city,0.98
+lidl:195,lidl,195,Kukuljanovo,51227,kukuljanovo,Kukuljanovo,zipcode,0.98
+lidl:196,lidl,196,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:197,lidl,197,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:198,lidl,198,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:199,lidl,199,Supetar,21400,supetar,Supetar,city,0.98
+lidl:200,lidl,200,Pula,52100,pula,Pula,city,0.98
+lidl:202,lidl,202,Sveta Nedelja,10431,sveta-nedelja,Sveta Nedelja,city,0.98
+lidl:203,lidl,203,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+lidl:204,lidl,204,Čakovec,40000,cakovec,Čakovec,city,0.98
+lidl:205,lidl,205,Mali Lošinj,51550,mali-losinj,Mali Lošinj,city,0.98
+lidl:206,lidl,206,Matulji,51211,matulji,Matulji,city,0.98
+lidl:207,lidl,207,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+lidl:208,lidl,208,Novi Vinodolski,51250,novi-vinodolski,Novi Vinodolski,city,0.98
+lidl:209,lidl,209,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:210,lidl,210,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:211,lidl,211,Đakovo,31400,djakovo,Đakovo,city,0.98
+lidl:212,lidl,212,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:213,lidl,213,Osijek,31000,osijek,Osijek,city,0.98
+lidl:214,lidl,214,Delnice,51300,delnice,Delnice,city,0.98
+lidl:215,lidl,215,Split,21000,split,Split,city,0.98
+lidl:216,lidl,216,Rijeka,51000,rijeka,Rijeka,city,0.98
+lidl:217,lidl,217,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:220,lidl,220,Krapina,49000,krapina,Krapina,city,0.98
+lidl:223,lidl,223,Rijeka,51000,rijeka,Rijeka,city,0.98
+lidl:225,lidl,225,Zaprešić,10290,zapresic,Zaprešić,city,0.98
+lidl:226,lidl,226,Viškovo,51216,viskovo,Viškovo,city,0.98
+lidl:227,lidl,227,Medulin,52203,medulin,Medulin,zipcode,0.98
+lidl:228,lidl,228,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:229,lidl,229,Krk,51500,krk,Krk,city,0.98
+lidl:230,lidl,230,Crikvenica,51260,crikvenica,Crikvenica,zipcode,0.98
+lidl:231,lidl,231,Osijek,31000,osijek,Osijek,city,0.98
+lidl:232,lidl,232,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+lidl:233,lidl,233,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:234,lidl,234,Zabok,49210,zabok,Zabok,city,0.98
+lidl:239,lidl,239,Umag-Umago,52470,umag,Umag,manual,0.95
+lidl:240,lidl,240,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+lidl:243,lidl,243,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+lidl:244,lidl,244,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+lidl:245,lidl,245,Čakovec,40000,cakovec,Čakovec,city,0.98
+lidl:246,lidl,246,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:248,lidl,248,Zagreb,10090,zagreb,Zagreb,city,0.90
+lidl:249,lidl,249,Split,21000,split,Split,city,0.98
+lidl:250,lidl,250,Zagreb,10090,zagreb,Zagreb,city,0.90
+lidl:251,lidl,251,Poreč,52440,porec-2,Poreč,city,0.93
+lidl:252,lidl,252,Varaždin,42000,varazdin,Varaždin,city,0.98
+lidl:253,lidl,253,Split,21000,split,Split,city,0.98
+lidl:255,lidl,255,Zagreb,10360,zagreb,Zagreb,city,0.90
+lidl:256,lidl,256,Zagreb,10000,zagreb,Zagreb,city,0.98
+lidl:257,lidl,257,Zadar,23000,zadar,Zadar,city,0.98
+lidl:259,lidl,259,Dugopolje,21204,dugopolje,Dugopolje,city,0.93
+lidl:260,lidl,260,Novi Marof,42220,novi-marof,Novi Marof,city,0.98
+lidl:266,lidl,266,Omišalj,51511,omisalj,Omišalj,city,0.90
+lidl:270,lidl,270,Ludbreg,42230,ludbreg,Ludbreg,city,0.98
+ntl:10101,ntl,10101,Krapina,,krapina,Krapina,city,0.95
+ntl:10102,ntl,10102,Soblinec,,soblinec,Soblinec,city,0.95
+ntl:10103,ntl,10103,Duga Resa,,duga-resa,Duga Resa,city,0.95
+ntl:20201,ntl,20201,Bilje,,bilje,Bilje,city,0.95
+ntl:20202,ntl,20202,Čepin,,cepin,Čepin,city,0.95
+ntl:20206,ntl,20206,Slatina,,,,manual-pending,0.00
+ntl:31020,ntl,31020,Varaždin,,varazdin,Varaždin,city,0.95
+ntl:31038,ntl,31038,Ludbreg,,ludbreg,Ludbreg,city,0.95
+ntl:31039,ntl,31039,Novi Marof,,novi-marof,Novi Marof,city,0.95
+petcentar:PJ1,petcentar,PJ1,Zagreb,10000,zagreb,Zagreb,city,0.98
+petcentar:PJ12,petcentar,PJ12,Zagreb,10000,zagreb,Zagreb,city,0.98
+petcentar:PJ13,petcentar,PJ13,Pula,52100,pula,Pula,city,0.98
+petcentar:PJ14,petcentar,PJ14,Kaštel Sućurac,21212,kastel-sucurac,Kaštel Sućurac,zipcode,0.98
+petcentar:PJ15,petcentar,PJ15,Zagreb,10000,zagreb,Zagreb,city,0.98
+petcentar:PJ16,petcentar,PJ16,Zagreb,10000,zagreb,Zagreb,city,0.98
+petcentar:PJ17,petcentar,PJ17,Zagreb,10000,zagreb,Zagreb,city,0.98
+petcentar:PJ18,petcentar,PJ18,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+petcentar:PJ19,petcentar,PJ19,Zagreb,10000,zagreb,Zagreb,city,0.98
+petcentar:PJ2,petcentar,PJ2,Osijek,31000,osijek,Osijek,city,0.98
+petcentar:PJ20,petcentar,PJ20,Sesvete,10360,sesvete,Sesvete,city,0.93
+petcentar:PJ22,petcentar,PJ22,Split,21000,split,Split,city,0.98
+petcentar:PJ23,petcentar,PJ23,Čakovec,40000,cakovec,Čakovec,city,0.98
+petcentar:PJ24,petcentar,PJ24,Rijeka,51000,rijeka,Rijeka,city,0.98
+petcentar:PJ25,petcentar,PJ25,Varaždin,42000,varazdin,Varaždin,city,0.98
+petcentar:PJ26,petcentar,PJ26,Dugopolje,21204,dugopolje,Dugopolje,city,0.93
+petcentar:PJ27,petcentar,PJ27,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+petcentar:PJ28,petcentar,PJ28,Dugo Selo,10370,dugo-selo,Dugo Selo,city,0.98
+petcentar:PJ29,petcentar,PJ29,Zagreb,10000,zagreb,Zagreb,city,0.98
+petcentar:PJ3,petcentar,PJ3,Zagreb,10000,zagreb,Zagreb,city,0.98
+petcentar:PJ30,petcentar,PJ30,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+petcentar:PJ31,petcentar,PJ31,Zagreb,10000,zagreb,Zagreb,city,0.98
+petcentar:PJ32,petcentar,PJ32,Zagreb,10020,zagreb,Zagreb,city,0.90
+petcentar:PJ4,petcentar,PJ4,Rijeka,51000,rijeka,Rijeka,city,0.98
+petcentar:PJ6_WEB,petcentar,PJ6_WEB,Zagreb,10000,zagreb,Zagreb,city,0.98
+petcentar:PJ7,petcentar,PJ7,Zagreb,10000,zagreb,Zagreb,city,0.98
+petcentar:PJ8,petcentar,PJ8,Split,21000,split,Split,city,0.98
+petcentar:PJ9,petcentar,PJ9,Rijeka,51000,rijeka,Rijeka,city,0.98
+petrol:3611,petrol,3611,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:3612,petrol,3612,Pušćine,40305,puscine,Pušćine,city,0.98
+petrol:3615,petrol,3615,Zlatar,49250,zlatar,Zlatar,city,0.98
+petrol:3617,petrol,3617,Strmec,10434,strmec-3,Strmec,city,0.93
+petrol:3619,petrol,3619,Brckovljani,10370,brckovljani,Brckovljani,city,0.98
+petrol:3624,petrol,3624,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:3627,petrol,3627,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:3628,petrol,3628,Korija,33000,korija,Korija,city,0.98
+petrol:3630,petrol,3630,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+petrol:3633,petrol,3633,Sveta Nedelja,10431,sveta-nedelja,Sveta Nedelja,city,0.98
+petrol:3634,petrol,3634,Bartolovec,42202,bartolovec,Bartolovec,city,0.98
+petrol:3636,petrol,3636,Matulji,51211,matulji,Matulji,city,0.98
+petrol:3642,petrol,3642,Zlatar Bistrica,49247,zlatar-bistrica,Zlatar bistrica,city,0.98
+petrol:3643,petrol,3643,Hercegovac,43284,hercegovac,Hercegovac,city,0.98
+petrol:3644,petrol,3644,Rijeka,51000,rijeka,Rijeka,city,0.98
+petrol:3645,petrol,3645,Kraljevica,51262,kraljevica,Kraljevica,zipcode,0.98
+petrol:3647,petrol,3647,Petrčane,23231,petrcane,Petrcane,city,0.98
+petrol:3649,petrol,3649,Zaton,23232,zaton-2,Zaton,city,0.93
+petrol:3654,petrol,3654,Rijeka,51000,rijeka,Rijeka,city,0.98
+petrol:3656,petrol,3656,Luka,10340,luka-3,Luka,city,0.93
+petrol:3657,petrol,3657,Gradec,10345,gradec,Gradec,city,0.98
+petrol:3658,petrol,3658,Samobor,10430,samobor,Samobor,city,0.98
+petrol:3659,petrol,3659,Valpovo,31550,valpovo,Valpovo,city,0.98
+petrol:3660,petrol,3660,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:3738,petrol,3738,Dražice,51218,drazice,Dražice,city,0.98
+petrol:3739,petrol,3739,Čavle,51219,cavle,Čavle,city,0.98
+petrol:3743,petrol,3743,Delnice,51300,delnice,Delnice,city,0.98
+petrol:3750,petrol,3750,Ivanić-Grad,10310,ivanic-grad,Ivanić-Grad,city,0.98
+petrol:3754,petrol,3754,Varaždin,42000,varazdin,Varaždin,city,0.98
+petrol:3756,petrol,3756,Varaždin,42000,varazdin,Varaždin,city,0.98
+petrol:3771,petrol,3771,Vodnjan,52215,vodnjan,Vodnjan,city,0.98
+petrol:3773,petrol,3773,Banjole,52100,banjole,Banjole,city,0.98
+petrol:3780,petrol,3780,Rijeka,51000,rijeka,Rijeka,city,0.98
+petrol:3784,petrol,3784,Zadar,23000,zadar,Zadar,city,0.98
+petrol:3785,petrol,3785,Pazin,52000,pazin,Pazin,city,0.98
+petrol:3788,petrol,3788,Sesvete,10360,sesvete,Sesvete,city,0.93
+petrol:3798,petrol,3798,Crikvenica,51260,crikvenica,Crikvenica,zipcode,0.98
+petrol:3799,petrol,3799,Požega,34000,pozega,Požega,city,0.98
+petrol:3800,petrol,3800,Vodice,22211,vodice-3,Vodice,city,0.93
+petrol:3803,petrol,3803,Rijeka,51000,rijeka,Rijeka,city,0.98
+petrol:3809,petrol,3809,Prelog,40323,prelog,Prelog,city,0.98
+petrol:3811,petrol,3811,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+petrol:3812,petrol,3812,Rijeka,51000,rijeka,Rijeka,city,0.98
+petrol:3813,petrol,3813,Rovinj,52210,rovinj,Rovinj,city,0.98
+petrol:3814,petrol,3814,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+petrol:3815,petrol,3815,Viškovo,51216,viskovo,Viškovo,city,0.98
+petrol:3816,petrol,3816,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:3823,petrol,3823,Primošten,22202,primosten,Primošten,city,0.98
+petrol:3827,petrol,3827,Zaprešić,10290,zapresic,Zaprešić,city,0.98
+petrol:3831,petrol,3831,Kaštel Novi,21216,kastel-novi,Kaštel Novi,city,0.98
+petrol:3832,petrol,3832,Jablanovec,10290,jablanovec,Jablanovec,city,0.98
+petrol:3833,petrol,3833,Zadar,23000,zadar,Zadar,city,0.98
+petrol:3834,petrol,3834,Mošćenica,44253,moscenica,Mošćenica,zipcode,0.98
+petrol:3835,petrol,3835,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:3836,petrol,3836,Zadar,23000,zadar,Zadar,city,0.98
+petrol:3837,petrol,3837,Cernik,51219,cernik-2,Cernik,city,0.93
+petrol:3838,petrol,3838,Nova Gradiška,35400,nova-gradiska,Nova Gradiška,city,0.98
+petrol:3839,petrol,3839,Đurđevac,48350,djurdjevac,Đurđevac,city,0.98
+petrol:3886,petrol,3886,Veliko Trgovišće,49214,veliko-trgovisce,Veliko Trgovišće,city,0.98
+petrol:3887,petrol,3887,Zabok,49210,zabok,Zabok,city,0.98
+petrol:3909,petrol,3909,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:3918,petrol,3918,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:4012,petrol,4012,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:4017,petrol,4017,Satnica Đakovačka,31421,satnica-djakovacka,Satnica Đakovačka,city,0.98
+petrol:4020,petrol,4020,Vrpolje,35210,vrpolje,Vrpolje,city,0.93
+petrol:4025,petrol,4025,Osijek,31000,osijek,Osijek,city,0.98
+petrol:4027,petrol,4027,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+petrol:4028,petrol,4028,Ozalj,47280,ozalj,Ozalj,city,0.98
+petrol:4029,petrol,4029,Osijek,31000,osijek,Osijek,city,0.98
+petrol:4030,petrol,4030,Karlovac,47000,karlovac,Karlovac,city,0.98
+petrol:4033,petrol,4033,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:4034,petrol,4034,Pakoštane,23211,pakostane,Pakoštane,city,0.98
+petrol:4036,petrol,4036,Velika Kopanica,35221,velika-kopanica,Velika Kopanica,city,0.98
+petrol:4039,petrol,4039,Konjščina,49282,konjscina,Konjšćina,city,0.98
+petrol:4042,petrol,4042,Slatina,33520,slatina,Slatina,city,0.93
+petrol:4043,petrol,4043,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+petrol:4044,petrol,4044,Donji Desinec,10450,donji-desinec,Donji Desinec,city,0.98
+petrol:4046,petrol,4046,Goli Vrh,10450,goli-vrh,Goli Vrh,city,0.98
+petrol:4048,petrol,4048,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+petrol:4051,petrol,4051,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:4052,petrol,4052,Rijeka,51000,rijeka,Rijeka,city,0.98
+petrol:4054,petrol,4054,Osijek,31000,osijek,Osijek,city,0.98
+petrol:4057,petrol,4057,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:4061,petrol,4061,Donji Desinec,10450,donji-desinec,Donji Desinec,city,0.98
+petrol:4064,petrol,4064,Galižana,52216,galizana,Galižana,zipcode,0.98
+petrol:4067,petrol,4067,Trnbusi,21250,trnbusi,Trnbusi,city,0.98
+petrol:4069,petrol,4069,Trnbusi,21250,trnbusi,Trnbusi,city,0.98
+petrol:4071,petrol,4071,Novi Perkovci,31417,novi-perkovci,Novi Perkovci,city,0.98
+petrol:4073,petrol,4073,Novi Perkovci,31417,novi-perkovci,Novi Perkovci,city,0.98
+petrol:4075,petrol,4075,Dijaneš,10340,dijanes,Dijaneš,city,0.98
+petrol:4077,petrol,4077,Kaštel Štafilić,21217,kastel-stafilic,Kaštel Štafilić,zipcode,0.98
+petrol:4079,petrol,4079,Marija Bistrica,49246,marija-bistrica,Marija Bistrica,city,0.98
+petrol:4081,petrol,4081,Sveti Križ,40321,sveti-kriz-3,Sveti Križ,city,0.93
+petrol:4084,petrol,4084,Ivanec,42240,ivanec,Ivanec,city,0.98
+petrol:4087,petrol,4087,Đakovo,31400,djakovo,Đakovo,city,0.98
+petrol:4092,petrol,4092,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+petrol:4095,petrol,4095,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+petrol:4096,petrol,4096,Poreč,52440,porec-2,Poreč,city,0.93
+petrol:4165,petrol,4165,Poreč,52440,porec-2,Poreč,city,0.93
+petrol:4229,petrol,4229,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+petrol:4265,petrol,4265,Belišće,31551,belisce,Belišće,city,0.98
+petrol:5046,petrol,5046,Split,21000,split,Split,city,0.98
+petrol:5107,petrol,5107,Sesvete,10360,sesvete,Sesvete,city,0.93
+petrol:5108,petrol,5108,Sesvete,10360,sesvete,Sesvete,city,0.93
+petrol:5109,petrol,5109,Sesvete,10360,sesvete,Sesvete,city,0.93
+petrol:5118,petrol,5118,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:5119,petrol,5119,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:5120,petrol,5120,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:5121,petrol,5121,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:5123,petrol,5123,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:5124,petrol,5124,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:5125,petrol,5125,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:5126,petrol,5126,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:5127,petrol,5127,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:5128,petrol,5128,Zagreb,10000,zagreb,Zagreb,city,0.98
+petrol:5129,petrol,5129,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+petrol:5136,petrol,5136,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+petrol:5137,petrol,5137,Bulinac,43272,bulinac,Bulinac,city,0.98
+petrol:5138,petrol,5138,Čeglje,10450,ceglje,Čeglje,city,0.98
+petrol:5139,petrol,5139,Dugo Selo,10370,dugo-selo,Dugo Selo,city,0.98
+petrol:5161,petrol,5161,Ramljani,53224,ramljani,Ramljani,city,0.98
+petrol:5162,petrol,5162,Ramljani,53224,ramljani,Ramljani,city,0.98
+petrol:5164,petrol,5164,Kutina,44320,kutina,Kutina,city,0.98
+petrol:5165,petrol,5165,Novska,44330,novska,Novska,city,0.98
+petrol:5166,petrol,5166,Ozalj,47280,ozalj,Ozalj,city,0.98
+petrol:5167,petrol,5167,Sisak,44000,sisak,Sisak,city,0.98
+petrol:5168,petrol,5168,Sisak,44000,sisak,Sisak,city,0.98
+petrol:5170,petrol,5170,Beli Manastir,31300,beli-manastir,Beli Manastir,city,0.98
+petrol:5171,petrol,5171,Dragalić,35428,dragalic,Dragalić,city,0.98
+petrol:5172,petrol,5172,Đakovo,31400,djakovo,Đakovo,city,0.98
+petrol:5173,petrol,5173,Osijek,31000,osijek,Osijek,city,0.98
+petrol:5174,petrol,5174,Osijek,31000,osijek,Osijek,city,0.98
+petrol:5178,petrol,5178,Osijek,31000,osijek,Osijek,city,0.98
+petrol:5179,petrol,5179,Osijek,31000,osijek,Osijek,city,0.98
+petrol:5183,petrol,5183,Požega,34000,pozega,Požega,city,0.98
+petrol:5184,petrol,5184,Požega,34000,pozega,Požega,city,0.98
+petrol:5185,petrol,5185,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+petrol:5186,petrol,5186,Valpovo,31550,valpovo,Valpovo,city,0.98
+petrol:5187,petrol,5187,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+petrol:5188,petrol,5188,Virovitica,33000,virovitica,Virovitica,city,0.98
+petrol:5189,petrol,5189,Vukovar,32000,vukovar,Vukovar,city,0.98
+petrol:5190,petrol,5190,Županja,32270,zupanja,Županja,zipcode,0.98
+petrol:5191,petrol,5191,Velika Kopanica,35221,velika-kopanica,Velika Kopanica,city,0.98
+petrol:5192,petrol,5192,Cista Velika,21244,cista-velika,Cista Velika,city,0.93
+petrol:5193,petrol,5193,Orašac,20235,orasac,Orašac,city,0.98
+petrol:5194,petrol,5194,Dugopolje,21204,dugopolje,Dugopolje,city,0.93
+petrol:5195,petrol,5195,Dugopolje,21204,dugopolje,Dugopolje,city,0.93
+petrol:5196,petrol,5196,Kaštel Sućurac,21212,kastel-sucurac,Kaštel Sućurac,zipcode,0.98
+petrol:5197,petrol,5197,Kaštel Sućurac,21212,kastel-sucurac,Kaštel Sućurac,zipcode,0.98
+petrol:5198,petrol,5198,Kaštel Štafilić,21217,kastel-stafilic,Kaštel Štafilić,zipcode,0.98
+petrol:5199,petrol,5199,Makarska,21300,makarska,Makarska,city,0.98
+petrol:5202,petrol,5202,Ploče,20340,ploce,Ploče,city,0.98
+petrol:5203,petrol,5203,Split,21000,split,Split,city,0.98
+petrol:5204,petrol,5204,Zadar,23000,zadar,Zadar,city,0.98
+petrol:5205,petrol,5205,Zadar,23000,zadar,Zadar,city,0.98
+petrol:5206,petrol,5206,Zadar,23000,zadar,Zadar,city,0.98
+petrol:5207,petrol,5207,Zadar,23000,zadar,Zadar,city,0.98
+petrol:5209,petrol,5209,Buzet,52420,buzet,Buzet,city,0.98
+petrol:5210,petrol,5210,Labin,52220,labin,Labin,city,0.93
+petrol:5211,petrol,5211,Novigrad,52466,novigrad-2,Novigrad,city,0.93
+petrol:5212,petrol,5212,Novigrad,52466,novigrad-2,Novigrad,city,0.93
+petrol:5213,petrol,5213,Poreč,52440,porec-2,Poreč,city,0.93
+petrol:5214,petrol,5214,Pula,52100,pula,Pula,city,0.98
+petrol:5215,petrol,5215,Pula,52100,pula,Pula,city,0.98
+petrol:5216,petrol,5216,Savudrija,52475,savudrija,Savudrija,city,0.98
+petrol:5217,petrol,5217,Umag,52470,umag,Umag,city,0.98
+petrol:5218,petrol,5218,Vrsar,52450,vrsar,Vrsar,city,0.98
+petrol:5220,petrol,5220,Rijeka,51000,rijeka,Rijeka,city,0.98
+petrol:5221,petrol,5221,Rijeka,51000,rijeka,Rijeka,city,0.98
+petrol:5224,petrol,5224,Hreljin,51226,hreljin,Hreljin,zipcode,0.98
+petrol:5227,petrol,5227,Čakovec,40000,cakovec,Čakovec,city,0.98
+petrol:5228,petrol,5228,Kloštar Podravski,48362,klostar-podravski,Kloštar Podravski,city,0.98
+petrol:5229,petrol,5229,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+petrol:5230,petrol,5230,Majerje,42206,majerje,Majerje,city,0.98
+petrol:5231,petrol,5231,Varaždin,42000,varazdin,Varaždin,city,0.98
+petrol:5232,petrol,5232,Varaždin,42000,varazdin,Varaždin,city,0.98
+petrol:5233,petrol,5233,Varaždin,42000,varazdin,Varaždin,city,0.98
+petrol:5234,petrol,5234,Virje,48326,virje,Virje,city,0.98
+petrol:5236,petrol,5236,Ciglenica Zagorska,49223,ciglenica-zagorska,Ciglenica Zagorska,city,0.98
+petrol:5237,petrol,5237,Pustodol Začretski,49223,pustodol-zacretski,Pustodol Začretski,city,0.98
+petrol:5238,petrol,5238,Ciglenica Zagorska,49223,ciglenica-zagorska,Ciglenica Zagorska,city,0.98
+petrol:5494,petrol,5494,Dragalić,35428,dragalic,Dragalić,city,0.98
+pivac:T001,pivac,T001,Vrgorac,21276,vrgorac,Vrgorac,city,0.98
+pivac:T004,pivac,T004,Ploče,20340,ploce,Ploče,city,0.98
+pivac:T016,pivac,T016,Benkovac,23420,benkovac-2,Benkovac,city,0.93
+pivac:T017,pivac,T017,Supetar,21400,supetar,Supetar,city,0.98
+pivac:T018,pivac,T018,Split,21000,split,Split,city,0.98
+pivac:T019,pivac,T019,Split,21000,split,Split,city,0.98
+pivac:T022,pivac,T022,Knin,22300,knin,Knin,city,0.98
+pivac:T027,pivac,T027,Pula,52100,pula,Pula,city,0.98
+pivac:T031,pivac,T031,Zadar,23000,zadar,Zadar,city,0.98
+pivac:T034,pivac,T034,Biograd na Moru,23210,biograd-na-moru,Biograd na Moru,zipcode,0.98
+pivac:T036,pivac,T036,Vodice,22211,vodice-3,Vodice,city,0.93
+pivac:T038,pivac,T038,Zadar,23000,zadar,Zadar,city,0.98
+pivac:T042,pivac,T042,Zadar,23000,zadar,Zadar,city,0.98
+pivac:T047,pivac,T047,Dugi Rat,21315,dugi-rat,Dugi Rat,city,0.98
+pivac:T051,pivac,T051,Jelsa,21465,jelsa,Jelsa,city,0.98
+pivac:T053,pivac,T053,Hvar,21450,hvar,Hvar,city,0.98
+pivac:T064,pivac,T064,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+pivac:T065,pivac,T065,Metković,20350,metkovic,Metković,city,0.98
+pivac:T078,pivac,T078,Zadar,23000,zadar,Zadar,city,0.98
+pivac:T079,pivac,T079,Split,21000,split,Split,city,0.98
+pivac:T082,pivac,T082,Makarska,21300,makarska,Makarska,city,0.98
+pivac:T084,pivac,T084,Vis,21480,vis,Vis,city,0.98
+pivac:T085,pivac,T085,Ston,20230,ston,Ston,city,0.98
+pivac:T087,pivac,T087,Imotski,21260,imotski,Imotski,city,0.98
+pivac:T088,pivac,T088,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+pivac:T089,pivac,T089,Orebić,20250,orebic,Orebić,city,0.98
+pivac:T092,pivac,T092,Cista Provo,21256,cista-provo,Cista Provo,city,0.98
+pivac:T094,pivac,T094,Sinj,21230,sinj,Sinj,city,0.98
+pivac:T096,pivac,T096,Donji Proložac,21264,donji-prolozac,Donji Proložac,city,0.98
+pivac:T098,pivac,T098,Vrlika,21236,vrlika,Vrlika,city,0.98
+pivac:T101,pivac,T101,Gračac,23440,gracac,Gračac,city,0.93
+pivac:T103,pivac,T103,Pučišća,21412,pucisca,Pučišća,zipcode,0.98
+pivac:T104,pivac,T104,Opuzen,20355,opuzen,Opuzen,city,0.98
+pivac:T108,pivac,T108,Korčula,20260,korcula,Korčula,zipcode,0.98
+pivac:T109,pivac,T109,Vela Luka,20270,vela-luka,Vela Luka,city,0.98
+pivac:T115,pivac,T115,Grohote,21430,grohote,Grohote,city,0.98
+pivac:T116,pivac,T116,Trilj,21240,trilj,Trilj,city,0.98
+pivac:T117,pivac,T117,Kaštel Novi,21216,kastel-novi,Kaštel Novi,city,0.98
+pivac:T120,pivac,T120,Otok,21238,otok-3,Otok,city,0.93
+pivac:T124,pivac,T124,Metković,20350,metkovic,Metković,city,0.98
+pivac:T128,pivac,T128,Trogir,21220,trogir,Trogir,city,0.98
+pivac:T129,pivac,T129,Blato,20271,blato-2,Blato,zipcode,0.98
+pivac:T130,pivac,T130,Selca,21425,selca-2,Selca,city,0.93
+pivac:T132,pivac,T132,Zagvozd,21270,zagvozd,Zagvozd,city,0.98
+pivac:T134,pivac,T134,Gruda,20215,gruda,Gruda,city,0.98
+pivac:T137,pivac,T137,Pag,23250,pag,Pag,city,0.98
+pivac:T138,pivac,T138,Privlaka,23233,privlaka-2,Privlaka,zipcode,0.93
+pivac:T139,pivac,T139,Novalja,53291,novalja,Novalja,city,0.98
+pivac:T140,pivac,T140,Posedarje,23242,posedarje,Posedarje,city,0.98
+pivac:T141,pivac,T141,Senj,53270,senj-2,Senj,city,0.93
+pivac:T142,pivac,T142,Skradin,22222,skradin,Skradin,city,0.98
+pivac:T144,pivac,T144,Obrovac,23450,obrovac,Obrovac,city,0.98
+pivac:T147,pivac,T147,Trpanj,20240,trpanj,Trpanj,city,0.98
+pivac:T153,pivac,T153,Kaštel Sućurac,21212,kastel-sucurac,Kaštel Sućurac,zipcode,0.98
+pivac:T154,pivac,T154,Korenica,53230,korenica,Korenica,city,0.98
+pivac:T155,pivac,T155,Karlovac,47000,karlovac,Karlovac,city,0.98
+pivac:T156,pivac,T156,Karlovac,47000,karlovac,Karlovac,city,0.98
+pivac:T159,pivac,T159,Slunj,47240,slunj,Slunj,city,0.98
+pivac:T160,pivac,T160,Ogulin,47300,ogulin,Ogulin,city,0.98
+pivac:T161,pivac,T161,Knin,22300,knin,Knin,city,0.98
+pivac:T162,pivac,T162,Otočac,53220,otocac,Otočac,city,0.98
+pivac:T165,pivac,T165,Sisak,44000,sisak,Sisak,city,0.98
+pivac:T168,pivac,T168,Udbina,53234,udbina,Udbina,city,0.98
+pivac:T169,pivac,T169,Zadar,23000,zadar,Zadar,city,0.98
+pivac:T171,pivac,T171,Zvekovica,20210,zvekovica,Zvekovica,city,0.98
+pivac:T172,pivac,T172,Karlovac,47000,karlovac,Karlovac,city,0.98
+pivac:T177,pivac,T177,Ploče,20340,ploce,Ploče,city,0.98
+pivac:T178,pivac,T178,Mokošica,20236,mokosica,Mokošica,city,0.98
+pivac:T182,pivac,T182,Gradac,21330,gradac-2,Gradac,zipcode,0.93
+pivac:T184,pivac,T184,Vrgorac,21276,vrgorac,Vrgorac,city,0.98
+pivac:T185,pivac,T185,Komiža,21485,komiza,Komiža,city,0.98
+pivac:T187,pivac,T187,Vojnić,47220,vojnic,Vojnić,city,0.98
+pivac:T188,pivac,T188,Glina,44400,glina,Glina,city,0.98
+pivac:T189,pivac,T189,Delnice,51300,delnice,Delnice,city,0.98
+pivac:T190,pivac,T190,Vrginmost,44410,vrginmost,Vrginmost,city,0.98
+pivac:T194,pivac,T194,Donji Lapac,53250,donji-lapac,Donji Lapac,city,0.98
+pivac:T196,pivac,T196,Dicmo,21232,prisoje,Prisoje,manual,0.92
+pivac:T203,pivac,T203,Kistanje,22305,kistanje,Kistanje,city,0.98
+pivac:T209,pivac,T209,Duga Resa,47250,duga-resa,Duga Resa,city,0.98
+pivac:T211,pivac,T211,Ugljan,23275,ugljan,Ugljan,zipcode,0.98
+pivac:T214,pivac,T214,Turanj,47000,turanj,Turanj,city,0.90
+pivac:T215,pivac,T215,Topusko,44415,topusko,Topusko,city,0.98
+pivac:T216,pivac,T216,Split,21000,split,Split,city,0.98
+pivac:T217,pivac,T217,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+pivac:T218,pivac,T218,Hrvatska Kostajnica,44430,hrvatska-kostajnica,Hrvatska Kostajnica,city,0.98
+pivac:T222,pivac,T222,Kraljevica,51260,crikvenica,Crikvenica,zipcode,0.90
+pivac:T225,pivac,T225,Rakovica,47245,rakovica,Rakovica,city,0.98
+pivac:T228,pivac,T228,Makarska,21300,makarska,Makarska,city,0.98
+pivac:T231,pivac,T231,Solin,21210,solin,Solin,city,0.98
+pivac:T232,pivac,T232,Lekenik,44272,lekenik,Lekenik,city,0.98
+pivac:T233,pivac,T233,Kamenmost,21262,kamenmost,Kamenmost,city,0.92
+pivac:T234,pivac,T234,Zagreb,10020,zagreb,Zagreb,city,0.90
+pivac:T236,pivac,T236,Brinje,53260,brinje,Brinje,city,0.98
+pivac:T238,pivac,T238,Popovača,44317,popovaca,Popovača,city,0.98
+pivac:T239,pivac,T239,Komin,20344,komin,Komin,city,0.93
+pivac:T242,pivac,T242,Viškovo,51216,viskovo,Viškovo,city,0.98
+pivac:T246,pivac,T246,Sunja,44210,sunja,Sunja,city,0.98
+pivac:T251,pivac,T251,Vrbovsko,51326,vrbovsko,Vrbovsko,city,0.98
+pivac:T252,pivac,T252,Daruvar,43500,daruvar,Daruvar,city,0.98
+pivac:T253,pivac,T253,Pakrac,34550,pakrac,Pakrac,city,0.98
+pivac:T255,pivac,T255,Novska,44330,novska,Novska,city,0.98
+pivac:T256,pivac,T256,Okučani,35430,okucani,Okučani,city,0.98
+pivac:T257,pivac,T257,Grubišno Polje,43290,grubisno-polje,Grubišno Polje,city,0.98
+pivac:T260,pivac,T260,Žminj,52341,zminj,Žminj,city,0.98
+pivac:T264,pivac,T264,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+pivac:T267,pivac,T267,Stobreč,21311,stobrec,Stobreč,zipcode,0.98
+pivac:T269,pivac,T269,Stubičke Toplice,49244,stubicke-toplice,Stubičke Toplice,city,0.98
+pivac:T270,pivac,T270,Makarska,21300,makarska,Makarska,city,0.98
+pivac:T272,pivac,T272,Sračinec,42209,sracinec,Sračinec,city,0.98
+pivac:T273,pivac,T273,Marčan,42207,marcan,Marčan,city,0.98
+pivac:T277,pivac,T277,Bol,21420,bol,Bol,city,0.98
+pivac:T279,pivac,T279,Garešnica,43280,garesnica,Garešnica,city,0.98
+pivac:T280,pivac,T280,Ludbreg,42230,ludbreg,Ludbreg,city,0.98
+pivac:T282,pivac,T282,Lepoglava,42250,lepoglava,Lepoglava,city,0.98
+pivac:T283,pivac,T283,Zabok,49210,zabok,Zabok,city,0.98
+pivac:T285,pivac,T285,Špišić Bukovica,33404,spisic-bukovica,Špišić-Bukovica,city,0.98
+pivac:T288,pivac,T288,Virje,48326,virje,Virje,city,0.98
+pivac:T289,pivac,T289,Đurđevac,48350,djurdjevac,Đurđevac,city,0.98
+pivac:T292,pivac,T292,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+pivac:T295,pivac,T295,Otok,32252,otok-4,Otok,zipcode,0.93
+pivac:T297,pivac,T297,Hum na Sutli,49231,hum-na-sutli,Hum na Sutli,city,0.98
+pivac:T298,pivac,T298,Donja Stubica,49240,donja-stubica,Donja Stubica,city,0.98
+pivac:T301,pivac,T301,Pleternica,34310,pleternica,Pleternica,city,0.98
+pivac:T304,pivac,T304,Klanjec,49290,klanjec,Klanjec,city,0.98
+pivac:T306,pivac,T306,Križ,10314,kriz,Križ,city,0.98
+pivac:T309,pivac,T309,Pitomača,33405,pitomaca,Pitomača,city,0.98
+pivac:T310,pivac,T310,Pula,52100,pula,Pula,city,0.98
+pivac:T313,pivac,T313,Bednja,42253,bednja,Bednja,city,0.98
+pivac:T315,pivac,T315,Klinča Sela,10450,klinca-sela,Klinča Sela,city,0.98
+pivac:T316,pivac,T316,Zlatar,49250,zlatar,Zlatar,city,0.98
+pivac:T318,pivac,T318,Zagreb,10000,zagreb,Zagreb,city,0.98
+pivac:T319,pivac,T319,Pregrada,49218,pregrada,Pregrada,city,0.98
+pivac:T322,pivac,T322,Virovitica,33000,virovitica,Virovitica,city,0.98
+pivac:T323,pivac,T323,Slatina,33520,slatina,Slatina,city,0.93
+pivac:T324,pivac,T324,Čakovec,40000,cakovec,Čakovec,city,0.98
+pivac:T326,pivac,T326,Čakovec,40000,cakovec,Čakovec,city,0.98
+pivac:T329,pivac,T329,Nedelišće,40305,nedelisce,Nedelišće,city,0.98
+pivac:T335,pivac,T335,Zagreb,10040,zagreb,Zagreb,city,0.90
+pivac:T339,pivac,T339,Donji Kraljevec,40320,donji-kraljevec-2,Donji Kraljevec,city,0.93
+pivac:T340,pivac,T340,Mokošica,20236,mokosica,Mokošica,city,0.98
+pivac:T344,pivac,T344,Čačinci,33514,cacinci,Čačinci,city,0.98
+pivac:T346,pivac,T346,Varaždinske Toplice,42223,varazdinske-toplice,Varaždinske Toplice,city,0.98
+pivac:T347,pivac,T347,Mursko Središće,40315,mursko-sredisce,Mursko Središće,city,0.98
+pivac:T349,pivac,T349,Mala Subotica,40321,mala-subotica,Mala Subotica,city,0.98
+pivac:T350,pivac,T350,Čazma,43240,cazma,Čazma,city,0.98
+pivac:T355,pivac,T355,Ivankovo,32281,ivankovo,Ivankovo,zipcode,0.98
+pivac:T360,pivac,T360,Desinić,49216,desinic,Desinić,city,0.98
+pivac:T361,pivac,T361,Mali Lošinj,51550,mali-losinj,Mali Lošinj,city,0.98
+pivac:T367,pivac,T367,Kutina,44320,kutina,Kutina,city,0.98
+pivac:T369,pivac,T369,Oriovac,35250,oriovac,Oriovac,city,0.98
+pivac:T375,pivac,T375,Kutjevo,34340,kutjevo,Kutjevo,city,0.98
+pivac:T377,pivac,T377,Velika,34330,velika,Velika,city,0.98
+pivac:T378,pivac,T378,Nova Kapela,35410,nova-kapela,Nova Kapela,city,0.93
+pivac:T379,pivac,T379,Kloštar Podravski,48362,klostar-podravski,Kloštar Podravski,city,0.98
+pivac:T382,pivac,T382,Rijeka,51000,rijeka,Rijeka,city,0.98
+pivac:T383,pivac,T383,Sesvete,10360,sesvete,Sesvete,city,0.93
+pivac:T384,pivac,T384,Našice,31500,nasice,Našice,city,0.98
+pivac:T385,pivac,T385,Sibinj,35252,sibinj,Sibinj,city,0.98
+pivac:T390,pivac,T390,Otrić-Seoci,20342,otric-seoci,Otrić-Seoci,zipcode,0.98
+pivac:T391,pivac,T391,Tugare,,tugare,Tugare,city,0.95
+pivac:T392,pivac,T392,Runovići,21261,runovic,Runović,manual,0.90
+pivac:T394,pivac,T394,Lastovo,20290,lastovo,Lastovo,city,0.98
+pivac:T396,pivac,T396,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+pivac:T397,pivac,T397,Pisarovina,10451,pisarovina,Pisarovina,city,0.98
+pivac:T398,pivac,T398,Davor,35425,davor,Davor,zipcode,0.98
+pivac:T399,pivac,T399,Zavojane,21275,zavojane,Zavojane,city,0.98
+pivac:T400,pivac,T400,Trilj,21240,trilj,Trilj,city,0.98
+pivac:T402,pivac,T402,Janjina,20246,janjina,Janjina,city,0.98
+pivac:T403,pivac,T403,Stari Mikanovci,32284,stari-mikanovci,Stari Mikanovci,city,0.98
+pivac:T407,pivac,T407,Staševica,20345,stasevica,Staševica,zipcode,0.98
+pivac:T408,pivac,T408,Petrijanec,42206,petrijanec,Petrijanec,city,0.98
+pivac:T409,pivac,T409,Petrinja,44250,petrinja,Petrinja,city,0.98
+pivac:T410,pivac,T410,Metković,20350,metkovic,Metković,city,0.98
+pivac:T411,pivac,T411,Omiš,21310,omis,Omiš,city,0.98
+pivac:T412,pivac,T412,Vrbanja,32254,vrbanja,Vrbanja,zipcode,0.98
+pivac:T413,pivac,T413,Rovišće,43212,rovisce,Rovišće,city,0.98
+pivac:T414,pivac,T414,Vrgorac,21276,vrgorac,Vrgorac,city,0.98
+pivac:T415,pivac,T415,Cerna,32272,cerna,Cerna,city,0.98
+pivac:T416,pivac,T416,Dalj,31226,dalj,Dalj,zipcode,0.98
+pivac:T419,pivac,T419,Konjščina,49282,konjscina,Konjšćina,city,0.98
+pivac:T420,pivac,T420,Jakšić,34308,jaksic,Jakšić,city,0.98
+pivac:T421,pivac,T421,Dubrava,10342,dubrava-3,Dubrava,city,0.93
+pivac:T422,pivac,T422,Dvor,44440,dvor,Dvor,city,0.98
+pivac:T423,pivac,T423,Josipdol,47303,josipdol,Josipdol,city,0.98
+pivac:T424,pivac,T424,Cetingrad,47222,cetingrad,Cetingrad,city,0.98
+pivac:T425,pivac,T425,Kloštar Ivanić,10312,klostar-ivanic,Kloštar Ivanić,city,0.98
+pivac:T426,pivac,T426,Bedekovčina,49221,bedekovcina,Bedekovčina,city,0.98
+pivac:T427,pivac,T427,Ilok,32236,ilok,Ilok,zipcode,0.98
+pivac:T428,pivac,T428,Lički Osik,53201,licki-osik,Lički Osik,city,0.98
+plodine:001,plodine,001,Viškovo,51216,viskovo,Viškovo,city,0.98
+plodine:003,plodine,003,Rijeka,51000,rijeka,Rijeka,city,0.98
+plodine:005,plodine,005,Zadar,23000,zadar,Zadar,city,0.98
+plodine:007,plodine,007,Rijeka,51000,rijeka,Rijeka,city,0.98
+plodine:008,plodine,008,Zagreb,10000,zagreb,Zagreb,city,0.98
+plodine:009,plodine,009,Crikvenica,51260,crikvenica,Crikvenica,zipcode,0.98
+plodine:010,plodine,010,Umag,52470,umag,Umag,city,0.98
+plodine:011,plodine,011,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+plodine:012,plodine,012,Pula,52100,pula,Pula,city,0.98
+plodine:013,plodine,013,Kostrena,51221,kostrena,Kostrena,zipcode,0.98
+plodine:014,plodine,014,Zadar,23000,zadar,Zadar,city,0.98
+plodine:015,plodine,015,Zadar,23000,zadar,Zadar,city,0.98
+plodine:016,plodine,016,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+plodine:017,plodine,017,Varaždin,42000,varazdin,Varaždin,city,0.98
+plodine:018,plodine,018,Vodice,22211,vodice-3,Vodice,city,0.93
+plodine:019,plodine,019,Sisak,44000,sisak,Sisak,city,0.98
+plodine:020,plodine,020,Labin,52220,labin,Labin,city,0.93
+plodine:021,plodine,021,Rijeka,51000,rijeka,Rijeka,city,0.98
+plodine:022,plodine,022,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+plodine:023,plodine,023,Županja,31270,zupanja,Županja,city,0.92
+plodine:024,plodine,024,Virovitica,33000,virovitica,Virovitica,city,0.98
+plodine:026,plodine,026,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+plodine:027,plodine,027,Čakovec,40000,cakovec,Čakovec,city,0.98
+plodine:028,plodine,028,Valpovo,31550,valpovo,Valpovo,city,0.98
+plodine:029,plodine,029,Pitomača,33405,pitomaca,Pitomača,city,0.98
+plodine:030,plodine,030,Osijek,31000,osijek,Osijek,city,0.98
+plodine:031,plodine,031,Buzet,52420,buzet,Buzet,city,0.98
+plodine:032,plodine,032,Našice,31500,nasice,Našice,city,0.98
+plodine:033,plodine,033,Nova Gradiška,35400,nova-gradiska,Nova Gradiška,city,0.98
+plodine:034,plodine,034,Gospić,53000,gospic,Gospić,city,0.98
+plodine:035,plodine,035,Pazin,52000,pazin,Pazin,city,0.98
+plodine:036,plodine,036,Đakovo,31400,djakovo,Đakovo,city,0.98
+plodine:037,plodine,037,Križevci,48260,krizevci,Križevci,city,0.98
+plodine:038,plodine,038,Kutina,44320,kutina,Kutina,city,0.98
+plodine:039,plodine,039,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+plodine:040,plodine,040,Split,21000,split,Split,city,0.98
+plodine:041,plodine,041,Požega,34000,pozega,Požega,city,0.98
+plodine:042,plodine,042,Čazma,43240,cazma,Čazma,city,0.98
+plodine:043,plodine,043,Čepin,31431,cepin,Čepin,city,0.98
+plodine:044,plodine,044,Varaždin,42000,varazdin,Varaždin,city,0.98
+plodine:045,plodine,045,Zagreb,10000,zagreb,Zagreb,city,0.98
+plodine:046,plodine,046,Benkovac,23420,benkovac-2,Benkovac,city,0.93
+plodine:047,plodine,047,Slatina,33520,slatina,Slatina,city,0.93
+plodine:048,plodine,048,Ivanić-Grad,10310,ivanic-grad,Ivanić-Grad,city,0.98
+plodine:049,plodine,049,Ogulin,47300,ogulin,Ogulin,city,0.98
+plodine:050,plodine,050,Rijeka,51000,rijeka,Rijeka,city,0.98
+plodine:051,plodine,051,Poreč,52440,porec-2,Poreč,city,0.93
+plodine:052,plodine,052,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+plodine:053,plodine,053,Osijek,31000,osijek,Osijek,city,0.98
+plodine:054,plodine,054,Split,21000,split,Split,city,0.98
+plodine:055,plodine,055,Zagreb,10000,zagreb,Zagreb,city,0.98
+plodine:056,plodine,056,Matulji,51211,matulji,Matulji,city,0.98
+plodine:059,plodine,059,Novi Vinodolski,51250,novi-vinodolski,Novi Vinodolski,city,0.98
+plodine:060,plodine,060,Zabok,49210,zabok,Zabok,city,0.98
+plodine:061,plodine,061,Rijeka,51000,rijeka,Rijeka,city,0.98
+plodine:062,plodine,062,Ludbreg,42230,ludbreg,Ludbreg,city,0.98
+plodine:063,plodine,063,Jastrebarsko,15450,jastrebarsko,Jastrebarsko,city,0.92
+plodine:064,plodine,064,Zaprešić,10290,zapresic,Zaprešić,city,0.98
+plodine:065,plodine,065,Krk,51500,krk,Krk,city,0.98
+plodine:066,plodine,066,Kukuljanovo,51227,kukuljanovo,Kukuljanovo,zipcode,0.98
+plodine:067,plodine,067,Dugo Selo,10370,dugo-selo,Dugo Selo,city,0.98
+plodine:068,plodine,068,Otočac,53220,otocac,Otočac,city,0.98
+plodine:069,plodine,069,Petrinja,44250,petrinja,Petrinja,city,0.98
+plodine:070,plodine,070,Malinska,51511,malinska,Malinska,city,0.98
+plodine:071,plodine,071,Medulin,52203,medulin,Medulin,zipcode,0.98
+plodine:072,plodine,072,Senj,53270,senj-2,Senj,city,0.93
+plodine:073,plodine,073,Zagreb,10000,zagreb,Zagreb,city,0.98
+plodine:074,plodine,074,Novalja,53291,novalja,Novalja,city,0.98
+plodine:075,plodine,075,Karlovac,47000,karlovac,Karlovac,city,0.98
+plodine:076,plodine,076,Novigrad,52466,novigrad-2,Novigrad,city,0.93
+plodine:081,plodine,081,Cres,51557,cres,Cres,city,0.98
+plodine:082,plodine,082,Pag,23250,pag,Pag,city,0.98
+plodine:083,plodine,083,Rab,51280,rab,Rab,city,0.98
+plodine:084,plodine,084,Trogir,21220,trogir,Trogir,city,0.98
+plodine:085,plodine,085,Fažana,52212,fazana,Fažana,city,0.98
+plodine:086,plodine,086,Pula,52100,pula,Pula,city,0.98
+plodine:087,plodine,087,Nin,23232,nin,Nin,city,0.98
+plodine:088,plodine,088,Lovran,51415,lovran,Lovran,city,0.98
+plodine:090,plodine,090,Tar-Vabriga,52465,vabriga,Vabriga,manual,0.88
+plodine:091,plodine,091,Pula,52100,pula,Pula,city,0.98
+plodine:093,plodine,093,Funtana,52452,funtana,Funtana,zipcode,0.98
+plodine:094,plodine,094,Labin,52220,labin,Labin,city,0.93
+plodine:095,plodine,095,Sveti Filip i Jakov,23207,sveti-filip-i-jakov,Sveti Filip i Jakov,city,0.98
+plodine:096,plodine,096,Kaštel Štafilić,21217,kastel-stafilic,Kaštel Štafilić,zipcode,0.98
+plodine:097,plodine,097,Kastav,51215,kastav,Kastav,zipcode,0.98
+plodine:098,plodine,098,Sukošan,23206,sukosan,Sukošan,city,0.98
+plodine:099,plodine,099,Pakoštane,23211,pakostane,Pakoštane,city,0.98
+plodine:101,plodine,101,Vodnjan,52215,vodnjan,Vodnjan,city,0.98
+plodine:102,plodine,102,Poreč,52440,porec-2,Poreč,city,0.93
+plodine:106,plodine,106,Kaštel Sućurac,21212,kastel-sucurac,Kaštel Sućurac,zipcode,0.98
+plodine:107,plodine,107,Rogoznica,22203,rogoznica,Rogoznica,city,0.98
+plodine:108,plodine,108,Rijeka,51000,rijeka,Rijeka,city,0.98
+plodine:109,plodine,109,Pirovac,22213,pirovac,Pirovac,city,0.98
+plodine:110,plodine,110,Kali,23272,kali,Kali,city,0.92
+plodine:111,plodine,111,Vrsar,52450,vrsar,Vrsar,city,0.98
+plodine:112,plodine,112,Matulji,51211,matulji,Matulji,city,0.98
+plodine:113,plodine,113,Žminj,52341,zminj,Žminj,city,0.98
+plodine:114,plodine,114,Sveta Nedelja,10431,sveta-nedelja,Sveta Nedelja,city,0.98
+plodine:116,plodine,116,Jelsa,21465,jelsa,Jelsa,city,0.98
+plodine:117,plodine,117,Ploče,20340,ploce,Ploče,city,0.98
+plodine:118,plodine,118,Rijeka,51000,rijeka,Rijeka,city,0.98
+plodine:120,plodine,120,Orebić,20250,orebic,Orebić,city,0.98
+plodine:121,plodine,121,Makarska,21300,makarska,Makarska,city,0.98
+plodine:122,plodine,122,Posedarje,23242,posedarje,Posedarje,city,0.98
+plodine:124,plodine,124,Korčula,20260,korcula,Korčula,zipcode,0.98
+plodine:125,plodine,125,Zagreb,10000,zagreb,Zagreb,city,0.98
+plodine:126,plodine,126,Zaostrog,21334,zaostrog,Zaostrog,zipcode,0.98
+plodine:127,plodine,127,Betina,22244,betina,Betina,zipcode,0.98
+plodine:128,plodine,128,Prelog,40323,prelog,Prelog,city,0.98
+plodine:129,plodine,129,Zagreb,10000,zagreb,Zagreb,city,0.98
+plodine:130,plodine,130,Vrbovec,10340,vrbovec,Vrbovec,city,0.98
+plodine:131,plodine,131,Metković,20350,metkovic,Metković,city,0.98
+plodine:136,plodine,136,Opuzen,20355,opuzen,Opuzen,city,0.98
+plodine:137,plodine,137,Rijeka,51000,rijeka,Rijeka,city,0.98
+plodine:138,plodine,138,Korenica,53230,korenica,Korenica,city,0.98
+plodine:139,plodine,139,Sveti Ivan Zelina,10380,sveti-ivan-zelina,Sveti Ivan Zelina,city,0.98
+plodine:140,plodine,140,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+plodine:142,plodine,142,Tribunj,22212,tribunj,Tribunj,zipcode,0.98
+plodine:143,plodine,143,Krapinske Toplice,49217,krapinske-toplice,Krapinske Toplice,city,0.98
+plodine:144,plodine,144,Privlaka,23233,privlaka-2,Privlaka,zipcode,0.93
+plodine:147,plodine,147,Donji Miholjac,31540,donji-miholjac,Donji Miholjac,city,0.98
+plodine:148,plodine,148,Beli Manastir,31300,beli-manastir,Beli Manastir,city,0.98
+plodine:149,plodine,149,Novska,44330,novska,Novska,city,0.98
+plodine:150,plodine,150,Pomer,52100,pomer,Pomer,city,0.98
+plodine:151,plodine,151,Daruvar,43500,daruvar,Daruvar,city,0.98
+plodine:152,plodine,152,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+plodine:153,plodine,153,Opatija,51410,opatija,Opatija,zipcode,0.98
+plodine:154,plodine,154,Varaždinske Toplice,42223,varazdinske-toplice,Varaždinske Toplice,city,0.98
+plodine:156,plodine,156,Novalja,53291,novalja,Novalja,city,0.98
+plodine:159,plodine,159,Čakovec,40000,cakovec,Čakovec,city,0.98
+plodine:161,plodine,161,Pregrada,49218,pregrada,Pregrada,city,0.98
+plodine:162,plodine,162,Vis,21480,vis,Vis,city,0.98
+plodine:163,plodine,163,Pleternica,34310,pleternica,Pleternica,city,0.98
+plodine:166,plodine,166,Donja Stubica,49240,donja-stubica,Donja Stubica,city,0.98
+plodine:167,plodine,167,Rijeka,51000,rijeka,Rijeka,city,0.98
+plodine:168,plodine,168,Lepoglava,42250,lepoglava,Lepoglava,city,0.98
+plodine:169,plodine,169,Pašman,23262,pasman,Pašman,city,0.98
+plodine:170,plodine,170,Vukovar,32000,vukovar,Vukovar,city,0.98
+plodine:171,plodine,171,Rijeka,51000,rijeka,Rijeka,city,0.98
+plodine:172,plodine,172,Poreč,52440,porec-2,Poreč,city,0.93
+plodine:174,plodine,174,Ozalj,47280,ozalj,Ozalj,city,0.98
+plodine:175,plodine,175,Viškovo,51216,viskovo,Viškovo,city,0.98
+plodine:176,plodine,176,Krapina,49000,krapina,Krapina,city,0.98
+plodine:177,plodine,177,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+plodine:178,plodine,178,Buje,52460,buje,Buje,city,0.98
+spar:87001,spar,87001,Varaždin,,varazdin,Varaždin,city,0.95
+spar:87002,spar,87002,Valpovo,,valpovo,Valpovo,city,0.95
+spar:87003,spar,87003,Šibenik,,sibenik-2,Šibenik,city,0.95
+spar:87004,spar,87004,Zadar,,zadar,Zadar,city,0.95
+spar:87005,spar,87005,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87006,spar,87006,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87007,spar,87007,Zadar,,zadar,Zadar,city,0.95
+spar:87008,spar,87008,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87009,spar,87009,Čakovec,,cakovec,Čakovec,city,0.95
+spar:8701,spar,8701,Zadar,,zadar,Zadar,city,0.95
+spar:87011,spar,87011,Rijeka,,rijeka,Rijeka,city,0.95
+spar:87012,spar,87012,Split,,split,Split,city,0.95
+spar:87014,spar,87014,Split,,split,Split,city,0.95
+spar:87015,spar,87015,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87016,spar,87016,Varaždin,,varazdin,Varaždin,city,0.95
+spar:87017,spar,87017,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87018,spar,87018,Varaždin,,varazdin,Varaždin,city,0.95
+spar:87019,spar,87019,Zagreb,,zagreb,Zagreb,city,0.95
+spar:8702,spar,8702,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87020,spar,87020,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87021,spar,87021,Kastav,,kastav,Kastav,city,0.95
+spar:87022,spar,87022,Selce,,selce,Selce,city,0.95
+spar:87023,spar,87023,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87024,spar,87024,Bibinje,,bibinje,Bibinje,city,0.95
+spar:87025,spar,87025,Umag,,umag,Umag,city,0.95
+spar:87026,spar,87026,Rijeka,,rijeka,Rijeka,city,0.95
+spar:87027,spar,87027,Labin,,labin,Labin,city,0.95
+spar:87028,spar,87028,Ludbreg,,ludbreg,Ludbreg,city,0.95
+spar:87029,spar,87029,Zagreb,,zagreb,Zagreb,city,0.95
+spar:8703,spar,8703,Sisak,,sisak,Sisak,city,0.95
+spar:87030,spar,87030,Rijeka,,rijeka,Rijeka,city,0.95
+spar:87031,spar,87031,Buje,,buje,Buje,city,0.95
+spar:87032,spar,87032,Križevci,,krizevci,Križevci,city,0.95
+spar:87033,spar,87033,Požega,,pozega,Požega,city,0.95
+spar:87034,spar,87034,Sesvetski Kraljevec,,sesvetski-kraljevec,Sesvetski Kraljevec,manual,0.92
+spar:87035,spar,87035,Sveti Ivan Zelina,10380,sveti-ivan-zelina,Sveti Ivan Zelina,city,0.98
+spar:87036,spar,87036,Jastrebarsko,,jastrebarsko,Jastrebarsko,city,0.95
+spar:87037,spar,87037,Krapinske Toplice,,krapinske-toplice,Krapinske Toplice,city,0.95
+spar:87038,spar,87038,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87039,spar,87039,Čakovec,,cakovec,Čakovec,city,0.95
+spar:8704,spar,8704,Osijek,,osijek,Osijek,city,0.95
+spar:87040,spar,87040,Novi Marof,,novi-marof,Novi Marof,city,0.95
+spar:87041,spar,87041,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87042,spar,87042,Ivanić-Grad,,ivanic-grad,Ivanić-Grad,city,0.95
+spar:87043,spar,87043,Marija Bistrica,,marija-bistrica,Marija Bistrica,city,0.95
+spar:87044,spar,87044,Vukovar,,vukovar,Vukovar,city,0.95
+spar:87045,spar,87045,Vinkovci,,vinkovci,Vinkovci,city,0.95
+spar:87049,spar,87049,Kaštel Sućurac,21212,kastel-sucurac,Kaštel Sućurac,zipcode,0.98
+spar:8705,spar,8705,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87051,spar,87051,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87052,spar,87052,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87053,spar,87053,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87054,spar,87054,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87055,spar,87055,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87056,spar,87056,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87057,spar,87057,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87058,spar,87058,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87059,spar,87059,Zagreb,,zagreb,Zagreb,city,0.95
+spar:8706,spar,8706,Slavonski Brod,,slavonski-brod,Slavonski Brod,city,0.95
+spar:87060,spar,87060,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87061,spar,87061,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87062,spar,87062,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87063,spar,87063,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87064,spar,87064,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87065,spar,87065,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87066,spar,87066,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87067,spar,87067,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87068,spar,87068,Zaprešić,,zapresic,Zaprešić,city,0.95
+spar:87069,spar,87069,Zagreb,,zagreb,Zagreb,city,0.95
+spar:8707,spar,8707,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87070,spar,87070,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87072,spar,87072,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87073,spar,87073,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87074,spar,87074,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87075,spar,87075,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87076,spar,87076,Velika Gorica,,velika-gorica,Velika Gorica,city,0.95
+spar:87077,spar,87077,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87078,spar,87078,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87079,spar,87079,Zagreb,,zagreb,Zagreb,city,0.95
+spar:8708,spar,8708,Donji Stupnik,10255,donji-stupnik,Donji Stupnik,city,0.98
+spar:87080,spar,87080,Velika Gorica,,velika-gorica,Velika Gorica,city,0.95
+spar:87081,spar,87081,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87082,spar,87082,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87083,spar,87083,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87084,spar,87084,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87085,spar,87085,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87086,spar,87086,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87087,spar,87087,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87088,spar,87088,Slavonski Brod,,slavonski-brod,Slavonski Brod,city,0.95
+spar:87089,spar,87089,Osijek,,osijek,Osijek,city,0.95
+spar:87090,spar,87090,Varaždin,,varazdin,Varaždin,city,0.95
+spar:87091,spar,87091,Koprivnica,,koprivnica,Koprivnica,city,0.95
+spar:87092,spar,87092,Bjelovar,,bjelovar,Bjelovar,city,0.95
+spar:87093,spar,87093,Karlovac,,karlovac,Karlovac,city,0.95
+spar:87094,spar,87094,Vinkovci,,vinkovci,Vinkovci,city,0.95
+spar:87095,spar,87095,Đakovo,31400,djakovo,Đakovo,city,0.98
+spar:87096,spar,87096,Osijek,,osijek,Osijek,city,0.95
+spar:87097,spar,87097,Orahovica,,orahovica,Orahovica,city,0.95
+spar:87098,spar,87098,Grubišno Polje,43290,grubisno-polje,Grubišno Polje,city,0.98
+spar:87099,spar,87099,Pakrac,,pakrac,Pakrac,city,0.95
+spar:87100,spar,87100,Suhopolje,,suhopolje,Suhopolje,city,0.95
+spar:87101,spar,87101,Daruvar,,daruvar,Daruvar,city,0.95
+spar:87102,spar,87102,Pleternica,,pleternica,Pleternica,city,0.95
+spar:87103,spar,87103,Našice,,nasice,Našice,city,0.95
+spar:87104,spar,87104,Rijeka,,rijeka,Rijeka,city,0.95
+spar:87105,spar,87105,Pula,,pula,Pula,city,0.95
+spar:87106,spar,87106,Opatija,,opatija,Opatija,city,0.95
+spar:87107,spar,87107,Poreč,,porec-2,Poreč,city,0.95
+spar:87108,spar,87108,Split,,split,Split,city,0.95
+spar:87109,spar,87109,Knin,,knin,Knin,city,0.95
+spar:8711,spar,8711,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87112,spar,87112,Split,,split,Split,city,0.95
+spar:87119,spar,87119,Zagreb,,zagreb,Zagreb,city,0.95
+spar:8712,spar,8712,Koprivnica,,koprivnica,Koprivnica,city,0.95
+spar:87123,spar,87123,Zlatar,,zlatar,Zlatar,city,0.95
+spar:87124,spar,87124,Ivanec,,ivanec,Ivanec,city,0.95
+spar:87126,spar,87126,Split,,split,Split,city,0.95
+spar:87127,spar,87127,Popovača,,popovaca,Popovača,city,0.95
+spar:8713,spar,8713,Karlovac,,karlovac,Karlovac,city,0.95
+spar:87133,spar,87133,Nin,,nin,Nin,city,0.95
+spar:87134,spar,87134,Donja Stubica,,donja-stubica,Donja Stubica,city,0.95
+spar:87135,spar,87135,Pregrada,,pregrada,Pregrada,city,0.95
+spar:8714,spar,8714,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87140,spar,87140,Ozalj,,ozalj,Ozalj,city,0.95
+spar:87142,spar,87142,Dugo Selo,,dugo-selo,Dugo Selo,city,0.95
+spar:8715,spar,8715,Split,,split,Split,city,0.95
+spar:87155,spar,87155,Čepin,,cepin,Čepin,city,0.95
+spar:87156,spar,87156,Gospić,,gospic,Gospić,city,0.95
+spar:8716,spar,8716,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87167,spar,87167,Senj,,senj-2,Senj,city,0.95
+spar:87169,spar,87169,Pakrac,,pakrac,Pakrac,city,0.95
+spar:8717,spar,8717,Zagreb,,zagreb,Zagreb,city,0.95
+spar:87171,spar,87171,Osijek,,osijek,Osijek,city,0.95
+spar:8718,spar,8718,Split,,split,Split,city,0.95
+spar:8719,spar,8719,Pula,,pula,Pula,city,0.95
+spar:8720,spar,8720,Rijeka,,rijeka,Rijeka,city,0.95
+spar:8721,spar,8721,Rijeka,,rijeka,Rijeka,city,0.95
+spar:8722,spar,8722,Rijeka,,rijeka,Rijeka,city,0.95
+spar:8723,spar,8723,Zadar,,zadar,Zadar,city,0.95
+spar:8725,spar,8725,Osijek,,osijek,Osijek,city,0.95
+spar:8726,spar,8726,Samobor,,samobor,Samobor,city,0.95
+spar:8728,spar,8728,Velika Gorica,,velika-gorica,Velika Gorica,city,0.95
+spar:8729,spar,8729,Kukuljanovo,,kukuljanovo,Kukuljanovo,city,0.95
+studenac:1010,studenac,1010,Kutina,,kutina,Kutina,city,0.95
+studenac:1042,studenac,1042,Popovača,,popovaca,Popovača,city,0.95
+studenac:1062,studenac,1062,Petrinja,,petrinja,Petrinja,city,0.95
+studenac:1078,studenac,1078,Sisak,,sisak,Sisak,city,0.95
+studenac:1350,studenac,1350,Sveti Križ Začretje,,sveti-kriz-zacretje,Sveti Križ Začretje,city,0.95
+studenac:1351,studenac,1351,Pregrada,,pregrada,Pregrada,city,0.95
+studenac:1611,studenac,1611,Jelsa,,jelsa,Jelsa,city,0.95
+studenac:T053,studenac,T053,Imotski,,imotski,Imotski,city,0.95
+studenac:T100,studenac,T100,Omiš,,omis,Omiš,city,0.95
+studenac:T127,studenac,T127,Ploče,,ploce,Ploče,city,0.95
+studenac:T335,studenac,T335,Cista Provo,,cista-provo,Cista Provo,city,0.95
+studenac:T544,studenac,T544,Buzet,,buzet,Buzet,city,0.95
+studenac:T598,studenac,T598,Funtana,,funtana,Funtana,city,0.95
+studenac:T779,studenac,T779,Komiža,,komiza,Komiža,city,0.95
+studenac:T783,studenac,T783,Grohote,,grohote,Grohote,city,0.95
+studenac:T840,studenac,T840,Dubrovnik,,dubrovnik,Dubrovnik,city,0.95
+studenac:T856,studenac,T856,Slunj,,slunj,Slunj,city,0.95
+studenac:T993,studenac,T993,Zaton,,zaton-2,Zaton,city,0.95
+tisak:900020,tisak,900020,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900030,tisak,900030,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900050,tisak,900050,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900210,tisak,900210,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900340,tisak,900340,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900350,tisak,900350,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900360,tisak,900360,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900370,tisak,900370,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900410,tisak,900410,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900470,tisak,900470,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900510,tisak,900510,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900520,tisak,900520,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900560,tisak,900560,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900570,tisak,900570,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900660,tisak,900660,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900690,tisak,900690,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900720,tisak,900720,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900740,tisak,900740,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900750,tisak,900750,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900790,tisak,900790,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900840,tisak,900840,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900860,tisak,900860,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900890,tisak,900890,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:900960,tisak,900960,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901530,tisak,901530,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901550,tisak,901550,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901600,tisak,901600,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901620,tisak,901620,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901650,tisak,901650,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901680,tisak,901680,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901730,tisak,901730,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901750,tisak,901750,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901760,tisak,901760,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901770,tisak,901770,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901790,tisak,901790,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901890,tisak,901890,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901900,tisak,901900,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:901910,tisak,901910,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:902000,tisak,902000,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:902190,tisak,902190,Cavtat,20210,cavtat,Cavtat,city,0.98
+tisak:902200,tisak,902200,Slano,20232,slano,Slano,city,0.98
+tisak:902210,tisak,902210,Ston,20230,ston,Ston,city,0.98
+tisak:902220,tisak,902220,Orebić,20250,orebic,Orebić,city,0.98
+tisak:902230,tisak,902230,Korčula,20260,korcula,Korčula,zipcode,0.98
+tisak:902240,tisak,902240,Blato,20271,blato-2,Blato,zipcode,0.98
+tisak:902250,tisak,902250,Vela Luka,20270,vela-luka,Vela Luka,city,0.98
+tisak:902350,tisak,902350,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:902380,tisak,902380,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:902510,tisak,902510,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+tisak:902530,tisak,902530,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+tisak:902630,tisak,902630,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+tisak:902770,tisak,902770,Križevci,48260,krizevci,Križevci,city,0.98
+tisak:902790,tisak,902790,Daruvar,43500,daruvar,Daruvar,city,0.98
+tisak:903320,tisak,903320,Karlovac,47000,karlovac,Karlovac,city,0.98
+tisak:903340,tisak,903340,Karlovac,47000,karlovac,Karlovac,city,0.98
+tisak:903360,tisak,903360,Karlovac,47000,karlovac,Karlovac,city,0.98
+tisak:903400,tisak,903400,Karlovac,47000,karlovac,Karlovac,city,0.98
+tisak:903420,tisak,903420,Karlovac,47000,karlovac,Karlovac,city,0.98
+tisak:903510,tisak,903510,Duga Resa,47250,duga-resa,Duga Resa,city,0.98
+tisak:903580,tisak,903580,Slunj,47240,slunj,Slunj,city,0.98
+tisak:903690,tisak,903690,Komiža,21485,komiza,Komiža,city,0.98
+tisak:904510,tisak,904510,Makarska,21300,makarska,Makarska,city,0.98
+tisak:904660,tisak,904660,Imotski,21260,imotski,Imotski,city,0.98
+tisak:904670,tisak,904670,Imotski,21260,imotski,Imotski,city,0.98
+tisak:904890,tisak,904890,Našice,31500,nasice,Našice,city,0.98
+tisak:904910,tisak,904910,Našice,31500,nasice,Našice,city,0.98
+tisak:904960,tisak,904960,Našice,31500,nasice,Našice,city,0.98
+tisak:904970,tisak,904970,Đurđenovac,31511,djurdjenovac,Đurđenovac,city,0.98
+tisak:905020,tisak,905020,Orahovica,33515,orahovica,Orahovica,city,0.98
+tisak:905080,tisak,905080,Nova Gradiška,35400,nova-gradiska,Nova Gradiška,city,0.98
+tisak:905090,tisak,905090,Nova Gradiška,35400,nova-gradiska,Nova Gradiška,city,0.98
+tisak:905110,tisak,905110,Nova Gradiška,35400,nova-gradiska,Nova Gradiška,city,0.98
+tisak:905150,tisak,905150,Nova Gradiška,35400,nova-gradiska,Nova Gradiška,city,0.98
+tisak:905200,tisak,905200,Davor,35425,davor,Davor,zipcode,0.98
+tisak:905440,tisak,905440,Osijek,31000,osijek,Osijek,city,0.98
+tisak:905460,tisak,905460,Osijek,31000,osijek,Osijek,city,0.98
+tisak:905490,tisak,905490,Osijek,31000,osijek,Osijek,city,0.98
+tisak:905500,tisak,905500,Osijek,31000,osijek,Osijek,city,0.98
+tisak:905540,tisak,905540,Osijek,31000,osijek,Osijek,city,0.98
+tisak:905610,tisak,905610,Osijek,31000,osijek,Osijek,city,0.98
+tisak:905630,tisak,905630,Osijek,31000,osijek,Osijek,city,0.98
+tisak:905730,tisak,905730,Čepin,31431,cepin,Čepin,city,0.98
+tisak:905790,tisak,905790,Belišće,31551,belisce,Belišće,city,0.98
+tisak:905810,tisak,905810,Valpovo,31550,valpovo,Valpovo,city,0.98
+tisak:905870,tisak,905870,Ploče,20340,ploce,Ploče,city,0.98
+tisak:905980,tisak,905980,Metković,20350,metkovic,Metković,city,0.98
+tisak:906730,tisak,906730,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:906790,tisak,906790,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:906800,tisak,906800,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:906830,tisak,906830,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:906920,tisak,906920,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:906950,tisak,906950,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:906980,tisak,906980,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:907030,tisak,907030,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:907040,tisak,907040,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:907100,tisak,907100,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:907120,tisak,907120,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:907160,tisak,907160,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:907180,tisak,907180,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:907190,tisak,907190,Opatija,51410,opatija,Opatija,zipcode,0.98
+tisak:907200,tisak,907200,Opatija,51410,opatija,Opatija,zipcode,0.98
+tisak:907210,tisak,907210,Opatija,51410,opatija,Opatija,zipcode,0.98
+tisak:907230,tisak,907230,Lovran,51415,lovran,Lovran,city,0.98
+tisak:907260,tisak,907260,Matulji,51211,matulji,Matulji,city,0.98
+tisak:907490,tisak,907490,Sisak,44000,sisak,Sisak,city,0.98
+tisak:907560,tisak,907560,Sisak,44000,sisak,Sisak,city,0.98
+tisak:907640,tisak,907640,Petrinja,44250,petrinja,Petrinja,city,0.98
+tisak:907740,tisak,907740,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+tisak:907770,tisak,907770,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+tisak:907790,tisak,907790,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+tisak:907800,tisak,907800,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+tisak:907870,tisak,907870,Podvinje,35107,podvinje,Podvinje,city,0.98
+tisak:907920,tisak,907920,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+tisak:908000,tisak,908000,Donji Andrijevci,35214,donji-andrijevci,Donji Andrijevci,city,0.98
+tisak:908030,tisak,908030,Oriovac,35250,oriovac,Oriovac,city,0.98
+tisak:908040,tisak,908040,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+tisak:908070,tisak,908070,Požega,34000,pozega,Požega,city,0.98
+tisak:908180,tisak,908180,Požega,34000,pozega,Požega,city,0.98
+tisak:908210,tisak,908210,Pleternica,34310,pleternica,Pleternica,city,0.98
+tisak:908300,tisak,908300,Split,21000,split,Split,city,0.98
+tisak:908420,tisak,908420,Split,21000,split,Split,city,0.98
+tisak:908450,tisak,908450,Split,21000,split,Split,city,0.98
+tisak:908460,tisak,908460,Split,21000,split,Split,city,0.98
+tisak:908580,tisak,908580,Split,21000,split,Split,city,0.98
+tisak:908590,tisak,908590,Split,21000,split,Split,city,0.98
+tisak:908660,tisak,908660,Supetar,21400,supetar,Supetar,city,0.98
+tisak:908670,tisak,908670,Supetar,21400,supetar,Supetar,city,0.98
+tisak:908750,tisak,908750,Trogir,21220,trogir,Trogir,city,0.98
+tisak:908780,tisak,908780,Trogir,21220,trogir,Trogir,city,0.98
+tisak:909060,tisak,909060,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tisak:909080,tisak,909080,Zaton,22215,zaton-3,Zaton,city,0.93
+tisak:909100,tisak,909100,Vodice,22211,vodice-3,Vodice,city,0.93
+tisak:909170,tisak,909170,Tisno,22240,tisno,Tisno,city,0.98
+tisak:909180,tisak,909180,Primošten,22202,primosten,Primošten,city,0.98
+tisak:909290,tisak,909290,Knin,22300,knin,Knin,city,0.98
+tisak:909500,tisak,909500,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tisak:909590,tisak,909590,Umag,52470,umag,Umag,city,0.98
+tisak:909640,tisak,909640,Novigrad,52466,novigrad-2,Novigrad,city,0.93
+tisak:909780,tisak,909780,Varaždin,42000,varazdin,Varaždin,city,0.98
+tisak:909800,tisak,909800,Varaždin,42000,varazdin,Varaždin,city,0.98
+tisak:909810,tisak,909810,Varaždin,42000,varazdin,Varaždin,city,0.98
+tisak:909830,tisak,909830,Varaždin,42000,varazdin,Varaždin,city,0.98
+tisak:909870,tisak,909870,Varaždin,42000,varazdin,Varaždin,city,0.98
+tisak:909900,tisak,909900,Novi Marof,42220,novi-marof,Novi Marof,city,0.98
+tisak:909950,tisak,909950,Čakovec,40000,cakovec,Čakovec,city,0.98
+tisak:909970,tisak,909970,Čakovec,40000,cakovec,Čakovec,city,0.98
+tisak:909980,tisak,909980,Nedelišće,40305,nedelisce,Nedelišće,city,0.98
+tisak:910170,tisak,910170,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+tisak:910200,tisak,910200,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+tisak:910220,tisak,910220,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+tisak:910280,tisak,910280,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+tisak:910430,tisak,910430,Županja,32270,zupanja,Županja,zipcode,0.98
+tisak:910810,tisak,910810,Zadar,23000,zadar,Zadar,city,0.98
+tisak:910820,tisak,910820,Zadar,23000,zadar,Zadar,city,0.98
+tisak:910940,tisak,910940,Zadar,23000,zadar,Zadar,city,0.98
+tisak:910980,tisak,910980,Zadar,23000,zadar,Zadar,city,0.98
+tisak:911060,tisak,911060,Zadar,23000,zadar,Zadar,city,0.98
+tisak:911140,tisak,911140,Preko,23273,preko,Preko,city,0.98
+tisak:911170,tisak,911170,Sveti Filip i Jakov,23207,sveti-filip-i-jakov,Sveti Filip i Jakov,city,0.98
+tisak:911210,tisak,911210,Pakoštane,23211,pakostane,Pakoštane,city,0.98
+tisak:911230,tisak,911230,Benkovac,23420,benkovac-2,Benkovac,city,0.93
+tisak:911270,tisak,911270,Vir,23234,vir,Vir,zipcode,0.98
+tisak:911290,tisak,911290,Sukošan,23206,sukosan,Sukošan,city,0.98
+tisak:911650,tisak,911650,Tenja,31207,tenja,Tenja,city,0.98
+tisak:911660,tisak,911660,Bilje,31327,bilje,Bilje,city,0.98
+tisak:911680,tisak,911680,Beli Manastir,31300,beli-manastir,Beli Manastir,city,0.98
+tisak:911710,tisak,911710,Ilok,32236,ilok,Ilok,zipcode,0.98
+tisak:911790,tisak,911790,Darda,31326,darda,Darda,city,0.98
+tisak:911810,tisak,911810,Kneževi Vinogradi,31309,knezevi-vinogradi,Kneževi Vinogradi,city,0.98
+tisak:911910,tisak,911910,Vir,23234,vir,Vir,zipcode,0.98
+tisak:912620,tisak,912620,Split,21000,split,Split,city,0.98
+tisak:912710,tisak,912710,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:912770,tisak,912770,Sisak,44000,sisak,Sisak,city,0.98
+tisak:912990,tisak,912990,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:913070,tisak,913070,Požega,34000,pozega,Požega,city,0.98
+tisak:913090,tisak,913090,Vukovar,32000,vukovar,Vukovar,city,0.98
+tisak:913100,tisak,913100,Vukovar,32000,vukovar,Vukovar,city,0.98
+tisak:913400,tisak,913400,Cavtat,20210,cavtat,Cavtat,city,0.98
+tisak:913770,tisak,913770,Varaždinske Toplice,42223,varazdinske-toplice,Varaždinske Toplice,city,0.98
+tisak:913950,tisak,913950,Slatina,33520,slatina,Slatina,city,0.93
+tisak:913980,tisak,913980,Slatina,33520,slatina,Slatina,city,0.93
+tisak:914030,tisak,914030,Donji Miholjac,31540,donji-miholjac,Donji Miholjac,city,0.98
+tisak:914080,tisak,914080,Virovitica,33000,virovitica,Virovitica,city,0.98
+tisak:914100,tisak,914100,Suhopolje,33410,suhopolje,Suhopolje,city,0.98
+tisak:914140,tisak,914140,Kutina,44320,kutina,Kutina,city,0.98
+tisak:914260,tisak,914260,Pakrac,34550,pakrac,Pakrac,city,0.98
+tisak:914270,tisak,914270,Lipik,34551,lipik,Lipik,city,0.98
+tisak:914340,tisak,914340,Garešnica,43280,garesnica,Garešnica,city,0.98
+tisak:914890,tisak,914890,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+tisak:914910,tisak,914910,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+tisak:914920,tisak,914920,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+tisak:914930,tisak,914930,Đurđevac,48350,djurdjevac,Đurđevac,city,0.98
+tisak:914960,tisak,914960,Ludbreg,42230,ludbreg,Ludbreg,city,0.98
+tisak:915040,tisak,915040,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+tisak:915100,tisak,915100,Crikvenica,51260,crikvenica,Crikvenica,zipcode,0.98
+tisak:915250,tisak,915250,Ogulin,47300,ogulin,Ogulin,city,0.98
+tisak:915260,tisak,915260,Gospić,53000,gospic,Gospić,city,0.98
+tisak:915270,tisak,915270,Otočac,53220,otocac,Otočac,city,0.98
+tisak:915290,tisak,915290,Korenica,53230,korenica,Korenica,city,0.98
+tisak:915410,tisak,915410,Delnice,51300,delnice,Delnice,city,0.98
+tisak:915420,tisak,915420,Ravna Gora,51314,ravna-gora,Ravna Gora,city,0.98
+tisak:916040,tisak,916040,Senj,53270,senj-2,Senj,city,0.93
+tisak:916080,tisak,916080,Kraljevica,51262,kraljevica,Kraljevica,zipcode,0.98
+tisak:916170,tisak,916170,Krk,51500,krk,Krk,city,0.98
+tisak:916190,tisak,916190,Omišalj,51513,omisalj,Omišalj,zipcode,0.98
+tisak:916210,tisak,916210,Krk,51500,krk,Krk,city,0.98
+tisak:916220,tisak,916220,Baška,51523,baska,Baška,city,0.98
+tisak:916300,tisak,916300,Mali Lošinj,51550,mali-losinj,Mali Lošinj,city,0.98
+tisak:916320,tisak,916320,Cres,51557,cres,Cres,city,0.98
+tisak:916430,tisak,916430,Mali Lošinj,51550,mali-losinj,Mali Lošinj,city,0.98
+tisak:916460,tisak,916460,Labin,52220,labin,Labin,city,0.93
+tisak:916500,tisak,916500,Labin,52220,labin,Labin,city,0.93
+tisak:916630,tisak,916630,Pula,52100,pula,Pula,city,0.98
+tisak:916650,tisak,916650,Pula,52100,pula,Pula,city,0.98
+tisak:916690,tisak,916690,Pula,52100,pula,Pula,city,0.98
+tisak:916760,tisak,916760,Pula,52100,pula,Pula,city,0.98
+tisak:916990,tisak,916990,Žminj,52341,zminj,Žminj,city,0.98
+tisak:917150,tisak,917150,Mlini,20207,mlini,Mlini,city,0.98
+tisak:917200,tisak,917200,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:917310,tisak,917310,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tisak:917480,tisak,917480,Đakovo,31400,djakovo,Đakovo,city,0.98
+tisak:917540,tisak,917540,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:917570,tisak,917570,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:917620,tisak,917620,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:917640,tisak,917640,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:918070,tisak,918070,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:918330,tisak,918330,Mlini,20207,mlini,Mlini,city,0.98
+tisak:918380,tisak,918380,Sibinj,35252,sibinj,Sibinj,city,0.98
+tisak:918390,tisak,918390,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+tisak:918480,tisak,918480,Zadar,23000,zadar,Zadar,city,0.98
+tisak:918500,tisak,918500,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:918530,tisak,918530,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:918560,tisak,918560,Krk,51500,krk,Krk,city,0.98
+tisak:918600,tisak,918600,Ludbreg,42230,ludbreg,Ludbreg,city,0.98
+tisak:918650,tisak,918650,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+tisak:918680,tisak,918680,Sinj,21230,sinj,Sinj,city,0.98
+tisak:918710,tisak,918710,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+tisak:918740,tisak,918740,Osijek,31000,osijek,Osijek,city,0.98
+tisak:918760,tisak,918760,Višnjevac,31220,visnjevac-2,Višnjevac,zipcode,0.93
+tisak:918830,tisak,918830,Varaždin,42000,varazdin,Varaždin,city,0.98
+tisak:918870,tisak,918870,Metković,20350,metkovic,Metković,city,0.98
+tisak:918910,tisak,918910,Samobor,10430,samobor,Samobor,city,0.98
+tisak:919020,tisak,919020,Novi Vinodolski,51250,novi-vinodolski,Novi Vinodolski,city,0.98
+tisak:919190,tisak,919190,Čazma,43240,cazma,Čazma,city,0.98
+tisak:919230,tisak,919230,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+tisak:919250,tisak,919250,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:919310,tisak,919310,Bedekovčina,49221,bedekovcina,Bedekovčina,city,0.98
+tisak:919340,tisak,919340,Krapina,49000,krapina,Krapina,city,0.98
+tisak:919390,tisak,919390,Oroslavje,49243,oroslavje,Oroslavje,city,0.98
+tisak:919400,tisak,919400,Stubičke Toplice,49244,stubicke-toplice,Stubičke Toplice,city,0.98
+tisak:919410,tisak,919410,Donja Stubica,49240,donja-stubica,Donja Stubica,city,0.98
+tisak:919460,tisak,919460,Krapina,49000,krapina,Krapina,city,0.98
+tisak:919490,tisak,919490,Bizovac,31222,bizovac,Bizovac,city,0.98
+tisak:919500,tisak,919500,Dugo Selo,10370,dugo-selo,Dugo Selo,city,0.98
+tisak:919530,tisak,919530,Ivanić-Grad,10310,ivanic-grad,Ivanić-Grad,city,0.98
+tisak:919540,tisak,919540,Ivanić-Grad,10310,ivanic-grad,Ivanić-Grad,city,0.98
+tisak:919600,tisak,919600,Vrbovec,10340,vrbovec,Vrbovec,city,0.98
+tisak:919640,tisak,919640,Sveti Ivan Zelina,10380,sveti-ivan-zelina,Sveti Ivan Zelina,city,0.98
+tisak:919650,tisak,919650,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+tisak:919670,tisak,919670,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+tisak:919770,tisak,919770,Samobor,10430,samobor,Samobor,city,0.98
+tisak:919790,tisak,919790,Samobor,10430,samobor,Samobor,city,0.98
+tisak:919830,tisak,919830,Sveta Nedelja,10431,sveta-nedelja,Sveta Nedelja,city,0.98
+tisak:919880,tisak,919880,Zaprešić,10290,zapresic,Zaprešić,city,0.98
+tisak:919910,tisak,919910,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:919930,tisak,919930,Zagreb,10110,zagreb,Zagreb,city,0.98
+tisak:919940,tisak,919940,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:919970,tisak,919970,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:919980,tisak,919980,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:919990,tisak,919990,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920040,tisak,920040,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920090,tisak,920090,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920160,tisak,920160,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920230,tisak,920230,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920240,tisak,920240,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920250,tisak,920250,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920280,tisak,920280,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920290,tisak,920290,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920300,tisak,920300,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920320,tisak,920320,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920330,tisak,920330,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920350,tisak,920350,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920390,tisak,920390,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:920430,tisak,920430,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+tisak:920440,tisak,920440,Karlovac,47000,karlovac,Karlovac,city,0.98
+tisak:920450,tisak,920450,Čakovec,40000,cakovec,Čakovec,city,0.98
+tisak:920470,tisak,920470,Čakovec,40000,cakovec,Čakovec,city,0.98
+tisak:920480,tisak,920480,Viškovo,51216,viskovo,Viškovo,city,0.98
+tisak:920530,tisak,920530,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+tisak:920540,tisak,920540,Zabok,49210,zabok,Zabok,city,0.98
+tisak:920680,tisak,920680,Novalja,53291,novalja,Novalja,city,0.98
+tisak:920690,tisak,920690,Osijek,31000,osijek,Osijek,city,0.98
+tisak:920720,tisak,920720,Vukovar,32000,vukovar,Vukovar,city,0.98
+tisak:920760,tisak,920760,Osijek,31000,osijek,Osijek,city,0.98
+tisak:920790,tisak,920790,Osijek,31000,osijek,Osijek,city,0.98
+tisak:920800,tisak,920800,Osijek,31000,osijek,Osijek,city,0.98
+tisak:920830,tisak,920830,Đakovo,31400,djakovo,Đakovo,city,0.98
+tisak:920850,tisak,920850,Đakovo,31400,djakovo,Đakovo,city,0.98
+tisak:920890,tisak,920890,Beli Manastir,31300,beli-manastir,Beli Manastir,city,0.98
+tisak:921000,tisak,921000,Osijek,31000,osijek,Osijek,city,0.98
+tisak:921020,tisak,921020,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+tisak:921160,tisak,921160,Osijek,31000,osijek,Osijek,city,0.98
+tisak:921180,tisak,921180,Sračinec,42209,sracinec,Sračinec,city,0.98
+tisak:921190,tisak,921190,Varaždin,42000,varazdin,Varaždin,city,0.98
+tisak:921210,tisak,921210,Trnovec Bartolovečki,42202,trnovec-2,Trnovec,manual,0.95
+tisak:921250,tisak,921250,Sisak,44000,sisak,Sisak,city,0.98
+tisak:921270,tisak,921270,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+tisak:921340,tisak,921340,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:921380,tisak,921380,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:921410,tisak,921410,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:921440,tisak,921440,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:921470,tisak,921470,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:921520,tisak,921520,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+tisak:921560,tisak,921560,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:921570,tisak,921570,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:921580,tisak,921580,Virovitica,33000,virovitica,Virovitica,city,0.98
+tisak:921670,tisak,921670,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:921730,tisak,921730,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:921750,tisak,921750,Hvar,21450,hvar,Hvar,city,0.98
+tisak:921880,tisak,921880,Pitomača,33405,pitomaca,Pitomača,city,0.98
+tisak:921890,tisak,921890,Osijek,31000,osijek,Osijek,city,0.98
+tisak:921930,tisak,921930,Gospić,53000,gospic,Gospić,city,0.98
+tisak:922550,tisak,922550,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:922590,tisak,922590,Jastrebarsko,10450,jastrebarsko,Jastrebarsko,city,0.98
+tisak:922670,tisak,922670,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:922710,tisak,922710,Zadar,23000,zadar,Zadar,city,0.98
+tisak:922740,tisak,922740,Osijek,31000,osijek,Osijek,city,0.98
+tisak:922770,tisak,922770,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:922790,tisak,922790,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+tisak:922820,tisak,922820,Čakovec,40000,cakovec,Čakovec,city,0.98
+tisak:922850,tisak,922850,Samobor,10430,samobor,Samobor,city,0.98
+tisak:922870,tisak,922870,Dugo Selo,10370,dugo-selo,Dugo Selo,city,0.98
+tisak:922970,tisak,922970,Požega,34000,pozega,Požega,city,0.98
+tisak:923060,tisak,923060,Malinska,51511,malinska,Malinska,city,0.98
+tisak:923140,tisak,923140,Njivice,51512,njivice,Njivice,zipcode,0.98
+tisak:923180,tisak,923180,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:923190,tisak,923190,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:923300,tisak,923300,Zaprešić,10290,zapresic,Zaprešić,city,0.98
+tisak:923460,tisak,923460,Kutina,44320,kutina,Kutina,city,0.98
+tisak:923530,tisak,923530,Donja Bistra,10298,donja-bistra,Donja Bistra,city,0.98
+tisak:923560,tisak,923560,Požega,34000,pozega,Požega,city,0.98
+tisak:923590,tisak,923590,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:923610,tisak,923610,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:923690,tisak,923690,Podstrana,21312,podstrana,Podstrana,city,0.98
+tisak:923700,tisak,923700,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:923710,tisak,923710,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:923810,tisak,923810,Osijek,31000,osijek,Osijek,city,0.98
+tisak:923960,tisak,923960,Zadar,23000,zadar,Zadar,city,0.98
+tisak:924050,tisak,924050,Vodnjan,52215,vodnjan,Vodnjan,city,0.98
+tisak:924080,tisak,924080,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:924110,tisak,924110,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:924160,tisak,924160,Makarska,21300,makarska,Makarska,city,0.98
+tisak:924190,tisak,924190,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:924270,tisak,924270,Zadar,23000,zadar,Zadar,city,0.98
+tisak:924330,tisak,924330,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:924340,tisak,924340,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+tisak:924380,tisak,924380,Osijek,31000,osijek,Osijek,city,0.98
+tisak:924400,tisak,924400,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:924410,tisak,924410,Metković,20350,metkovic,Metković,city,0.98
+tisak:924460,tisak,924460,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:924470,tisak,924470,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:924490,tisak,924490,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:924590,tisak,924590,Vela Luka,20270,vela-luka,Vela Luka,city,0.98
+tisak:924700,tisak,924700,Split,21000,split,Split,city,0.98
+tisak:924730,tisak,924730,Split,21000,split,Split,city,0.98
+tisak:924760,tisak,924760,Split,21000,split,Split,city,0.98
+tisak:924770,tisak,924770,Split,21000,split,Split,city,0.98
+tisak:924790,tisak,924790,Split,21000,split,Split,city,0.98
+tisak:924830,tisak,924830,Split,21000,split,Split,city,0.98
+tisak:924850,tisak,924850,Split,21000,split,Split,city,0.98
+tisak:924900,tisak,924900,Split,21000,split,Split,city,0.98
+tisak:924930,tisak,924930,Split,21000,split,Split,city,0.98
+tisak:924970,tisak,924970,Split,21000,split,Split,city,0.98
+tisak:924990,tisak,924990,Split,21000,split,Split,city,0.98
+tisak:925010,tisak,925010,Split,21000,split,Split,city,0.98
+tisak:925020,tisak,925020,Split,21000,split,Split,city,0.98
+tisak:925150,tisak,925150,Split,21000,split,Split,city,0.98
+tisak:925170,tisak,925170,Split,21000,split,Split,city,0.98
+tisak:925190,tisak,925190,Split,21000,split,Split,city,0.98
+tisak:925220,tisak,925220,Split,21000,split,Split,city,0.98
+tisak:925250,tisak,925250,Split,21000,split,Split,city,0.98
+tisak:925270,tisak,925270,Split,21000,split,Split,city,0.98
+tisak:925340,tisak,925340,Trogir,21220,trogir,Trogir,city,0.98
+tisak:925400,tisak,925400,Sinj,21230,sinj,Sinj,city,0.98
+tisak:925420,tisak,925420,Sinj,21230,sinj,Sinj,city,0.98
+tisak:925450,tisak,925450,Trilj,21240,trilj,Trilj,city,0.98
+tisak:925500,tisak,925500,Makarska,21300,makarska,Makarska,city,0.98
+tisak:925610,tisak,925610,Omiš,21310,omis,Omiš,city,0.98
+tisak:925620,tisak,925620,Omiš,21310,omis,Omiš,city,0.98
+tisak:925630,tisak,925630,Dugi Rat,21315,dugi-rat,Dugi Rat,city,0.98
+tisak:925640,tisak,925640,Baška Voda,21320,baska-voda,Baška Voda,city,0.98
+tisak:925670,tisak,925670,Bol,21420,bol,Bol,city,0.98
+tisak:925740,tisak,925740,Supetar,21400,supetar,Supetar,city,0.98
+tisak:925770,tisak,925770,Sutivan,21403,sutivan,Sutivan,zipcode,0.98
+tisak:925780,tisak,925780,Milna,21405,milna,Milna,city,0.98
+tisak:925850,tisak,925850,Grohote,21430,grohote,Grohote,city,0.98
+tisak:925880,tisak,925880,Hvar,21450,hvar,Hvar,city,0.98
+tisak:925890,tisak,925890,Hvar,21450,hvar,Hvar,city,0.98
+tisak:925910,tisak,925910,Stari Grad,21460,stari-grad,Stari Grad,city,0.98
+tisak:925930,tisak,925930,Jelsa,21465,jelsa,Jelsa,city,0.98
+tisak:925980,tisak,925980,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tisak:926010,tisak,926010,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tisak:926080,tisak,926080,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tisak:926110,tisak,926110,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tisak:926130,tisak,926130,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tisak:926160,tisak,926160,Rogoznica,22203,rogoznica,Rogoznica,city,0.98
+tisak:926190,tisak,926190,Vodice,22211,vodice-3,Vodice,city,0.93
+tisak:926200,tisak,926200,Pirovac,22213,pirovac,Pirovac,city,0.98
+tisak:926250,tisak,926250,Murter,22243,murter,Murter,city,0.98
+tisak:926270,tisak,926270,Knin,22300,knin,Knin,city,0.98
+tisak:926290,tisak,926290,Drniš,22320,drnis,Drniš,city,0.98
+tisak:926350,tisak,926350,Zadar,23000,zadar,Zadar,city,0.98
+tisak:926400,tisak,926400,Zadar,23000,zadar,Zadar,city,0.98
+tisak:926420,tisak,926420,Zadar,23000,zadar,Zadar,city,0.98
+tisak:926530,tisak,926530,Vir,23234,vir,Vir,zipcode,0.98
+tisak:926580,tisak,926580,Novalja,53291,novalja,Novalja,city,0.98
+tisak:926610,tisak,926610,Osijek,31000,osijek,Osijek,city,0.98
+tisak:926640,tisak,926640,Kaštel Štafilić,21217,kastel-stafilic,Kaštel Štafilić,zipcode,0.98
+tisak:926740,tisak,926740,Benkovac,23420,benkovac-2,Benkovac,city,0.93
+tisak:926770,tisak,926770,Rovinj,52210,rovinj,Rovinj,city,0.98
+tisak:926790,tisak,926790,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:926810,tisak,926810,Trogir,21220,trogir,Trogir,city,0.98
+tisak:926870,tisak,926870,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+tisak:926880,tisak,926880,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+tisak:927040,tisak,927040,Pula,52100,pula,Pula,city,0.98
+tisak:927070,tisak,927070,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:927130,tisak,927130,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+tisak:927150,tisak,927150,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tisak:927180,tisak,927180,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:927210,tisak,927210,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:927220,tisak,927220,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:927420,tisak,927420,Valpovo,31550,valpovo,Valpovo,city,0.98
+tisak:927440,tisak,927440,Crikvenica,51260,crikvenica,Crikvenica,zipcode,0.98
+tisak:927460,tisak,927460,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tisak:927490,tisak,927490,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:927500,tisak,927500,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:927740,tisak,927740,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:927810,tisak,927810,Marija Bistrica,49246,marija-bistrica,Marija Bistrica,city,0.98
+tisak:927820,tisak,927820,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:927860,tisak,927860,Poreč,52440,porec-2,Poreč,city,0.93
+tisak:927870,tisak,927870,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+tisak:927880,tisak,927880,Umag,52470,umag,Umag,city,0.98
+tisak:927910,tisak,927910,Fažana,52212,fazana,Fažana,city,0.98
+tisak:927950,tisak,927950,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:927970,tisak,927970,Fažana,52212,fazana,Fažana,city,0.98
+tisak:927980,tisak,927980,Poreč,52440,porec-2,Poreč,city,0.93
+tisak:928380,tisak,928380,Pula,52100,pula,Pula,city,0.98
+tisak:928440,tisak,928440,Pula,52100,pula,Pula,city,0.98
+tisak:928460,tisak,928460,Pula,52100,pula,Pula,city,0.98
+tisak:928680,tisak,928680,Ivankovo,32281,ivankovo,Ivankovo,zipcode,0.98
+tisak:928750,tisak,928750,Split,21000,split,Split,city,0.98
+tisak:928780,tisak,928780,Vukovar,32000,vukovar,Vukovar,city,0.98
+tisak:928790,tisak,928790,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+tisak:928830,tisak,928830,Zadar,23000,zadar,Zadar,city,0.98
+tisak:928880,tisak,928880,Zaprešić,10290,zapresic,Zaprešić,city,0.98
+tisak:928920,tisak,928920,Trogir,21220,trogir,Trogir,city,0.98
+tisak:928930,tisak,928930,Zadar,23000,zadar,Zadar,city,0.98
+tisak:928940,tisak,928940,Zadar,23000,zadar,Zadar,city,0.98
+tisak:928960,tisak,928960,Čakovec,40000,cakovec,Čakovec,city,0.98
+tisak:929000,tisak,929000,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:929030,tisak,929030,Osijek,31000,osijek,Osijek,city,0.98
+tisak:929040,tisak,929040,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+tisak:929080,tisak,929080,Karlovac,47000,karlovac,Karlovac,city,0.98
+tisak:929100,tisak,929100,Malinska,51511,malinska,Malinska,city,0.98
+tisak:929140,tisak,929140,Zagreb,10020,zagreb,Zagreb,city,0.90
+tisak:929170,tisak,929170,Split,21000,split,Split,city,0.98
+tisak:929200,tisak,929200,Zagreb,10020,zagreb,Zagreb,city,0.90
+tisak:929210,tisak,929210,Kastav,51215,kastav,Kastav,zipcode,0.98
+tisak:929220,tisak,929220,Pregrada,49218,pregrada,Pregrada,city,0.98
+tisak:929230,tisak,929230,Zabok,49210,zabok,Zabok,city,0.98
+tisak:929250,tisak,929250,Pula,52100,pula,Pula,city,0.98
+tisak:929260,tisak,929260,Zagreb,10020,zagreb,Zagreb,city,0.90
+tisak:929280,tisak,929280,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+tisak:929460,tisak,929460,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+tisak:929470,tisak,929470,Zagreb,10020,zagreb,Zagreb,city,0.90
+tisak:929500,tisak,929500,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:929510,tisak,929510,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tisak:929550,tisak,929550,Sesvetski Kraljevec,10361,sesvetski-kraljevec,Sesvetski Kraljevec,manual,0.90
+tisak:929600,tisak,929600,Virovitica,33000,virovitica,Virovitica,city,0.98
+tisak:929650,tisak,929650,Biograd na Moru,23210,biograd-na-moru,Biograd na Moru,zipcode,0.98
+tisak:929670,tisak,929670,Varaždin,42000,varazdin,Varaždin,city,0.98
+tisak:929680,tisak,929680,Otok,32252,otok-4,Otok,zipcode,0.93
+tisak:929690,tisak,929690,Varaždin,42000,varazdin,Varaždin,city,0.98
+tisak:929700,tisak,929700,Osijek,31000,osijek,Osijek,city,0.98
+tisak:929710,tisak,929710,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tisak:929720,tisak,929720,Varaždin,42000,varazdin,Varaždin,city,0.98
+tisak:929750,tisak,929750,Osijek,31000,osijek,Osijek,city,0.98
+tisak:929760,tisak,929760,Pakrac,34550,pakrac,Pakrac,city,0.98
+tisak:929780,tisak,929780,Karlovac,47000,karlovac,Karlovac,city,0.98
+tisak:929800,tisak,929800,Karlovac,47000,karlovac,Karlovac,city,0.98
+tisak:929810,tisak,929810,Poreč,52440,porec-2,Poreč,city,0.93
+tisak:929820,tisak,929820,Pag,23250,pag,Pag,city,0.98
+tisak:929830,tisak,929830,Popovača,44317,popovaca,Popovača,city,0.98
+tisak:929840,tisak,929840,Mursko Središće,42315,mursko-sredisce,Mursko Središće,city,0.92
+tisak:929870,tisak,929870,Zadar,23000,zadar,Zadar,city,0.98
+tisak:929900,tisak,929900,Ludbreg,42230,ludbreg,Ludbreg,city,0.98
+tisak:929910,tisak,929910,Zaprešić,10290,zapresic,Zaprešić,city,0.98
+tisak:929920,tisak,929920,Čakovec,40000,cakovec,Čakovec,city,0.98
+tisak:929960,tisak,929960,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:930020,tisak,930020,Osijek,31000,osijek,Osijek,city,0.98
+tisak:930030,tisak,930030,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:930070,tisak,930070,Petrinja,44250,petrinja,Petrinja,city,0.98
+tisak:930080,tisak,930080,Rab,51280,rab,Rab,city,0.98
+tisak:930100,tisak,930100,Varaždin,42000,varazdin,Varaždin,city,0.98
+tisak:930130,tisak,930130,Novigrad,52466,novigrad-2,Novigrad,city,0.93
+tisak:930140,tisak,930140,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:930150,tisak,930150,Tribunj,22212,tribunj,Tribunj,zipcode,0.98
+tisak:930280,tisak,930280,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:930300,tisak,930300,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:930330,tisak,930330,Rakovica,47245,rakovica,Rakovica,city,0.98
+tisak:930340,tisak,930340,Karlovac,47104,karlovac,Karlovac,city,0.92
+tisak:930350,tisak,930350,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:930360,tisak,930360,Zabok,49210,zabok,Zabok,city,0.98
+tisak:930380,tisak,930380,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+tisak:930390,tisak,930390,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:930400,tisak,930400,Pula,52100,pula,Pula,city,0.98
+tisak:930420,tisak,930420,Vukovar,32000,vukovar,Vukovar,city,0.98
+tisak:930470,tisak,930470,Dugopolje,21204,dugopolje,Dugopolje,city,0.93
+tisak:930490,tisak,930490,Vodice,22211,vodice-3,Vodice,city,0.93
+tisak:930500,tisak,930500,Đakovo,31400,djakovo,Đakovo,city,0.98
+tisak:930530,tisak,930530,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:930540,tisak,930540,Rijeka,51000,rijeka,Rijeka,city,0.98
+tisak:930550,tisak,930550,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tisak:930600,tisak,930600,Split,21000,split,Split,city,0.98
+tisak:930610,tisak,930610,Bakar,51222,bakar,Bakar,zipcode,0.98
+tisak:930620,tisak,930620,Varaždin,42000,varazdin,Varaždin,city,0.98
+tisak:930630,tisak,930630,Split,21000,split,Split,city,0.98
+tisak:930670,tisak,930670,Vodice,22211,vodice-3,Vodice,city,0.93
+tisak:930700,tisak,930700,Novi Marof,42220,novi-marof,Novi Marof,city,0.98
+tisak:930710,tisak,930710,Čakovec,40000,cakovec,Čakovec,city,0.98
+tisak:930720,tisak,930720,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:930740,tisak,930740,Osijek,31000,osijek,Osijek,city,0.98
+tisak:930750,tisak,930750,Ivanec,42240,ivanec,Ivanec,city,0.98
+tisak:930760,tisak,930760,Zadar,23000,zadar,Zadar,city,0.98
+tisak:930770,tisak,930770,Pula,52100,pula,Pula,city,0.98
+tisak:930780,tisak,930780,Osijek,31000,osijek,Osijek,city,0.98
+tisak:930790,tisak,930790,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+tisak:930810,tisak,930810,Ivanec,42240,ivanec,Ivanec,city,0.98
+tisak:930820,tisak,930820,Petrinja,44250,petrinja,Petrinja,city,0.98
+tisak:930830,tisak,930830,Split,21000,split,Split,city,0.98
+tisak:930840,tisak,930840,Osijek,31000,osijek,Osijek,city,0.98
+tisak:930850,tisak,930850,Sisak,44000,sisak,Sisak,city,0.98
+tisak:930860,tisak,930860,Vrbovec,10340,vrbovec,Vrbovec,city,0.98
+tisak:930880,tisak,930880,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:930890,tisak,930890,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+tisak:930900,tisak,930900,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+tisak:930910,tisak,930910,Novska,44330,novska,Novska,city,0.98
+tisak:930920,tisak,930920,Lučko,10250,lucko,Lučko,city,0.98
+tisak:930930,tisak,930930,Prelog,40323,prelog,Prelog,city,0.98
+tisak:930940,tisak,930940,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:930950,tisak,930950,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:930960,tisak,930960,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:930970,tisak,930970,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:930980,tisak,930980,Zagreb,10000,zagreb,Zagreb,city,0.98
+tisak:931000,tisak,931000,Turčin,42204,turcin,Turčin,city,0.98
+tommy:10100,tommy,10100,Split,21000,split,Split,city,0.98
+tommy:10100#2,tommy,10100,Split,21000,split,Split,city,0.98
+tommy:10108,tommy,10108,Split,21000,split,Split,city,0.98
+tommy:10108#2,tommy,10108,Split,21000,split,Split,city,0.98
+tommy:10109,tommy,10109,Split,21000,split,Split,city,0.98
+tommy:10109#2,tommy,10109,Split,21000,split,Split,city,0.98
+tommy:10110,tommy,10110,Kaštel Stari,21216,kastel-stari,Kaštel Stari,city,0.98
+tommy:10110#2,tommy,10110,Kaštel Stari,21216,kastel-stari,Kaštel Stari,city,0.98
+tommy:10125,tommy,10125,Metković,20350,metkovic,Metković,city,0.98
+tommy:10125#2,tommy,10125,Metković,20350,metkovic,Metković,city,0.98
+tommy:10126,tommy,10126,Strožanac,21312,strozanac-donji,Strožanac - Donji,manual,0.90
+tommy:10126#2,tommy,10126,Strožanac,21312,strozanac-donji,Strožanac - Donji,manual,0.90
+tommy:10127,tommy,10127,Opuzen,20355,opuzen,Opuzen,city,0.98
+tommy:10127#2,tommy,10127,Opuzen,20355,opuzen,Opuzen,city,0.98
+tommy:10128,tommy,10128,Split,21000,split,Split,city,0.98
+tommy:10128#2,tommy,10128,Split,21000,split,Split,city,0.98
+tommy:10130,tommy,10130,Sinj,21230,sinj,Sinj,city,0.98
+tommy:10130#2,tommy,10130,Sinj,21230,sinj,Sinj,city,0.98
+tommy:10132,tommy,10132,Novi Vinodolski,51250,novi-vinodolski,Novi Vinodolski,city,0.98
+tommy:10132#2,tommy,10132,Novi Vinodolski,51250,novi-vinodolski,Novi Vinodolski,city,0.98
+tommy:10136,tommy,10136,Split,21000,split,Split,city,0.98
+tommy:10136#2,tommy,10136,Split,21000,split,Split,city,0.98
+tommy:10140,tommy,10140,Split,21000,split,Split,city,0.98
+tommy:10140#2,tommy,10140,Split,21000,split,Split,city,0.98
+tommy:10142,tommy,10142,Zagreb,10000,zagreb,Zagreb,city,0.98
+tommy:10142#2,tommy,10142,Zagreb,10000,zagreb,Zagreb,city,0.98
+tommy:10143,tommy,10143,Samobor,10430,samobor,Samobor,city,0.98
+tommy:10143#2,tommy,10143,Samobor,10430,samobor,Samobor,city,0.98
+tommy:10145,tommy,10145,Drniš,22320,drnis,Drniš,city,0.98
+tommy:10145#2,tommy,10145,Drniš,22320,drnis,Drniš,city,0.98
+tommy:10146,tommy,10146,Zadar,23000,zadar,Zadar,city,0.98
+tommy:10146#2,tommy,10146,Zadar,23000,zadar,Zadar,city,0.98
+tommy:10147,tommy,10147,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tommy:10147#2,tommy,10147,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tommy:10151,tommy,10151,Makarska,21300,makarska,Makarska,city,0.98
+tommy:10151#2,tommy,10151,Makarska,21300,makarska,Makarska,city,0.98
+tommy:10152,tommy,10152,Makarska,21300,makarska,Makarska,city,0.98
+tommy:10152#2,tommy,10152,Makarska,21300,makarska,Makarska,city,0.98
+tommy:10155,tommy,10155,Bestovje,10437,bestovje,Bestovje,city,0.98
+tommy:10155#2,tommy,10155,Bestovje,10437,bestovje,Bestovje,city,0.98
+tommy:10160,tommy,10160,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tommy:10160#2,tommy,10160,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tommy:10161,tommy,10161,Split,21000,split,Split,city,0.98
+tommy:10161#2,tommy,10161,Split,21000,split,Split,city,0.98
+tommy:10169,tommy,10169,Sinj,21230,sinj,Sinj,city,0.98
+tommy:10169#2,tommy,10169,Sinj,21230,sinj,Sinj,city,0.98
+tommy:10175,tommy,10175,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tommy:10175#2,tommy,10175,Dubrovnik,20000,dubrovnik,Dubrovnik,zipcode,0.98
+tommy:10176,tommy,10176,Vela Luka,20270,vela-luka,Vela Luka,city,0.98
+tommy:10176#2,tommy,10176,Vela Luka,20270,vela-luka,Vela Luka,city,0.98
+tommy:10179,tommy,10179,Okrug Gornji,21223,okrug-gornji,Okrug Gornji,city,0.98
+tommy:10179#2,tommy,10179,Okrug Gornji,21223,okrug-gornji,Okrug Gornji,city,0.98
+tommy:10180,tommy,10180,Korčula,20260,korcula,Korčula,zipcode,0.98
+tommy:10180#2,tommy,10180,Korčula,20260,korcula,Korčula,zipcode,0.98
+tommy:10181,tommy,10181,Rijeka,51000,rijeka,Rijeka,city,0.98
+tommy:10181#2,tommy,10181,Rijeka,51000,rijeka,Rijeka,city,0.98
+tommy:10182,tommy,10182,Benkovac,23420,benkovac-2,Benkovac,city,0.93
+tommy:10182#2,tommy,10182,Benkovac,23420,benkovac-2,Benkovac,city,0.93
+tommy:10183,tommy,10183,Dugopolje,21204,dugopolje,Dugopolje,city,0.93
+tommy:10183#2,tommy,10183,Dugopolje,21204,dugopolje,Dugopolje,city,0.93
+tommy:10190,tommy,10190,Solin,21210,solin,Solin,city,0.98
+tommy:10190#2,tommy,10190,Solin,21210,solin,Solin,city,0.98
+tommy:10196,tommy,10196,Stari Grad,21460,stari-grad,Stari Grad,city,0.98
+tommy:10196#2,tommy,10196,Stari Grad,21460,stari-grad,Stari Grad,city,0.98
+tommy:10199,tommy,10199,Vis,21480,vis,Vis,city,0.98
+tommy:10199#2,tommy,10199,Vis,21480,vis,Vis,city,0.98
+tommy:10200,tommy,10200,Split,21000,split,Split,city,0.98
+tommy:10200#2,tommy,10200,Split,21000,split,Split,city,0.98
+tommy:10226,tommy,10226,Gračac,23440,gracac,Gračac,city,0.93
+tommy:10226#2,tommy,10226,Gračac,23440,gracac,Gračac,city,0.93
+tommy:10246,tommy,10246,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tommy:10246#2,tommy,10246,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tommy:10250,tommy,10250,Vir,23234,vir,Vir,zipcode,0.98
+tommy:10250#2,tommy,10250,Vir,23234,vir,Vir,zipcode,0.98
+tommy:10260,tommy,10260,Tar,52465,tar,Tar,city,0.98
+tommy:10260#2,tommy,10260,Tar,52465,tar,Tar,city,0.98
+tommy:10270,tommy,10270,Kaštel Novi,21216,kastel-novi,Kaštel Novi,city,0.98
+tommy:10270#2,tommy,10270,Kaštel Novi,21216,kastel-novi,Kaštel Novi,city,0.98
+tommy:10280,tommy,10280,Nin,23232,nin,Nin,city,0.98
+tommy:10280#2,tommy,10280,Nin,23232,nin,Nin,city,0.98
+tommy:10283,tommy,10283,Opatija,51410,opatija,Opatija,zipcode,0.98
+tommy:10283#2,tommy,10283,Opatija,51410,opatija,Opatija,zipcode,0.98
+tommy:10290,tommy,10290,Rab,51280,rab,Rab,city,0.98
+tommy:10290#2,tommy,10290,Rab,51280,rab,Rab,city,0.98
+tommy:10291,tommy,10291,Rogoznica,22203,rogoznica,Rogoznica,city,0.98
+tommy:10291#2,tommy,10291,Rogoznica,22203,rogoznica,Rogoznica,city,0.98
+tommy:10297,tommy,10297,Primošten,22202,primosten,Primošten,city,0.98
+tommy:10297#2,tommy,10297,Primošten,22202,primosten,Primošten,city,0.98
+tommy:10300,tommy,10300,Vodice,22211,vodice-3,Vodice,city,0.93
+tommy:10300#2,tommy,10300,Vodice,22211,vodice-3,Vodice,city,0.93
+tommy:10303,tommy,10303,Vir,23234,vir,Vir,zipcode,0.98
+tommy:10303#2,tommy,10303,Vir,23234,vir,Vir,zipcode,0.98
+tommy:10304,tommy,10304,Zadar,23000,zadar,Zadar,city,0.98
+tommy:10304#2,tommy,10304,Zadar,23000,zadar,Zadar,city,0.98
+tommy:10305,tommy,10305,Zadar,23000,zadar,Zadar,city,0.98
+tommy:10305#2,tommy,10305,Zadar,23000,zadar,Zadar,city,0.98
+tommy:10311,tommy,10311,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tommy:10311#2,tommy,10311,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tommy:10312,tommy,10312,Privlaka,23233,privlaka-2,Privlaka,zipcode,0.93
+tommy:10312#2,tommy,10312,Privlaka,23233,privlaka-2,Privlaka,zipcode,0.93
+tommy:10314,tommy,10314,Novalja,53291,novalja,Novalja,city,0.98
+tommy:10314#2,tommy,10314,Novalja,53291,novalja,Novalja,city,0.98
+tommy:10316,tommy,10316,Jezera,22242,jezera,Jezera,zipcode,0.98
+tommy:10316#2,tommy,10316,Jezera,22242,jezera,Jezera,zipcode,0.98
+tommy:10317,tommy,10317,Malinska,51511,malinska,Malinska,city,0.98
+tommy:10317#2,tommy,10317,Malinska,51511,malinska,Malinska,city,0.98
+tommy:10322,tommy,10322,Biograd na Moru,23210,biograd-na-moru,Biograd na Moru,zipcode,0.98
+tommy:10323,tommy,10323,Supetar,21400,supetar,Supetar,city,0.98
+tommy:10323#2,tommy,10323,Supetar,21400,supetar,Supetar,city,0.98
+tommy:10325,tommy,10325,Baška,51523,baska,Baška,city,0.98
+tommy:10325#2,tommy,10325,Baška,51523,baska,Baška,city,0.98
+tommy:10327,tommy,10327,Starigrad,23244,starigrad-3,Starigrad,city,0.93
+tommy:10327#2,tommy,10327,Starigrad,23244,starigrad-3,Starigrad,city,0.93
+tommy:10328,tommy,10328,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tommy:10328#2,tommy,10328,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+tommy:10329,tommy,10329,Makarska,21300,makarska,Makarska,city,0.98
+tommy:10329#2,tommy,10329,Makarska,21300,makarska,Makarska,city,0.98
+tommy:10332,tommy,10332,Krk,51500,krk,Krk,city,0.98
+tommy:10332#2,tommy,10332,Krk,51500,krk,Krk,city,0.98
+tommy:10333,tommy,10333,Podstrana,21312,podstrana,Podstrana,city,0.98
+tommy:10333#2,tommy,10333,Podstrana,21312,podstrana,Podstrana,city,0.98
+tommy:10335,tommy,10335,Orebić,20250,orebic,Orebić,city,0.98
+tommy:10335#2,tommy,10335,Orebić,20250,orebic,Orebić,city,0.98
+tommy:10337,tommy,10337,Preko,23273,preko,Preko,city,0.98
+tommy:10337#2,tommy,10337,Preko,23273,preko,Preko,city,0.98
+tommy:10338,tommy,10338,Vir,23234,vir,Vir,zipcode,0.98
+tommy:10338#2,tommy,10338,Vir,23234,vir,Vir,zipcode,0.98
+tommy:10339,tommy,10339,Rakovica,47245,rakovica,Rakovica,city,0.98
+tommy:10339#2,tommy,10339,Rakovica,47245,rakovica,Rakovica,city,0.98
+tommy:10340,tommy,10340,Jelsa,21450,jelsa,Jelsa,city,0.90
+tommy:10340#2,tommy,10340,Jelsa,21450,jelsa,Jelsa,city,0.90
+tommy:10342,tommy,10342,Pula,52100,pula,Pula,city,0.98
+tommy:10342#2,tommy,10342,Pula,52100,pula,Pula,city,0.98
+tommy:10343,tommy,10343,Ražanac,23248,razanac,Ražanac,city,0.98
+tommy:10343#2,tommy,10343,Ražanac,23248,razanac,Ražanac,city,0.98
+tommy:10344,tommy,10344,Imotski,21260,imotski,Imotski,city,0.98
+tommy:10344#2,tommy,10344,Imotski,21260,imotski,Imotski,city,0.98
+tommy:10346,tommy,10346,Plano,21220,plano,Plano,city,0.98
+tommy:10346#2,tommy,10346,Plano,21220,plano,Plano,city,0.98
+tommy:10347,tommy,10347,Okrug Gornji,21233,okrug-gornji,Okrug Gornji,city,0.90
+tommy:10347#2,tommy,10347,Okrug Gornji,21233,okrug-gornji,Okrug Gornji,city,0.90
+tommy:10350,tommy,10350,Tkon,23212,tkon,Tkon,city,0.98
+tommy:10350#2,tommy,10350,Tkon,23212,tkon,Tkon,city,0.98
+tommy:10351,tommy,10351,Sesvete,10360,sesvete,Sesvete,city,0.93
+tommy:10351#2,tommy,10351,Sesvete,10360,sesvete,Sesvete,city,0.93
+tommy:10353,tommy,10353,Selca,21425,selca-2,Selca,city,0.93
+tommy:10353#2,tommy,10353,Selca,21425,selca-2,Selca,city,0.93
+tommy:10355,tommy,10355,Sukošan,23206,sukosan,Sukošan,city,0.98
+tommy:10355#2,tommy,10355,Sukošan,23206,sukosan,Sukošan,city,0.98
+tommy:10356,tommy,10356,Sali,23281,sali,Sali,city,0.98
+tommy:10356#2,tommy,10356,Sali,23281,sali,Sali,city,0.98
+tommy:10362,tommy,10362,Vrsi,23235,vrsi,Vrsi,city,0.98
+tommy:10362#2,tommy,10362,Vrsi,23235,vrsi,Vrsi,city,0.98
+tommy:10364,tommy,10364,Solin,21210,solin,Solin,city,0.98
+tommy:10364#2,tommy,10364,Solin,21210,solin,Solin,city,0.98
+tommy:10365,tommy,10365,Šestanovac,21250,sestanovac,Šestanovac,city,0.98
+tommy:10365#2,tommy,10365,Šestanovac,21250,sestanovac,Šestanovac,city,0.98
+trgocentar:P060,trgocentar,P060,Zaprešić,,zapresic,Zaprešić,city,0.95
+trgocentar:P080,trgocentar,P080,Zabok,,zabok,Zabok,city,0.95
+trgocentar:P100,trgocentar,P100,Sveti Križ Začretje,,sveti-kriz-zacretje,Sveti Križ Začretje,city,0.95
+trgocentar:P120,trgocentar,P120,Sveti Ivan Zelina,,sveti-ivan-zelina,Sveti Ivan Zelina,city,0.95
+trgocentar:P195,trgocentar,P195,Zlatar,,zlatar,Zlatar,city,0.95
+trgocentar:P220,trgocentar,P220,Hum na Sutli,,hum-na-sutli,Hum na Sutli,city,0.95
+zoocity:02,zoocity,02,Zagreb,10000,zagreb,Zagreb,city,0.98
+zoocity:03,zoocity,03,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+zoocity:04,zoocity,04,Varaždin,42000,varazdin,Varaždin,city,0.98
+zoocity:06,zoocity,06,Zagreb,10000,zagreb,Zagreb,city,0.98
+zoocity:07,zoocity,07,Karlovac,47000,karlovac,Karlovac,city,0.98
+zoocity:08,zoocity,08,Zagreb,10000,zagreb,Zagreb,city,0.98
+zoocity:09,zoocity,09,Zagreb,10000,zagreb,Zagreb,city,0.98
+zoocity:10,zoocity,10,Split,21000,split,Split,city,0.98
+zoocity:11,zoocity,11,Zadar,23000,zadar,Zadar,city,0.98
+zoocity:15,zoocity,15,Zagreb,10000,zagreb,Zagreb,city,0.98
+zoocity:17,zoocity,17,Šibenik,22000,sibenik-2,Šibenik,city,0.93
+zoocity:19,zoocity,19,Čakovec,40000,cakovec,Čakovec,city,0.98
+zoocity:22,zoocity,22,Koprivnica,48000,koprivnica,Koprivnica,city,0.98
+zoocity:24,zoocity,24,Zagreb,10000,zagreb,Zagreb,city,0.98
+zoocity:25,zoocity,25,Zagreb,10000,zagreb,Zagreb,city,0.98
+zoocity:26,zoocity,26,Zagreb,10000,zagreb,Zagreb,city,0.98
+zoocity:27,zoocity,27,Samobor,10430,samobor,Samobor,city,0.98
+zoocity:28,zoocity,28,Donji Kneginec,42204,donji-kneginec,Donji Kneginec,city,0.98
+zoocity:29,zoocity,29,Pula,52100,pula,Pula,city,0.98
+zoocity:30,zoocity,30,Osijek,31000,osijek,Osijek,city,0.98
+zoocity:31,zoocity,31,Zagreb,10000,zagreb,Zagreb,city,0.98
+zoocity:32,zoocity,32,Pula,52100,pula,Pula,city,0.98
+zoocity:33,zoocity,33,Zagreb,10000,zagreb,Zagreb,city,0.98
+zoocity:34,zoocity,34,Zabok,49210,zabok,Zabok,city,0.98
+zoocity:35,zoocity,35,Trogir,21220,trogir,Trogir,city,0.98
+zoocity:36,zoocity,36,Rovinj,52210,rovinj,Rovinj,city,0.98
+zoocity:37,zoocity,37,Split,21000,split,Split,city,0.98
+zoocity:38,zoocity,38,Split,21000,split,Split,city,0.98
+zoocity:39,zoocity,39,Kaštel Sućurac,21212,kastel-sucurac,Kaštel Sućurac,zipcode,0.98
+zoocity:40,zoocity,40,Ludbreg,42230,ludbreg,Ludbreg,city,0.98
+zoocity:41,zoocity,41,Zagreb,10000,zagreb,Zagreb,city,0.98
+zoocity:42,zoocity,42,Velika Gorica,10410,velika-gorica,Velika Gorica,city,0.98
+zoocity:43,zoocity,43,Zadar,23000,zadar,Zadar,city,0.98
+zoocity:44,zoocity,44,Gospić,53000,gospic,Gospić,city,0.98
+zoocity:45,zoocity,45,Zadar,23000,zadar,Zadar,city,0.98
+zoocity:46,zoocity,46,Daruvar,43500,daruvar,Daruvar,city,0.98
+zoocity:47,zoocity,47,Kukuljanovo,51227,kukuljanovo,Kukuljanovo,zipcode,0.98
+zoocity:48,zoocity,48,Vinkovci,32100,vinkovci,Vinkovci,city,0.98
+zoocity:49,zoocity,49,Zagreb,10000,zagreb,Zagreb,city,0.98
+zoocity:50,zoocity,50,Labin,52220,labin,Labin,city,0.93
+zoocity:51,zoocity,51,Zagreb,10000,zagreb,Zagreb,city,0.98
+zoocity:52,zoocity,52,Pazin,52000,pazin,Pazin,city,0.98
+zoocity:53,zoocity,53,Čakovec,40000,cakovec,Čakovec,city,0.98
+zoocity:54,zoocity,54,Novi Marof,42220,novi-marof,Novi Marof,city,0.98
+zoocity:55,zoocity,55,Đakovo,31400,djakovo,Đakovo,city,0.98
+zoocity:56,zoocity,56,Karlovac,47000,karlovac,Karlovac,city,0.98
+zoocity:57,zoocity,57,Sisak,44000,sisak,Sisak,city,0.98
+zoocity:58,zoocity,58,Slavonski Brod,35000,slavonski-brod,Slavonski Brod,city,0.98
+zoocity:59,zoocity,59,Požega,34000,pozega,Požega,city,0.98
+zoocity:60,zoocity,60,Vukovar,32000,vukovar,Vukovar,city,0.98
+zoocity:61,zoocity,61,Dugo Selo,10370,dugo-selo,Dugo Selo,city,0.98
+zoocity:62,zoocity,62,Virovitica,33000,virovitica,Virovitica,city,0.98
+zoocity:63,zoocity,63,Krapina,49000,krapina,Krapina,city,0.98
+zoocity:64,zoocity,64,Donji Kneginec,42204,donji-kneginec,Donji Kneginec,city,0.98
+zoocity:65,zoocity,65,Osijek,31000,osijek,Osijek,city,0.98
+zoocity:66,zoocity,66,Ivanec,42240,ivanec,Ivanec,city,0.98
+zoocity:67,zoocity,67,Nova Gradiška,35400,nova-gradiska,Nova Gradiška,city,0.98
+zoocity:68,zoocity,68,Rugvica,10370,rugvica,Rugvica,city,0.98
+zoocity:69,zoocity,69,Zagreb,10360,zagreb,Zagreb,city,0.90
+zoocity:70,zoocity,70,Osijek,31000,osijek,Osijek,city,0.98
+zoocity:71,zoocity,71,Rijeka,51000,rijeka,Rijeka,city,0.98
+zoocity:72,zoocity,72,Knin,22300,knin,Knin,city,0.98
+zoocity:73,zoocity,73,Sinj,21230,sinj,Sinj,city,0.98
+zoocity:74,zoocity,74,Samobor,10430,samobor,Samobor,city,0.98
+zoocity:76,zoocity,76,Bjelovar,43000,bjelovar,Bjelovar,city,0.98
+zoocity:77,zoocity,77,Ogulin,47300,ogulin,Ogulin,city,0.98
+zoocity:webshop,zoocity,webshop,,,,,manual-pending,0.00
