@@ -291,10 +291,16 @@ def test_add_many_prices_roundtrips_provenance(monkeypatch):
             try:
                 chain_id = await db.add_chain(Chain(code="provtest"))
                 store_id = await db.add_store(Store(chain_id=chain_id, code="S1"))
+                # ChainProduct.product_id is a non-Optional int; create the
+                # product row first (add_ean is idempotent per issue #112).
+                product_db_id = await db.add_ean("1234567890123")
                 await db.add_many_chain_products(
                     [
                         ChainProduct(
-                            chain_id=chain_id, product_id=None, code="P1", name="Test"
+                            chain_id=chain_id,
+                            product_id=product_db_id,
+                            code="P1",
+                            name="Test",
                         )
                     ]
                 )
