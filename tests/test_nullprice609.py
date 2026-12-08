@@ -186,6 +186,10 @@ def test_null_eff_price_basket_row_does_not_500(api):
             "chain": "spar",
             "chain_name": s2["chain_name"],
             "store_code": "S2",
+            # Issue cjena-hr#800 (additive): ranking rows carry store_type.
+            # The fake store rows predate the column and honestly yield null
+            # ("unknown type", the #562 contract).
+            "store_type": None,
             "total": 3.50,
         }
     ]

@@ -1,0 +1,15 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/cjena-crawler/baskettype-800/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/cjena-crawler/baskettype-800
+configfile: pyproject.toml
+plugins: anyio-4.14.2, platformdirs-4.14.9
+collecting ... collected 5 items
+
+tests/test_basket_store_type_800.py::test_basket_store_rows_carry_non_null_store_type PASSED [ 20%]
+tests/test_basket_store_type_800.py::test_basket_ranking_rows_carry_non_null_store_type PASSED [ 40%]
+tests/test_basket_store_type_800.py::test_plan_single_object_carries_store_type PASSED [ 60%]
+tests/test_basket_store_type_800.py::test_plan_pair_objects_carry_store_type PASSED [ 80%]
+tests/test_basket_store_type_800.py::test_plan_three_store_objects_carry_store_type PASSED [100%]
+
+============================== 5 passed in 1.97s ===============================

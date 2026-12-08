@@ -300,7 +300,7 @@ async def _radius_widen_stores(
         rows = await _v2db().fetch(
             """
             SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
-                   s.address AS address
+                   s.address AS address, s.type AS store_type
             FROM public.stores s
             JOIN public.chains c ON c.id = s.chain_id
             WHERE s.earth_point IS NOT NULL
@@ -2493,6 +2493,12 @@ async def basket(
             "chain": s["chain"],
             "chain_name": s["chain_name"],
             "store_code": s["store_code"],
+            # Issue cjena-hr#800: ranking rows (and `cheapest`, which is
+            # ranking[0]) carry the REAL store_type too, so consumers that
+            # read the ranking (e.g. the F7 petrol-station filter) can
+            # distinguish store types without a second lookup. Same value as
+            # the matching `stores` row (public.stores.type via #562).
+            "store_type": s["store_type"],
             "total": s["total"],
         }
         for s in sorted(
@@ -2939,6 +2945,7 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
             """
             SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
                    COALESCE(s.address, st.address) AS address,
+                   s.type AS store_type,
                    COALESCE(st.lat, s.lat) AS lat, COALESCE(st.lon, s.lon) AS lon
             FROM cjena.store_town st
             JOIN public.chains c ON c.code = st.chain_code
@@ -2990,7 +2997,8 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
             radius_rows = await _v2db().fetch(
                 """
                 SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
-                       s.address AS address, s.lat AS lat, s.lon AS lon
+                       s.address AS address, s.type AS store_type,
+                       s.lat AS lat, s.lon AS lon
                 FROM public.stores s
                 JOIN public.chains c ON c.id = s.chain_id
                 WHERE s.earth_point IS NOT NULL
@@ -3181,6 +3189,13 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
             "address": meta.get("address"),
             "chain": chain,
             "chain_name": chain_display_name(chain),
+            # Issue cjena-hr#800: every store object the plan returns
+            # (single, pair.store_a/store_b, three_store.store_a/b/c) carries
+            # the REAL store_type from public.stores.type, so the F7
+            # petrol-station filter can distinguish store types from the plan
+            # alone. `.get` keeps test doubles that predate the column honest
+            # ("unknown type" stays null, never invented).
+            "store_type": meta.get("store_type"),
         }
 
     single_out = None
