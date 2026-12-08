@@ -1,0 +1,27 @@
+== SCRATCH full cycle on cjena_fix875_scratch (faithful copy of live data, 2026-12-08T19:59:41+01:00) ==
+
+-- pre-state: example row + affected count
+ŠEÆER KRIST 1 kg VIRO
+145
+
+-- apply (backup table cjena.chain_products_name_pre875 pre-created, 145 rows)
+UPDATE applied: 145 rows changed
+post-check: affected rows remaining = 0, boso rows = 12695
+Post-check OK. Rollback (if needed):
+  UPDATE public.chain_products cp SET name = b.name
+  FROM cjena.chain_products_name_pre875 b WHERE b.id = cp.id;
+rc=0
+
+-- post-state: example row repaired, 0 affected remain, row count unchanged
+ŠEĆER KRIST 1 kg VIRO
+0
+12695
+
+-- idempotency: re-run changes 0 rows
+UPDATE applied: 0 rows changed
+post-check: affected rows remaining = 0, boso rows = 12695
+
+-- rollback from backup restores exact pre-state
+UPDATE 145
+145
+ŠEÆER KRIST 1 kg VIRO

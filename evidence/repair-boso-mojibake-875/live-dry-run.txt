@@ -1,0 +1,24 @@
+== LIVE dry-run (read-only, cjena_ro role, 2026-12-08T19:59:37+01:00) ==
+chain 'boso': 12695 total chain_products rows
+affected rows (name ~ '[ÆæÈèÐð]'): 145
+character occurrences: Æ=60, È=95, Ð=7
+rows the repair would actually change: 145
+
+Sample before -> after (first 10):
+  [186] 'PIÆE FANTA 330 ml LIM.' -> 'PIĆE FANTA 330 ml LIM.'
+  [285] 'ÈOKOL MILKA 100 g KARAMELA PUNJ' -> 'ČOKOL MILKA 100 g KARAMELA PUNJ'
+  [318] 'JUHA ALEVA 45 g KOKOŠJA DOMAÆA' -> 'JUHA ALEVA 45 g KOKOŠJA DOMAĆA'
+  [472] 'PIÆE BURN 250 ml ENERG.NAPIT.LI' -> 'PIĆE BURN 250 ml ENERG.NAPIT.LI'
+  [638] 'KAPUÈ ROKI 200 g IRISH' -> 'KAPUČ ROKI 200 g IRISH'
+  [867] 'DESER DUKAT 4*62 g ÈOKO LJEŠNJ.' -> 'DESER DUKAT 4*62 g ČOKO LJEŠNJ.'
+  [1266] 'IGRAÈ KAMION FARMA GQS201425' -> 'IGRAČ KAMION FARMA GQS201425'
+  [1329] 'PLOÈA ZA PISANJE 14 DJ. 29*21 ED' -> 'PLOČA ZA PISANJE 14 DJ. 29*21 ED'
+  [1438] 'BOŽIÆ ZVIJEZDE 7,5 cm 6/1 ZLAT.2' -> 'BOŽIĆ ZVIJEZDE 7,5 cm 6/1 ZLAT.2'
+  [1440] 'BOŽIÆ SPREJ 150 ml ZLATN.GLIT.22' -> 'BOŽIĆ SPREJ 150 ml ZLATN.GLIT.22'
+rc=0
+
+== LIVE apply-guard (no backup table yet; must refuse, rc=1) ==
+ERROR: backup table cjena.chain_products_name_pre875 does not exist.
+Create it first as postgres superuser (dry-run output above
+is the row set it must contain), then re-run with --apply.
+rc=1
