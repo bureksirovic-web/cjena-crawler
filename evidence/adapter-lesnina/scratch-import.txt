@@ -1,0 +1,13 @@
+== Step 1: crawl lesnina_xxxl for 2026-12-07 (live fetch) ==
+Stopping the Lesnina crawl: lesnina_xxxl: blocked with HTTP 403 by www.xxxlesnina.hr (server: cloudflare) on https://www.xxxlesnina.hr/36998794856_prodavaonica_Lesnina_Sijanska_cesta_60_52215_Vodnjan_HV_0001_20261207_203008.csv
+live crawl yielded no stores; falling back to the cached real file
+archive written via cached real file /tmp/lesnina_sample_new.csv: 1 store(s), 181643 product(s), 181643 price row(s)
+
+== Step 2: provision scratch DB (private role, never the live DB) ==
+scratch database: cjena_scratchdb_2954781_317dc30c
+scratch role:     cjena_scratch_2954781_ba58295d
+DSN:              postgresql://cjena_scratch_2954781_ba58295d:<password>@127.0.0.1:5432/cjena_scratchdb_2954781_317dc30c
+schema_ready requirements applied (proconfig + trigram index)
+grants + cjena.fold_runs mirror in place
+
+== Step 3: run the importer (DB_DSN -> scratch DB) ==
