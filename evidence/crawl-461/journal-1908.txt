@@ -1,0 +1,6 @@
+Dec 07 19:08:52 hahai run-crawl.sh[3477633]: 33/38 complete; crawled 5, replaced 1
+Dec 07 19:08:54 hahai check-crawl-completeness.sh[3523775]: check-crawl-completeness: 2026-12-07 INCOMPLETE 33/38 chains (required >= 38)
+Dec 07 19:08:54 hahai check-crawl-completeness.sh[3523775]:   incomplete: brodokomerc,bure,lorenco,mueller,stanic
+Dec 07 19:08:54 hahai systemd[1837]: cjena-crawl.service: Failed with result 'exit-code'.
+Dec 07 19:08:54 hahai systemd[1837]: Failed to start Cjena.hr daily price-chart crawl (issue #21).
+Dec 07 19:08:54 hahai systemd[1837]: cjena-crawl.service: Triggering OnFailure= dependencies.

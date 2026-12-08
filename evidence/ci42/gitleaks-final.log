@@ -1,0 +1,6 @@
+# gitleaks end-to-end rehearsal — exact CI commands, gitleaks 8.30.1 (the CI pin), 2026-12-08
+# clone of https://github.com/bureksirovic-web/cjena-crawler at 19bf98d (gh/main HEAD), with the committed .github/workflows/gitleaksignore
+1:20AM INF 421 commits scanned.
+1:20AM INF scanned ~40935343 bytes (40.94 MB) in 750ms
+1:20AM INF no leaks found
+exit code: 0

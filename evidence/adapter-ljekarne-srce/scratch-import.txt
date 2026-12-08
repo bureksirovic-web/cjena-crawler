@@ -1,0 +1,232 @@
+2026-12-07 23:05:10,029:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/cjenici-u-csv-formatu/ "HTTP/1.1 200 OK"
+2026-12-07 23:05:10,222:crawler.store.ljekarne_srce:INFO:Found 30 Ljekarne Srce price list(s) for 2026-12-07
+2026-12-07 23:05:13,585:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=001&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:14,149:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 001 Ljekarna Centar Osijek: 17074 products
+2026-12-07 23:05:16,442:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=002&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:16,664:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 002 Ljekarna Mursa: 5192 products
+2026-12-07 23:05:18,511:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=003&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:19,074:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 003 Ljekarna Park Osijek: 9719 products
+2026-12-07 23:05:21,312:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=004&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:21,546:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 004 Ljekarna Donji grad: 5226 products
+2026-12-07 23:05:23,618:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=005&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:23,865:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 005 Ljekarna Retfala: 6252 products
+2026-12-07 23:05:26,029:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=006&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:26,280:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 006 Ljekarna K'Sokolu: 5942 products
+2026-12-07 23:05:28,316:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=007&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:28,593:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 007 Ljekarna Đakovština: 6413 products
+2026-12-07 23:05:30,654:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=009&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:31,039:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 009 Ljekarna Čepin: 11092 products
+2026-12-07 23:05:33,444:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=011&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:36,511:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 011 Ljekarna Sjenjak: 9338 products
+2026-12-07 23:05:38,851:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=013&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:39,208:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 013 Ljekarna Josipovac: 4674 products
+2026-12-07 23:05:39,208:crawler.store.cities:INFO:Unmapped city 'Josipovac' (key='josipovac') -> 'Josipovac'
+2026-12-07 23:05:41,184:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=014&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:41,819:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 014 Ljekarna Višnjevac: 11615 products
+2026-12-07 23:05:43,903:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=016&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:44,318:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 016 Ljekarna Vladislavci: 6523 products
+2026-12-07 23:05:44,318:crawler.store.cities:INFO:Unmapped city 'Vladislavci' (key='vladislavci') -> 'Vladislavci'
+2026-12-07 23:05:46,271:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=019&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:46,553:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 019 Ljekarna Tenja: 5051 products
+2026-12-07 23:05:46,553:crawler.store.cities:INFO:Unmapped city 'Tenja' (key='tenja') -> 'Tenja'
+2026-12-07 23:05:48,369:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=020&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:48,673:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 020 Depo Bijelo Brdo: 5616 products
+2026-12-07 23:05:48,673:crawler.store.cities:INFO:Unmapped city 'Bijelo Brdo' (key='bijelo brdo') -> 'Bijelo Brdo'
+2026-12-07 23:05:50,494:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=021&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:50,778:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 021 Ljekarna Dalj: 5475 products
+2026-12-07 23:05:50,778:crawler.store.cities:INFO:Unmapped city 'Dalj' (key='dalj') -> 'Dalj'
+2026-12-07 23:05:52,827:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=022&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:53,125:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 022 Ljekarna Ernestinovo: 5904 products
+2026-12-07 23:05:53,125:crawler.store.cities:INFO:Unmapped city 'Ernestinovo' (key='ernestinovo') -> 'Ernestinovo'
+2026-12-07 23:05:55,248:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=024&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:55,557:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 024 Ljekarna Antunovac: 7219 products
+2026-12-07 23:05:55,557:crawler.store.cities:INFO:Unmapped city 'Antunovac' (key='antunovac') -> 'Antunovac'
+2026-12-07 23:05:57,373:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=025&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:05:57,675:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 025 Ljekarna Semeljci: 6411 products
+2026-12-07 23:05:57,675:crawler.store.cities:INFO:Unmapped city 'Semeljci' (key='semeljci') -> 'Semeljci'
+2026-12-07 23:05:59,736:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=026&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:06:00,335:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 026 Ljekarna Centar Đakovo: 5285 products
+2026-12-07 23:06:02,432:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=027&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:06:02,960:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 027 Ljekarna Park Đakovo: 5183 products
+2026-12-07 23:06:05,277:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=028&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:06:05,494:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 028 Ljekarna Sjever: 3392 products
+2026-12-07 23:06:07,636:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=029&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:06:08,081:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 029 Ljekarna Beli Manastir: 10474 products
+2026-12-07 23:06:10,319:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=030&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:06:10,751:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 030 Ljekarna Darda: 9996 products
+2026-12-07 23:06:10,751:crawler.store.cities:INFO:Unmapped city 'Darda' (key='darda') -> 'Darda'
+2026-12-07 23:06:12,709:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=031&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:06:12,964:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 031 Ljekarna Kneževi Vinogradi: 3242 products
+2026-12-07 23:06:15,183:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=032&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:06:15,578:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 032 Ljekarna Bilje: 8367 products
+2026-12-07 23:06:17,804:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=033&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:06:18,107:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 033 Ljekarna Batina: 4465 products
+2026-12-07 23:06:18,107:crawler.store.cities:INFO:Unmapped city 'Batina' (key='batina') -> 'Batina'
+2026-12-07 23:06:19,994:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=034&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:06:20,295:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 034 Ljekarna Kneževo: 3208 products
+2026-12-07 23:06:20,295:crawler.store.cities:INFO:Unmapped city 'Kneževo' (key='knezevo') -> 'Kneževo'
+2026-12-07 23:06:22,292:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=035&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:06:22,437:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 035 Ljekarna Zmajevac: 2442 products
+2026-12-07 23:06:22,437:crawler.store.cities:INFO:Unmapped city 'Zmajevac' (key='zmajevac') -> 'Zmajevac'
+2026-12-07 23:06:24,565:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=036&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:06:25,263:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 036 Ljekarna Valpovo: 9105 products
+2026-12-07 23:06:27,142:httpx:INFO:HTTP Request: GET https://ljekarne-srce.hr/wp-admin/admin-post.php?action=objava_csv_cjenika_preuzmi&filijala=037&vrsta=ROBA "HTTP/1.1 200 OK"
+2026-12-07 23:06:27,366:crawler.store.ljekarne_srce:INFO:Ljekarne Srce 037 Ljekarna Đurđenovac: 4563 products
+
+=== Part 0: scratch DB provisioning ===
+scratch database: cjena_scratchdb_1657639_493408e8
+private role:     cjena_scratch_1657639_598f8275
+cjena.fold_runs created for the importer freshness row
+
+=== Part 1: live crawl of the published price list (2026-12-07) ===
+  store: 001 | 001 Ljekarna Centar Osijek | Trg Ante Starčevića 7, 31000 Osijek | 17074 products
+  store: 002 | 002 Ljekarna Mursa | Lorenza Jägera 24, 31000 Osijek | 5192 products
+  store: 003 | 003 Ljekarna Park Osijek | Kralja Petra Krešimira IV br. 6, 31000 Osijek | 9719 products
+  store: 004 | 004 Ljekarna Donji grad | Prolaz kod Snježne Gospe 2b, 31000 Osijek | 5226 products
+  store: 005 | 005 Ljekarna Retfala | Josipa Jurja Strossmayera 199, 31000 Osijek | 6252 products
+  store: 006 | 006 Ljekarna K'Sokolu | Vukovarska cesta 31, 31000 Osijek | 5942 products
+  store: 007 | 007 Ljekarna Đakovština | Đakovština bb, 31000 Osijek | 6413 products
+  store: 009 | 009 Ljekarna Čepin | Ivana Gundulića bb, 31431 Čepin | 11092 products
+  store: 011 | 011 Ljekarna Sjenjak | Martina Divalta 54, 31000 Osijek | 9338 products
+  store: 013 | 013 Ljekarna Josipovac | Ivana Mažuranića bb, 31221 Josipovac | 4674 products
+  store: 014 | 014 Ljekarna Višnjevac | Nikole Šubića Zrinskog 3, 31220 Višnjevac | 11615 products
+  store: 016 | 016 Ljekarna Vladislavci | Kralja Tomislava 104, 31404 Vladislavci | 6523 products
+  store: 019 | 019 Ljekarna Tenja | Svete Ane 1, 31207 Tenja | 5051 products
+  store: 020 | 020 Depo Bijelo Brdo | Školski trg bb, 31204 Bijelo Brdo | 5616 products
+  store: 021 | 021 Ljekarna Dalj | Slavka Kolara 2, 31226 Dalj | 5475 products
+  store: 022 | 022 Ljekarna Ernestinovo | Školska 2, 31215 Ernestinovo | 5904 products
+  store: 024 | 024 Ljekarna Antunovac | Braće Radić 4, 31216 Antunovac | 7219 products
+  store: 025 | 025 Ljekarna Semeljci | Kolodvorska 2, 31402 Semeljci | 6411 products
+  store: 026 | 026 Ljekarna Centar Đakovo | Pape Ivana Pavla II 26, 31400 Đakovo | 5285 products
+  store: 027 | 027 Ljekarna Park Đakovo | P. Preradovića 2, 31400 Đakovo | 5183 products
+  store: 028 | 028 Ljekarna Sjever | Trg N. Š. Zrinskog 2, 31400 Đakovo | 3392 products
+  store: 029 | 029 Ljekarna Beli Manastir | Imre Nagya 4, 31300 Beli Manastir | 10474 products
+  store: 030 | 030 Ljekarna Darda | Ante Starčevića 27b, 31326 Darda | 9996 products
+  store: 031 | 031 Ljekarna Kneževi Vinogradi | Hrv. Republike 5 a, 31309 Kneževi Vinogradi | 3242 products
+  store: 032 | 032 Ljekarna Bilje | Šandora Petefija bb, 31327 Bilje | 8367 products
+  store: 033 | 033 Ljekarna Batina | Vladimira Nazora 12, 31306 Batina | 4465 products
+  store: 034 | 034 Ljekarna Kneževo | Vijenac grada Vukovara 16, 31302 Kneževo | 3208 products
+  store: 035 | 035 Ljekarna Zmajevac | M. Tita 219, 31305 Zmajevac | 2442 products
+  store: 036 | 036 Ljekarna Valpovo | Osječka 3, 31550 Valpovo | 9105 products
+  store: 037 | 037 Ljekarna Đurđenovac | Trg bana J. Jelačića 4, 31550 Đurđenovac | 4563 products
+crawled 30 store(s), 204458 price rows, 25124 distinct products
+
+=== Part 2: archive production ===
+  stores.csv: 1498 bytes
+  products.csv: 1655478 bytes
+  prices.csv: 6752105 bytes
+
+=== Part 3: scratch DB import ===
+
+ng exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/tomi/worktrees/cjena-crawler/adapter-ljekarne-srce/service/db/import.py", line 795, in <module>
+    sys.exit(asyncio.run(main()))
+             ~~~~~~~~~~~^^^^^^^^
+  File "/home/tomi/.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/home/tomi/.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/tomi/.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-ljekarne-srce/service/db/import.py", line 779, in main
+    await db.create_tables()
+  File "/home/tomi/worktrees/cjena-crawler/adapter-ljekarne-srce/service/db/psql.py", line 101, in create_tables
+    await schema_ready.assert_schema_current(conn, cause=exc)
+  File "/home/tomi/worktrees/cjena-crawler/adapter-ljekarne-srce/service/db/schema_ready.py", line 236, in assert_schema_current
+    raise SchemaNotCurrent(
+    ...<7 lines>...
+    ) from cause
+service.db.schema_ready.SchemaNotCurrent: PostgreSQL refused the schema DDL for privilege reasons (the connecting role is not the schema owner), and the existing schema is not complete — missing objects: index:idx_chain_products_name_trgm; function(s) without a pinned search_path: immutable_unaccent. Apply the schema as a role that owns it, e.g. `sudo -u postgres ops/apply_schema.sh <database>` (superuser), then re-run the import. Refusing to skip a bootstrap that did not happen is deliberate: a silently absent schema fails later, far from its cause.
+
+importer exit code: 1
+
+=== Part 4: row counts in scratch DB ===
+
+scratch DB and role dropped (best-effort)
+Traceback (most recent call last):
+  File "/tmp/scratch_import_srce.py", line 153, in <module>
+    main()
+    ~~~~^^
+  File "/tmp/scratch_import_srce.py", line 146, in main
+    asyncio.run(part4_counts(prov))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "/home/tomi/.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 196, in run
+    return runner.run(main)
+           ~~~~~~~~~~^^^^^^
+  File "/home/tomi/.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py", line 119, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/home/tomi/.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py", line 726, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/tmp/scratch_import_srce.py", line 133, in part4_counts
+    n = await conn.fetchval(q)
+        ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-ljekarne-srce/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 714, in fetchval
+    data = await self._execute(query, args, 1, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-ljekarne-srce/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 1864, in _execute
+    result, _ = await self.__execute(
+                ^^^^^^^^^^^^^^^^^^^^^
+    ...<7 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-ljekarne-srce/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 1961, in __execute
+    result, stmt = await self._do_execute(
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+    )
+    ^
+  File "/home/tomi/worktrees/cjena-crawler/adapter-ljekarne-srce/.venv/lib/python3.13/site-packages/asyncpg/connection.py", line 2024, in _do_execute
+    result = await executor(stmt, None)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "asyncpg/protocol/protocol.pyx", line 206, in bind_execute
+asyncpg.exceptions.InsufficientPrivilegeError: permission denied for table chains
+
+########## RERUN after the schema-workaround fix (first run: crawl OK, import refused schema as not current) ##########
+
+=== Part 0: scratch DB provisioning ===
+scratch database: cjena_scratchdb_1683799_1384892b
+private role:     cjena_scratch_1683799_5c86b115
+schema completed: immutable_unaccent + trgm index
+role granted DML on public tables/sequences
+cjena.fold_runs created for the importer freshness row
+
+=== Part 1: live crawl of the published price list (2026-12-07) ===
+  archive from the live crawl of this session reused (30 stores, crawled 2026-12-07 23:05-23:06 CET)
+
+=== Part 2: archive production ===
+  stores.csv: 1498 bytes
+  products.csv: 1655478 bytes
+  prices.csv: 6752105 bytes
+
+=== Part 3: scratch DB import ===
+
+2026-12-07 23:07:29,294:service.db.psql:INFO:Schema DDL refused for privilege reasons (the connecting role is not the schema owner); schema verified already current, bootstrap satisfied without DDL
+2026-12-07 23:18:04,429:importer:INFO:Imported 204458 new prices for ljekarne_srce
+2026-12-07 23:18:04,430:importer:INFO:Imported 1 chains in 635 seconds
+2026-12-07 23:18:04,430:stats:INFO:Computing statistics for 2026-12-07
+2026-12-07 23:18:04,832:stats:INFO:Computed statistics for 2026-12-07 in 0 seconds
+
+importer exit code: 0
+
+=== Part 4: row counts in scratch DB ===
+  chains: 1
+  stores: 30
+  products: 25124
+  chain_products: 25124
+  prices: 204458
+  chain_prices: 25124
+  fold_runs: folded prices_in=204458 n_stores=30 ungated=true
+  available_true: 0
+  available_false: 0
+  anchor_prices: 138519
+
+scratch DB and role dropped (best-effort)

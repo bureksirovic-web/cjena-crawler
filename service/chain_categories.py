@@ -81,9 +81,10 @@ CHAIN_CATEGORIES: dict[str, str] = {
     # search results, so it is a documented follow-up after A's API filter
     # is live (#491 comment 7494806867, delta 3), not part of this change.
     #
-    # --- planned (NN 101/2026 retail coverage, not yet in CRAWLERS) ---
-    # Categories are fixed now so adapters can tag rows at load time;
-    # the chains themselves import only after the demo is over.
+    # --- NN 101/2026 retail coverage, registered in CRAWLERS via #632 ---
+    # Categories were fixed up front so adapters could tag rows at load time
+    # (#491 comment 7494806867); these adapters merged 2026-12-07/08 and are
+    # now in crawler.crawl CRAWLERS.
     "emmezeta": "electronics_home",
     "pevex": "electronics_home",
     "centar_tehnike": "electronics_home",
@@ -94,11 +95,7 @@ CHAIN_CATEGORIES: dict[str, str] = {
     "jysk": "electronics_home",
     "ekupi": "electronics_home",
     "bauhaus": "electronics_home",
-    "ikea": "electronics_home",
-    "lesnina_xxxl": "electronics_home",
-    "decathlon": "sport",
     "intersport": "sport",
-    "hervis": "sport",
     "sportvision": "sport",
     "prima_pharme": "pharmacy",
     "gljz": "pharmacy",
@@ -106,10 +103,15 @@ CHAIN_CATEGORIES: dict[str, str] = {
     "tokic": "auto",
     "auto_hrvatska": "auto",
     "hocu_knjigu": "books",
-    "narodne_novine": "books",
     "skolska_knjiga": "books",
     "babycenter": "baby_toys",
     "deichmann": "fashion",
+    # --- still planned (NN 101/2026 retail coverage, adapters not merged) ---
+    "ikea": "electronics_home",
+    "lesnina_xxxl": "electronics_home",
+    "decathlon": "sport",
+    "hervis": "sport",
+    "narodne_novine": "books",
     "europa92": "fashion",
 }
 

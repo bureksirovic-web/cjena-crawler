@@ -1,0 +1,11 @@
+# Bauhaus GCS bucket evidence, fetched 2026-12-08 with plain curl (no WAF headers needed)
+# URLs (HTTP 200, ungated):
+https://storage.googleapis.com/retail-prices_www_bauhaus_hr/index.html
+https://storage.googleapis.com/retail-prices_www_bauhaus_hr/2026-12-07/951_Zagreb-Jankomir_2026-12-07.csv (7831715 bytes, 59269 rows)
+https://storage.googleapis.com/retail-prices_www_bauhaus_hr/2026-12-07/Online_2026-12-07.csv (7472171 bytes, 59188 rows)
+
+# Measured on the full 951 file: 13 columns, comma-separated, UTF-8 BOM, CRLF;
+# single shop (951, Zagreb-Jankomir); blank counts: Brand 14636, Base unit 649,
+# Reference (anchor) price 81, Product name 6, Barcode 6 (bundle 'Set-' rows);
+# anchor == price on 54746 of 59269 rows. No sale column, no availability column.
+# Online file: same 13 columns, shop id 'Online', blanks: Brand 14589, name 6, barcode 6.

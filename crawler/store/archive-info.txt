@@ -37,6 +37,13 @@ Stupci:
 * address - adresa poslovnice
 * city - grad u kojem se nalazi poslovnica
 * zipcode - poštanski broj poslovnice
+* lat - zemljopisna širina poslovnice (WGS84), ili prazno ako lanac ne objavljuje koordinate
+* lon - zemljopisna dužina poslovnice (WGS84), ili prazno ako lanac ne objavljuje koordinate
+
+Napomena: stupci `lat` i `lon` dodani su naknadno (issue #93), pa ih starije
+arhive nemaju; čitatelj ih tumači kao "koordinate nisu objavljene" i nikad ih
+ne popunjava procjenom. Koordinate dolaze iz izvora koji ih stvarno objavljuje
+(enrichment mapa trgovina), a prazno znači da ih izvor ne daje.
 
 ### Proizvodi: `products.csv`
 

@@ -1,0 +1,30 @@
+Fetched 2026-12-08 with curl (default UA also works: nginx, no WAF, HTTP 200).
+
+Source page: https://shop.skolskaknjiga.hr/cjenici/ states the chain publishes
+CSV price lists under NN 101/2026, every working day by 8:00, kept 30 days.
+The page loads its list via JS from the manifest below; files are served from
+https://webshopskripta.skolskaknjiga.hr/cjenici/<date>/<name>.
+
+manifest_20261208.json: the real manifest.json fetched 2026-12-08
+(generated_at 2026-12-07T07:40:01+01:00): 12 days (2026-11-26..2026-12-07),
+32 files per day (31 ROBA + 1 USLUGA).
+
+csv_header.txt: the ROBA header, identical on 2026-11-26, 2026-12-01 and
+2026-12-07 (range requests):
+Naziv artikla;Šifra artikla;Marka;Neto količina;Jedinica mjere;MP cijena;Akcija;Cijena za jedinicu mj.;Barkod;EAN barkod;Bazna cijena
+
+USLUGA header (skipped by the adapter): Naziv usluge;MP cijena;Akcija;Bazna cijena
+
+Fixtures (tests/fixtures/skolska_knjiga/): real leading excerpts, header + 300
+rows, BOM and semicolon delimiter kept:
+- skolska_knjiga_online_20261207_leading.csv — PRODAJA_PUTEM_INTERNETA code
+  0292, full file 2,237,876 B / 23,058 rows (manifest size matched download).
+- skolska_knjiga_store_20261126_leading.csv — PRODAVAONICA Masarykova 28
+  P222, full file 2,751,355 B / 28,915 rows (manifest size matched download).
+
+Measurements on the full files: Marka, Neto količina and Cijena za jedinicu
+mj. columns empty in every row; Barkod == EAN barkod wherever present
+(1,703 / 1,823 rows lack both); Akcija Da on 11 / 146 rows; all product
+codes unique; unit always "komad"; no availability or sale-name column.
+The published files contain literal "?" where diacritics were lost upstream
+(e.g. "DURI?IN ?UVAR", 194 rows on 2026-11-26); kept as published.

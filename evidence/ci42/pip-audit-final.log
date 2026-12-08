@@ -1,0 +1,5 @@
+# pip-audit — exact CI commands, against the COMMITTED uv.lock (stale wrt pyproject), 2026-12-08
+$ uv export --frozen --no-emit-project --format requirements-txt  -> 72 pinned requirements, rc=0
+$ uvx pip-audit==2.10.1 -r requirements.txt --strict
+No known vulnerabilities found
+exit code: 0

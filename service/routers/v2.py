@@ -239,6 +239,75 @@ async def _town_store_ids(town_id: int) -> list[int]:
     return [r["store_id"] for r in rows]
 
 
+async def _town_has_mapping(town_slug: str) -> bool:
+    """cjena-hr#607: does the town have ANY cjena.store_town mapping row?
+
+    Checked independently of the chains=/radius filters on the caller's
+    mapping query — the #181 rule: a filtered-empty result for a town that
+    HAS mapping rows must not trigger the storeless-town fallback.
+    """
+    row = await _v2db().fetchrow(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM cjena.store_town WHERE town_slug = $1
+        ) AS has_mapping
+        """,
+        town_slug,
+    )
+    return bool(row and row["has_mapping"])
+
+
+async def _radius_widen_stores(
+    t: dict[str, Any], chain_codes: list[str] | None = None
+) -> tuple[list[dict[str, Any]], float | None, bool]:
+    """cjena-hr#607 (GOAL F2): geospatial fallback for storeless towns.
+
+    Mirrors the POST /v2/basket/plan/ widening loop (#130/#147) exactly:
+    PLAN_WIDEN_RADIUS_KM (15 km) first, then PLAN_WIDEN_RADIUS_MAX_KM
+    (30 km) with `radius_widened` set. Same earth_box/earth_distance form
+    as the #181 stores fallback, so the GiST index on stores.earth_point
+    is used (the bare `<->` predicate does not use it). Towns without
+    coordinates cannot widen; the row set is bounded by
+    MAX_STORES_PER_TOWN.
+
+    Returns (rows, radius_km, radius_widened). `rows` is empty when the
+    town has no coordinates or neither ring finds a store — the caller
+    then keeps its documented empty/fallback behaviour.
+    """
+    if t.get("lat") is None or t.get("lon") is None:
+        return [], None, False
+    town_lat = _f(t["lat"])
+    town_lon = _f(t["lon"])
+    for radius_km, widened in (
+        (PLAN_WIDEN_RADIUS_KM, False),
+        (PLAN_WIDEN_RADIUS_MAX_KM, True),
+    ):
+        rows = await _v2db().fetch(
+            """
+            SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
+                   s.address AS address
+            FROM public.stores s
+            JOIN public.chains c ON c.id = s.chain_id
+            WHERE s.earth_point IS NOT NULL
+              AND s.earth_point && earth_box(ll_to_earth($2, $3), $1)
+              AND earth_distance(s.earth_point, ll_to_earth($2, $3)) <= $1
+              AND ($4::text[] IS NULL OR c.code = ANY($4::text[]))
+            ORDER BY earth_distance(s.earth_point, ll_to_earth($2, $3)),
+                     c.code, s.code
+            LIMIT $5
+            """,
+            radius_km * 1000.0,
+            town_lat,
+            town_lon,
+            chain_codes,
+            MAX_STORES_PER_TOWN,
+        )
+        rows = [dict(r) for r in rows]
+        if rows:
+            return rows, radius_km, widened
+    return [], None, False
+
+
 async def _product_chain_products(product_id: int) -> list[dict[str, Any]]:
     rows = await _v2db().fetch(
         """
@@ -530,7 +599,11 @@ def _unit_price_base_unit(
 
     See the block comment above for the rules. Returns a base-unit label
     ("kg" / "L" / "kom") only when every rule holds; None means "keep the
-    published unit".
+    published unit". None carries two meanings the caller must tell apart
+    (cjena-hr #610): "already published in the right family" — the crawled
+    unit_price is valid, keep it — and a genuine gate failure — publish no
+    unit_price. _aggregate_chains distinguishes them via the same-family
+    check below.
     """
     head_family = _quantity_unit_family(head_quantity)
     if head_family is None:
@@ -783,16 +856,32 @@ def _aggregate_chains(
             # prove, keep the sales unit.
             unit = published_unit
             if unit_prices:
-                relabeled = _unit_price_base_unit(
-                    rows, cp_by_id, head["quantity"], published_unit
-                )
-                if relabeled is not None:
-                    unit = relabeled
-                    unit_price_value = _f(min(unit_prices))
+                # cjena-hr #610: distinguish "already in the right family"
+                # from "#45 gate failed". Weighable produce ("BANANA",
+                # "JABUKA") carries no size token, so #482 cannot trust the
+                # pack, and _unit_price_base_unit returns None at its
+                # same-family check — but that None is NOT a gate failure:
+                # the chain already publishes in the quantity's own family,
+                # so the crawled unit_price IS per the base unit. Keep the
+                # minimum positive value; never wipe a valid unit_price_min.
+                head_family = _quantity_unit_family(head["quantity"])
+                if (
+                    head_family is not None
+                    and _PUBLISHED_FAMILY.get(published_unit) == head_family
+                ):
+                    positive = [float(u) for u in unit_prices if float(u) > 0]
+                    unit_price_value = _f(min(positive)) if positive else None
                 else:
-                    # #482: the size cannot be trusted (no name evidence,
-                    # #45 gate failed) — no label, never a wrong one.
-                    unit_price_value = None
+                    relabeled = _unit_price_base_unit(
+                        rows, cp_by_id, head["quantity"], published_unit
+                    )
+                    if relabeled is not None:
+                        unit = relabeled
+                        unit_price_value = _f(min(unit_prices))
+                    else:
+                        # #482: the size cannot be trusted (no name evidence,
+                        # #45 gate failed) — no label, never a wrong one.
+                        unit_price_value = None
             else:
                 unit_price_value = None
             base_quantity = parse_base_quantity(
@@ -1258,6 +1347,16 @@ async def _build_products_response(
         if town is None:
             raise HTTPException(status_code=404, detail=f"Town '{town_slug}' not found")
         store_ids = await _town_store_ids(town["id"])
+        # cjena-hr#607 (GOAL F2): a storeless town used to price nothing in
+        # town (GET /search/ and GET /products/{ean}/ dead-ended on an empty
+        # store scope). Widen to the geospatial fallback exactly like
+        # POST /basket/plan/ (#130) — only when the town genuinely has no
+        # store_town mapping rows and has coordinates. When the fallback
+        # finds nothing the scope stays empty (documented previous
+        # behaviour: no in-town prices for that town).
+        if not store_ids and not await _town_has_mapping(town_slug):
+            radius_rows, _, _ = await _radius_widen_stores(town)
+            store_ids = [r["store_id"] for r in radius_rows]
 
     chain_ids: list[int] | None = None
     if chain_codes is not None:
@@ -2101,6 +2200,22 @@ async def basket(
         chain_filter,
     )
     store_rows = [dict(r) for r in store_rows]
+    # cjena-hr#607 (GOAL F2 "never an empty page"): a storeless town must
+    # not dead-end here — widen to the geospatial fallback exactly like
+    # POST /basket/plan/ (#130): only when the town genuinely has NO
+    # store_town mapping rows (#181: a chains= filter emptying a mapped
+    # town stays empty), the town has coordinates, and the 15 km then
+    # 30 km rings find stores. The fallback keys are additive.
+    store_source = "store_town"
+    fallback_radius_km: float | None = None
+    radius_widened = False
+    if not store_rows and not await _town_has_mapping(town):
+        radius_rows, fallback_radius_km, radius_widened = await _radius_widen_stores(
+            t, chain_filter
+        )
+        if radius_rows:
+            store_rows = radius_rows
+            store_source = "town_radius"
     if not store_rows:
         return {
             "town": town,
@@ -2109,6 +2224,9 @@ async def basket(
             "stores": [],
             "ranking": [],
             "cheapest": None,
+            "store_source": store_source,
+            "radius_km": fallback_radius_km,
+            "radius_widened": radius_widened,
             "note": "No stores mapped to this town (or no stores imported yet).",
         }
 
@@ -2153,7 +2271,14 @@ async def basket(
         complete = True
         for ean in ean_list:
             row = price_index.get((sr["store_id"], ean))
-            if row is None:
+            # cjena-hr#609: a row with a NULL effective price is "not carried"
+            # — the same rule POST /basket/plan/ already applies (missing key
+            # or NULL = not carried, cjena-hr#247). It must not enter the
+            # total (`total += None` used to raise TypeError → HTTP 500), and
+            # the store stays incomplete so it can never win the ranking with
+            # a silently under-summed total. The item stays visible with a
+            # null price, exactly like a store that does not carry the EAN.
+            if row is None or row["eff_price"] is None:
                 missing.append(ean)
                 items.append({"ean": ean, "price": None})
                 complete = False
@@ -2219,6 +2344,11 @@ async def basket(
         "stores": stores_out,
         "ranking": ranking,
         "cheapest": ranking[0] if ranking else None,
+        # cjena-hr#607: additive store-source keys, same conventions as
+        # POST /basket/plan/ (store_source/radius_km/radius_widened).
+        "store_source": store_source,
+        "radius_km": fallback_radius_km,
+        "radius_widened": radius_widened,
         "rule": "Incomplete stores (missing_count > 0) never enter the ranking; total is null.",
     }
 
@@ -2595,7 +2725,15 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
                     f"quantity for ean {ean!r} must be <= {MAX_BASKET_LINE_QTY}, "
                     f"got {qty}"
                 )
-            key: Any = normalize_barcode(ean) if isinstance(ean, str) and ean else ean
+            # cjena-hr#609: keep the raw value when normalize_barcode returns
+            # None (the `or ean` fallback every other call site uses —
+            # _parse_eans and the product/history lookups). Without it a
+            # pseudo-EAN the normaliser rejects would collapse to key None
+            # and the optimiser would answer 400 "basket ean must be a
+            # non-empty string, got None" instead of reporting the EAN.
+            key: Any = (
+                (normalize_barcode(ean) or ean) if isinstance(ean, str) and ean else ean
+            )
             if key in basket:
                 basket[key] = basket[key] + qty
             else:

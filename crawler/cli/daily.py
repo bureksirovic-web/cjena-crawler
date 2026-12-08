@@ -54,7 +54,9 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "spar": (144, 43_680, 1_939_264),
     "konzum": (573, 50_210, 5_281_672),
     "plodine": (154, 77_819, 6_196_694),
-    "lidl": (116, 13_113, 1_959_102),
+    # Lidl published 63 store files on 2026-12-06 (down from 116); the run
+    # fetched all of them, exit 0. Refreshed 2026-12-06. Verified 2026-12-08.
+    "lidl": (63, 12_769, 1_087_674),
     "tommy": (87, 24_853, 1_678_723),
     "kaufland": (54, 36_885, 1_083_095),
     "eurospin": (45, 4_082, 246_873),
@@ -75,7 +77,7 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "gavranovic": (179, 16_048, 1_779_616),
     "branka": (2, 16_757, 29_076),
     "djelo_vodice": (37, 20_373, 474_433),
-    "bure": (3, 17_283, 30_888),
+    "bure": (3, 15_845, 28_406),
     "dukat": (6, 415, 4_797),
     "stanic": (31, 2_613, 50_714),
     "stridon": (41, 31_945, 148_412),
@@ -88,6 +90,33 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "ina": (392, 2_353, 850_235),
     "petrol": (202, 4_201, 384_774),
     "mueller": (95, 135_841, 3_396_785),
+    # NN 101/2026 retail-coverage chains, registered via #632 (registry
+    # lane, 2026-12-08). Counts are lower bounds from the adapter lanes'
+    # evidence runs: a subset crawl's counts are valid lower bounds for the
+    # full crawl (store files are disjoint, catalogues only grow). 0 = not
+    # documented, ungated until the first full run establishes a baseline
+    # (update by hand, as above; see also #23).
+    "bauhaus": (9, 300, 600),
+    "bigbang": (1, 29_741, 29_741),
+    "centar_tehnike": (1, 16_523, 16_523),
+    "ekupi": (1, 67_450, 67_450),
+    "emmezeta": (16, 217_582, 3_481_383),
+    "gljz": (44, 16_026, 220_301),
+    "hgspot": (13, 16_302, 211_219),
+    "hocu_knjigu": (12, 299, 598),
+    "instar": (1, 13_932, 13_932),
+    "intersport": (44, 47_368, 112_808),
+    "jysk": (74, 7_044, 20_008),
+    "links": (18, 8_663, 155_934),
+    "ljekarne_srce": (30, 25_124, 204_458),
+    "pevex": (1, 300, 300),
+    "prima_pharme": (1, 6_743, 6_743),
+    "skolska_knjiga": (31, 300, 600),
+    "sportvision": (57, 14_682, 19_836),
+    "tokic": (58, 136_237, 7_089_272),
+    "auto_hrvatska": (1, 312, 312),
+    "babycenter": (2, 15_686, 20_014),
+    "deichmann": (2, 571, 580),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.

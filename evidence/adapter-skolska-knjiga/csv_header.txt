@@ -1,0 +1,1 @@
+﻿Naziv artikla;Šifra artikla;Marka;Neto količina;Jedinica mjere;MP cijena;Akcija;Cijena za jedinicu mj.;Barkod;EAN barkod;Bazna cijena

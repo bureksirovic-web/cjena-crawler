@@ -1,0 +1,5 @@
+# negative controls, 2026-12-08
+## gitleaks: planted secret pattern ('InstrumentationKey=<guid>;IngestionEndpoint=...') in a fresh repo
+leaks found: 1, exit code: 1 (the AWS-example-key variants planted are NOT detected by gitleaks 8.30.1's default ruleset — measured);
+## pip-audit: known-vulnerable pin lxml==5.4.0
+lxml 5.4.0  PYSEC-2026-87 (2 entries), exit code: 1
