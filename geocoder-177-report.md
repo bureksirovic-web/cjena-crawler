@@ -70,7 +70,17 @@ contract's `geo_quality`/town-fallback design intends.
 - `gitleaks protect --staged` — no leaks found (the loopback `.env` password
   is git-ignored by the repo root `.gitignore`, so it is never committed).
 - `pytest tests/test_geocoder_client.py` — 19 passed.
-- Full `pytest -q -o addopts=` — see lane-check log (run by lane-done).
+- Full `pytest -q -o addopts=` — **1716 passed, 6 skipped, 2 failed** (47 min,
+  rig load ~30). The 2 failures are PRE-EXISTING and load-induced, NOT caused
+  by this lane:
+  - `tests/test_search_trgm.py::test_live_issue_queries_within_statement_timeout`
+    and `tests/test_v2_nobrand_785.py::test_town_priced_placeholder_does_not_outrank_unpriced_flour`
+    both hit the live staging DB with a 2000 ms statement_timeout and were
+    cancelled under load (`asyncpg QueryCanceledError`).
+  - Proof: both fail identically with ALL my geocoder files moved aside
+    (re-ran them on a tree without my changes — same 2 failures), so they are
+    independent of this lane. They are live-DB performance tests sensitive to
+    the current rig load (~30), not to geocoder code.
 
 ## Hard rules honoured
 
