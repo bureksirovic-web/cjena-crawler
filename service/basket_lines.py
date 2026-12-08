@@ -1,76 +1,8 @@
-"""Generic-line basket comparison — cjena-hr #278 (split A, API half).
+"""Read-only generic and exact grocery basket comparison.
 
-The owner ask (issue bureksirovic-web/cjena-hr#278, promoted 2026-12-07):
-paste a whole shopping list ("mlijeko 2, kruh, jaja 10, ulje 1l, ...") and
-get the best store per line, the cheapest single store, the two-store split
-and the full ranking — without searching item by item.
-
-Contract (FROZEN — issue #278 comment 7493017093, 2026-12-07 20:48 CET):
-
-    POST /v2/basket/lines   {town, lines:[{query, amount?, unit?} | {ean, qty}]}
-
-Response (per contract):
-
-    {"town": ..., "stores": [{"store_id", "store_name", "chain", "total",
-      "lines": [{"line", "query", "chosen": {ean, name, pack, unit_price} |
-      null, "price", "missing"}]}], "ranking": [{"store_id", "total"}],
-     "split": {"store_a", "store_b", "total", "saving"} | null,
-     "ambiguous": [{"line", "query", "suggestions": [{ean, name}, ...] <= 3}]}
-
-Rules implemented exactly as agreed (no redesign):
-
-- Per store, per line the CHEAPEST product matching the query under the F3
-  relevance guard is chosen; the line is never silently dropped — a store
-  without a match carries ``missing: true`` and ``price: null``.
-- The F3 relevance guard is the whitelist: candidates come from the SAME
-  match query as ``GET /v2/search/`` (``_search_matched_product_ids``,
-  trigram + literal-substring), then the guard's tiering key decides
-  eligibility. ``_apply_town_relevance_tiering`` is documented as a post-sort
-  that "reorders rows, never adds or drops them", so the whitelist uses its
-  two filterable components as predicates:
-  1. priced-in-town (``_payload_priced_in_town``'s tier-0 component) —
-     structural here: lines are priced exclusively against town store ids,
-     so a candidate with a town price row is in tier 0 by construction;
-  2. accessory demotion (``_payload_accessory_demoted``) — marker-word names
-     ("VRČ ZA MLIJEKO" for query "mlijeko") drop out;
-  3. word containment — every folded query word must appear as a whole
-     folded word in the candidate's display name. This is the contract's
-     "mlijeko must not match čokolada s mlijekom or mliječni napitak":
-     neither display name contains the word "mlijeko" ("mlijekom" and
-     "mliječni" are different words), while "MLIJEKO 2,4 L" does.
-- Amount comparison uses the #482 canonical pack (service/pack_size.py):
-  each candidate's unit price comes from ``_evaluate_offer`` (EUR per base
-  unit of the family: kg / l / kom), and the line price is
-  ``unit_price × requested amount`` (amount defaults to 1).
-- ``unit`` (optional) restricts candidates to that unit's family
-  (kg/g → mass, l/ml → volume, kom → piece); an unknown unit token is a
-  422 field error.
-- ``ambiguous`` carries at most 3 suggestions per unpinned (query) line
-  with at least 2 eligible candidates priced in the town, ordered by the
-  search relevance order. EAN lines are pinned and never ambiguous.
-- EAN lines bypass the relevance guard entirely (exact product, as today);
-  unknown EANs are reported, not fatal.
-- Malformed lines are 422 with field-level errors (loc/msg per line field);
-  a line carries exactly one of ``query`` / ``ean``.
-- ``split`` follows the F8 familiarity threshold (issue #147): the pair is
-  offered only when it saves >= max(€2.00, 5 % of the best single-store
-  total); otherwise ``null`` ("null when splitting doesn't save"). Completion
-  claims (no single store can finish the list) are exempt, mirroring
-  GET /v2/basket/plan/. Ranking carries COMPLETE stores only (the F7 rule
-  of GET /v2/basket/: an incomplete store can never win the ranking), sorted
-  by total asc — "same ordering semantics as /v2/basket today".
-
-Read-only by construction: every query runs on the SELECT-only v2 pool via
-``service.routers.v2._v2db()``; no import, no session, no auth (public
-endpoint — owner ruling: fully usable signed out). Bounded: <= 50 lines,
-<= 20 match candidates per line, split evaluated over at most 80 nearest
-stores (the same bound as /v2/basket/plan/, #180).
-
-All handler logic lives here; ``service/routers/v2.py`` carries only the
-thin route. The v2 helpers are imported lazily (function level) because
-v2.py imports this module at module level — the cycle is broken at call
-time, and tests can monkeypatch ``service.routers.v2._v2db`` exactly as
-the existing router tests do.
+The canonical route and the query-parameter alias share this handler. Generic
+lines compare the price per canonical kg, litre or piece times the requested
+quantity. Exact EAN lines charge the retailer's pack price times the pack count.
 """
 
 from __future__ import annotations
@@ -78,11 +10,14 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import math
+import re
 import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
+from functools import lru_cache
 from typing import Any
 
+from asyncpg import QueryCanceledError
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
@@ -90,9 +25,9 @@ from common.barcodes import normalize_barcode
 from service.chain_names import chain_display_name
 from service.pack_size import (
     QuantityFamily,
-    ProductOffer,
-    _evaluate_offer,
     _normalise_unit,
+    _parse_quantity,
+    canonicalise_pack,
 )
 
 # ---------------------------------------------------------------------------
@@ -105,12 +40,10 @@ MAX_LINES = 50
 MAX_LINE_QTY = 999
 #: A requested amount is a positive number up to the same bound.
 MAX_LINE_AMOUNT = Decimal(999)
-#: Match candidates fetched per query line (the search endpoint's default page).
-MAX_LINE_MATCHES = 20
+#: Match candidates fetched per query line (per retailer).
+MAX_LINE_MATCHES = 48
 #: At most 3 suggestions per ambiguous line (contract).
 MAX_SUGGESTIONS = 3
-#: Split evaluated over the nearest N stores — the /v2/basket/plan/ bound (#180).
-MAX_SPLIT_STORES = 80
 #: F8 familiarity threshold (issue #147): saving >= max(€2.00, 5 % of best single).
 SPLIT_MIN_SAVING_EUR = Decimal("2.00")
 SPLIT_MIN_SAVING_PCT = Decimal("0.05")
@@ -150,6 +83,7 @@ class QueryLine:
     amount: Decimal
     unit: str | None
     family: QuantityFamily | None  # None when no unit was given
+    multiplier: Decimal = Decimal(1)
 
 
 @dataclass(frozen=True)
@@ -262,7 +196,7 @@ def _validate_lines(raw_lines: list[Any]) -> list[QueryLine | EanLine]:
             )
             continue
         amount = Decimal(str(amount_raw))
-        if amount <= 0 or amount > MAX_LINE_AMOUNT:
+        if not amount.is_finite() or amount <= 0 or amount > MAX_LINE_AMOUNT:
             errors.append(
                 {
                     "loc": [*loc, "amount"],
@@ -274,6 +208,7 @@ def _validate_lines(raw_lines: list[Any]) -> list[QueryLine | EanLine]:
         unit_raw = raw.get("unit")
         family: QuantityFamily | None = None
         unit: str | None = None
+        multiplier = Decimal(1)
         if unit_raw is not None:
             if not isinstance(unit_raw, str):
                 errors.append(
@@ -289,12 +224,10 @@ def _validate_lines(raw_lines: list[Any]) -> list[QueryLine | EanLine]:
                     }
                 )
                 continue
-            family, _multiplier = normalised
+            family, multiplier = normalised
             unit = unit_raw.strip().lower()
 
-        parsed.append(
-            QueryLine(index=i, query=query, amount=amount, unit=unit, family=family)
-        )
+        parsed.append(QueryLine(i, query, amount, unit, family, multiplier))
 
     if errors:
         raise LineValidationError(errors)
@@ -310,29 +243,90 @@ def _fold(s: str) -> str:
     """Lower-case + strip diacritics — the F3 guard's folding
     (``v2._fold_diacritics``)."""
     decomposed = unicodedata.normalize("NFD", s)
-    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
+    return (
+        "".join(c for c in decomposed if not unicodedata.combining(c))
+        .lower()
+        .replace("đ", "d")
+    )
+
+
+# Common price-list abbreviations that name the same grocery item.
+_QUERY_NAMES = {
+    "toaletni papir": (
+        "toaletni papir",
+        "toalet papir",
+        "toal papir",
+        "wc papir",
+        "papir wc",
+        "papir toaletni",
+        "t p",
+        "tp",
+    ),
+    "deterdzent": ("deterdzent", "detergent", "det"),
+}
+# The generic term "za" is exempt only in these product-use phrases.
+_DETERGENT_USES = re.compile(r"\bza (?:rublje|pranje|posude|sude)\b")
+_STAPLE_EXCLUSIONS = {
+    "mlijeko": "djecje dojencad mlijecni cokolada coksa sapun med kokos badem soja zob prahu",
+    "jaja": "deko dekor naljepnice rezac boja set ukras kalup gastro vreca vreci vrecici cokoladna cokoladno kinder cm",
+    "ulje": "motorno motor transmisiono etericno masazno",
+    "toaletni papir": "vl vlazni vlazne maramice",
+    "kava": "salica bijela napitak",
+    "secer": "gastro vanilin vanilija rum",
+    "pelene": "tetra visekratne",
+}
+# These staples have a natural dimension even when a quantity has no unit.
+_STAPLE_FAMILIES = {
+    "mlijeko": QuantityFamily.VOLUME,
+    "ulje": QuantityFamily.VOLUME,
+    "jaja": QuantityFamily.PIECE,
+    "toaletni papir": QuantityFamily.PIECE,
+    "pelene": QuantityFamily.PIECE,
+    "kava": QuantityFamily.MASS,
+    "brasno": QuantityFamily.MASS,
+    "kruh": QuantityFamily.MASS,
+    "secer": QuantityFamily.MASS,
+}
+
+
+# Typical retail packs when the list does not specify a quantity.
+_RETAIL_PACKS = {
+    "kruh": (Decimal("0.25"), Decimal("1.5")),
+    "brasno": (Decimal("0.5"), Decimal(2)),
+    "kava": (Decimal("0.1"), Decimal(1)),
+    "toaletni papir": (Decimal(4), Decimal(32)),
+    "pelene": (Decimal(10), Decimal(100)),
+    "deterdzent": (Decimal("0.25"), Decimal(5)),
+}
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[^\W_]+", _fold(text))
+
+
+def _query_names(query: str) -> tuple[str, ...]:
+    return _QUERY_NAMES.get(_fold(query), (query,))
 
 
 def _passes_word_whitelist(display_name: str, query: str) -> bool:
-    """Contract example guard: every folded query word must appear as a whole
-    folded word in the candidate display name.
-
-    "mlijeko" -> "ČOKOLADA S MLIJEKOM" fails ("mlijekom" != "mlijeko");
-    "mlijeko" -> "MLIJEČNI NAPITAK" fails; "mlijeko" -> "MLIJEKO 2,4 L" passes.
-    """
-    query_words = set(_fold(query).split())
-    name_words = set(_fold(display_name).split())
-    return query_words <= name_words
+    name_words = set(_words(display_name))
+    return any(
+        (words := set(_words(name))) and words <= name_words
+        for name in _query_names(query)
+    )
 
 
 def _passes_accessory_guard(display_name: str, query: str) -> bool:
-    """The accessory-demotion predicate of the F3 guard
-    (``v2._payload_accessory_demoted``): marker-word names ("VRČ ZA MLIJEKO")
-    drop out of the whitelist; marker words contained in the query itself are
-    exempt (#218)."""
     from service.routers import v2 as v2mod
 
-    return not v2mod._payload_accessory_demoted({"name": display_name}, query)
+    folded = _fold(display_name)
+    term = _fold(query)
+    if term == "deterdzent":
+        folded = _DETERGENT_USES.sub("", folded)
+    exclusions = _STAPLE_EXCLUSIONS.get(term, "").split()
+    if set(_words(folded)).intersection(exclusions):
+        return False
+    return not v2mod._payload_accessory_demoted({"name": folded}, query)
 
 
 # ---------------------------------------------------------------------------
@@ -362,14 +356,39 @@ def _fmt_pack(base_quantity: Decimal, family: QuantityFamily) -> str:
 # ---------------------------------------------------------------------------
 
 
-async def _resolve_stores(town_slug: str) -> list[dict[str, Any]]:
+async def _resolve_stores(
+    town_slug: str, town: dict[str, Any], radius_km: float | None
+) -> list[dict[str, Any]]:
     """The town's stores, deduped by store_id — the same store_town query as
     GET /v2/basket/ (plus lat/lon for the split cap, as /v2/basket/plan/)."""
     from service.routers import v2 as v2mod
 
+    if radius_km is not None:
+        lat, lon = town.get("lat"), town.get("lon")
+        if lat is None or lon is None:
+            raise HTTPException(status_code=422, detail="Town has no coordinates")
+        rows = await v2mod._v2db().fetch(
+            """
+            SELECT s.id AS store_id, c.id AS chain_id, c.code AS chain_code,
+                   s.code AS store_code, s.address, s.lat, s.lon, s.city,
+                   earth_distance(s.earth_point, ll_to_earth($2, $3)) AS distance_m
+            FROM public.stores s
+            JOIN public.chains c ON c.id = s.chain_id
+            WHERE s.earth_point IS NOT NULL
+              AND s.earth_point && earth_box(ll_to_earth($2, $3), $1)
+              AND earth_distance(s.earth_point, ll_to_earth($2, $3)) <= $1
+            ORDER BY c.code, s.code
+            """,
+            radius_km * 1000,
+            float(lat),
+            float(lon),
+        )
+        return [dict(row) for row in rows]
+
     rows = await v2mod._v2db().fetch(
         """
-        SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
+        SELECT s.id AS store_id, c.id AS chain_id, c.code AS chain_code,
+               s.code AS store_code,
                COALESCE(s.address, st.address) AS address,
                COALESCE(st.lat, s.lat) AS lat, COALESCE(st.lon, s.lon) AS lon
         FROM cjena.store_town st
@@ -414,16 +433,34 @@ class _Candidate:
     pack_base: Decimal  # pack size in the family's base unit (implied)
 
 
+@lru_cache(maxsize=4096)
+def _pack(name: str, quantity: str | None, unit: str | None):
+    return canonicalise_pack(name, quantity, unit)
+
+
+def _offer_pack(name: str, cp: dict[str, Any]) -> tuple[QuantityFamily, Decimal] | None:
+    canonical = _pack(name, cp.get("quantity"), cp.get("unit"))
+    if canonical.family is not None and canonical.size is not None:
+        return canonical.family, canonical.size
+    quantity = _parse_quantity(cp.get("quantity") or "")
+    unit = _normalise_unit(cp.get("unit"))
+    if quantity is None or unit is None:
+        return None
+    value, suffix = quantity
+    family, scale = _normalise_unit(suffix) or unit
+    size = value * scale
+    if size <= 0 or (family is QuantityFamily.PIECE and size % 1):
+        return None
+    return family, size
+
+
 def _evaluate_candidate(
     row: dict[str, Any],
     cp_by_id: dict[int, dict[str, Any]],
     product_by_id: dict[int, dict[str, Any]],
-    display_by_product: dict[int, str | None],
     family_filter: QuantityFamily | None,
 ) -> _Candidate | None:
-    """Unit-price a price row through the #482 canonical pack machinery
-    (``pack_size._evaluate_offer``); None when the row cannot be priced per
-    unit or falls outside the line's family."""
+    """Price a matched retailer listing in its canonical pack dimension."""
     cp = cp_by_id.get(row["chain_product_id"])
     if cp is None:
         return None
@@ -433,30 +470,32 @@ def _evaluate_candidate(
     eff = row.get("eff_price")
     if eff is None:
         return None
-    offer = ProductOffer(
-        product_id=cp["product_id"],
-        code=cp.get("code"),
-        chain=None,
-        name=display_by_product.get(cp["product_id"]),
-        price=Decimal(str(eff)),
-        quantity=cp.get("quantity"),
-        unit=cp.get("unit"),
-    )
-    unit_price, family, _reason = _evaluate_offer(offer)
-    if unit_price is None or family is None:
+    price = Decimal(str(eff))
+    if price <= 0:
         return None
+    name = cp["name"]
+    pack = _offer_pack(name, cp)
+    if pack is None:
+        return None
+    family, pack_base = pack
+    if pack_base <= 0:
+        return None
+    if family is QuantityFamily.PIECE and pack_base > 1:
+        quantity = _parse_quantity(cp.get("quantity") or "")
+        if quantity and Decimal(0) < quantity[0] < Decimal(1):
+            # Retailers publish both piece and multipack prices under pack-
+            # sized names. A fractional quantity does not prove a pack price.
+            return None
     if family_filter is not None and family != family_filter:
         return None
-    # Pack size in base units implied by the canonical unit price
-    # (eff / unit_price); the displayed unit_price and pack stay consistent.
-    pack_base = (Decimal(str(eff)) / unit_price).quantize(Decimal("0.001"))
+    unit_price = price / pack_base
     return _Candidate(
         store_id=row["store_id"],
         product_id=cp["product_id"],
         ean=product.get("ean"),
-        name=display_by_product.get(cp["product_id"]) or "",
+        name=name,
         cp_id=cp["id"],
-        eff_price=Decimal(str(eff)),
+        eff_price=price,
         unit_price=unit_price,
         family=family,
         pack_base=pack_base,
@@ -466,82 +505,128 @@ def _evaluate_candidate(
 async def _query_line_candidates(
     line: QueryLine,
     store_ids: list[int],
+    chain_ids: list[int],
     today: dt.date,
-) -> tuple[list[_Candidate], list[dict[str, Any]]]:
-    """Eligible candidates for one query line + its suggestion entries.
-
-    Match set = the F3 search match (``_search_matched_product_ids``), then
-    the whitelist predicates (word containment + accessory guard). Prices are
-    scoped to the town's stores only. Suggestions: up to MAX_SUGGESTIONS
-    distinct eligible products priced in the town, in search relevance order.
-    """
+) -> tuple[dict[int, _Candidate], list[dict[str, Any]]]:
     from service.routers import v2 as v2mod
 
-    if not store_ids:
-        return [], []
+    # Use an indexed whole word as an anchor, then require every term
+    # without imposing an order on the retailer's product description.
+    anchors = []
+    matches_all = []
+    for name in _query_names(line.query):
+        words = _words(name)
+        anchor = max(words, key=len, default="")
+        if len(anchor) < 3:
+            continue
+        anchors.append(r"\m" + anchor + r"\M")
+        matches_all.append("^" + "".join(r"(?=.*\m" + word + r"\M)" for word in words))
+    if not store_ids or not anchors:
+        return {}, []
     db = v2mod._v2db()
     matched = await v2mod._search_matched_product_ids(
-        line.query, MAX_LINE_MATCHES, None, True
+        line.query,
+        MAX_LINE_MATCHES,
+        chain_ids,
+        False,
+        basket_patterns=("|".join(anchors), "|".join(matches_all)),
     )
-    if not matched:
-        return [], []
+    fuzzy_only = not matched
+    if fuzzy_only:
+        # Fuzzy names are suggestions only. The basket never prices a typo match.
+        matched = await v2mod._search_matched_product_ids(
+            line.query, 12, chain_ids, True
+        )
+        if not matched:
+            return {}, []
+
+    ids = [pid for pid, _ in matched]
     product_rows = await db.fetch(
-        "SELECT id, ean, brand, name, quantity, unit FROM public.products "
-        "WHERE id = ANY($1::int[])",
-        [pid for pid, _ in matched],
+        "SELECT id, ean FROM public.products WHERE id = ANY($1::int[])", ids
     )
     product_by_id = {r["id"]: dict(r) for r in product_rows}
     cp_rows = await db.fetch(
         """
-        SELECT id, chain_id, product_id, code, name, brand, category, unit, quantity
+        SELECT id, product_id, code, name, unit, quantity
         FROM public.chain_products
         WHERE product_id = ANY($1::int[])
+          AND ($2::int[] IS NULL OR chain_id = ANY($2::int[]))
         """,
-        [pid for pid, _ in matched],
+        ids,
+        chain_ids,
     )
-    cp_rows = [dict(r) for r in cp_rows]
-    display_by_product = {pid: _display_name(pid, cp_rows) for pid in product_by_id}
-
-    # Whitelist: word containment + accessory guard (the filterable components
-    # of the F3 tiering key; tier-0 "priced in town" is structural — prices
-    # below are scoped to town stores).
-    eligible_ids: set[int] = set()
-    for pid in product_by_id:
-        name = display_by_product.get(pid)
-        if not name:
-            continue
-        if _passes_word_whitelist(name, line.query) and _passes_accessory_guard(
-            name, line.query
-        ):
-            eligible_ids.add(pid)
-    if not eligible_ids:
-        return [], []
-    cp_ids = [r["id"] for r in cp_rows if r["product_id"] in eligible_ids]
-    if not cp_ids:
-        return [], []
-    price_rows = await v2mod._latest_prices(cp_ids, today, store_ids)
-    cp_by_id = {r["id"]: r for r in cp_rows}
+    cp_by_id = {
+        row["id"]: dict(row)
+        for row in cp_rows
+        if row["name"]
+        and (fuzzy_only or _passes_word_whitelist(row["name"], line.query))
+        and _passes_accessory_guard(row["name"], line.query)
+    }
+    price_rows = await v2mod._latest_prices(list(cp_by_id), today, store_ids)
+    family = line.family or _STAPLE_FAMILIES.get(_fold(line.query))
     candidates = [
         cand
-        for cand in (
-            _evaluate_candidate(
-                row, cp_by_id, product_by_id, display_by_product, line.family
-            )
-            for row in price_rows
-        )
-        if cand is not None
+        for row in price_rows
+        if (cand := _evaluate_candidate(row, cp_by_id, product_by_id, family))
+        is not None
     ]
-
-    # Suggestions: distinct eligible products priced in the town, capped at
-    # MAX_SUGGESTIONS, in search relevance order (the match order).
-    priced_products = {c.product_id for c in candidates}
-    suggestions: list[dict[str, Any]] = []
-    for pid, _score in matched:  # relevance order preserved
-        if pid in priced_products and len(suggestions) < MAX_SUGGESTIONS:
-            name = display_by_product.get(pid)
-            if name:
-                suggestions.append({"ean": product_by_id[pid].get("ean"), "name": name})
-    return candidates, suggestions
+    if not candidates:
+        return {}, []
+    scores = dict(matched)
+    amount = line.amount * line.multiplier
+    term = _fold(line.query)
+    if line.amount != 1 or line.unit is not None:
+        # A larger shopping quantity can be met by several retail packs.
+        # Keep a sample-size floor without tying it to the full purchase.
+        floors = {
+            QuantityFamily.MASS: Decimal("0.1"),
+            QuantityFamily.VOLUME: Decimal("0.25"),
+            QuantityFamily.PIECE: Decimal(1),
+        }
+        comparable = [
+            cand
+            for cand in candidates
+            if min(amount / 2, floors[cand.family]) <= cand.pack_base <= amount * 2
+        ]
+    else:
+        bounds = _RETAIL_PACKS.get(term)
+        comparable = [
+            cand
+            for cand in candidates
+            if bounds is None or bounds[0] <= cand.pack_base <= bounds[1]
+        ]
+    if family is None and comparable:
+        coverage: dict[QuantityFamily, set[int]] = {}
+        for cand in comparable:
+            coverage.setdefault(cand.family, set()).add(cand.store_id)
+        family = max(
+            comparable,
+            key=lambda cand: (
+                len(coverage[cand.family]),
+                scores[cand.product_id],
+                -cand.cp_id,
+            ),
+        ).family
+    comparable = [cand for cand in comparable if cand.family == family]
+    best: dict[int, _Candidate] = {}
+    suggestions: dict[str, dict[str, Any]] = {}
+    for cand in sorted(comparable, key=lambda c: (c.unit_price, c.eff_price, c.cp_id)):
+        best.setdefault(cand.store_id, cand)
+    for cand in sorted(comparable, key=lambda c: (-scores[c.product_id], c.cp_id)):
+        if cand.ean:
+            suggestions.setdefault(
+                cand.ean,
+                {
+                    "ean": cand.ean,
+                    "name": cand.name,
+                    "pack": _fmt_pack(cand.pack_base, cand.family),
+                    "pack_quantity": float(cand.pack_base),
+                    "unit": _FAMILY_LABEL[cand.family],
+                },
+            )
+        if len(suggestions) == MAX_SUGGESTIONS:
+            break
+    return ({} if fuzzy_only else best), list(suggestions.values())
 
 
 async def _ean_line_prices(
@@ -596,34 +681,23 @@ async def _ean_line_prices(
         if eff is None:
             continue
         cp = next(r for r in cp_rows if r["id"] == row["chain_product_id"])
-        offer = ProductOffer(
-            product_id=product["id"],
-            code=cp.get("code"),
-            chain=None,
-            name=display,
-            price=Decimal(str(eff)),
-            quantity=cp.get("quantity"),
-            unit=cp.get("unit"),
-        )
-        unit_price, family, _reason = _evaluate_offer(offer)
-        price = (Decimal(str(eff)) * line.qty).quantize(
-            _PRICE_QUANT, rounding=ROUND_HALF_UP
-        )
+        name = cp.get("name") or display or ean
+        pack = _offer_pack(name, cp)
+        eff_price = Decimal(str(eff))
+        price = (eff_price * line.qty).quantize(_PRICE_QUANT, rounding=ROUND_HALF_UP)
         out[store_id] = {
             "chosen": {
                 "ean": product["ean"],
-                "name": display,
-                "pack": _fmt_pack(
-                    (Decimal(str(eff)) / unit_price).quantize(Decimal("0.001")), family
-                )
-                if unit_price is not None and family is not None
-                else None,
-                "unit_price": _fmt_unit_price(unit_price, family)
-                if unit_price is not None and family is not None
+                "name": name,
+                "pack": _fmt_pack(pack[1], pack[0]) if pack else None,
+                "price": float(eff_price),
+                "unit_price": _fmt_unit_price(eff_price / pack[1], pack[0])
+                if pack
                 else None,
             },
             "price": float(price),
         }
+
     return out, True
 
 
@@ -632,86 +706,44 @@ async def _ean_line_prices(
 # ---------------------------------------------------------------------------
 
 
-def _split_store_pool(
-    stores: list[dict[str, Any]], town: dict[str, Any]
-) -> list[dict[str, Any]]:
-    """Stores eligible for the split evaluation: the nearest MAX_SPLIT_STORES
-    stores to the town centre (deterministic: distance, then store_id; the
-    #180 bound), or all stores when the town has fewer."""
-    if len(stores) <= MAX_SPLIT_STORES:
-        return stores
-    t_lat, t_lon = town.get("lat"), town.get("lon")
-
-    def _dist(s: dict[str, Any]) -> float:
-        if (
-            t_lat is None
-            or t_lon is None
-            or s.get("lat") is None
-            or s.get("lon") is None
-        ):
-            return math.inf
-        return math.hypot(
-            float(s["lat"]) - float(t_lat), float(s["lon"]) - float(t_lon)
-        )
-
-    return sorted(stores, key=lambda s: (_dist(s), s["store_id"]))[:MAX_SPLIT_STORES]
-
-
 def _compute_split(
-    stores: list[dict[str, Any]],
-    town: dict[str, Any],
     prices_by_store: dict[int, dict[int, float]],
     line_count: int,
     best_single_total: float | None,
 ) -> dict[str, Any] | None:
-    """Two-store split with the F8 familiarity threshold (#147).
+    """Find the cheapest covering pair and apply the existing F8 threshold."""
+    # Different branches with the same prices and missing lines yield the
+    # same split, so only the lowest store ID in each group can win.
+    unavailable = math.inf
+    unique: dict[tuple[float, ...], tuple[int, int]] = {}
+    for store_id, prices in sorted(prices_by_store.items()):
+        if not prices:
+            continue
+        vector = tuple(
+            round(prices[i] * 100) if i in prices else unavailable
+            for i in range(line_count)
+        )
+        coverage = sum(1 << i for i in prices)
+        unique.setdefault(vector, (store_id, coverage))
 
-    ``prices_by_store[store_id][line_index]`` — only priced lines present.
-    A pair is eligible when, together, it prices EVERY line; its total is the
-    sum of per-line minima. The pair is recommended (returned) only when it
-    saves >= max(€2.00, 5 % of the best single-store total); when no single
-    store completes the list the completion claim is exempt (mirrors
-    /v2/basket/plan/) and the cheapest covering pair is returned with
-    ``saving: null``. Otherwise None ("null when splitting doesn't save").
-    """
-    pool = _split_store_pool(stores, town)
-    ids = [s["store_id"] for s in pool]
+    full_coverage = (1 << line_count) - 1
+    options = list(unique.items())
     best_pair: tuple[float, int, int] | None = None
-    for a_i, a in enumerate(ids):
-        pa = prices_by_store.get(a, {})
-        for b in ids[a_i + 1 :]:
-            pb = prices_by_store.get(b, {})
-            total = 0.0
-            covered = True
-            for li in range(line_count):
-                va, vb = pa.get(li), pb.get(li)
-                if va is None:
-                    if vb is None:
-                        covered = False
-                        break
-                    total += vb
-                elif vb is None:
-                    total += va
-                else:
-                    total += min(va, vb)
-            if not covered:
+    for i, (left, (a, cover_a)) in enumerate(options):
+        for right, (b, cover_b) in options[i + 1 :]:
+            if (cover_a | cover_b) != full_coverage:
                 continue
-            total_f = float(
-                Decimal(str(total)).quantize(_PRICE_QUANT, rounding=ROUND_HALF_UP)
-            )
-            key = (total_f, a, b)
+            cents = sum(min(x, y) for x, y in zip(left, right))
+            key = (cents, a, b)
             if best_pair is None or key < best_pair:
                 best_pair = key
+
     if best_pair is None:
         return None
-    total_f, a, b = best_pair
+    cents, a, b = best_pair
+    total_f = cents / 100
     if best_single_total is None:
-        return {
-            "store_a": min(a, b),
-            "store_b": max(a, b),
-            "total": total_f,
-            "saving": None,
-        }
+        return {"store_a": a, "store_b": b, "total": total_f, "saving": None}
     single = Decimal(str(best_single_total))
     saving = single - Decimal(str(total_f))
     threshold = max(SPLIT_MIN_SAVING_EUR, single * SPLIT_MIN_SAVING_PCT)
@@ -730,7 +762,9 @@ def _compute_split(
 # ---------------------------------------------------------------------------
 
 
-async def basket_lines_response(town: str, lines: list[Any]) -> dict[str, Any]:
+async def basket_lines_response(
+    town: str, lines: list[Any], radius_km: float | None = None
+) -> dict[str, Any]:
     """Build the full POST /v2/basket/lines response (contract comment
     7493017093). Raises HTTPException 404 (unknown town) / 422 (malformed
     lines)."""
@@ -745,31 +779,58 @@ async def basket_lines_response(town: str, lines: list[Any]) -> dict[str, Any]:
     if town_row is None:
         raise HTTPException(status_code=404, detail=f"Town '{town}' not found")
 
-    stores = await _resolve_stores(town)
+    stores = await _resolve_stores(town, town_row, radius_km)
     store_ids = [s["store_id"] for s in stores]
+    chain_ids = sorted({s["chain_id"] for s in stores if "chain_id" in s})
     today = dt.date.today()
 
     query_lines = [ql for ql in parsed if isinstance(ql, QueryLine)]
     ean_lines = [el for el in parsed if isinstance(el, EanLine)]
 
-    # Query lines: match + whitelist + price, each line independently (the
-    # pool serialises beyond its size; wall time stays ~one search round).
-    query_results = await asyncio.gather(
-        *(_query_line_candidates(ql, store_ids, today) for ql in query_lines)
-    )
-    candidates_by_line: dict[int, list[_Candidate]] = {}
-    suggestions_by_line: dict[int, list[dict[str, Any]]] = {}
-    for line, (cands, suggs) in zip(query_lines, query_results):
-        candidates_by_line[line.index] = cands
-        suggestions_by_line[line.index] = suggs
+    # Repeated entries still get their own output line. Share their reads and
+    # leave room in the pool for concurrent requests to other endpoints.
+    slots = asyncio.Semaphore(4)
+    query_keys = [(line.query, line.amount, line.unit) for line in query_lines]
+    ean_keys = [(line.ean, line.qty) for line in ean_lines]
 
-    ean_results = await asyncio.gather(
-        *(_ean_line_prices(el, store_ids, today) for el in ean_lines)
-    )
+    async def query_result(line: QueryLine):
+        async with slots:
+            return await _query_line_candidates(line, store_ids, chain_ids, today)
+
+    async def ean_result(line: EanLine):
+        async with slots:
+            return await _ean_line_prices(line, store_ids, today)
+
+    try:
+        # TaskGroup cancels pending reads if one statement times out.
+        async with asyncio.TaskGroup() as group:
+            query_tasks = {
+                key: group.create_task(query_result(line))
+                for key, line in dict(zip(query_keys, query_lines)).items()
+            }
+            ean_tasks = {
+                key: group.create_task(ean_result(line))
+                for key, line in dict(zip(ean_keys, ean_lines)).items()
+            }
+    except ExceptionGroup as exc:
+        if exc.split(QueryCanceledError)[1] is None:
+            raise HTTPException(
+                status_code=503, detail="Basket comparison timed out"
+            ) from exc
+        raise
+
+    candidates_by_line: dict[int, dict[int, _Candidate]] = {}
+    suggestions_by_line: dict[int, list[dict[str, Any]]] = {}
+    for line, key in zip(query_lines, query_keys):
+        candidates_by_line[line.index], suggestions_by_line[line.index] = query_tasks[
+            key
+        ].result()
+
     ean_by_line: dict[int, dict[int, dict[str, Any]]] = {}
     unknown_eans: list[str] = []
-    for line, (res, found) in zip(ean_lines, ean_results):
-        ean_by_line[line.index] = res
+    for line, key in zip(ean_lines, ean_keys):
+        result, found = ean_tasks[key].result()
+        ean_by_line[line.index] = result
         if not found:
             unknown_eans.append(line.ean)
 
@@ -787,33 +848,24 @@ async def basket_lines_response(town: str, lines: list[Any]) -> dict[str, Any]:
                 payload_line["ean"] = None
                 payload_line["amount"] = float(line.amount)
                 payload_line["unit"] = line.unit
-                best: _Candidate | None = None
-                for cand in candidates_by_line.get(line.index, []):
-                    if cand.store_id != sid:
-                        continue
-                    key = (cand.unit_price, cand.eff_price, cand.product_id, cand.cp_id)
-                    if best is None or key < (
-                        best.unit_price,
-                        best.eff_price,
-                        best.product_id,
-                        best.cp_id,
-                    ):
-                        best = cand
+                best = candidates_by_line[line.index].get(sid)
                 if best is None:
                     payload_line.update(
                         {"chosen": None, "price": None, "missing": True}
                     )
                 else:
-                    price = (best.unit_price * line.amount).quantize(
+                    price = (best.unit_price * line.amount * line.multiplier).quantize(
                         _PRICE_QUANT, rounding=ROUND_HALF_UP
                     )
                     store_prices[line.index] = float(price)
+                    payload_line["unit"] = line.unit or _FAMILY_LABEL[best.family]
                     payload_line.update(
                         {
                             "chosen": {
                                 "ean": best.ean,
                                 "name": best.name,
                                 "pack": _fmt_pack(best.pack_base, best.family),
+                                "price": float(best.eff_price),
                                 "unit_price": _fmt_unit_price(
                                     best.unit_price, best.family
                                 ),
@@ -860,13 +912,15 @@ async def basket_lines_response(town: str, lines: list[Any]) -> dict[str, Any]:
                 "store_id": sid,
                 # Contract example ("SPIN Đakovo"): chain display name + town
                 # name (stores carry no name column).
-                "store_name": f"{chain_name} {town_row['name']}",
+                "store_name": f"{chain_name} {store.get('city') or town_row['name']}",
+                "distance_m": store.get("distance_m"),
                 "store_code": store.get("store_code"),
                 "address": store.get("address"),
                 "chain": store["chain_code"],
                 "chain_name": chain_name,
                 "complete": complete,
                 "missing_count": sum(1 for lp in line_payloads if lp["missing"]),
+                "missing": [lp["line"] for lp in line_payloads if lp["missing"]],
                 "total": total,
                 "lines": line_payloads,
             }
@@ -882,9 +936,7 @@ async def basket_lines_response(town: str, lines: list[Any]) -> dict[str, Any]:
     ]
     best_single_total = ranking[0]["total"] if ranking else None
 
-    split = _compute_split(
-        stores_out, town_row, prices_by_store, len(parsed), best_single_total
-    )
+    split = _compute_split(prices_by_store, len(parsed), best_single_total)
 
     ambiguous = [
         {
@@ -893,12 +945,14 @@ async def basket_lines_response(town: str, lines: list[Any]) -> dict[str, Any]:
             "suggestions": suggestions_by_line[line.index],
         }
         for line in query_lines
-        if len(suggestions_by_line.get(line.index, [])) >= 2
+        if len(suggestions_by_line[line.index]) >= 2
+        or not candidates_by_line[line.index]
     ]
 
     return {
         "town": town,
         "town_name": town_row["name"],
+        "radius_km": radius_km,
         "as_of": today.isoformat(),
         "stores": stores_out,
         "ranking": ranking,
@@ -914,7 +968,6 @@ async def basket_lines_response(town: str, lines: list[Any]) -> dict[str, Any]:
             "stores carry missing:true. Ranking = complete stores only, total "
             "asc (F7). Split = F8 familiarity threshold (#147): offered only "
             "when it saves >= max(€2.00, 5 % of the best single total), else "
-            "null. Ambiguous: <=3 suggestions per unpinned line with >=2 "
-            "eligible candidates."
+            "null. Ambiguous and unknown queries carry up to three suggestions."
         ),
     }
