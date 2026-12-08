@@ -170,10 +170,10 @@ def test_search_sql_shape_fuzzy_and_substring(monkeypatch):
     _patch_db(monkeypatch, db)
     asyncio.run(v2._search_matched_product_ids("50%", 20, None, fuzzy=True))
     sql, args = db.calls[-1]
-    # LIKE branch consumes the ESCAPED input ($4); the % operator keeps raw.
-    assert "LIKE '%' || lower(immutable_unaccent($4)) || '%' ESCAPE '\\'" in sql
-    assert "% immutable_unaccent($1)" in sql
-    assert args == ("50%", None, 20, "50\\%")
+    # Fuzzy consumes the raw query, with no LIKE branch.
+    assert " LIKE " not in sql
+    assert "%>> lower(immutable_unaccent($1))" in sql
+    assert args == ("50%", None, 20)
 
     db2 = RecordingDB(rows=[])
     _patch_db(monkeypatch, db2)

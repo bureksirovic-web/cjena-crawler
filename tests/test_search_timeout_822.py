@@ -1,45 +1,4 @@
-"""Regression tests for cjena-hr#822 (S2): GET /v2/search/ statement_timeout 500.
-
-Symptom
--------
-``GET /v2/search/?q=secer+bijeli`` (and similar two-word queries) returned
-HTTP 500 on the live deployment: the fuzzy trigram predicate over the
-~977K-row ``chain_products`` table was cancelled by the pool's 2 s
-``statement_timeout``, and the unhandled ``asyncpg.QueryCanceledError``
-surfaced as a generic outage banner.
-
-Why #619 was not enough
------------------------
-#619 raised ``pg_trgm.similarity_threshold`` to 0.3 for short and multi-word
-queries. That only SHRINKS the candidate set, it does not CAP it: a
-high-frequency word pair, catalog growth, or load can still push a fuzzy
-query past the 2 s budget, and before #822 any such query hard-500ed.
-
-Fix (this lane)
----------------
-``search_products`` now catches ``QueryCanceledError`` (SQLSTATE 57014) around
-the match step and degrades gracefully: it retries with the bounded
-substring-only branch (the LIKE predicate alone, no ``%`` operator) and flags
-the envelope ``degraded: true``. If the fallback ALSO times out, it returns an
-empty list with the flag rather than a 500. Only ``QueryCanceledError`` is
-caught — a genuine DB error still surfaces as a 5xx.
-
-How these tests stay non-vacuous and non-flaky
-----------------------------------------------
-The timeout is FORCED deterministically: a wrapper DB raises
-``QueryCanceledError`` on the fuzzy search call, so the guard does not depend
-on data volume or wall-clock timing. The bounded fallback then runs against a
-REAL scratch database (provisioned by ``tests/_db_provision.py``), so the
-"capped result" is genuine, not canned.
-
-Falsification
--------------
-Revert the ``try/except QueryCanceledError`` in
-``service/routers/v2.py::search_products`` and
-``test_fuzzy_timeout_degrades_with_capped_result`` plus
-``test_both_timeouts_return_empty_degraded`` FAIL: the ``QueryCanceledError``
-propagates and the endpoint answers HTTP 500 instead of 200 + ``degraded``.
-"""
+"""Force statement cancellation in each search mode and verify the degraded response (#822)."""
 
 from __future__ import annotations
 
@@ -84,7 +43,7 @@ def _is_fuzzy_search_sql(sql: str) -> bool:
     the substring match. ``immutable_unaccent($1)`` appears in both (ORDER BY
     score), so the ``%`` operator is the discriminator.
     """
-    return "% immutable_unaccent($1)" in sql
+    return "%>> lower(immutable_unaccent($1))" in sql
 
 
 class InjectTimeoutDB:
@@ -246,33 +205,28 @@ def _search_client(
 # --------------------------------------------------------------------------
 
 
-def test_fuzzy_timeout_degrades_with_capped_result(seeded_pg, monkeypatch):
-    """#822 core: a statement_timeout on the FUZZY branch must degrade to the
-    bounded substring-only branch and answer 200 with ``degraded: true`` and a
-    non-empty (capped) result — not a 500. Reverting the try/except makes the
-    QueryCanceledError propagate and this test FAIL (500)."""
+def test_lexical_match_survives_without_trying_fuzzy(seeded_pg, monkeypatch):
     with _search_client(seeded_pg, monkeypatch, fail_fuzzy=True) as client:
         r = client.get("/v2/search/", params={"q": QUERY})
-    assert r.status_code == 200, (r.status_code, r.text)
+    assert r.status_code == 200, r.text
     body = r.json()
-    assert body.get("degraded") is True, body
-    # The bounded LIKE-only fallback matched the seeded row => a real, capped
-    # result (not an empty list, not a 500).
-    assert len(body["products"]) >= 1, body
-    assert body["products"][0]["ean"] == SEED_EAN, body
+    assert "degraded" not in body
+    assert body["products"][0]["ean"] == SEED_EAN
 
 
-def test_both_timeouts_return_empty_degraded(seeded_pg, monkeypatch):
-    """If the bounded fallback ALSO times out, the endpoint must still answer
-    200 with ``degraded: true`` and an EMPTY product list — never a 500."""
-    with _search_client(
-        seeded_pg, monkeypatch, fail_fuzzy=True, fail_substring=True
-    ) as client:
-        r = client.get("/v2/search/", params={"q": QUERY})
-    assert r.status_code == 200, (r.status_code, r.text)
+@pytest.mark.parametrize(
+    ("query", "failed_branch"),
+    [(QUERY, "fail_substring"), ("qqqqq", "fail_fuzzy")],
+)
+def test_search_timeout_returns_empty_degraded(
+    seeded_pg, monkeypatch, query, failed_branch
+):
+    with _search_client(seeded_pg, monkeypatch, **{failed_branch: True}) as client:
+        r = client.get("/v2/search/", params={"q": query})
+    assert r.status_code == 200, r.text
     body = r.json()
-    assert body.get("degraded") is True, body
-    assert body["products"] == [], body
+    assert body["degraded"] is True
+    assert body["products"] == []
 
 
 # --------------------------------------------------------------------------

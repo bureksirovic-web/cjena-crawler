@@ -1,39 +1,4 @@
-"""Regression tests for cjena-hr#619 (S2 bug).
-
-Symptom
--------
-``GET /v2/search/?town=virovitica&q=pasta%20za%20zube`` returned HTTP 500
-("Internal Server Error", text/plain) on the live deployment, so the client
-page fell back to "Veza s API-jem cijena nije dostupna." even though the
-catalog plainly contains dental paste.
-
-Root cause
-----------
-The v2 search runs every fuzzy query through a pg_trgm ``%`` operator whose
-similarity threshold is the pool-wide ``pg_trgm.similarity_threshold``.
-Since issues #166/#167 the router RAISES that threshold transaction-locally
-to 0.3 for queries of <=5 base characters, because at the historic 0.15
-default a short query shares trigrams with most of the 977K-row table and
-the candidate-set explosion is cancelled by the 2 s ``statement_timeout``.
-
-A MULTI-WORD query ("pasta za zube") hits the same explosion: several common
-words together match a huge candidate set at 0.15 (measured on the live DB:
-296,194 index rows, a 2.44 s heap scan), so the query is cancelled at 2.0 s
-and surfaces as HTTP 500. The short-query rule only looked at length, so a
-12-character multi-word query fell through to 0.15.
-
-Fix
----
-``_fuzzy_set_config`` now raises the threshold to 0.3 for multi-word queries
-too (same override the short queries have used since #166/#167). Single long
-words keep the 0.15 pool default, so the typo tolerance that
-tests/test_v2_public.py::test_search_typo_tolerance_and_chain_filter relies
-on is unchanged. Raising to 0.3 keeps the SAME top-ranked results for the
-issue repro (verified identical top-24 on the live DB).
-
-These tests pin the policy deterministically (no DB required) and add
-integration + live-DB timing proofs that skip when their DB is unavailable.
-"""
+"""Regression tests for multi-word queries that used to exceed the statement timeout (#619)."""
 
 from __future__ import annotations
 
@@ -64,83 +29,6 @@ SINGLE_WORD_LONG = ["mljeko", "mlijeko", "abcdef"]
 # --------------------------------------------------------------------------
 
 
-def test_multiword_queries_take_the_threshold_override():
-    """Core regression guard (no DB): every multi-word query is raised to
-    0.3. If the multi-word branch of ``_fuzzy_set_config`` is removed, the
-    issue query 'pasta za zube' would run at 0.15 and time out (500) again.
-    """
-    from service.routers.v2 import (
-        _SHORT_QUERY_FUZZY_THRESHOLD,
-        _fuzzy_set_config,
-    )
-
-    expected = (("pg_trgm.similarity_threshold", _SHORT_QUERY_FUZZY_THRESHOLD),)
-    for q in MULTIWORD_QUERIES:
-        assert _fuzzy_set_config(q) == expected, q
-    # The exact issue repro string, spelled out.
-    assert _fuzzy_set_config("pasta za zube") == expected
-
-
-def test_single_long_word_keeps_pool_default():
-    """The typo guarantee for long SINGLE-word queries is unchanged: no
-    override, so they still run at the 0.15 pool default. This mirrors
-    tests/test_search_trgm.py::test_fuzzy_threshold_rule_boundaries and
-    guards against over-broadly raising the threshold (which would narrow
-    typo tolerance for long words).
-    """
-    from service.routers.v2 import _fuzzy_set_config
-
-    for q in SINGLE_WORD_LONG:
-        assert _fuzzy_set_config(q) == (), q
-
-
-def test_short_and_multiword_boundaries():
-    """Boundary cases around the two rules:
-    - <=5 base chars -> override (short-query rule, #166/#167);
-    - a single 6-char word -> no override (pool default);
-    - any multi-word query -> override regardless of total length (#619).
-    """
-    from service.routers.v2 import (
-        _SHORT_QUERY_FUZZY_THRESHOLD,
-        _fuzzy_set_config,
-    )
-
-    expected = (("pg_trgm.similarity_threshold", _SHORT_QUERY_FUZZY_THRESHOLD),)
-    # short single word -> override
-    assert _fuzzy_set_config("abcde") == expected
-    # 6-char single word -> no override
-    assert _fuzzy_set_config("abcdef") == ()
-    # multi-word, short total length but >1 token -> override
-    assert _fuzzy_set_config("za zube") == expected
-    # runs of whitespace still count as separate tokens
-    assert _fuzzy_set_config("pasta   za    zube") == expected
-
-
-def test_nfd_multiword_query_takes_the_override():
-    """Encoding-independence for the multi-word rule: a diacritic query sent
-    NFD-composed still classifies as multi-word (whitespace tokens are
-    unaffected by combining marks), so it takes the 0.3 override just like
-    its NFC form.
-    """
-    import unicodedata
-
-    from service.routers.v2 import (
-        _SHORT_QUERY_FUZZY_THRESHOLD,
-        _fuzzy_set_config,
-    )
-
-    expected = (("pg_trgm.similarity_threshold", _SHORT_QUERY_FUZZY_THRESHOLD),)
-    nfc = unicodedata.normalize("NFC", "šuma za pse")
-    nfd = unicodedata.normalize("NFD", "šuma za pse")
-    assert _fuzzy_set_config(nfc) == expected
-    assert _fuzzy_set_config(nfd) == expected
-
-
-# --------------------------------------------------------------------------
-# 2. Wiring: the override actually reaches the DB call (no DB)
-# --------------------------------------------------------------------------
-
-
 def test_search_passes_override_for_multiword_fuzzy(monkeypatch):
     """Wiring guard (no DB): ``_search_matched_product_ids`` must hand the
     threshold override to the DB for a multi-word FUZZY query, and must NOT
@@ -167,9 +55,9 @@ def test_search_passes_override_for_multiword_fuzzy(monkeypatch):
 
     asyncio.run(run())
     assert len(seen) == 2
-    assert seen[0].get("set_config") == (("pg_trgm.similarity_threshold", "0.3"),), (
-        f"multi-word fuzzy query must carry the 0.3 override, got {seen[0]}"
-    )
+    assert seen[0].get("set_config") == (
+        ("pg_trgm.strict_word_similarity_threshold", "0.45"),
+    ), seen[0]
     assert seen[1] == {}, f"fuzzy=false must pass no kwargs, got {seen[1]}"
 
 
