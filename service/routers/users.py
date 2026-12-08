@@ -19,9 +19,10 @@ D1/D2):
   from name/town/time (#67). The key is returned ONCE, in the creating
   response, and is never logged: log lines carry a SHA-256 hash prefix
   (first 8 hex chars) instead (#67, auth-threat-report §5).
-- **Bounded writes (#67).** The endpoint reuses the existing v2 per-IP
-  sliding-window rate limiter (imported from service.routers.v2 — the same
-  instance guarding every /v2 route), accounted for only after body
+- **Bounded writes (#67/#605/#83).** The endpoint reuses the existing v2
+  per-IP sliding-window rate limiter (imported from service.routers.v2 —
+  the same instance guarding every /v2 route) AND adds a five-per-hour
+  per-IP registration budget; both are accounted for only after body
   validation passes (#132: 422s do not consume the budget), and ``name``
   is capped at the
   schema's own VARCHAR(255) bound; ``email`` at 320 (RFC 5321) and
@@ -35,7 +36,7 @@ D1/D2):
 - **Fail-closed DB path (#66/#54 pattern).** Writes go through
   RegisterDatabase (service/db/reg.py): INSERT-only pool, ``cjena_reg``
   role, post-connect ``current_user`` guard, and NO fallback to the writer
-  ``DB_DSN`` — an unconfigured registration answers 503 naming REG_DB_DSN.
+  ``DB_DSN``. Registration errors return a generic 503.
 - **Header-only key posture kept.** The response carries the key; clients
   send it as an Authorization bearer header. Nothing here accepts or echoes
   a key from a query parameter.
@@ -53,10 +54,20 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from service.config import settings
-from service.db.reg import RegisterDatabase
-from service.routers.v2 import enforce_rate_limit  # reuse the v2 limiter (#67)
+from service.ratelimit import SlidingWindowRateLimiter
+from service.routers.v2 import check_rate_limit, enforce_rate_limit
 
 logger = logging.getLogger("service.register")
+# Bounded key map with eviction (PR #83 review): when the map is full the
+# coldest key is dropped, never the NEW key rejected — a full map must not
+# lock out fresh registrants for the hour-long window.
+_registration_limiter = SlidingWindowRateLimiter(max_requests=5, window_seconds=3600)
+_UNAVAILABLE = "Registration is temporarily unavailable."
+
+
+async def enforce_registration_rate_limit(request: Request) -> None:
+    check_rate_limit(request, _registration_limiter)
+
 
 # The schema's own bound: users.name VARCHAR(255) (upstream psql.sql).
 # #67: "cap name length at the schema's 255" — the column is the contract.
@@ -246,59 +257,54 @@ async def register_user(request: Request, payload: RegisterRequest) -> RegisterR
     email = _validate_email(_normalize_optional(payload.email))
     phone = _validate_phone(_normalize_optional(payload.phone))
 
-    # Rate-limit accounting (#132): only requests that PASSED body
-    # validation and are about to make a meaningful DB attempt consume
-    # the per-IP budget. As a route dependency this ran before pydantic
+    # Rate-limit accounting (#132 + #83/#605): only requests that PASSED
+    # body validation and are about to make a meaningful DB attempt
+    # consume a budget. As route dependencies these ran before pydantic
     # validation, so malformed POSTs (422) burned the budget and five
     # typo'd submissions could lock a shared CGNAT/office IP out for up
-    # to an hour. Placed after every 422-raising check above, before the
-    # DB path: a request that fails validation (422) does not increment
-    # the counter; a request that reaches the DB does.
+    # to an hour. Both budgets are accounted for here, after every
+    # 422-raising check above and before the DB path: the five-per-hour
+    # per-IP registration budget (#83) and the shared v2 per-IP limiter
+    # (#67). A request that fails validation (422) increments neither; a
+    # request that reaches the DB consumes both.
+    await enforce_registration_rate_limit(request)
     await enforce_rate_limit(request)
 
     if not settings.reg_db_dsn.strip():
-        # Fail closed, naming the variable — the #54/#66 pattern. Never
-        # reaches for db_dsn/DB_DSN: that would put the writer credential
-        # behind a public form.
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "Registration is not configured: REG_DB_DSN is not set. "
-                "The endpoint never falls back to the writer DB_DSN "
-                "(issue #66). Set REG_DB_DSN to a cjena_reg DSN."
-            ),
+            detail=_UNAVAILABLE,
         )
 
-    db: RegisterDatabase = settings.get_reg_db()
     try:
+        db = settings.get_reg_db()
         await db.connect()
-    except RuntimeError as exc:
-        # Empty/writer-role/mismatched-role DSN or a failed current_user
-        # guard: fail closed with the configured error, which names the
-        # variable or role.
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
-        ) from exc
-
-    api_key = generate_api_key()
-    try:
-        row = await db.insert_user(
-            name, api_key, email=email, phone=phone, consent=payload.consent
-        )
-    except asyncpg.exceptions.UniqueViolationError:
-        # The UNIQUE constraint on api_key is the schema's backstop; a
-        # collision is ~2^-256 per pair, but retry once with a fresh key
-        # rather than surfacing a 500 for bad luck.
         api_key = generate_api_key()
         try:
             row = await db.insert_user(
                 name, api_key, email=email, phone=phone, consent=payload.consent
             )
-        except asyncpg.exceptions.UniqueViolationError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="Registration failed on a repeated key; retry.",
-            ) from exc
+        except asyncpg.UniqueViolationError:
+            # Retry a key collision once with a fresh key.
+            api_key = generate_api_key()
+            row = await db.insert_user(
+                name, api_key, email=email, phone=phone, consent=payload.consent
+            )
+    except (
+        RuntimeError,
+        OSError,
+        asyncpg.PostgresError,
+        asyncpg.InterfaceError,
+    ) as exc:
+        # Exception messages may contain credentials or submitted values.
+        logger.error(
+            "Registration database failure: %s (SQLSTATE %s)",
+            type(exc).__name__,
+            getattr(exc, "sqlstate", None),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_UNAVAILABLE
+        ) from exc
 
     # Log the hash prefix and the user id — NEVER the key (#67,
     # auth-threat-report §5). A log file is world-readable to anything

@@ -337,7 +337,7 @@ def test_keys_are_not_sequential():
 
 
 @pytest.fixture(scope="module")
-def reg_client(reg_dsn, v2_dsn):
+def reg_client_pool(reg_dsn, v2_dsn):
     """A TestClient whose registration pool points at the scratch DB.
 
     Mirrors conftest's ``client`` fixture: patches the ro DSNs too (the app
@@ -388,6 +388,15 @@ def reg_client(reg_dsn, v2_dsn):
         main.db,
         main.v2_db,
     ) = saved
+
+
+@pytest.fixture
+def reg_client(reg_client_pool):
+    from service.routers import users
+
+    users._registration_limiter.reset()
+    yield reg_client_pool
+    users._registration_limiter.reset()
 
 
 def test_register_returns_201_and_key_once(reg_client, reg_dsn):
@@ -484,13 +493,7 @@ def test_rate_limit_429_fires(reg_client):
 
 
 def test_no_fallback_to_writer_dsn(reg_client, monkeypatch):
-    """The #54/#66 falsification: with a TEMPTING db_dsn set, an unset
-    REG_DB_DSN must still refuse naming REG_DB_DSN — never fall back.
-
-    db_dsn is pointed at a plausible-but-wrong DSN (cjena_rw shape). If the
-    endpoint fell back to it, the error would be an auth/connection failure;
-    instead the detail must name REG_DB_DSN.
-    """
+    """Registration fails closed with a generic response when no write pool is configured."""
     monkeypatch.setattr(settings, "reg_db_dsn", "")
     monkeypatch.setattr(
         settings,
@@ -501,11 +504,7 @@ def test_no_fallback_to_writer_dsn(reg_client, monkeypatch):
     try:
         r = reg_client.post("/v2/users/", json={"name": "fallback-probe"})
         assert r.status_code == 503
-        assert "REG_DB_DSN" in r.json()["detail"]
-        assert (
-            "cjena_rw" not in r.json()["detail"]
-            or "never falls back" in r.json()["detail"]
-        )
+        assert r.json() == {"detail": "Registration is temporarily unavailable."}
     finally:
         # reg_client fixture teardown restores; ensure the module-level reg
         # DSN is back for later tests in this module.

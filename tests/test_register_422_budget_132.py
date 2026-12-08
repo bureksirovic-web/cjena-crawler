@@ -101,6 +101,12 @@ def client(monkeypatch):
     saved_limiter = v2_router._limiter
     v2_router._limiter = SlidingWindowRateLimiter(max_requests=5, window_seconds=3600)
 
+    # The five-per-hour registration budget is a separate module global
+    # (#83) that the handler now consumes on every valid request. Reset it
+    # so each test starts with a fresh registration budget (otherwise a
+    # valid request in an earlier test leaks a consumed slot into this one).
+    users_router._registration_limiter.reset()
+
     # Stub the DB path: reg_db_dsn set (skip the 503 branch) and
     # get_reg_db answering with the fake pool.
     monkeypatch.setattr(
@@ -117,6 +123,7 @@ def client(monkeypatch):
         yield c
 
     v2_router._limiter = saved_limiter
+    users_router._registration_limiter.reset()
 
 
 def test_malformed_registrations_do_not_consume_budget(client):

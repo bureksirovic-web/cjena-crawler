@@ -8,7 +8,7 @@ internal code ordering of the price rows, so search could advertise one
 price while the basket charged another.
 
 Fix under test: ``service.routers.v2._cheapest_price_rows`` — the cheapest
-effective price wins, NULL eff_price rows rank last, ties break on the
+effective price wins, NULL eff_price rows are omitted, ties break on the
 lowest chain_product_id. The rule must be order-independent.
 
 DB-free: no cjena_api_test database, no network. The endpoint-level test
@@ -94,11 +94,10 @@ class TestCheapestRowWins:
             idx = v2._cheapest_price_rows(rows, EAN_BY_CP)
             assert idx[(7, EAN)]["chain_product_id"] == 202
 
-    def test_null_eff_price_row_kept_only_when_it_is_the_only_row(self):
+    def test_null_eff_price_row_omitted_when_it_is_the_only_row(self):
         v2 = _load_v2()
         idx = v2._cheapest_price_rows([_row(101, 7, None)], EAN_BY_CP)
-        assert idx[(7, EAN)]["chain_product_id"] == 101
-        assert idx[(7, EAN)]["eff_price"] is None
+        assert idx == {}
 
     def test_rows_of_different_stores_or_eans_do_not_collide(self):
         v2 = _load_v2()
@@ -258,3 +257,24 @@ class TestBasketEndpointShapeUnchanged:
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__, "-q"]))
+
+
+def test_get_basket_treats_null_price_as_missing(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    v2 = _load_v2()
+    from service.main import app
+
+    pool = _scripted_basket_db([_row(101, 7, None)])
+    monkeypatch.setattr(v2, "_v2db", lambda: pool)
+    response = TestClient(app, raise_server_exceptions=False).get(
+        "/v2/basket/", params={"town": "zagreb", "eans": EAN}
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["ranking"] == []
+    store = result["stores"][0]
+    assert store["complete"] is False
+    assert store["total"] is None
+    assert store["missing_eans"] == [EAN]
+    assert store["items"] == [{"ean": EAN, "price": None}]

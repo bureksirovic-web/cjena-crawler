@@ -86,7 +86,7 @@ def reg_dsn() -> str:
 
 
 @pytest.fixture(scope="module")
-def reg_client(reg_dsn, v2_dsn):
+def reg_client_pool(reg_dsn, v2_dsn):
     """A TestClient whose registration pool points at the scratch DB.
 
     Mirrors test_users_register.py's reg_client: patches the ro DSNs too
@@ -140,6 +140,15 @@ def reg_client(reg_dsn, v2_dsn):
         main.db,
         main.v2_db,
     ) = saved
+
+
+@pytest.fixture
+def reg_client(reg_client_pool):
+    from service.routers import users
+
+    users._registration_limiter.reset()
+    yield reg_client_pool
+    users._registration_limiter.reset()
 
 
 def _fetch_row(dsn: str, user_id: int):

@@ -50,6 +50,7 @@ import dataclasses
 import datetime as dt
 import math
 import re
+from ipaddress import IPv4Address, IPv6Address, ip_address
 import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Annotated, Any
@@ -103,22 +104,76 @@ def _v2db():
 _limiter = SlidingWindowRateLimiter(settings.v2_rate_limit_per_min)
 
 
+def _ip_address(value: str) -> IPv4Address | IPv6Address | None:
+    if "%" in value:  # A zone identifier is not part of a client IP.
+        return None
+    try:
+        address = ip_address(value.strip())
+    except ValueError:
+        return None
+    if isinstance(address, IPv6Address) and address.ipv4_mapped is not None:
+        return address.ipv4_mapped
+    return address
+
+
+def _header_ip(
+    request: Request, name: str, *, last_hop: bool = False
+) -> IPv4Address | IPv6Address | None:
+    values = request.headers.getlist(name)
+    if len(values) != 1:
+        return None
+    value = values[0].rsplit(",", 1)[-1] if last_hop else values[0]
+    return _ip_address(value)
+
+
+def _rate_limit_key(address: IPv4Address | IPv6Address) -> str:
+    """The rate-limit key for a parsed client address.
+
+    IPv6 is keyed by its /64 PREFIX (first four groups), not the exact
+    /128 (PR #83 review, Hydrogen BLOCK): a single IPv6 client presents
+    many /128 addresses from one prefix (SLAAC / privacy addresses), so
+    exact-/128 keying lets one client spread its budget over unlimited
+    buckets. IPv4 stays exact.
+    """
+    if isinstance(address, IPv6Address):
+        # First four groups = the upper 64 bits; mask the host part off.
+        return str(IPv6Address(int(address) >> 64 << 64))
+    return str(address)
+
+
 def _client_key(request: Request) -> str:
+    host = request.client.host if request.client else "unknown"
+    peer = _ip_address(host)
+    if settings.trust_cf_ip:
+        if address := _header_ip(request, "cf-connecting-ip"):
+            return _rate_limit_key(address)
+    # X-Cjena-Client-IP is trusted from a loopback peer ONLY when the
+    # operator opts in with TRUST_CLIENT_IP_HEADER=1 (PR #83 review,
+    # Hydrogen BLOCK — default off): the header is browser-spoofable, so
+    # trusting it unconditionally lets any local request pick its own rate
+    # -limit key. Enable it only when the local web proxy sets the header
+    # from its trusted edge input and discards any browser-supplied value.
+    if settings.trust_client_ip_header and peer is not None and peer.is_loopback:
+        if address := _header_ip(request, "x-cjena-client-ip"):
+            return _rate_limit_key(address)
     if settings.trust_x_forwarded_for:
-        xff = request.headers.get("x-forwarded-for")
-        if xff:
-            return xff.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+        if address := _header_ip(request, "x-forwarded-for", last_hop=True):
+            return _rate_limit_key(address)
+    return _rate_limit_key(peer) if peer is not None else host
 
 
-async def enforce_rate_limit(request: Request) -> None:
-    allowed, retry_after = _limiter.allow(_client_key(request))
+def check_rate_limit(request: Request, limiter: SlidingWindowRateLimiter) -> None:
+    allowed, retry_after = limiter.allow(_client_key(request))
     if not allowed:
         raise HTTPException(
             status_code=429,
             detail="Rate limit exceeded — try again later.",
             headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
         )
+
+
+async def enforce_rate_limit(request: Request) -> None:
+    check_rate_limit(request, _limiter)
 
 
 router = APIRouter(
@@ -1023,26 +1078,17 @@ def _cheapest_price_rows(
     internal code ordering of the price rows, and search could advertise one
     price while the basket charged another.
 
-    Deterministic rule (order-independent): among the rows sharing a key, the
-    row with the LOWEST effective price wins; rows with a NULL effective
-    price rank last (used only when no priced row exists for the key); ties
-    are broken by the lowest chain_product_id. The result never depends on
-    the order rows arrive in.
+    Rows with a NULL effective price are missing. Among priced rows, the
+    lowest effective price wins, with ties broken by lowest chain_product_id.
     """
 
-    def _rank(row: dict[str, Any]) -> tuple[int, Any, int]:
-        eff = row["eff_price"]
-        # (null-last flag, effective price, chain_product_id tiebreak)
-        return (
-            1 if eff is None else 0,
-            eff if eff is not None else 0,
-            row["chain_product_id"],
-        )
+    def _rank(row: dict[str, Any]) -> tuple[Any, int]:
+        return row["eff_price"], row["chain_product_id"]
 
     index: dict[tuple[int, str], dict[str, Any]] = {}
     for row in price_rows:
         ean = ean_by_cp.get(row["chain_product_id"])
-        if not ean:
+        if not ean or row["eff_price"] is None:
             continue
         key = (row["store_id"], ean)
         current = index.get(key)

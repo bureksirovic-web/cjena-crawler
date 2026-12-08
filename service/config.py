@@ -67,12 +67,21 @@ class Settings:
         )
         # Per-IP sliding-window budget for /v2 (plan-v2 §11 "rate limits").
         self.v2_rate_limit_per_min: int = int(os.getenv("V2_RATE_LIMIT_PER_MIN", "120"))
-        # Honour X-Forwarded-For for the rate-limit key. Off by default so a
-        # directly-bound client cannot spoof the header; the edge proxy must
-        # set it (see service/ratelimit.py).
-        self.trust_x_forwarded_for: bool = (
-            os.getenv("TRUST_X_FORWARDED_FOR", "false").lower() == "true"
-        )
+        self.public_mode: bool = os.getenv("PUBLIC_MODE", "0").lower() in ("1", "true")
+        # Enable only behind an edge that controls the corresponding header.
+        self.trust_cf_ip: bool = os.getenv("TRUST_CF_IP", "0").lower() in ("1", "true")
+        self.trust_x_forwarded_for: bool = os.getenv(
+            "TRUST_X_FORWARDED_FOR", "0"
+        ).lower() in ("1", "true")
+        # Trust X-Cjena-Client-IP from a LOOPBACK peer (PR #83 review,
+        # Hydrogen BLOCK). Opt-in, DEFAULT OFF: the header is
+        # browser-spoofable, so an unconditional trust let any local request
+        # pick its own rate-limit key. Enable (=1) only when the local web
+        # proxy sets the header from its trusted edge input and discards any
+        # browser-supplied value.
+        self.trust_client_ip_header: bool = os.getenv(
+            "TRUST_CLIENT_IP_HEADER", "0"
+        ).lower() in ("1", "true")
 
         # --- Cjena.hr registration (issues #66/#67) — additive ---
         # Dedicated INSERT-only DSN for the registration endpoint, the
@@ -81,7 +90,7 @@ class Settings:
         # cjena_rw — a silent fallback would put the full writer credential
         # behind a public form (the #54 shape, from the other direction).
         # NO fallback to db_dsn: an unset REG_DB_DSN makes the endpoint
-        # answer 503 naming this variable (and RegisterDatabase.connect()
+        # answer 503 (and RegisterDatabase.connect()
         # refuses at startup when the variable IS set but unsafe).
         self.reg_db_dsn: str = os.getenv("REG_DB_DSN", "")
         # The role the registration DSN must connect as; verified again
@@ -103,30 +112,15 @@ class Settings:
         )
 
         # --- CORS (issue #57) ---
-        # Comma-separated list of allowed origins; "*" permits any origin.
-        # The public API is unauthenticated (/v2) or authenticates with an
-        # Authorization HEADER, not cookies (/v1), so it needs NO credentialed
-        # CORS: credentials default OFF. With allow_credentials=True and a
-        # wildcard origin, Starlette reflects the request's Origin whenever
-        # the request carries a cookie — effectively "any website on the
-        # internet may make credentialed cross-origin requests" (measured
-        # against Starlette 0.46.2, issue #57). Wildcard + credentials is
-        # refused at boot below; an explicit CORS_ORIGINS list is required to
-        # turn credentials on.
+        # The same-origin web proxy needs no browser CORS grant.
         self.cors_origins: list[str] = [
-            o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()
+            o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()
         ]
         self.cors_allow_credentials: bool = (
             os.getenv("CORS_ALLOW_CREDENTIALS", "false").lower() == "true"
         )
-        if self.cors_allow_credentials and "*" in self.cors_origins:
-            raise ValueError(
-                "CORS_ALLOW_CREDENTIALS=true requires an explicit CORS_ORIGINS "
-                "list: wildcard '*' + credentials is the issue-#57 "
-                "misconfiguration (any website could make credentialed "
-                "cross-origin requests). Set CORS_ORIGINS to the deploying "
-                "site(s), or leave credentials off (default)."
-            )
+        if "*" in self.cors_origins:
+            raise ValueError("CORS_ORIGINS must list explicit origins or be empty.")
 
     def get_v2_db(self) -> "ReadOnlyDatabase":
         """Get the read-only database pool used by the /v2 router."""
