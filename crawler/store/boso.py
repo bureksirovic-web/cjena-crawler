@@ -13,6 +13,35 @@ from .base import BaseCrawler, CrawlerBlocked
 
 logger = logging.getLogger(__name__)
 
+# cjena-hr#814: boso's price-list export carries names whose Central-European
+# bytes were misread once, upstream: the feed files are valid UTF-8, but the
+# text inside them contains the cp1252 readings of cp1250 bytes, e.g. 0xC6
+# (Ć in cp1250) written as Æ (cp1252's 0xC6), 0xC8 (Č) as È and 0xD0 (Đ) as
+# Ð. "ŠEĆER KRIST" therefore arrives as "ŠEÆER KRIST". Re-decoding the file
+# cannot fix text that is already mis-decoded inside it, so the misread is
+# reversed per character. Only the six cp1252 characters whose cp1250 reading
+# is a Croatian letter are mapped; anything else (Ä, Ø, Ñ, €, ...), legitimate
+# or not, passes through untouched.
+CP1252_MISREAD = {
+    "Æ": "Ć",  # 0xC6: cp1250 Ć misread as cp1252 Æ
+    "æ": "ć",  # 0xE6: cp1250 ć misread as cp1252 æ
+    "È": "Č",  # 0xC8: cp1250 Č misread as cp1252 È
+    "è": "č",  # 0xE8: cp1250 č misread as cp1252 è
+    "Ð": "Đ",  # 0xD0: cp1250 Đ misread as cp1252 Ð
+    "ð": "đ",  # 0xF0: cp1250 đ misread as cp1252 ð
+}
+
+
+def repair_cp1252_misread(text: str) -> str:
+    """
+    Reverse a cp1250-text-decoded-as-cp1252 misread (cjena-hr#814).
+
+    Only the six characters in CP1252_MISREAD are rewritten. Correct Croatian
+    text contains Ć/Č/Đ (not Æ/È/Ð) and is untouched, as is any other foreign
+    character (Ä, Ø, Ñ, €, ...), legitimate or not.
+    """
+    return text.translate(CP1252_MISREAD)
+
 
 class BosoCrawler(BaseCrawler):
     """
@@ -106,6 +135,13 @@ class BosoCrawler(BaseCrawler):
         base_price = data.pop("base_price", None)
         on_special = data.pop("on_special", None)
         data = super().fix_product_data(data)
+
+        # cjena-hr#814: the feed's own text carries cp1250 bytes misread as
+        # cp1252 (ŠEĆER arrives as ŠEÆER); undo that per character. Only
+        # string values can hold text; prices and flags pass through.
+        for key, value in data.items():
+            if isinstance(value, str):
+                data[key] = repair_cp1252_misread(value)
 
         # A base price of 0 means none is published, as for the other prices
         if data.get("anchor_price") is None and base_price:
@@ -393,8 +429,14 @@ class BosoCrawler(BaseCrawler):
                 # Process each CSV file for this store
                 for csv_url in csv_links:
                     try:
-                        # Download and parse CSV
-                        csv_content = self.fetch_text(csv_url, ["utf-8"])
+                        # Download and parse CSV. The files are UTF-8 as of
+                        # 2026-12-08 (verified byte-wise); the Central-European
+                        # candidates are a fallback so a future encoding switch
+                        # upstream degrades to a decode instead of losing the
+                        # whole store's file (cjena-hr#814).
+                        csv_content = self.fetch_text(
+                            csv_url, ["utf-8", "windows-1250", "iso-8859-2"]
+                        )
                         if not csv_content:
                             logger.warning(f"Failed to download CSV from {csv_url}")
                             continue
