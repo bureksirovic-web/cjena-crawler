@@ -152,6 +152,7 @@ def test_off_image_is_taken_with_license():
         "image_license": "CC-BY-SA 4.0",
     }
     rec = merge_product_info(SKYR_EAN, off, [("konzum", SKYR_KONZUM)])
+    assert rec is not None
     assert rec["image_url"] == "https://images.openfoodfacts.org/x.jpg"
     assert rec["image_license"] == "CC-BY-SA 4.0"
     assert rec["sources"]["image_url"]["source"] == "off"
@@ -166,6 +167,7 @@ def test_off_wins_and_conflict_is_logged(caplog):
     }
     with caplog.at_level(logging.WARNING, logger="service.product_info"):
         rec = merge_product_info(SKYR_EAN, off, [("konzum", SKYR_KONZUM)])
+    assert rec is not None
     assert rec["brand"] == "ACTIVE ZONE"  # OFF wins
     assert rec["sources"]["brand"]["source"] == "off"
     # The brand conflict (OFF 'ACTIVE ZONE' vs chain 'KARWENDEL WERKE') is logged.
@@ -181,6 +183,7 @@ def test_chain_fills_field_off_lacks():
     """A field OFF does not carry is filled from the first chain that has it."""
     off = {"brand": "ACTIVE ZONE"}  # no ingredients, no origin
     rec = merge_product_info(SKYR_EAN, off, [("konzum", SKYR_KONZUM)])
+    assert rec is not None
     assert rec["brand"] == "ACTIVE ZONE"  # from OFF
     assert rec["ingredients"] == SKYR_KONZUM["ingredients"]  # from chain
     assert rec["sources"]["ingredients"]["source"] == "konzum"
@@ -193,6 +196,7 @@ def test_first_chain_wins_among_chains_and_conflict_logged(caplog):
     chain_b = {"brand": "BRAND B", "net_qty": "500 g"}  # brand disagrees
     with caplog.at_level(logging.WARNING, logger="service.product_info"):
         rec = merge_product_info(SKYR_EAN, None, [("a", chain_a), ("b", chain_b)])
+    assert rec is not None
     assert rec["brand"] == "BRAND A"  # first chain wins
     assert rec["sources"]["brand"]["source"] == "a"
     conflicts = [r for r in caplog.records if "conflict" in r.getMessage()]
@@ -237,6 +241,7 @@ def test_off_nutrition_keys_map_to_canonical():
 
 def test_canonical_record_has_only_declaration_keys():
     rec = merge_product_info(SKYR_EAN, None, [("konzum", SKYR_KONZUM)])
+    assert rec is not None
     nut = rec["nutrition"]
     # Every nutrient key in the canonical record is a declared EU 1169/2011 key.
     assert set(nut) <= set(CANONICAL_NUTRIENT_KEYS) | {"per"}
@@ -247,4 +252,5 @@ def test_canonical_record_has_only_declaration_keys():
 def test_allergen_language_prefix_stripped():
     off = {"allergens": ["en:gluten", "en:soybeans"]}
     rec = merge_product_info(SKYR_EAN, off, [])
+    assert rec is not None
     assert rec["allergens"] == ["gluten", "soybeans"]
