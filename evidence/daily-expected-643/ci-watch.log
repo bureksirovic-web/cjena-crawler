@@ -1,0 +1,32 @@
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+build (3.13, ubuntu-24.04)	pending	0	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164772	
+gitleaks (secret scan of full git history)	pending	0	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164654	
+pip-audit (Python advisories, uv.lock)	pending	0	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164308	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+gitleaks (secret scan of full git history)	pass	15s	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164654	
+build (3.13, ubuntu-24.04)	pending	0	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164772	
+pip-audit (Python advisories, uv.lock)	pending	0	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164308	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+gitleaks (secret scan of full git history)	pass	15s	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164654	
+build (3.13, ubuntu-24.04)	pending	0	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164772	
+pip-audit (Python advisories, uv.lock)	pass	49s	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164308	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+gitleaks (secret scan of full git history)	pass	15s	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164654	
+build (3.13, ubuntu-24.04)	pending	0	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164772	
+pip-audit (Python advisories, uv.lock)	pass	49s	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164308	
+Refreshing checks status every 30 seconds. Press Ctrl+C to quit.
+
+gitleaks (secret scan of full git history)	pass	15s	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164654	
+build (3.13, ubuntu-24.04)	pending	0	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164772	
+pip-audit (Python advisories, uv.lock)	pass	49s	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164308	
+build (3.13, ubuntu-24.04)	pass	2m25s	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164772	
+gitleaks (secret scan of full git history)	pass	15s	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164654	
+pip-audit (Python advisories, uv.lock)	pass	49s	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164308	
+build (3.13, ubuntu-24.04)	pass	2m25s	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164772	
+gitleaks (secret scan of full git history)	pass	15s	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164654	
+pip-audit (Python advisories, uv.lock)	pass	49s	https://github.com/bureksirovic-web/cjena-crawler/actions/runs/47960740822/job/147122164308	
+PR 112 CI watch (2026-12-08): rc=0, all checks pass — build (3.13, ubuntu-24.04), gitleaks, pip-audit

@@ -1,0 +1,4 @@
+
+tests/crawler/test_daily.py::test_expected_covers_all_chains PASSED      [100%]
+
+======================= 1 passed, 32 deselected in 0.31s =======================
