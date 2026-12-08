@@ -104,6 +104,10 @@ requested chain's stores beyond it. Now passes `chain_codes`; two
 chain-filtered regressions added (widens past an excluded 15 km ring to
 30 km; stops at 15 km when the requested chain is already present), both
 falsified against the pre-fix code (fail without the fix, pass with it).
+Live re-probe after both fixes (round-3 evidence):
+`evidence/storeless-607/round3-*.json` + `round3-notes.md` — basket/search/
+product/zagreb unchanged, and the new `chains=lidl` product query returns
+exactly the lidl row (1.19), proving the rings now carry the chains filter.
 
 ## distance.ts (cjena-hr repo, client side)
 
