@@ -2995,6 +2995,15 @@ class BasketPlanItem(BaseModel):
     ValueError/TypeError, which this endpoint also maps to 400. Pydantic 422
     is reserved for structural body errors only (missing ``town``, ``items``
     not a list).
+
+    ``qty`` is genuinely OPTIONAL (cjena-hr#842): an OMITTED qty defaults to
+    1 — the same contract GET /v2/basket/ already documents for its lines
+    ("qty must be an integer (optional, default 1)", service/basket_lines.py).
+    An explicitly-sent ``"qty": null`` is NOT an omission: it stays a 400
+    (the #40 audit wording, locked by tests/test_basket_qty_40.py), so the
+    endpoint can tell "client left it out" from "client sent null". The
+    distinction is made with ``model_fields_set`` below, not with the field
+    default, precisely so the two cases stay separable.
     """
 
     ean: Any = None
@@ -3043,7 +3052,8 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
       first-seen order preserved); every line's qty is validated BEFORE the
       summing (issue #40 / audit F09-S2: int-only, >= 1, <= MAX_BASKET_LINE_QTY)
       and a malformed qty anywhere is a 400, never silently dropped — the
-      optimiser then validates every merged value;
+      optimiser then validates every merged value; an OMITTED qty defaults to
+      1 (cjena-hr#842), while an explicit "qty": null stays a 400;
     - prices come from the SAME COALESCE(special_price, regular_price) path
       (`_latest_prices` / `_EFF`) as GET /v2/basket/;
     - `degraded: true` means the data is partial (thin coverage or no single
@@ -3098,7 +3108,15 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
     try:
         for item in payload.items:
             ean = item.ean
-            qty = item.qty
+            # cjena-hr#842: an OMITTED qty defaults to 1 — the contract GET
+            # /v2/basket/ already documents for its lines. An explicitly-sent
+            # "qty": null is NOT an omission and stays a 400 (the #40 audit
+            # wording), so "left out" and "sent null" remain separable via
+            # model_fields_set rather than via the field default.
+            if "qty" not in item.model_fields_set:
+                qty = 1
+            else:
+                qty = item.qty
             if isinstance(qty, bool) or not isinstance(qty, int):
                 raise ValueError(
                     f"quantity for ean {ean!r} must be an int, got {type(qty).__name__}"
