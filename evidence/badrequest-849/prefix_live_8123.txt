@@ -1,0 +1,12 @@
+# PRE-FIX: live :8123 (uvicorn), read-only, 2026-12-08
+$ curl -s -D- "http://127.0.0.1:8123/v2/search?q=šećer&town=prelog"
+HTTP/1.1 400 Bad Request
+date: Tue, 08 Dec 2026 15:31:15 GMT
+server: uvicorn
+content-type: text/plain; charset=utf-8
+content-length: 30
+connection: close
+
+Invalid HTTP request received.
+$ curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8123/v2/search/?q=%c5%A1e%C4%87er&town=prelog"  (percent-encoded)
+200

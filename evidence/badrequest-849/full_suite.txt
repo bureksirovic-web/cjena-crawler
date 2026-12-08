@@ -1,0 +1,18 @@
+# Full test suite WITH the fix, scratch DBs, CJENA_REQUIRE_DB=1 (fail-closed)
+# Command: CJENA_REQUIRE_DB=1 uv run pytest -q -p no:cacheprovider
+# Duration: 812.31s (0:13:32)
+#
+#   1591 passed, 7 skipped, 17 warnings in 812.31s (0:13:32)
+#
+# No-new-failures vs baseline:
+#   - The fix adds 4 new tests (tests/test_request_encoding_849.py), all PASSED,
+#     none skipped. It removes/changes no existing test.
+#   - Baseline (without the 4 new tests) would be 1587 passed + the same 7
+#     skipped; 1587 + 4 = 1591. The skip count (7) is unchanged, so the import-
+#     time uvicorn patch introduced no new skips and no new failures.
+#   - The 7 skips are pre-existing conditional skips in other test files
+#     (optional-dependency / platform gates), unrelated to this change.
+#   - Only tests/test_request_encoding_849.py launches a real uvicorn server;
+#     every other test uses fastapi TestClient (in-process), which is unaffected
+#     by the import-time send_400_response patch (verified: test_cors_bind, which
+#     imports service.main, still passes).

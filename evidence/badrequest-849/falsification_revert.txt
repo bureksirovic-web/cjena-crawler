@@ -1,0 +1,19 @@
+# FALSIFICATION: fix reverted (git stash), regression test re-run
+# Command: CJENA_REQUIRE_DB=1 uv run pytest tests/test_request_encoding_849.py -v
+# Expectation: the raw-non-ASCII tests FAIL (opaque 400), percent-encoded control PASSES
+
+        before = {cls: cls.send_400_response for cls in (HttpToolsProtocol, H11Protocol)}
+        for cls, method in before.items():
+>           assert getattr(method, "__cjena849__", False), (
+                f"{cls.__name__}.send_400_response is not the honest-400 override"
+            )
+E           AssertionError: HttpToolsProtocol.send_400_response is not the honest-400 override
+E           assert False
+E            +  where False = getattr(<function HttpToolsProtocol.send_400_response at 0x7f9ba2471c60>, '__cjena849__', False)
+
+tests/test_request_encoding_849.py:225: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_request_encoding_849.py::test_raw_non_ascii_query_gets_honest_json_400
+FAILED tests/test_request_encoding_849.py::test_raw_non_ascii_on_any_path_is_parse_level
+FAILED tests/test_request_encoding_849.py::test_patch_is_installed_and_idempotent
+========================= 3 failed, 1 passed in 2.17s ==========================

@@ -1,0 +1,22 @@
+# INVESTIGATION: both uvicorn HTTP parsers reject raw non-ASCII identically
+# (probe: uvicorn --http h11 vs --http httptools, raw target /v2/search?q=<raw UTF-8 šećer>)
+# h11      -> 400 'Invalid HTTP request received.' (text/plain)
+# httptools-> 400 'Invalid HTTP request received.' (text/plain)
+# => swapping the parser does NOT make raw non-ASCII acceptable;
+#    the honest-400 (option 1) is the only app-level fix, and httptools
+#    is already installed via fastapi[standard]->uvicorn[standard].
+--- parser=h11 port=8199
+HTTP/1.1 400 Bad Request
+content-type: text/plain; charset=utf-8
+Connection: close
+
+Invalid HTTP request received.
+--- parser=httptools port=8198
+HTTP/1.1 400 Bad Request
+date: Tue, 08 Dec 2026 15:38:37 GMT
+server: uvicorn
+content-type: text/plain; charset=utf-8
+content-length: 30
+connection: close
+
+Invalid HTTP request received.
