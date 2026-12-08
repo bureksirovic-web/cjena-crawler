@@ -485,3 +485,94 @@ def test_empty_eans_is_400(api):
     )
     r = api(pool).get(URL, params={"town": "drenje", "eans": ""})
     assert r.status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# S2-1 (#893): a 0-store town must never become an option — its town-row
+# coordinates inside radius_km used to fill options with empty 0-store
+# entries.
+# ---------------------------------------------------------------------------
+
+
+def test_zero_store_town_is_not_an_option(api):
+    pool = FakePool(
+        town={
+            "id": 1,
+            "slug": "drenje",
+            "name": "Drenje",
+            "lat": 45.38,
+            "lon": 18.28,
+            "town_has_mapping": True,
+        },
+        stores_by_town={"drenje": [_store(1, "boso", "B1", 45.38, 18.28)]},
+        candidates=[
+            {
+                # 0 stores, but the town row HAS coordinates inside the
+                # radius — the pre-fix behaviour offered it as an option
+                # with an empty store list.
+                "slug": "praznograd",
+                "name": "Prazno Grad",
+                "town_lat": 45.4,
+                "town_lon": 18.3,
+                "store_count": 0,
+                "stores_with_coords": 0,
+                "coord_lat_avg": None,
+                "coord_lon_avg": None,
+            }
+        ],
+        products={"X": 101},
+        chain_products=[{"id": 1001, "chain_id": 1, "product_id": 101}],
+        prices=[_price(1001, 1, 1.0)],
+    )
+    r = api(pool).get(URL, params={"town": "drenje", "eans": "X", "radius_km": 500})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    slugs = [o["town"]["slug"] for o in body["options"]]
+    assert "praznograd" not in slugs
+    assert body["options"] == []
+
+
+# ---------------------------------------------------------------------------
+# S2-2 (#893): NaN (and inf) must be rejected with 400, not smuggled past
+# the bounds checks (NaN <= 0 and NaN > MAX are both False) into
+# Decimal("NaN") comparisons → 500.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("param", ["radius_km", "km_cost"])
+@pytest.mark.parametrize("bad", ["nan", "-nan", "inf", "-inf", "0", "-1"])
+def test_bad_bound_values_are_400_not_500(api, param, bad):
+    pool = FakePool(
+        town={
+            "id": 1,
+            "slug": "drenje",
+            "name": "Drenje",
+            "lat": 45.38,
+            "lon": 18.28,
+            "town_has_mapping": True,
+        },
+        stores_by_town={"drenje": [_store(1, "boso", "B1", 45.38, 18.28)]},
+    )
+    params = {"town": "drenje", "eans": "X", param: bad}
+    r = api(pool).get(URL, params=params)
+    assert r.status_code == 400, r.text
+
+
+def test_valid_bounds_still_accepted(api):
+    # The tightened checks must not reject finite in-range values.
+    pool = FakePool(
+        town={
+            "id": 1,
+            "slug": "drenje",
+            "name": "Drenje",
+            "lat": 45.38,
+            "lon": 18.28,
+            "town_has_mapping": True,
+        },
+        stores_by_town={"drenje": [_store(1, "boso", "B1", 45.38, 18.28)]},
+        products={"X": 101},
+        chain_products=[{"id": 1001, "chain_id": 1, "product_id": 101}],
+        prices=[_price(1001, 1, 1.0)],
+    )
+    r = api(pool).get(URL, params={"town": "drenje", "eans": "X", "radius_km": 10})
+    assert r.status_code == 200, r.text

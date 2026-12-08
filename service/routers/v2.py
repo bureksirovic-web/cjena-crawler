@@ -3880,10 +3880,11 @@ async def basket_compare_trip(
     GET /v2/basket/), radius_km (road km, default 40), km_cost (EUR/km,
     default 0.20) and round_trip (default true).
 
-    Candidate towns: every town whose centroid is within radius_km by
-    straight-line distance × 1.3 road factor, ranked by store count, top
-    MAX_COMPARE_TOWNS (the local town itself is the baseline, never a
-    candidate). A town's centroid is the mean of its stores that HAVE
+    Candidate towns: every town WITH AT LEAST ONE STORE whose centroid is
+    within radius_km by straight-line distance × 1.3 road factor, ranked by
+    store count, top MAX_COMPARE_TOWNS (the local town itself is the
+    baseline, never a candidate; 0-store towns are skipped even when the
+    town row's own coordinates fall inside the radius, S2-1). A town's centroid is the mean of its stores that HAVE
     coordinates; a town with no store coordinates falls back to the town
     row's own coordinates; a town with neither is SIGNALLED (listed in
     ``excluded_towns_without_coords``) instead of given a wrong distance —
@@ -3912,17 +3913,21 @@ async def basket_compare_trip(
             status_code=400,
             detail=f"Basket is limited to {MAX_BASKET_ITEMS} items",
         )
-    if radius_km <= 0:
-        raise HTTPException(status_code=400, detail="radius_km must be > 0")
-    if radius_km > MAX_TRIP_RADIUS_KM:
+    # S2-2 (#893): `<= 0` and `> MAX` are BOTH False for NaN, so the old
+    # pair of checks let Decimal("NaN") through into comparisons → 500.
+    # `not (0 < x <= MAX)` rejects NaN, inf and out-of-range in one test.
+    if not (0 < radius_km <= MAX_TRIP_RADIUS_KM):
         raise HTTPException(
-            status_code=400, detail=f"radius_km must be <= {MAX_TRIP_RADIUS_KM}"
+            status_code=400,
+            detail=f"radius_km must be a finite number > 0 and <= {MAX_TRIP_RADIUS_KM}",
         )
-    if km_cost <= 0:
-        raise HTTPException(status_code=400, detail="km_cost must be > 0")
-    if km_cost > float(MAX_KM_COST):
+    if not (0 < km_cost <= float(MAX_KM_COST)):
         raise HTTPException(
-            status_code=400, detail=f"km_cost must be <= {float(MAX_KM_COST)}"
+            status_code=400,
+            detail=(
+                "km_cost must be a finite number > 0 and "
+                f"<= {float(MAX_KM_COST)}"
+            ),
         )
     basket: dict[str, int] = {e: 1 for e in ean_list}
     km_cost_dec = Decimal(str(km_cost))
@@ -4035,6 +4040,11 @@ async def basket_compare_trip(
     for r in cand_rows:
         if r["slug"] == town:
             continue  # the local town is the baseline, never a candidate
+        if not r["store_count"]:
+            # S2-1 (#893): a 0-store town has nothing to compare even when
+            # the town row's own coordinates fall inside radius_km — skip it
+            # instead of offering an option with an empty store list.
+            continue
         # The centroid rule (issue #893): stores WITH coordinates first,
         # the town row's coordinates as fallback — town_centroid() owns
         # that rule; the SQL average of the town's store coordinates IS
