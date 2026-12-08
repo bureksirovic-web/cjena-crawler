@@ -1,0 +1,27 @@
+ROOT CAUSE (cjena-hr#619) — measured read-only on the live cjena DB (977,199 chain_products rows)
+against the exact v2 search predicate (trigram % OR LIKE substring), statement_timeout=2000ms.
+
+Threshold sweep (candidate-set size and wall time for the issue query and siblings):
+
+  query                  threshold   matched product_ids   wall time
+  ---------------------  ----------  --------------------  ----------
+  pasta za zube          0.15        3859                  2358 ms   -> CANCELLED (>2000ms) = HTTP 500
+  pasta za zube          0.3         530                   761 ms    -> OK
+  ulje za suhu kosu      0.15        10907                 2039 ms   -> CANCELLED
+  ulje za suhu kosu      0.3         270                   359 ms    -> OK
+  bicikl za djecu        0.15        2275                  1626 ms   -> borderline
+  bicikl za djecu        0.3         118                   283 ms    -> OK
+  bezna kava             0.15        895                   1672 ms   -> borderline
+  bezna kava             0.3         10                    184 ms    -> OK
+  sapun za ruke          0.15        3946                  1603 ms   -> borderline
+  sapun za ruke          0.3         174                   323 ms    -> OK
+
+EXPLAIN ANALYZE at 0.15 (30s budget), 'pasta za zube': Execution Time 2440.555 ms;
+BitmapOr of two bitmap index scans on idx_chain_products_name_trgm; the % branch
+returned 296,194 index rows; Rows Removed by Index Recheck: 290,432. The heap scan
+alone (~2.44s) exceeds the 2s statement_timeout, so asyncpg raises QueryTimeoutError
+and the router surfaces it as HTTP 500.
+
+Single-word controls (unchanged by the fix, still at 0.15 pool default):
+  mlijeko               0.15        1872                  731 ms    -> OK (typo tolerance preserved)
+  multifunkcijski pisač 0.15        343                   220 ms    -> OK

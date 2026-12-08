@@ -1,0 +1,9 @@
+AFTER (fix applied) — 2026-12-08T02:25:19+01:00
+repro: GET /v2/search/?town=virovitica&limit=24&q=pasta%20za%20zube
+HTTP 200  time_total=1.064501s
+products returned: 24
+first 5 names: ['Pasta za zube SK6', 'Kalodont Pasta za zube Retro', 'Pasta za zube SK4', 'DENTABEL PASTA ZA ZUBE 100ML', '100ML AQUAFRESH ZP FRESH&MINTY']
+--- controls on fixed build ---
+q=mlijeko -> HTTP 200  time=0.930209s
+q=sir -> HTTP 200  time=0.218290s
+q=pasta -> HTTP 200  time=1.096905s
