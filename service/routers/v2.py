@@ -2278,6 +2278,22 @@ async def basket(
         chain_filter,
     )
     store_rows = [dict(r) for r in store_rows]
+    # cjena-crawler#113: store_town can map the same physical store more
+    # than once (Zagreb has two rows for tommy:10142 — store_keys
+    # "tommy:10142" and "tommy:10142#2" — both resolving to the same
+    # public.stores.id). POST /basket/plan/ already collapses these with a
+    # seen_store_ids set; apply the identical rule here so API callers never
+    # receive duplicate store rows in stores/ranking from GET /basket/.
+    # First row wins; the duplicate rows are identical in every field read
+    # here. Data-level cleanup is tracked separately (cjena-crawler#10).
+    seen_store_ids: set[str] = set()
+    deduped_store_rows = []
+    for r in store_rows:
+        sid = str(r["store_id"])
+        if sid not in seen_store_ids:
+            seen_store_ids.add(sid)
+            deduped_store_rows.append(r)
+    store_rows = deduped_store_rows
     # cjena-hr#607 (GOAL F2 "never an empty page"): a storeless town must
     # not dead-end here — widen to the geospatial fallback exactly like
     # POST /basket/plan/ (#130): only when the town genuinely has NO

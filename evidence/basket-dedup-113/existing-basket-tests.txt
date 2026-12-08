@@ -1,0 +1,203 @@
+........................................................................ [ 37%]
+.........................................................ssss........... [ 75%]
+.................................FFFFFF...F.FF..                         [100%]
+=================================== FAILURES ===================================
+_____________________ test_products_list_keyset_pagination _____________________
+
+client = <starlette.testclient.TestClient object at 0x7f1e405e2970>
+dbq = <function dbq.<locals>._q at 0x7f1e410504a0>
+
+    def test_products_list_keyset_pagination(client, dbq):
+        total = dbq("SELECT count(*) AS n FROM public.products")[0]["n"]
+        p1 = client.get("/v2/products/list/", params={"limit": 10}).json()
+        assert len(p1["products"]) == 10
+        assert p1["has_more"] is True
+        cursor = p1["next_cursor"]
+        p2 = client.get("/v2/products/list/", params={"limit": 10, "cursor": cursor}).json()
+        ids1 = [p["id"] for p in p1["products"]]
+        ids2 = [p["id"] for p in p2["products"]]
+        assert ids1 == sorted(ids1) and ids2 == sorted(ids2)
+        assert min(ids2) > max(ids1)  # keyset: no overlap, strictly forward
+        assert all(p["ean"] for p in p1["products"])
+    
+        # Walk far enough to prove full coverage of the table (bounded loop).
+        seen = set(ids1) | set(ids2)
+        c = cursor
+        pages = 2
+        while pages < 4000:  # cap: total/10 pages max; hard stop at 4000
+            page = client.get(
+                "/v2/products/list/", params={"limit": 1000, "cursor": c}
+            ).json()
+>           if not page["products"]:
+                   ^^^^^^^^^^^^^^^^
+E           KeyError: 'products'
+
+tests/test_v2_public.py:499: KeyError
+------------------------------ Captured log call -------------------------------
+WARNING  service.ratelimit:ratelimit.py:80 rate_limit_denial key=testclient window_hits=120 max_requests=120 retry_after=40.5s
+_______________________ test_products_list_limit_capped ________________________
+
+client = <starlette.testclient.TestClient object at 0x7f1e405e2970>
+
+    def test_products_list_limit_capped(client):
+>       assert (
+            client.get("/v2/products/list/", params={"limit": 100_000}).status_code == 422
+        )
+E       AssertionError: assert 429 == 422
+E        +  where 429 = <Response [429 Too Many Requests]>.status_code
+E        +    where <Response [429 Too Many Requests]> = get('/v2/products/list/', params={'limit': 100000})
+E        +      where get = <starlette.testclient.TestClient object at 0x7f1e405e2970>.get
+
+tests/test_v2_public.py:510: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  service.ratelimit:ratelimit.py:80 rate_limit_denial key=testclient window_hits=120 max_requests=120 retry_after=40.4s
+________________________ test_freshness_from_fold_runs _________________________
+
+client = <starlette.testclient.TestClient object at 0x7f1e405e2970>
+dbq = <function dbq.<locals>._q at 0x7f1e410504a0>
+
+    def test_freshness_from_fold_runs(client, dbq):
+        body = client.get("/v2/freshness/").json()
+>       by_chain = {c["chain"]: c for c in body["chains"]}
+                                           ^^^^^^^^^^^^^^
+E       KeyError: 'chains'
+
+tests/test_v2_public.py:522: KeyError
+------------------------------ Captured log call -------------------------------
+WARNING  service.ratelimit:ratelimit.py:80 rate_limit_denial key=testclient window_hits=120 max_requests=120 retry_after=40.4s
+____________________ test_history_town_scope_matches_prices ____________________
+
+client = <starlette.testclient.TestClient object at 0x7f1e405e2970>
+dbq = <function dbq.<locals>._q at 0x7f1e410504a0>
+seeded = {'anchor_ean': '194735367870', 'town_ean': '4335619258129', 'town_ean_row': {'product_id': 12, 'ean': '4335619258129', 'town_stores': 11, 'national_stores': 63, ...}, 'differing_found': False}
+
+    def test_history_town_scope_matches_prices(client, dbq, seeded):
+        """Town history from folded spans must equal an independent computation
+        from public.prices for the same day (the only folded day)."""
+        ean = seeded["town_ean"]
+        day = DATA_DAY.isoformat()
+        # Issue #100 gate-unblock: pin the window to the data day. The endpoint
+        # defaults date_to to today and the folded spans are open (valid_to
+        # NULL), so on any later "today" the next ISO week leaks into the
+        # rollup and the week_start assertions below stop holding. With
+        # from/to == DATA_DAY the window is exactly the folded day, on any run
+        # date. (The weekly assertions are unchanged, not weakened.)
+        body = client.get(
+            "/v2/history/", params={"product": ean, "town": TOWN, "from": day, "to": day}
+        ).json()
+>       assert body["scope"] == "town"
+               ^^^^^^^^^^^^^
+E       KeyError: 'scope'
+
+tests/test_v2_public.py:578: KeyError
+------------------------------ Captured log call -------------------------------
+WARNING  service.ratelimit:ratelimit.py:80 rate_limit_denial key=testclient window_hits=120 max_requests=120 retry_after=40.4s
+_________________________ test_history_national_scope __________________________
+
+client = <starlette.testclient.TestClient object at 0x7f1e405e2970>
+dbq = <function dbq.<locals>._q at 0x7f1e410504a0>
+seeded = {'anchor_ean': '194735367870', 'town_ean': '4335619258129', 'town_ean_row': {'product_id': 12, 'ean': '4335619258129', 'town_stores': 11, 'national_stores': 63, ...}, 'differing_found': False}
+
+    def test_history_national_scope(client, dbq, seeded):
+        ean = seeded["town_ean"]
+        body = client.get("/v2/history/", params={"product": ean}).json()
+>       assert body["scope"] == "national"
+               ^^^^^^^^^^^^^
+E       KeyError: 'scope'
+
+tests/test_v2_public.py:640: KeyError
+------------------------------ Captured log call -------------------------------
+WARNING  service.ratelimit:ratelimit.py:80 rate_limit_denial key=testclient window_hits=120 max_requests=120 retry_after=40.4s
+___________________________ test_history_validation ____________________________
+
+client = <starlette.testclient.TestClient object at 0x7f1e405e2970>
+seeded = {'anchor_ean': '194735367870', 'town_ean': '4335619258129', 'town_ean_row': {'product_id': 12, 'ean': '4335619258129', 'town_stores': 11, 'national_stores': 63, ...}, 'differing_found': False}
+
+    def test_history_validation(client, seeded):
+        ean = seeded["town_ean"]
+        # unknown product
+>       assert (
+            client.get("/v2/history/", params={"product": "0000000000000"}).status_code
+            == 404
+        )
+E       AssertionError: assert 429 == 404
+E        +  where 429 = <Response [429 Too Many Requests]>.status_code
+E        +    where <Response [429 Too Many Requests]> = get('/v2/history/', params={'product': '0000000000000'})
+E        +      where get = <starlette.testclient.TestClient object at 0x7f1e405e2970>.get
+
+tests/test_v2_public.py:695: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  service.ratelimit:ratelimit.py:80 rate_limit_denial key=testclient window_hits=120 max_requests=120 retry_after=40.4s
+__________________________ test_sql_injection_probes ___________________________
+
+client = <starlette.testclient.TestClient object at 0x7f1e405e2970>
+dbq = <function dbq.<locals>._q at 0x7f1e410504a0>
+
+    def test_sql_injection_probes(client, dbq):
+        before = dbq("SELECT count(*) AS n FROM public.products")[0]["n"]
+        probes = [
+            "'; DROP TABLE products;--",
+            "1 OR 1=1",
+            "' UNION SELECT username, password FROM users--",
+            "mlijeko' AND 1=1::text::int--",
+        ]
+        for q in probes:
+            r = client.get("/v2/search/", params={"q": q, "limit": 5})
+>           assert r.status_code == 200, (q, r.status_code, r.text)
+E           AssertionError: ("'; DROP TABLE products;--", 429, '{"detail":"Rate limit exceeded — try again later."}')
+E           assert 429 == 200
+E            +  where 429 = <Response [429 Too Many Requests]>.status_code
+
+tests/test_threat_controls.py:126: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  service.ratelimit:ratelimit.py:80 rate_limit_denial key=testclient window_hits=120 max_requests=120 retry_after=38.3s
+________________________ test_list_endpoints_are_capped ________________________
+
+client = <starlette.testclient.TestClient object at 0x7f1e405e2970>
+
+    def test_list_endpoints_are_capped(client):
+>       assert (
+            client.get("/v2/products/list/", params={"limit": 100_000}).status_code == 422
+        )
+E       AssertionError: assert 429 == 422
+E        +  where 429 = <Response [429 Too Many Requests]>.status_code
+E        +    where <Response [429 Too Many Requests]> = get('/v2/products/list/', params={'limit': 100000})
+E        +      where get = <starlette.testclient.TestClient object at 0x7f1e405e2970>.get
+
+tests/test_threat_controls.py:196: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  service.ratelimit:ratelimit.py:80 rate_limit_denial key=testclient window_hits=120 max_requests=120 retry_after=38.3s
+_________________________ test_history_range_is_capped _________________________
+
+client = <starlette.testclient.TestClient object at 0x7f1e405e2970>
+seeded_ean = '4304493256903'
+
+    def test_history_range_is_capped(client, seeded_ean):
+        r = client.get(
+            "/v2/history/",
+            params={"product": seeded_ean, "from": "2019-01-01", "to": "2026-12-06"},
+        )
+>       assert r.status_code == 400
+E       assert 429 == 400
+E        +  where 429 = <Response [429 Too Many Requests]>.status_code
+
+tests/test_threat_controls.py:218: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  service.ratelimit:ratelimit.py:80 rate_limit_denial key=testclient window_hits=120 max_requests=120 retry_after=38.2s
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /home/tomi/worktrees/cjena-crawler/basket-dedup-113/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_v2_public.py::test_products_list_keyset_pagination - KeyErr...
+FAILED tests/test_v2_public.py::test_products_list_limit_capped - AssertionEr...
+FAILED tests/test_v2_public.py::test_freshness_from_fold_runs - KeyError: 'ch...
+FAILED tests/test_v2_public.py::test_history_town_scope_matches_prices - KeyE...
+FAILED tests/test_v2_public.py::test_history_national_scope - KeyError: 'scope'
+FAILED tests/test_v2_public.py::test_history_validation - AssertionError: ass...
+FAILED tests/test_threat_controls.py::test_sql_injection_probes - AssertionEr...
+FAILED tests/test_threat_controls.py::test_list_endpoints_are_capped - Assert...
+FAILED tests/test_threat_controls.py::test_history_range_is_capped - assert 4...
+9 failed, 179 passed, 4 skipped, 1 warning in 22.29s

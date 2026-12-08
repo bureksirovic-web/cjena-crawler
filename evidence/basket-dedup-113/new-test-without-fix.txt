@@ -1,0 +1,82 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_________ test_duplicate_store_row_appears_once_in_stores_and_ranking __________
+
+api = <function api.<locals>._client at 0x7ff87c8c2de0>
+
+    def test_duplicate_store_row_appears_once_in_stores_and_ranking(api):
+        """cjena-crawler#113: a town whose store_town mapping carries a
+        duplicate store row must return that store exactly once.
+    
+        Mirrors the real data-level duplicate (cjena-crawler#10): store_id 701
+        is mapped twice ("tommy:10142" and "tommy:10142#2" both resolve to the
+        same public.stores row), so the join yields two rows with the same
+        store_id. A second, distinct store is present to prove dedup does not
+        collapse unrelated rows.
+    
+        Falsification: without the seen_store_ids dedup in GET /basket/, the
+        duplicate store appears twice in ``stores`` and twice in ``ranking``
+        (one entry per mapping row) and these assertions fail.
+        """
+        pool = FakePool(
+            stores=[
+                _store(701, "tommy", "10142", "Ilica 1"),
+                _store(701, "tommy", "10142", "Ilica 1"),  # duplicate mapping row
+                _store(2, "spar", "S2", "Trg 2"),
+            ],
+            products={"A1": 101},
+            chain_products=[{"id": 1001, "chain_id": 1, "product_id": 101}],
+            prices=[
+                _price(1001, 701, 2.00),
+                _price(1001, 2, 3.00),
+            ],
+        )
+        r = api(pool).get(BASKET_URL, params={"town": "zagreb", "eans": "A1"})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        # Exactly one row per physical store: the duplicated store appears once,
+        # the distinct store is untouched.
+>       assert len(body["stores"]) == 2
+E       AssertionError: assert 3 == 2
+E        +  where 3 = len([{'chain': 'tommy', 'chain_name': 'Tommy', 'store_code': '10142', 'address': 'Ilica 1', ...}, {'chain': 'tommy', 'chai...142', 'address': 'Ilica 1', ...}, {'chain': 'spar', 'chain_name': 'Spar', 'store_code': 'S2', 'address': 'Trg 2', ...}])
+
+tests/test_basket_dedup_113.py:177: AssertionError
+_________ test_town_mapped_only_to_duplicate_rows_returns_single_store _________
+
+api = <function api.<locals>._client at 0x7ff87c52eb60>
+
+    def test_town_mapped_only_to_duplicate_rows_returns_single_store(api):
+        """Every mapping row resolves to the SAME store (the extreme case of
+        cjena-crawler#10): the response must carry that one store once in
+        ``stores`` and ``ranking``, and it must win as ``cheapest``.
+    
+        Falsification: without the dedup, ``stores``/``ranking`` would list the
+        same store twice and ``len(...) == 1`` fails.
+        """
+        pool = FakePool(
+            stores=[
+                _store(701, "tommy", "10142", "Ilica 1"),
+                _store(701, "tommy", "10142", "Ilica 1"),  # duplicate mapping row
+            ],
+            products={"A1": 101},
+            chain_products=[{"id": 1001, "chain_id": 1, "product_id": 101}],
+            prices=[_price(1001, 701, 2.00)],
+        )
+        r = api(pool).get(BASKET_URL, params={"town": "zagreb", "eans": "A1"})
+        assert r.status_code == 200, r.text
+        body = r.json()
+>       assert len(body["stores"]) == 1
+E       AssertionError: assert 2 == 1
+E        +  where 2 = len([{'chain': 'tommy', 'chain_name': 'Tommy', 'store_code': '10142', 'address': 'Ilica 1', ...}, {'chain': 'tommy', 'chain_name': 'Tommy', 'store_code': '10142', 'address': 'Ilica 1', ...}])
+
+tests/test_basket_dedup_113.py:210: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /home/tomi/worktrees/cjena-crawler/basket-dedup-113/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_basket_dedup_113.py::test_duplicate_store_row_appears_once_in_stores_and_ranking
+FAILED tests/test_basket_dedup_113.py::test_town_mapped_only_to_duplicate_rows_returns_single_store
+2 failed, 1 warning in 0.40s
