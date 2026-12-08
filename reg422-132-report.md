@@ -112,4 +112,7 @@ follow-up CI required — the CI build runs `ruff format --check`, the lane-chec
 restores the route-dependency limiter.
 
 PR: https://github.com/bureksirovic-web/cjena-crawler/pull/139 (coordination note with cr#83 in
-the PR body).
+the PR body). CI on head 82b1566: GREEN (build 2m59s, gitleaks, pip-audit). PR #139 merged as
+c2fa765. The duplicate PR #142 (opened by lane-done's second run while its local check was still
+running and #139 had already merged) was closed with a comment; its head content is identical to
+what #139 merged (verified: empty diff of the owned paths against gh/main).
