@@ -154,6 +154,21 @@ class INovineCrawler(BaseCrawler):
             urls[code] = url
         return urls
 
+    @staticmethod
+    def _text_code_matches(text_code: str, code: str) -> bool:
+        """
+        True when the store number in the dropdown text is this store's code.
+
+        The dropdown value carries the code ("o-009"), the visible text may
+        pad it differently ("Kiosk 9 - ..."). Comparing numerically keeps the
+        store's address, postcode and city instead of dropping them when the
+        two forms differ in leading zeros (cjena-hr#30). Non-numeric codes
+        compare as strings, as before.
+        """
+        if text_code.isdigit() and code.isdigit():
+            return int(text_code) == int(code)
+        return text_code == code
+
     def make_store(self, code: str, text: str) -> Store:
         """
         Build a store from its dropdown text.
@@ -166,7 +181,7 @@ class INovineCrawler(BaseCrawler):
             The store, without products
         """
         m = self.STORE_PATTERN.match(text)
-        if not m or m.group(2) != code:
+        if not m or not self._text_code_matches(m.group(2), code):
             logger.warning(
                 f"Unexpected iNovine store name {text!r}, keeping it without details"
             )
