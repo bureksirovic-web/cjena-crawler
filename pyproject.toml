@@ -42,7 +42,12 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+# "ops" added by #148: ops/test_crawl_completeness.py was never collected
+# (testpaths pointed only at tests/, and the old hyphenated name
+# crawl-completeness.test.py matched no python_files pattern). Only files
+# matching test_*.py / *_test.py are collected, so the other ops/ scripts
+# (crawl-completeness.py, backfill_provenance.py) stay out of the suite.
+testpaths = ["tests", "ops"]
 
 [tool.ruff]
 # Explicit so local runs match CI: without this, ruff walks up to

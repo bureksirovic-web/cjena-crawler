@@ -1,9 +1,11 @@
 """Unit tests for ops/crawl-completeness.py (bureksirovic-web/cjena-hr#79).
 
-Runnable three ways:
-    uv run pytest ops/crawl-completeness.test.py
-    python3 ops/crawl-completeness.test.py
-    python3 -m unittest ops.crawl-completeness.test  (with ops importable)
+Runnable three ways (renamed from crawl-completeness.test.py by #148 so
+plain `uv run pytest` collects it; the module under test keeps its
+hyphenated name and is loaded via importlib below):
+    uv run pytest ops/test_crawl_completeness.py
+    python3 ops/test_crawl_completeness.py
+    python3 -m unittest test_crawl_completeness  (from ops/)
 
 The tests build synthetic crawl roots and invoke the check as a standalone
 subprocess, so they prove the script's real exit codes and messages, and
