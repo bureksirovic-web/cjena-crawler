@@ -11,7 +11,6 @@ import asyncio
 import datetime as dt
 import math
 import re
-import unicodedata
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 from functools import lru_cache
@@ -23,6 +22,8 @@ from pydantic import BaseModel, Field
 
 from common.barcodes import normalize_barcode
 from service.chain_names import chain_display_name
+from service.listing_queries import fold_name as _fold
+from service.listing_queries import listing_rules
 from service.pack_size import (
     QuantityFamily,
     _normalise_unit,
@@ -239,17 +240,6 @@ def _validate_lines(raw_lines: list[Any]) -> list[QueryLine | EanLine]:
 # ---------------------------------------------------------------------------
 
 
-def _fold(s: str) -> str:
-    """Lower-case + strip diacritics — the F3 guard's folding
-    (``v2._fold_diacritics``)."""
-    decomposed = unicodedata.normalize("NFD", s)
-    return (
-        "".join(c for c in decomposed if not unicodedata.combining(c))
-        .lower()
-        .replace("đ", "d")
-    )
-
-
 # Common price-list abbreviations that name the same grocery item.
 _QUERY_NAMES = {
     "toaletni papir": (
@@ -267,7 +257,7 @@ _QUERY_NAMES = {
 # The generic term "za" is exempt only in these product-use phrases.
 _DETERGENT_USES = re.compile(r"\bza (?:rublje|pranje|posude|sude)\b")
 _STAPLE_EXCLUSIONS = {
-    "mlijeko": "djecje dojencad mlijecni cokolada coksa sapun med kokos badem soja zob prahu",
+    "mlijeko": "djecje dojencad mlijecni cokolada coksa sapun med prahu",
     "jaja": "deko dekor naljepnice rezac boja set ukras kalup gastro vreca vreci vrecici cokoladna cokoladno kinder cm",
     "ulje": "motorno motor transmisiono etericno masazno",
     "toaletni papir": "vl vlazni vlazne maramice",
@@ -510,17 +500,24 @@ async def _query_line_candidates(
 ) -> tuple[dict[int, _Candidate], list[dict[str, Any]]]:
     from service.routers import v2 as v2mod
 
-    # Use an indexed whole word as an anchor, then require every term
-    # without imposing an order on the retailer's product description.
+    rules = listing_rules(line.query, basket=True)
+    # Use an indexed name anchor, then check the retailer's own description.
     anchors = []
     matches_all = []
-    for name in _query_names(line.query):
-        words = _words(name)
-        anchor = max(words, key=len, default="")
-        if len(anchor) < 3:
-            continue
-        anchors.append(r"\m" + anchor + r"\M")
-        matches_all.append("^" + "".join(r"(?=.*\m" + word + r"\M)" for word in words))
+    if rules.required_name:
+        required = rules.required_name.replace(r"\b", r"\y")
+        anchors.append(rf"\y{rules.anchor}\y" if rules.anchor else required)
+        matches_all.append(required)
+    else:
+        for name in _query_names(line.query):
+            words = _words(name)
+            anchor = max(words, key=len, default="")
+            if len(anchor) < 3:
+                continue
+            anchors.append(r"\m" + anchor + r"\M")
+            matches_all.append(
+                "^" + "".join(r"(?=.*\m" + word + r"\M)" for word in words)
+            )
     if not store_ids or not anchors:
         return {}, []
     db = v2mod._v2db()
@@ -529,14 +526,22 @@ async def _query_line_candidates(
         MAX_LINE_MATCHES,
         chain_ids,
         False,
+        store_ids=store_ids,
+        price_date=today,
         basket_patterns=("|".join(anchors), "|".join(matches_all)),
     )
     fuzzy_only = not matched
     if fuzzy_only:
-        # Fuzzy names are suggestions only. The basket never prices a typo match.
+        if rules.required_name:
+            return {}, []
+        # Relaxed text and fuzzy matches are suggestions only.
         matched = await v2mod._search_matched_product_ids(
-            line.query, 12, chain_ids, True
+            line.query, 12, chain_ids, False, store_ids=store_ids, price_date=today
         )
+        if not matched:
+            matched = await v2mod._search_matched_product_ids(
+                line.query, 12, chain_ids, True, store_ids=store_ids, price_date=today
+            )
         if not matched:
             return {}, []
 
@@ -547,7 +552,7 @@ async def _query_line_candidates(
     product_by_id = {r["id"]: dict(r) for r in product_rows}
     cp_rows = await db.fetch(
         """
-        SELECT id, product_id, code, name, unit, quantity
+        SELECT id, product_id, code, name, category, unit, quantity
         FROM public.chain_products
         WHERE product_id = ANY($1::int[])
           AND ($2::int[] IS NULL OR chain_id = ANY($2::int[]))
@@ -559,11 +564,21 @@ async def _query_line_candidates(
         row["id"]: dict(row)
         for row in cp_rows
         if row["name"]
-        and (fuzzy_only or _passes_word_whitelist(row["name"], line.query))
+        and rules.accepts(row["name"], row.get("category"))
+        and (
+            rules.required_name
+            or fuzzy_only
+            or _passes_word_whitelist(row["name"], line.query)
+        )
         and _passes_accessory_guard(row["name"], line.query)
     }
     price_rows = await v2mod._latest_prices(list(cp_by_id), today, store_ids)
-    family = line.family or _STAPLE_FAMILIES.get(_fold(line.query))
+    staple_family = (
+        QuantityFamily.VOLUME
+        if rules.anchor
+        else _STAPLE_FAMILIES.get(_fold(line.query))
+    )
+    family = line.family or staple_family
     candidates = [
         cand
         for row in price_rows
@@ -573,6 +588,10 @@ async def _query_line_candidates(
     if not candidates:
         return {}, []
     scores = dict(matched)
+    head_ranks = {
+        cp_id: rules.head_rank(cp["name"], cp.get("category"))
+        for cp_id, cp in cp_by_id.items()
+    }
     amount = line.amount * line.multiplier
     term = _fold(line.query)
     if line.amount != 1 or line.unit is not None:
@@ -603,6 +622,7 @@ async def _query_line_candidates(
             comparable,
             key=lambda cand: (
                 len(coverage[cand.family]),
+                -head_ranks[cand.cp_id],
                 scores[cand.product_id],
                 -cand.cp_id,
             ),
@@ -610,9 +630,14 @@ async def _query_line_candidates(
     comparable = [cand for cand in comparable if cand.family == family]
     best: dict[int, _Candidate] = {}
     suggestions: dict[str, dict[str, Any]] = {}
-    for cand in sorted(comparable, key=lambda c: (c.unit_price, c.eff_price, c.cp_id)):
+    for cand in sorted(
+        comparable,
+        key=lambda c: (head_ranks[c.cp_id], c.unit_price, c.eff_price, c.cp_id),
+    ):
         best.setdefault(cand.store_id, cand)
-    for cand in sorted(comparable, key=lambda c: (-scores[c.product_id], c.cp_id)):
+    for cand in sorted(
+        comparable, key=lambda c: (head_ranks[c.cp_id], -scores[c.product_id], c.cp_id)
+    ):
         if cand.ean:
             suggestions.setdefault(
                 cand.ean,

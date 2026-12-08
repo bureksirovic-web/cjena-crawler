@@ -420,7 +420,7 @@ async def fetch_product_info(pool: Any, ean: str | None) -> dict[str, Any] | Non
     except (
         asyncpg.exceptions.UndefinedTableError,
         asyncpg.exceptions.UndefinedColumnError,
-        asyncpg.exceptions.InvalidSchemaError,
+        asyncpg.exceptions.InvalidSchemaNameError,
     ):
         return None
     if row is None:

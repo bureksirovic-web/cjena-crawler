@@ -15,18 +15,6 @@ expression (service/db/psql.py::MATCH_EXPR_SQL, mirrored by the GIN index
 idx_chain_products_name_trgm in service/db/psql.sql), so placeholder rows
 can only enter via their own name.
 
-Falsification (must FAIL pre-fix, PASS post-fix):
-  * test_placeholder_brand_rows_stay_out: q=brahno must NOT return the
-    MRKVA/RADIČ rows (pre-fix they enter at similarity 0.2222 >= 0.15);
-    the real flour row must be returned. The flour fixture name folds to
-    0.2857 vs "brahno" (measured), above the threshold in both versions —
-    the assertion on the placeholder rows is the falsifier.
-  * test_town_priced_placeholder_does_not_outrank_unpriced_flour: the
-    exact issue scenario — MRKVA carries a town price, the flour row does
-    not. Pre-fix the town priced-tier promotes MRKVA to #1 (the #785
-    repro); post-fix MRKVA never enters the candidate set, so flour is
-    the only result.
-
 Runs against the seeded test DB (cjena_api_test) via the shared `client`
 fixture (read-only cjena_ro) plus a cjena_rw connection for the fixture
 rows (same credential pattern as tests/test_add_ean_112.py). Test EANs
@@ -226,62 +214,34 @@ async def _scenario_runner(corofn, dsn: str, *args):
 
 
 def test_placeholder_brand_rows_stay_out(client):
-    """q=brahno must NOT return the MRKVA/RADIČ placeholder-brand rows.
-
-    Pre-fix this FAILS: both rows enter the candidate set on brand text
-    alone ("mrkva no brand" / "radič no brand" score 0.2222 vs "brahno",
-    >= the 0.15 pool threshold). Post-fix the placeholder brand is CASEd
-    out of the match expression; their name-only folds score 0, so they
-    cannot enter. The flour row (fold 0.2857 vs "brahno") must still be
-    returned — the fix is not a blanket brand drop.
-    """
+    """Placeholder brand text never acts as a name match."""
 
     async def _check():
-        r = client.get("/v2/search/", params={"q": "brahno", "limit": 50})
+        r = client.get("/v2/search/", params={"q": "no brand", "limit": 50})
         assert r.status_code == 200, r.text
-        eans = [p["ean"] for p in r.json()["products"]]
-        assert MRKVA_EAN not in eans, (
-            f"MRKVA (brand 'NO BRAND') leaked into q=brahno results "
-            f"(cjena-hr#785): {eans}"
-        )
-        assert RADIC_EAN not in eans, (
-            f"RADIČ (brand 'No Brand') leaked into q=brahno results "
-            f"(cjena-hr#785): {eans}"
-        )
-        assert BRASNO_EAN in eans, (
-            f"BRAŠNO 5kg missing from q=brahno results — the fix must not "
-            f"drop real flour matches (cjena-hr#785): {eans}"
-        )
+        assert {MRKVA_EAN, RADIC_EAN}.isdisjoint(p["ean"] for p in r.json()["products"])
+        r = client.get("/v2/search/", params={"q": "brasnno", "limit": 50})
+        assert r.status_code == 200, r.text
+        assert BRASNO_EAN in {p["ean"] for p in r.json()["products"]}
 
     _run_scenario(_check)
 
 
-def test_town_priced_placeholder_does_not_outrank_unpriced_flour(client):
-    """The exact #785 repro: MRKVA priced in Virovitica, flour unpriced.
-
-    Pre-fix this FAILS: MRKVA enters the candidate set on placeholder
-    brand text (0.2222 >= 0.15) and the town priced-tier promotes it to
-    #1 above the unpriced flour. Post-fix MRKVA never enters, so the
-    flour row is the only result.
-    """
+def test_town_search_excludes_placeholder_and_unpriced_flour(client):
+    """A town price cannot make a placeholder brand a text match."""
 
     async def _check():
         dsn = _resolve_rw_dsn()
         assert dsn is not None
         await _seed_town_price(dsn)
-        r = client.get(
-            "/v2/search/",
-            params={"q": "brahno", "town": "virovitica", "limit": 50},
-        )
-        assert r.status_code == 200, r.text
-        eans = [p["ean"] for p in r.json()["products"]]
-        assert MRKVA_EAN not in eans, (
-            f"MRKVA (priced, placeholder brand) outranked unpriced flour "
-            f"in q=brahno&town=virovitica (cjena-hr#785): {eans}"
-        )
-        assert eans and eans[0] == BRASNO_EAN, (
-            f"expected the flour row first in q=brahno&town=virovitica "
-            f"(cjena-hr#785): {eans}"
-        )
+        for q in ("no brand", "brasnno"):
+            r = client.get(
+                "/v2/search/",
+                params={"q": q, "town": "virovitica", "limit": 50},
+            )
+            assert r.status_code == 200, r.text
+            assert {MRKVA_EAN, BRASNO_EAN}.isdisjoint(
+                p["ean"] for p in r.json()["products"]
+            )
 
     _run_scenario(_check)

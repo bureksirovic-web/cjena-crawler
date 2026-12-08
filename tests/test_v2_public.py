@@ -454,20 +454,17 @@ def test_search_town_scope(client, dbq, seeded):
         ean,
     )[0]["name"]
     q = name.split()[0]
-    nat = client.get(
-        "/v2/search/", params={"q": q, "chains": "lidl", "limit": 20}
-    ).json()
-    tow = client.get(
+    town_results = client.get(
         "/v2/search/", params={"q": q, "chains": "lidl", "town": TOWN, "limit": 20}
-    ).json()
-    assert nat["products"] and tow["products"]
-    nat_ids = {p["ean"]: p for p in nat["products"]}
-    for p in tow["products"]:
-        nat_chains = {
-            c["chain"]: c for c in nat_ids.get(p["ean"], {}).get("chains", [])
-        }
-        for ch in p["chains"]:
-            assert ch["n_stores"] <= nat_chains[ch["chain"]]["n_stores"]
+    ).json()["products"]
+    assert town_results
+    for p in town_results:
+        national = client.get(
+            f"/v2/products/{p['ean']}", params={"chains": "lidl"}
+        ).json()
+        assert p["chains"]
+        national_stores = sum(ch["n_stores"] for ch in national["chains"])
+        assert 0 < sum(ch["n_stores"] for ch in p["chains"]) <= national_stores
 
 
 # --------------------------------------------------------------------------

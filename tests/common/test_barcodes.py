@@ -1,6 +1,6 @@
 import pytest
 
-from common.barcodes import normalize_barcode
+from common.barcodes import global_ean_key, normalize_barcode
 
 # (raw, expected) covering every class of input the normalizer handles.
 CASES = [
@@ -58,3 +58,18 @@ def test_blank_passthrough(blank):
 @pytest.mark.parametrize("raw,expected", CASES)
 def test_normalize_is_idempotent(raw, expected):
     assert normalize_barcode(expected) == expected
+
+
+@pytest.mark.parametrize(
+    "raw,expected",
+    [
+        ("1", None),
+        ("  1234567  ", None),
+        ("54490970", "54490970"),
+        ("  0000054490970  ", "54490970"),
+        ("0024000011859", "24000011859"),
+        ("24000011859", "24000011859"),
+    ],
+)
+def test_global_ean_key_requires_at_least_eight_digits(raw, expected):
+    assert global_ean_key(raw) == expected

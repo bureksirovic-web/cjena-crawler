@@ -197,7 +197,7 @@ def _make_client(
                 return [cp for cp in chain_products if cp["product_id"] in pids]
             return []
 
-    async def fake_matched(q, limit, chain_ids, fuzzy, *, basket_patterns=None):
+    async def fake_matched(q, limit, chain_ids, fuzzy, **kwargs):
         return matches.get((q, fuzzy), matches.get(q, []))[:limit]
 
     async def fake_latest(cp_ids, date, store_ids, include_unavailable=False):
@@ -767,8 +767,23 @@ def test_multiword_basket_query_uses_unaccented_order_free_match(monkeypatch):
     import re
 
     class MatchDb:
-        async def fetch(self, sql, query, chains, limit, anchor, all_words):
+        async def fetch(
+            self,
+            sql,
+            query,
+            chains,
+            limit,
+            anchor,
+            all_words,
+            stores,
+            date,
+            unavailable,
+            *,
+            set_config=(),
+        ):
             assert chains == [1]
+            assert stores == [1]
+            assert unavailable is False
             assert limit == bl.MAX_LINE_MATCHES
             name = "secer smedi kristal"
             # PostgreSQL uses \m/\M for word starts/ends.
@@ -780,13 +795,13 @@ def test_multiword_basket_query_uses_unaccented_order_free_match(monkeypatch):
 
     monkeypatch.setattr(v2mod, "_v2db", lambda: MatchDb())
 
-    async def no_fuzzy(query, limit, chain_ids, fuzzy, **kwargs):
-        if fuzzy:
+    async def strict_only(query, limit, chain_ids, fuzzy, **kwargs):
+        if kwargs.get("basket_patterns") is None:
             return []
         return await match(query, limit, chain_ids, fuzzy, **kwargs)
 
     match = v2mod._search_matched_product_ids
-    monkeypatch.setattr(v2mod, "_search_matched_product_ids", no_fuzzy)
+    monkeypatch.setattr(v2mod, "_search_matched_product_ids", strict_only)
     import asyncio
 
     line = bl._validate_lines([{"query": "smeđi šećer"}])[0]

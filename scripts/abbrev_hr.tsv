@@ -1,0 +1,11 @@
+# Croatian abbreviation expansions for display names (#889). Reviewed by the operator (Claude) 2026-12-08; add rows only after a Croatian review. 'hr.' = hrskavi only in snack/spread names (watch for hrvatski in other categories).
+abbrev	expansion	example
+kikir.	kikiriki	KIKIR.MASL.CREA.350g
+kiki.	kikiriki	Maslac kiki.hr.280 g
+kikiri	kikiriki	1000G NUTRI KIKIRI MASLAC GLAT
+masl.	maslac	KIKIR.MASL.CREA.350g
+gl.	glatki	MASLAC KIKI.GL.280 g DUPIN
+glat	glatki	1000G NUTRI KIKIRI MASLAC GLAT
+hr.	hrskavi	Maslac kiki.hr.280 g
+crea.	kremasti	KIKIR.MASL.CREA.350g
+cru.	hrskavi	KIKIR.MASL.CRU.350 g ULTRA

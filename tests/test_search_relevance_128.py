@@ -323,9 +323,6 @@ def test_town_given_tiers_priced_first(client_factory):
     body = _search(client_factory(db), town="virovitica")
     names = [p["name"] for p in body["products"]]
     assert names == ["MLIJE VINDI 2 l", "MLIJEKO 0,1", "VRČ ZA MLIJEKO"]
-    # ...and the tier key really ran through the endpoint (the query the
-    # fake answered was the search SQL; tiering is a post-sort, so the SQL
-    # itself is unchanged — see test_town_absent_sql_shape_unaffected).
 
 
 def test_town_absent_passthrough(client_factory):
@@ -345,10 +342,8 @@ def test_town_absent_passthrough(client_factory):
     assert not any("cjena.towns" in s for s in db.seen_sql)
 
 
-def test_town_absent_sql_shape_unaffected(client_factory):
-    """Criterion 4: the SQL shape (and with it LIMIT semantics and the
-    statement_timeout budget) is identical town-given vs town-absent —
-    tiering adds no SQL."""
+def test_town_candidate_sql_has_a_price_scope_before_limiting(client_factory):
+    """Town availability gates candidates before SQL grouping and limiting."""
 
     def sqls(town):
         db = FakeDB(
@@ -361,7 +356,12 @@ def test_town_absent_sql_shape_unaffected(client_factory):
         _search(client_factory(db), **({"town": town} if town else {}))
         return [s for s in db.seen_sql if "GROUP BY cp.product_id" in s]
 
-    assert sqls("virovitica") == sqls(None)
+    [town_sql] = sqls("virovitica")
+    [national_sql] = sqls(None)
+    assert "FROM public.prices" not in national_sql
+    assert town_sql.index("FROM public.prices") < town_sql.index(
+        "GROUP BY cp.product_id"
+    )
 
 
 def test_unknown_town_still_404(client_factory):

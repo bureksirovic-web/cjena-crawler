@@ -288,3 +288,13 @@ def is_known_sample_ean(barcode: str | None) -> bool:
         return False
     stripped = bc.lstrip("0")
     return bool(stripped) and stripped in _KNOWN_SAMPLE_EANS_STRIPPED
+
+
+def global_ean_key(ean: str | None) -> str | None:
+    """Return a shared key only for a numeric, globally scoped barcode."""
+    ean = (ean or "").strip()
+    if len(ean) < 8 or not ean.isascii() or not ean.isdigit():
+        return None
+    if is_restricted(ean) or is_all_zero_barcode(ean):
+        return None
+    return normalize_barcode(ean)
