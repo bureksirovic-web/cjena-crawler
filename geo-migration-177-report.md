@@ -48,7 +48,10 @@ never prod; read-only inspection via cjena_ro; no invented Croatian prose.
      `getattr`): on this branch neither module exists yet, the job skips
      them gracefully and still runs with the town fallback; tests inject
      fakes, so the job is testable before those branches merge. Both sync
-     and async fetcher shapes are tolerated.
+     and async fetcher shapes are tolerated. Update 2026-12-09: lane 1
+     (crawler/store/locator.py) merged via PR #197 (main 1feea22); this
+     branch rebased onto it — `ty check` resolves the import, all 21
+     tests still green. Lane 2 (geocoder) still pending.
    - bbox validation: every candidate coordinate must be inside the
      Croatia bbox lat 42.4–46.6, lon 13.4–19.5 before it is written;
      out-of-bbox coords are rejected and the next source tried.
