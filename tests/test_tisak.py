@@ -27,9 +27,7 @@ from crawler.store.tisak import TisakCrawler
 
 # The real file name of a Tisak store's goods list (tisak.py comment):
 # the address part is street, postcode and city with "_" for spaces.
-FILE_NAME = (
-    "32497003047#KIOSK#MIROSLAVA_KRLEŽE_8_47104_KARLOVAC#930340#ROBA#26335#20261201_0406.csv"
-)
+FILE_NAME = "32497003047#KIOSK#MIROSLAVA_KRLEŽE_8_47104_KARLOVAC#930340#ROBA#26335#20261201_0406.csv"
 
 # A minimal rulebook-1584 goods list: the required columns plus one row.
 CSV_CONTENT = (

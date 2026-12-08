@@ -30,9 +30,7 @@ from crawler.store.output import ChainWriter
 
 # The real file name of an iNovine store's goods list (inovine.py comment);
 # the link URL has a random name, the file name carries the store code.
-FILE_NAME = (
-    "85031837779#KIOSK#Vukovarska_120_(autobusna_stanica)_51000_Rijeka#009#ROBA#26330#20261126_0315.csv"
-)
+FILE_NAME = "85031837779#KIOSK#Vukovarska_120_(autobusna_stanica)_51000_Rijeka#009#ROBA#26330#20261126_0315.csv"
 
 # The real dropdown text of store 009 (inovine.py comment).
 STORE_TEXT = "Kiosk 009 - Vukovarska 120 (autobusna stanica) 51000 Rijeka"
@@ -165,9 +163,7 @@ def test_stores_csv_output_preserves_fields(crawler, tmp_path):
     writer.add(store)
     writer.finish()
 
-    with open(
-        tmp_path / "inovine" / "stores.csv", newline="", encoding="utf-8"
-    ) as f:
+    with open(tmp_path / "inovine" / "stores.csv", newline="", encoding="utf-8") as f:
         row = next(csv.DictReader(f))
 
     assert row["store_id"] == "009"
