@@ -109,7 +109,7 @@ def test_archives_without_new_columns_still_import(db, tmp_path):
     )
 
 
-def test_product_with_a_too_long_barcode_is_skipped(db, tmp_path):
+def test_product_with_a_too_long_barcode_is_skipped(db, tmp_path, caplog):
     # ZooCity, 2026-11-26: the product name in the code column, no barcode
     name = "Hunter oprsnica za pse Aalborg Mixed tamnosmeđa/siva"
     path = tmp_path / "products.csv"
@@ -120,10 +120,58 @@ def test_product_with_a_too_long_barcode_is_skipped(db, tmp_path):
         encoding="utf-8",
     )
 
-    product_map = asyncio.run(importer.process_products(path, 1, "zoocity", {}))
+    with caplog.at_level("WARNING", logger=importer.logger.name):
+        product_map = asyncio.run(importer.process_products(path, 1, "zoocity", {}))
 
     assert list(product_map) == ["10045"]
     assert db.eans == ["3182550728102"]
+    # refs cjena-hr#717: the drop is never silent — per-row + total warnings.
+    assert any("dropped" in r.message.lower() for r in caplog.records)
+
+
+def test_barcode_at_exactly_50_chars_is_kept(db, tmp_path, caplog):
+    # Boundary: a cleaned barcode of exactly MAX_BARCODE_LENGTH (50) fits
+    # products.ean VARCHAR(50) and must be imported, not dropped. A barcode
+    # containing ":" is returned verbatim by clean_barcode, so its length is
+    # what we control here.
+    code50 = "z" * 49 + ":"  # 50 chars, contains ":" -> kept verbatim
+    assert len(code50) == 50
+    path = tmp_path / "products.csv"
+    path.write_text(
+        "product_id,barcode,name,brand,category,unit,quantity\n"
+        f"p1,{code50},Prod,,,KG,\n",
+        encoding="utf-8",
+    )
+
+    with caplog.at_level("WARNING", logger=importer.logger.name):
+        product_map = asyncio.run(importer.process_products(path, 1, "zoo", {}))
+
+    assert list(product_map) == ["p1"]
+    assert db.eans == [code50]
+    assert not any("dropped" in r.message.lower() for r in caplog.records)
+
+
+def test_barcode_at_51_chars_is_dropped_with_warning(db, tmp_path, caplog):
+    # Boundary: one char over MAX_BARCODE_LENGTH (51) cannot be stored and is
+    # dropped, with a per-row + total warning (refs cjena-hr#717).
+    code51 = "z" * 50 + ":"  # 51 chars, contains ":" -> kept verbatim, too long
+    assert len(code51) == 51
+    path = tmp_path / "products.csv"
+    path.write_text(
+        "product_id,barcode,name,brand,category,unit,quantity\n"
+        f"p1,{code51},Prod,,,KG,\n",
+        encoding="utf-8",
+    )
+
+    with caplog.at_level("WARNING", logger=importer.logger.name):
+        product_map = asyncio.run(importer.process_products(path, 1, "zoo", {}))
+
+    assert list(product_map) == []
+    assert db.eans == []
+    assert any(
+        "51 chars" in r.message or "over the 50-char limit" in r.message
+        for r in caplog.records
+    )
 
 
 def test_stale_duplicate_row_does_not_overwrite_stored_row(db, tmp_path):

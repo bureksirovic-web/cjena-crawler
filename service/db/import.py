@@ -345,6 +345,12 @@ async def process_products(
     As a side effect, this function will also add any newly
     created EAN codes to the provided `barcodes` dictionary.
 
+    Note: `products.ean` is VARCHAR(50), so any cleaned barcode longer
+    than `MAX_BARCODE_LENGTH` (50) cannot be stored. Such rows are
+    dropped, but each drop is logged with the product id and barcode
+    length, and the total number of dropped rows is logged as well, so
+    the loss is never silent (refs cjena-hr#717).
+
     Args:
         products_path: Path to the products CSV file.
         chain_id: ID of the chain to which these products belong.
@@ -399,11 +405,28 @@ async def process_products(
     # ("cannot affect row a second time"), which the old bare DO NOTHING
     # silently tolerated (issue #65 territory).
     by_code: dict[str, dict[str, Any]] = {}
+    dropped_barcodes: list[str] = []
     for p in products_data:
         cp = clean_barcode(p)
         if len(cp["barcode"]) > MAX_BARCODE_LENGTH:
+            # products.ean is VARCHAR(50), so an over-long cleaned barcode
+            # cannot be stored. Never drop it silently: log the row so an
+            # over-long chain code is visible in the import log (refs
+            # cjena-hr#717).
+            logger.warning(
+                f"Product {cp['product_id']!r} dropped: barcode "
+                f"{cp['barcode']!r} is {len(cp['barcode'])} chars, over the "
+                f"{MAX_BARCODE_LENGTH}-char limit (products.ean is VARCHAR(50))"
+            )
+            dropped_barcodes.append(cp["barcode"])
             continue
         by_code[cp["product_id"]] = cp  # last row per code wins
+
+    if dropped_barcodes:
+        logger.warning(
+            f"Dropped {len(dropped_barcodes)} product row(s) with barcodes "
+            f"longer than {MAX_BARCODE_LENGTH} chars (VARCHAR(50) limit)"
+        )
 
     # Issue #43: hand the database NEW-OR-CHANGED rows, not only new ones.
     # The old filter (``product_id not in chain_product_map``) dropped every
