@@ -46,6 +46,27 @@ from crawler.store.trgovina_krk import TrgovinaKrkCrawler
 from crawler.store.vrutak import VrutakCrawler
 from crawler.store.zoocity import ZooCityCrawler
 from crawler.store.zabac import ZabacCrawler
+from crawler.store.auto_hrvatska import AutoHrvatskaCrawler
+from crawler.store.babycenter import BabyCenterCrawler
+from crawler.store.bauhaus import BauhausCrawler
+from crawler.store.bigbang import BigBangCrawler
+from crawler.store.centar_tehnike import CentarTehnikeCrawler
+from crawler.store.deichmann import DeichmannCrawler
+from crawler.store.ekupi import EkupiCrawler
+from crawler.store.emmezeta import EmmezetaCrawler
+from crawler.store.gljz import GljzCrawler
+from crawler.store.hgspot import HgspotCrawler
+from crawler.store.hocu_knjigu import HocuKnjiguCrawler
+from crawler.store.instar import InstarCrawler
+from crawler.store.intersport import IntersportCrawler
+from crawler.store.jysk import JyskCrawler
+from crawler.store.links import LinksCrawler
+from crawler.store.ljekarne_srce import LjekarneSrceCrawler
+from crawler.store.pevex import PevexCrawler
+from crawler.store.prima_pharme import PrimaPharmeCrawler
+from crawler.store.skolska_knjiga import SkolskaKnjigaCrawler
+from crawler.store.sportvision import SportVisionCrawler
+from crawler.store.tokic import TokicCrawler
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +109,31 @@ CRAWLERS = {
     InaCrawler.CHAIN: InaCrawler,
     PetrolCrawler.CHAIN: PetrolCrawler,
     MuellerCrawler.CHAIN: MuellerCrawler,
+    # NN 101/2026 retail-coverage adapters, registered per cjena-hr#632
+    # (registry follow-ups; adapters merged 2026-12-07/08, PRs #80, #82,
+    # #85, #87, #89, #90 and earlier adapter PRs).
+    BauhausCrawler.CHAIN: BauhausCrawler,
+    BigBangCrawler.CHAIN: BigBangCrawler,
+    CentarTehnikeCrawler.CHAIN: CentarTehnikeCrawler,
+    EkupiCrawler.CHAIN: EkupiCrawler,
+    EmmezetaCrawler.CHAIN: EmmezetaCrawler,
+    GljzCrawler.CHAIN: GljzCrawler,
+    HgspotCrawler.CHAIN: HgspotCrawler,
+    HocuKnjiguCrawler.CHAIN: HocuKnjiguCrawler,
+    InstarCrawler.CHAIN: InstarCrawler,
+    IntersportCrawler.CHAIN: IntersportCrawler,
+    JyskCrawler.CHAIN: JyskCrawler,
+    LinksCrawler.CHAIN: LinksCrawler,
+    LjekarneSrceCrawler.CHAIN: LjekarneSrceCrawler,
+    PevexCrawler.CHAIN: PevexCrawler,
+    PrimaPharmeCrawler.CHAIN: PrimaPharmeCrawler,
+    SkolskaKnjigaCrawler.CHAIN: SkolskaKnjigaCrawler,
+    SportVisionCrawler.CHAIN: SportVisionCrawler,
+    TokicCrawler.CHAIN: TokicCrawler,
+    # Merged during this registry change (PRs #93, #94, #97).
+    AutoHrvatskaCrawler.CHAIN: AutoHrvatskaCrawler,
+    BabyCenterCrawler.CHAIN: BabyCenterCrawler,
+    DeichmannCrawler.CHAIN: DeichmannCrawler,
 }
 
 
