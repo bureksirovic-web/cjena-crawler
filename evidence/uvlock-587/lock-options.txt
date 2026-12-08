@@ -1,0 +1,12 @@
+# uvlock-587: restored [options] hardening in uv.lock
+# (the section PR #115's rev-5 re-lock dropped)
+
+[options]
+exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
+exclude-newer-span = "P7D"
+
+# ---
+# pyproject.toml [tool.uv] config that produced it:
+# pre-#115 lock (896ce7f: exclude-newer = "2026-09-22T15:26:23.358302462Z",
+# exclude-newer-span = "P7D"). The P7D span is the durable hardening: uv
+exclude-newer = { timestamp = "2026-09-22T15:26:23.358302462Z", span = "P7D" }

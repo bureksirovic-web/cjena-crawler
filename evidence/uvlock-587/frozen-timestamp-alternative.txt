@@ -1,0 +1,92 @@
+# uvlock-587 alternative-experiment evidence (measured 2026-12-08, uv 0.13.4)
+#
+# Question: which exclude-newer form should [tool.uv] carry?
+#
+# FORM A — frozen absolute timestamp only:
+#   exclude-newer = "2026-09-22T15:26:23.358302462Z"
+#   result: 31 packages downgraded below their #95 advisory floors;
+#   pip-audit: 'Found 65 known vulnerabilities in 6 packages'
+#   -> REJECTED (would reintroduce advisories)
+#
+# FORM B — rolling P7D span (chosen):
+#   exclude-newer = { timestamp = "2026-09-22T15:26:23.358302462Z", span = "P7D" }
+#   result: 7 patch-level downgrades, all above advisory floors;
+#   pip-audit: 'No known vulnerabilities found' (rc=0)
+#   -> CHOSEN
+#
+# Why the rolling span is the faithful restoration of the ORIGINAL hardening:
+#   the pre-#115 lock (896ce7f / f1b75d4) carried exclude-newer-span = 'P7D';
+#   the absolute timestamp was just lock-time minus 7d (f1b75d4 committed
+#   2026-05-07T08:46Z with cutoff 2026-04-30T08:43:49Z). uv re-resolves the
+#   span cutoff at every lock, so the hardening survives re-locks — the
+#   absolute-only form does not (it freezes to a stale date).
+
+=== FORM A pip-audit (frozen timestamp) ===
+Found 65 known vulnerabilities in 6 packages
+Name       Version   ID              Fix Versions
+---------- --------- --------------- ------------
+msgpack    1.2.2     CVE-2026-114613 1.2.3
+certifi    2026.7.22 PYSEC-2026-4320 2026.10.18
+certifi    2026.7.22 PYSEC-2026-4320 2026.10.18
+dnspython  2.8.0     CVE-2026-114605 2.9.0
+dnspython  2.8.0     CVE-2026-128089 2.9.2
+filelock   3.32.7    CVE-2026-112940 4.2.1
+filelock   3.32.7    CVE-2026-112913 4.2.1
+filelock   3.32.7    CVE-2026-112907 4.2.1
+filelock   3.32.7    CVE-2026-112938 4.2.1
+filelock   3.32.7    CVE-2026-112936 4.0.9
+filelock   3.32.7    CVE-2026-112910 4.2.1
+filelock   3.32.7    CVE-2026-112909 4.2.1
+filelock   3.32.7    CVE-2026-112911 4.2.1
+filelock   3.32.7    CVE-2026-112939 4.2.1
+filelock   3.32.7    CVE-2026-112915 4.2.1
+filelock   3.32.7    CVE-2026-112935 4.2.1
+filelock   3.32.7    CVE-2026-112912 4.2.1
+filelock   3.32.7    CVE-2026-112908 4.2.1
+filelock   3.32.7    CVE-2026-144352 4.3.0
+filelock   3.32.7    CVE-2026-144336 4.3.0
+filelock   3.32.7    CVE-2026-144404 4.3.0
+filelock   3.32.7    CVE-2026-144391 4.3.0
+filelock   3.32.7    CVE-2026-144393 4.3.0
+filelock   3.32.7    CVE-2026-144386 4.3.0
+filelock   3.32.7    CVE-2026-144385 4.3.0
+filelock   3.32.7    CVE-2026-144333 4.3.0
+filelock   3.32.7    CVE-2026-144382 4.3.0
+filelock   3.32.7    CVE-2026-144335 4.3.0
+filelock   3.32.7    CVE-2026-144342 4.3.0
+filelock   3.32.7    CVE-2026-144395 4.3.0
+filelock   3.32.7    CVE-2026-144403 4.3.0
+filelock   3.32.7    CVE-2026-144353 4.3.0
+filelock   3.32.7    CVE-2026-144394 4.3.0
+filelock   3.32.7    CVE-2026-144340 4.3.0
+filelock   3.32.7    CVE-2026-144387 4.3.0
+filelock   3.32.7    CVE-2026-144405 4.2.12
+filelock   3.32.7    CVE-2026-144383 4.3.0
+filelock   3.32.7    CVE-2026-144384 4.3.0
+filelock   3.32.7    CVE-2026-144389 4.3.0
+filelock   3.32.7    CVE-2026-144392 4.3.0
+filelock   3.32.7    CVE-2026-144339 4.3.0
+filelock   3.32.7    CVE-2026-144334 4.3.0
+filelock   3.32.7    CVE-2026-144338 4.3.0
+filelock   3.32.7    CVE-2026-144381 4.3.0
+filelock   3.32.7    CVE-2026-144388 4.3.0
+soupsieve  2.9.2     CVE-2026-126192 2.10.0
+soupsieve  2.9.2     CVE-2026-126190 4.0.0
+soupsieve  2.9.2     CVE-2026-126193 3.0.2
+soupsieve  2.9.2     CVE-2026-126191 3.0.2
+virtualenv 21.9.1    PYSEC-2026-4382 21.14.9
+virtualenv 21.9.1    PYSEC-2026-4374 21.14.9
+virtualenv 21.9.1    PYSEC-2026-4376 21.14.9
+virtualenv 21.9.1    PYSEC-2026-4380 21.14.9
+virtualenv 21.9.1    PYSEC-2026-4375 21.14.9
+virtualenv 21.9.1    PYSEC-2026-4383 21.14.9
+virtualenv 21.9.1    PYSEC-2026-4373 21.14.9
+virtualenv 21.9.1    PYSEC-2026-4384 21.14.7
+virtualenv 21.9.1    PYSEC-2026-4372 21.14.10
+virtualenv 21.9.1    PYSEC-2026-4377 21.14.9
+virtualenv 21.9.1    PYSEC-2026-4381 21.14.9
+virtualenv 21.9.1    PYSEC-2026-4378 21.14.9
+virtualenv 21.9.1    PYSEC-2026-4386 21.14.2
+virtualenv 21.9.1    PYSEC-2026-4387 21.14.2
+virtualenv 21.9.1    PYSEC-2026-4385 21.14.4
+virtualenv 21.9.1    PYSEC-2026-4379 21.14.9
