@@ -177,7 +177,10 @@ defence in depth (Cloudflare 403s non-browser clients on some site paths).
   These are registry-lane files, but `tests/test_registry.py` (#632) now
   enforces that every adapter file is registered or CI stays red; this is
   the minimal edit to satisfy the merge gate. `category`
-  (`electronics_home`) was already in `chain_categories.py`.
+  (`electronics_home`) was already in `chain_categories.py`. Also added
+  `"lesnina_xxxl": (1, 181_643, 181_643)` to `daily.EXPECTED` — the
+  lower bound from the 1-store evidence run, per the #632/#23 pattern
+  (hand-update after the first full run).
 - **Anchor date unknown**: neither header states a date; left `None`, not
   guessed.
 - **Unit values unnormalized**: published as-is ("Kom", "KPU", "m²");
