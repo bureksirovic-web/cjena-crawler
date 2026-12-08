@@ -64,6 +64,7 @@ from service.basket_lines import BasketLinesRequest, basket_lines_response
 from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
 from service.config import settings
+from service.db.psql import MATCH_EXPR_SQL
 
 # cjena-crawler #45: the unit-price semantics ("EUR per base unit of the family"),
 # the unit-token -> family table and the per-family plausible pack-size range
@@ -1373,7 +1374,14 @@ async def _search_matched_product_ids(
     basket_patterns: tuple[str, str] | None = None,
 ) -> list[tuple[int, float]]:
     """Trigram/substring search, optionally capped per retailer for baskets."""
-    expr = "lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand, '')))"
+    # cjena-hr#785: the match expression CASEs out the placeholder brands
+    # ("NO BRAND"/"No Brand", "nema brend") so their text cannot pull
+    # spurious candidates into the trigram/LIKE match (measured: "mrkva no
+    # brand" scores 0.2222 vs "brahno" at the 0.15 pool threshold; the
+    # name-only fold scores 0). Shared constant with the v1 path in
+    # service/db/psql.py and the GIN index idx_chain_products_name_trgm in
+    # service/db/psql.sql — all three must carry the same expression.
+    expr = MATCH_EXPR_SQL
     set_config = _fuzzy_set_config(q) if fuzzy else ()
     # cjena-crawler#39: the LIKE operand gets the ESCAPED input ($4); the
     # trigram % operator and the <-> distance keep the RAW input ($1) so

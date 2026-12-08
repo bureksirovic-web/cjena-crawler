@@ -131,9 +131,34 @@ CREATE TABLE IF NOT EXISTS chain_products (
 
 CREATE INDEX IF NOT EXISTS idx_chain_products_product_id ON chain_products (product_id);
 
--- Trigram index for fuzzy search on product names (with diacritics stripped)
+-- Trigram index for fuzzy search on product names (with diacritics stripped).
+-- cjena-hr#785 (S2): the expression CASEs out the placeholder brands
+-- ("no brand"/"nema brend") so placeholder brand text cannot pull spurious
+-- candidates into trigram/LIKE matches (e.g. "mrkva no brand" scored 0.2222
+-- vs the accent-free query "brahno" at the 0.15 pool threshold; the
+-- name-only fold scores 0). MUST stay byte-equivalent to MATCH_EXPR_SQL in
+-- service/db/psql.py (modulo the table alias, which PostgreSQL strips when
+-- matching index expressions) and to the expr used by
+-- service/routers/v2.py::_search_matched_product_ids — a mismatched
+-- expression means the planner cannot use this index and every search
+-- degrades to a seq scan.
+-- DEPLOY NOTE: on an existing database the index already exists under the
+-- OLD definition and CREATE INDEX IF NOT EXISTS will NOT replace it. Apply
+-- the reindex after deploying this schema (CONCURRENTLY, outside a
+-- transaction, to avoid locking the table):
+--   CREATE INDEX CONCURRENTLY idx_chain_products_name_trgm_new
+--     ON chain_products USING gin (lower(immutable_unaccent(name || ' ' ||
+--       CASE WHEN lower(immutable_unaccent(COALESCE(brand, '')))
+--            IN ('no brand', 'nema brend') THEN ''
+--            ELSE COALESCE(brand, '') END)) gin_trgm_ops);
+--   DROP INDEX idx_chain_products_name_trgm;
+--   ALTER INDEX idx_chain_products_name_trgm_new
+--     RENAME TO idx_chain_products_name_trgm;
 CREATE INDEX IF NOT EXISTS idx_chain_products_name_trgm
-  ON chain_products USING gin (lower(immutable_unaccent(name || ' ' || COALESCE(brand, ''))) gin_trgm_ops);
+  ON chain_products USING gin (lower(immutable_unaccent(name || ' ' ||
+    CASE WHEN lower(immutable_unaccent(COALESCE(brand, '')))
+         IN ('no brand', 'nema brend') THEN ''
+         ELSE COALESCE(brand, '') END)) gin_trgm_ops);
 
 -- Prices table to store product prices
 CREATE TABLE IF NOT EXISTS prices (
