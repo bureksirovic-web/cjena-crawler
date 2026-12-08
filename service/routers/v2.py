@@ -1144,6 +1144,16 @@ async def search_towns(
     """Diacritic-insensitive town search over `cjena.towns` (6,789 settlements).
 
     Exact > prefix > substring ordering, mirroring the frontend's own matcher.
+
+    cjena-hr#117 (S1): 328 town names have more than one register row and in
+    283 of those the rows disagree on municipality, so a name-only lookup
+    resolved to an arbitrary same-name settlement (e.g. q=sibenik returned the
+    village Sibenik muni Veliki Grđevac above the city Šibenik, ~253 km away;
+    q=senj returned the Buzet settlement above the real Senj, ~88 km away).
+    After exact/prefix, rows whose municipality equals the town name (a town
+    that is its own municipality) now rank above rows where it does not.
+    NULLS LAST is explicit because municipality is nullable (manual residual
+    rows) and DESC would otherwise float NULLs above false.
     """
     folded = await _v2db().fetchval("SELECT cjena.f_unaccent(lower($1))", q)
     # cjena-crawler#39: LIKE operands take the ESCAPED fold ($2); the exact
@@ -1155,6 +1165,8 @@ async def search_towns(
         WHERE name_norm LIKE '%' || $2 || '%' ESCAPE '\\'
         ORDER BY (name_norm = $1) DESC,
                  (name_norm LIKE $2 || '%' ESCAPE '\\') DESC,
+                 (cjena.f_unaccent(lower(municipality)) = name_norm)
+                     DESC NULLS LAST,
                  name
         LIMIT $3
         """,
