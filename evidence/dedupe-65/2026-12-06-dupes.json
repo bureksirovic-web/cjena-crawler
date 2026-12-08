@@ -1,0 +1,23 @@
+[
+  {
+    "chain": "lidl",
+    "file_rows": 1087674,
+    "distinct": 352351,
+    "identical": 709199,
+    "differing": 26124
+  },
+  {
+    "chain": "tommy",
+    "file_rows": 1688945,
+    "distinct": 1688652,
+    "identical": 293,
+    "differing": 0
+  },
+  {
+    "chain": "studenac",
+    "file_rows": 3963810,
+    "distinct": 3963387,
+    "identical": 350,
+    "differing": 73
+  }
+]

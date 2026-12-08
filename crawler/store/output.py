@@ -177,9 +177,17 @@ class ChainWriter:
     product stay in memory, and in `finish` the price rows of one store.
 
     The CSV files are sorted by store ID, then product ID. Rows with equal
-    keys keep the order in which they were added: two stores with the same
-    store ID, or a product listed twice in a store. For each product ID,
-    products.csv has the product as the first store added lists it.
+    store IDs keep the order in which they were added: two stores with the
+    same store ID. For each product ID, products.csv has the product as the
+    first store added lists it.
+
+    prices.csv carries at most one row per (store_id, product_id): a key
+    listed twice keeps its FIRST row, the order the rows were added in
+    (issue #65). This matches the importer's `ON CONFLICT DO NOTHING`, which
+    also keeps the first row per key, so the file row count equals the DB row
+    count and the import-fidelity gate rule compares equal numbers. Dropped
+    duplicates are counted, split into byte-identical and value-differing
+    rows, and logged at the end of `finish`.
     """
 
     PARTS_DIR = ".parts"
@@ -192,7 +200,11 @@ class ChainWriter:
         self.path = path
         self.parts_path = path / self.PARTS_DIR
         self.n_stores = 0
+        # Price rows written to prices.csv, after dedupe (set by `finish`).
         self.n_prices = 0
+        # Duplicate (store_id, product_id) rows dropped by `finish` (issue #65).
+        self.n_dups_identical = 0
+        self.n_dups_differing = 0
 
         self._created_path = False
         self._stores: list[dict] = []
@@ -266,6 +278,9 @@ class ChainWriter:
             logger.warning(f"No data to save at {path}, skipping")
             return
 
+        n_written = 0
+        n_identical = 0
+        n_differing = 0
         with open(path, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
             writer.writerow(PRICE_COLUMNS)
@@ -275,7 +290,36 @@ class ChainWriter:
                     with open(part, newline="", encoding="utf-8") as pf:
                         rows.extend(csv.reader(pf))
                 rows.sort(key=lambda row: row[0])  # stable
-                writer.writerows(row[1:] for row in rows)
+                # First-wins dedupe on (store_id, product_id), issue #65: the
+                # stable sort keeps rows of equal product IDs in add order, so
+                # the kept row is the first one added, exactly what the
+                # importer's ON CONFLICT DO NOTHING keeps.
+                kept: dict[str, list[str]] = {}
+                for row in rows:
+                    first = kept.get(row[0])
+                    if first is None:
+                        kept[row[0]] = row
+                        continue
+                    if first == row:
+                        n_identical += 1
+                    else:
+                        n_differing += 1
+                # Insertion order of `kept` is the sorted order of first
+                # occurrences, so the output order is unchanged.
+                for row in kept.values():
+                    writer.writerow(row[1:])
+                    n_written += 1
+
+        self.n_prices = n_written
+        self.n_dups_identical = n_identical
+        self.n_dups_differing = n_differing
+        if n_identical or n_differing:
+            logger.info(
+                f"{path}: dropped {n_identical + n_differing:,} duplicate "
+                f"(store_id, product_id) rows, keeping the first per key "
+                f"(#65): {n_identical:,} identical, {n_differing:,} "
+                f"value-differing"
+            )
 
     def abort(self) -> None:
         """Remove the part files, and the chain directory if `add` created it."""
