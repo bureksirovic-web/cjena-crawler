@@ -397,9 +397,22 @@ async def process_products(
     # ("cannot affect row a second time"), which the old bare DO NOTHING
     # silently tolerated (issue #65 territory).
     by_code: dict[str, dict[str, Any]] = {}
+    # Issue #717: the over-length skip below used to be a bare `continue` —
+    # no log line, no counter — so the row vanished from the catalog and from
+    # every summary with no trace of why. The skip behavior is unchanged
+    # (products.ean is VARCHAR(50)); each drop is now logged and counted so
+    # an operator can see WHY rows are missing.
+    skipped_barcode_overflow = 0
     for p in products_data:
         cp = clean_barcode(p)
         if len(cp["barcode"]) > MAX_BARCODE_LENGTH:
+            skipped_barcode_overflow += 1
+            logger.warning(
+                f"Chain {chain_code!r}: skipped product "
+                f"{cp.get('product_id', '')!r} - barcode length "
+                f"{len(cp['barcode'])} exceeds MAX_BARCODE_LENGTH "
+                f"({MAX_BARCODE_LENGTH})."
+            )
             continue
         by_code[cp["product_id"]] = cp  # last row per code wins
 
@@ -474,13 +487,30 @@ async def process_products(
         )
 
     n_inserts = await db.add_many_chain_products(products_to_create)
+    # Issue #717: surface the over-length skip counter in the import summary
+    # so dropped rows are accounted for where to_write/shortfall is reported.
+    if skipped_barcode_overflow:
+        logger.warning(
+            f"Chain {chain_code!r}: skipped {skipped_barcode_overflow} product "
+            f"row(s) with barcode longer than MAX_BARCODE_LENGTH "
+            f"({MAX_BARCODE_LENGTH}); not included in to_write or the shortfall "
+            f"check below."
+        )
     if n_inserts != len(to_write):
         # to_write holds only new-or-changed rows (no-ops were filtered out),
         # so any shortfall is a real anomaly: rows that should have been
-        # written but were not.
+        # written but were not. Rows dropped for over-length barcodes never
+        # entered to_write, so the shortfall warning names them explicitly
+        # (issue #717) to keep the accounting honest.
+        dropped_note = (
+            f" ({skipped_barcode_overflow} row(s) were skipped earlier: barcode "
+            f"longer than {MAX_BARCODE_LENGTH} chars.)"
+            if skipped_barcode_overflow
+            else ""
+        )
         logger.warning(
             f"Expected to write {len(to_write)} chain products (new or changed), "
-            f"but {n_inserts} rows were inserted or updated."
+            f"but {n_inserts} rows were inserted or updated.{dropped_note}"
         )
     logger.debug(f"Imported {len(to_write)} new-or-changed chain products")
 
