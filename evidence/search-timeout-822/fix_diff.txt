@@ -1,0 +1,55 @@
+diff --git i/service/routers/v2.py w/service/routers/v2.py
+index 5bba917..0634d04 100644
+--- i/service/routers/v2.py
++++ w/service/routers/v2.py
+@@ -54,6 +54,7 @@ import unicodedata
+ from decimal import Decimal, ROUND_HALF_UP
+ from typing import Annotated, Any
+ 
++from asyncpg import QueryCanceledError
+ from fastapi import APIRouter, Depends, HTTPException, Query, Request
+ from pydantic import BaseModel, BeforeValidator, Field
+ 
+@@ -1776,7 +1777,30 @@ async def search_products(
+             "SELECT id FROM public.chains WHERE code = ANY($1::text[])", chain_codes
+         )
+         chain_ids = [r["id"] for r in rows]
+-    matched = await _search_matched_product_ids(q.strip(), limit, chain_ids, fuzzy)
++    # cjena-hr#822 (S2): the fuzzy trigram scan can still exceed the pool's
++    # statement_timeout even with the #619 threshold override — the override
++    # only SHRINKS the candidate set, it does not CAP it (high-frequency word
++    # pairs, data growth, or load can push a query past the budget). Before
++    # #822 that surfaced as an unhandled QueryCanceledError -> HTTP 500 and the
++    # UI showed the full-outage banner. Degrade gracefully instead: retry with
++    # the bounded substring-only branch (the LIKE predicate alone — index-
++    # friendly, no `%` operator; measured ~39 ms for the issue repro on the
++    # live 977K-row DB) and flag the envelope `degraded: true` so the UI can
++    # say "search was slow — showing a shorter list". If the fallback ALSO
++    # times out, return an empty list with the flag rather than a 500. Only
++    # QueryCanceledError (statement_timeout, SQLSTATE 57014) is caught — a
++    # genuine DB error still surfaces as a 5xx.
++    degraded = False
++    try:
++        matched = await _search_matched_product_ids(q.strip(), limit, chain_ids, fuzzy)
++    except QueryCanceledError:
++        degraded = True
++        try:
++            matched = await _search_matched_product_ids(
++                q.strip(), limit, chain_ids, False
++            )
++        except QueryCanceledError:
++            matched = []
+     # cjena-hr#607: the fallback provenance keys ride on the envelope when
+     # a town is given (same additive keys as GET /v2/basket/).
+     store_meta: dict[str, Any] = {}
+@@ -1801,6 +1825,10 @@ async def search_products(
+         "date": effective_date.isoformat(),
+         "products": products,
+     }
++    if degraded:
++        # Additive key, present ONLY on a degraded search (cjena-hr#822):
++        # normal responses stay byte-identical to the pre-#822 shape.
++        body["degraded"] = True
+     if town is not None:
+         body.update(store_meta)
+     return body

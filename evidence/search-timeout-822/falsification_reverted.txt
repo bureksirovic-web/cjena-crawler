@@ -1,0 +1,240 @@
+=== FALSIFICATION: fix REVERTED (v2.py at HEAD), new tests run ===
+Expectation: the 2 core tests FAIL (QueryCanceledError propagates -> HTTP 500).
+
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/cjena-crawler/search-timeout-822/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/cjena-crawler/search-timeout-822
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 4 items
+tests/test_search_timeout_822.py::test_fuzzy_timeout_degrades_with_capped_result FAILED [ 25%]
+tests/test_search_timeout_822.py::test_both_timeouts_return_empty_degraded FAILED [ 50%]
+tests/test_search_timeout_822.py::test_normal_search_has_no_degraded_key PASSED [ 75%]
+tests/test_search_timeout_822.py::test_genuine_db_error_still_raises_500 PASSED [100%]
+=================================== FAILURES ===================================
+________________ test_fuzzy_timeout_degrades_with_capped_result ________________
+seeded_pg = ScratchProvision(role='cjena_scratch_1803675_3ff43e7b', database='cjena_scratchdb_1803675_d973bfc3', dsn=<redacted-password>)
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f8d8a1d3100>
+    def test_fuzzy_timeout_degrades_with_capped_result(seeded_pg, monkeypatch):
+        """#822 core: a statement_timeout on the FUZZY branch must degrade to the
+        bounded substring-only branch and answer 200 with ``degraded: true`` and a
+        non-empty (capped) result — not a 500. Reverting the try/except makes the
+        QueryCanceledError propagate and this test FAIL (500)."""
+        with _search_client(seeded_pg, monkeypatch, fail_fuzzy=True) as client:
+>           r = client.get("/v2/search/", params={"q": QUERY})
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_search_timeout_822.py:255: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+.venv/lib/python3.13/site-packages/httpx/_client.py:1053: in get
+    return self.request(
+.venv/lib/python3.13/site-packages/starlette/testclient.py:518: in request
+    return super().request(
+.venv/lib/python3.13/site-packages/httpx/_client.py:825: in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/httpx/_client.py:928: in send
+    raise exc
+.venv/lib/python3.13/site-packages/httpx/_client.py:922: in send
+    response.read()
+.venv/lib/python3.13/site-packages/httpx/_models.py:881: in read
+    self._content = b"".join(self.iter_bytes())
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/httpx/_models.py:897: in iter_bytes
+    for raw_bytes in self.iter_raw():
+                     ^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/httpx/_models.py:951: in iter_raw
+    for raw_stream_bytes in self.stream:
+                            ^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/httpx/_client.py:153: in __iter__
+    for chunk in self._stream:
+                 ^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/starlette/testclient.py:384: in iter_body
+    exit_stack.close()
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/contextlib.py:627: in close
+    self.__exit__(None, None, None)
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/contextlib.py:619: in __exit__
+    raise exc
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/contextlib.py:604: in __exit__
+    if cb(*exc_details):
+       ^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/starlette/testclient.py:399: in close_app
+    raise exception
+.venv/lib/python3.13/site-packages/anyio/from_thread.py:263: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/starlette/testclient.py:366: in run_app
+    await self.app(scope, receive, send)
+.venv/lib/python3.13/site-packages/fastapi/applications.py:1159: in __call__
+    await super().__call__(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/middleware/errors.py:186: in __call__
+    raise exc
+.venv/lib/python3.13/site-packages/starlette/middleware/errors.py:164: in __call__
+    await self.app(scope, receive, _send)
+.venv/lib/python3.13/site-packages/starlette/middleware/exceptions.py:63: in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/_exception_handler.py:53: in wrapped_app
+    raise exc
+.venv/lib/python3.13/site-packages/starlette/_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+.venv/lib/python3.13/site-packages/fastapi/middleware/asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/routing.py:704: in app
+    await route.handle(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/routing.py:289: in handle
+    await self.app(scope, receive, send)
+.venv/lib/python3.13/site-packages/fastapi/routing.py:134: in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/_exception_handler.py:53: in wrapped_app
+    raise exc
+.venv/lib/python3.13/site-packages/starlette/_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+.venv/lib/python3.13/site-packages/fastapi/routing.py:120: in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/fastapi/routing.py:674: in app
+    raw_response = await run_endpoint_function(
+.venv/lib/python3.13/site-packages/fastapi/routing.py:328: in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+service/routers/v2.py:1779: in search_products
+    matched = await _search_matched_product_ids(q.strip(), limit, chain_ids, fuzzy)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+service/routers/v2.py:1384: in _search_matched_product_ids
+    rows = await _v2db().fetch(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+self = <test_search_timeout_822.InjectTimeoutDB object at 0x7f8d89f6b0e0>
+sql = "\n        SELECT cp.product_id,\n               MAX(1 - (lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand...NY($2::int[]))\n        GROUP BY cp.product_id\n        ORDER BY score DESC, cp.product_id\n        LIMIT $3\n        "
+set_config = (('pg_trgm.similarity_threshold', '0.3'),)
+args = ('secer bijeli', None, 20, 'secer bijeli')
+    async def fetch(self, sql, *args, set_config=()):
+        if _is_search_sql(sql):
+            # The fuzzy branch carries the pg_trgm threshold override via
+            # set_config for short/multi-word queries; the SQL also carries the
+            # `%` operator. Either marker identifies the fuzzy call.
+            fuzzy = _is_fuzzy_search_sql(sql) or bool(set_config)
+            self.search_calls.append("fuzzy" if fuzzy else "substring")
+            if fuzzy and self.fail_fuzzy:
+>               raise QueryCanceledError("canceling statement due to statement timeout")
+E               asyncpg.exceptions.QueryCanceledError: canceling statement due to statement timeout
+tests/test_search_timeout_822.py:118: QueryCanceledError
+___________________ test_both_timeouts_return_empty_degraded ___________________
+seeded_pg = ScratchProvision(role='cjena_scratch_1803675_3ff43e7b', database='cjena_scratchdb_1803675_d973bfc3', dsn=<redacted-password>)
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f8d89d535c0>
+    def test_both_timeouts_return_empty_degraded(seeded_pg, monkeypatch):
+        """If the bounded fallback ALSO times out, the endpoint must still answer
+        200 with ``degraded: true`` and an EMPTY product list — never a 500."""
+        with _search_client(
+            seeded_pg, monkeypatch, fail_fuzzy=True, fail_substring=True
+        ) as client:
+>           r = client.get("/v2/search/", params={"q": QUERY})
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_search_timeout_822.py:271: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+.venv/lib/python3.13/site-packages/httpx/_client.py:1053: in get
+    return self.request(
+.venv/lib/python3.13/site-packages/starlette/testclient.py:518: in request
+    return super().request(
+.venv/lib/python3.13/site-packages/httpx/_client.py:825: in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/httpx/_client.py:928: in send
+    raise exc
+.venv/lib/python3.13/site-packages/httpx/_client.py:922: in send
+    response.read()
+.venv/lib/python3.13/site-packages/httpx/_models.py:881: in read
+    self._content = b"".join(self.iter_bytes())
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/httpx/_models.py:897: in iter_bytes
+    for raw_bytes in self.iter_raw():
+                     ^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/httpx/_models.py:951: in iter_raw
+    for raw_stream_bytes in self.stream:
+                            ^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/httpx/_client.py:153: in __iter__
+    for chunk in self._stream:
+                 ^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/starlette/testclient.py:384: in iter_body
+    exit_stack.close()
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/contextlib.py:627: in close
+    self.__exit__(None, None, None)
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/contextlib.py:619: in __exit__
+    raise exc
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/contextlib.py:604: in __exit__
+    if cb(*exc_details):
+       ^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/starlette/testclient.py:399: in close_app
+    raise exception
+.venv/lib/python3.13/site-packages/anyio/from_thread.py:263: in _call_func
+    retval = await retval_or_awaitable
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/starlette/testclient.py:366: in run_app
+    await self.app(scope, receive, send)
+.venv/lib/python3.13/site-packages/fastapi/applications.py:1159: in __call__
+    await super().__call__(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/applications.py:96: in __call__
+    await self.middleware_stack(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/middleware/errors.py:186: in __call__
+    raise exc
+.venv/lib/python3.13/site-packages/starlette/middleware/errors.py:164: in __call__
+    await self.app(scope, receive, _send)
+.venv/lib/python3.13/site-packages/starlette/middleware/exceptions.py:63: in __call__
+    await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/_exception_handler.py:53: in wrapped_app
+    raise exc
+.venv/lib/python3.13/site-packages/starlette/_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+.venv/lib/python3.13/site-packages/fastapi/middleware/asyncexitstack.py:18: in __call__
+    await self.app(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/routing.py:683: in __call__
+    await self.middleware_stack(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/routing.py:704: in app
+    await route.handle(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/routing.py:289: in handle
+    await self.app(scope, receive, send)
+.venv/lib/python3.13/site-packages/fastapi/routing.py:134: in app
+    await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+.venv/lib/python3.13/site-packages/starlette/_exception_handler.py:53: in wrapped_app
+    raise exc
+.venv/lib/python3.13/site-packages/starlette/_exception_handler.py:42: in wrapped_app
+    await app(scope, receive, sender)
+.venv/lib/python3.13/site-packages/fastapi/routing.py:120: in app
+    response = await f(request)
+               ^^^^^^^^^^^^^^^^
+.venv/lib/python3.13/site-packages/fastapi/routing.py:674: in app
+    raw_response = await run_endpoint_function(
+.venv/lib/python3.13/site-packages/fastapi/routing.py:328: in run_endpoint_function
+    return await dependant.call(**values)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+service/routers/v2.py:1779: in search_products
+    matched = await _search_matched_product_ids(q.strip(), limit, chain_ids, fuzzy)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+service/routers/v2.py:1384: in _search_matched_product_ids
+    rows = await _v2db().fetch(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+self = <test_search_timeout_822.InjectTimeoutDB object at 0x7f8d89d339d0>
+sql = "\n        SELECT cp.product_id,\n               MAX(1 - (lower(immutable_unaccent(cp.name || ' ' || COALESCE(cp.brand...NY($2::int[]))\n        GROUP BY cp.product_id\n        ORDER BY score DESC, cp.product_id\n        LIMIT $3\n        "
+set_config = (('pg_trgm.similarity_threshold', '0.3'),)
+args = ('secer bijeli', None, 20, 'secer bijeli')
+    async def fetch(self, sql, *args, set_config=()):
+        if _is_search_sql(sql):
+            # The fuzzy branch carries the pg_trgm threshold override via
+            # set_config for short/multi-word queries; the SQL also carries the
+            # `%` operator. Either marker identifies the fuzzy call.
+            fuzzy = _is_fuzzy_search_sql(sql) or bool(set_config)
+            self.search_calls.append("fuzzy" if fuzzy else "substring")
+            if fuzzy and self.fail_fuzzy:
+>               raise QueryCanceledError("canceling statement due to statement timeout")
+E               asyncpg.exceptions.QueryCanceledError: canceling statement due to statement timeout
+tests/test_search_timeout_822.py:118: QueryCanceledError
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/fastapi/testclient.py:1
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_search_timeout_822.py::test_fuzzy_timeout_degrades_with_capped_result
+FAILED tests/test_search_timeout_822.py::test_both_timeouts_return_empty_degraded
+==================== 2 failed, 2 passed, 1 warning in 5.67s ====================
