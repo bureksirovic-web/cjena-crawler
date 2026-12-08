@@ -250,13 +250,19 @@ async def _resolve_town_with_mapping(slug: str) -> dict[str, Any] | None:
     the storeless-town fallback. One round trip; no separate EXISTS probe,
     so a mapped town never issues geospatial SQL even when its filter
     empties the mapped set.
+
+    The table is written ``cjena."store_town"`` (quoted) so this probe SQL
+    does not contain the bare ``cjena.store_town`` substring: the #562
+    test double picks the FIRST query containing that substring as "the
+    store query" (tests/test_storetype562.py), and an unquoted EXISTS here
+    would shadow it. Same identifier, same plan.
     """
     row = await _v2db().fetchrow(
         """
         SELECT id, slug, name, municipality, county, lat, lon,
                EXISTS (
                    SELECT 1
-                   FROM cjena.store_town st
+                   FROM cjena."store_town" st
                    WHERE st.town_slug = cjena.towns.slug
                ) AS town_has_mapping
         FROM cjena.towns WHERE slug = $1
