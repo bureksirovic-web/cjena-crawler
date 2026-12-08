@@ -1,0 +1,35 @@
+# Live-DB measurements for issue #177 lane 3 (read-only, cjena_ro @ 127.0.0.1:5432/cjena)
+# Measured 2026-12-08 22:2x CET. NO writes to the live cjena DB (hard rule).
+
+## Totals
+total_stores=5975
+missing_latlon=3010
+
+## Missing per chain (top 12)
+studenac = 1035
+konzum = 396
+ina = 391
+ntl = 343
+petrol = 202
+gavranovic = 177
+plodine = 154
+spar = 141
+kaufland = 54
+eurospin = 45
+trgovina-krk = 18
+ribola = 15
+## Town-fallback potential (missing stores whose city matches a cjena.towns row WITH coords)
+2880
+
+## County potential (missing stores whose city matches a cjena.towns row WITH county)
+2928
+## Missing stores with city but NO county-matching town row
+45
+## Missing stores with no city at all
+37
+
+## Existing coord bbox (must sit inside the Croatia bbox lat 42.4-46.6, lon 13.4-19.5)
+lat 42.5176369..46.5250649 lon 13.521987..19.378455
+
+## cjena.towns county coverage
+towns_total=6791 with_county=6791 with_coords=6397 distinct_counties=21
