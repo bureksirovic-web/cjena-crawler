@@ -1,0 +1,16 @@
+
+tests/test_register_contacts.py: 10 warnings
+  /home/tomi/worktrees/cjena-crawler/daily-expected-643/service/routers/users.py:228: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    email = _validate_email(_normalize_optional(payload.email))
+
+tests/test_register_contacts.py::test_invalid_phone_rejected_422
+  /home/tomi/worktrees/cjena-crawler/daily-expected-643/service/routers/users.py:229: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    phone = _validate_phone(_normalize_optional(payload.phone))
+
+tests/test_users_register.py::test_blank_name_rejected
+  /home/tomi/worktrees/cjena-crawler/daily-expected-643/.venv/lib/python3.13/site-packages/fastapi/routing.py:328: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    return await dependant.call(**values)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1378 passed, 7 skipped, 17 warnings in 550.04s (0:09:10)
+pytest exit: 0
