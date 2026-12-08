@@ -512,6 +512,9 @@ def test_response_contract_keys(reg_client):
         "email",
         "phone",
         "contacts_stored",
+        # Issue #634: consent state + honest persistence flag (additive).
+        "consent",
+        "consent_stored",
         "api_key",
         "created_at",
     }

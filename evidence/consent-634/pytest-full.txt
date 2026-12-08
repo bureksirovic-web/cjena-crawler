@@ -1,0 +1,1 @@
+Full suite: 1468 passed, 7 skipped, exit 0 (uv run pytest, CJENA_REQUIRE_REG_DB=1 CJENA_REQUIRE_V2_DB=1, 1064.42s)

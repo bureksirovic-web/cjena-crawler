@@ -33,6 +33,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from datetime import datetime, timezone
 from typing import Any
 
 import asyncpg
@@ -54,6 +55,18 @@ _DSN_USER_RE = re.compile(r"://([^:/@?]+)(?::|@|\?|$)")
 # Both or neither: a partial migration is treated as "columns missing" (the
 # contact details are then dropped with a warning, never half-stored).
 _CONTACT_COLUMNS = ("email", "phone")
+# Issue #634 (cjena-hr#608 consent half): GDPR Art. 7 consent columns. They
+# arrive with the migration documented in consent-634-report.md:
+#   ALTER TABLE users ADD COLUMN IF NOT EXISTS consent BOOLEAN;
+#   ALTER TABLE users ADD COLUMN IF NOT EXISTS consent_at TIMESTAMPTZ;
+# Both nullable with NO default: NULL = "consent not recorded". Existing
+# rows and registrations without an explicit true stay NULL — a consent that
+# was never given is never fabricated (GDPR Art. 7: consent must be
+# provable, so only an explicit true is stored, with a server-side
+# consent_at timestamp). Both or neither: a partial migration is treated as
+# "columns missing" (consent is then dropped with a warning, never
+# half-stored).
+_CONSENT_COLUMNS = ("consent", "consent_at")
 _CONTACT_COL_CHECK_SQL = (
     "SELECT count(*) FROM information_schema.columns "
     "WHERE table_schema = 'public' AND table_name = 'users' "
@@ -116,6 +129,9 @@ class RegisterDatabase:
         # email/phone columns?" (None = not checked yet). Checked once per
         # pool; a schema change requires a pool restart to be noticed.
         self._contact_columns: bool | None = None
+        # Issue #634: same cached-probe discipline for the consent columns
+        # (only True is cached; a False is re-probed next registration).
+        self._consent_columns: bool | None = None
 
     async def connect(self) -> None:
         """Create the pool, then verify the connected role (#51 guard).
@@ -200,20 +216,46 @@ class RegisterDatabase:
                 self._contact_columns = False
         return self._contact_columns is True
 
+    async def _consent_columns_present(self, conn: asyncpg.Connection) -> bool:
+        """Check whether public.users has consent+consent_at columns (#634).
+
+        Same discipline as _contact_columns_present: the consent columns
+        arrive with a migration that may not be applied yet; a failed probe
+        degrades to "missing" (consent dropped with a warning, never an
+        error), and only a True result is cached — a False is re-probed on
+        the next registration so consent resumes automatically once the
+        migration lands.
+        """
+        if self._consent_columns is not True:
+            try:
+                n = await conn.fetchval(_CONTACT_COL_CHECK_SQL, list(_CONSENT_COLUMNS))
+                self._consent_columns = n == len(_CONSENT_COLUMNS)
+            except Exception as exc:  # pragma: no cover - defensive
+                logger.warning(
+                    "consent-column probe failed (%s); treating users.consent/"
+                    "users.consent_at as absent for this attempt — consent "
+                    "will be retried on the next registration",
+                    exc.__class__.__name__,
+                )
+                self._consent_columns = False
+        return self._consent_columns is True
+
     async def insert_user(
         self,
         name: str,
         api_key: str,
         email: str | None = None,
         phone: str | None = None,
+        consent: bool | None = None,
     ) -> dict[str, Any]:
         """The ONLY write this pool can perform: one row into public.users.
 
-        Parameterised ($1..$4) — the free-text ``name``, ``email`` and
-        ``phone`` can never reach SQL structure (issue #67; auth-threat-
-        report §4.7). RETURNING works with INSERT privilege alone, so the
-        role needs no extra grant for the contact columns (table-level
-        INSERT/SELECT grants cover them).
+        Parameterised — the free-text ``name``, ``email`` and ``phone`` can
+        never reach SQL structure (issue #67; auth-threat-report §4.7); the
+        column list is built from fixed literals in this module, and every
+        value goes through a $n placeholder. RETURNING works with INSERT
+        privilege alone, so the role needs no extra grant for the contact or
+        consent columns (table-level INSERT/SELECT grants cover them).
 
         Issue #68: ``email``/``phone`` are OPTIONAL. When the users table
         carries the contact columns (migration applied) they are stored
@@ -223,13 +265,25 @@ class RegisterDatabase:
         contact details are dropped with ONE warning naming the migration —
         never half-stored, never an error.
 
-        Returned dict: ``id``, ``created_at`` and ``contacts_stored`` —
-        True when every contact detail sent was persisted (vacuously True
-        when none were sent; False when contacts were sent but the columns
-        are missing).
+        Issue #634 (GDPR Art. 7): ``consent`` is stored ONLY when it is
+        True — the row then carries consent_at, the server-side timestamp
+        of the registration. False and None both persist as NULL ("consent
+        not recorded"): a consent that was never given is never fabricated
+        as true or false. When the consent columns are absent (pre-#634
+        migration) the row is still created and the consent is dropped with
+        ONE warning naming the migration — never half-stored, never an
+        error.
+
+        Returned dict: ``id``, ``created_at``, ``contacts_stored`` and
+        ``consent_stored`` — each True when everything sent on that axis
+        was persisted (vacuously True when nothing was sent on it; False
+        when it was sent but the columns are missing).
         """
         provided = email is not None or phone is not None
+        # Data-honesty (#634): only an explicit True is a recorded consent.
+        consent_rec = consent is True
         async with self._require_pool().acquire() as conn:
+            columns_ok = True
             if provided:
                 columns_ok = await self._contact_columns_present(conn)
                 if not columns_ok:
@@ -240,29 +294,39 @@ class RegisterDatabase:
                         "(ALTER TABLE users ADD COLUMN email VARCHAR(320), "
                         "phone VARCHAR(32))"
                     )
-            else:
-                columns_ok = True
+            consent_ok = True
+            if consent_rec:
+                consent_ok = await self._consent_columns_present(conn)
+                if not consent_ok:
+                    logger.warning(
+                        "users.consent/users.consent_at columns missing — "
+                        "consent NOT stored for this registration (recorded "
+                        "as absent/NULL, never fabricated); apply the "
+                        "migration documented in consent-634-report.md "
+                        "(ALTER TABLE users ADD COLUMN consent BOOLEAN, "
+                        "consent_at TIMESTAMPTZ)"
+                    )
+            # Column list built from fixed literals only; values parameterised.
+            cols = ["name", "api_key"]
+            args: list[Any] = [name, api_key]
             if provided and columns_ok:
-                row = await conn.fetchrow(
-                    "INSERT INTO users (name, api_key, email, phone) "
-                    "VALUES ($1, $2, $3, $4) "
-                    "RETURNING id, created_at",
-                    name,
-                    api_key,
-                    email,
-                    phone,
-                )
-            else:
-                # Name-only (the original pre-#68 path) OR contacts dropped:
-                # the two-column INSERT — no contact column is referenced, so
-                # a pre-migration table still accepts these registrations.
-                row = await conn.fetchrow(
-                    "INSERT INTO users (name, api_key) VALUES ($1, $2) RETURNING id, created_at",
-                    name,
-                    api_key,
-                )
+                cols.extend(_CONTACT_COLUMNS)
+                args.extend([email, phone])
+            if consent_rec and consent_ok:
+                cols.extend(_CONSENT_COLUMNS)
+                # Server-side timestamp: the moment of registration, not a
+                # client-supplied value (GDPR Art. 7 provability).
+                args.extend([True, datetime.now(timezone.utc)])
+            placeholders = ", ".join(f"${i}" for i in range(1, len(cols) + 1))
+            row = await conn.fetchrow(
+                f"INSERT INTO users ({', '.join(cols)}) "
+                f"VALUES ({placeholders}) "
+                "RETURNING id, created_at",
+                *args,
+            )
         return {
             "id": row["id"],
             "created_at": row["created_at"].isoformat(),
             "contacts_stored": columns_ok,
+            "consent_stored": consent_ok if consent_rec else True,
         }

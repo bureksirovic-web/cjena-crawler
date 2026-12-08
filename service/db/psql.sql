@@ -19,6 +19,18 @@ ALTER TABLE users
 ADD COLUMN IF NOT EXISTS email VARCHAR(320),
 ADD COLUMN IF NOT EXISTS phone VARCHAR(32);
 
+-- Issue #634 (cjena-hr#608 consent half): GDPR Art. 7 consent at
+-- registration. Both columns are NULLABLE with NO default: NULL means
+-- "consent not recorded" — existing rows and registrations without an
+-- explicit true stay NULL, never backfilled to false or true (a consent
+-- that was never given must not be fabricated; GDPR Art. 7 requires
+-- provable consent, so only an explicit true is stored, with the
+-- server-side consent_at timestamp). Additive and idempotent. Rollback:
+-- ALTER TABLE users DROP COLUMN consent, DROP COLUMN consent_at;
+ALTER TABLE users
+ADD COLUMN IF NOT EXISTS consent BOOLEAN,
+ADD COLUMN IF NOT EXISTS consent_at TIMESTAMPTZ;
+
 -- Chains table to store retailer chains
 CREATE TABLE IF NOT EXISTS chains (
     id SERIAL PRIMARY KEY,
