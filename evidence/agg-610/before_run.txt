@@ -1,0 +1,8 @@
+scratch DB: cjena_scratchdb_3386166_7bf10ba2 (role cjena_scratch_3386166_1d488350)
+mode: OBSERVE only
+BANANA                         canonical_trusted=False unit='kg'   unit_price_min=None     (crawled unit_price=1.89)
+JABUKA                         canonical_trusted=False unit='kg'   unit_price_min=None     (crawled unit_price=2.49)
+KRUH BIJELI                    canonical_trusted=False unit='kom'  unit_price_min=None     (crawled unit_price=0.99)
+MLIJEKO ZBREGOV 2.8% 1/5 VINDIJA canonical_trusted=False unit='L'    unit_price_min=2.25     (crawled unit_price=2.25)
+scratch DB dropped: cjena_scratchdb_3386166_7bf10ba2
+RESULT: all scenarios as expected

@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: ["main"]
 
+# NOTE: no workflow-level `permissions:`/`concurrency:` blocks are added by
+# issue #42 — the build job above keeps its exact pre-#42 behavior (default
+# token permissions, no cross-run cancellation). The two new jobs below scope
+# their own token permissions at job level.
+
 jobs:
   build:
     runs-on: ${{ matrix.os }}
@@ -47,3 +52,145 @@ jobs:
 
       - name: Run tests with pytest
         run: uv run pytest
+
+  # ---------------------------------------------------------------------------
+  # ISSUE #42 — the two required security checks, mirroring cjena-hr's CI
+  # (issue #53 there). The ops docs require gitleaks + pip-audit before this
+  # AGPL fork is made public; cjena-hr already runs both, and this workflow
+  # now does too. Both jobs are required (no continue-on-error) and run with
+  # no secret of any kind.
+  #
+  # Runner note: cjena-hr runs these on a self-hosted runner (its account had
+  # a GitHub-hosted Actions billing failure, cjena-hr issue #503). This repo's
+  # GitHub-hosted runs are healthy (measured 2026-12-08: last 8 runs green),
+  # so the new jobs use ubuntu-24.04 like the build job above.
+  # ---------------------------------------------------------------------------
+
+  gitleaks:
+    name: gitleaks (secret scan of full git history)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # LOAD-BEARING. actions/checkout defaults to fetch-depth: 1, which
+          # would leave gitleaks scanning exactly one commit — a credential
+          # committed three commits ago and never removed would pass silently.
+          # The repo goes public with its whole history, so scan the whole
+          # history.
+          fetch-depth: 0
+
+      - name: Install gitleaks (pinned version, checksum-verified)
+        # Pinned rather than @latest: a secret scanner whose ruleset drifts
+        # overnight is a required check that changes verdict without a review.
+        # 8.30.1 is the version cjena-hr validated (2026-12-06) and the version
+        # validated locally for this repo on 2026-12-08 (see ci42-report.md).
+        # No GITLEAKS_LICENSE secret is needed — this is the OSS CLI, not
+        # gitleaks-action, so the workflow stays runnable with zero repository
+        # secrets.
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+        run: |
+          set -euo pipefail
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -sSLO "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSLO "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum --ignore-missing -c "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+          ./gitleaks version
+
+      - name: Scan full history for secrets
+        # --redact is gitleaks' default and is stated explicitly because on a
+        # PUBLIC repo the CI log is public: a leak must be reported without the
+        # leak itself being printed.
+        # Exit code is 1 on any leak (gitleaks default), so this step fails the
+        # job by construction — it cannot be tuned green.
+        #
+        # SCOPE (mirrors cjena-hr's fix for its issue #337/#354): fetch-depth: 0
+        # makes actions/checkout fetch EVERY branch and tag, and `gitleaks git`
+        # walks all refs — a secret sitting only on an UNMERGED lane branch
+        # would otherwise fail every unrelated PR. The scan is therefore scoped
+        # to history REACHABLE FROM THE CHECKED-OUT REF: on a PR that is main +
+        # this PR's commits (exactly what lands on main at merge). The original
+        # intent is preserved — a credential committed earlier on main is still
+        # in HEAD's history and still fails the job — and a secret on an
+        # unmerged branch is still caught by that branch's own PR scan.
+        #
+        # IGNORE FILE: .github/workflows/gitleaksignore carries the single
+        # verified false positive (a public Azure Application Insights
+        # telemetry key captured in saved evidence HTML). It is a fingerprint
+        # (commit:file:rule:line), so any NEW finding — or the same file moving
+        # — still fails. Regeneration instructions live in that file.
+        run: |
+          set -uo pipefail
+          # Prune refs that are not ancestors of the checked-out commit, so
+          # gitleaks' all-refs walk sees only the history this ref carries.
+          # One ref always remains (ci-gitleaks-scan at HEAD) so the walk has
+          # something to walk even if every other ref is pruned.
+          git update-ref refs/heads/ci-gitleaks-scan HEAD
+          scan_head=$(git rev-parse HEAD)
+          git for-each-ref --format='%(refname)' refs/heads refs/remotes refs/tags | while read -r ref; do
+            [ "$ref" = "refs/heads/ci-gitleaks-scan" ] && continue
+            sha=$(git rev-parse "$ref^{commit}" 2>/dev/null) || continue
+            git merge-base --is-ancestor "$sha" "$scan_head" && continue
+            git update-ref -d "$ref"
+          done
+          ./gitleaks git . --no-banner --redact \
+            -i .github/workflows/gitleaksignore \
+            --report-format json --report-path gitleaks-report.json
+          rc=$?
+          if [ "$rc" -ne 0 ]; then
+            echo "::error title=gitleaks::secrets found in git history — report below. Do NOT silence this with a broad ignore or a baseline: rotate the credential, then decide separately whether history needs purging (a secret in a pushed commit is public even after you delete it). The one accepted false positive is fingerprint-scoped in .github/workflows/gitleaksignore."
+            cat gitleaks-report.json
+          fi
+          exit "$rc"
+
+  pip-audit:
+    name: pip-audit (Python advisories, uv.lock)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        # Same installer as the build job above (no Python setup needed: uvx
+        # provisions pip-audit's own environment).
+        run: curl -LsSf https://astral.sh/uv/install.sh | sh
+
+      - name: Install libxml2/libxslt dev headers
+        # Mirrors cjena-hr's issue #103 fix: if pip-audit's resolver has to
+        # build the lxml sdist (no wheel for its Python), it needs the
+        # libxml2/libxslt development headers. ubuntu-24.04 runners do not
+        # carry them. Fail closed if neither path works.
+        run: |
+          if command -v apt-get >/dev/null 2>&1; then
+            sudo apt-get install -y libxml2-dev libxslt1-dev
+          elif pkg-config --exists libxml-2.0 && pkg-config --exists libxslt; then
+            echo "libxml2/libxslt already present (non-apt runner): libxml-2.0 $(pkg-config --modversion libxml-2.0), libxslt $(pkg-config --modversion libxslt)"
+          else
+            echo "::error title=pip-audit::libxml2/libxslt dev headers missing and no apt-get to install them — lxml build would fail"
+            exit 1
+          fi
+
+      - name: Audit the lockfile
+        run: |
+          set -euo pipefail
+          # uv.lock is a uv lock, NOT a requirements file: `pip-audit -r uv.lock`
+          # dies with "Invalid requirement: = is not a valid operator" (verified
+          # in cjena-hr). Export to a hashed requirements file first — that also
+          # gives pip-audit the hashes it wants for exact-version matching.
+          # --frozen: audit exactly what CI installs, never re-resolve.
+          uv export --frozen --no-emit-project --format requirements-txt \
+            > requirements-audit.txt
+          # Fail loudly rather than auditing nothing if the export is empty.
+          test "$(grep -c '==' requirements-audit.txt)" -gt 0 \
+            || { echo "::error title=pip-audit::uv export produced no pinned requirements"; exit 1; }
+          # --strict: a dependency whose collection fails is an error, not a
+          # silent pass. Pinned pip-audit version = the one cjena-hr validated
+          # locally (2.10.1); pyproject.toml declares the same floor as a dev
+          # dependency (issue #42).
+          uvx pip-audit==2.10.1 -r requirements-audit.txt --strict
