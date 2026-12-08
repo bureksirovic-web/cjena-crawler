@@ -40,7 +40,11 @@ def repair_cp1252_misread(text: str) -> str:
     text contains Ć/Č/Đ (not Æ/È/Ð) and is untouched, as is any other foreign
     character (Ä, Ø, Ñ, €, ...), legitimate or not.
     """
-    return text.translate(CP1252_MISREAD)
+    # str.translate keys are codepoints, not characters; a dict with str keys
+    # would silently do nothing.
+    return text.translate(
+        {ord(misread): correct for misread, correct in CP1252_MISREAD.items()}
+    )
 
 
 class BosoCrawler(BaseCrawler):
