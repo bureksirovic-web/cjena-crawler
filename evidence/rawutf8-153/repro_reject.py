@@ -7,7 +7,6 @@ scratch DB (tests/_db_provision, never the live cjena DB), once with
 Raw target GET /v2/search?q=<raw UTF-8 šećer> and percent-encoded control.
 """
 
-import json
 import os
 import socket
 import subprocess
@@ -43,7 +42,9 @@ def raw_get(port: int, target: bytes):
     s = socket.create_connection(("127.0.0.1", port), timeout=10)
     try:
         s.sendall(
-            b"GET " + target + b" HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
+            b"GET "
+            + target
+            + b" HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"
         )
         chunks = []
         while True:
@@ -79,20 +80,36 @@ def run_server(parser: str, provision):
     log = tempfile.TemporaryFile(mode="w+b")
     proc = subprocess.Popen(
         [
-            sys.executable, "-m", "uvicorn", "service.main:app",
-            "--http", parser, "--host", "127.0.0.1", "--port", str(port),
-            "--log-level", "info",
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "service.main:app",
+            "--http",
+            parser,
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--log-level",
+            "info",
         ],
-        cwd=REPO_ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
+        cwd=REPO_ROOT,
+        env=env,
+        stdout=log,
+        stderr=subprocess.STDOUT,
     )
     try:
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             if proc.poll() is not None:
                 log.seek(0)
-                raise RuntimeError(f"uvicorn exited early:\n{log.read().decode('utf-8','replace')[-2000:]}")
+                raise RuntimeError(
+                    f"uvicorn exited early:\n{log.read().decode('utf-8', 'replace')[-2000:]}"
+                )
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2) as resp:
+                with urllib.request.urlopen(
+                    f"http://127.0.0.1:{port}/health", timeout=2
+                ) as resp:
                     if resp.status == 200:
                         break
             except (urllib.error.URLError, OSError):
