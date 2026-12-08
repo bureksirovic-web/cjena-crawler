@@ -1,0 +1,6 @@
+
+BASETEMP-PROBE: /home/tomi/worktrees/cjena-crawler/pytest-basetemp-105/.explicit-basetemp-probe
+TMP_PATH-PROBE: /home/tomi/worktrees/cjena-crawler/pytest-basetemp-105/.explicit-basetemp-probe/test_basetemp_probe0
+.
+1 passed in 0.01s
+RC=0

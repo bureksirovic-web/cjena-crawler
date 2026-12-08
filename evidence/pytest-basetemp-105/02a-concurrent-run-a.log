@@ -1,0 +1,5 @@
+
+BASETEMP-PROBE: /home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-5noroxcu
+TMP_PATH-PROBE: /home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-5noroxcu/test_basetemp_probe0
+.
+1 passed in 0.01s
