@@ -43,7 +43,8 @@ it (#130/#181/#188-tested behaviour stays untouched):
   Additive response keys `store_source` ("store_town"|"town_radius"),
   `radius_km`, `radius_widened` — same conventions as `POST /basket/plan/`.
 - `_build_products_response`: same guard on its town row; radius store ids
-  scope the prices.
+  scope the prices, and the rings carry the endpoint's chains filter
+  (round-2 critic fix).
 
 The issue's proposed shared `_resolve_town_stores` helper was deliberately
 NOT extracted: the plan and `/v2/stores/` endpoints are covered by their own
@@ -94,6 +95,15 @@ Round-2 re-probe (after the blocker-1 fold-in, same live read-only server
 pattern): basket, search and zagreb responses byte-identical to the
 committed `after-*.json`; product detail identical (7 chains). The folded
 town-row query changed SQL shape only, not responses.
+
+Round-2 critic blocker (fixed in this revision): `_build_products_response`
+called `_radius_widen_stores(town)` WITHOUT `chain_codes`, so a storeless
+town with a chains filter got unfiltered radius stores — worse, an
+excluded-chain-only 15 km ring would stop the widening and hide the
+requested chain's stores beyond it. Now passes `chain_codes`; two
+chain-filtered regressions added (widens past an excluded 15 km ring to
+30 km; stops at 15 km when the requested chain is already present), both
+falsified against the pre-fix code (fail without the fix, pass with it).
 
 ## distance.ts (cjena-hr repo, client side)
 

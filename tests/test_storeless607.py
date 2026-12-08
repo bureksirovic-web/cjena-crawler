@@ -93,6 +93,12 @@ class FakePool:
         self.chains_rows = chains_rows or []
         self.matched_ids = matched_ids or []
         self.seen_sql: list[str] = []
+        # chains argument passed to each earth_box ring SQL, in call order —
+        # lets a regression pin that the fallback honours chains= (round-2
+        # critic defect: the product path must pass chain_codes into the
+        # rings, else a 15 km ring of EXCLUDED-chain stores stops the
+        # widening and misses the requested chain's store beyond it).
+        self.ring_chains: list[Any] = []
 
     @staticmethod
     def _eff(reg: Any, spec: Any) -> Any:
@@ -136,6 +142,7 @@ class FakePool:
             radius_m = args[0]
             rows = [dict(r) for r in self.radius_stores.get(radius_m, [])]
             chains = args[3]
+            self.ring_chains.append(chains)
             if chains is not None:
                 rows = [r for r in rows if r["chain_code"] in chains]
             return rows
@@ -488,6 +495,55 @@ def test_product_detail_storeless_town_prices_radius_stores(api):
     assert chains["krk"]["min_price"] == 2.50
     assert "boso" not in chains
     assert _saw_widen_sql(pool)
+
+
+def test_product_detail_fallback_chains_filter_widens_past_excluded_ring(api):
+    # Round-2 critic defect: _build_products_response must pass chain_codes
+    # into _radius_widen_stores. The 15 km ring holds ONLY the excluded
+    # chain's store; with the filter honoured that ring is empty, so the
+    # widening continues to 30 km and prices the requested chain's store.
+    # Without the fix the unfiltered 15 km ring "succeeds" with the boso
+    # store and the krk price at 20 km is never seen.
+    pool = _product_pool(
+        STORELESS_TOWN,
+        store_ids=[],
+        has_mapping=False,
+        radius_stores={
+            15000.0: [_store(8, "boso", "OKUCANI", "Ulica 2")],
+            30000.0: [_store(7, "krk", "126330", "Trg 1")],
+        },
+    )
+    r = api(pool).get(
+        "/v2/products/A1/",
+        params={"town": "gornji-bogicevci", "chains": "krk"},
+    )
+    assert r.status_code == 200, r.text
+    payload = r.json()
+    chains = {c["chain"]: c for c in payload["chains"]}
+    assert chains["krk"]["min_price"] == 2.50
+    # both rings carried the chains filter
+    assert pool.ring_chains == [["krk"], ["krk"]]
+
+
+def test_product_detail_fallback_chains_filter_stops_at_15km(api):
+    # The chains filter must also honour the STOP condition: when the 15 km
+    # ring already holds a requested-chain store, widening must not run on
+    # to 30 km (and exactly one ring query is issued).
+    pool = _product_pool(
+        STORELESS_TOWN,
+        store_ids=[],
+        has_mapping=False,
+        radius_stores={15000.0: [_store(7, "krk", "126330", "Trg 1")]},
+    )
+    r = api(pool).get(
+        "/v2/products/A1/",
+        params={"town": "gornji-bogicevci", "chains": "krk"},
+    )
+    assert r.status_code == 200, r.text
+    payload = r.json()
+    chains = {c["chain"]: c for c in payload["chains"]}
+    assert chains["krk"]["min_price"] == 2.50
+    assert pool.ring_chains == [["krk"]]
 
 
 def test_search_mapped_town_unchanged(api):
