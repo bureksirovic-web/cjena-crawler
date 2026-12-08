@@ -1047,6 +1047,28 @@ _LATEST_PRICES_SQL = """
     WHERE ($4::bool OR latest.available IS DISTINCT FROM FALSE)
 """
 
+# Town comparisons already know the store IDs. Use the existing unique
+# (chain_product_id, store_id, price_date) index to stop at the newest row
+# for each pair instead of reading and sorting its price history.
+_SCOPED_LATEST_PRICES_SQL = """
+    SELECT p.chain_product_id, p.store_id, p.price_date, {eff} AS eff_price,
+           p.regular_price, p.special_price, p.unit_price,
+           p.anchor_price, p.anchor_price_date, p.special_sale_type, p.best_price_30
+    FROM unnest($1::int[]) AS listing(id)
+    CROSS JOIN unnest($3::int[]) AS store(id)
+    CROSS JOIN LATERAL (
+        SELECT candidate.*
+        FROM public.prices candidate
+        WHERE candidate.chain_product_id = listing.id
+          AND candidate.store_id = store.id
+          AND candidate.price_date <= $2::date
+        ORDER BY candidate.price_date DESC
+        LIMIT 1
+    ) p
+    WHERE ($4::bool OR p.available IS DISTINCT FROM FALSE)
+    ORDER BY p.chain_product_id, p.store_id
+"""
+
 # Own-history rows for the fake-discount check (cjena-hr #104): every price
 # row of the product's chain products dated in [from, to) — strictly BEFORE
 # the checked day. Same store scope and availability rule as the displayed
@@ -1083,10 +1105,16 @@ async def _latest_prices(
     store_ids: list[int] | None,
     include_unavailable: bool = False,
 ) -> list[dict[str, Any]]:
-    if not chain_product_ids:
+    if not chain_product_ids or store_ids == []:
         return []
+    sql = _LATEST_PRICES_SQL
+    if store_ids is not None:
+        sql = _SCOPED_LATEST_PRICES_SQL
+        # ANY accepted duplicate IDs without repeating the resulting offers.
+        chain_product_ids = list(dict.fromkeys(chain_product_ids))
+        store_ids = list(dict.fromkeys(store_ids))
     rows = await _v2db().fetch(
-        _LATEST_PRICES_SQL.format(eff=_EFF.format(a="p")),
+        sql.format(eff=_EFF.format(a="p")),
         chain_product_ids,
         date,
         store_ids,

@@ -106,12 +106,12 @@ def test_latest_prices_passes_flag_as_fourth_argument(monkeypatch):
 
     db = RecordingDB()
     monkeypatch.setattr(v2, "_v2db", lambda: db)
-    out = asyncio.run(v2._latest_prices([1, 2], DAY, [7], True))
+    out = asyncio.run(v2._latest_prices([1, 2], DAY, None, True))
     assert out == []
     assert len(db.calls) == 1
     sql, args = db.calls[0]
     assert sql == _built_sql()
-    assert args == ([1, 2], DAY, [7], True)
+    assert args == ([1, 2], DAY, None, True)
 
 
 def test_latest_prices_empty_ids_skips_the_query(monkeypatch):

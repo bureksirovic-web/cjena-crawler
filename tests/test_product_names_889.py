@@ -183,7 +183,7 @@ class _CatalogFixture:
             return [row for row in self.products if row["id"] in ids]
         if "FROM public.chain_products" in sql:
             return [row for row in self.listings if row["product_id"] in args[0]]
-        if "DISTINCT ON (p.chain_product_id" in sql:
+        if "FROM public.prices" in sql and "anchor_price_date" in sql:
             return [
                 dict(
                     chain_product_id=pid,
