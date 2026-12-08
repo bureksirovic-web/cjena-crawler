@@ -370,7 +370,12 @@ async def backfill_archive(dsn: str, zip_path: Path, *, apply: bool) -> Backfill
             await trx.start()
             await conn.execute(_CREATE_TEMP_SQL)
             for entry in entries:
-                chain = _PRICE_ENTRY_RE.match(entry).group("chain")  # type: ignore[union-attr]
+                # entries is pre-filtered to prices.csv paths, so the match
+                # cannot be None; the explicit guard keeps ty happy.
+                match = _PRICE_ENTRY_RE.match(entry)
+                if match is None:  # pragma: no cover — pre-filtered above
+                    continue
+                chain = match.group("chain")
                 chain_id = await conn.fetchval(
                     "SELECT id FROM chains WHERE code = $1", chain
                 )

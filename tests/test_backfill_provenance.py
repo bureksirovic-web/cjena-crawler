@@ -52,6 +52,8 @@ async def _conn(dsn: str):
 _spec = importlib.util.spec_from_file_location(
     "backfill_provenance", REPO_ROOT / "ops" / "backfill_provenance.py"
 )
+assert _spec is not None
+assert _spec.loader is not None
 bf = importlib.util.module_from_spec(_spec)
 sys.modules["backfill_provenance"] = bf
 _spec.loader.exec_module(bf)
