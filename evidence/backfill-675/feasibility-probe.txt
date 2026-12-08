@@ -1,0 +1,34 @@
+# Feasibility probe evidence — cjena-hr#675 (S2 provenance backfill)
+# Probed: 2026-12-08 against /mnt/e/cjena/archive
+
+## MANIFEST.sha256 (head)
+# cjena crawl-archive integrity manifest (issue #55)
+# Format: one line per ZIP: "<sha256>  <filename>", sha256sum(1)-compatible.
+# Lines starting with '#' are comments (ignored by sha256sum -c) and carry
+# per-entry metadata: size, entry count, uncompressed size, record time.
+#
+# DURABILITY: this canonical copy is committed to the git repo, which lives
+# on the nvme disk (/home) — a different physical disk from the archive
+# (/mnt/e, sdb). A copy of this file also sits next to the ZIPs at
+# /mnt/e/cjena/archive/MANIFEST.sha256 for offline verification; that copy
+# is a convenience, NOT the durable one. If the two ever disagree, this
+# repo copy wins and the on-disk copy is stale.
+#
+# To add a new archive day, or re-record a day after a legitimate re-publish
+# (daily.py publish() overwrites <DATE>.zip via os.replace, so a day's hash can
+# change; latest publish wins — the old hash is kept as a "# superseded:" comment):
+#   ops/archive-verify.sh --record /mnt/e/cjena/archive/<day>.zip [--note "completeness=..."]
+#
+# verify statuses: OK / CORRUPT (hash+unzip -t fail) / STALE (hash differs but ZIP
+# structurally valid — re-publish not yet re-recorded) / MISSING / UNLISTED.
+
+
+## 2026-12-06.zip: prices.csv header (first chain found)
+### /mnt/e/cjena/archive/2026-12-06.zip
+entry: lidl/prices.csv
+store_id,product_id,price,unit_price,best_price_30,anchor_price,special_price,available,special_sale_type,anchor_price_date
+
+### /mnt/e/cjena/archive/2026-12-07.zip
+entry: zabac/prices.csv
+store_id,product_id,price,unit_price,best_price_30,anchor_price,special_price,available,special_sale_type,anchor_price_date
+
