@@ -215,3 +215,81 @@ CREATE TABLE IF NOT EXISTS chain_prices (
     avg_price DECIMAL(10, 2) NOT NULL,
     UNIQUE (chain_product_id, price_date)
 );
+
+-- ---------------------------------------------------------------------------
+-- product_info — EU 1169/2011 label facts per EAN (issue #178).
+--
+-- WHAT
+--     One canonical record per EAN, merging Open Food Facts (ODbL; images
+--     CC-BY-SA) and chain product-page FACTUAL fields (nutrition table,
+--     ingredients, allergens, net quantity, storage, origin, producer, brand).
+--     Facts only — chain photos are NEVER re-hosted and marketing descriptions
+--     / ratings are never copied (owner ruling 2026-12-08, issue #178).
+--
+--     Matching is by EXACT valid EAN (GS1 check digit) only — never by product
+--     name (owner ruling). The check-digit validation lives in the merge module
+--     (service/product_info.py); this table stores the EAN key the merge
+--     produced, in the same normalized (leading-zero-stripped) form as
+--     public.products.ean, so the /v2/products/{ean}/ endpoint joins on it.
+--
+--     Every column except the ean PK is NULLABLE: a field the sources do not
+--     carry stays NULL and the UI renders only the fields that are present.
+--     nutrition and sources are JSONB; allergens is text[].
+--
+--     sources: per-field provenance so the UI can show "the source and date of
+--     each field" (issue #178 acceptance) —
+--       { "<field>": { "source": "off" | "<chain code>",
+--                      "retrieved": "YYYY-MM-DD" } }
+--
+--     image_url / image_license: Open Food Facts images ONLY (CC-BY-SA with
+--     attribution). Where OFF has no image, image_url is NULL: the UI shows no
+--     image and links "Pogledaj u trgovini" to the chain's page (owner ruling).
+--
+-- IDEMPOTENCY
+--     CREATE TABLE IF NOT EXISTS: re-running is a no-op; no data is rewritten.
+--
+-- UNACCENT / PG-17+ NOTE
+--     This migration adds NO function and NO index — in particular nothing that
+--     depends on unaccent. The PG-17+/18 fresh-DB quirk documented in
+--     service/db/schema_ready.py (the untyped 'unaccent' literal in
+--     idx_chain_products_name_trgm) therefore does NOT apply here: product_info
+--     applies cleanly on PostgreSQL 16, 17 and 18. It lives in psql.sql only so
+--     a fresh bootstrap creates it; it never touches immutable_unaccent or the
+--     trigram index.
+--
+-- WHO APPLIES IT
+--     The OPERATOR applies it (hard rule: this lane never touches prod). It is
+--     part of service/db/psql.sql, so applying the schema (ops/apply_schema.sh,
+--     or create_tables() as the schema owner) creates it. schema_ready.
+--     REQUIRED_TABLES lists product_info, so a database WITHOUT this table is
+--     reported not-current (fail loud) instead of being silently accepted.
+--
+-- ROLLBACK (additive; dropping is safe once nothing reads product_info):
+--     DROP TABLE IF EXISTS public.product_info;
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS product_info (
+    ean           TEXT PRIMARY KEY,
+    brand         TEXT,
+    net_qty       TEXT,
+    ingredients   TEXT,
+    allergens     TEXT[],
+    nutrition     JSONB,
+    storage       TEXT,
+    origin        TEXT,
+    producer      TEXT,
+    image_url     TEXT,
+    image_license TEXT,
+    sources       JSONB,
+    updated_at    TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+    -- Shape guard: a real GTIN (8-14 digits), in the normalized form the merge
+    -- module stores. The GS1 check digit itself is validated in the merge
+    -- module (service/product_info.py), not here.
+    CONSTRAINT product_info_ean_shape CHECK (ean ~ '^[0-9]{8,14}$')
+);
+
+COMMENT ON COLUMN product_info.ean IS 'Exact valid EAN (GS1 check digit) this record is keyed by (issue #178). Matching is by EAN only, never by name. Normalized (leading-zero-stripped) form, same as public.products.ean.';
+COMMENT ON COLUMN product_info.nutrition IS 'Nutrition table per 100 g/ml as JSONB (EU 1169/2011 label data); values exactly as on the label.';
+COMMENT ON COLUMN product_info.allergens IS 'Allergen list (EU 1169/2011 Annex II); the UI renders these bold.';
+COMMENT ON COLUMN product_info.image_url IS 'Open Food Facts image URL (CC-BY-SA). NULL = OFF has no image; the UI shows no image and links "Pogledaj u trgovini" to the chain page. Chain photos are NEVER re-hosted.';
+COMMENT ON COLUMN product_info.image_license IS 'License of image_url, e.g. ''CC-BY-SA 4.0'' (Open Food Facts); required for attribution.';
+COMMENT ON COLUMN product_info.sources IS 'Per-field provenance: { field: { source, retrieved } }; source is ''off'' or a chain code (issue #178).';

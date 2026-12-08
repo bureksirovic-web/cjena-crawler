@@ -72,6 +72,11 @@ REQUIRED_TABLES: tuple[str, ...] = (
     "chain_products",
     "prices",
     "chain_prices",
+    # issue #178: canonical EU 1169/2011 label facts, one row per valid EAN.
+    # Added to psql.sql in the same lane; a database WITHOUT it (e.g. prod
+    # before the operator applies the migration) is reported not-current so
+    # the gap fails loud instead of silently serving an empty product_info.
+    "product_info",
 )
 
 # Columns psql.sql adds with ALTER TABLE ... ADD COLUMN IF NOT EXISTS. The

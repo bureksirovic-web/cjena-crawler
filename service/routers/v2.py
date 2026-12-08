@@ -66,6 +66,7 @@ from service.chain_names import chain_display_name
 from service.config import settings
 from service.db.psql import MATCH_EXPR_SQL
 from service.listing_queries import ListingRules, fold_name, listing_rules
+from service.product_info import canonical_ean, fetch_product_info
 
 # cjena-crawler #45: the unit-price semantics ("EUR per base unit of the family"),
 # the unit-token -> family table and the per-family plausible pack-size range
@@ -2145,6 +2146,13 @@ async def product_detail(
     verdict for the chain's displayed special price, with every number that
     produced it (current/best_price_30/regular/history_min/reference), or
     None when the chain carries no special-price claim.
+
+    Also carries `product_info` (issue #178): the canonical EU 1169/2011 label
+    facts (nutrition per 100 g/ml, ingredients, allergens, origin, storage,
+    producer, brand, net quantity, Open Food Facts image + license) merged from
+    Open Food Facts and chain sources, or None when the product has no facts or
+    the operator has not applied the #178 migration yet. Facts are keyed by the
+    exact valid EAN (GS1 check digit) only — never by name (owner ruling).
     """
     effective_date = date or dt.date.today()
     key = normalize_barcode(ean) or ean
@@ -2174,6 +2182,10 @@ async def product_detail(
     payload = products[0]
     if town is not None:
         payload.update(store_meta)
+    # issue #178: additive label-facts field. None when the product has no
+    # facts or the migration is not applied yet (fetch_product_info degrades
+    # gracefully); keyed by the exact valid EAN, never by name.
+    payload["product_info"] = await fetch_product_info(_v2db(), canonical_ean(ean))
     return payload
 
 
