@@ -119,8 +119,7 @@ def test_date_and_time_from_name():
         "23035642859_ZA_SVA_PRODAJNA_MJESTA_ROBA_19_20261207_060054.csv"
     ) == (datetime.date(2026, 12, 7), "060054")
     assert crawler.date_and_time_from_name(
-        "23035642859_PRODAVAONICA_Bujanovo 6_51219_ČAVLE_71_ROBA_19_"
-        "20261207_060003.csv"
+        "23035642859_PRODAVAONICA_Bujanovo 6_51219_ČAVLE_71_ROBA_19_20261207_060003.csv"
     ) == (datetime.date(2026, 12, 7), "060003")
     assert crawler.date_and_time_from_name("aktualni.csv") is None
 
@@ -173,9 +172,7 @@ def test_index_picks_dated_files(crawler: AutoHrvatskaCrawler, monkeypatch):
         "https://wc.autohrvatska.hr/CjeniciZaWeb/Cjenik%20rabljenih%20vozila/": used_html,
         "https://wc.autohrvatska.hr/CjeniciZaWeb/Cjenik%20vozila%20i%20rezervnih%20dijelova%20Rijeka/": rijeka_html,
     }
-    monkeypatch.setattr(
-        crawler, "fetch_text", lambda url, **kw: pages[url]
-    )
+    monkeypatch.setattr(crawler, "fetch_text", lambda url, **kw: pages[url])
 
     entries = crawler.get_index(datetime.date(2026, 12, 7))
     urls = [url for url, _store in entries]
@@ -190,6 +187,7 @@ def test_index_picks_dated_files(crawler: AutoHrvatskaCrawler, monkeypatch):
 
     with pytest.raises(ValueError, match="No price list found"):
         crawler.get_index(datetime.date(2026, 1, 1))
+
 
 # --- Import proof on a scratch DB (never the live cjena DB) ---
 
@@ -282,9 +280,7 @@ def test_import_into_scratch_db(tmp_path, monkeypatch, crawler: AutoHrvatskaCraw
         # Build the archive the crawler would write for the file: one store.
         day = tmp_path / "2026-12-07"
         writer = ChainWriter(day / "auto_hrvatska")
-        store = crawler.make_store(
-            "Cjenik rabljenih vozila", "ZA_SVA_PRODAJNA_MJESTA"
-        )
+        store = crawler.make_store("Cjenik rabljenih vozila", "ZA_SVA_PRODAJNA_MJESTA")
         store.items = products
         writer.add(store)
         writer.finish()

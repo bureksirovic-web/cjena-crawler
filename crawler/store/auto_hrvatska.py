@@ -179,9 +179,7 @@ class AutoHrvatskaCrawler(BaseCrawler):
                 raise ValueError("Price list file has a header but no rows")
         elif "naziv robe" in first:
             # A header that changed shape is a breaking format change.
-            raise ValueError(
-                f"Unexpected header {lines[0]!r}; expected {self.COLUMNS}"
-            )
+            raise ValueError(f"Unexpected header {lines[0]!r}; expected {self.COLUMNS}")
 
         products = []
         n_skipped_no_price = 0
@@ -273,9 +271,7 @@ class AutoHrvatskaCrawler(BaseCrawler):
             tokens = rest.split("_")
             if tokens[0] == "PRODAVAONICA" and len(tokens) >= 5:
                 showroom = tokens[1]
-                series = "_".join(
-                    part.lower() for part in tokens[-2:]
-                )
+                series = "_".join(part.lower() for part in tokens[-2:])
                 series = self.strip_diacritics(series)
                 return Store(
                     chain=self.CHAIN,
@@ -333,8 +329,7 @@ class AutoHrvatskaCrawler(BaseCrawler):
         missing = [f for f in self.DAILY_FOLDERS if f not in folder_urls]
         if missing:
             logger.warning(
-                f"{self.CHAIN}: daily folder(s) not in the index, skipping: "
-                f"{missing}"
+                f"{self.CHAIN}: daily folder(s) not in the index, skipping: {missing}"
             )
 
         results: list[tuple[str, Store]] = []
@@ -355,9 +350,7 @@ class AutoHrvatskaCrawler(BaseCrawler):
                 file_name = unquote(href.split("?", 1)[0]).rsplit("/", 1)[-1]
                 m = self.FILE_PATTERN.match(file_name)
                 if m is None:
-                    logger.warning(
-                        f"{self.CHAIN}: unexpected file name {file_name!r}"
-                    )
+                    logger.warning(f"{self.CHAIN}: unexpected file name {file_name!r}")
                     continue
                 dt = self.date_and_time_from_name(file_name)
                 if dt is None:
