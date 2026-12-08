@@ -24,19 +24,26 @@ mapping rows, ~26 stores within 15 km in the live DB) dead-ended on:
 Minimal mirror of the plan endpoint's widening semantics — NOT a refactor of
 it (#130/#181/#188-tested behaviour stays untouched):
 
-- `_town_has_mapping(slug)`: `EXISTS` check, independent of chains/radius
-  filters (the #181 rule — a filter emptying a MAPPED town must not leak
-  fallback rows).
+- `_resolve_town_with_mapping(slug)`: resolves the town AND, in the same
+  query, whether it has ANY `cjena.store_town` mapping rows — the flag
+  rides on the town row (`town_has_mapping`, the #181 pattern used by
+  `/v2/stores/`). Checked independently of chains/radius filters (the #181
+  rule — a filter emptying a MAPPED town must not leak fallback rows), with
+  no separate `SELECT EXISTS` probe: a mapped town never issues geospatial
+  SQL even when its chains filter empties the mapped set. (Round-1 critic
+  finding: the first cut used a separate EXISTS probe, diverging from the
+  mirrored pattern; folded in per the #181 town-row pattern.)
 - `_radius_widen_stores(town, chain_codes)`: 15 km (`PLAN_WIDEN_RADIUS_KM`)
   then 30 km (`PLAN_WIDEN_RADIUS_MAX_KM`, `radius_widened: true`) rings via
   `earth_box`/`earth_distance` (GiST-compatible, same form as the plan and
   `/v2/stores/` endpoints); honours the endpoint's chains contract; returns
   `([], None, False)` for towns without coordinates (cannot widen).
 - `GET /v2/basket/`: fallback fires only when the mapping join is empty AND
-  the town has no mapping rows AND has coordinates. Additive response keys
-  `store_source` ("store_town"|"town_radius"), `radius_km`,
-  `radius_widened` — same conventions as `POST /basket/plan/`.
-- `_build_products_response`: same guard, radius store ids scope the prices.
+  the town row reports no mapping rows AND the town has coordinates.
+  Additive response keys `store_source` ("store_town"|"town_radius"),
+  `radius_km`, `radius_widened` — same conventions as `POST /basket/plan/`.
+- `_build_products_response`: same guard on its town row; radius store ids
+  scope the prices.
 
 The issue's proposed shared `_resolve_town_stores` helper was deliberately
 NOT extracted: the plan and `/v2/stores/` endpoints are covered by their own
@@ -55,7 +62,7 @@ tests/test_nullprice609.py), no live DB:
 - mapped town + chains filter empty → stays empty, no widen SQL (#181);
 - town without coordinates → note path, no widen SQL;
 - fallback honours chains filter;
-- mapped town unchanged (no mapping-existence or geospatial SQL issued);
+- mapped town unchanged (no separate EXISTS probe, no geospatial SQL issued);
 - search storeless town → radius store's price in scope, out-of-scope store
   stays out;
 - product detail storeless town → same;
@@ -78,10 +85,15 @@ cjena_ro. Before = code at `8ec7a41`, after = this branch HEAD. Town:
 |---|---|---|
 | `GET /v2/basket/?town=gornji-bogicevci&eans=3858884601731,3850102127252` | `stores: []`, note | **26 stores**, `store_source: town_radius`, `radius_km: 15.0`, ranking 24, cheapest 1.58 |
 | `GET /v2/search/?q=bananko&town=gornji-bogicevci` | 20 products, **0 priced** | 20 products, **6 priced in town** |
-| `GET /v2/products/3858884601731/?town=gornji-bogicevci` | `chains: []` | **5 chains priced** (bipa 1.25, boso 1.33, konzum 1.19, lidl 1.19, pivac 1.29) |
+| `GET /v2/products/3858884601731/?town=gornji-bogicevci` | `chains: []` | **7 chains priced** (bipa 1.25, boso 1.33, konzum 1.19, lidl 1.19, pivac 1.29, tisak 1.79, trgovina-krk 1.89) |
 | `GET /v2/basket/?town=zagreb&eans=3858884601731` (mapped-town control) | — | `store_source: store_town`, 701 stores, cheapest 0.99 (unchanged) |
 
 Files: `evidence/storeless-607/before-*.json`, `after-*.json`.
+
+Round-2 re-probe (after the blocker-1 fold-in, same live read-only server
+pattern): basket, search and zagreb responses byte-identical to the
+committed `after-*.json`; product detail identical (7 chains). The folded
+town-row query changed SQL shape only, not responses.
 
 ## distance.ts (cjena-hr repo, client side)
 
