@@ -1,0 +1,48 @@
+# P23b prior-art check (issue #153): is there a maintained permissive ASGI HTTP parser?
+
+## Question
+Could a drop-in "permissive parser dependency" replace uvicorn's h11/httptools so
+raw non-ASCII request targets are accepted, without a custom protocol wrapper?
+
+## Empirical: which ASGI servers accept a raw (un-percent-encoded) UTF-8 target?
+Probe: GET /?q=<raw UTF-8 bytes C5 A1 65 C4 87 65 72> HTTP/1.1 over a socket,
+minimal ASGI app echoing scope["query_string"], ephemeral ports (never live ports).
+
+| server    | version probe | raw non-ASCII target result |
+|-----------|---------------|-----------------------------|
+| uvicorn+h11 (repo dep)   | 0.34.2 | 400 (honest JSON since #849) |
+| uvicorn+httptools (repo dep) | 0.34.2 | 400 (honest JSON since #849) |
+| daphne (Twisted)         | latest | 400, bare empty body        |
+| hypercorn                | latest | 400, bare                   |
+| granian (Rust/http-parser-rs) | latest | **200**, query_string echoed intact |
+
+Repro scripts: daphne_test2.py / hypercorn_test.py / granian_test.py pattern
+(raw socket + minimal ASGI echo app); results quoted in rawutf8-153-report.md.
+
+=> Only granian accepts. Granian is a FULL SERVER (Rust binary, swaps uvicorn
+entirely), not a parser drop-in: adopting it would replace the ASGI server,
+its middleware stack (uvloop/websockets config), and the launch path for a
+cosmetic client-convenience. Not worth it.
+
+## gh-api repo metadata (queried 2026-12-08)
+- Kludex/uvicorn        stars=11284 lic=BSD-3-Clause pushed=2026-12-07 (latest 0.56.0, 2026-12-07)
+- MagicStack/httptools  stars=1333  lic=MIT            pushed=2026-10-09 (uvicorn's parser backend)
+- python-hyper/h11      stars=575   lic=MIT            pushed=2025-04-24 (uvicorn's parser backend)
+- pgjones/hypercorn      stars=1623 lic=MIT            pushed=2025-11-08
+- django/daphne         stars=2689  lic=BSD-3-Clause   pushed=2026-10-05
+- emmett-framework/granian stars=5828 lic=BSD-3-Clause pushed=2026-12-04
+
+## Repo/code searches run (gh api search)
+- "asgi http parser language:python" (sort:stars) -> top: nikasrmz/forge (2★),
+  wcneill/asgi_middleware_demo (0★), googlesky/CVE-2026-134820 (0★). No
+  maintained standalone permissive ASGI HTTP parser exists.
+- "lenient http parser language:python" -> no results.
+- Web: no uvicorn issue offering a lenient request-target mode was found;
+  uvicorn treats raw non-ASCII targets as invalid per RFC 3986 by design.
+
+## Verdict
+No maintained permissive-parser dependency exists (or would be worth swapping
+the whole server for). Direction (a) — a small pre-parser rewriter wrapped
+around uvicorn's existing data_received, no new dependency — is the only
+route, and it fits the <100-line bar. Implemented behind CJENA_RAW_UTF8_TARGETS,
+default OFF.

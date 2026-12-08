@@ -1,0 +1,17 @@
+# Full suite WITH the change, scratch DBs, CJENA_REQUIRE_DB=1
+# Command: CJENA_REQUIRE_DB=1 uv run pytest -q -p no:cacheprovider
+# Result: 1710 passed, 5 failed, 6 skipped (871.48s / 14:31)
+#
+# The 5 failures are PRE-EXISTING — each verified to fail identically on the
+# stashed baseline (git stash -> run -> restore), i.e. they fail without this
+# change too:
+#   tests/test_search500619.py::test_live_multiword_queries_within_statement_timeout
+#   tests/test_search_relevance_128.py::test_live_town_search_priced_first_and_within_timeout
+#   tests/test_search_relevance_128.py::test_803_live_pazin_jaja_real_eggs_in_top3
+#   tests/test_search_trgm.py::test_live_issue_queries_within_statement_timeout
+#   tests/test_v2_nobrand_785.py::test_town_priced_placeholder_does_not_outrank_unpriced_flour
+#
+# All 5 are live-DB statement-timeout / data-dependent tests using FastAPI
+# TestClient (in-process; bypasses the uvicorn parser entirely), so they are
+# unrelated to this HTTP-parse-layer change. The new tests in
+# tests/test_rawutf8_153.py (13) and the #849 tests (4) all pass.
