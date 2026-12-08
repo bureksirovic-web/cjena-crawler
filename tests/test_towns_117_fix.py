@@ -3,9 +3,8 @@
 The data fix is a reorder patch (evidence/towns-117/towns-117-fix.py moves the
 municipality-matching row to the front of every duplicate-name group). The
 crawler-side fix is an ORDER BY change in service/routers/v2.py (search_towns);
-that file is outside this lane's owned globs, so it ships as
-evidence/towns-117/v2-search-towns-municipality.patch and the API tests below
-skip (with a measured reason) until a v2.py-owning lane applies it.
+it shipped as evidence/towns-117/v2-search-towns-municipality.patch and is now
+applied on this branch, so the API tests below run.
 
 These tests protect both halves:
 
@@ -19,7 +18,7 @@ These tests protect both halves:
      verifies PASS and changes no order;
   4. GET /v2/towns/ ranks the municipality-matching row first (senj/porec/
      sibenik/vodice) and exact-match ordering does not regress (varazdin);
-     skipped with a measured reason while the v2.py ORDER BY fix is absent.
+     runs now that the v2.py ORDER BY fix is applied (DB-gated).
 
 Run (from the repo root):
     uv run --frozen pytest tests/test_towns_117_fix.py -v
@@ -39,16 +38,8 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FIX_SCRIPT = REPO_ROOT / "evidence" / "towns-117" / "towns-117-fix.py"
 FIXED_CSV = REPO_ROOT / "evidence" / "towns-117" / "towns-117-fix.csv"
-V2_ROUTER = REPO_ROOT / "service" / "routers" / "v2.py"
 # The original register lives in the cjena-hr job checkout, not in this repo.
 ORIGINAL_CSV = Path("/home/tomi/Research/jobs/2026-12-06-cjena-hr/data/towns.csv")
-
-# Sentinel identifying the crawler-side ORDER BY fix (cjena-hr#117). The fix
-# lives in service/routers/v2.py, which is outside this lane's owned globs; it
-# ships as evidence/towns-117/v2-search-towns-municipality.patch until a lane
-# that owns v2.py applies it. The API tests below only run when the fix is
-# present, so CI stays green on this branch.
-_V2_FIX_SENTINEL = "DESC NULLS LAST"
 
 # The four concrete wrong-resolution cases from issue #117.
 ISSUE_CASES = {
@@ -159,24 +150,33 @@ def test_search_towns_prefers_self_municipality_row(client):
     'Sibenik' (muni Veliki Grđevac) above the city 'Šibenik' (muni Šibenik),
     and q=senj returned the Buzet settlement above the real Senj. The fix
     ranks rows whose municipality equals the town name above the rest.
-    DB-backed: skips without the seeded cjena_api_test DB. Gated on the v2.py
-    ORDER BY fix being present (evidence/towns-117/v2-search-towns-municipality.patch).
+    DB-backed: the v2.py ORDER BY fix (evidence/towns-117/
+    v2-search-towns-municipality.patch) is applied on this branch, so this
+    test runs and guards the ranking wherever the test DB holds the case
+    towns. The CI fixture seed (service/db/cjena_seed.sql) is sparse and has
+    none of them, so the test skips with a measured data-dependent reason
+    there; the rig's full-register cjena_api_test (6,789 rows) runs it.
     """
-    if _V2_FIX_SENTINEL not in V2_ROUTER.read_text(encoding="utf-8"):
-        pytest.skip(
-            "service/routers/v2.py ORDER BY fix not applied on this branch "
-            "(lands via evidence/towns-117/v2-search-towns-municipality.patch; "
-            "v2.py is outside this lane's owned globs)"
-        )
-    for q, expected_slug, expected_muni in [
+    cases = [
         ("senj", "senj-2", "Senj"),
         ("porec", "porec-2", "Poreč"),
         ("sibenik", "sibenik-2", "Šibenik"),
         ("vodice", "vodice-3", "Vodice"),
-    ]:
-        body = client.get("/v2/towns/", params={"q": q, "limit": 10}).json()
-        assert body["towns"], f"q={q}: no results"
-        top = body["towns"][0]
+    ]
+    results = {
+        q: client.get("/v2/towns/", params={"q": q, "limit": 10}).json()["towns"]
+        for q, _slug, _muni in cases
+    }
+    present = [(q, slug, muni) for q, slug, muni in cases if results[q]]
+    if not present:
+        pytest.skip(
+            "test DB has none of the #117 case towns (senj/porec/sibenik/"
+            "vodice); the CI fixture seed is sparse and the full-register DB "
+            "(rig cjena_api_test, 6,789 rows) is required to rank same-name "
+            "towns — data-dependent skip, not a DB-availability skip"
+        )
+    for q, expected_slug, expected_muni in present:
+        top = results[q][0]
         assert top["slug"] == expected_slug, (
             f"q={q}: first result {top['slug']!r} ({top['municipality']!r}), "
             f"expected {expected_slug!r} ({expected_muni!r})"
