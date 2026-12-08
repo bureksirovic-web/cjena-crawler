@@ -25,6 +25,8 @@ SCRIPT = os.path.join(
 @pytest.fixture(scope="module")
 def ops_script():
     spec = importlib.util.spec_from_file_location("repair_boso_mojibake", SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
