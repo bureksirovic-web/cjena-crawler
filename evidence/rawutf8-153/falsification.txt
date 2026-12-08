@@ -1,0 +1,14 @@
+# Falsification: _install_raw_utf8_acceptance() call commented out
+# Command: uv run pytest tests/test_rawutf8_153.py -q -p no:cacheprovider
+# Result: 5 failed, 8 passed
+#
+# FAILED tests/test_rawutf8_153.py::test_raw_utf8_query_accepted_when_flag_on[httptools]
+# FAILED tests/test_rawutf8_153.py::test_raw_utf8_query_accepted_when_flag_on[h11]
+# FAILED tests/test_rawutf8_153.py::test_raw_target_split_across_tcp_segments[httptools]
+# FAILED tests/test_rawutf8_153.py::test_raw_target_split_across_tcp_segments[h11]
+# FAILED tests/test_rawutf8_153.py::test_install_is_idempotent
+#
+# The 8 that still pass: flag-OFF honest-400 (unchanged #849 behaviour),
+# percent-encoded controls, POST-body integrity, and the pure unit tests
+# (rewriter + flag parsing) which do not need the installer.
+# Installer restored afterwards; full file then passes 13/13.

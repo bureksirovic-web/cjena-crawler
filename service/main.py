@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 import json
 import logging
+import os
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -155,6 +156,149 @@ def _install_honest_bad_request_400() -> None:
 
 
 _install_honest_bad_request_400()
+
+# ---------------------------------------------------------------------------
+# Issue #153 (S3 debt, follow-up to #849): OPT-IN acceptance of raw
+# (un-percent-encoded) UTF-8 request targets.
+#
+# Both uvicorn HTTP parsers — h11 and httptools alike — reject a request
+# target containing raw non-ASCII bytes at HTTP-parse level, before the ASGI
+# app runs (measured: badrequest-849-report.md, re-confirmed in
+# evidence/rawutf8-153/repro_output.txt). Issue #849 made that rejection
+# honest; #153 asks whether to ALSO accept it (option 2 of #849).
+#
+# Decision (rawutf8-153-report.md): implement, flag-gated, no new dependency.
+# A permissive-parser dependency was checked first per AGENTS.md P23b: no
+# maintained ASGI HTTP parser accepts raw non-ASCII targets (uvicorn/h11,
+# httptools/llhttp, hypercorn, granian, daphne all reject or match), so the
+# only no-new-dependency route is a pre-parser rewriter.
+#
+# Mechanism: wrap ``data_received`` on BOTH uvicorn HTTP protocol classes at
+# import time (same pattern as the #849 send_400_response override, so both
+# launch paths are covered). Until the first CRLF of a connection arrives,
+# bytes are buffered (capped); then every byte >= 0x80 in the REQUEST LINE
+# only is rewritten to its %XX percent-encoding before the strict parser
+# sees it. Everything after the request line — headers, body — passes
+# through untouched, so POST bodies with raw UTF-8 are never corrupted.
+#
+# Security sketch: the rewrite only ever transforms bytes >= 0x80, and only
+# within the first line. CR, LF and space are ASCII and pass through
+# unchanged, so the rewriter cannot inject a request line or header; the
+# output is strictly MORE valid than the input as far as the parsers are
+# concerned, and every other validation (framing, headers, body) is still
+# done by the unmodified parser. An unbounded first line (no CRLF) falls
+# back to the original bytes after _RAW_UTF8_MAX_LINE bytes, so the buffer
+# cannot be grown without bound by a slow/malicious client.
+#
+# Gating: env CJENA_RAW_UTF8_TARGETS (truthy: 1/true/yes/on). Default OFF —
+# strict + honest-400 behaviour unchanged, so the #849 regression tests and
+# every existing client see byte-identical behaviour. Known limitation:
+# only the FIRST request line of a connection is rewritten (pipelined or
+# keep-alive follow-up requests with raw non-ASCII still get the honest
+# 400); re-arming per request would require re-implementing message
+# framing, which is not worth it for a first-line-only guarantee.
+# ---------------------------------------------------------------------------
+
+RAW_UTF8_FLAG_ENV = "CJENA_RAW_UTF8_TARGETS"
+_RAW_UTF8_MAX_LINE = (
+    65536  # bytes; a request line longer than this is passed through as-is
+)
+
+
+def raw_utf8_enabled() -> bool:
+    """Whether raw (un-percent-encoded) UTF-8 targets are accepted (#153)."""
+    return os.environ.get(RAW_UTF8_FLAG_ENV, "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
+def percent_encode_raw_bytes(line: bytes) -> bytes:
+    """Percent-encode every byte >= 0x80 of a request line (issue #153).
+
+    ASCII bytes (including CR, LF, space, '%') pass through unchanged, so
+    the rewrite cannot alter line structure or double-encode anything.
+    """
+    out = bytearray()
+    for b in line:
+        if b >= 0x80:
+            out += b"%%%02X" % b
+        else:
+            out.append(b)
+    return bytes(out)
+
+
+def _raw_utf8_data_received(original: Any) -> Any:
+    """Build a data_received wrapper that rewrites raw non-ASCII (#153)."""
+
+    def data_received(self: Any, data: bytes) -> None:
+        done: bool = getattr(self, "_cjena153_done", False)
+        if done:
+            original(self, data)
+            return
+        buf: bytes = getattr(self, "_cjena153_buf", b"") + data
+        idx = buf.find(b"\r\n")
+        if idx < 0:
+            if len(buf) > _RAW_UTF8_MAX_LINE:
+                # No CRLF after 64 KiB: hand the bytes to the parser as-is;
+                # it will reject (honest 400) and the buffer stays bounded.
+                self._cjena153_done = True
+                self._cjena153_buf = b""
+                original(self, buf)
+            else:
+                self._cjena153_buf = buf
+            return
+        line, rest = buf[:idx], buf[idx:]
+        self._cjena153_done = True
+        self._cjena153_buf = b""
+        if any(b >= 0x80 for b in line):
+            line = percent_encode_raw_bytes(line)
+        original(self, line + rest)
+
+    return data_received
+
+
+def _install_raw_utf8_acceptance() -> None:
+    """Install the #153 raw-UTF-8 rewriter when the flag env is truthy.
+
+    Patches ``data_received`` on whichever uvicorn HTTP protocol classes the
+    installed uvicorn provides. Idempotent and defensive like the #849
+    override: a structural mismatch leaves the original behaviour in place
+    and logs a warning; the service always boots.
+    """
+    if not raw_utf8_enabled():
+        return
+    patched = False
+    for module_path, class_name in (
+        ("uvicorn.protocols.http.httptools_impl", "HttpToolsProtocol"),
+        ("uvicorn.protocols.http.h11_impl", "H11Protocol"),
+    ):
+        try:
+            import importlib
+
+            cls = getattr(importlib.import_module(module_path), class_name)
+            if not getattr(cls.data_received, "__cjena153__", False):
+                cls.data_received = _raw_utf8_data_received(cls.data_received)
+                cls.data_received.__cjena153__ = True  # type: ignore[attr-defined]
+            patched = True
+        except Exception as exc:  # pragma: no cover - defensive
+            logging.warning(
+                "issue #153: could not install the raw-UTF-8 rewriter on %s "
+                "(%s); keeping strict parsing",
+                class_name,
+                exc,
+            )
+    if not patched:
+        logging.warning(
+            "issue #153: %s is set but no uvicorn HTTP protocol found to "
+            "patch; raw non-ASCII targets will get the honest 400",
+            RAW_UTF8_FLAG_ENV,
+        )
+
+
+_install_raw_utf8_acceptance()
 
 db = None if settings.public_mode else settings.get_db()
 v2_db = settings.get_v2_db()

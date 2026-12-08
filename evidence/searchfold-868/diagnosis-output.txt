@@ -1,0 +1,31 @@
+connecting read-only to: cjena (dsn password redacted)
+
+== issue literal repro strings ==
+  %C4%8CPIN      decodes to 'ČPIN' (codepoints ['0x10c', '0x50', '0x49', '0x4e'])
+  %C4%8CEPIN     decodes to 'ČEPIN' (codepoints ['0x10c', '0x45', '0x50', '0x49', '0x4e'])
+  %C8%8CA        decodes to 'ȌA' (codepoints ['0x20c', '0x41'])
+  -> %C4%8CPIN is ČPIN (U+010C + 'PIN'): the E is MISSING.
+  -> %C8%8CA is U+020C (O with double grave), not Č (U+010C).
+  Both are client-side mis-encodings, not fold gaps.
+
+== fold of issue inputs ==
+  'ČEPIN'      -> 'cepin'
+  'ČEPINSK'    -> 'cepinsk'
+  'ČEP'        -> 'cep'
+  'Č'          -> 'c'
+  'ŠIBENIK'    -> 'sibenik'
+  'ĐAKOVO'     -> 'dakovo'
+  'CEPIN'      -> 'cepin'
+  'Čepin'      -> 'cepin'
+  'POPOVAČA'   -> 'popovaca'
+
+== exhaustive uppercase-fold check over cjena.towns ==
+  towns checked: 6791
+  uppercase-fold mismatches vs stored name_norm: 0
+
+== whitespace dead-end (the real server-side bug) ==
+  q='ČEPIN'    folded='cepin'      LIKE matches=2
+  q='ČEPIN '   folded='cepin '     LIKE matches=0
+  q=' ČEPIN'   folded=' cepin'     LIKE matches=0
+  q='cepin '   folded='cepin '     LIKE matches=0
+  q='   '      folded='   '        LIKE matches=0

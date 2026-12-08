@@ -1,0 +1,17 @@
+Separate-lane review (rawutf8-153), commit ed134fc, LOCAL-ONLY (CI hold, no PR). Verdict: APPROVE.
+
+1. Default-off preserves current behavior — CONFIRMED. _install_raw_utf8_acceptance() returns early unless CJENA_RAW_UTF8_TARGETS is truthy (1/true/yes/on); with the flag off, data_received is never wrapped, so #849's strict + honest-400 path is byte-identical. Verified: the flag-OFF honest-400 tests pass, and tests/test_request_encoding_849.py runs 4/4 at this commit (no regression).
+
+2. Percent-encoded requests unaffected both ways — CONFIRMED. Controls pass with the flag ON (encoded target -> 200) and OFF (encoded -> 200). The rewriter only touches bytes >= 0x80, so an already-encoded target (%XX sequences are ASCII) passes through unchanged — no double-encoding.
+
+3. Rewrite confined to the request line — CONFIRMED. The wrapper buffers until the first CRLF, rewrites only buf[:idx] when it contains bytes >= 0x80, and passes line+rest (headers/body) through untouched. The POST-body byte-integrity test passes. Known limitation (first request line per connection only; pipelined follow-ups keep the honest 400) is documented in code and report.
+
+4. Security surface acceptable — CONFIRMED by code review. Only bytes >= 0x80 are rewritten, and only to %XX (pure ASCII); CR, LF, space and '%' are ASCII and pass through unchanged, so the rewriter cannot inject a request line or header — output is strictly more valid, and all other validation (framing, headers, body) stays with the unmodified parser. Buffer is bounded: no-CRLF input beyond 64 KiB is handed to the parser as-is (honest 400), so a slow/malicious client cannot grow it unboundedly.
+
+5. Tests non-vacuous — CONFIRMED independently. Ran tests/test_rawutf8_153.py at head: 13/13 passed. Falsified by disabling the installer call: 5 failed, 8 passed — the same 5 fix-dependent tests (flag-ON raw acceptance httptools+h11, TCP-split segment httptools+h11, idempotence) and the same 8 controls (flag-OFF honest-400, percent-encoded controls, POST-body integrity, pure unit tests), matching evidence/rawutf8-153/falsification.txt exactly.
+
+Minor observations (non-blocking):
+- LF-only request lines (legal per RFC 7230) are not detected (the wrapper looks for b"\r\n" only); they buffer until the 64 KiB cap, then pass through unmodified and the parser still accepts them — behavior unchanged, bounded memory cost only.
+- The base already contains #849's honest-400 override (verified in service/main.py), so this stacks cleanly on it.
+
+Not merged by reviewer (CI hold: local commit only, per lane instructions).

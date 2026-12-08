@@ -180,3 +180,70 @@ def normalize_barcode(barcode: str | None) -> str | None:
         return bc
 
     return stripped
+
+
+# ---------------------------------------------------------------------------
+# cjena-hr#845 (S2, data): chain-internal test/sample article slots.
+# ---------------------------------------------------------------------------
+
+#: EANs that are known chain sample slots, not real barcodes (issue #845).
+#: ``8999999999971`` is a formally valid GTIN-13, but every row carrying it
+#: measured in the live catalog is a cellophane SAMPLE ("PAPIR CELOFAN-UZORAK",
+#: ntl 087324; studenac 129660 "PAPIR", 0,05-0,10 EUR). The EAN — not the name —
+#: identifies it: the studenac row is named just "PAPIR", so a name filter would
+#: miss it. A one-code blocklist is deliberately narrow; sibling sample slots
+#: need chain evidence before they join this set (the issue's own audit warns
+#: that a wider list would leave gaps while covering nothing new).
+KNOWN_SAMPLE_EANS: frozenset[str] = frozenset({"8999999999971"})
+
+# Zero-stripped comparison set, computed once (is_known_sample_ean is called
+# per imported row).
+_KNOWN_SAMPLE_EANS_STRIPPED = frozenset(
+    c.lstrip("0") for c in KNOWN_SAMPLE_EANS if c.lstrip("0")
+)
+
+
+def is_all_zero_barcode(barcode: str | None) -> bool:
+    """Whether ``barcode`` is a degenerate all-zero code (issue #845).
+
+    An all-zero string (any length, e.g. ``00000000``, ``000000000000``,
+    ``0000000000000``) is a chain sample slot, not a real barcode: no GS1
+    company prefix is ever assigned all-zeros. Measured in the live catalog
+    (2026-12-08): trgocentar 3201830 "BOCA ŽABA 0,20" and djelo_vodice 016258
+    "KNJIGA RAZNA" both carry ``0000000000000``.
+
+    Scope note — this predicate is per-adapter, NOT global. lesnina_xxxl
+    publishes ``0000000000000`` for REAL products (its own fixture pins this as
+    intended: "all-zeros kept as published; degenerate code, not restricted"),
+    so the lesnina adapter must not adopt this predicate. Only chains whose
+    own evidence marks all-zero rows as sample slots use it (trgocentar,
+    djelo_vodice, per issue #845).
+
+    Synthetic ``chain:product_id`` codes and non-numeric values are never
+    all-zero. Returns False for empty/None (an absent barcode is not a slot).
+    """
+    if not barcode:
+        return False
+    bc = barcode.strip()
+    if ":" in bc:
+        return False
+    return bool(bc) and bc.isdigit() and not bc.lstrip("0")
+
+
+def is_known_sample_ean(barcode: str | None) -> bool:
+    """Whether ``barcode`` is a known chain sample-slot EAN (issue #845).
+
+    True only for the exact codes in :data:`KNOWN_SAMPLE_EANS` (compared on
+    the stripped value, so zero-padded variants of a listed code match).
+    Conservative by design: a name-based test-article filter is unsafe
+    (real products are legitimately named "TEST TRAKE ONE TOUCH", "TEST ZA
+    DOKAZIVANJE TRUDNOĆE", "... uzorak" = pattern/print on clothing), so the
+    EAN-level filter stays on codes with direct chain evidence.
+    """
+    if not barcode:
+        return False
+    bc = barcode.strip()
+    if ":" in bc:
+        return False
+    stripped = bc.lstrip("0")
+    return bool(stripped) and stripped in _KNOWN_SAMPLE_EANS_STRIPPED

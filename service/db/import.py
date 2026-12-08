@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from time import time
 from typing import Any, Dict, List
 
-from common.barcodes import is_restricted, normalize_barcode
+from common.barcodes import is_known_sample_ean, is_restricted, normalize_barcode
 from service.config import settings
 from service.db.models import Chain, ChainProduct, Price, Store
 from service.db.stats import compute_stats
@@ -450,8 +450,23 @@ async def process_products(
     # (products.ean is VARCHAR(50)); each drop is now logged and counted so
     # an operator can see WHY rows are missing.
     skipped_barcode_overflow = 0
+    # cjena-hr#845 (S2, data): known chain sample-slot EANs (see
+    # common.barcodes.KNOWN_SAMPLE_EANS). The importer is the mapper
+    # chokepoint every chain's archive passes through, so a blocklist here
+    # covers ntl, studenac and any future chain at once — no per-adapter
+    # change needed for codes whose evidence is the EAN itself.
+    skipped_sample_ean = 0
     for p in products_data:
         cp = clean_barcode(p)
+        if is_known_sample_ean(cp["barcode"]):
+            skipped_sample_ean += 1
+            logger.warning(
+                f"Chain {chain_code!r}: skipped product "
+                f"{cp.get('product_id', '')!r} {cp.get('name', '')!r} - "
+                f"barcode {cp['barcode']!r} is a known chain sample slot "
+                f"(cjena-hr#845)."
+            )
+            continue
         if len(cp["barcode"]) > MAX_BARCODE_LENGTH:
             skipped_barcode_overflow += 1
             logger.warning(
@@ -542,6 +557,11 @@ async def process_products(
             f"row(s) with barcode longer than MAX_BARCODE_LENGTH "
             f"({MAX_BARCODE_LENGTH}); not included in to_write or the shortfall "
             f"check below."
+        )
+    if skipped_sample_ean:
+        logger.warning(
+            f"Chain {chain_code!r}: skipped {skipped_sample_ean} product "
+            f"row(s) with a known sample-slot EAN (cjena-hr#845)."
         )
     if n_inserts != len(to_write):
         # to_write holds only new-or-changed rows (no-ops were filtered out),
