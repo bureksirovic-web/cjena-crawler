@@ -1,0 +1,30 @@
+=== git diff --stat (uv.lock) ===
+ uv.lock | 418 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 418 insertions(+)
+
+=== additive-only verification (pinned-version comparison) ===
+before packages: 68 | after packages: 86
+MOVED existing pins: NONE
+REMOVED existing pins: NONE
+ADDED packages (18):
+  + boolean-py==5.0
+  + cachecontrol==0.15.0
+  + charset-normalizer==3.5.3
+  + cyclonedx-python-lib==11.14.0
+  + defusedxml==0.7.1
+  + license-expression==30.4.4
+  + msgpack==1.2.4
+  + packageurl-python==0.17.6
+  + pip==26.3
+  + pip-api==0.0.35
+  + pip-audit==2.10.1
+  + pip-requirements-parser==32.0.1
+  + py-serializable==2.2.0
+  + pyparsing==3.3.3
+  + requests==2.34.2
+  + sortedcontainers==2.4.0
+  + tomli==2.5.0
+  + tomli-w==1.2.0
+
+=== non-additive diff lines (expect none) ===
+NONE (all diff lines are additions)
