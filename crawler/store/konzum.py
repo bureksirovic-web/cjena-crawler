@@ -293,7 +293,46 @@ class KonzumCrawler(BaseCrawler):
             ValueError: The file arrived but could not be parsed.
         """
         content = self.fetch_text(csv_url, attempts=self.CSV_ATTEMPTS)
-        return self.parse_csv(content)
+        products = self.parse_csv(content)
+        return self.stamp_provenance(products, csv_url)
+
+    def stamp_provenance(self, products: List[Product], csv_url: str) -> List[Product]:
+        """
+        Tag parsed products with where their price list was published (#581).
+
+        Everything comes from the data the crawler already parses: the file
+        name and publication date from the URL's file name (the date prefix,
+        see FILE_DATE_PREFIX), the source URL itself. The chain publishes no
+        per-row identifier, so source_row stays None rather than being
+        invented.
+
+        Args:
+            products: Products parsed from one price list
+            csv_url: URL the price list was downloaded from
+
+        Returns:
+            The same products, with source_file, source_url and
+            published_date set when the URL carries them.
+        """
+        path = urllib.parse.unquote(urllib.parse.urlparse(csv_url).path)
+        file_name = path.rsplit("/", 1)[-1]
+
+        published_date: datetime.date | None = None
+        m = self.FILE_DATE_PREFIX.match(file_name)
+        if m:
+            try:
+                published_date = datetime.datetime.strptime(
+                    m.group(0).rstrip("-"), "%Y%m%d"
+                ).date()
+            except ValueError:
+                published_date = None
+
+        for product in products:
+            product.source_file = file_name or None
+            product.source_url = csv_url
+            product.published_date = published_date
+
+        return products
 
     def iter_stores(self, date: datetime.date) -> Generator[Store, None, None]:
         """

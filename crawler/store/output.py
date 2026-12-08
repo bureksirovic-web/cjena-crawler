@@ -50,6 +50,13 @@ PRICE_COLUMNS = [
     "available",
     "special_sale_type",
     "anchor_price_date",
+    # Added later (issue #581): per-price provenance. Empty when the adapter
+    # publishes none; older archives lack the columns entirely, and readers
+    # treat an absent column as no provenance.
+    "source_file",
+    "source_row",
+    "published_date",
+    "source_url",
 ]
 
 
@@ -95,6 +102,14 @@ def price_row(store: Store, product: Product) -> dict:
         "available": None if product.available is None else int(product.available),
         "special_sale_type": product.special_sale_type,
         "anchor_price_date": product.anchor_price_date,
+        # None becomes "" in clean_row: an adapter that publishes no
+        # provenance leaves the cells empty, they are never filled (#581).
+        "source_file": product.source_file,
+        "source_row": product.source_row,
+        "published_date": (
+            product.published_date.isoformat() if product.published_date else None
+        ),
+        "source_url": product.source_url,
     }
 
 
