@@ -157,7 +157,9 @@ def main() -> None:
 
         db = PostgresDatabase(prov.dsn, min_size=1, max_size=2)
         # Point the real importer at the scratch DSN, never the live DB.
-        importer.db = db
+        # setattr, not attribute assignment: importer is a ModuleType from
+        # importlib and ty cannot resolve a bare attribute write on it.
+        setattr(importer, "db", db)
 
         async def go():
             await db.connect()
