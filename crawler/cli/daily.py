@@ -117,6 +117,10 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "auto_hrvatska": (1, 312, 312),
     "babycenter": (2, 15_686, 20_014),
     "deichmann": (2, 571, 580),
+    # Lesnina XXXL (bureksirovic-web/cjena-hr#542). Lower bound from the
+    # adapter lane's 1-store evidence run; hand-update after the first full
+    # run (#23, #643 pattern).
+    "lesnina_xxxl": (1, 181_643, 181_643),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
