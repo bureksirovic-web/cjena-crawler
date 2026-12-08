@@ -1,0 +1,3 @@
+consent|boolean|YES|
+consent_at|timestamp with time zone|YES|
+9668|9

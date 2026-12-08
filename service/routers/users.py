@@ -92,16 +92,24 @@ router = APIRouter(
 
 
 class RegisterRequest(BaseModel):
-    """Name (required) + optional email and phone (#68 owner decision).
+    """Name (required) + optional email, phone and consent (#68/#634).
 
     Absent email/phone keys, empty strings, and whitespace-only strings all
     mean "not provided" — old clients that post only ``name`` keep working
-    (backwards compatibility).
+    (backwards compatibility). Issue #634: an absent ``consent`` key (or
+    false) means "consent not recorded" — persisted as NULL, never
+    fabricated; only an explicit true is stored, with a server-side
+    consent_at timestamp.
     """
 
     name: str = Field(min_length=1, max_length=MAX_NAME_LEN)
     email: str | None = Field(default=None, max_length=MAX_EMAIL_LEN)
     phone: str | None = Field(default=None, max_length=MAX_PHONE_LEN)
+    # Issue #634 (GDPR Art. 7): optional consent flag. None (absent) and
+    # False both mean "consent not recorded" — persisted as NULL, never
+    # fabricated as true. Only True is stored, with a server-side
+    # consent_at timestamp (service/db/reg.py).
+    consent: bool | None = Field(default=None)
 
 
 class RegisterResponse(BaseModel):
@@ -115,6 +123,11 @@ class RegisterResponse(BaseModel):
     # details were sent but the pre-migration schema dropped them, so the
     # client can tell the user instead of echoing values that were not stored.
     contacts_stored: bool = True
+    # Issue #634: the consent state AS STORED (None = not recorded, never a
+    # fabricated false/true) plus the honest persistence flag: False when
+    # consent=true was sent but the pre-#634 migration schema dropped it.
+    consent: bool | None = None
+    consent_stored: bool = True
     # Returned ONCE, in the creating response. Clients store it and send it
     # as an Authorization bearer header only — never a query parameter.
     api_key: str
@@ -254,14 +267,18 @@ async def register_user(payload: RegisterRequest) -> RegisterResponse:
 
     api_key = generate_api_key()
     try:
-        row = await db.insert_user(name, api_key, email=email, phone=phone)
+        row = await db.insert_user(
+            name, api_key, email=email, phone=phone, consent=payload.consent
+        )
     except asyncpg.exceptions.UniqueViolationError:
         # The UNIQUE constraint on api_key is the schema's backstop; a
         # collision is ~2^-256 per pair, but retry once with a fresh key
         # rather than surfacing a 500 for bad luck.
         api_key = generate_api_key()
         try:
-            row = await db.insert_user(name, api_key, email=email, phone=phone)
+            row = await db.insert_user(
+                name, api_key, email=email, phone=phone, consent=payload.consent
+            )
         except asyncpg.exceptions.UniqueViolationError as exc:
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -274,16 +291,20 @@ async def register_user(payload: RegisterRequest) -> RegisterResponse:
     # appear as LENGTHS and presence flags only: name_len follows the #67
     # pattern (lengths, not content), and email_len/phone_len are None
     # when the field was not provided — no value ever reaches a log.
+    # consent appears as the boolean flag only (a bool is not PII; #66/#67
+    # discipline: lengths and presence flags, never values).
     logger.info(
-        "registered user_id=%s name_len=%d email_len=%s phone_len=%s key_sha256_8=%s",
+        "registered user_id=%s name_len=%d email_len=%s phone_len=%s consent=%s key_sha256_8=%s",
         row["id"],
         len(name),
         len(email) if email is not None else None,
         len(phone) if phone is not None else None,
+        payload.consent,
         key_log_prefix(api_key),
     )
 
     stored = bool(row.get("contacts_stored", True))
+    consent_stored = bool(row.get("consent_stored", True))
     return RegisterResponse(
         id=row["id"],
         name=name,
@@ -292,6 +313,11 @@ async def register_user(payload: RegisterRequest) -> RegisterResponse:
         email=email if stored else None,
         phone=phone if stored else None,
         contacts_stored=stored,
+        # #634 data-honesty: echo the consent state AS STORED — True only
+        # when an explicit true was persisted; None (never a fabricated
+        # false) when consent was absent, false, or dropped pre-migration.
+        consent=True if payload.consent is True and consent_stored else None,
+        consent_stored=consent_stored,
         api_key=api_key,
         created_at=row["created_at"],
     )
