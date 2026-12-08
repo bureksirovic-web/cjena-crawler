@@ -1,0 +1,4 @@
+RANKING EQUIVALENCE (cjena-hr#619) — top-24 product_ids for 'pasta za zube':
+  at 0.15 (30s budget): 26 rows
+  at 0.3:               26 rows
+  RESULT: IDENTICAL top-24 ordering — raising the threshold to 0.3 does NOT change the ranked results for this query.

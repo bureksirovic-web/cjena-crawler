@@ -1,0 +1,8 @@
+BEFORE (current main, unfixed) — 2026-12-08T02:24:57+01:00
+repro: GET /v2/search/?town=virovitica&limit=24&q=pasta%20za%20zube
+HTTP 500  time_total=2.019762s
+body: Internal Server Error
+--- controls on unfixed build ---
+q=mlijeko -> HTTP 200  time=0.858484s
+q=sir -> HTTP 200  time=0.238755s
+q=pasta -> HTTP 200  time=1.027565s

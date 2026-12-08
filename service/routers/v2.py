@@ -1223,14 +1223,23 @@ async def town_stores(
 # queries of _SHORT_QUERY_MAX_LEN chars or fewer are RAISED to 0.3 (the
 # pg_trgm default) via a transaction-local override, because at 0.15 every
 # issue query of <=5 chars was cancelled by the 2 s statement_timeout on
-# the live 977K-row DB. Longer queries keep 0.15 unchanged (worst measured
-# 1.1 s vs the 2.0 s budget), so the typo tolerance that
+# the live 977K-row DB. Longer SINGLE-WORD queries keep 0.15 unchanged
+# (worst measured 1.1 s vs the 2.0 s budget), so the typo tolerance that
 # tests/test_v2_public.py::test_search_typo_tolerance_and_chain_filter
 # relies on is untouched. Tradeoff (documented in
 # search-fuzzy-166-report.md): a typo inside a <=5-char query may miss.
 # cjena-hr#251 kept the 0.3 threshold (lowering it would widen the trigram
 # scan for every short query) and instead added a literal-substring OR
 # branch in _search_matched_product_ids, mirroring the v1 fix (PR #27).
+#
+# cjena-hr#619: MULTI-WORD queries are ALSO raised to 0.3. A multi-word
+# query (e.g. "pasta za zube") combines several common words, so at 0.15
+# the trigram ``%`` branch matches a huge candidate set (measured on the
+# live 977K-row DB: 296,194 index rows, heap scan 2.44 s) and is cancelled
+# by the 2 s statement_timeout -> HTTP 500. Raising to 0.3 cuts the scan to
+# ~0.8 s while keeping the SAME top-ranked results (verified identical for
+# the issue repro); single long words still run at 0.15, so the typo
+# guarantee above is unchanged. Evidence: evidence/search500-619/.
 _SHORT_QUERY_MAX_LEN = 5
 _SHORT_QUERY_FUZZY_THRESHOLD = "0.3"
 
@@ -1252,12 +1261,19 @@ def _query_base_len(q: str) -> int:
 def _fuzzy_set_config(q: str) -> tuple[tuple[str, str], ...]:
     """Transaction-local GUC overrides for one fuzzy search query.
 
-    Returns the pg_trgm threshold override for short queries (at most
-    ``_SHORT_QUERY_MAX_LEN`` base characters, combining marks excluded);
-    longer queries get no override and run at the pool default. Pure
-    function — unit-tested without a DB.
+    Returns the pg_trgm threshold override (0.3) for short queries (at most
+    ``_SHORT_QUERY_MAX_LEN`` base characters, combining marks excluded) AND
+    for multi-word queries (cjena-hr#619: at the 0.15 pool default the
+    trigram scan of a multi-word query is cancelled by the 2 s
+    statement_timeout); longer single-word queries get no override and run
+    at the pool default. Pure function — unit-tested without a DB.
     """
     if _query_base_len(q) <= _SHORT_QUERY_MAX_LEN:
+        return (("pg_trgm.similarity_threshold", _SHORT_QUERY_FUZZY_THRESHOLD),)
+    if len(q.split()) > 1:
+        # cjena-hr#619: multi-word queries explode the candidate set at 0.15
+        # (common words share trigrams with most of the table), exactly like
+        # the <=5-char queries did in issues #166/#167.
         return (("pg_trgm.similarity_threshold", _SHORT_QUERY_FUZZY_THRESHOLD),)
     return ()
 
