@@ -1,0 +1,13 @@
+=== SUMMARY PATH ===
+summary query ran:   True
+legacy query ran:    False  (must be False)
+byte-identical:      True
+latencies (ms):      [0.5, 0.4, 0.3, 0.3, 0.3]
+p50 (ms):            0.3  (must be < 100)
+=== FALLBACK PATH (summary table dropped) ===
+legacy query ran:    True  (must be True)
+summary query succeeded: False  (must be False)
+summary query attempted+failed: True  (must be True)
+byte-identical:      True
+
+VERDICT: PASS

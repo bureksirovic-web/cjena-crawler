@@ -55,7 +55,11 @@ import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Annotated, Any
 
-from asyncpg import QueryCanceledError
+from asyncpg import (
+    InsufficientPrivilegeError,
+    QueryCanceledError,
+    UndefinedTableError,
+)
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, BeforeValidator, Field
 
@@ -2444,6 +2448,109 @@ async def price_history(
 # the next query on the pooled connection.
 _FRESHNESS_STATEMENT_TIMEOUT_MS = "10000"
 
+# Issue #168 (cjena-hr, S2 Speed): the grouped-scan query below is the
+# LEGACY path, kept verbatim as the fallback for as long as
+# cjena.chain_latest_price is missing or empty (migration
+# service/db/migrations/2026-12-08_chain_latest_price.sql). The fast path
+# (_FRESHNESS_SUMMARY_SQL) reads the one-row-per-chain summary table — a PK
+# lookup instead of a parallel sequential scan of public.prices (measured
+# 4887 ms -> sub-100 ms). Both queries return the SAME columns
+# (code, latest_date, gate_verified) and the SAME GREATEST(folded fold_runs
+# day, newest price day) semantics, so the served output is identical; only
+# the cost to serve it changes. The legacy query is retained (not deleted)
+# so the endpoint degrades gracefully and the rollback is a pure revert.
+_FRESHNESS_LEGACY_SQL = """
+-- #763: latest_price_date is the newest date the chain ACTUALLY
+-- published: GREATEST(newest folded fold_runs day, newest public.prices
+-- day). fold_runs alone (the pre-#763 source) reported null for chains
+-- whose newest fold was verdict='blocked' (gate rule 7; lidl,
+-- studenac, tommy on the demo DB) even though public.prices held their
+-- real prices — the same source /v2/search/ and /v2/products/ read.
+-- GREATEST ignores NULLs, so a chain with only one of the two sources
+-- still gets its date. The prices side is ONE non-correlated grouped
+-- pass: a per-chain LATERAL would rescan public.prices once per chain
+-- and times out on the 13.8M-row test DB (measured).
+-- #61: gate_verified is the verification status of the SERVED date.
+-- 'A1 NOT enforced' is the token cjena_etl/fold.py writes into
+-- fold_runs.gate_reason for every allow_missing_checks=True run; the
+-- ETL docstring makes that label a contract. PK (chain_id, price_date)
+-- => at most one row per date => ORDER BY ... LIMIT 1 has no ties.
+-- A gated fold that passed with advisory reasons still has gate_reason
+-- without the token => verified.
+SELECT c.code,
+       GREATEST(lr.price_date, px.latest_price) AS latest_date,
+       CASE
+           WHEN lr.price_date IS NULL AND px.latest_price IS NULL
+               THEN NULL
+           WHEN lr.price_date IS NOT NULL
+                AND (px.latest_price IS NULL
+                     OR lr.price_date >= px.latest_price)
+               THEN lr.gate_reason IS NULL
+                    OR lr.gate_reason NOT LIKE '%A1 NOT enforced%'
+           ELSE false
+       END AS gate_verified
+FROM public.chains c
+LEFT JOIN LATERAL (
+    SELECT fr.price_date, fr.gate_reason
+    FROM cjena.fold_runs fr
+    WHERE fr.chain_id = c.id
+      AND fr.verdict = 'folded'
+    ORDER BY fr.price_date DESC
+    LIMIT 1
+) lr ON true
+LEFT JOIN (
+    SELECT cp.chain_id, max(p.price_date) AS latest_price
+    FROM public.prices p
+    JOIN public.chain_products cp ON cp.id = p.chain_product_id
+    GROUP BY cp.chain_id
+) px ON px.chain_id = c.id
+ORDER BY c.code
+"""
+
+# Fast path (issue #168): identical shape and semantics to the legacy query
+# above, but the prices side is the O(1) cjena.chain_latest_price summary
+# (maintained by service.db.import.update_chain_latest_price at import time
+# and seeded/repaired by scripts/backfill_freshness.py) instead of a grouped
+# scan of public.prices. The fold_runs LATERAL is unchanged — it is already
+# cheap (PK/index lookup over a small table) and is what gate_verified and
+# the folded-day half of GREATEST come from.
+#
+# ``summary_price`` is the RAW cjena.chain_latest_price.latest_price for the
+# chain (NULL when the chain has no summary row). The endpoint needs it to
+# tell "summary table is empty/unseeded" from "summary table has data": this
+# query is FROM public.chains LEFT JOIN ..., so it returns one row per chain
+# EVEN when the summary table is empty — and in that case the prices side is
+# NULL for every chain, which would silently drop the #763 prices-only dates.
+# The endpoint falls back to the legacy query when no row carries a
+# summary_price (see freshness()). summary_price is not part of the response;
+# it is a detection column only.
+_FRESHNESS_SUMMARY_SQL = """
+SELECT c.code,
+       GREATEST(lr.price_date, clp.latest_price) AS latest_date,
+       clp.latest_price AS summary_price,
+       CASE
+           WHEN lr.price_date IS NULL AND clp.latest_price IS NULL
+               THEN NULL
+           WHEN lr.price_date IS NOT NULL
+                AND (clp.latest_price IS NULL
+                     OR lr.price_date >= clp.latest_price)
+               THEN lr.gate_reason IS NULL
+                    OR lr.gate_reason NOT LIKE '%A1 NOT enforced%'
+           ELSE false
+       END AS gate_verified
+FROM public.chains c
+LEFT JOIN LATERAL (
+    SELECT fr.price_date, fr.gate_reason
+    FROM cjena.fold_runs fr
+    WHERE fr.chain_id = c.id
+      AND fr.verdict = 'folded'
+    ORDER BY fr.price_date DESC
+    LIMIT 1
+) lr ON true
+LEFT JOIN cjena.chain_latest_price clp ON clp.chain_id = c.id
+ORDER BY c.code
+"""
+
 
 @router.get(
     "/freshness/",
@@ -2488,58 +2595,39 @@ async def freshness() -> dict[str, Any]:
     verdict/n_stores/ingest stay hidden; this is the verification status of
     the very date being served. The matched token is fold.py's documented
     labelling contract, not free-form prose parsing.
+
+    Issue #168 (cjena-hr, S2 Speed): the prices side used to be a grouped
+    scan of public.prices (45.7M rows, measured ~4.9 s per call). It now
+    reads the one-row-per-chain summary cjena.chain_latest_price (a PK
+    lookup), which service.db.import keeps current at import time and
+    scripts/backfill_freshness.py seeds/repairs. The summary is used only
+    when the table exists AND is non-empty; otherwise (table missing, no
+    SELECT grant, or empty) the endpoint falls back to the legacy grouped
+    scan verbatim, so the served output is unchanged while the migration
+    and seed have not landed yet. The GREATEST(folded fold day, newest
+    price day) semantics of #763 and the gate_verified logic of #61 are
+    identical on both paths.
     """
-    rows = await _v2db().fetch(
-        """
-        -- #763: latest_price_date is the newest date the chain ACTUALLY
-        -- published: GREATEST(newest folded fold_runs day, newest public.prices
-        -- day). fold_runs alone (the pre-#763 source) reported null for chains
-        -- whose newest fold was verdict='blocked' (gate rule 7; lidl,
-        -- studenac, tommy on the demo DB) even though public.prices held their
-        -- real prices — the same source /v2/search/ and /v2/products/ read.
-        -- GREATEST ignores NULLs, so a chain with only one of the two sources
-        -- still gets its date. The prices side is ONE non-correlated grouped
-        -- pass: a per-chain LATERAL would rescan public.prices once per chain
-        -- and times out on the 13.8M-row test DB (measured).
-        -- #61: gate_verified is the verification status of the SERVED date.
-        -- 'A1 NOT enforced' is the token cjena_etl/fold.py writes into
-        -- fold_runs.gate_reason for every allow_missing_checks=True run; the
-        -- ETL docstring makes that label a contract. PK (chain_id, price_date)
-        -- => at most one row per date => ORDER BY ... LIMIT 1 has no ties.
-        -- A gated fold that passed with advisory reasons still has gate_reason
-        -- without the token => verified.
-        SELECT c.code,
-               GREATEST(lr.price_date, px.latest_price) AS latest_date,
-               CASE
-                   WHEN lr.price_date IS NULL AND px.latest_price IS NULL
-                       THEN NULL
-                   WHEN lr.price_date IS NOT NULL
-                        AND (px.latest_price IS NULL
-                             OR lr.price_date >= px.latest_price)
-                       THEN lr.gate_reason IS NULL
-                            OR lr.gate_reason NOT LIKE '%A1 NOT enforced%'
-                   ELSE false
-               END AS gate_verified
-        FROM public.chains c
-        LEFT JOIN LATERAL (
-            SELECT fr.price_date, fr.gate_reason
-            FROM cjena.fold_runs fr
-            WHERE fr.chain_id = c.id
-              AND fr.verdict = 'folded'
-            ORDER BY fr.price_date DESC
-            LIMIT 1
-        ) lr ON true
-        LEFT JOIN (
-            SELECT cp.chain_id, max(p.price_date) AS latest_price
-            FROM public.prices p
-            JOIN public.chain_products cp ON cp.id = p.chain_product_id
-            GROUP BY cp.chain_id
-        ) px ON px.chain_id = c.id
-        ORDER BY c.code
-        """,
-        # cjena-hr#860: per-endpoint timeout override (see constant above).
-        set_config=[("statement_timeout", _FRESHNESS_STATEMENT_TIMEOUT_MS)],
-    )
+    db = _v2db()
+    rows: list[Any] | None = None
+    try:
+        rows = await db.fetch(_FRESHNESS_SUMMARY_SQL)
+    except (UndefinedTableError, InsufficientPrivilegeError):
+        # Summary table not migrated yet, or this role cannot read it:
+        # degrade to the legacy query rather than 500.
+        rows = None
+    if rows is None or not any(r["summary_price"] is not None for r in rows):
+        # The summary query is FROM public.chains LEFT JOIN ..., so it
+        # returns one row per chain EVEN when cjena.chain_latest_price is
+        # empty — and then every summary_price is NULL (the prices side is
+        # absent). Fall back to the legacy grouped scan in that case (and
+        # when the table is missing), so a freshly-migrated-but-unseeded DB
+        # serves exactly the dates it served before. cjena-hr#860: the
+        # legacy path keeps the per-endpoint statement_timeout override.
+        rows = await db.fetch(
+            _FRESHNESS_LEGACY_SQL,
+            set_config=[("statement_timeout", _FRESHNESS_STATEMENT_TIMEOUT_MS)],
+        )
     chains_out = []
     global_latest: dt.date | None = None
     today = dt.date.today()

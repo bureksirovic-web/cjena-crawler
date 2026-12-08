@@ -80,6 +80,7 @@ class _FakeConn:
         count_rows=(),
         chains=None,
         existing_rows=(),
+        clp_exists=False,
     ):
         self.schema_ok = schema_ok
         self.can_insert = can_insert
@@ -88,12 +89,17 @@ class _FakeConn:
         self.count_rows = list(count_rows)
         self.chains = list(chains or [])
         self.existing_rows = list(existing_rows)
+        self.clp_exists = clp_exists
         self.executed = []
+        self.summary_executed = []
         self.in_transaction = False
 
     async def fetchval(self, sql, *args):
-        assert "to_regnamespace" in sql
-        return self.schema_ok
+        if "to_regnamespace" in sql:
+            return self.schema_ok
+        if "to_regclass" in sql:  # issue #168 summary-table probe
+            return self.clp_exists
+        raise AssertionError(f"unexpected fetchval: {sql}")
 
     async def fetchrow(self, sql, *args):
         assert "has_table_privilege" in sql
@@ -106,7 +112,7 @@ class _FakeConn:
             return self.chains
         if "count(DISTINCT p.store_id)" in sql:  # step 2: counts
             return self.count_rows
-        assert "public.prices" in sql  # step 1: dated
+        assert "public.prices" in sql  # step 1: dated / summary max
         return self.dated_rows
 
     @asynccontextmanager
@@ -118,8 +124,12 @@ class _FakeConn:
             self.in_transaction = False
 
     async def execute(self, sql, *args):
-        assert "INSERT INTO cjena.fold_runs" in sql
-        self.executed.append(args)
+        if "INSERT INTO cjena.fold_runs" in sql:
+            self.executed.append(args)
+        elif "INSERT INTO cjena.chain_latest_price" in sql:  # issue #168
+            self.summary_executed.append(args)
+        else:
+            raise AssertionError(f"unexpected execute: {sql}")
 
     async def close(self):
         pass
@@ -278,3 +288,79 @@ def test_plan_skips_gate_verdict_rows(capsys):
     plan = asyncio.run(bf.build_plan(conn, None))
     assert plan[0]["action"].startswith("SKIP")
     assert "folded" in plan[0]["action"]
+
+
+# ---------------------------------------------------------------------------
+# Issue #168: the cjena.chain_latest_price summary seed.
+# ---------------------------------------------------------------------------
+
+
+def test_summary_upsert_sql_is_the_importer_monotone_greatest():
+    # Single source of truth: the script reuses the importer's upsert, so the
+    # two writers can never drift apart. Pin the GREATEST monotonicity.
+    assert bf.SUMMARY_UPSERT_SQL is _importer.CHAIN_LATEST_PRICE_UPSERT_SQL
+    assert "ON CONFLICT (chain_id) DO UPDATE" in bf.SUMMARY_UPSERT_SQL
+    assert "GREATEST(cjena.chain_latest_price.latest_price" in bf.SUMMARY_UPSERT_SQL
+
+
+def test_seed_skips_gracefully_when_summary_table_absent():
+    conn = _FakeConn(clp_exists=False)
+    rc = asyncio.run(bf.seed_chain_latest_price(conn, apply=True))
+    assert rc == 0
+    assert conn.summary_executed == []
+
+
+def test_seed_dry_run_writes_nothing_but_announces(capsys):
+    conn = _FakeConn(clp_exists=True)
+    rc = asyncio.run(bf.seed_chain_latest_price(conn, apply=False))
+    assert rc == 0
+    assert conn.summary_executed == []
+    out = capsys.readouterr().out
+    assert "DRY RUN" in out
+    assert "cjena.chain_latest_price" in out
+
+
+def test_seed_apply_writes_one_row_per_chain_in_one_transaction():
+    d = date(2026, 12, 6)
+    conn = _FakeConn(
+        clp_exists=True,
+        dated_rows=[
+            {"chain_id": 1, "price_date": d},
+            {"chain_id": 2, "price_date": date(2026, 12, 5)},
+        ],
+    )
+    rc = asyncio.run(bf.seed_chain_latest_price(conn, apply=True))
+    assert rc == 0
+    assert not conn.in_transaction  # transaction committed and closed
+    assert len(conn.summary_executed) == 2
+    assert {args[0] for args in conn.summary_executed} == {1, 2}
+
+
+def test_run_apply_seeds_summary_even_when_all_fold_rows_skipped(monkeypatch):
+    # Every chain already has a gated fold row -> no fold_runs writes, but
+    # the summary still seeds (issue #168 is independent of the gate rows).
+    d = date(2026, 12, 6)
+    conn = _FakeConn(
+        clp_exists=True,
+        dated_rows=[{"chain_id": 2, "price_date": d}],
+        count_rows=[
+            {"chain_id": 2, "price_date": d, "n_prices": 5, "n_stores": 1},
+        ],
+        chains=[{"id": 2, "code": "boso"}],
+        existing_rows=[
+            {
+                "chain_id": 2,
+                "price_date": d,
+                "verdict": "folded",
+                "gate_reason": None,
+            },
+        ],
+    )
+    _patch_connect(monkeypatch, conn)
+    rc = asyncio.run(
+        bf.run("postgresql://cjena_rw:pw@h/db", apply=True, target_date=None)
+    )
+    assert rc == 0
+    assert conn.executed == []  # fold row skipped (gated)
+    assert len(conn.summary_executed) == 1  # but the summary still seeds
+    assert conn.summary_executed[0][0] == 2

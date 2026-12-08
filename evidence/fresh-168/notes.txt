@@ -1,0 +1,34 @@
+# fix-168 evidence notes (lane fix-168-freshness-r2)
+
+## BEFORE (legacy grouped scan, prod cjena, read-only)
+- Canonical measurement (earlier this lane, plain EXPLAIN ANALYZE): **4887.585 ms**.
+- Re-measurements this session (cache state varied): 9070 ms (before_explain_analyze_prod_clean.txt),
+  10487 ms with BUFFERS+JIT instrumentation (before_explain_analyze_prod.txt).
+- Shape confirmed: Parallel Seq Scan on public.prices (45.7M rows) + Parallel Hash Join
+  on chain_products, recomputed on EVERY /v2/freshness/ call. This is the ~4.9 s the issue reports.
+
+## AFTER (summary path, scratch cjena_fix168_scratch, prod-sized)
+- verify_summary_path.txt: summary query ran, legacy did NOT, output byte-identical to
+  old-ref-clean.txt for all 36 chains, **p50 = 0.3–0.5 ms over 5 calls** (pooled connection,
+  so latency excludes connection setup and is comparable to the query-only BEFORE numbers).
+  ~10,000x faster than the legacy scan; far under the 100 ms acceptance bar.
+- Fallback proven: with cjena.chain_latest_price DROPPED, the endpoint attempts the summary
+  query (fails: no table), falls back to the legacy grouped scan, and output is STILL
+  byte-identical — rollback safety confirmed on the prod-sized data.
+
+## Scratch DB setup
+- cjena_fix168_scratch restored from a prod pg_dump of public.prices: 45,677,879 rows
+  (exact prod match), max price_date 2026-12-06; chains 36, chain_products 977,199,
+  fold_runs 36 — all match prod.
+- Migration service/db/migrations/2026-12-08_chain_latest_price.sql applied on scratch
+  (CREATE TABLE + conditional GRANTs); PK + FK confirmed; cjena_ro/cjena_rw grants confirmed.
+- Summary seeded: 36 rows (one per chain), exact per-chain max(price_date).
+
+## Acceptance criteria status
+1. p50 < 100 ms on prod-size DB (5 calls): **PASS** (0.3–0.5 ms).
+2. Output byte-identical to old-ref.txt for all 36 chains: **PASS** (summary path AND fallback).
+3. Migration additive, rollback = drop table + revert query: **PASS** (migration is
+   CREATE TABLE IF NOT EXISTS + conditional GRANTs; rollback = DROP TABLE; endpoint keeps
+   _FRESHNESS_LEGACY_SQL verbatim for revert).
+4. Tests: import updates summary / freshness reads it / empty summary falls back: **PASS**
+   (tests/test_freshness_import.py, tests/test_freshness_summary.py, tests/test_freshness_backfill.py).
