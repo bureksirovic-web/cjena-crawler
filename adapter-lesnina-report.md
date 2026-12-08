@@ -11,10 +11,13 @@ Lesnina XXXL price-list adapter for the NN 101/2026 mandate. Lane
 directory index at `https://www.xxxlesnina.hr/cjenici/` is an nginx
 autoindex (200 with any UA, measured 2026-12-08) listing 384 files: one
 CSV per store per day for 14 store identities (13 physical + 1 webshop),
-over a rolling window of ~a month. The CSV downloads sit behind a
-Cloudflare challenge that 403s non-browser clients (measured 2026-12-08:
-httpx default UA 403, browser UA 200), so the adapter sets a browser UA
-and retries 403 as a rate limit (Pevex convention). No blocker remains.
+over a rolling window of ~a month. On their correct paths the files answer
+any UA (re-measured 2026-12-08); the adapter still sets a browser UA and
+retries 403 as a rate limit (Pevex convention) because Cloudflare 403s
+non-browser clients on some site paths. One site quirk matters: file names
+requested without the `/cjenici/` directory fall through to the webshop SPA
+(200 + HTML), so the adapter joins index hrefs with `urljoin` and skips
+HTML responses. No blocker remains.
 
 ## What changed
 
@@ -87,7 +90,7 @@ and retries 403 as a rate limit (Pevex convention). No blocker remains.
 | URL | Status |
 |---|---|
 | `https://www.xxxlesnina.hr/cjenici/` (index) | 200, 68,995 bytes, any UA |
-| `.../cjenici/36998794856_prodavaonica_Lesnina_Globetka_BB_40000_Cakovec_KC_0001_20261207_203008.csv` | 200, 17,422,896 bytes (browser UA); 403 with httpx default UA |
+| `.../cjenici/36998794856_prodavaonica_Lesnina_Globetka_BB_40000_Cakovec_KC_0001_20261207_203008.csv` | 200, 17,422,896 bytes (any UA, re-measured 2026-12-08) |
 | `.../cjenici/webshop_Lesnina_Slavonska_avenija_106_10373_Ivanja_Reka_XL_0001_20261110_233643.csv` | 200, 16,772,352 bytes |
 
 ## Fixtures (trimmed, both days)
@@ -101,7 +104,7 @@ plain row, DA sale row with anchor, DA sale row with empty anchor,
 empty-barcode row, all-zeros-barcode row, and rows with non-empty units
 (m, l, KG, m², KPU).
 
-## Tests (`tests/crawler/store/test_lesnina_xxxl.py`, 26 tests)
+## Tests (`tests/crawler/store/test_lesnina_xxxl.py`, 27 tests)
 
 Parser unit tests against **both** real fixtures: every row parses;
 price/unit_price as 2-decimal Decimals; unit_price fallback; barcode
@@ -118,24 +121,36 @@ browser UA set; `REQUEST_DELAY >= 2.0`.
 
 ```
 uv run --frozen ruff check              → All checks passed!
-uv run --frozen ruff format --check     → 2 files already formatted
+uv run --frozen ruff format --check     → all files formatted
 uv run --frozen ty check                → All checks passed!
 uv run --frozen pytest -q -o addopts= tests/crawler/store/test_lesnina_xxxl.py
-                                        → 26 passed
+                                        → 27 passed
 ```
 
 **Scratch-DB import proof** (`evidence/adapter-lesnina/scratch-import.txt`,
 script `evidence/adapter-lesnina/scratch_import_proof.py`): the live cjena
-DB was never touched. The first run's live crawl hit the Cloudflare 403
-(default UA) and fell back to the cached real file, which is what exposed
-the UA requirement; the adapter was fixed (browser UA, 403 retried) and
-the proof re-runs the live crawl. At commit time the first run's importer
-was still inserting rows into the scratch DB (measured: 135,891 products
-inserted, 0 errors; the run completes in the background and the final
-counts are appended to the evidence file by the lane's last step). The
-live crawl of 2026-12-07 yielded the store file (181,643 products parsed
-from the real source). Scratch DB and role are per-run private
-(`tests/_db_provision.py`, #193 pattern) and dropped on teardown.
+DB was never touched. The live crawl of 2026-12-07 fetched the store file
+from the real source (181,643 products parsed by the adapter), the archive
+was written through `ChainWriter` in the `crawl_chain` layout, and a
+private scratch DB and role were provisioned via `tests/_db_provision.py`
+(#193 pattern). The importer ran against the scratch DB with
+`DB_DSN`; the scratch database had `synchronous_commit=off` set (durability
+is irrelevant for scratch and the importer inserts EANs one row at a time).
+Final counts and the deprovision confirmation are in the evidence file.
+
+**Bug found and fixed during proofing (2026-12-08):** the first live proof
+run downloaded HTML instead of CSV for every store. Root cause: the index
+hrefs are relative to `/cjenici/`, and the first implementation built the
+file URLs as `BASE_URL + "/" + filename`, dropping the directory. The site
+answers unknown paths with the webshop SPA at 200 + HTML, so the failure
+looked like a format change. Fixed with `urljoin(INDEX_URL, href)`, plus a
+content guard: a response whose first line starts with `<` is logged and
+skipped instead of parsed. Both the index URL shape and the HTML guard are
+tested. The earlier "Cloudflare 403 on CSV downloads" observation was
+confounded by the same wrong-path bug: on the correct paths the files
+answer any UA (re-measured 2026-12-08: httpx default and browser UA both
+200 + CSV, 3/3 each). The browser UA and the 403-retry are kept as
+defence in depth (Cloudflare 403s non-browser clients on some site paths).
 
 ## Acceptance criteria and proving commands
 

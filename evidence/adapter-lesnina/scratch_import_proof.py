@@ -140,6 +140,12 @@ log(
     f"DSN:              postgresql://{prov.role}:<password>@127.0.0.1:5432/{prov.database}"
 )
 
+# Durability is irrelevant for a scratch DB, and the importer inserts EANs
+# one row at a time; without this the per-row fsync dominates the runtime
+# (measured ~500-3,000 rows/min under load). Turn it off for the database.
+su(f"ALTER DATABASE {prov.database} SET synchronous_commit = off")
+log("synchronous_commit=off set for the scratch database")
+
 # schema_ready.py requires the trigram index and the function proconfig,
 # which psql.sql alone does not produce on a fresh database. Apply them.
 su(

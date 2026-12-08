@@ -2,7 +2,7 @@ import datetime
 import logging
 import re
 from typing import Generator, Optional
-from urllib.parse import unquote
+from urllib.parse import unquote, urljoin
 
 from bs4 import BeautifulSoup
 
@@ -37,14 +37,18 @@ class LesninaXxxlCrawler(BaseCrawler):
     Crawler for Lesnina XXXL price lists.
 
     Lesnina publishes one CSV per store per day under an ungated directory
-    index at https://www.xxxlesnina.hr/cjenici/ (nginx autoindex; the index
-    accepts any user agent, verified 2026-12-08). The CSV downloads sit
-    behind a Cloudflare challenge that 403s non-browser clients (measured
-    2026-12-08), so a browser user agent is required and a 403 is retried as
-    a rate limit rather than treated as a ban. Each file covers one store;
-    the file name carries the store type, address and the chain's store
-    code. The index keeps a rolling window of roughly a month, and a store
-    may be re-uploaded several times in one day (the latest upload wins).
+    index at https://www.xxxlesnina.hr/cjenici/ (nginx autoindex; verified
+    2026-12-08: 200 with any user agent, and the files themselves answer
+    any UA on their correct paths). Two site quirks, both measured
+    2026-12-08: a request for a price-list file name WITHOUT the /cjenici/
+    directory falls through to the webshop SPA, which answers 200 with an
+    HTML page instead of the file; and Cloudflare 403s non-browser clients
+    on some site paths, so a browser UA is set and a 403 is retried as a
+    rate limit rather than treated as a ban (Pevex convention). Each file
+    covers one store; the file name carries the store type, address and the
+    chain's store code. The index keeps a rolling window of roughly a month,
+    and a store may be re-uploaded several times in one day (the latest
+    upload wins).
 
     The CSVs are UTF-8 without BOM (the services lists have a BOM but are
     not ingested), semicolon-separated, with the NN 101/2026 header:
@@ -80,9 +84,10 @@ class LesninaXxxlCrawler(BaseCrawler):
     BASE_URL = "https://www.xxxlesnina.hr"
     INDEX_URL = f"{BASE_URL}/cjenici/"
 
-    # Cloudflare answers the CSV downloads with a 403 challenge to non-browser
-    # clients (measured 2026-12-08: httpx default UA 403, browser UA 200);
-    # the directory index itself accepts any UA. A browser UA is required.
+    # Cloudflare answers some site paths with a 403 challenge to non-browser
+    # clients (measured 2026-12-08); the price-list files themselves accept
+    # any UA. A browser UA is set anyway, and a 403 is retried as a rate
+    # limit rather than treated as a ban.
     USER_AGENT = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
         "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -210,7 +215,12 @@ class LesninaXxxlCrawler(BaseCrawler):
             code = m["code"]
             time = m["time"]
             if code not in chosen or time > chosen[code][0]:
-                chosen[code] = (time, self.BASE_URL + "/" + filename)
+                # The hrefs are relative to the index directory; urljoin
+                # keeps the /cjenici/ path, which the site needs: a request
+                # for the same file name without the directory falls through
+                # to the webshop SPA, which answers 200 with an HTML page
+                # instead of the file (measured 2026-12-08).
+                chosen[code] = (time, urljoin(self.INDEX_URL, href))
 
         if not chosen:
             raise ValueError(
@@ -293,6 +303,11 @@ class LesninaXxxlCrawler(BaseCrawler):
             return None
 
         header = text.splitlines()[0] if text else ""
+        if header.lstrip()[:1] == "<":
+            # The site answers unknown paths with the webshop SPA page (200 +
+            # HTML), so a wrong URL looks like a success until parsed.
+            logger.warning(f"{url} returned HTML, not a price list; ignoring")
+            return None
         if "\t" in header:
             delimiter = "\t"
         elif ";" in header:

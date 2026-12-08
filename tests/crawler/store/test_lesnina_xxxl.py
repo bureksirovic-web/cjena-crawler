@@ -245,11 +245,15 @@ def make_offline_crawler(crawler: LesninaXxxlCrawler) -> LesninaXxxlCrawler:
 
 
 def test_get_index_latest_upload_wins(crawler):
-    """A store re-uploaded twice in one day contributes only the latest."""
+    """A store re-uploaded twice in one day contributes only the latest.
+
+    The URL must keep the /cjenici/ directory: the same file name without
+    it falls through to the webshop SPA (200 + HTML).
+    """
     crawler = make_offline_crawler(crawler)
     urls = crawler.get_index(datetime.date(2026, 12, 7))
     assert urls == [
-        "https://www.xxxlesnina.hr/36998794856_prodavaonica_Lesnina_"
+        "https://www.xxxlesnina.hr/cjenici/36998794856_prodavaonica_Lesnina_"
         "Globetka_BB_40000_Cakovec_KC_0001_20261207_203008.csv"
     ]
 
@@ -269,7 +273,7 @@ def test_get_store_prices_parses_and_builds_store(crawler):
 
     crawler.client = httpx.Client(transport=httpx.MockTransport(handler))
     url = (
-        "https://www.xxxlesnina.hr/36998794856_prodavaonica_Lesnina_"
+        "https://www.xxxlesnina.hr/cjenici/36998794856_prodavaonica_Lesnina_"
         "Globetka_BB_40000_Cakovec_KC_0001_20261207_203008.csv"
     )
     store = crawler.get_store_prices(url)
@@ -278,6 +282,22 @@ def test_get_store_prices_parses_and_builds_store(crawler):
     assert store.store_id == "KC"
     assert len(store.items) == 1
     assert store.items[0].price == Decimal("10.00")
+
+
+def test_html_response_is_not_parsed_as_csv(crawler):
+    """The SPA catch-all answers 200 + HTML for wrong URLs; skip it."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, text="<!doctype html><html><head></head></html>", request=request
+        )
+
+    crawler.client = httpx.Client(transport=httpx.MockTransport(handler))
+    url = (
+        "https://www.xxxlesnina.hr/cjenici/36998794856_prodavaonica_Lesnina_"
+        "Globetka_BB_40000_Cakovec_KC_0001_20261207_203008.csv"
+    )
+    assert crawler.get_store_prices(url) is None
 
 
 def test_get_store_prices_403_retried_not_banned(crawler):
