@@ -1,0 +1,32 @@
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+______________ test_malformed_registrations_do_not_consume_budget ______________
+
+client = <starlette.testclient.TestClient object at 0x7fca473ce3c0>
+
+    def test_malformed_registrations_do_not_consume_budget(client):
+        """#132 core regression: 5x 422, then the 6th (valid) still succeeds.
+    
+        Pre-fix (limiter as route dependency): the five malformed POSTs each
+        consumed a slot, so the sixth — valid — got 429. The issue's probe.
+        """
+        codes = [client.post("/v2/users/", json=MALFORMED).status_code for _ in range(5)]
+        assert codes == [422] * 5, codes
+        r = client.post("/v2/users/", json={"name": "Ana Banić"})
+>       assert r.status_code == 201, r.text
+E       AssertionError: {"detail":"Rate limit exceeded — try again later."}
+E       assert 429 == 201
+E        +  where 429 = <Response [429 Too Many Requests]>.status_code
+
+tests/test_register_422_budget_132.py:129: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  service.ratelimit:ratelimit.py:80 rate_limit_denial key=testclient window_hits=5 max_requests=5 retry_after=3600.0s
+=============================== warnings summary ===============================
+tests/test_register_422_budget_132.py::test_malformed_registrations_do_not_consume_budget
+  /home/tomi/worktrees/cjena-crawler/rate-limit-422-132/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_register_422_budget_132.py::test_malformed_registrations_do_not_consume_budget
+1 failed, 1 passed, 1 warning in 0.46s
