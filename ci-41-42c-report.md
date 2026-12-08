@@ -14,9 +14,20 @@
 - **build job**: `postgres:16-alpine` service container (health-checked); provisioning step (fail-closed) loads `service/db/psql.sql` into `cjena_api_test`/`cjena`/`cjena_register_test`, creates roles `cjena_ro`/`cjena_rw`/`cjena_reg` with per-run random passwords, writes `/etc/cjena/*.cred` in systemd-creds format with round-trip decrypt verification, and probes `sudo -u postgres psql`; env sets `CJENA_CI_DSN` + all four `CJENA_REQUIRE_*_DB=1`.
 - **conftest fail-closed guard**: session-level backstop — any DB-availability skip (matched by reason markers) while a require flag is set → session exit 1 with a banner listing nodeids. Data-dependent skips stay tolerated.
 - **tests/_db_provision.py**: `CJENA_CI_DSN` TCP mode for provisioning; rig path unchanged when unset.
-- **gitleaks job**: pinned 8.30.1 + checksum verify, `fetch-depth: 0`, refs pruned to HEAD-reachable, `--redact`, one inline accepted-baseline entry (single `generic-api-key` false positive on deleted fixture data, commit 1bf930c6); anything outside the baseline fails red.
-- **pip-audit job**: `uv export --frozen --no-emit-project` → `pip-audit --strict`, empty-export guard.
-- Plus `permissions: contents: read`, concurrency cancel, 30-min timeout.
+- **gitleaks / pip-audit jobs**: these landed on main separately (#103) while this
+  lane was in flight; the rebase onto gh/main (2d56ff5, 2026-12-08) took main's
+  merged versions — pinned 8.30.1 + checksum verify, `fetch-depth: 0`, refs
+  pruned to HEAD-reachable, `--redact`, fingerprint-scoped `.github/workflows/
+  gitleaksignore` (one verified false positive: the public Azure Application
+  Insights telemetry key in eaf93be's evidence); pip-audit via
+  `uv export --frozen --no-emit-project` → `pip-audit==2.10.1 --strict` with
+  libxml2/libxslt dev headers and an empty-export guard. The lane's earlier
+  inline-baseline approach is superseded; the original measurement is kept in
+  `evidence/ci-41-42/`. Workflow-level `permissions:`/`concurrency:` blocks:
+  main's #103 deliberately keeps the build job at its pre-#42 defaults, so the
+  rebase resolution dropped the lane's workflow-level blocks (the build job's
+  30-min timeout stays). The bakmaz false positive (commit 1bf930c6) is not
+  reachable from this branch after the rebase, so it needs no ignore entry.
 
 ## Check results (all local, on the committed tree)
 
@@ -43,3 +54,61 @@ No postgres service container was needed locally: the rig's own postgres (:5432)
 
 - PR #58 body carries `Fixes bureksirovic-web/cjena-crawler#41` and `...#42`; issues auto-close on merge. No `gh issue close` used.
 - Old branch `lane/ci-41-42` (5 stale commits) untouched; can be pruned after merge.
+## 2026-12-08 update — seed fixture + full provisioning (issues #41/#42 close-out)
+
+CI run 47895324554 failed 43 tests / 12 errors because provisioning loaded
+only `service/db/psql.sql` — no `cjena` schema, no fixture data, and the
+`cjena_reg` grants leaked write access beyond `users`. Fixed in two files:
+
+### `service/db/cjena_seed.sql` (new, deterministic fixture)
+
+Generated, public-data-only, no secrets. Loads idempotently (TRUNCATE
+first) into `cjena_api_test` AND `cjena`:
+
+- 6 chains (lidl, konzum, ntl, studenac, tommy, boso); 55 stores incl.
+  geocoded ring stores for the four storeless plan-radius towns and a
+  Varaždin store; boso geocoded but unmapped (AC1 chain-filter case).
+- 10 products with valid EAN-13 check digits; 11 chain_products (incl.
+  two KLARA rows sharing demo EAN 3858881320017 for v1 tost/toast/klara
+  acceptance); prices, chain_stats (6 chains @ 2026-12-06) and
+  chain_prices (11 rows @ 2026-12-06) so the v1 search EXISTS gate passes.
+- `cjena.store_town`: 54 rows — zagreb strictly largest (51 > 50 raw cap),
+  virovitica 2, varazdin 1; ring stores unmapped.
+- `cjena.price_spans` mirror `public.prices` (open spans per latest row,
+  closed spans for superseded rows) so `spans_to_days` reproduces the
+  independent prices computation exactly (verified: 1.39/1.39/12 both sides).
+- `cjena.fold_runs`: all 6 chains folded @ 2026-12-06, gate_reason NULL
+  (freshness endpoint); `cjena.compute_chain_weekly('2026-11-30')`
+  materialised (national-history test).
+- Fixture determinism verified against the EXACT `seeded`-fixture SQL:
+  anchor_ean = kruh (only dated-anchor EAN), popular max = milk (12 town
+  stores, unique), differing = milk (zagreb 1.39 ≠ national 1.19) ⇒
+  town_ean = milk. Trgm band verified: max similarity vs 'mljeko' over all
+  seeded names = 0.2381 ∈ [0.15, 0.3); every TEST_DB_NONEMPTY issue query
+  LIKE-matches ≥ 1 row. Basket pair: milk priced at all 12 lidl-zagreb
+  stores, kruh at 5 (strictly fewer). AC2 selector = apsevci, AC3 =
+  orahovica; plan-radius rings: apsevci/arapovac/gornji-bogicevci ≤ 15 km,
+  begluci > 15 ≤ 30 km with a priced EAN in each ring.
+
+### `.github/workflows/ci.yml` provisioning changes
+
+- New step 2b: loads `cjena_schema.sql` + `cjena_seed.sql` into
+  `cjena_api_test` AND `cjena`, fail-closed (`ON_ERROR_STOP`, no tolerance).
+- `DROP ROLE IF EXISTS cjena_wrong_role` (wrong-role reg test expects it).
+- `cjena_ro`: + USAGE/SELECT on the `cjena` schema (history/freshness
+  endpoints read price_spans/fold_runs/chain_weekly/store_town).
+- `cjena_rw`: + USAGE on `cjena` schema + DML on `cjena.fold_runs`.
+- `cjena_reg`: narrowed from ALL TABLES to `users`-only INSERT+SELECT +
+  `users_id_seq` USAGE, mirroring `ops/provision-reg-role.sql` — the old
+  grant leaked write access to chains/products.
+
+### Verification (targeted, container `cjena-ci-verify-58`, port 55433)
+
+Mirrors the CI service container (postgres:16-alpine, non-standard port).
+Schema + seed load COMMIT-clean into both DBs; every grant statement
+applied and functionally probed per role (ro reads cjena schema + is
+denied writes; rw writes chains/fold_runs/products; reg inserts users,
+is denied chains UPDATE and users DELETE — the latter is the behaviour
+`test_role_delete_on_users_denied` pins). `ruff check`, `ruff format
+--check`, `ty check` all green on the committed tree. Full pytest run
+deferred to CI per operator deadline (targeted verification only).

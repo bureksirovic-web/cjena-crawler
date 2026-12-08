@@ -159,8 +159,24 @@ jobs:
           done
           echo "schema loaded into cjena_api_test, cjena, cjena_register_test"
 
+          # 2b) Issue #41/#42: the cjena-schema DDL and the deterministic
+          #     test fixture seed. Loaded into cjena_api_test AND cjena —
+          #     the live-DB tests derive base+"/cjena" from the test DSN
+          #     and RUN against it (fail-closed, no silent skips). The
+          #     seed calls cjena.compute_chain_weekly, so schema first.
+          #     Fail-closed: ON_ERROR_STOP, no tolerated errors.
+          for db in cjena_api_test cjena; do
+            psql -h localhost -U postgres -d "$db" -q -v ON_ERROR_STOP=1 \
+              -f service/db/cjena_schema.sql \
+              -f service/db/cjena_seed.sql
+          done
+          echo "cjena schema + seed loaded into cjena_api_test, cjena"
+
           # 3) Roles with per-run random passwords (lowercase hex, DDL-safe).
           #    Fresh ephemeral container: plain CREATE ROLE, no ALTER.
+          #    cjena_wrong_role must NOT exist: the wrong-role registration
+          #    test rebuilds the reg DSN with it and expects refusal.
+          Q -d postgres -c "DROP ROLE IF EXISTS cjena_wrong_role"
           for role in cjena_ro cjena_rw cjena_reg; do
             pw=$(openssl rand -hex 16)
             umask 077
@@ -168,16 +184,21 @@ jobs:
             Q -d postgres -c "CREATE ROLE $role LOGIN PASSWORD '$pw' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS"
           done
 
-          # 4) Grants. cjena_ro: SELECT-only (the conftest's ro pattern).
-          #    cjena_rw: DML on the test DB (add_ean / fold-visibility
-          #    tests write). cjena_reg: INSERT+SELECT on the registration
-          #    DB, mirroring ops/provision-reg-role.sql (which targets the
-          #    literal live DB name and is NOT edited here).
+          # 4) Grants. cjena_ro: SELECT-only on public AND the cjena schema
+          #    (history/freshness endpoints read cjena.price_spans,
+          #    cjena.fold_runs, cjena.chain_weekly, cjena.store_town).
+          #    cjena_rw: DML on public in the test DB (add_ean /
+          #    fold-visibility tests write) plus INSERT/DELETE on
+          #    cjena.fold_runs (test_fold_visibility). cjena_reg:
+          #    INSERT+SELECT on public.users ONLY + users_id_seq USAGE,
+          #    mirroring ops/provision-reg-role.sql (which targets the
+          #    literal live DB name and is NOT edited here) — the previous
+          #    ALL-TABLES grant leaked write access to chains/products.
           for db in cjena_api_test cjena; do
-            Q -d "$db" -c "GRANT CONNECT ON DATABASE $db TO cjena_ro; GRANT USAGE ON SCHEMA public TO cjena_ro; GRANT SELECT ON ALL TABLES IN SCHEMA public TO cjena_ro; GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO cjena_ro; ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT ON TABLES TO cjena_ro; ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT ON SEQUENCES TO cjena_ro"
+            Q -d "$db" -c "GRANT CONNECT ON DATABASE $db TO cjena_ro; GRANT USAGE ON SCHEMA public TO cjena_ro; GRANT SELECT ON ALL TABLES IN SCHEMA public TO cjena_ro; GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO cjena_ro; GRANT USAGE ON SCHEMA cjena TO cjena_ro; GRANT SELECT ON ALL TABLES IN SCHEMA cjena TO cjena_ro; GRANT SELECT ON ALL SEQUENCES IN SCHEMA cjena TO cjena_ro; ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT ON TABLES TO cjena_ro; ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT ON SEQUENCES TO cjena_ro; ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA cjena GRANT SELECT ON TABLES TO cjena_ro; ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA cjena GRANT SELECT ON SEQUENCES TO cjena_ro"
           done
-          Q -d cjena_api_test -c "GRANT CONNECT ON DATABASE cjena_api_test TO cjena_rw; GRANT USAGE ON SCHEMA public TO cjena_rw; GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public TO cjena_rw; GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO cjena_rw; ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON TABLES TO cjena_rw; ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO cjena_rw"
-          Q -d cjena_register_test -c "GRANT CONNECT ON DATABASE cjena_register_test TO cjena_reg; GRANT USAGE ON SCHEMA public TO cjena_reg; GRANT INSERT, SELECT ON ALL TABLES IN SCHEMA public TO cjena_reg; GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO cjena_reg; ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT INSERT, SELECT ON TABLES TO cjena_reg; ALTER DEFAULT PRIVILEGES FOR ROLE postgres GRANT USAGE, SELECT ON SEQUENCES TO cjena_reg"
+          Q -d cjena_api_test -c "GRANT CONNECT ON DATABASE cjena_api_test TO cjena_rw; GRANT USAGE ON SCHEMA public TO cjena_rw; GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public TO cjena_rw; GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO cjena_rw; GRANT USAGE ON SCHEMA cjena TO cjena_rw; GRANT SELECT, INSERT, UPDATE, DELETE ON cjena.fold_runs TO cjena_rw; ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE ON TABLES TO cjena_rw; ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO cjena_rw"
+          Q -d cjena_register_test -c "GRANT CONNECT ON DATABASE cjena_register_test TO cjena_reg; GRANT USAGE ON SCHEMA public TO cjena_reg; GRANT INSERT, SELECT ON TABLE public.users TO cjena_reg; GRANT USAGE ON SEQUENCE public.users_id_seq TO cjena_reg"
 
           # 5) Credential files in the rig's systemd-creds format, so the
           #    suite's existing resolution paths (sudo systemd-creds
