@@ -15,9 +15,16 @@ Mandatory rules honored (issue #178):
 - raw HTML is cached on disk under <cache-dir>; a cached page is never
   re-fetched within CACHE_MAX_AGE_DAYS (30) days.
 - resumable: progress.jsonl plus the cache; a re-run continues, not restarts.
+  A batch's progress record is written only AFTER its staging DB write
+  succeeds, so a crash mid-run re-processes the batch instead of dropping its
+  facts (S2-2).
 - facts only: marketing descriptions, ratings and chain photos are never
   stored or re-hosted; image_url is kept as a link pointer, image_license
   stays NULL, and the "Pogledaj u trgovini" link goes to the chain page.
+
+The live cjena DB is read-only. Its DSN is never hard-coded: set CJENA_RO_DSN,
+or the rig credential /etc/cjena/ro-db-password.cred is decrypted with
+systemd-creds (resolve_live_dsn). All fact writes go to cjena_facts_konzum.
 
 Usage:
   uv run python scripts/konzum_facts.py                 # full run (resumable)
@@ -34,7 +41,9 @@ import asyncio
 import datetime as dt
 import hashlib
 import json
+import os
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -67,13 +76,37 @@ FETCH_ATTEMPTS = (
 )
 
 DEFAULT_CACHE_DIR = "/home/tomi/Research/jobs/2026-12-06-cjena-hr/pdp-cache"
-LIVE_DSN = (
-    "postgresql://cjena_ro:dd58030e1596c50b3d7df64093f79dee8463af027e0660c4"
-    "@127.0.0.1:5432/cjena"
-)  # READ-ONLY
 STAGING_DSN = (
     "postgresql:///cjena_facts_konzum"  # our own staging DB; all writes go here
 )
+RO_CRED_FILE = "/etc/cjena/ro-db-password.cred"  # rig credential pattern
+
+
+def resolve_live_dsn() -> str:
+    """READ-ONLY live DB DSN, no credential in the repo.
+
+    Order: CJENA_RO_DSN env var, else the rig credential file decrypted with
+    systemd-creds (same pattern as scripts/backfill_freshness.py and the
+    evidence/ loadtests). The role must be SELECT-only (cjena_ro).
+    """
+    dsn = os.environ.get("CJENA_RO_DSN", "")
+    if dsn:
+        return dsn
+    try:
+        pw = subprocess.run(
+            ["sudo", "-n", "systemd-creds", "decrypt", RO_CRED_FILE],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError) as exc:
+        sys.exit(
+            "ERROR: live DB DSN unavailable. Set CJENA_RO_DSN or make the "
+            f"rig credential {RO_CRED_FILE} decryptable (systemd-creds). "
+            f"Detail: {exc}"
+        )
+    return f"postgresql://cjena_ro:{pw}@127.0.0.1:5432/cjena"
+
 
 # EU 1169/2011 Annex II allergens, Croatian keywords (data values, not code).
 ALLERGEN_VOCAB = [
@@ -247,6 +280,38 @@ def fetch_plain(
     return html
 
 
+def robots_blocks_products(robots_text: str) -> list[str]:
+    """Return the Disallow rules that block our crawl targets.
+
+    Standard robots.txt prefix semantics: a rule blocks a request path when
+    the path starts with the rule string. We crawl /web/products pages, so a
+    rule blocks us when it is a prefix of "/web/products" or of
+    "/web/products/<slug>". This includes trailing-slash forms such as
+    "Disallow: /web/products/", which blocks every product page (prefix of
+    "/web/products/<slug>") even though it is not a prefix of the bare
+    "/web/products" path. Rules apply only to User-agent groups that match
+    "*" or our crawler token; an empty Disallow allows everything.
+    """
+    targets = ("/web/products", "/web/products/some-product-slug")
+    ua_token = USER_AGENT.split("/")[0].lower()  # e.g. "cjena-facts-crawler"
+    blocked: list[str] = []
+    agent_matches = False  # current group applies to us?
+    for line in robots_text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        key, _, value = line.partition(":")
+        key, value = key.strip().lower(), value.strip()
+        if key == "user-agent":
+            agent_matches = value == "*" or value.lower().startswith(ua_token)
+            continue
+        if key != "disallow" or not agent_matches or not value:
+            continue
+        if any(t.startswith(value) for t in targets):
+            blocked.append(value)
+    return blocked
+
+
 def robots_allow_products(cache_dir: Path, gate: RateGate) -> bool:
     """Check robots.txt once; /web/products must not be disallowed."""
     text = fetch_plain(ROBOTS_URL, cache_dir, gate, ROBOTS_MAX_AGE_DAYS)
@@ -255,22 +320,9 @@ def robots_allow_products(cache_dir: Path, gate: RateGate) -> bool:
             "WARNING: robots.txt unfetchable; assuming allowed (issue says /web/products is allowed)"
         )
         return True
-    disallowed = []
-    for line in text.splitlines():
-        line = line.strip()
-        if line.lower().startswith("disallow:"):
-            path = line.split(":", 1)[1].strip()
-            if (
-                path
-                and "/web/products".startswith(path.rstrip("/") + "/")
-                or path == "/web/products"
-            ):
-                disallowed.append(path)
-            # also flag exact-path blocks
-            if path and "/web/products" == path:
-                disallowed.append(path)
-    if disallowed:
-        print(f"ERROR: robots.txt disallows /web/products: {disallowed}")
+    blocked = robots_blocks_products(text)
+    if blocked:
+        print(f"ERROR: robots.txt disallows /web/products: {blocked}")
         return False
     return True
 
@@ -651,6 +703,25 @@ async def write_facts(
         await conn.close()
 
 
+async def flush_batch(
+    cache_dir: Path,
+    staging_dsn: str,
+    matched: list[dict],
+    unmatched: list[dict],
+    progress_recs: list[dict],
+) -> None:
+    """Write one batch of facts to staging, THEN record its progress.
+
+    The progress records are appended only after write_facts returns without
+    raising, so a crash between parse and DB write leaves the URL unmarked in
+    progress.jsonl and a re-run re-processes it (S2-2). If write_facts
+    raises, no progress record is written for that batch.
+    """
+    await write_facts(staging_dsn, matched, unmatched)
+    for rec in progress_recs:
+        append_progress(cache_dir, rec)
+
+
 # --------------------------------------------------------------------------
 # Run loop (resumable)
 # --------------------------------------------------------------------------
@@ -707,7 +778,8 @@ async def run(args: argparse.Namespace) -> int:
         f"todo this run: {len(todo)} URLs (skipped {len(sitemap) - len(todo)} already done / out of scope)"
     )
 
-    sku_map = await load_sku_map(args.live_dsn, cache_dir)
+    live_dsn = args.live_dsn or resolve_live_dsn()
+    sku_map = await load_sku_map(live_dsn, cache_dir)
     print(f"sku->ean map: {len(sku_map)} Konzum article codes")
 
     await ensure_staging_schema(args.staging_dsn)
@@ -723,6 +795,17 @@ async def run(args: argparse.Namespace) -> int:
     }
     matched_rows: list[dict] = []
     unmatched_rows: list[dict] = []
+    # Progress records for rows that carry facts are deferred: they are
+    # appended to progress.jsonl only AFTER the staging DB write for their
+    # batch succeeds (S2-2 fix). A crash between parse and write therefore
+    # leaves the URL unmarked, and a re-run re-processes it (the page comes
+    # from cache, so no extra request is made). Records for outcomes that
+    # involve no DB write (http_error/no_product_block/no_facts) are terminal
+    # and safe to append immediately. matched_progress and
+    # unmatched_progress stay index-parallel with matched_rows /
+    # unmatched_rows so each batch can flush exactly its own records.
+    matched_progress: list[dict] = []
+    unmatched_progress: list[dict] = []
     t0 = time.monotonic()
     for i, (url, lastmod) in enumerate(todo, 1):
         html, status = fetch_cached(url, cache_dir, gate, CACHE_MAX_AGE_DAYS)
@@ -761,8 +844,7 @@ async def run(args: argparse.Namespace) -> int:
             parsed["match_method"] = method
             stats["matched"] += 1
             matched_rows.append(parsed)
-            append_progress(
-                cache_dir,
+            matched_progress.append(
                 {
                     "url": url,
                     "status": "ok",
@@ -770,7 +852,7 @@ async def run(args: argparse.Namespace) -> int:
                     "match_method": method,
                     "fields": sorted(parsed["fields"]),
                     "ts": now_iso,
-                },
+                }
             )
             print(
                 f"[{i}/{len(todo)}] {url} -> ok ean={ean} ({method}) fields={sorted(parsed['fields'])}"
@@ -781,23 +863,37 @@ async def run(args: argparse.Namespace) -> int:
                 "no valid EAN on page and sku not in chain_products (konzum)"
             )
             unmatched_rows.append(parsed)
-            append_progress(
-                cache_dir,
+            unmatched_progress.append(
                 {
                     "url": url,
                     "status": "unmatched",
                     "sku": parsed.get("sku"),
                     "ts": now_iso,
-                },
+                }
             )
             print(f"[{i}/{len(todo)}] {url} -> unmatched sku={parsed.get('sku')}")
 
     # Write facts in batches so a crash mid-run still leaves committed facts.
+    # flush_batch writes the batch to staging FIRST and appends its progress
+    # records only AFTER the write succeeds, so a re-run never skips a URL
+    # whose facts were dropped (S2-2).
     BATCH = 50
     for start in range(0, len(matched_rows), BATCH):
-        await write_facts(args.staging_dsn, matched_rows[start : start + BATCH], [])
+        await flush_batch(
+            cache_dir,
+            args.staging_dsn,
+            matched_rows[start : start + BATCH],
+            [],
+            matched_progress[start : start + BATCH],
+        )
     for start in range(0, len(unmatched_rows), BATCH):
-        await write_facts(args.staging_dsn, [], unmatched_rows[start : start + BATCH])
+        await flush_batch(
+            cache_dir,
+            args.staging_dsn,
+            [],
+            unmatched_rows[start : start + BATCH],
+            unmatched_progress[start : start + BATCH],
+        )
 
     fetched_total = stats["fetched"] + stats["cache"]
     attempted = len(todo)
@@ -824,7 +920,12 @@ async def run(args: argparse.Namespace) -> int:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cache-dir", default=DEFAULT_CACHE_DIR)
-    ap.add_argument("--live-dsn", default=LIVE_DSN, help="READ-ONLY live DB")
+    ap.add_argument(
+        "--live-dsn",
+        default=None,
+        help="READ-ONLY live DB DSN (default: CJENA_RO_DSN env or the rig "
+        "credential /etc/cjena/ro-db-password.cred; no password in the repo)",
+    )
     ap.add_argument(
         "--staging-dsn", default=STAGING_DSN, help="our staging DB; all writes go here"
     )

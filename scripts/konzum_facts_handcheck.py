@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import random
 import re
@@ -77,8 +78,6 @@ async def main() -> int:
     try:
         for url in sample:
             ean = progress[url]["ean"]
-            import hashlib
-
             key = hashlib.sha1(url.encode()).hexdigest()
             html_path = Path(CACHE_DIR) / f"{key}.html"
             if not html_path.exists():
