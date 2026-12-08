@@ -41,18 +41,28 @@ New: tests/test_basket_store_type_800.py — 5 tests on a per-run scratch DB
 Result: `5 passed in 2.33s` (uv run --frozen pytest
 tests/test_basket_store_type_800.py, CJENA_REQUIRE_DB=1).
 
-## Regression surface (measured, reported not hidden)
+## Regression surface (measured, fixed in-branch)
 
-Offline basket test group: `2 failed, 84 passed`. The two failures are
-pre-existing tests that pin the EXACT 4-key ranking-row dict shape and now see
-the additive `store_type: null` key:
+The additive `store_type` key broke three pre-existing offline tests that pin
+the EXACT response shape. Per review-60 (S2), these are fixed IN-BRANCH (not a
+separate PR); the lane-owners glob was extended to own the three test files
+(accepted pattern — fresh-763 b647190):
 
-- tests/test_nullprice609.py::test_null_eff_price_basket_row_does_not_500
-- tests/test_basket_price_index_36.py::TestBasketEndpointShapeUnchanged::test_shape_and_cheapest_price_selected_end_to_end
+- `tests/test_nullprice609.py::test_null_eff_price_basket_row_does_not_500` —
+  expected ranking dict gained `"store_type": None`.
+- `tests/test_basket_price_index_36.py::TestBasketEndpointShapeUnchanged::test_shape_and_cheapest_price_selected_end_to_end` —
+  expected ranking dict gained `"store_type": None`.
+- `tests/test_plan_cap_complete_247.py::test_within_cap_response_matches_pre_fix_golden` —
+  the golden JSON (pre-#800 capture, left untouched as evidence) is normalized
+  in-test: each plan store ref gains `"store_type": None` before compare.
 
-Both files are outside the lane globs, so the update is filed as a follow-up
-issue: bureksirovic-web/cjena-crawler#145. Behaviour is unchanged; only the
-expected dict shape of ranking rows grew one additive key.
+All three fake rows predate the column and honestly yield `null` ("unknown
+type", the #562 contract) — no invented value.
+
+Re-run of the full offline basket test group: `91 passed, 1 warning`. Green.
+
+Follow-up issue bureksirovic-web/cjena-crawler#145 is therefore SUPERSEDED by
+this in-branch fix and closed.
 
 ## Rollback
 

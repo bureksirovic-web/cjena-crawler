@@ -290,6 +290,21 @@ def test_within_cap_response_matches_pre_fix_golden(app_factory):
     body = r.json()
     body["as_of"] = dt.date.today().isoformat()
     golden["as_of"] = dt.date.today().isoformat()
+    # Issue cjena-hr#800 (additive): every plan store object now carries
+    # `store_type` — the REAL public.stores.type via the stores join. These
+    # fake rows predate the column and honestly yield null ("unknown type",
+    # the #562 contract), so the golden's store refs gain `"store_type":
+    # None`. The golden FILE is the pre-#800 capture and stays untouched as
+    # historical evidence; the additive key is normalized here.
+    for ref in (
+        golden["single"],
+        golden["pair"]["store_a"],
+        golden["pair"]["store_b"],
+        golden["three_store"]["store_a"],
+        golden["three_store"]["store_b"],
+        golden["three_store"]["store_c"],
+    ):
+        ref.setdefault("store_type", None)
     assert body == golden
 
 

@@ -12,4 +12,4 @@ tests/test_basket_store_type_800.py::test_plan_single_object_carries_store_type 
 tests/test_basket_store_type_800.py::test_plan_pair_objects_carry_store_type PASSED [ 80%]
 tests/test_basket_store_type_800.py::test_plan_three_store_objects_carry_store_type PASSED [100%]
 
-============================== 5 passed in 1.99s ===============================
+============================== 5 passed in 1.97s ===============================

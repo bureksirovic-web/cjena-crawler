@@ -246,6 +246,10 @@ class TestBasketEndpointShapeUnchanged:
                     "chain": "stu",
                     "chain_name": store["chain_name"],
                     "store_code": "stu-1",
+                    # Issue cjena-hr#800 (additive): ranking rows carry
+                    # store_type. The fake store row predates the column and
+                    # honestly yields null ("unknown type", #562 contract).
+                    "store_type": None,
                     "total": 3.5,
                 }
             ]
