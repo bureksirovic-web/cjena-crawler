@@ -42,6 +42,7 @@ kilometres are quantised to 0.01 km. ``km_cost`` is EUR per kilometre.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable, Mapping
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -59,6 +60,7 @@ __all__ = [
     "net_saving",
     "town_centroid",
     "items_missing",
+    "haversine_km",
 ]
 
 #: Straight-line → road distance factor (issue #893: "straight-line
@@ -148,7 +150,20 @@ def items_missing(
     never silently dropped from an option (issue #893)."""
     store_list = list(stores)
     return [
-        ean
-        for ean in basket
-        if all(store.get(ean) is None for store in store_list)
+        ean for ean in basket if all(store.get(ean) is None for store in store_list)
     ]
+
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance between two lat/lon points, in km.
+
+    Same formula the candidate-town SQL uses (``6371 * acos(...)`` with the
+    cos/sin expansion), so the Python-side distance and the SQL-side filter
+    agree to floating-point tolerance. Returns 0.0 for identical points.
+    """
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = p2 - p1
+    dl = math.radians(lon2) - math.radians(lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))
