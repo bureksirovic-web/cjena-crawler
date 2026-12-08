@@ -1,0 +1,21 @@
+# Falsification cycle — proving the test falsifies a broken repair
+# Generated 2026-12-08T19:45:27+01:00
+
+## Step 1: break crawler/store/boso.py (remove the Ð→Đ entry from CP1252_MISREAD)
+boso.py modified: CP1252_MISREAD no longer contains 'Ð': 'Đ'
+
+## Step 2: run tests — EXPECT FAILURES
+tests/test_boso_repair_875.py:87: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_boso_repair_875.py::test_stored_row_mojibake_repairs[SVIJE\xc6A RO\xd0ENDAN-SVIJE\u0106A RO\u0110ENDAN]
+FAILED tests/test_boso_repair_875.py::test_stored_row_mojibake_repairs[KO\u0160ARICA PLET.OKR.SME\xd0A 23x9 cm-KO\u0160ARICA PLET.OKR.SME\u0110A 23x9 cm]
+FAILED tests/test_boso_repair_875.py::test_mapping_covers_exactly_the_six_cp1250_cp1252_confusions
+3 failed, 40 passed in 0.23s
+
+## Step 3: restore boso.py (git checkout -- crawler/store/boso.py)
+
+## Step 4: run tests — EXPECT PASS
+.............................................                            [100%]
+45 passed in 0.21s
+
+RESULT: test falsifies a broken repair; function unchanged in final commit.
