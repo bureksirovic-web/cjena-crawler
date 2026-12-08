@@ -4,12 +4,12 @@ Delete old prices from the database.
 
 Deletes the per-store prices that are older than the given number of days.
 Each chain's latest data stays, also when it is older than that, so the API
-still shows chains that stopped publishing data. Computed chain prices and
-chain stats stay.
+still shows chains that stopped publishing data. Daily chain prices have
+a separate 90-day cutoff. Chain stats stay.
 
 Run it once a day at a time with little API traffic, for example:
 
-    uv run -m service.db.clean_prices --keep-days=30
+    uv run -m service.db.clean_prices --keep-days=35
 """
 
 import argparse
@@ -24,8 +24,9 @@ logger = logging.getLogger("clean_prices")
 
 db = settings.get_db()
 
-MIN_KEEP_DAYS = 7
+MIN_KEEP_DAYS = 15
 MAX_KEEP_DAYS = 360
+CHAIN_PRICE_KEEP_DAYS = 90
 
 
 def keep_days(value: str) -> int:
@@ -72,7 +73,11 @@ async def clean_prices(days: int, dry_run: bool) -> None:
         days: Number of days of prices to keep, counted back from today.
         dry_run: Only count and log the rows to delete.
     """
-    before = date.today() - timedelta(days=days)
+    if not MIN_KEEP_DAYS <= days <= MAX_KEEP_DAYS:
+        raise ValueError(f"keep days must be from {MIN_KEEP_DAYS} to {MAX_KEEP_DAYS}")
+    today = date.today()
+    before = today - timedelta(days=days)
+    chain_before = today - timedelta(days=CHAIN_PRICE_KEEP_DAYS)
     await warn_stale_chains(before)
 
     if dry_run:
@@ -83,18 +88,18 @@ async def clean_prices(days: int, dry_run: bool) -> None:
         logger.info(
             f"Would delete {sum(counts.values()):,} rows, number of dates: {len(counts)}"
         )
-        return
+    else:
+        logger.info(f"Deleting prices before {before} (keeping {days} days)")
+        t0 = time()
+        deleted = await db.delete_prices_before(before)
+        logger.info(
+            f"Deleted {sum(deleted.values()):,} rows in {int(time() - t0)} seconds, "
+            f"number of dates: {len(deleted)}"
+        )
 
-    logger.info(f"Deleting prices before {before} (keeping {days} days)")
-    t0 = time()
-    deleted = await db.delete_prices_before(before)
-    if not deleted:
-        logger.info("Nothing to delete")
-        return
-    logger.info(
-        f"Deleted {sum(deleted.values()):,} rows in {int(time() - t0)} seconds, "
-        f"number of dates: {len(deleted)}"
-    )
+    chain_rows = await db.prune_chain_prices_before(chain_before, dry_run=dry_run)
+    action = "Would delete" if dry_run else "Deleted"
+    logger.info(f"{action} {chain_rows:,} chain_prices rows before {chain_before}")
 
 
 async def main():

@@ -402,7 +402,7 @@ class Database(ABC):
 
         The rows of each chain's latest data date stay, also when that date
         is before the given date, so the API still shows chains that stopped
-        publishing data. Computed chain prices and chain stats stay.
+        publishing data.
 
         Each date is deleted in a separate transaction. An interrupted run
         keeps the dates it finished, and the next run continues from there.
@@ -416,6 +416,11 @@ class Database(ABC):
             Number of deleted rows per price date, oldest first. Dates with
             no deleted rows are not included.
         """
+        pass
+
+    @abstractmethod
+    async def prune_chain_prices_before(self, before: date, *, dry_run: bool) -> int:
+        """Return the number of daily chain aggregates counted or removed."""
         pass
 
     @abstractmethod
