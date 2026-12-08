@@ -51,6 +51,7 @@ SAMPLES = [
 def main() -> int:
     client = GeocoderClient()
     rows = []
+    md_rows: list[str] = []
     ok = 0
     for chain, address, city in SAMPLES:
         # Realistic lane-3 call: the store's full address (street + city) as
@@ -79,6 +80,15 @@ def main() -> int:
             }
         )
         ok += int(inside)
+        # Build the markdown row here, where `result`'s type is narrowed.
+        if result is None:
+            md_rows.append(f"| {chain} | {address}, {city} | — | — | — | MISS |")
+        else:
+            md_rows.append(
+                f"| {chain} | {address}, {city} | {result.lat:.5f} | "
+                f"{result.lon:.5f} | {result.quality} | "
+                f"{'yes' if inside else 'NO'} |"
+            )
         print(f"{'OK ' if inside else 'MISS'} [{chain}] {address}, {city} -> {result}")
     client.close()
 
@@ -111,18 +121,8 @@ def main() -> int:
         "",
         "| chain | address, city | lat | lon | quality | in bbox |",
         "|---|---|---|---|---|---|",
+        *md_rows,
     ]
-    for r in rows:
-        res = r["result"]
-        label = f"{r['address']}, {r['city']}"
-        if res is None:
-            md.append(f"| {r['chain_id']} | {label} | — | — | — | MISS |")
-        else:
-            md.append(
-                f"| {r['chain_id']} | {label} | {res['lat']:.5f} | "
-                f"{res['lon']:.5f} | {res['quality']} | "
-                f"{'yes' if r['in_croatia_bbox'] else 'NO'} |"
-            )
     (EVIDENCE / "verification.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print(f"\n{ok}/{len(SAMPLES)} inside Croatia bbox")
     # Sanity gate: every geocoded result must be inside the bbox. A MISS is

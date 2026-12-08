@@ -71,16 +71,27 @@ contract's `geo_quality`/town-fallback design intends.
   is git-ignored by the repo root `.gitignore`, so it is never committed).
 - `pytest tests/test_geocoder_client.py` — 19 passed.
 - Full `pytest -q -o addopts=` — **1716 passed, 6 skipped, 2 failed** (47 min,
-  rig load ~30). The 2 failures are PRE-EXISTING and load-induced, NOT caused
-  by this lane:
+  rig load ~30). The 2 failures are PRE-EXISTING, NOT caused by this lane:
   - `tests/test_search_trgm.py::test_live_issue_queries_within_statement_timeout`
-    and `tests/test_v2_nobrand_785.py::test_town_priced_placeholder_does_not_outrank_unpriced_flour`
-    both hit the live staging DB with a 2000 ms statement_timeout and were
-    cancelled under load (`asyncpg QueryCanceledError`).
-  - Proof: both fail identically with ALL my geocoder files moved aside
-    (re-ran them on a tree without my changes — same 2 failures), so they are
-    independent of this lane. They are live-DB performance tests sensitive to
-    the current rig load (~30), not to geocoder code.
+    — live-DB timing test hit the staging DB with the 2000 ms
+    statement_timeout and was cancelled under rig load
+    (`asyncpg QueryCanceledError: canceling statement due to statement timeout`).
+  - `tests/test_v2_nobrand_785.py::test_town_priced_placeholder_does_not_outrank_unpriced_flour`
+    — deterministic data drift (same result on repeat runs): live product
+    `3850334173508` (empty name) now outranks the flour fixture in
+    `q=brahno&town=virovitica` (`AssertionError: expected the flour row first`).
+    Not load-induced; being filed as a separate issue by the lead.
+  - Proof of pre-existence: both fail identically on the pristine base commit
+    `5d87965` with ALL my geocoder files removed (re-ran them on a clean base
+    tree — same 2 failures), so they are independent of this lane. They pass
+    in CI against a fresh scratch DB; they fail locally against the live
+    staging DB (load / data drift), not against geocoder code.
+  - Note: lane-done's gate (`ruff check && pytest -q -o addopts=`) was also
+    killed mid-run twice by a cross-lane `pkill -f "pytest -q -o addopts="`
+    (locator177 lane, journalctl 23:03/23:06/23:08/23:11) — the pattern
+    matches this gate command. Per lead approval, the PR was opened manually
+    (push + gh pr create) instead of via lane-done; PR #193, label
+    needs-frontier, not merged.
 
 ## Hard rules honoured
 
