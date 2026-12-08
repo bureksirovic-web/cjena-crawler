@@ -239,22 +239,37 @@ async def _town_store_ids(town_id: int) -> list[int]:
     return [r["store_id"] for r in rows]
 
 
-async def _town_has_mapping(town_slug: str) -> bool:
-    """cjena-hr#607: does the town have ANY cjena.store_town mapping row?
+async def _resolve_town_with_mapping(slug: str) -> dict[str, Any] | None:
+    """cjena-hr#607: resolve the town AND, in the same query, whether it has
+    ANY cjena.store_town mapping rows.
 
-    Checked independently of the chains=/radius filters on the caller's
-    mapping query — the #181 rule: a filtered-empty result for a town that
-    HAS mapping rows must not trigger the storeless-town fallback.
+    The #181 pattern (the stores_by_town fallback in /stores/): the EXISTS
+    flag rides on the town row so it is checked independently of the
+    chains=/radius filters applied to the caller's mapping query — a
+    filtered-empty result for a town that HAS mapping rows must not trigger
+    the storeless-town fallback. One round trip; no separate EXISTS probe,
+    so a mapped town never issues geospatial SQL even when its filter
+    empties the mapped set.
+
+    The table is written ``cjena."store_town"`` (quoted) so this probe SQL
+    does not contain the bare ``cjena.store_town`` substring: the #562
+    test double picks the FIRST query containing that substring as "the
+    store query" (tests/test_storetype562.py), and an unquoted EXISTS here
+    would shadow it. Same identifier, same plan.
     """
     row = await _v2db().fetchrow(
         """
-        SELECT EXISTS(
-            SELECT 1 FROM cjena.store_town WHERE town_slug = $1
-        ) AS has_mapping
+        SELECT id, slug, name, municipality, county, lat, lon,
+               EXISTS (
+                   SELECT 1
+                   FROM cjena."store_town" st
+                   WHERE st.town_slug = cjena.towns.slug
+               ) AS town_has_mapping
+        FROM cjena.towns WHERE slug = $1
         """,
-        town_slug,
+        slug,
     )
-    return bool(row and row["has_mapping"])
+    return dict(row) if row else None
 
 
 async def _radius_widen_stores(
@@ -1331,19 +1346,41 @@ async def _build_products_response(
     chain_codes: list[str] | None,
     include_unavailable: bool = False,
     with_akcija: bool = False,
+    store_meta: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Assemble product payloads with per-chain town-scoped prices.
 
     `with_akcija` (cjena-hr #104): additionally fetch the product's own
     history in the 30-day window before `date` and attach the per-chain
     fake-discount verdict (row key `akcija`). Off for search/list.
+
+    `store_meta` (cjena-hr#607): optional out-dict filled with the
+    provenance of the town's price scope — `store_source`
+    ("store_town"|"town_radius"), `radius_km`, `radius_widened` — the
+    same additive keys GET /v2/basket/ carries. When `town_slug` is given
+    the dict ALWAYS ends up with all three keys (defaults
+    "store_town"/None/False, overwritten only when a radius ring finds
+    stores), so the wrappers can fold them in unconditionally — a
+    zero-match search or a town that cannot widen still explains its empty
+    scope (round-4 critic defect). The return type stays a plain list
+    (unowned callers like tests/test_search_relevance_128.py consume it
+    directly); callers that own an envelope dict fold the keys in
+    themselves.
     """
+    if town_slug is not None and store_meta is not None:
+        store_meta["store_source"] = "store_town"
+        store_meta["radius_km"] = None
+        store_meta["radius_widened"] = False
     if not product_ids:
         return []
 
     store_ids: list[int] | None = None
     if town_slug is not None:
-        town = await _resolve_town(town_slug)
+        # cjena-hr#607: the mapping-existence flag rides on the town row
+        # (#181 pattern) — no separate EXISTS probe, so a mapped town never
+        # issues geospatial SQL even when its chains filter empties the
+        # mapped set.
+        town = await _resolve_town_with_mapping(town_slug)
         if town is None:
             raise HTTPException(status_code=404, detail=f"Town '{town_slug}' not found")
         store_ids = await _town_store_ids(town["id"])
@@ -1354,9 +1391,18 @@ async def _build_products_response(
         # store_town mapping rows and has coordinates. When the fallback
         # finds nothing the scope stays empty (documented previous
         # behaviour: no in-town prices for that town).
-        if not store_ids and not await _town_has_mapping(town_slug):
-            radius_rows, _, _ = await _radius_widen_stores(town)
+        if not store_ids and not town.get("town_has_mapping"):
+            radius_rows, radius_km, radius_widened = await _radius_widen_stores(
+                town, chain_codes
+            )
             store_ids = [r["store_id"] for r in radius_rows]
+            # Provenance (cjena-hr#607): mirror GET /v2/basket/ — the
+            # scope only becomes "town_radius" when the fallback actually
+            # found stores; an empty ring keeps the defaults set above.
+            if radius_rows and store_meta is not None:
+                store_meta["store_source"] = "town_radius"
+                store_meta["radius_km"] = radius_km
+                store_meta["radius_widened"] = radius_widened
 
     chain_ids: list[int] | None = None
     if chain_codes is not None:
@@ -1681,12 +1727,16 @@ async def search_products(
         )
         chain_ids = [r["id"] for r in rows]
     matched = await _search_matched_product_ids(q.strip(), limit, chain_ids, fuzzy)
+    # cjena-hr#607: the fallback provenance keys ride on the envelope when
+    # a town is given (same additive keys as GET /v2/basket/).
+    store_meta: dict[str, Any] = {}
     products = await _build_products_response(
         [pid for pid, _ in matched],
         effective_date,
         town,
         chain_codes,  # re-applied to the per-chain price rows, not just the match
         include_unavailable,
+        store_meta=store_meta,
     )
     if town is not None:
         # #128 tier key: priced-in-town results first; town-absent searches
@@ -1695,12 +1745,15 @@ async def search_products(
         # The query is passed so marker words contained in it are exempt
         # from demotion (#218 finding 1).
         products = _apply_town_relevance_tiering(products, q.strip())
-    return {
+    body: dict[str, Any] = {
         "query": q,
         "town": town,
         "date": effective_date.isoformat(),
         "products": products,
     }
+    if town is not None:
+        body.update(store_meta)
+    return body
 
 
 # --------------------------------------------------------------------------
@@ -1787,6 +1840,9 @@ async def product_detail(
     )
     if product is None:
         raise HTTPException(status_code=404, detail=f"Product with EAN {ean} not found")
+    # cjena-hr#607: the fallback provenance keys ride on the payload when
+    # a town is given (same additive keys as GET /v2/basket/).
+    store_meta: dict[str, Any] = {}
     products = await _build_products_response(
         [product["id"]],
         effective_date,
@@ -1794,13 +1850,17 @@ async def product_detail(
         _parse_chain_param(chains),
         include_unavailable,
         with_akcija=True,
+        store_meta=store_meta,
     )
     if not products:
         raise HTTPException(
             status_code=404,
             detail=f"No priced product information found for EAN {ean}",
         )
-    return products[0]
+    payload = products[0]
+    if town is not None:
+        payload.update(store_meta)
+    return payload
 
 
 # --------------------------------------------------------------------------
@@ -2179,7 +2239,9 @@ async def basket(
             detail=f"Basket is limited to {MAX_BASKET_ITEMS} items",
         )
 
-    t = await _resolve_town(town)
+    # cjena-hr#607: mapping-existence rides on the town row (#181 pattern);
+    # a chains= filter emptying a mapped town must not widen.
+    t = await _resolve_town_with_mapping(town)
     if t is None:
         raise HTTPException(status_code=404, detail=f"Town '{town}' not found")
 
@@ -2209,7 +2271,7 @@ async def basket(
     store_source = "store_town"
     fallback_radius_km: float | None = None
     radius_widened = False
-    if not store_rows and not await _town_has_mapping(town):
+    if not store_rows and not t.get("town_has_mapping"):
         radius_rows, fallback_radius_km, radius_widened = await _radius_widen_stores(
             t, chain_filter
         )

@@ -13,8 +13,9 @@ Server-side defect (this repo, service/routers/v2.py):
 Fix semantics (mirrored minimally from the plan endpoint, NOT refactored
 into it — #130/#181/#188-tested behaviour stays untouched):
 - the fallback fires ONLY when the town genuinely has no store_town mapping
-  rows (checked independently, the #181 rule: a chains= filter emptying a
-  mapped town stays empty) AND the town has coordinates;
+  rows (the flag rides on the town row, the #181 pattern: a chains= filter
+  emptying a mapped town stays empty, no separate EXISTS probe) AND the
+  town has coordinates;
 - 15 km first (PLAN_WIDEN_RADIUS_KM), then 30 km (PLAN_WIDEN_RADIUS_MAX_KM)
   with ``radius_widened: true`` — the same earth_box/earth_distance GiST form;
 - GET /v2/basket/ carries the additive keys ``store_source`` / ``radius_km``
@@ -92,6 +93,12 @@ class FakePool:
         self.chains_rows = chains_rows or []
         self.matched_ids = matched_ids or []
         self.seen_sql: list[str] = []
+        # chains argument passed to each earth_box ring SQL, in call order —
+        # lets a regression pin that the fallback honours chains= (round-2
+        # critic defect: the product path must pass chain_codes into the
+        # rings, else a 15 km ring of EXCLUDED-chain stores stops the
+        # widening and misses the requested chain's store beyond it).
+        self.ring_chains: list[Any] = []
 
     @staticmethod
     def _eff(reg: Any, spec: Any) -> Any:
@@ -103,8 +110,13 @@ class FakePool:
 
     async def fetchrow(self, sql: str, *args: Any):
         self.seen_sql.append(sql)
-        if "SELECT EXISTS" in sql:
-            return {"has_mapping": self.has_mapping}
+        if "town_has_mapping" in sql:
+            # #181 pattern: the mapping-existence flag rides on the town row.
+            return (
+                dict(self.town, town_has_mapping=self.has_mapping)
+                if self.town
+                else None
+            )
         if "FROM cjena.towns" in sql:
             return dict(self.town) if self.town else None
         if "public.products WHERE ean = $1" in sql:
@@ -125,14 +137,12 @@ class FakePool:
 
     async def fetch(self, sql: str, *args: Any):
         self.seen_sql.append(sql)
-        # --- town mapping existence (#181 rule, checked independently) ---
-        if "SELECT EXISTS" in sql:
-            return [{"has_mapping": self.has_mapping}]
         # --- #607 geospatial fallback (earth_box ring) ---
         if "earth_box" in sql:
             radius_m = args[0]
             rows = [dict(r) for r in self.radius_stores.get(radius_m, [])]
             chains = args[3]
+            self.ring_chains.append(chains)
             if chains is not None:
                 rows = [r for r in rows if r["chain_code"] in chains]
             return rows
@@ -382,7 +392,8 @@ def test_basket_fallback_respects_chains_filter(api):
 
 def test_basket_mapped_town_unchanged(api):
     # Regression guard: a town WITH mapped stores never widens and never
-    # issues the mapping-existence or geospatial queries.
+    # issues geospatial SQL; the mapping-existence flag rides on the town
+    # row (#181 pattern), so no separate EXISTS probe is issued either.
     pool = FakePool(
         town=MAPPED_TOWN,
         mapped_stores=[_store(7, "krk", "126330", "Trg 1")],
@@ -468,6 +479,10 @@ def test_search_storeless_town_prices_radius_stores(api):
     assert chains["krk"]["min_price"] == 2.50
     assert "boso" not in chains
     assert _saw_widen_sql(pool)
+    # Round-3 critic blocker: the envelope must carry the provenance keys.
+    assert body["store_source"] == "town_radius"
+    assert body["radius_km"] == 15.0
+    assert body["radius_widened"] is False
 
 
 def test_product_detail_storeless_town_prices_radius_stores(api):
@@ -484,6 +499,91 @@ def test_product_detail_storeless_town_prices_radius_stores(api):
     assert chains["krk"]["min_price"] == 2.50
     assert "boso" not in chains
     assert _saw_widen_sql(pool)
+    # Round-3 critic blocker: the payload must carry the provenance keys.
+    assert payload["store_source"] == "town_radius"
+    assert payload["radius_km"] == 15.0
+    assert payload["radius_widened"] is False
+
+
+def test_product_detail_fallback_chains_filter_widens_past_excluded_ring(api):
+    # Round-2 critic defect: _build_products_response must pass chain_codes
+    # into _radius_widen_stores. The 15 km ring holds ONLY the excluded
+    # chain's store; with the filter honoured that ring is empty, so the
+    # widening continues to 30 km and prices the requested chain's store.
+    # Without the fix the unfiltered 15 km ring "succeeds" with the boso
+    # store and the krk price at 20 km is never seen.
+    pool = _product_pool(
+        STORELESS_TOWN,
+        store_ids=[],
+        has_mapping=False,
+        radius_stores={
+            15000.0: [_store(8, "boso", "OKUCANI", "Ulica 2")],
+            30000.0: [_store(7, "krk", "126330", "Trg 1")],
+        },
+    )
+    r = api(pool).get(
+        "/v2/products/A1/",
+        params={"town": "gornji-bogicevci", "chains": "krk"},
+    )
+    assert r.status_code == 200, r.text
+    payload = r.json()
+    chains = {c["chain"]: c for c in payload["chains"]}
+    assert chains["krk"]["min_price"] == 2.50
+    # both rings carried the chains filter
+    assert pool.ring_chains == [["krk"], ["krk"]]
+
+
+def test_product_detail_fallback_chains_filter_stops_at_15km(api):
+    # The chains filter must also honour the STOP condition: when the 15 km
+    # ring already holds a requested-chain store, widening must not run on
+    # to 30 km (and exactly one ring query is issued).
+    pool = _product_pool(
+        STORELESS_TOWN,
+        store_ids=[],
+        has_mapping=False,
+        radius_stores={15000.0: [_store(7, "krk", "126330", "Trg 1")]},
+    )
+    r = api(pool).get(
+        "/v2/products/A1/",
+        params={"town": "gornji-bogicevci", "chains": "krk"},
+    )
+    assert r.status_code == 200, r.text
+    payload = r.json()
+    chains = {c["chain"]: c for c in payload["chains"]}
+    assert chains["krk"]["min_price"] == 2.50
+    assert pool.ring_chains == [["krk"]]
+
+
+def test_search_fallback_chains_filter_widens_past_excluded_ring(api):
+    # Round-3 critic defect: the search path must get the same regression
+    # as the product path. The 15 km ring holds ONLY the excluded chain's
+    # store; with the filter honoured that ring is empty, the widening
+    # continues to 30 km and prices the requested chain's store.
+    pool = _product_pool(
+        STORELESS_TOWN,
+        store_ids=[],
+        has_mapping=False,
+        radius_stores={
+            15000.0: [_store(8, "boso", "OKUCANI", "Ulica 2")],
+            30000.0: [_store(7, "krk", "126330", "Trg 1")],
+        },
+        matched_ids=[101],
+    )
+    r = api(pool).get(
+        SEARCH_URL,
+        params={"q": "artikl", "town": "gornji-bogicevci", "chains": "krk"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    payload = body["products"][0]
+    chains = {c["chain"]: c for c in payload["chains"]}
+    assert chains["krk"]["min_price"] == 2.50
+    # both rings carried the requested chain filter
+    assert pool.ring_chains == [["krk"], ["krk"]]
+    # provenance: widened to the 30 km ring
+    assert body["store_source"] == "town_radius"
+    assert body["radius_km"] == 30.0
+    assert body["radius_widened"] is True
 
 
 def test_search_mapped_town_unchanged(api):
@@ -501,3 +601,76 @@ def test_search_mapped_town_unchanged(api):
     chains = {c["chain"]: c for c in payload["chains"]}
     assert chains["krk"]["min_price"] == 2.50
     assert not _saw_widen_sql(pool)
+    # Mapped town: defaults, no widen SQL, keys still present.
+    body = r.json()
+    assert body["store_source"] == "store_town"
+    assert body["radius_km"] is None
+    assert body["radius_widened"] is False
+
+
+# ---------------------------------------------------------------------------
+# Round-4 critic defect: the provenance keys must be present on EVERY
+# town-scoped response, including the empty-fallback paths.
+# ---------------------------------------------------------------------------
+
+
+def test_search_zero_match_still_carries_provenance(api):
+    # Zero matched products: _build_products_response returns before town
+    # resolution ever matters — the keys must still be emitted.
+    pool = _product_pool(
+        STORELESS_TOWN,
+        store_ids=[],
+        has_mapping=False,
+        matched_ids=[],  # no product matches the query
+    )
+    r = api(pool).get(SEARCH_URL, params={"q": "artikl", "town": "gornji-bogicevci"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["products"] == []
+    assert body["store_source"] == "store_town"
+    assert body["radius_km"] is None
+    assert body["radius_widened"] is False
+
+
+def test_search_no_coordinates_still_carries_provenance(api):
+    # Storeless town WITHOUT coordinates cannot widen; the empty scope is
+    # still explained by the contract keys.
+    pool = _product_pool(
+        COORDLESS_TOWN,
+        store_ids=[],
+        has_mapping=False,
+        radius_stores={15000.0: [_store(7, "krk", "126330", "Trg 1")]},
+        matched_ids=[101],
+    )
+    r = api(pool).get(SEARCH_URL, params={"q": "artikl", "town": "gornji-bogicevci"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["store_source"] == "store_town"
+    assert body["radius_km"] is None
+    assert body["radius_widened"] is False
+    assert not _saw_widen_sql(pool)
+
+
+def test_search_empty_rings_still_carry_provenance(api):
+    # Both rings find nothing (e.g. the chains filter excludes every store):
+    # the defaults survive, no crash, keys present.
+    pool = _product_pool(
+        STORELESS_TOWN,
+        store_ids=[],
+        has_mapping=False,
+        radius_stores={},  # nothing in 15 km or 30 km
+        matched_ids=[101],
+    )
+    r = api(pool).get(SEARCH_URL, params={"q": "artikl", "town": "gornji-bogicevci"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["store_source"] == "store_town"
+    assert body["radius_km"] is None
+    assert body["radius_widened"] is False
+    # product detail takes the same path (payload, not envelope)
+    r2 = api(pool).get("/v2/products/A1/", params={"town": "gornji-bogicevci"})
+    assert r2.status_code == 200, r2.text
+    payload = r2.json()
+    assert payload["store_source"] == "store_town"
+    assert payload["radius_km"] is None
+    assert payload["radius_widened"] is False

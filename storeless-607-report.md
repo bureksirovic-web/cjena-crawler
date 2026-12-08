@@ -24,19 +24,33 @@ mapping rows, ~26 stores within 15 km in the live DB) dead-ended on:
 Minimal mirror of the plan endpoint's widening semantics — NOT a refactor of
 it (#130/#181/#188-tested behaviour stays untouched):
 
-- `_town_has_mapping(slug)`: `EXISTS` check, independent of chains/radius
-  filters (the #181 rule — a filter emptying a MAPPED town must not leak
-  fallback rows).
+- `_resolve_town_with_mapping(slug)`: resolves the town AND, in the same
+  query, whether it has ANY `cjena.store_town` mapping rows — the flag
+  rides on the town row (`town_has_mapping`, the #181 pattern used by
+  `/v2/stores/`). Checked independently of chains/radius filters (the #181
+  rule — a filter emptying a MAPPED town must not leak fallback rows), with
+  no separate `SELECT EXISTS` probe: a mapped town never issues geospatial
+  SQL even when its chains filter empties the mapped set. (Round-1 critic
+  finding: the first cut used a separate EXISTS probe, diverging from the
+  mirrored pattern; folded in per the #181 town-row pattern.)
 - `_radius_widen_stores(town, chain_codes)`: 15 km (`PLAN_WIDEN_RADIUS_KM`)
   then 30 km (`PLAN_WIDEN_RADIUS_MAX_KM`, `radius_widened: true`) rings via
   `earth_box`/`earth_distance` (GiST-compatible, same form as the plan and
   `/v2/stores/` endpoints); honours the endpoint's chains contract; returns
   `([], None, False)` for towns without coordinates (cannot widen).
 - `GET /v2/basket/`: fallback fires only when the mapping join is empty AND
-  the town has no mapping rows AND has coordinates. Additive response keys
-  `store_source` ("store_town"|"town_radius"), `radius_km`,
-  `radius_widened` — same conventions as `POST /basket/plan/`.
-- `_build_products_response`: same guard, radius store ids scope the prices.
+  the town row reports no mapping rows AND the town has coordinates.
+  Additive response keys `store_source` ("store_town"|"town_radius"),
+  `radius_km`, `radius_widened` — same conventions as `POST /basket/plan/`.
+- `_build_products_response`: same guard on its town row; radius store ids
+  scope the prices, and the rings carry the endpoint's chains filter
+  (round-2 critic fix). An optional `store_meta` out-dict reports the
+  scope provenance; `GET /v2/search/` and `GET /v2/products/{ean}/` fold
+  `store_source` / `radius_km` / `radius_widened` into their envelopes when
+  a town is given (round-3 critic fix) — all three #607 paths now emit the
+  same additive keys. The defaults ("store_town"/null/false) are set before
+  any early return, so zero-match searches, coordinate-less towns and
+  empty-ring fallbacks still carry the keys (round-4 critic fix).
 
 The issue's proposed shared `_resolve_town_stores` helper was deliberately
 NOT extracted: the plan and `/v2/stores/` endpoints are covered by their own
@@ -46,7 +60,7 @@ lines of ring SQL; extracting later is a clean follow-up.
 
 ## Tests
 
-`tests/test_storeless607.py` — 9 tests, in-memory FakePool (pattern of
+`tests/test_storeless607.py` — 15 tests, in-memory FakePool (pattern of
 tests/test_nullprice609.py), no live DB:
 
 - basket storeless town → non-empty stores/ranking/cheapest,
@@ -55,10 +69,17 @@ tests/test_nullprice609.py), no live DB:
 - mapped town + chains filter empty → stays empty, no widen SQL (#181);
 - town without coordinates → note path, no widen SQL;
 - fallback honours chains filter;
-- mapped town unchanged (no mapping-existence or geospatial SQL issued);
+- mapped town unchanged (no separate EXISTS probe, no geospatial SQL issued);
 - search storeless town → radius store's price in scope, out-of-scope store
-  stays out;
-- product detail storeless town → same;
+  stays out; envelope carries `store_source: town_radius`, `radius_km`,
+  `radius_widened`;
+- product detail storeless town → same, payload carries the provenance keys;
+- search + product detail chains-filter regressions: 15 km ring holds only
+  the excluded chain → widening continues to 30 km and prices the requested
+  chain; both ring queries carry the filter (round-3 critic fix);
+- empty-path provenance regressions: zero-match search, coordinate-less
+  town, empty rings → defaults ("store_town"/null/false) still emitted
+  (round-4 critic fix);
 - search mapped town unchanged.
 
 Targeted regression re-runs (no full-suite re-run per operator instruction):
@@ -78,10 +99,28 @@ cjena_ro. Before = code at `8ec7a41`, after = this branch HEAD. Town:
 |---|---|---|
 | `GET /v2/basket/?town=gornji-bogicevci&eans=3858884601731,3850102127252` | `stores: []`, note | **26 stores**, `store_source: town_radius`, `radius_km: 15.0`, ranking 24, cheapest 1.58 |
 | `GET /v2/search/?q=bananko&town=gornji-bogicevci` | 20 products, **0 priced** | 20 products, **6 priced in town** |
-| `GET /v2/products/3858884601731/?town=gornji-bogicevci` | `chains: []` | **5 chains priced** (bipa 1.25, boso 1.33, konzum 1.19, lidl 1.19, pivac 1.29) |
+| `GET /v2/products/3858884601731/?town=gornji-bogicevci` | `chains: []` | **7 chains priced** (bipa 1.25, boso 1.33, konzum 1.19, lidl 1.19, pivac 1.29, tisak 1.79, trgovina-krk 1.89) |
 | `GET /v2/basket/?town=zagreb&eans=3858884601731` (mapped-town control) | — | `store_source: store_town`, 701 stores, cheapest 0.99 (unchanged) |
 
 Files: `evidence/storeless-607/before-*.json`, `after-*.json`.
+
+Round-2 re-probe (after the blocker-1 fold-in, same live read-only server
+pattern): basket, search and zagreb responses byte-identical to the
+committed `after-*.json`; product detail identical (7 chains). The folded
+town-row query changed SQL shape only, not responses.
+
+Round-2 critic blocker (fixed in this revision): `_build_products_response`
+called `_radius_widen_stores(town)` WITHOUT `chain_codes`, so a storeless
+town with a chains filter got unfiltered radius stores — worse, an
+excluded-chain-only 15 km ring would stop the widening and hide the
+requested chain's stores beyond it. Now passes `chain_codes`; two
+chain-filtered regressions added (widens past an excluded 15 km ring to
+30 km; stops at 15 km when the requested chain is already present), both
+falsified against the pre-fix code (fail without the fix, pass with it).
+Live re-probe after both fixes (round-3 evidence):
+`evidence/storeless-607/round3-*.json` + `round3-notes.md` — basket/search/
+product/zagreb unchanged, and the new `chains=lidl` product query returns
+exactly the lidl row (1.19), proving the rings now carry the chains filter.
 
 ## distance.ts (cjena-hr repo, client side)
 
