@@ -7,7 +7,7 @@ from logging import getLogger
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from common.barcodes import normalize_barcode
+from common.barcodes import normalize_barcode, synthesize_chain_code
 
 from .cities import normalize_city
 from .models import Product, Store
@@ -77,9 +77,14 @@ def store_row(store: Store) -> dict:
 
 def product_row(chain: str, product: Product) -> dict:
     """The row of a product in products.csv, before cleaning."""
+    barcode = normalize_barcode(product.barcode)
+    if not barcode:
+        # cjena-hr#719: same validated synthesis as BaseCrawler's
+        # fix_product_data — empty product_id raises, a CHAIN outside the
+        # web parseId charset warns once per process and keeps the code.
+        barcode = synthesize_chain_code(chain, product.product_id)
     return {
-        "barcode": normalize_barcode(product.barcode)
-        or f"{chain}:{product.product_id}",
+        "barcode": barcode,
         "product_id": product.product_id,
         "name": product.product,
         "brand": product.brand,
