@@ -1,0 +1,135 @@
+diff --git c/service/routers/v2.py w/service/routers/v2.py
+index a405928..774c7d2 100644
+--- c/service/routers/v2.py
++++ w/service/routers/v2.py
+@@ -2739,10 +2739,24 @@ async def basket(
+ # existence is checked independently (EXISTS on the town row), so filtered
+ # towns return the filtered (empty) result instead of far-away fallback
+ # stores labelled source:"town_radius".
++# Issue #863: the fallback ALSO fires for thin-coverage towns — mapping
++# rows exist, but none is grocery-type (the Buzin shape: kiosks/newsstands
++# only). The client's honest adoption check (source === "town_radius",
++# #315/#829) then adopts the radius-widened rows; towns that already have
++# grocery coverage keep the unchanged source:"store_town" response.
+ # --------------------------------------------------------------------------
+ 
+ MAX_RADIUS_KM = 50.0
+ 
++# Issue #863: store_type values that never price a grocery basket —
++# newsstand kiosks and petrol-station post offices. Mirrors the client-side
++# denylist of the #829 fix (web/lib/api.ts NON_GROCERY_STORE_TYPES), so
++# server and client agree on what "grocery coverage" means. Conservative
++# DENYLIST: any store_type not listed here — including unknown/NULL — counts
++# as usable grocery coverage, so the fallback is never fabricated from an
++# unclassified row (a town with one unclassified store stays "store_town").
++NON_GROCERY_STORE_TYPES = ("kiosk", "benzinska_postaja")
++
+ 
+ def _empty_to_none(v: Any) -> Any:
+     """#783: `?radius_km=` (empty, or whitespace-only) means "no radius given".
+@@ -2825,6 +2839,20 @@ async def stores_by_town(
+     far-away fallback stores. Only a town with zero mapping rows at all
+     falls back.
+ 
++    Issue #863 (thin-coverage towns): the fallback ALSO fires when the town
++    HAS mapping rows but none of them is grocery-type — every mapped store
++    has a `store_type` in :data:`NON_GROCERY_STORE_TYPES` (kiosk /
++    benzinska_postaja; the Buzin shape: 13 kiosk + 4 prodavaonica rows that
++    price no basket). The town query carries one extra EXISTS flag
++    (`town_has_grocery_mapping`, computed WITHOUT the chains=/radius_km
++    filters, like `town_has_mapping`); when it is false and the town has
++    coordinates, the geospatial fallback runs and the response keeps the
++    same `source: "town_radius"` / `radius_applied_km` semantics. Towns with
++    any grocery-type mapped store keep the unchanged `source: "store_town"`
++    response. The predicate is a conservative denylist mirroring the
++    client-side #829 fix: unknown/NULL `store_type` counts as usable
++    coverage, so a widening is never fabricated from an unclassified row.
++
+     Issue #188 (S2) — bounded rows + pagination: at most `limit` rows are
+     returned per request (default 200, hard cap 2000 rows); `offset` skips
+     rows so clients can page through a town or radius. The response carries
+@@ -2839,6 +2867,15 @@ async def stores_by_town(
+     # chains=/radius_km filters applied below). The #130 geospatial fallback
+     # must fire only for genuinely unmapped towns, so a filter that excludes
+     # every mapped store must not trigger it.
++    # Issue #863: the same query also computes whether the town has ANY
++    # GROCERY-type mapping row (denylist NON_GROCERY_STORE_TYPES, applied to
++    # public.stores.type through the same chains/stores joins the mapping
++    # query uses — a mapping row whose store is not imported does not count
++    # as coverage, matching the client's `imported` gate). Like
++    # `town_has_mapping`, it is computed WITHOUT the chains=/radius_km
++    # filters. A pool that does not provide the flag (in-memory test doubles
++    # predating #863) is treated as grocery-covered, so the pre-#863
++    # behaviour is preserved for them.
+     town_row = await _v2db().fetchrow(
+         """
+         SELECT t.id, t.slug, t.name, t.municipality, t.county, t.lat, t.lon,
+@@ -2846,10 +2883,21 @@ async def stores_by_town(
+                    SELECT 1
+                    FROM cjena.store_town st
+                    WHERE st.town_slug = t.slug
+-               ) AS town_has_mapping
++               ) AS town_has_mapping,
++               EXISTS (
++                   SELECT 1
++                   FROM cjena.store_town st2
++                   JOIN public.chains c2 ON c2.code::text = st2.chain_code
++                   JOIN public.stores s2 ON s2.chain_id = c2.id
++                        AND s2.code::text = st2.store_code
++                   WHERE st2.town_slug = t.slug
++                     AND (s2.type IS NULL
++                          OR lower(s2.type) <> ALL($1::text[]))
++               ) AS town_has_grocery_mapping
+         FROM cjena.towns t
+-        WHERE t.slug = $1
++        WHERE t.slug = $2
+         """,
++        list(NON_GROCERY_STORE_TYPES),
+         town,
+     )
+     if town_row is None:
+@@ -2898,21 +2946,32 @@ async def stores_by_town(
+     source = "store_town"
+     radius_applied_km = radius_km
+     if (
+-        not rows
+-        and town_lat is not None
++        town_lat is not None
+         and town_lon is not None
+         # Issue #181: fall back ONLY when the town genuinely has no mapping
+-        # rows. `town_has_mapping` comes from the town query above and is
+-        # computed WITHOUT the chains=/radius_km filters, so a filter that
+-        # excluded every mapped store leaves the (empty) filtered result
+-        # standing instead of leaking far-away fallback rows. A pool that
+-        # does not provide the flag (in-memory test doubles) is treated as
+-        # unmapped, preserving the #130 fallback behaviour for them.
+-        and not town_row.get("town_has_mapping")
++        # rows OR (issue #863) no GROCERY-type mapping row. Both flags come
++        # from the town query above and are computed WITHOUT the
++        # chains=/radius_km filters, so a filter that excluded every mapped
++        # store leaves the (filtered) result standing instead of leaking
++        # far-away fallback rows — for grocery-covered towns. The unmapped
++        # branch keeps the pre-#863 `not rows` guard, so an in-memory pool
++        # that does not provide the flags (pre-#863 test doubles: missing
++        # flags are treated as unmapped / grocery-covered) keeps the exact
++        # pre-#863 behaviour.
++        and (
++            (not town_row.get("town_has_mapping") and not rows)
++            or town_row.get("town_has_grocery_mapping") is False
++        )
+     ):
+-        # Issue #130: the town has no store_town mapping rows. Fall back to
+-        # the geospatial query around the town centre — the same earth_box /
+-        # earth_distance form, so the GiST index is still used.
++        # Issue #130: the town has no store_town mapping rows. Issue #863:
++        # or it has rows but none is grocery-type (every mapped store is a
++        # kiosk / benzinska_postaja — the Buzin shape). Either way, fall
++        # back to the geospatial query around the town centre — the same
++        # earth_box / earth_distance form, so the GiST index is still used.
++        # The town's own non-grocery mapped rows are replaced by the
++        # radius-widened list (same response shape as the #130 fallback);
++        # `source: "town_radius"` flags it distinctly for the client's
++        # adoption check (#315/#829).
+         source = "town_radius"
+         radius_applied_km = radius_km if radius_km is not None else MAX_RADIUS_KM
+         radius_m = radius_applied_km * 1000.0

@@ -1,0 +1,4 @@
+Baseline (pre-fix, commit 8eeb25a, CJENA_REQUIRE_DB=1 uv run --frozen pytest -q -o addopts=):
+1643 passed, 7 skipped, 17 warnings in 1177.31s (0:19:37) — exit code 0.
+Run started before any edit to service/routers/v2.py (collected 1650 tests at job start).
+Post-fix full-suite runs are in post_fix_suite_full.txt.

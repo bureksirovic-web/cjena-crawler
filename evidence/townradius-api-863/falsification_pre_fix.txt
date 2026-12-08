@@ -1,0 +1,178 @@
+FFF....FFF..F..                                                          [100%]
+=================================== FAILURES ===================================
+__________________ test_thin_coverage_town_falls_back_offline __________________
+
+api = <function api.<locals>._client at 0x7fc8d9cf9a80>
+
+    def test_thin_coverage_town_falls_back_offline(api):
+        """The Buzin shape OFFLINE: mapping rows exist (kiosks), the town query
+        reports no grocery-type mapping row → the geospatial fallback fires and
+        the radius rows REPLACE the town's own non-grocery rows.
+    
+        Falsification: pre-#863 the gate was ``not rows and not
+        town_has_mapping`` — with mapping rows present the fallback never ran
+        and this test fails on ``source`` (and on the row replacement)."""
+        pool = FakePool(
+            town=_town(town_has_mapping=True, town_has_grocery_mapping=False),
+            # the mapping query returns the town's kiosk rows (non-empty)
+            stores=[
+                {
+                    "store_id": 11,
+                    "chain_code": "tisak",
+                    "store_code": "K1",
+                    "store_type": "kiosk",
+                    "address": None,
+                    "city": None,
+                    "zipcode": None,
+                    "lat": 45.82,
+                    "lon": 15.99,
+                    "distance_m": 1_000.0,
+                }
+            ],
+            radius_stores=[
+                _radius_store(901, "spar", "S9", 4_000.0),
+                _radius_store(902, "konzum", "K2", 8_700.0),
+            ],
+        )
+        r = api(pool).get("/v2/stores/?town=seed-thin&radius_km=15")
+        assert r.status_code == 200, r.text
+        body = r.json()
+>       assert body["source"] == "town_radius", (
+            "thin-coverage town (rows exist, none grocery) did not fall back — issue #863"
+        )
+E       AssertionError: thin-coverage town (rows exist, none grocery) did not fall back — issue #863
+E       assert 'store_town' == 'town_radius'
+E         
+E         - town_radius
+E         + store_town
+
+tests/test_stores_radius_863.py:210: AssertionError
+____________ test_thin_coverage_town_without_radius_uses_max_radius ____________
+
+api = <function api.<locals>._client at 0x7fc8d99db740>
+
+    def test_thin_coverage_town_without_radius_uses_max_radius(api):
+        """Same bug without an explicit radius_km: the fallback runs with
+        MAX_RADIUS_KM, exactly like the #130 unmapped-town path."""
+        pool = FakePool(
+            town=_town(town_has_mapping=True, town_has_grocery_mapping=False),
+            stores=[],
+            radius_stores=[_radius_store(901, "spar", "S9", 1_000.0)],
+        )
+        r = api(pool).get("/v2/stores/?town=seed-thin")
+        assert r.status_code == 200, r.text
+        body = r.json()
+>       assert body["source"] == "town_radius"
+E       AssertionError: assert 'store_town' == 'town_radius'
+E         
+E         - town_radius
+E         + store_town
+
+tests/test_stores_radius_863.py:233: AssertionError
+_________________ test_thin_town_fallback_honours_chain_filter _________________
+
+api = <function api.<locals>._client at 0x7fc8d99da840>
+
+    def test_thin_town_fallback_honours_chain_filter(api):
+        """The chains= filter is passed into the fallback query (the #863 path
+        reuses the #130 fallback query, which filters by chain)."""
+        pool = FakePool(
+            town=_town(town_has_mapping=True, town_has_grocery_mapping=False),
+            stores=[],
+            radius_stores=[],
+        )
+        r = api(pool).get("/v2/stores/?town=seed-thin&chains=spar")
+        assert r.status_code == 200, r.text
+>       assert r.json()["source"] == "town_radius"
+E       AssertionError: assert 'store_town' == 'town_radius'
+E         
+E         - town_radius
+E         + store_town
+
+tests/test_stores_radius_863.py:248: AssertionError
+_____________ test_town_query_carries_grocery_exists_and_denylist ______________
+
+api = <function api.<locals>._client at 0x7fc8d8fabba0>
+
+    def test_town_query_carries_grocery_exists_and_denylist(api):
+        """The town query must compute ``town_has_grocery_mapping`` with the
+        conservative denylist predicate (NULL/unknown type = grocery) and bind
+        NON_GROCERY_STORE_TYPES as a text[] parameter."""
+>       from service.routers.v2 import NON_GROCERY_STORE_TYPES
+E       ImportError: cannot import name 'NON_GROCERY_STORE_TYPES' from 'service.routers.v2' (/home/tomi/worktrees/cjena-crawler/townradius-api-863/service/routers/v2.py)
+
+tests/test_stores_radius_863.py:363: ImportError
+__________________ test_seeded_thin_coverage_town_falls_back ___________________
+
+seeded_client = <starlette.testclient.TestClient object at 0x7fc8d8f96360>
+
+    def test_seeded_thin_coverage_town_falls_back(seeded_client):
+        """THE #863 case on real Postgres: seed-thin has mapping rows (2 kiosks
+        + 1 petrol-station post office, none grocery) → the fallback fires, the
+        response carries source "town_radius" and the radius-widened rows —
+        including GROCERY-2, an UNMAPPED supermarket 6 km away, which is the
+        whole point (the shopper gets real grocery coverage). FAR-1 (20 km) is
+        outside the 15 km ring."""
+        r = seeded_client.get("/v2/stores/?town=seed-thin&radius_km=15")
+        assert r.status_code == 200, r.text
+        body = r.json()
+>       assert body["source"] == "town_radius", (
+            "thin-coverage town did not fall back on real earth_point rows — issue #863"
+        )
+E       AssertionError: thin-coverage town did not fall back on real earth_point rows — issue #863
+E       assert 'store_town' == 'town_radius'
+E         
+E         - town_radius
+E         + store_town
+
+tests/test_stores_radius_863.py:556: AssertionError
+____________ test_seeded_thin_coverage_town_without_radius_uses_max ____________
+
+seeded_client = <starlette.testclient.TestClient object at 0x7fc8d8e70850>
+
+    def test_seeded_thin_coverage_town_without_radius_uses_max(seeded_client):
+        """No radius_km on a thin-coverage town: the fallback runs with
+        MAX_RADIUS_KM (50), so even the 20 km store is admitted."""
+        r = seeded_client.get("/v2/stores/?town=seed-thin")
+        assert r.status_code == 200, r.text
+        body = r.json()
+>       assert body["source"] == "town_radius"
+E       AssertionError: assert 'store_town' == 'town_radius'
+E         
+E         - town_radius
+E         + store_town
+
+tests/test_stores_radius_863.py:582: AssertionError
+__________________ test_seeded_uppercase_kiosk_is_non_grocery __________________
+
+seeded_client = <starlette.testclient.TestClient object at 0x7fc8d8e15850>
+
+    def test_seeded_uppercase_kiosk_is_non_grocery(seeded_client):
+        """The denylist is case-insensitive (the client lowercases; the SQL uses
+        lower()): an UPPERCASE 'KIOSK' row is non-grocery → seed-case falls
+        back."""
+        r = seeded_client.get("/v2/stores/?town=seed-case&radius_km=15")
+        assert r.status_code == 200, r.text
+        body = r.json()
+>       assert body["source"] == "town_radius"
+E       AssertionError: assert 'store_town' == 'town_radius'
+E         
+E         - town_radius
+E         + store_town
+
+tests/test_stores_radius_863.py:619: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /home/tomi/worktrees/cjena-crawler/townradius-api-863/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_stores_radius_863.py::test_thin_coverage_town_falls_back_offline
+FAILED tests/test_stores_radius_863.py::test_thin_coverage_town_without_radius_uses_max_radius
+FAILED tests/test_stores_radius_863.py::test_thin_town_fallback_honours_chain_filter
+FAILED tests/test_stores_radius_863.py::test_town_query_carries_grocery_exists_and_denylist
+FAILED tests/test_stores_radius_863.py::test_seeded_thin_coverage_town_falls_back
+FAILED tests/test_stores_radius_863.py::test_seeded_thin_coverage_town_without_radius_uses_max
+FAILED tests/test_stores_radius_863.py::test_seeded_uppercase_kiosk_is_non_grocery
+7 failed, 8 passed, 1 warning in 1.80s
