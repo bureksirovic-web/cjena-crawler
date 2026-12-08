@@ -65,6 +65,7 @@ from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
 from service.config import settings
 from service.db.psql import MATCH_EXPR_SQL
+from service.listing_queries import ListingRules, fold_name, listing_rules
 
 # cjena-crawler #45: the unit-price semantics ("EUR per base unit of the family"),
 # the unit-token -> family table and the per-family plausible pack-size range
@@ -1383,30 +1384,35 @@ async def _search_matched_product_ids(
     if store_ids == []:
         return []
     expr = MATCH_EXPR_SQL
+    rules = listing_rules(q, basket=basket_patterns is not None)
     args: list[Any] = [q, chain_ids, limit]
     folded_q = "lower(immutable_unaccent($1))"
+    name_expr = "lower(immutable_unaccent(cp.name))"
     score = f"1 - ({expr} <-> {folded_q})"
     query_folded = _fold_diacritics(q)
     group_order = "score DESC, cp.product_id"
     if basket_patterns is not None:
         args.extend(basket_patterns)
-        predicate = f"{expr} ~ $4 AND lower(immutable_unaccent(cp.name)) ~ $5"
+        predicate = f"{expr} ~ $4 AND {name_expr} ~ $5"
     elif fuzzy:
         predicate = f"{expr} %>> {folded_q}"
         score = f"strict_word_similarity({folded_q}, {expr})"
     else:
-        args.append(_escape_like(q))
+        args.append(rules.anchor or _escape_like(q))
         predicate = (
             f"{expr} LIKE '%' || lower(immutable_unaccent($4)) || '%' ESCAPE '\\'"
         )
-        if query_folded in _TOMATO_FORMS:
+        if rules.anchor:
+            # Use the indexed drink anchor and score against the plant name.
+            # The retailer's full name must also satisfy the alias rule below.
+            args[0] = f"{rules.anchor} {fold_name(q.split()[0])}"
+        elif query_folded in _TOMATO_FORMS:
             # Singular and plural labels share a lexical match tier. Keep
             # processed forms and gardening supplies below fresh produce.
             args.append(r"\mrajcic(a|e|i|u|om|ama)\M")
             predicate = f"({predicate} OR {expr} ~ $5)"
             group_order = (
-                f"bool_or(lower(immutable_unaccent(cp.name)) ~ "
-                f"'\\m({_TOMATO_OTHER_WORDS})'), {group_order}"
+                f"bool_or({name_expr} ~ '\\m({_TOMATO_OTHER_WORDS})'), {group_order}"
             )
         elif query_folded == "mlijeko":
             args.append(r"\mmlije\M")
@@ -1429,9 +1435,17 @@ async def _search_matched_product_ids(
                 )
     if query_folded == "mljeko" and basket_patterns is None:
         # A misspelling in a cosmetic label must not suppress milk suggestions.
-        predicate += (
-            f" AND lower(immutable_unaccent(cp.name)) !~ '\\m({_MILK_COSMETIC_WORDS})'"
-        )
+        predicate += f" AND {name_expr} !~ '\\m({_MILK_COSMETIC_WORDS})'"
+    category_expr = "lower(immutable_unaccent(COALESCE(cp.category, '')))"
+    for expression, operator, pattern in (
+        (name_expr, "~", rules.required_name if basket_patterns is None else None),
+        (name_expr, "!~", rules.excluded_name),
+        (category_expr, "!~", rules.excluded_category),
+    ):
+        if pattern:
+            # PostgreSQL uses \y for the word boundary in these internal rules.
+            args.append(pattern.replace(r"\b", r"\y"))
+            predicate += f" AND {expression} {operator} ${len(args)}"
     scope_clause = ""
     if store_ids is not None:
         scope_clause = _SEARCH_PRICE_SCOPE_SQL.format(
@@ -1519,6 +1533,7 @@ async def _build_products_response(
     store_meta: dict[str, Any] | None = None,
     *,
     store_ids: list[int] | None = None,
+    listing_filter: ListingRules | None = None,
 ) -> list[dict[str, Any]]:
     """Assemble product payloads with per-chain town-scoped prices.
 
@@ -1561,7 +1576,12 @@ async def _build_products_response(
         product_ids,
         chain_ids,
     )
-    cp_rows = [dict(r) for r in cp_rows]
+    cp_rows = [
+        dict(row)
+        for row in cp_rows
+        if listing_filter is None
+        or listing_filter.accepts(row["name"], row.get("category"))
+    ]
     latest = await _latest_prices(
         [cp["id"] for cp in cp_rows], date, store_ids, include_unavailable
     )
@@ -1622,7 +1642,10 @@ async def _build_products_response(
         # flip between identical requests. MIN over the names is
         # order-independent; ties are impossible to break differently
         # because equal strings sort equal.
-        if not payload.get("name"):
+        if not payload.get("name") or (
+            listing_filter is not None
+            and not listing_filter.accepts(payload["name"], None)
+        ):
             # A local offer's label is more representative for town search
             # when retailers record different names under the same EAN.
             names = (
@@ -1972,6 +1995,7 @@ async def search_products(
         )
         chain_ids = [r["id"] for r in rows]
     query = q.strip()
+    rules = listing_rules(query)
     store_meta: dict[str, Any] = {}
     store_ids = (
         await _product_store_scope(town, chain_codes, store_meta)
@@ -1981,7 +2005,8 @@ async def search_products(
     degraded = False
     fuzzy_match = False
     matched: list[tuple[int, float]] = []
-    match_modes = (False, True) if fuzzy else (False,)
+    # Plant aliases have a dedicated lexical lookup for the requested drink.
+    match_modes = (False, True) if fuzzy and not rules.anchor else (False,)
     for use_fuzzy in match_modes:
         try:
             matched = await _search_matched_product_ids(
@@ -2009,6 +2034,7 @@ async def search_products(
         chain_codes,
         include_unavailable,
         store_ids=store_ids,
+        listing_filter=rules if rules.excluded_category else None,
     )
     if town is not None:
         products = _apply_town_relevance_tiering(products, query)

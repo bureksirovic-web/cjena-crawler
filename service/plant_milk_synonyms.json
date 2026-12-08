@@ -1,0 +1,8 @@
+{
+  "zobeno mlijeko": "zob\\w*",
+  "sojino mlijeko": "soj\\w*",
+  "bademovo mlijeko": "badem\\w*",
+  "rižino mlijeko": "riz(?:a|e|i|u|om|in\\w*)",
+  "kokosovo mlijeko": "kokos\\w*",
+  "biljno mlijeko": "biljn\\w*"
+}
