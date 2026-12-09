@@ -239,6 +239,43 @@ def test_parse_index_rejects_filename_date_mismatch(crawler):
     assert all(store.store_id != "002" for _url, store in entries)
 
 
+def test_parse_index_rejects_branch_code_mismatch(crawler):
+    # The link's branch_code and the file name's code disagree: the
+    # store ID is taken from the file name, so the prices would be
+    # assigned to the wrong branch. The file is rejected (Luna
+    # finding). The link still carries branch_code=002, so no entry
+    # keeps it; the real branch 003 section (its own code matches its
+    # link) is still accepted.
+    mismatched = FILE_002.replace("ZAGREB_002_ROBA_", "ZAGREB_003_ROBA_")
+    html = INDEX_HTML.replace(FILE_002, mismatched)
+    entries = crawler.parse_index(html, datetime.date(2026, 12, 8))
+    assert len(entries) == 30
+    assert all("branch_code=002" not in url for url, _store in entries)
+
+
+def test_branch_code_mismatch_file_is_never_downloaded(crawler):
+    # End to end through iter_stores: the mismatched file is never
+    # fetched, so its prices never enter the crawl under any branch.
+    mismatched = FILE_002.replace("ZAGREB_002_ROBA_", "ZAGREB_003_ROBA_")
+    html = INDEX_HTML.replace(FILE_002, mismatched)
+    downloaded: list[str] = []
+
+    def fake_fetch(url, **kwargs):
+        if "pricelistfile" in url:
+            downloaded.append(url)
+            return SYNTHETIC_CSV
+        return html
+
+    with patch.object(crawler, "fetch_text", side_effect=fake_fetch):
+        stores = list(crawler.iter_stores(datetime.date(2026, 12, 8)))
+
+    # 31 goods sections, one with a disagreeing branch code: 30
+    # downloads, and none of them is the mismatched file's link.
+    assert len(downloaded) == 30
+    assert len(stores) == 30
+    assert all("branch_code=002" not in url for url in downloaded)
+
+
 def test_malformed_filename_link_is_never_downloaded(crawler):
     # End to end through iter_stores: the rejected link's CSV is never
     # fetched, so its prices never enter the crawl. The download returns

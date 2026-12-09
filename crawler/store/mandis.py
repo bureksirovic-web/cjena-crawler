@@ -165,11 +165,12 @@ class MandisPharmCrawler(BaseCrawler):
         is the label the page displays, the store code is the branch_code
         of the download link, and the address is parsed from the published
         file name in the same section. A link is accepted only when its
-        file name matches FILE_PATTERN and the date embedded in it is the
-        requested one: a stale link must not import yesterday's prices as
-        today's, and a malformed or unrelated file name must not skip the
-        date check and let parse_store fall back to the link's branch code
-        (Luna review finding, PR #214).
+        file name matches FILE_PATTERN, the date embedded in it is the
+        requested one, and the branch code in the file name equals the
+        link's branch_code: a stale link must not import yesterday's
+        prices as today's, a malformed or unrelated file name must not
+        skip the date check, and a disagreeing code must not assign the
+        prices to the wrong branch (Luna review findings, PR #214).
 
         Raises:
             ValueError: If no goods file for the date is linked.
@@ -237,6 +238,17 @@ class MandisPharmCrawler(BaseCrawler):
             if m["date"] != day.replace("-", ""):
                 logger.warning(
                     f"Skipping {name}: file name date {m['date']} != requested {day}"
+                )
+                continue
+            # The store ID is taken from the file name, while the
+            # download link supplies the branch code; if they disagree,
+            # prices are assigned to the wrong branch. A file is
+            # accepted only when the file name's code equals the
+            # link's branch code (Luna review finding, PR #214).
+            if m["code"] != branch_code:
+                logger.warning(
+                    f"Skipping {name}: file name branch code "
+                    f"{m['code']!r} != link branch_code {branch_code!r}"
                 )
                 continue
 
