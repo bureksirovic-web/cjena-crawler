@@ -494,10 +494,15 @@ def test_keep_row_zero_price_only_when_unavailable(crawler):
     assert crawler.keep_row(row("12.05", "nedostupno")) is True
 
 
-def test_zero_price_available_row_logged_for_review(crawler, caplog):
-    """The available zero-price row keep_row retains surfaces in the per-row
-    log instead of vanishing silently, while the other rows still parse
-    (Luna finding 2, PR #216)."""
+def test_zero_price_available_row_keeps_zero_not_unit_price(crawler):
+    """An available row with maloprodajna_cijena=0 keeps the honest 0 and
+    does not get unit_price substituted as the retail price (Luna finding,
+    PR #216). Farmacia's unit price is the per-litre/per-kilo price NN
+    101/2026 requires, so the base parser's zero-means-missing substitution
+    would publish a false retail price possibly hundreds of euros too high.
+    The 0 is the repo-wide "no price" value (price_flags, the importer's
+    clean_price); the row survives so the chain's publication is not hidden,
+    and no per-row error is logged."""
     csv_text = (
         "naziv,sifra,brend,mjerna_jedinica,cijena_po_mjernoj_jedinici,"
         "maloprodajna_cijena,poseban_oblik_prodaje,"
@@ -506,13 +511,38 @@ def test_zero_price_available_row_logged_for_review(crawler, caplog):
         "Test Zero Available ARTIKAL,SYN-ZP-2,TESTBEND,,,0.00,NE,,0.00,,"
         "dostupno\n"
     )
-    caplog.set_level(logging.ERROR, logger="crawler.store.base")
     items = crawler.parse_csv(csv_text, delimiter=",")
 
-    # The priced row parses; the available zero-price row is logged per row
-    # for review (its 0.00 price has no fallback) instead of being dropped
-    # without a trace.
-    assert [item.product_id for item in items] == ["SYN-OK-1"]
-    failed = [r for r in caplog.records if "Failed to parse row" in r.getMessage()]
-    assert len(failed) == 1
-    assert "SYN-ZP-2" in failed[0].getMessage()
+    # Both rows parse; the zero-price row carries price 0.00, not a
+    # substituted retail price, and its unit price is 0 too (the webshop
+    # publishes no cijena_po_mjernoj_jedinici for it either).
+    assert [item.product_id for item in items] == ["SYN-OK-1", "SYN-ZP-2"]
+    assert items[1].price == Decimal("0.00")
+    assert items[1].unit_price == Decimal("0.00")
+
+
+def test_zero_price_row_does_not_inherit_branch_unit_price(crawler):
+    """The branch shape publishes cijena_za_jedinicu_mjere (per-litre/
+    per-kilo price) next to maloprodajna_cijena=0: the base parser would
+    substitute the unit price as the retail price — 301.25 EUR/L for a
+    product whose retail price is published as 0 (Luna finding, PR #216).
+    The adapter keeps the 0 and the published unit price untouched."""
+    row = {
+        "sifra": "C000001",
+        "naziv": "TEST ZERO ARTIKAL",
+        "vrsta": "proizvod",
+        "maloprodajna_cijena": "0",
+        "jedinica_mjere": "1L",
+        "cijena_za_jedinicu_mjere": "301.25",
+        "sidrena_cijena": "",
+        "sidrena_cijena_datum": "",
+        "barkod": "",
+        "dostupnost": "dostupno",
+    }
+    assert crawler.keep_row(row) is True
+    product = crawler.parse_csv_row(row)
+
+    assert product.price == Decimal("0.00")
+    # The published unit price survives; it is not published as the price.
+    assert product.unit_price == Decimal("301.25")
+    assert product.available is True

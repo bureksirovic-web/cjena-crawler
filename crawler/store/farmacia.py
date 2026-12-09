@@ -2,6 +2,7 @@ import datetime
 import logging
 import re
 import urllib.parse
+from decimal import Decimal
 from email.utils import parsedate_to_datetime
 from typing import Generator
 
@@ -455,11 +456,11 @@ class FarmaciaCrawler(BaseCrawler):
         # A zero-price row is skipped only when the source marks it
         # unavailable (Luna finding 2, PR #216). Every zero-price row in the
         # 2026-12-09 evidence is "nedostupno", so this changes nothing on
-        # today's data; an available zero-price row is retained for review
-        # instead of being silently hidden — the per-row parse then logs it
-        # (base.parse_csv keeps going after a failed row). The price is read
-        # from the same candidate headers PRICE_MAP accepts, so a renamed
-        # price column cannot escape this check.
+        # today's data; an available zero-price row is retained instead of
+        # being silently hidden — fix_product_data then keeps its price an
+        # honest 0 rather than substituting unit_price (Luna finding, PR
+        # #216). The price is read from the same candidate headers PRICE_MAP
+        # accepts, so a renamed price column cannot escape this check.
         price_text = next(
             (lowered[key] for key in PRICE_COLUMNS if key in lowered), None
         )
@@ -470,7 +471,29 @@ class FarmaciaCrawler(BaseCrawler):
 
     def fix_product_data(self, data: dict) -> dict:
         on_special = data.pop("on_special", None)
+
+        # The base parser treats a 0 price as missing and substitutes
+        # unit_price (base.py, fix_product_data). Farmacia's unit_price is
+        # the per-litre/per-kilo price NN 101/2026 requires, not a retail
+        # price: in the 2026-12-09 evidence it differs from the retail
+        # price on 2,682 of the 2,722 priced rows of branch001 (a 12.05 EUR
+        # spray is published as 301.25 EUR/L), so the substitution would
+        # publish that unit price as the retail price — a false price
+        # possibly hundreds of euros too high (Luna finding, PR #216). A 0
+        # maloprodajna_cijena means the chain published no retail price;
+        # keep it 0 — the "no price" value price_flags and the importer's
+        # clean_price already read — instead of substituting. The chain
+        # publishes either a price or 0, never an empty cell (verified
+        # 2026-12-09), so only the zero case needs this guard.
+        zero_price = data.get("price") == 0 and data.get("special_price") is None
+        if zero_price and data.get("unit_price") is None:
+            # Give the base something to substitute so it neither reads the
+            # unit price nor raises "Price, special price, and unit price
+            # are all missing"; the restore below puts the honest 0 back.
+            data["unit_price"] = data["price"]
         data = super().fix_product_data(data)
+        if zero_price:
+            data["price"] = Decimal("0.00")
 
         # One price column plus a DA/NE flag (webshop shape): on sale rows the
         # published price is the sale price, and the regular price is not
