@@ -1,0 +1,151 @@
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik "HTTP/1.1 200 OK"
+INFO Found 49 Joukhadar price list(s)
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/001/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarnicka Jedinica I 001: 16031 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/002/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarnicka Jedinica Ii 002: 5819 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/003/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Vukovar 1 003: 3503 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/004/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Vukovar 3 004: 2781 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/005/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ilok 005: 4191 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/006/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Vukovar 2 006: 7898 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/007/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Nustar 007: 11342 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/008/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Kasina 008: 7218 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/009/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Tovarnik 009: 6891 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/010/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Vukovar 4 010: 3300 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/011/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ilok Ii 011: 12471 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/012/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Slavonski Brod 012: 8390 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/013/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Klinca Sela 013: 12224 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/016/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Kastel Stari 016: 13027 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/017/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Split 017: 13116 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/019/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Sinj 019: 10017 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/020/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Sibenik 020: 11109 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/023/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Dubrava Vrbovecka 023: 3841 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/024/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Farkasevac 024: 4702 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/025/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Dubrava 2 025: 11464 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/027/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Marina 027: 13437 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/028/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Hribarov Prilaz Dugave 028: 3758 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/029/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar I B Mazuranic Malesnica 029: 5244 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/032/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Cazma 032: 2824 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/033/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Pula 033: 11190 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/034/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Kastel Novi 034: 12503 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/035/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Dugo Selo 035: 8801 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/036/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Slavonski Brod 2 036: 3355 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/037/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Sisak 037: 3291 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/038/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Kozari Bok Nova 038: 2806 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/039/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Virovitica 039: 11004 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/040/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Maksimirska Nova 040: 11665 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/041/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ivanic Grad 041: 5606 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/042/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Zapresic 042: 9253 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/201/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Avicenna 1 201: 2737 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/202/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Avicenna 2 202: 7570 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/203/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Avicenna 3 203: 10163 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/204/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Avicenna Podruz Ljek Split 1 204: 8681 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/205/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Avicenna Podruz Ljek Split 2 205: 3510 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/206/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Avicenna Podruz Ljek Split 3 206: 7278 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/207/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Avicenna Podruz Ljek Biograd 207: 5847 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/208/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Avicenna Podruz Ljek Rogoznica 208: 6575 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/209/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Avicenna Podruz Ljek Varazdin 209: 6344 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/501/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Kastav Ljek Jed 1 Kastav 501: 7224 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/502/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Kastav Ljek Jed 2 Kravarsko 502: 4459 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/701/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Damaska Ljek Jed 1 Pula 701: 3777 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/702/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Damaska Ljek Jed 2 Unesic 702: 2815 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/801/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Valcic Ljek Jed 1 Zadar 801: 4207 products
+INFO HTTP Request: GET https://www.ljekarne-joukhadar.hr/cjenik/802/latest.csv "HTTP/1.1 200 OK"
+INFO Joukhadar Ljekarne Valcic Ljek Jed 2 Preko 802: 5628 products
+001	Ljekarnicka Jedinica I 001	16031
+002	Ljekarnicka Jedinica Ii 002	5819
+003	Vukovar 1 003	3503
+004	Vukovar 3 004	2781
+005	Ilok 005	4191
+006	Vukovar 2 006	7898
+007	Nustar 007	11342
+008	Kasina 008	7218
+009	Tovarnik 009	6891
+010	Vukovar 4 010	3300
+011	Ilok Ii 011	12471
+012	Slavonski Brod 012	8390
+013	Klinca Sela 013	12224
+016	Kastel Stari 016	13027
+017	Split 017	13116
+019	Sinj 019	10017
+020	Sibenik 020	11109
+023	Dubrava Vrbovecka 023	3841
+024	Farkasevac 024	4702
+025	Dubrava 2 025	11464
+027	Marina 027	13437
+028	Hribarov Prilaz Dugave 028	3758
+029	I B Mazuranic Malesnica 029	5244
+032	Cazma 032	2824
+033	Pula 033	11190
+034	Kastel Novi 034	12503
+035	Dugo Selo 035	8801
+036	Slavonski Brod 2 036	3355
+037	Sisak 037	3291
+038	Kozari Bok Nova 038	2806
+039	Virovitica 039	11004
+040	Maksimirska Nova 040	11665
+041	Ivanic Grad 041	5606
+042	Zapresic 042	9253
+201	Ljekarne Avicenna 1 201	2737
+202	Ljekarne Avicenna 2 202	7570
+203	Ljekarne Avicenna 3 203	10163
+204	Ljekarne Avicenna Podruz Ljek Split 1 204	8681
+205	Ljekarne Avicenna Podruz Ljek Split 2 205	3510
+206	Ljekarne Avicenna Podruz Ljek Split 3 206	7278
+207	Ljekarne Avicenna Podruz Ljek Biograd 207	5847
+208	Ljekarne Avicenna Podruz Ljek Rogoznica 208	6575
+209	Ljekarne Avicenna Podruz Ljek Varazdin 209	6344
+501	Ljekarne Kastav Ljek Jed 1 Kastav 501	7224
+502	Ljekarne Kastav Ljek Jed 2 Kravarsko 502	4459
+701	Ljekarne Damaska Ljek Jed 1 Pula 701	3777
+702	Ljekarne Damaska Ljek Jed 2 Unesic 702	2815
+801	Ljekarne Valcic Ljek Jed 1 Zadar 801	4207
+802	Ljekarne Valcic Ljek Jed 2 Preko 802	5628
+TOTAL	49 stores	360887 products
+requests_made	50
