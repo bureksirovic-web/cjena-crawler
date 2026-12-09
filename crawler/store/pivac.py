@@ -81,6 +81,20 @@ class PivacCrawler(BaseCrawler):
         r"(?<![0-9.,])\d{1,3}\s*(?:/1\b|komada?\b|kom\b)", re.IGNORECASE
     )
 
+    # cjena-crawler#229: the tray notation alone is not egg-specific. Over
+    # the 2026-12-08 source CSVs, 118 distinct rows pass the full gate
+    # (KOM, no published unit price, tray notation, 0 < NETO < 1) but only
+    # 9 are eggs; the other 109 are bulbs ("ŽARULJA MI3 12V 1,2W 2/1"),
+    # oil cans ("ULJE ROWE HIGHTEC ... 1/1"), fuses ("OSIGURAČI ... 10
+    # KOM"), IQOS sticks, wipes, ... whose published quantity is a real
+    # pack count — rewriting it to "1" misreports them as single pieces.
+    # Restrict normalization to the verified egg rows: the name must carry
+    # the egg word as a standalone token. On 2026-12-08 all 9 egg rows
+    # match \bJAJA\b and no non-egg row matches; word boundaries keep
+    # "SJAJILA" (contains "JAJ", not an egg) out. JAJE is the same product
+    # family under the same guards, covered for future rows.
+    EGG_PRODUCT = re.compile(r"\bJAJA\b|\bJAJE\b", re.IGNORECASE)
+
     def get_zip_url(self, date: datetime.date) -> str | None:
         """
         Find the ZIP for the date on its day page.
@@ -175,7 +189,9 @@ class PivacCrawler(BaseCrawler):
         quantity, never a price.
 
         A row keeps its published quantity when it has a published unit
-        price, a unit other than KOM, no tray notation in the name, or a
+        price, a unit other than KOM, no egg word in the name (#229: the
+        tray notation alone also matches bulbs, oil cans, fuses and wipes,
+        whose quantities are real pack counts), no tray notation, or a
         quantity that is not a placeholder fraction (0 < NETO < 1). Meat
         rows with real weights are unaffected: they carry a unit price or
         no tray notation, and the KOM gate excludes KG rows outright.
@@ -185,14 +201,16 @@ class PivacCrawler(BaseCrawler):
                 the raw published strings)
 
         Returns:
-            The quantity to store: "1" for piece-sold rows, else the
+            The quantity to store: "1" for piece-sold egg rows, else the
             published value unchanged.
         """
         quantity = (data.get("quantity") or "").strip()
+        name = data.get("product") or ""
         if (
             data.get("unit", "").strip().upper() != "KOM"
             or data.get("unit_price") is not None
-            or not self.TRAY_NOTATION.search(data.get("product") or "")
+            or not self.TRAY_NOTATION.search(name)
+            or not self.EGG_PRODUCT.search(name)
         ):
             return quantity
 
