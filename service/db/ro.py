@@ -119,6 +119,9 @@ class ReadOnlyDatabase:
             self.dsn,
             min_size=self.min_size,
             max_size=self.max_size,
+            # Keep the fixed eight-term staple statement in asyncpg's bounded
+            # cache. Its shared search predicates exceed the 15 KiB default.
+            max_cacheable_statement_size=64 * 1024,
             server_settings=self._server_settings(),
         )
 
