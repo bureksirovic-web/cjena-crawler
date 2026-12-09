@@ -483,6 +483,26 @@ def _validate_threshold(
 # ---------------------------------------------------------------------------
 
 
+def _uncarryable_clause(
+    uncarryable: list[str], n_stores: int, *, store_set_capped: bool
+) -> str:
+    """Phrase the basket items that no given store carries (cjena-crawler#219).
+
+    Over a COMPLETE store set the claim is absolute: "carried by no store".
+    Over a CAPPED subset the same evidence only proves the item is missing
+    from the considered stores — a carrying store may sit outside the
+    subset — so the claim is scoped: "not carried by any of the N stores
+    considered". The EAN list is unchanged (first 5, then ", ...").
+    """
+    eans = f"{', '.join(uncarryable[:5])}{', ...' if len(uncarryable) > 5 else ''}"
+    carried_by = (
+        f"not carried by any of the {n_stores} stores considered"
+        if store_set_capped
+        else "carried by no store"
+    )
+    return f"{len(uncarryable)} item(s) {carried_by} ({eans})"
+
+
 def optimize_basket(
     stores: Iterable[StorePrices],
     basket: Mapping[str, int],
@@ -492,6 +512,7 @@ def optimize_basket(
     min_pair_saving_eur: Decimal | int | float | None = None,
     min_pair_saving_fraction: Decimal | int | float | None = None,
     max_triple_stores: int | None = None,
+    store_set_capped: bool = False,
 ) -> BasketOptimization:
     """Best single store and best multi-store visit(s) for ``basket``.
 
@@ -521,6 +542,16 @@ def optimize_basket(
         scan may enumerate (default ``TRIPLE_SCAN_MAX_STORES``); beyond it
         the three-store option is skipped with a reason, keeping public
         endpoint latency bounded.
+    store_set_capped:
+        cjena-crawler#219: set to ``True`` when ``stores`` is a capped
+        SUBSET of the town's stores (e.g. the ``MAX_PLAN_STORES`` plan
+        bound, #180). The "no store carries item X" evidence then only
+        covers the considered subset, so the uncarryable-item note is
+        SCOPED to it ("not carried by any of the N stores considered")
+        instead of asserting the absolute "carried by no store" — which
+        is false when a carrying store sits outside the subset (the
+        basket view prices that item in the full store set). Default
+        ``False`` keeps the absolute phrasing for complete store sets.
 
     Raises
     ------
@@ -696,8 +727,7 @@ def optimize_basket(
     elif uncarryable:
         pair_reason = (
             f"no two stores together carry all items: "
-            f"{len(uncarryable)} item(s) carried by no store ({', '.join(uncarryable[:5])}"
-            f"{', ...' if len(uncarryable) > 5 else ''})"
+            f"{_uncarryable_clause(uncarryable, n_stores, store_set_capped=store_set_capped)}"
         )
     elif n_stores == 1:
         pair_reason = "only one store in town — a two-store visit is impossible"
@@ -804,8 +834,7 @@ def optimize_basket(
     elif uncarryable:
         three_store_reason = (
             f"no three stores together carry all items: "
-            f"{len(uncarryable)} item(s) carried by no store ({', '.join(uncarryable[:5])}"
-            f"{', ...' if len(uncarryable) > 5 else ''})"
+            f"{_uncarryable_clause(uncarryable, n_stores, store_set_capped=store_set_capped)}"
         )
     elif n_stores <= 2:
         three_store_reason = (
