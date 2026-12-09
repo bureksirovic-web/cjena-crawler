@@ -426,3 +426,43 @@ def test_registered():
     from crawler.cli.daily import EXPECTED
 
     assert "mandis" in EXPECTED
+
+
+# --- Luna review fix (PR #214, luna5): row-level price error handling ------
+
+
+def test_malformed_price_does_not_abort_file(crawler, monkeypatch):
+    # Luna review finding (PR #214): keep_row parses the price before
+    # parse_csv's per-row handler, so a parse error there aborts the
+    # whole store file. keep_row catches parse errors and lets the
+    # row-level parser handle the row: the malformed row is logged and
+    # skipped, the other rows are kept.
+    #
+    # base.parse_price(required=False) swallows parse errors today
+    # (returns None), so the raising path is forced here for one
+    # malformed value; every other value passes through to the real
+    # parser.
+    original_parse_price = MandisPharmCrawler.parse_price
+
+    def flaky_parse_price(price_str, required=True):
+        if price_str == "abc":
+            raise ValueError("Invalid price format: abc")
+        return original_parse_price(price_str, required)
+
+    monkeypatch.setattr(crawler, "parse_price", flaky_parse_price)
+
+    # keep_row must not raise: it delegates the row to the parser.
+    assert crawler.keep_row({"maloprodajna_cijena": "abc"}) is True
+
+    # The file is not aborted: the malformed row is skipped at row
+    # level, the well-formed rows are kept.
+    csv_text = (
+        "naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;"
+        "poseban_oblik_prodaje;cijena_za_jedinicu_mjere;barkod;ean_barkod;"
+        "bazna_cijena\r\n"
+        "Dobar Artikal;D001;Testmarka;1.0;KOM;9.99;;9.99;9999999999991;;9.99\r\n"
+        "Pokvarjen Artikal;P001;Testmarka;1.0;KOM;abc;;9.99;9999999999992;;9.99\r\n"
+        "Jos Jedan;J001;Testmarka;1.0;KOM;10.00;;10.00;9999999999993;;10.00\r\n"
+    )
+    products = crawler.parse_csv(csv_text, delimiter=";")
+    assert [product.product_id for product in products] == ["D001", "J001"]

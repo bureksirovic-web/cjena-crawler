@@ -371,8 +371,14 @@ class MandisPharmCrawler(BaseCrawler):
     def keep_row(self, row: dict[str, str]) -> bool:
         # Rows the chain publishes without a price (empty or 0.00) are
         # not for sale; skipping them keeps them out of the per-row error
-        # log.
-        price = self.parse_price(row.get("maloprodajna_cijena"), required=False)
+        # log. keep_row runs outside parse_csv's per-row handler, so a
+        # parse error here would abort the whole file: catch it and let
+        # the row-level parser handle that row instead (Luna review
+        # finding, PR #214).
+        try:
+            price = self.parse_price(row.get("maloprodajna_cijena"), required=False)
+        except Exception:
+            return True
         return price is not None and price > 0
 
     def fix_product_data(self, data: dict) -> dict:
