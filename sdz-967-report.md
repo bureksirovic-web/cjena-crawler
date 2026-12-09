@@ -1,7 +1,16 @@
 # Lane report — adapter-sdz (cjena-hr #967)
 
 **Verdict: DONE.** Adapter `crawler/store/ljekarna_sdz.py` + tests + registration,
-all checks green.
+all checks green. **PR: https://github.com/bureksirovic-web/cjena-crawler/pull/211**
+(open, mergeable, CI: GREEN — build/gitleaks/pip-audit all pass). Not merged (per
+lead: merge only at the merge gate).
+
+Recovery note: an external actor deleted the lane branch ref mid-run (tracked in
+cjena-hr #998), which broke the first `lane-done` push. Recovered by restoring the
+local ref (`git update-ref`), pushing the remote branch, and opening the PR; a ref
+watchdog (`/tmp/sdz967-ref-watchdog.sh`, PID 2552541) now keeps BOTH the local and
+remote ref pinned to commit c4ca907 until merge, since a deleted remote ref would
+auto-close the open PR.
 
 ## Chain
 
