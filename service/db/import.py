@@ -13,7 +13,13 @@ from tempfile import TemporaryDirectory
 from time import time
 from typing import Any, Dict, List
 
-from common.barcodes import is_known_sample_ean, is_restricted, normalize_barcode
+from common.barcodes import (
+    is_all_zero_barcode,
+    is_known_sample_ean,
+    is_restricted,
+    normalize_barcode,
+)
+from common.test_articles import is_bipa_test_article
 from service.config import settings
 from service.db.models import Chain, ChainProduct, Price, Store
 from service.db.stats import compute_stats
@@ -29,6 +35,18 @@ MAX_BARCODE_LENGTH = 50
 # 8..MAX_GTIN_LENGTH digits is NOT a valid GTIN shape, so it must not resolve
 # through the global cross-chain product map (see clean_barcode).
 MAX_GTIN_LENGTH = 14
+
+# cjena-hr#845 (S2, data): chains whose all-zero barcodes are chain sample
+# slots, not real products. Measured in the live catalog (2026-12-08):
+# trgocentar 3201830 "BOCA ŽABA 0,20" and djelo_vodice 016258 "KNJIGA RAZNA"
+# both carry an all-zero barcode as a sample slot, and the bare EAN
+# 0000000000000 resolves to a real product page. These two chains are scoped
+# because lesnina_xxxl, bure and plodine publish all-zero barcodes for REAL
+# products (lesnina's own fixture pins "all-zeros kept as published"), so a
+# global all-zero drop would delete real catalog rows. The crawler-side
+# adapters already drop these rows on fresh crawls; this importer filter also
+# cleans archives crawled before that filter existed (the re-import path).
+ALL_ZERO_SAMPLE_CHAINS = frozenset({"trgocentar", "djelo_vodice"})
 
 # ---------------------------------------------------------------------------
 # Issue #129: the import path must record the freshness/gate row.
@@ -530,6 +548,19 @@ async def process_products(
     # covers ntl, studenac and any future chain at once — no per-adapter
     # change needed for codes whose evidence is the EAN itself.
     skipped_sample_ean = 0
+    # cjena-hr#845 (S2, data): Bipa's internal POS test articles, dropped by
+    # name at the chokepoint too. The crawler-side keep_row (#162) only cleans
+    # FRESH crawls; an archive crawled before that filter existed still carries
+    # them, and the re-import path re-reads it. The anchored pattern is
+    # measured bipa-only (common.test_articles), so scoping to chain "bipa"
+    # keeps other chains' real TEST-named products (antigen/ovulation/aquarium
+    # tests) untouched.
+    skipped_test_article = 0
+    # cjena-hr#845 (S2, data): all-zero-barcode sample slots, dropped for the
+    # chains measured to use them as slots (ALL_ZERO_SAMPLE_CHAINS). Same
+    # re-import rationale as the test-article filter; scoped because other
+    # chains publish all-zeros for real products.
+    skipped_all_zero = 0
     for p in products_data:
         cp = clean_barcode(p)
         if is_known_sample_ean(cp["barcode"]):
@@ -538,6 +569,23 @@ async def process_products(
                 f"Chain {chain_code!r}: skipped product "
                 f"{cp.get('product_id', '')!r} {cp.get('name', '')!r} - "
                 f"barcode {cp['barcode']!r} is a known chain sample slot "
+                f"(cjena-hr#845)."
+            )
+            continue
+        if chain_code == "bipa" and is_bipa_test_article(cp.get("name", "")):
+            skipped_test_article += 1
+            logger.warning(
+                f"Chain {chain_code!r}: skipped product "
+                f"{cp.get('product_id', '')!r} {cp.get('name', '')!r} - "
+                f"internal test article (cjena-hr#845)."
+            )
+            continue
+        if chain_code in ALL_ZERO_SAMPLE_CHAINS and is_all_zero_barcode(cp["barcode"]):
+            skipped_all_zero += 1
+            logger.warning(
+                f"Chain {chain_code!r}: skipped product "
+                f"{cp.get('product_id', '')!r} {cp.get('name', '')!r} - "
+                f"barcode {cp['barcode']!r} is an all-zero sample slot "
                 f"(cjena-hr#845)."
             )
             continue
@@ -637,18 +685,42 @@ async def process_products(
             f"Chain {chain_code!r}: skipped {skipped_sample_ean} product "
             f"row(s) with a known sample-slot EAN (cjena-hr#845)."
         )
+    if skipped_test_article:
+        logger.warning(
+            f"Chain {chain_code!r}: skipped {skipped_test_article} product "
+            f"row(s) that are internal test articles (cjena-hr#845)."
+        )
+    if skipped_all_zero:
+        logger.warning(
+            f"Chain {chain_code!r}: skipped {skipped_all_zero} product "
+            f"row(s) with an all-zero sample-slot barcode (cjena-hr#845)."
+        )
     if n_inserts != len(to_write):
         # to_write holds only new-or-changed rows (no-ops were filtered out),
         # so any shortfall is a real anomaly: rows that should have been
-        # written but were not. Rows dropped for over-length barcodes never
-        # entered to_write, so the shortfall warning names them explicitly
-        # (issue #717) to keep the accounting honest.
-        dropped_note = (
-            f" ({skipped_barcode_overflow} row(s) were skipped earlier: barcode "
-            f"longer than {MAX_BARCODE_LENGTH} chars.)"
-            if skipped_barcode_overflow
-            else ""
-        )
+        # written but were not. Rows dropped before to_write (over-length
+        # barcodes, sample-slot EANs, test articles, all-zero slots) never
+        # entered it, so the shortfall warning names them explicitly (issue
+        # #717) to keep the accounting honest.
+        pre_drop_counts = [
+            (note, count)
+            for note, count in (
+                (
+                    f"barcode longer than {MAX_BARCODE_LENGTH} chars",
+                    skipped_barcode_overflow,
+                ),
+                ("known sample-slot EAN", skipped_sample_ean),
+                ("internal test article", skipped_test_article),
+                ("all-zero sample-slot barcode", skipped_all_zero),
+            )
+            if count
+        ]
+        if pre_drop_counts:
+            total_skipped = sum(count for _, count in pre_drop_counts)
+            detail = "; ".join(f"{count} {note}" for note, count in pre_drop_counts)
+            dropped_note = f" ({total_skipped} row(s) were skipped earlier: {detail}.)"
+        else:
+            dropped_note = ""
         logger.warning(
             f"Expected to write {len(to_write)} chain products (new or changed), "
             f"but {n_inserts} rows were inserted or updated.{dropped_note}"

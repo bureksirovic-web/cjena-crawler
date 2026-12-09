@@ -69,6 +69,12 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "ntl": (343, 18_428, 1_606_748),
     "ribola": (106, 29_931, 952_803),
     "roto": (9, 9_201, 82_949),
+    # Ljekarna Splitsko-dalmatinske županije (bureksirovic-web/cjena-hr#967).
+    # Lower bound from the adapter lane's full-day evidence run of
+    # 2026-12-08 (42 stores, all outlets; every observed date publishes
+    # exactly 42 goods files): 42,664 products, 352,567 prices. Hand-update
+    # after the first full run (#23, #643 pattern).
+    "sdz": (42, 42_664, 352_567),
     "trgovina-krk": (754, 54_123, 2_882_732),
     "brodokomerc": (1, 4_065, 4_065),
     "lorenco": (6, 31_322, 60_123),
@@ -108,7 +114,19 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "intersport": (44, 47_368, 112_808),
     "jysk": (74, 7_044, 20_008),
     "links": (18, 8_663, 155_934),
+    # Ljekarne Sisačko-moslavačke županije (bureksirovic-web/cjena-hr#972).
+    # Lower bound from the adapter lane's 2026-12-08 evidence run
+    # (evidence/smz-972/current_*.csv: 7 stores publishing, 8731 rows,
+    # 3573 distinct sifra); the census counts 11 pharmacies but the page
+    # carried 7 feeds + 1 closed location that day. Hand-update after the
+    # first full run (#23, #643 pattern).
+    "ljekarne_smz": (7, 3_573, 8_731),
     "ljekarne_srce": (30, 25_124, 204_458),
+    # Mandis Pharm Ljekarne (bureksirovic-web/cjena-hr#970). Counts from
+    # the adapter lane's full 2026-12-08 crawl: 31 stores (30 branches +
+    # the WEB entry), 25,041 products, 237,250 prices; see
+    # evidence/mandis-970/full-crawl-20261208.txt.
+    "mandis": (31, 25_041, 237_250),
     "pevex": (1, 300, 300),
     "prima_pharme": (1, 6_743, 6_743),
     "skolska_knjiga": (31, 300, 600),
@@ -138,6 +156,12 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # branch latest.csv files, 360887 products); hand-update after the
     # first full daily run (#23, #643 pattern).
     "joukhadar": (49, 360_887, 360_887),
+    # Farmacia / Atlantic (bureksirovic-web/cjena-hr#965). Counts from the
+    # adapter lane's full 117-store evidence run on 2026-12-09
+    # (evidence/farmacia-965/notes.md): 117 stores (66 pharmacies, 50
+    # specialty, 1 webshop), 76,908 distinct products, 1,271,634 price rows.
+    # Hand-update after the first production run (#23, #643 pattern).
+    "farmacia": (117, 76_908, 1_271_634),
     # Istarske ljekarne (bureksirovic-web/cjena-hr#971). Full-chain counts
     # measured on the live site 2026-12-09 (evidence/istarske-971/): all 13
     # branch CSVs downloaded (131,362 price rows, 0 missing naziv/sifra/

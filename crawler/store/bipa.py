@@ -7,6 +7,7 @@ from urllib.parse import unquote, urljoin
 
 from bs4 import BeautifulSoup
 
+from common.test_articles import BIPA_TEST_ARTICLE_RE
 from crawler.store.models import Store
 
 from .base import BaseCrawler, CrawlerBlocked
@@ -94,22 +95,11 @@ class BipaCrawler(BaseCrawler):
     NEVER_AVAILABLE_BRAND = "BEELINE"
 
     # cjena-hr#845 (S2, data): Bipa's internal point-of-sale test articles.
-    # Measured in the live catalog (2026-12-08): the offender families are
-    # anchored on these prefixes — "VVA TEST 1/1", "VJVA TEST ART",
-    # "TEST ARTIKL 1".."4", "TEST <n> PROMO_", "SKUP TEST <n> PROMO_" — and
-    # 100% of the rows under them are available=nedostupno (39,306 price
-    # rows, zero available). The patterns are deliberately ANCHORED, not
-    # substring: Bipa sells real products whose names contain TEST ("TEST
-    # BOSON RAPID SARS COV-2 SAMOTEST.1/1" and "TEST FLUORECARE COV-2..."
-    # antigen tests, available; "*FIRST SIGN TEST ZA TRUDNOĆU", "DONACIJA
-    # 2 TIVA TEST", "LOL TESTOVI I NALJEP." play-doh), and a substring
-    # filter would drop them. The second condition (row explicitly
-    # unavailable) is an independent safety signal: a real product with a
-    # test-sounding name that Bipa marks dostupno survives the filter.
-    TEST_ARTICLE_RE = re.compile(
-        r"^(?:VVA|VJVA) TEST\b|^TEST ARTIKL\b|^TEST \d|^SKUP TEST\b",
-        re.IGNORECASE,
-    )
+    # The anchored pattern and its measured evidence live in
+    # common.test_articles (single source of truth, shared with the importer
+    # chokepoint). keep_row adds the row-level safety signal: a real product
+    # with a test-sounding name that Bipa marks dostupno survives.
+    TEST_ARTICLE_RE = BIPA_TEST_ARTICLE_RE
 
     def __init__(self):
         super().__init__()
