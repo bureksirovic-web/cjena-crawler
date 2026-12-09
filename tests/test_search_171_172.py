@@ -171,7 +171,8 @@ def test_171_fresh_tomatoes_win_candidate_limit_and_price_sort(api, q):
 def test_171_basket_line_checks_store_price_before_retailer_cap(api, monkeypatch):
     monkeypatch.setattr(basket_lines, "MAX_LINE_MATCHES", 1)
     response = api.post(
-        "/v2/basket-lines/?town=drenje-2", json={"lines": [{"query": "kruh"}]}
+        "/v2/basket-lines/?town=drenje-2",
+        json={"lines": [{"query": "kruh", "amount": 1, "unit": "kg"}]},
     )
     assert response.status_code == 200, response.text
     [ranked] = response.json()["ranking"]
