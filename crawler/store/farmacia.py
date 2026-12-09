@@ -161,7 +161,13 @@ class FarmaciaCrawler(BaseCrawler):
     # The branch directory number in a per-branch "latest.csv" URL, e.g.
     # "https://farmacia.hr/cjenik/001/latest.csv". The webshop's is the root
     # "https://farmacia.hr/cjenik/latest.csv" and carries no directory.
+    # These are the only two validated link shapes (the 2026-12-09 census
+    # carries 116 numeric branch directories and the one root link, no other
+    # shape); a latest.csv URL matching neither is an unrecognized path
+    # shape and its block is rejected rather than given the shared
+    # "webshop" ID (Luna finding 2, PR #216).
     BRANCH_DIR_PATTERN = re.compile(r"/cjenik/(\d+)/latest\.csv$")
+    WEBSHOP_LATEST_PATTERN = re.compile(r"/cjenik/latest\.csv$")
 
     def parse_index(self, html: str) -> list[tuple[Store, str, dict[str, str]]]:
         """
@@ -170,7 +176,9 @@ class FarmaciaCrawler(BaseCrawler):
         Each store block yields the store's metadata, the URL of its current
         "latest.csv", and a map of publication date to the URL of that date's
         archived file. The webshop block carries no directory number and is
-        identified by its root "latest.csv" link.
+        identified by its root "latest.csv" link; a block whose latest.csv URL
+        matches neither the root nor a numeric branch directory is rejected
+        rather than labeled as the webshop (Luna finding 2, PR #216).
 
         Args:
             html: The index page content.
@@ -204,7 +212,8 @@ class FarmaciaCrawler(BaseCrawler):
 
         Returns:
             (store, latest_url, dated_urls), or None if the block carries no
-            "latest.csv" link (not a price-list block).
+            "latest.csv" link (not a price-list block) or its latest.csv URL
+            matches neither validated shape (rejected, not guessed).
         """
         title_el = block.select_one(".block-title strong")
         subtitle_el = block.select_one(".block-title span")
@@ -231,8 +240,26 @@ class FarmaciaCrawler(BaseCrawler):
             return None
 
         dir_m = self.BRANCH_DIR_PATTERN.search(latest_url)
-        is_webshop = dir_m is None
-        store_id = dir_m.group(1) if dir_m else "webshop"
+        if dir_m is not None:
+            # A numeric branch directory: the store's own identity from the
+            # validated link structure.
+            is_webshop = False
+            store_id = dir_m.group(1)
+        elif self.WEBSHOP_LATEST_PATTERN.search(latest_url):
+            # The root latest.csv with no directory is the webshop's.
+            is_webshop = True
+            store_id = "webshop"
+        else:
+            # An unrecognized path shape: the store's identity cannot be
+            # validated, so the block is rejected rather than silently
+            # assigned the shared "webshop" ID and mislabeled (Luna finding
+            # 2, PR #216).
+            logger.warning(
+                f"Skipping block {title!r}: unrecognized latest.csv URL "
+                f"{latest_url!r}; only the webshop root and numeric branch "
+                f"directories are validated shapes"
+            )
+            return None
 
         if is_webshop:
             street, city, zipcode = "", "", ""
@@ -359,11 +386,12 @@ class FarmaciaCrawler(BaseCrawler):
 
         The index is fetched once; each store's file is then downloaded and
         parsed. A store whose download or parse fails is skipped, not the
-        chain. Stores that fall back to "latest.csv" because their archive has
-        no file for the date are counted and reported once. The products of a
-        store read from an archive file carry that file's date; a store that
-        falls back to "latest.csv" carries the file's Last-Modified date
-        (None when the server states none), never the wanted date.
+        chain. Stores that fall back to "latest.csv" — because their archive
+        holds no file for the date, or no files at all — are counted and
+        reported once. The products of a store read from an archive file
+        carry that file's date; a store that falls back to "latest.csv"
+        carries the file's Last-Modified date (None when the server states
+        none), never the wanted date.
 
         Args:
             date: The date for which to fetch the price lists.
@@ -390,11 +418,13 @@ class FarmaciaCrawler(BaseCrawler):
                 # No archived file for the date; read the store's current
                 # latest.csv so it still contributes its most recent list.
                 # The file's real publication date is whatever the server
-                # states (Last-Modified), never the wanted date.
+                # states (Last-Modified), never the wanted date. Every
+                # fallback is counted, including a store whose archive
+                # holds no files at all: an unavailable archive must not
+                # pass silently (Luna finding 1, PR #216).
                 url = latest_url
                 published = None
-                if dated:
-                    fallbacks += 1
+                fallbacks += 1
 
             try:
                 text, last_modified = self._fetch_text_with_last_modified(url)
@@ -501,8 +531,14 @@ class FarmaciaCrawler(BaseCrawler):
         # the neutral NO_DISCOUNT state unless a reference contradicts the
         # claim (issue #37); the fake-sale check (#507) reads the flag. The
         # branch shape publishes no sale flag, so this branch is dormant there.
+        #
+        # The mirror runs only for a published positive price: a 0 price means
+        # the chain published no retail price, and the base parser reads a 0
+        # special_price as none, so mirroring a 0 would fabricate a sale price
+        # the source does not state (Luna finding 3, PR #216). The sale flag
+        # itself is preserved through special_sale_type either way.
         on_sale = on_special or data.get("special_sale_type")
-        if on_sale and data.get("special_price") is None:
+        if on_sale and data.get("special_price") is None and data.get("price"):
             data["special_price"] = data["price"]
 
         return data

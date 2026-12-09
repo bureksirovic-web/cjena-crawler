@@ -10,7 +10,12 @@ unavailable) the adapter applies, the sale flags, the accepted price-column
 spellings, and the archive selection/fallback with its publication-date
 recording (Luna findings, PR #216): a file read for a date carries that
 date, a latest.csv fallback carries the server's Last-Modified date, and
-None when the server states none.
+None when the server states none. They also lock the Luna-fix behavior of
+PR #216: every latest.csv fallback is counted, including a store whose
+archive holds no files at all; a latest.csv URL that is neither the webshop
+root nor a numeric branch directory is rejected instead of being labeled
+the webshop; and a sale-flagged zero-price row keeps no fabricated
+special_price.
 
 The lane owns only the adapter and its test file, so the fixtures are inline
 rather than files under tests/fixtures/ (the same constraint the iNovine and
@@ -93,8 +98,35 @@ INDEX_HTML = (
 )
 
 # A block whose archive holds no files at all: the store still reads its
-# latest.csv, and the miss is not counted as a date-miss fallback.
+# latest.csv, and the fallback is counted and reported like any other
+# (Luna finding 1, PR #216).
 INDEX_HTML_NO_ARCHIVE = (
+    '<div class="block pricelist-section" id="pricelist-003">'
+    '<div class="block-title">'
+    "<strong>Farmacia 3 Zagreb Ilica 20 003</strong>"
+    "<span>&middot; Ilica 20 10000 Zagreb</span>"
+    "</div>"
+    '<a class="action primary" '
+    'href="https://farmacia.hr/cjenik/003/latest.csv">Preuzmi CSV</a>'
+    "</div>"
+)
+
+# A page with one store whose archive holds files for other dates and one
+# store whose archive holds no files at all: for the wanted date both fall
+# back to latest.csv, and every fallback must be counted (Luna finding 1,
+# PR #216).
+INDEX_HTML_BOTH_FALLBACKS = (
+    '<div class="block pricelist-section" id="pricelist-001">'
+    '<div class="block-title">'
+    "<strong>Farmacia 23 Bjelovar Mihanoviceva 8 001</strong>"
+    "<span>&middot; Mihanoviceva 8 43000 Bjelovar</span>"
+    "</div>"
+    '<a class="action primary" '
+    'href="https://farmacia.hr/cjenik/001/latest.csv">Preuzmi CSV</a>'
+    "<details><a "
+    'href="https://farmacia.hr/cjenik/001/x_001_1_2026-11-25_080013.csv">'
+    "25. stu 2026.</a></details>"
+    "</div>"
     '<div class="block pricelist-section" id="pricelist-003">'
     '<div class="block-title">'
     "<strong>Farmacia 3 Zagreb Ilica 20 003</strong>"
@@ -182,6 +214,38 @@ def test_parse_index_without_blocks_raises(crawler):
     """A page with no price-list blocks means the structure changed."""
     with pytest.raises(ValueError, match="No price-list sections"):
         crawler.parse_index("<html><body><p>nothing here</p></body></html>")
+
+
+def test_unrecognized_latest_url_shape_rejected(crawler, caplog):
+    """A latest.csv URL that is neither the webshop root nor a numeric
+    branch directory is rejected with a warning, not silently assigned the
+    shared "webshop" ID (Luna finding 2, PR #216). The validated block on
+    the same page is still parsed."""
+    html = (
+        '<div class="block pricelist-section" id="pricelist-001">'
+        '<div class="block-title">'
+        "<strong>Farmacia 23 Bjelovar Mihanoviceva 8 001</strong>"
+        "<span>&middot; Mihanoviceva 8 43000 Bjelovar</span>"
+        "</div>"
+        '<a href="https://farmacia.hr/cjenik/001/latest.csv">Preuzmi CSV</a>'
+        "</div>"
+        '<div class="block pricelist-section" id="pricelist-spec">'
+        '<div class="block-title">'
+        "<strong>Spec Store</strong>"
+        "<span>&middot; Ulica 1 10000 Zagreb</span>"
+        "</div>"
+        '<a href="https://farmacia.hr/cjenik/spec-store/latest.csv">'
+        "Preuzmi CSV</a>"
+        "</div>"
+    )
+    caplog.set_level(logging.WARNING, logger="crawler.store.farmacia")
+    descriptors = crawler.parse_index(html)
+
+    # Only the validated numeric branch block survives; the unrecognized
+    # shape is rejected, not labeled "webshop".
+    assert [d[0].store_id for d in descriptors] == ["001"]
+    assert descriptors[0][0].store_type == "pharmacy"
+    assert any("unrecognized latest.csv URL" in r.getMessage() for r in caplog.records)
 
 
 def test_parse_address_splits_street_city_zip():
@@ -386,6 +450,70 @@ def test_fallback_unparseable_last_modified_stays_none(crawler, monkeypatch):
     assert stores[0].items[0].published_date is None
 
 
+def test_empty_archive_fallback_counted_and_reported(crawler, monkeypatch, caplog):
+    """A store whose archive holds no files at all falls back to latest.csv
+    like any other store: the fallback is counted and reported, and its
+    products carry the file's real publication date, never the wanted date
+    (Luna finding 1, PR #216)."""
+    pages = {
+        FarmaciaCrawler.INDEX_URL: (INDEX_HTML_NO_ARCHIVE.encode(), {}),
+        "https://farmacia.hr/cjenik/003/latest.csv": (
+            BRANCH_CSV.encode(),
+            {"last-modified": "Tue, 01 Dec 2026 08:00:00 GMT"},
+        ),
+    }
+    serve_offline(crawler, monkeypatch, pages)
+
+    caplog.set_level(logging.INFO, logger="crawler.store.farmacia")
+    stores = list(crawler.iter_stores(datetime.date(2026, 12, 9)))
+
+    assert len(stores) == 1
+    item = stores[0].items[0]
+    # The date the server states, not the wanted date.
+    assert item.published_date == datetime.date(2026, 12, 1)
+
+    fallback_logs = [
+        r for r in caplog.records if "fell back to latest.csv" in r.getMessage()
+    ]
+    assert len(fallback_logs) == 1
+    assert "1 Farmacia store(s)" in fallback_logs[0].getMessage()
+
+
+def test_every_fallback_counted_including_empty_archive(crawler, monkeypatch, caplog):
+    """A date-miss fallback and an archive-less fallback in one run are both
+    counted and reported: an unavailable archive must not pass silently
+    (Luna finding 1, PR #216). Neither store's products claim the wanted
+    date."""
+    pages = {
+        FarmaciaCrawler.INDEX_URL: (INDEX_HTML_BOTH_FALLBACKS.encode(), {}),
+        "https://farmacia.hr/cjenik/001/latest.csv": (BRANCH_CSV.encode(), {}),
+        "https://farmacia.hr/cjenik/003/latest.csv": (
+            BRANCH_CSV.encode(),
+            {"last-modified": "Tue, 01 Dec 2026 08:00:00 GMT"},
+        ),
+    }
+    serve_offline(crawler, monkeypatch, pages)
+
+    caplog.set_level(logging.INFO, logger="crawler.store.farmacia")
+    stores = list(crawler.iter_stores(datetime.date(2026, 12, 9)))
+
+    by_id = {store.store_id: store for store in stores}
+    assert set(by_id) == {"001", "003"}
+    # Neither store read an archive file; both fell back to latest.csv.
+    assert all(
+        item.published_date != datetime.date(2026, 12, 9)
+        for store in stores
+        for item in store.items
+    )
+    assert by_id["003"].items[0].published_date == datetime.date(2026, 12, 1)
+
+    fallback_logs = [
+        r for r in caplog.records if "fell back to latest.csv" in r.getMessage()
+    ]
+    assert len(fallback_logs) == 1
+    assert "2 Farmacia store(s)" in fallback_logs[0].getMessage()
+
+
 def test_webshop_sale_flag_rows(crawler):
     """A DA sale-flag row stores the price as both regular and special; an NE
     row stores no special price (Luna finding 2, PR #216)."""
@@ -399,6 +527,32 @@ def test_webshop_sale_flag_rows(crawler):
     # No sale form name and no sale flag on the NE row: nothing special.
     assert not ne.special_sale_type
     assert ne.special_price is None
+
+
+def test_zero_price_sale_row_no_fabricated_special_price(crawler):
+    """A zero-price row flagged DA keeps the honest 0 and gets no fabricated
+    special_price: the base parser reads a 0 special_price as none, so the
+    sale-price mirror must not run on a price the chain did not publish
+    (Luna finding 3, PR #216). The sale flag is preserved through
+    special_sale_type."""
+    csv_text = (
+        "naziv,sifra,brend,mjerna_jedinica,cijena_po_mjernoj_jedinici,"
+        "maloprodajna_cijena,poseban_oblik_prodaje,"
+        "naziv_posebnog_oblika_prodaje,sidrena_cijena,barkod,dostupnost\n"
+        "Test Zero Sale ARTIKAL,SYN-ZS-1,TESTBEND,,,0.00,DA,Akcija,0.00,,"
+        "dostupno\n"
+    )
+    items = crawler.parse_csv(csv_text, delimiter=",")
+
+    # An available zero-price row is kept for review (Luna finding 2).
+    assert len(items) == 1
+    item = items[0]
+    assert item.price == Decimal("0.00")
+    # No sale price fabricated: 0 means the chain published no price, and
+    # the base parser reads a 0 special_price as none.
+    assert item.special_price is None
+    # The sale flag itself survives.
+    assert item.special_sale_type == "Akcija"
 
 
 def test_parse_address_edge_cases():
