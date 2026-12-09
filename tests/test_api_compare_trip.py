@@ -576,3 +576,67 @@ def test_valid_bounds_still_accepted(api):
     )
     r = api(pool).get(URL, params={"town": "drenje", "eans": "X", "radius_km": 10})
     assert r.status_code == 200, r.text
+
+
+# ---------------------------------------------------------------------------
+# cjena-crawler#219: an over-cap candidate town's pair_reason must not make
+# the absolute "carried by no store" claim over the capped subset.
+# ---------------------------------------------------------------------------
+
+
+def test_over_cap_candidate_pair_reason_is_scoped(api):
+    # The candidate town has 81 stores: 80 cluster stores carry X, and ONLY
+    # the far store (outside the nearest-80 subset) carries Y. No store is
+    # complete, so the #247 selection degenerates to the nearest 80 and Y is
+    # uncarryable within the subset. The candidate pair_reason must be scoped
+    # to the considered stores — the basket view prices Y in the far store,
+    # so the absolute claim would contradict it for the same as_of.
+    from service.routers.v2 import MAX_PLAN_STORES
+
+    cluster = [
+        _store(100 + i, "spar", f"C{i}", 45.4, 18.3)
+        for i in range(1, MAX_PLAN_STORES + 1)
+    ]
+    far = [_store(100 + MAX_PLAN_STORES + 1, "spar", "FAR", 46.0, 18.3)]
+    pool = FakePool(
+        town={
+            "id": 1,
+            "slug": "drenje",
+            "name": "Drenje",
+            "lat": 45.38,
+            "lon": 18.28,
+            "town_has_mapping": True,
+        },
+        stores_by_town={
+            "drenje": [_store(1, "boso", "B1", 45.38, 18.28)],
+            "velike": cluster + far,
+        },
+        candidates=[
+            {
+                "slug": "velike",
+                "name": "Velike",
+                "town_lat": 45.4,
+                "town_lon": 18.3,
+                "store_count": MAX_PLAN_STORES + 1,
+                "stores_with_coords": MAX_PLAN_STORES + 1,
+                "coord_lat_avg": 45.4074,
+                "coord_lon_avg": 18.3,
+            }
+        ],
+        products={"X": 101, "Y": 102},
+        chain_products=[
+            {"id": 1001, "chain_id": 1, "product_id": 101},
+            {"id": 1002, "chain_id": 1, "product_id": 102},
+        ],
+        prices=[_price(1001, 100 + i, 1.0) for i in range(1, MAX_PLAN_STORES + 1)]
+        + [_price(1002, 100 + MAX_PLAN_STORES + 1, 2.0)],
+    )
+    r = api(pool).get(URL, params={"town": "drenje", "eans": "X,Y", "radius_km": 500})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    options = [o for o in body["options"] if o["town"]["slug"] == "velike"]
+    assert options, body["options"]
+    pair_reason = options[0]["pair_reason"]
+    scoped = f"not carried by any of the {MAX_PLAN_STORES} stores considered"
+    assert scoped in pair_reason, pair_reason
+    assert "carried by no store" not in pair_reason, pair_reason

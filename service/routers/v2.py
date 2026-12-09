@@ -3716,7 +3716,14 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
         # thread so a single request cannot block the event loop; the input
         # is bounded above (MAX_PLAN_STORES / MAX_BASKET_ITEMS) and the call
         # is deterministic, so the response is unchanged.
-        result = await asyncio.to_thread(optimize_basket, store_prices, basket)
+        # cjena-crawler#219: for an over-cap town the optimiser only sees
+        # the MAX_PLAN_STORES subset, so its "carried by no store" note is
+        # scoped to the considered stores — the unscoped claim is false
+        # when a carrying store sits outside the subset (GET /v2/basket/
+        # prices the item there for the same as_of).
+        result = await asyncio.to_thread(
+            optimize_basket, store_prices, basket, store_set_capped=over_cap
+        )
     except (ValueError, TypeError) as exc:  # malformed qty/ean/price → 400
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -4237,7 +4244,10 @@ async def basket_compare_trip(
 
     # -- local option (best single store; #893 asks single + total only) ----
     local_rows = store_rows
-    if len(local_rows) > MAX_PLAN_STORES:
+    # cjena-crawler#219: record whether the optimiser will only see a capped
+    # subset, so its uncarryable note is scoped to the considered stores.
+    local_capped = len(local_rows) > MAX_PLAN_STORES
+    if local_capped:
         local_rows = _compare_trip_cap_stores(
             local_rows, price_index, basket, *local_centroid
         )
@@ -4255,8 +4265,14 @@ async def basket_compare_trip(
         for sr in local_rows
     ]
     try:
+        # cjena-crawler#219: over-cap towns score a MAX_PLAN_STORES subset,
+        # so the uncarryable note is scoped to the considered stores.
         local_opt = await asyncio.to_thread(
-            optimize_basket, local_prices, basket, max_triple_stores=1
+            optimize_basket,
+            local_prices,
+            basket,
+            max_triple_stores=1,
+            store_set_capped=local_capped,
         )
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -4301,7 +4317,10 @@ async def basket_compare_trip(
         slug = c["slug"]
         rows = town_store_rows[slug]
         scored_rows = rows
-        if len(rows) > MAX_PLAN_STORES:
+        # cjena-crawler#219: same scoping as the local option — the candidate
+        # town's pair_reason must not claim an absolute over a capped subset.
+        city_capped = len(rows) > MAX_PLAN_STORES
+        if city_capped:
             # The candidate ranking already used the SQL store-coordinate
             # aggregate; the tie-break distance needs a point — recompute
             # with the same town_centroid rule (same result, shared code).
@@ -4325,8 +4344,14 @@ async def basket_compare_trip(
             for sr in scored_rows
         ]
         try:
+            # cjena-crawler#219: over-cap candidate towns score a
+            # MAX_PLAN_STORES subset; scope the uncarryable note to it.
             opt = await asyncio.to_thread(
-                optimize_basket, city_prices, basket, max_triple_stores=1
+                optimize_basket,
+                city_prices,
+                basket,
+                max_triple_stores=1,
+                store_set_capped=city_capped,
             )
         except (ValueError, TypeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
