@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from crawler.store.base import CrawlerBlocked
 from crawler.store.istarske import IstarskeCrawler
 
 FIXTURES = Path(__file__).resolve().parents[1] / "evidence" / "istarske-971"
@@ -245,6 +246,76 @@ def test_xml_excerpt_parses(crawler):
     assert products[0].anchor_price_date == "2026-09-10"
     assert products[2].anchor_price is None
     assert products[2].anchor_price_date is None
+
+
+def test_load_items_falls_back_to_xml_when_csv_fails(monkeypatch):
+    """The CSV-to-XML fallback itself: when the CSV fetch fails for any
+    reason the XML mirror is fetched and its products are returned. The
+    XML side is the real Vodnjan excerpt, so the fallback yields the
+    same three products test_xml_excerpt_parses checks."""
+    crawler = IstarskeCrawler()
+    xml_bytes = (FIXTURES / XML_FIXTURE).read_bytes()
+    tried = []
+
+    def broken_csv(url, **kw):
+        tried.append(url)
+        raise OSError("CSV fetch failed")
+
+    def xml_mirror(url, fp, attempts=None):
+        tried.append(url)
+        fp.write(xml_bytes)
+
+    monkeypatch.setattr(crawler, "fetch_text", broken_csv)
+    monkeypatch.setattr(crawler, "fetch_binary", xml_mirror)
+    products = crawler._load_items(
+        "https://www.istarske-ljekarne.hr/cjenik/x/roba.csv",
+        "https://www.istarske-ljekarne.hr/cjenik/x/roba.xml",
+    )
+    assert products is not None
+    assert len(products) == 3
+    assert tried == [
+        "https://www.istarske-ljekarne.hr/cjenik/x/roba.csv",
+        "https://www.istarske-ljekarne.hr/cjenik/x/roba.xml",
+    ]
+
+
+def test_load_items_returns_none_when_both_formats_fail(monkeypatch):
+    """When the CSV and the XML both fail the branch yields None: the
+    caller skips that branch and the chain is not lost."""
+    crawler = IstarskeCrawler()
+
+    def broken(url, *args, **kw):
+        raise OSError("unreachable")
+
+    monkeypatch.setattr(crawler, "fetch_text", broken)
+    monkeypatch.setattr(crawler, "fetch_binary", broken)
+    assert (
+        crawler._load_items(
+            "https://www.istarske-ljekarne.hr/cjenik/x/roba.csv",
+            "https://www.istarske-ljekarne.hr/cjenik/x/roba.xml",
+        )
+        is None
+    )
+
+
+def test_load_items_blocked_propagates_without_xml(monkeypatch):
+    """CrawlerBlocked on the CSV is not swallowed by the fallback: it
+    propagates and the XML mirror is never fetched."""
+    crawler = IstarskeCrawler()
+    tried = []
+
+    def blocked(url, *args, **kw):
+        tried.append(url)
+        raise CrawlerBlocked("upstream refusing")
+
+    monkeypatch.setattr(crawler, "fetch_text", blocked)
+    monkeypatch.setattr(crawler, "fetch_binary", blocked)
+    with pytest.raises(CrawlerBlocked):
+        crawler._load_items(
+            "https://www.istarske-ljekarne.hr/cjenik/x/roba.csv",
+            "https://www.istarske-ljekarne.hr/cjenik/x/roba.xml",
+        )
+    assert tried == ["https://www.istarske-ljekarne.hr/cjenik/x/roba.csv"]
 
 
 def test_missing_required_column_raises(crawler):
