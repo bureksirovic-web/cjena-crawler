@@ -1,0 +1,379 @@
+import datetime
+import logging
+import re
+from typing import Generator
+
+from bs4 import BeautifulSoup
+
+from crawler.store.models import Store
+
+from .base import BaseCrawler, CrawlerBlocked
+
+logger = logging.getLogger(__name__)
+
+
+class FarmaciaCrawler(BaseCrawler):
+    """
+    Crawler for Farmacia (Atlantic Group, incl. Deltis) prices.
+
+    Farmacia publishes one CSV price list per branch on the price list page
+    https://farmacia.hr/cjenik. The page renders one block per store: the
+    66 regular pharmacies, the 50 specialty ("Spec") stores that sit inside
+    shopping centres and supermarkets, and the webshop (FARMACIA-SPEC 938).
+    NN 101/2026 requires pharmacies to publish daily price lists of
+    non-prescription goods; the site serves the published files directly, so
+    no product pages are scraped.
+
+    Two CSV shapes are published, one per store kind, and both are read:
+
+    * Branch and specialty stores publish a semicolon-delimited file with the
+      columns sifra, naziv, vrsta, maloprodajna_cijena, jedinica_mjere,
+      cijena_za_jedinicu_mjere, sidrena_cijena, sidrena_cijena_datum, barkod,
+      dostupnost. The "vrsta" column marks goods ("proizvod") against services
+      ("usluga"); the service rows are not products and are skipped, the same
+      way Prima Pharme, Pevex and Mueller skip their service lists.
+    * The webshop publishes a comma-delimited file with a different column
+      set (brend, mjerna_jedinica, cijena_po_mjernoj_jedinici,
+      poseban_oblik_prodaje, naziv_posebnog_oblika_prodaje) and no "vrsta"
+      column. Its shape differs enough that the column specs below accept both
+      spellings of the shared fields and simply read whichever is present.
+
+    Each block links its current file as "latest.csv" plus a short archive of
+    dated files. The dated file names carry the publication date
+    ("..._2026-11-25_080013.csv"), so the wanted date is matched against them.
+    The branch archives lag: as of 2026-12-09 the newest branch file was
+    2026-11-25 while the webshop published daily. A store whose archive holds
+    no file for the wanted date therefore falls back to its "latest.csv", the
+    most recent list the chain publishes for it, so the chain stays complete
+    on days the branches have not republished. The fallback is logged once per
+    run, not per store.
+
+    "sidrena_cijena" is the NN 132/2026 base (anchor) price. The branch shape
+    states its reference date per row ("sidrena_cijena_datum"); the webshop
+    shape states none, so ANCHOR_PRICE_DATE stays None rather than guessing.
+    The branch shape publishes no sale flag and no sale-type name; the webshop
+    publishes "poseban_oblik_prodaje" (DA/NE) and "naziv_posebnog_oblika_
+    prodaje". Availability ("dostupnost", dostupno/nedostupno) is published by
+    both shapes.
+    """
+
+    CHAIN = "farmacia"
+    BASE_URL = "https://farmacia.hr"
+    INDEX_URL = f"{BASE_URL}/cjenik"
+
+    # Polite to the retailer: at least two seconds between requests.
+    REQUEST_DELAY = 2.0
+
+    # A browser User-Agent: Cloudflare's WAF 403s the index page for httpx's
+    # default one but answers this with a 200 (verified 2026-12-09, the same
+    # pattern as BigBang). The CSV downloads accept both, so the whole client
+    # uses it.
+    USER_AGENT = (
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    )
+
+    def __init__(self):
+        super().__init__()
+        # The base client carries no User-Agent; Cloudflare 403s the index
+        # page without a browser one.
+        self.client.headers["User-Agent"] = self.USER_AGENT
+
+    # The branch shape and the webshop shape spell the shared fields
+    # differently; each spec lists the accepted names and reads the first one
+    # present in the file.
+    PRICE_MAP = {
+        "price": ("maloprodajna_cijena", False),
+        "unit_price": (
+            ("cijena_za_jedinicu_mjere", "cijena_po_mjernoj_jedinici"),
+            False,
+        ),
+        "anchor_price": ("sidrena_cijena", False),
+    }
+
+    FIELD_MAP = {
+        "product": ("naziv", True),
+        "product_id": ("sifra", True),
+        "brand": ("brend", False),
+        "quantity": ("", False),  # not published
+        "unit": (("jedinica_mjere", "mjerna_jedinica"), False),
+        "barcode": ("barkod", False),
+        "category": ("", False),  # not published
+        # The webshop names the special form of sale; the branch shape has no
+        # such column, so it stays empty there.
+        "special_sale_type": ("naziv_posebnog_oblika_prodaje", False),
+        # The branch shape states the anchor date per row; the webshop does
+        # not, so it stays empty there.
+        "anchor_price_date": ("sidrena_cijena_datum", False),
+    }
+
+    # "poseban_oblik_prodaje" is the webshop's NN 101/2026 sale flag (DA/NE);
+    # the branch shape publishes no sale flag. "dostupnost" is the availability
+    # flag both shapes publish.
+    BOOL_MAP = {
+        "on_special": ("poseban_oblik_prodaje", False),
+        "available": ("dostupnost", False),
+    }
+
+    # The three columns both shapes must carry; a file missing any of them is
+    # abandoned rather than misread. The rest is optional so a shape change
+    # warns instead of dropping the file.
+    REQUIRED_COLUMNS = [
+        "naziv",
+        "sifra",
+        "maloprodajna_cijena",
+    ]
+
+    OPTIONAL_COLUMNS = [
+        "sidrena_cijena",
+        "barkod",
+        "dostupnost",
+    ]
+
+    # No column states the date of the anchor price in the webshop shape, and
+    # the branch shape states it per row, so no chain-wide default is set.
+    ANCHOR_PRICE_DATE = None
+
+    # The publication date in a dated archive file name, e.g.
+    # "..._001_1_2026-11-25_080013.csv" or "..._938_22_2026-12-08_050004.csv".
+    ARCHIVE_DATE_PATTERN = re.compile(r"(\d{4}-\d{2}-\d{2})")
+
+    # The branch directory number in a per-branch "latest.csv" URL, e.g.
+    # "https://farmacia.hr/cjenik/001/latest.csv". The webshop's is the root
+    # "https://farmacia.hr/cjenik/latest.csv" and carries no directory.
+    BRANCH_DIR_PATTERN = re.compile(r"/cjenik/(\d+)/latest\.csv$")
+
+    def parse_index(self, html: str) -> list[tuple[Store, str, dict[str, str]]]:
+        """
+        Parse the index page into per-store fetch descriptors.
+
+        Each store block yields the store's metadata, the URL of its current
+        "latest.csv", and a map of publication date to the URL of that date's
+        archived file. The webshop block carries no directory number and is
+        identified by its root "latest.csv" link.
+
+        Args:
+            html: The index page content.
+
+        Returns:
+            List of (store, latest_url, dated_urls) tuples, one per block.
+
+        Raises:
+            ValueError: If the page carries no price-list blocks, which means
+                the page structure changed rather than the date being empty.
+        """
+        soup = BeautifulSoup(html, "html.parser")
+        blocks = soup.select("div.block.pricelist-section")
+        if not blocks:
+            raise ValueError("No price-list sections found on the index page")
+
+        descriptors: list[tuple[Store, str, dict[str, str]]] = []
+        for block in blocks:
+            descriptor = self._parse_block(block)
+            if descriptor is None:
+                continue
+            descriptors.append(descriptor)
+
+        if not descriptors:
+            raise ValueError("No usable price-list blocks found on the index page")
+        return descriptors
+
+    def _parse_block(self, block) -> tuple[Store, str, dict[str, str]] | None:
+        """
+        Parse one store block into its metadata, current URL and archive.
+
+        Returns:
+            (store, latest_url, dated_urls), or None if the block carries no
+            "latest.csv" link (not a price-list block).
+        """
+        title_el = block.select_one(".block-title strong")
+        subtitle_el = block.select_one(".block-title span")
+        title = title_el.get_text(strip=True) if title_el else ""
+        subtitle = subtitle_el.get_text(strip=True) if subtitle_el else ""
+
+        latest_url = ""
+        dated: dict[str, str] = {}
+        for link in block.select("a[href]"):
+            href = str(link["href"])
+            if href.endswith("latest.csv"):
+                # The first "latest.csv" link is the current file; a block
+                # publishes only one.
+                latest_url = latest_url or href
+                continue
+            m = self.ARCHIVE_DATE_PATTERN.search(href)
+            if m and href.endswith(".csv"):
+                # Several archive rows can carry the same date; the page lists
+                # them newest-first, so the first seen is the newest.
+                dated.setdefault(m.group(1), href)
+
+        if not latest_url:
+            logger.debug(f"Skipping block with no latest.csv link: {title!r}")
+            return None
+
+        dir_m = self.BRANCH_DIR_PATTERN.search(latest_url)
+        is_webshop = dir_m is None
+        store_id = dir_m.group(1) if dir_m else "webshop"
+
+        if is_webshop:
+            street, city, zipcode = "", "", ""
+        else:
+            street, city, zipcode = self._parse_address(subtitle)
+
+        store = Store(
+            chain=self.CHAIN,
+            store_id=store_id,
+            name=title,
+            store_type="webshop" if is_webshop else "pharmacy",
+            city=city,
+            street_address=street,
+            zipcode=zipcode,
+        )
+        return store, latest_url, dated
+
+    @staticmethod
+    def _parse_address(subtitle: str) -> tuple[str, str, str]:
+        """
+        Split a block subtitle into street, city and postcode.
+
+        The subtitle is the address as the chain publishes it, e.g.
+        "Mihanoviceva 8 43000 Bjelovar": the five-digit postcode separates the
+        street from the city. A subtitle without a postcode is split on its
+        last token (the city); one without any tokens leaves all parts empty.
+
+        Args:
+            subtitle: The block subtitle, middot included.
+
+        Returns:
+            (street, city, zipcode) tuple.
+        """
+        # The middot is a layout separator, not part of the address.
+        text = subtitle.replace("·", "").replace("&middot;", "").strip()
+        tokens = text.split()
+        for i, token in enumerate(tokens):
+            if re.fullmatch(r"\d{5}", token):
+                return " ".join(tokens[:i]), " ".join(tokens[i + 1 :]), token
+        if len(tokens) >= 2:
+            return " ".join(tokens[:-1]), tokens[-1], ""
+        return "", text, ""
+
+    def iter_stores(self, date: datetime.date) -> Generator[Store, None, None]:
+        """
+        Yield the chain's stores for the date, each one when it is complete.
+
+        The index is fetched once; each store's file is then downloaded and
+        parsed. A store whose download or parse fails is skipped, not the
+        chain. Stores that fall back to "latest.csv" because their archive has
+        no file for the date are counted and reported once.
+
+        Args:
+            date: The date for which to fetch the price lists.
+
+        Yields:
+            Store objects, each with its products.
+
+        Raises:
+            CrawlerBlocked: Upstream is refusing our requests.
+            ValueError: If the index page carries no price-list blocks.
+        """
+        html = self.fetch_text(self.INDEX_URL, encodings=["utf-8"])
+        descriptors = self.parse_index(html)
+
+        fallbacks = 0
+        for store, latest_url, dated in descriptors:
+            dated_url = dated.get(date.isoformat())
+            if dated_url is not None:
+                url = dated_url
+            else:
+                # No archived file for the date; read the store's current
+                # latest.csv so it still contributes its most recent list.
+                url = latest_url
+                if dated:
+                    fallbacks += 1
+
+            try:
+                # UTF-8, no BOM in either shape; utf-8-sig also reads a BOM if
+                # the chain ever adds one.
+                text = self.fetch_text(url, encodings=["utf-8-sig"])
+            except CrawlerBlocked:
+                raise
+            except Exception as e:
+                logger.error(f"Failed to download {url}: {e}", exc_info=True)
+                continue
+
+            delimiter = self._detect_delimiter(text)
+            try:
+                store.items = self.parse_csv(text, delimiter=delimiter)
+            except ValueError as e:
+                logger.error(f"Failed to parse {url}: {e}", exc_info=True)
+                continue
+
+            logger.info(f"Farmacia {store.name}: {len(store.items)} products")
+            yield store
+
+        if fallbacks:
+            logger.info(
+                f"{fallbacks} Farmacia store(s) fell back to latest.csv: no "
+                f"archived file for {date}"
+            )
+
+    @staticmethod
+    def _detect_delimiter(text: str) -> str:
+        """
+        Detect the CSV delimiter from the header line.
+
+        The branch and specialty shape is semicolon-delimited; the webshop
+        shape is comma-delimited. The header carries no quoted field, so the
+        delimiter that occurs in it is the file's delimiter.
+
+        Args:
+            text: The CSV content.
+
+        Returns:
+            ";" or ",".
+        """
+        header = next(iter(text.splitlines()), "")
+        return ";" if ";" in header else ","
+
+    def keep_row(self, row: dict[str, str]) -> bool:
+        # The branch shape marks services with vrsta="usluga"; they are not
+        # products for sale. The webshop shape has no vrsta column, so every
+        # row is kept there.
+        lowered = {str(k).lower(): v for k, v in row.items() if k}
+        vrsta = (lowered.get("vrsta") or "").strip().lower()
+        if vrsta and vrsta != "proizvod":
+            return False
+
+        # Rows the chain publishes without a price (0.00, typically
+        # "nedostupno" webshop rows) are not for sale; skipping them keeps
+        # them out of the per-row error log.
+        if self.parse_price(lowered.get("maloprodajna_cijena"), required=False) == 0:
+            return False
+        return True
+
+    def fix_product_data(self, data: dict) -> dict:
+        on_special = data.pop("on_special", None)
+        data = super().fix_product_data(data)
+
+        # One price column plus a DA/NE flag (webshop shape): on sale rows the
+        # published price is the sale price, and the regular price is not
+        # published. Storing it as both regular and special keeps sale rows in
+        # the neutral NO_DISCOUNT state unless a reference contradicts the
+        # claim (issue #37); the fake-sale check (#507) reads the flag. The
+        # branch shape publishes no sale flag, so this branch is dormant there.
+        on_sale = on_special or data.get("special_sale_type")
+        if on_sale and data.get("special_price") is None:
+            data["special_price"] = data["price"]
+
+        return data
+
+    def get_all_products(self, date: datetime.date) -> list[Store]:
+        """All stores for the date, for tests and __main__ blocks."""
+        return list(self.iter_stores(date))
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.DEBUG)
+    crawler = FarmaciaCrawler()
+    stores = crawler.get_all_products(datetime.date.today())
+    print(stores[0])
+    print(stores[0].items[0])

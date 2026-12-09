@@ -138,6 +138,12 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # branch latest.csv files, 360887 products); hand-update after the
     # first full daily run (#23, #643 pattern).
     "joukhadar": (49, 360_887, 360_887),
+    # Farmacia / Atlantic (bureksirovic-web/cjena-hr#965). Counts from the
+    # adapter lane's full 117-store evidence run on 2026-12-09
+    # (evidence/farmacia-965/notes.md): 117 stores (66 pharmacies, 50
+    # specialty, 1 webshop), 76,908 distinct products, 1,271,634 price rows.
+    # Hand-update after the first production run (#23, #643 pattern).
+    "farmacia": (117, 76_908, 1_271_634),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.

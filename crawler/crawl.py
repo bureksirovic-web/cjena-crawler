@@ -14,6 +14,7 @@ from crawler.store.brodokomerc import BrodokomercCrawler
 from crawler.store.bure import BureCrawler
 from crawler.store.djelo_vodice import DjeloVodiceCrawler
 from crawler.store.dm import DmCrawler
+from crawler.store.farmacia import FarmaciaCrawler
 from crawler.store.dukat import DukatCrawler
 from crawler.store.eurospin import EurospinCrawler
 from crawler.store.gavranovic import GavranovicCrawler
@@ -151,6 +152,10 @@ CRAWLERS = {
     # (bureksirovic-web/cjena-hr#968), registered with the adapter PR
     # ("merged during this registry change" pattern as above).
     VasezdravljeCrawler.CHAIN: VasezdravljeCrawler,
+    # Farmacia (Atlantic Group) price-list adapter
+    # (bureksirovic-web/cjena-hr#965), registered per the chain census of
+    # 2026-12-08.
+    FarmaciaCrawler.CHAIN: FarmaciaCrawler,
 }
 
 
