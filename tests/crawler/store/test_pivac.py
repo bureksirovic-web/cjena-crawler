@@ -15,6 +15,13 @@ only the placeholder quantity changes.
 Rows with a published unit price, a non-KOM unit, no tray notation, or a
 quantity that is not a placeholder fraction keep their published quantity.
 
+The rule is not egg-specific: a scan of the 2026-12-08 source CSVs (190
+store files, 1,775,360 rows) found the same shape on 109 non-egg
+piece-sold products (oil cans, bulbs, condoms, IQOS sticks, kitchen
+towels, candy), where the published price is likewise the single
+purchasable unit's price and the NETO is a placeholder. Those rows are
+pinned in the tests below (Luna review, PR #229).
+
 The CSV rows below are verbatim from the pivac.hr price list of
 2026-12-08 (the same central list every store file publishes).
 """
@@ -42,6 +49,23 @@ ROWS = [
     # Same shape, but the price is the pack total (1,58–3,43 €); the per-unit
     # price stays the published price, the placeholder quantity becomes 1.
     "JAJA M 20 komada*PIVAC;60062;;0,2;KOM;2,64;NE;;3858884994949;;2,64",
+    # Non-egg piece-sold rows (Luna review, PR #229): the same rule shape also
+    # matches unrelated products. Each is sold as a single purchasable unit
+    # (one can, one blister, one pack) at the published price, with a
+    # placeholder NETO. quantity "1" is correct for these too.
+    # Oil can sold per unit (5/1 kantica).
+    "INA SUPER 5 15W 40 5/1 KANTICA;00316;;0,01;KOM;32,0;NE;;3850388020087;;30,0",
+    # Bulb blister sold per unit (2/1).
+    "ŽARULJA MI3 12V 10W BA15S 2/1;00111;;0,01;KOM;1,1;NE;;3858888353278;;1,1",
+    # IQOS cleaning sticks sold per pack (10/1).
+    "ŠTAPIĆI ZA ČIŠĆENJE 10/1 IQOS;64567;;0,01;KOM;9,99;NE;;5410706851458;;9,99",
+    # Condom pack sold per unit (3/1), on special.
+    "DUREX EXTRA SAFE 3/1;65014;DUREX;0,01;KOM;1,09;DA;;5010232968028;;2,9",
+    # Kitchen towel roll; NETO 0,8 is the roll's weight, not a fractional
+    # purchasable amount — the roll is sold as one piece.
+    "KUHINJSKI UBRUS 1/1 800g*F;62208;EXPERTO;0,8;KOM;4,1;NE;;3870410000993;;2,87",
+    # Single candy sold per piece (1 KOM).
+    "TROLLI BOMB KISS 1 KOM;69847;;0,1;KOM;0,5;NE;;;;0,5",
     # Guard rows: must keep their published quantity and prices.
     # Real pack row with a published unit price.
     "JAJA M 10 komada*PIKO/pak;60090;PIKO;0,7;PAK;2,45;NE;0,25;3859889711616;;2,4",
@@ -100,6 +124,47 @@ def test_pack_price_rows_keep_their_price_and_get_quantity_one(products):
     assert product.quantity == "1"
     assert product.price == Decimal("2.64")
     assert product.unit_price == Decimal("2.64")
+
+
+# ---------------------------------------------------------------------------
+# #229 round 2 — the rule also matches non-egg piece-sold rows; quantity "1"
+# is correct for them too (Luna review, PR #229). These regression guards pin
+# that the validated non-egg set normalizes, so a future tightening of the
+# rule (e.g. restricting to eggs only) would fail here instead of silently
+# reintroducing junk quantities on unrelated products.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "product_id,price",
+    [
+        ("00316", Decimal("32.0")),  # oil can, INA SUPER 5 5/1 KANTICA
+        ("00111", Decimal("1.1")),  # bulb blister, ŽARULJA 2/1
+        ("64567", Decimal("9.99")),  # IQOS cleaning sticks, 10/1
+        ("65014", Decimal("1.09")),  # condom pack, DUREX 3/1 (on special)
+        ("62208", Decimal("4.1")),  # kitchen towel roll, NETO 0,8 (weight)
+        ("69847", Decimal("0.5")),  # candy, TROLLI 1 KOM
+    ],
+)
+def test_non_egg_piece_sold_rows_get_quantity_one(products, product_id, price):
+    # Each non-egg row is sold as a single purchasable unit at the published
+    # price with a placeholder NETO, so quantity "1" is correct. The price and
+    # unit price are untouched; with no published unit price the base falls
+    # unit_price back to price (per base unit).
+    product = products[product_id]
+    assert product.quantity == "1"
+    assert product.unit == "KOM"
+    assert product.price == pytest.approx(price)
+    assert product.unit_price == pytest.approx(price)
+
+
+def test_non_egg_on_special_row_keeps_special_price(products):
+    # The DUREX row is on special (POSEBAN_OBLIK_PRODAJE=DA): the published
+    # 1,09 is the sale price. Normalization must not disturb special_price.
+    product = products["65014"]
+    assert product.quantity == "1"
+    assert product.price == Decimal("1.09")
+    assert product.special_price == Decimal("1.09")
 
 
 # ---------------------------------------------------------------------------
