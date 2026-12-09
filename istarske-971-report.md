@@ -6,9 +6,18 @@ branch `lane/istarske-971`. Date of work: 2026-12-09.
 ## Verdict
 
 Adapter implemented, fixture tests green (22), registered in all four
-shared files (per the lead's correction), local checks green. The PR is
-opened by `lane-done` (its URL is reported to the lead in the lane's
-final message; the issue closes only when the PR merges). No blockers.
+shared files (per the lead's correction), local checks green.
+
+**Verdict: DONE — PR https://github.com/bureksirovic-web/cjena-crawler/pull/210
+open, CI: GREEN** (run 48207834998: build, gitleaks, pip-audit, ruff,
+format, ty, pytest all pass; `lane-done --wait` printed DONE). The issue
+closes when the PR merges. No blockers.
+
+Note: during the run, an external actor deleted this lane's branch ref
+(`lane/istarske-971`) after the commit (same happened to mandis-970,
+smz-972, sdz-967, farmacia-965, joukhadar-966; none had PRs). Recovered
+with `git update-ref` to the intact commit; no work lost. Worth a look
+at whatever deletes sibling lane branches.
 
 ## Data clearance
 
