@@ -223,6 +223,52 @@ def test_v0_list_entry_cap(monkeypatch, tmp_path):
     assert len(r.json()["archives"]) == v0_router.MAX_ARCHIVES_LISTED
 
 
+def test_v0_list_scan_is_bounded(monkeypatch, tmp_path):
+    """Issue #614 / PR #231 (Luna FIX verdict): the cap must bound the
+    SCAN, not just the output.
+
+    A directory holding more than MAX_ARCHIVES_LISTED zips must not stat()
+    every one of them: the endpoint keeps the newest N dates and stats at
+    most N entries, so excess entries are never stat()ed.
+    """
+    import pathlib
+
+    from service.routers import v0 as v0_router
+
+    v0_router._list_limiter.reset()
+    n = v0_router.MAX_ARCHIVES_LISTED + 50
+    for i in range(n):
+        (tmp_path / f"2026-{i // 28 + 1:02d}-{i % 28 + 1:02d}-{i:04d}.zip").write_bytes(
+            b"PK\x03\x04fake"
+        )
+    monkeypatch.setattr(settings, "archive_dir", str(tmp_path))
+
+    real_stat = pathlib.Path.stat
+    stat_calls = {"zip": 0}
+
+    def counting_stat(self, *args, **kwargs):
+        if self.suffix == ".zip":
+            stat_calls["zip"] += 1
+        return real_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(pathlib.Path, "stat", counting_stat)
+
+    app = FastAPI()
+    app.include_router(v0_router.router)
+    with TestClient(app) as c:
+        r = c.get("/list")
+    assert r.status_code == 200
+    body = r.json()["archives"]
+    # (a) response is capped and newest-first, as before
+    assert len(body) == v0_router.MAX_ARCHIVES_LISTED
+    dates = [a["date"] for a in body]
+    assert dates == sorted(dates, reverse=True)
+    # (b) the scan is bounded: excess entries are not all stat()ed.
+    # Before the fix every one of the n zips was stat()ed (3 stat calls
+    # each: is_file + size + mtime); after it, at most N.
+    assert stat_calls["zip"] <= v0_router.MAX_ARCHIVES_LISTED
+
+
 def test_v0_list_scan_runs_off_event_loop(monkeypatch, tmp_path):
     """find_archives is awaited via run_in_threadpool, not called inline.
 

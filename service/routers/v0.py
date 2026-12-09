@@ -1,3 +1,5 @@
+import heapq
+import stat as stat_mod
 from datetime import datetime
 from pathlib import Path
 from typing import List, Dict, Any
@@ -70,19 +72,26 @@ def find_archives() -> list[tuple[str, int, datetime]]:
     if not archive_path.is_dir():
         return []
 
+    # Issue #614 / PR #231 (Luna): bound the SCAN, not just the output.
+    # Filter by suffix only (no stat), keep the newest MAX_ARCHIVES_LISTED
+    # dates via a bounded heap, and stat only the entries we keep — a
+    # directory of 10,000 zips costs at most MAX_ARCHIVES_LISTED stat()
+    # calls, not 10,000.
+    candidates = heapq.nlargest(
+        MAX_ARCHIVES_LISTED,
+        (p.stem for p in archive_path.iterdir() if p.suffix == ".zip"),
+    )
     archives = []
-    for file_path in archive_path.iterdir():
-        if file_path.is_file() and file_path.suffix == ".zip":
-            date = file_path.stem
-            size = file_path.stat().st_size
-            mtime = datetime.fromtimestamp(file_path.stat().st_mtime)
-            archives.append((date, size, mtime))
+    for date in candidates:
+        file_path = archive_path / f"{date}.zip"
+        st = file_path.stat()
+        if not stat_mod.S_ISREG(st.st_mode):
+            continue
+        archives.append((date, st.st_size, datetime.fromtimestamp(st.st_mtime)))
 
-    # Sort by date in reverse chronological order (newest first)
-    archives.sort(key=lambda x: x[0], reverse=True)
-    # Issue #614: bound the work one response can cause — keep at most
-    # MAX_ARCHIVES_LISTED entries (newest first).
-    return archives[:MAX_ARCHIVES_LISTED]
+    # Candidates came back newest-first from nlargest; keep that order
+    # (reverse chronological, same as before).
+    return archives
 
 
 @router.get("/list", summary="List available ZIP archives")
