@@ -1,0 +1,16 @@
+HTTP/2 200 
+date: Tue, 08 Dec 2026 23:28:51 GMT
+content-type: text/html; charset=UTF-8
+vary: Accept-Encoding
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+strict-transport-security: max-age=31536000;
+referrer-policy: strict-origin-when-cross-origin
+permissions-policy: accelerometer=(), ambient-light-sensor=(), autoplay=(), battery=(), camera=(), cross-origin-isolated=(), display-capture=(), document-domain=(), encrypted-media=(), execution-while-not-rendered=(), execution-while-out-of-viewport=(), fullscreen=(), geolocation=(), gyroscope=(), keyboard-map=(), magnetometer=(), microphone=(), midi=(), navigation-override=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), sync-xhr=(), usb=(), web-share=(), xr-spatial-tracking=()
+content-security-policy: upgrade-insecure-requests; frame-ancestors 'self'
+vary: Accept,Accept-Encoding
+expires: Wed, 11 Jan 1984 05:00:00 GMT
+cache-control: no-cache, must-revalidate, max-age=0, no-store, private
+link: <https://ljekarnesmz.hr/wp-json/>; rel="https://api.w.org/", <https://ljekarnesmz.hr/wp-json/wp/v2/pages/2537>; rel="alternate"; title="JSON"; type="application/json"
+cache-control: no-cache, must-revalidate
+

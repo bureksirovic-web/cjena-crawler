@@ -114,6 +114,13 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "intersport": (44, 47_368, 112_808),
     "jysk": (74, 7_044, 20_008),
     "links": (18, 8_663, 155_934),
+    # Ljekarne Sisačko-moslavačke županije (bureksirovic-web/cjena-hr#972).
+    # Lower bound from the adapter lane's 2026-12-08 evidence run
+    # (evidence/smz-972/current_*.csv: 7 stores publishing, 8731 rows,
+    # 3573 distinct sifra); the census counts 11 pharmacies but the page
+    # carried 7 feeds + 1 closed location that day. Hand-update after the
+    # first full run (#23, #643 pattern).
+    "ljekarne_smz": (7, 3_573, 8_731),
     "ljekarne_srce": (30, 25_124, 204_458),
     "pevex": (1, 300, 300),
     "prima_pharme": (1, 6_743, 6_743),
@@ -144,6 +151,12 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # branch latest.csv files, 360887 products); hand-update after the
     # first full daily run (#23, #643 pattern).
     "joukhadar": (49, 360_887, 360_887),
+    # Farmacia / Atlantic (bureksirovic-web/cjena-hr#965). Counts from the
+    # adapter lane's full 117-store evidence run on 2026-12-09
+    # (evidence/farmacia-965/notes.md): 117 stores (66 pharmacies, 50
+    # specialty, 1 webshop), 76,908 distinct products, 1,271,634 price rows.
+    # Hand-update after the first production run (#23, #643 pattern).
+    "farmacia": (117, 76_908, 1_271_634),
     # Ljekarna Čakovec (bureksirovic-web/cjena-hr#973). Full-chain evidence
     # run 2026-12-09 (evidence/cakovec-973/scratch_counts_output.txt): all
     # 11 pharmacies fetched, exit 0; n_stores 11, n_products 18548, n_prices
