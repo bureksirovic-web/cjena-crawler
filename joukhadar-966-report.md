@@ -69,7 +69,14 @@ EXPECTED, chain_categories and chain_names.
    this worktree; result recorded below in the Checks section.
 
 ## Checks
-(lane-check full-suite result pasted here by the lane before lane-done.)
+- lane-check (`uv run --frozen ruff check && uv run --frozen pytest -q -o addopts=`)
+  in this worktree: **check passed: 2041 passed, 1 skipped, 17 warnings in
+  2366.56s (0:39:26)**, exit 0 (run at 3080633 + newline fix 0ba1f63).
+- `uv run ruff format --check` + `uv run ruff check` on all changed files:
+  clean ("6 files already formatted", "All checks passed!").
+- CI fix during lane-done: first push failed `build` at the ruff format
+  step — `evidence/joukhadar-966/full-crawl.py` was missing its trailing
+  newline ("1 file would be reformatted"). Fixed in commit 0ba1f63.
 
 ## Environment fix: test-DB reseed (pre-existing drift, not this diff)
 The full suite initially showed **5 failed / 2031 passed**, all DB-backed
