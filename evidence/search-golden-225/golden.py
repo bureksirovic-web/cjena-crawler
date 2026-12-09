@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Golden staple queries against a live API. Usage: golden.py [base_url ...]  (default :8126 baseline and :8127 candidate)
 Pass = top-1 matches `want` and none of top-3 matches `bad`. Prints a table and a score per API."""
-import json, re, sys, urllib.parse, urllib.request
+import json
+import re
+import sys
+import urllib.parse
+import urllib.request
 G = [  # (query, town, want top-1 regex, bad top-3 regex)
  ("mlijeko","zadar", r"\b(trajno|svje[žz]e|uht|mlijeko \d)", r"nivea|body|losion|desert|des\.|paw|čok|cokol|kav|puding|kokos|zob|bademov|soj"),
  ("mlijeka","zadar", r"mlijek", r"pjenja|dozator|aparat|nivea|des\.|paw"),
@@ -36,7 +40,8 @@ score = {b: 0 for b in bases}
 for q, t, want, bad in G:
     print(f"\n{q!r} @ {t}")
     for b in bases:
-        r = top(b, q, t); low = [x.lower() for x in r]
+        r = top(b, q, t)
+        low = [x.lower() for x in r]
         ok = bool(low) and re.search(want, low[0]) and not any(re.search(bad, x) for x in low if bad != "^$")
         score[b] += bool(ok)
         print(f"  {'PASS' if ok else 'FAIL'} {b[-4:]}: " + " | ".join(x[:30] for x in r))
