@@ -3924,10 +3924,7 @@ async def basket_compare_trip(
     if not (0 < km_cost <= float(MAX_KM_COST)):
         raise HTTPException(
             status_code=400,
-            detail=(
-                "km_cost must be a finite number > 0 and "
-                f"<= {float(MAX_KM_COST)}"
-            ),
+            detail=(f"km_cost must be a finite number > 0 and <= {float(MAX_KM_COST)}"),
         )
     basket: dict[str, int] = {e: 1 for e in ean_list}
     km_cost_dec = Decimal(str(km_cost))
