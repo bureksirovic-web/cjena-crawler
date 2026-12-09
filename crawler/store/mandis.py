@@ -91,6 +91,18 @@ class MandisPharmCrawler(BaseCrawler):
         re.IGNORECASE,
     )
 
+    # The endpoint requires the checksum query parameter: every published
+    # download link carries it and without it the API answers 404 "Cjenik
+    # nije dostupan" (verified live; measured 2026-12-09: all 39 published
+    # links carry a sha256 hex digest). A link whose checksum is missing
+    # or malformed would fail its download, so it is rejected before the
+    # entry is added (Luna review finding, PR #214).
+    CHECKSUM_PATTERN = re.compile(r"[0-9a-f]{64}", re.IGNORECASE)
+
+    # A branch code is digits only — the same format as FILE_PATTERN's
+    # code group (e.g. "002"; the WEB entry is "090").
+    BRANCH_CODE_PATTERN = re.compile(r"\d+")
+
     PRICE_MAP = {
         "price": ("maloprodajna_cijena", False),
         "unit_price": ("cijena_za_jedinicu_mjere", False),
@@ -166,11 +178,15 @@ class MandisPharmCrawler(BaseCrawler):
         of the download link, and the address is parsed from the published
         file name in the same section. A link is accepted only when its
         file name matches FILE_PATTERN, the date embedded in it is the
-        requested one, and the branch code in the file name equals the
-        link's branch_code: a stale link must not import yesterday's
-        prices as today's, a malformed or unrelated file name must not
-        skip the date check, and a disagreeing code must not assign the
-        prices to the wrong branch (Luna review findings, PR #214).
+        requested one, the branch code in the file name equals the
+        link's branch_code, the link carries the required checksum query
+        parameter (a sha256 hex digest; without it the API answers 404),
+        and the link's branch_code is a branch code (digits): a stale link
+        must not import yesterday's prices as today's, a malformed or
+        unrelated file name must not skip the date check, a disagreeing
+        code must not assign the prices to the wrong branch, and a link
+        without a valid checksum or code must not be fetched at all (Luna
+        review findings, PR #214).
 
         Raises:
             ValueError: If no goods file for the date is linked.
@@ -216,6 +232,26 @@ class MandisPharmCrawler(BaseCrawler):
             kind = (query.get("kind") or [""])[0]
             if kind != "products":
                 logger.warning(f"Skipping {name}: link kind {kind!r} != 'products'")
+                continue
+
+            # The endpoint requires the checksum query parameter; a link
+            # without a valid sha256 checksum answers 404 "Cjenik nije
+            # dostupan" and would fail its download. The branch code must
+            # be a branch code (digits, the file name's code format). Both
+            # are validated before the entry is added (Luna review
+            # finding, PR #214).
+            checksum = (query.get("checksum") or [""])[0]
+            if not self.CHECKSUM_PATTERN.fullmatch(checksum):
+                logger.warning(
+                    f"Skipping {name}: link checksum {checksum!r} is not "
+                    "a sha256 hex digest"
+                )
+                continue
+            if not self.BRANCH_CODE_PATTERN.fullmatch(branch_code):
+                logger.warning(
+                    f"Skipping {name}: link branch_code {branch_code!r} "
+                    "is not a branch code"
+                )
                 continue
 
             filename_el = section.select_one(".pl-branch-name")
@@ -386,14 +422,25 @@ class MandisPharmCrawler(BaseCrawler):
         data = super().fix_product_data(data)
 
         # One price column plus a DA/NE flag: on sale rows the published
-        # price is the sale price, and the regular price is not published.
-        # Storing the price as both regular and special keeps sale rows in
-        # the neutral NO_DISCOUNT state unless a reference contradicts the
-        # claim (issue #37); the fake-sale check (#507) reads the flag.
+        # price is the sale price, and the chain publishes no separate
+        # regular price column. Mirroring the price into special_price
+        # would present a sale whose special price equals the regular
+        # price with no lower regular price to discount from (Luna review
+        # finding, PR #214). A special price is stored only when a
+        # distinct regular (reference) price is available and strictly
+        # above the sale price: bazna_cijena — the NN 132/2026 anchor —
+        # is the only regular-price figure the chain publishes, so a
+        # stored special price is always a real discount against the
+        # published regular price (the jysk rule: a stored special price
+        # must be a real discount).
+        # Otherwise the row keeps the neutral no-discount state
+        # (special_price None); the fake-sale check (#507) reads the flag.
         # The chain publishes the flag empty so far, so this branch is
         # armed but dormant.
         if on_special and data.get("special_price") is None:
-            data["special_price"] = data["price"]
+            anchor = data.get("anchor_price")
+            if anchor is not None and anchor > data["price"]:
+                data["special_price"] = data["price"]
 
         # A unit price of 0.00 is the chain's "no unit price" placeholder
         # (measured 2026-12-09: 2 rows of the 8,865-row branch 002 file);

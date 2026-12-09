@@ -466,3 +466,138 @@ def test_malformed_price_does_not_abort_file(crawler, monkeypatch):
     )
     products = crawler.parse_csv(csv_text, delimiter=";")
     assert [product.product_id for product in products] == ["D001", "J001"]
+
+
+# --- Luna review fixes (PR #214, luna6): link validation -------------------
+
+# Branch 002's checksum on the 2026-12-08 index fixture (unique there,
+# like every published checksum: all 39 links carry a 64-hex sha256).
+CHECKSUM_002 = "13ae9530c01b58c626864e74b7a163c12c0f8c528d9efcbee7a88f966dfbacc6"
+
+
+def test_parse_index_rejects_link_without_checksum(crawler):
+    # The endpoint requires the checksum parameter; without it the API
+    # answers 404 "Cjenik nije dostupan" (Luna finding). A link with no
+    # checksum is rejected before the entry is added: branch 002
+    # disappears, the other 30 goods links are kept.
+    html = INDEX_HTML.replace(f"&amp;checksum={CHECKSUM_002}", "")
+    entries = crawler.parse_index(html, datetime.date(2026, 12, 8))
+    assert len(entries) == 30
+    assert all(store.store_id != "002" for _url, store in entries)
+    assert all("checksum=" in url for url, _store in entries)
+
+
+def test_parse_index_rejects_malformed_checksum(crawler):
+    # A checksum that is not a sha256 hex digest fails the same way:
+    # the link is rejected instead of fetched and 404ing (Luna finding).
+    html = INDEX_HTML.replace(f"&amp;checksum={CHECKSUM_002}", "&amp;checksum=xyz")
+    entries = crawler.parse_index(html, datetime.date(2026, 12, 8))
+    assert len(entries) == 30
+    assert all(store.store_id != "002" for _url, store in entries)
+
+
+def test_parse_index_rejects_empty_checksum(crawler):
+    # "checksum=" with no value: parse_qs drops the blank value, so the
+    # link carries no checksum at all and is rejected (Luna finding).
+    html = INDEX_HTML.replace(f"&amp;checksum={CHECKSUM_002}", "&amp;checksum=")
+    entries = crawler.parse_index(html, datetime.date(2026, 12, 8))
+    assert len(entries) == 30
+    assert all(store.store_id != "002" for _url, store in entries)
+
+
+def test_parse_index_rejects_malformed_branch_code(crawler):
+    # A branch_code that is not a branch code (digits, the file name's
+    # code format) is rejected before the entry is added, even though
+    # the file name itself is well formed (Luna finding).
+    html = INDEX_HTML.replace("branch_code=002&amp;", "branch_code=abc&amp;")
+    entries = crawler.parse_index(html, datetime.date(2026, 12, 8))
+    assert len(entries) == 30
+    assert all(store.store_id != "002" for _url, store in entries)
+
+
+def test_invalid_link_is_never_downloaded(crawler):
+    # End to end through iter_stores: a link without the required
+    # checksum is never fetched, so no download 404s (Luna finding).
+    html = INDEX_HTML.replace(f"&amp;checksum={CHECKSUM_002}", "")
+    downloaded: list[str] = []
+
+    def fake_fetch(url, **kwargs):
+        if "pricelistfile" in url:
+            downloaded.append(url)
+            return SYNTHETIC_CSV
+        return html
+
+    with patch.object(crawler, "fetch_text", side_effect=fake_fetch):
+        stores = list(crawler.iter_stores(datetime.date(2026, 12, 8)))
+
+    # 31 goods sections, one without a checksum: 30 downloads, and none
+    # of them is the checksum-less link.
+    assert len(downloaded) == 30
+    assert len(stores) == 30
+    assert all(store.store_id != "002" for store in stores)
+    assert all("branch_code=002" not in url for url in downloaded)
+
+
+# --- Luna review fixes (PR #214, luna6): special-price state ----------------
+
+SALE_ROW_BASE = {
+    "naziv": "A",
+    "sifra": "1",
+    "marka": "M",
+    "neto_kolicina": "",
+    "jedinica_mjere": "",
+    "maloprodajna_cijena": "50.00",
+    "cijena_za_jedinicu_mjere": "",
+    "barkod": "1",
+    "ean_barkod": "",
+}
+
+
+def test_sale_flag_without_distinct_regular_price_stays_neutral(crawler):
+    """Luna finding (PR #214): on_special must not set special_price ==
+    price when no distinct regular price is available — the row keeps the
+    neutral no-discount state (special_price None) instead of claiming a
+    sale the regular price cannot support. bazna_cijena empty, equal to
+    the price, or below it: no distinct regular price."""
+    no_anchor = crawler.parse_csv_row({**SALE_ROW_BASE, "poseban_oblik_prodaje": "da"})
+    assert no_anchor.special_price is None
+    assert no_anchor.price == Decimal("50.00")
+
+    equal_anchor = crawler.parse_csv_row(
+        {**SALE_ROW_BASE, "poseban_oblik_prodaje": "da", "bazna_cijena": "50.00"}
+    )
+    assert equal_anchor.special_price is None
+
+    lower_anchor = crawler.parse_csv_row(
+        {**SALE_ROW_BASE, "poseban_oblik_prodaje": "da", "bazna_cijena": "40.00"}
+    )
+    assert lower_anchor.special_price is None
+
+
+def test_sale_flag_with_distinct_regular_price_sets_special(crawler):
+    """A DA row whose bazna_cijena (the NN 132/2026 anchor) is strictly
+    above the sale price carries a distinct regular price: the special
+    price is stored, and it is a real discount against that regular
+    price, so the fake-sale check (#507) sees a genuine promotion."""
+    row = crawler.parse_csv_row(
+        {**SALE_ROW_BASE, "poseban_oblik_prodaje": "da", "bazna_cijena": "60.00"}
+    )
+    assert row.price == Decimal("50.00")
+    assert row.anchor_price == Decimal("60.00")
+    # The published price is the sale price; the distinct regular (anchor)
+    # price is strictly above it, so the stored special price is a real
+    # discount against that regular price.
+    assert row.special_price == Decimal("50.00")
+    assert row.special_price < row.anchor_price
+
+
+def test_off_sale_row_never_gets_special_price(crawler):
+    # The flag off (or empty): no special price, whatever the anchor is.
+    off = crawler.parse_csv_row(
+        {**SALE_ROW_BASE, "poseban_oblik_prodaje": "ne", "bazna_cijena": "60.00"}
+    )
+    assert off.special_price is None
+    empty = crawler.parse_csv_row(
+        {**SALE_ROW_BASE, "poseban_oblik_prodaje": "", "bazna_cijena": "60.00"}
+    )
+    assert empty.special_price is None
