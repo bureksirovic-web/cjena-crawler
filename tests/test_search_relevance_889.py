@@ -48,30 +48,32 @@ def relevance_db():
     try:
         schema = Path(__file__).parents[1] / "service/db/cjena_schema.sql"
         _pg(schema.read_text(), database=provision.database)
-        rows = [
+        # Prices are float: the production contract stores them as
+        # numeric(10,2) and the v2 router exposes them as float (_f).
+        rows: list[tuple[str, str | None, float]] = [
             (name, category, price)
             for _, good, bad, category in _STAPLES
-            for name, category, price in [(good, category, 2), (bad, None, 1)]
+            for name, category, price in [(good, category, 2.0), (bad, None, 1.0)]
         ]
-        rows += [(name, "Namazi", idx + 2) for idx, name in enumerate(_BUTTERS)]
+        rows += [(name, "Namazi", idx + 2.0) for idx, name in enumerate(_BUTTERS)]
         rows += [
-            ("95G JAFFA BUTTONS KIKIRIKI MASL", "Slatkiši", 1),
-            ("KEKS BUTTONS PEANUT BUTTER JAFFA", "Slatkiši", 1),
-            ("M&M KIKIRIKI MASLAC", "Slatkiši", 1),
-            ("PANCETA DALMATINSKA", "Meso", 1),
-            ("PARACETAMOLSKI ORGANIZATOR", "Pribor", 1),
-            ("PRCT.PHARMAS 20X500MG", "Lijekovi", 3),
-            ("LOSION ZA TIJELO MLIJEKO", "Kozmetika", 1),
-            ("ROBUSTA MLJEVENA 250 G", "Kava", 1),
-            ("KOKOSOVO MLIJEKO 1 L", "Biljni napitci", 1),
-            ("LOSION ZA TIJELO MLIJEKO 1 L", "Kozmetika", 1),
+            ("95G JAFFA BUTTONS KIKIRIKI MASL", "Slatkiši", 1.0),
+            ("KEKS BUTTONS PEANUT BUTTER JAFFA", "Slatkiši", 1.0),
+            ("M&M KIKIRIKI MASLAC", "Slatkiši", 1.0),
+            ("PANCETA DALMATINSKA", "Meso", 1.0),
+            ("PARACETAMOLSKI ORGANIZATOR", "Pribor", 1.0),
+            ("PRCT.PHARMAS 20X500MG", "Lijekovi", 3.0),
+            ("LOSION ZA TIJELO MLIJEKO", "Kozmetika", 1.0),
+            ("ROBUSTA MLJEVENA 250 G", "Kava", 1.0),
+            ("KOKOSOVO MLIJEKO 1 L", "Biljni napitci", 1.0),
+            ("LOSION ZA TIJELO MLIJEKO 1 L", "Kozmetika", 1.0),
             ("MLIJEKO ZA DJECU", "Mlijeko", 2.5),
             ("FRANCK FILTER KAVA", "Kava", 2.5),
-            ("FILTER ZA KAVU", "Kava", 1),
+            ("FILTER ZA KAVU", "Kava", 1.0),
             ("ULJE ZA PRZENJE", "Namirnice", 2.5),
-            ("MASLINOVO ULJE", "Namirnice", 3),
-            ("PARACETAMOL500 TBL", "Lijekovi", 2),
-            ("MASLAC 250 G", "Namirnice", 10),
+            ("MASLINOVO ULJE", "Namirnice", 3.0),
+            ("PARACETAMOL500 TBL", "Lijekovi", 2.0),
+            ("MASLAC 250 G", "Namirnice", 10.0),
         ]
         values = ", ".join(
             f"({idx}, '{name}', "
