@@ -583,6 +583,31 @@ def test_webshop_da_row_without_anchor_no_fabricated_special_price(crawler):
     assert item.price == Decimal("9.99")
 
 
+def test_webshop_ne_row_with_sale_type_not_treated_as_on_sale(crawler):
+    """A webshop row the chain explicitly marks NE keeps no special_price even
+    when the sale-type column happens to be populated (Luna FIX finding, PR
+    #216). OR-ing the flag with a populated special_sale_type treated such a
+    row as on sale and stored the price as a sale price from the anchor; the
+    gate is the explicit poseban_oblik_prodaje flag being true alone. The sale
+    form name is still stored on the row."""
+    csv_text = (
+        "naziv,sifra,brend,mjerna_jedinica,cijena_po_mjernoj_jedinici,"
+        "maloprodajna_cijena,poseban_oblik_prodaje,"
+        "naziv_posebnog_oblika_prodaje,sidrena_cijena,barkod,dostupnost\n"
+        "Test NE Sale ARTIKAL,SYN-NE-1,TESTBEND,,,14.99,NE,Akcija,19.99,,"
+        "dostupno\n"
+    )
+    items = crawler.parse_csv(csv_text, delimiter=",")
+
+    assert len(items) == 1
+    item = items[0]
+    # The explicit flag is NE: no sale handling runs.
+    assert item.price == Decimal("14.99")
+    assert item.special_price is None
+    # The sale form name survives as data; it is not a sale gate.
+    assert item.special_sale_type == "Akcija"
+
+
 def test_parse_address_edge_cases():
     """Empty subtitles and middot separators parse without inventing parts."""
     assert FarmaciaCrawler._parse_address("") == ("", "", "")

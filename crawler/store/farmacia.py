@@ -572,7 +572,16 @@ class FarmaciaCrawler(BaseCrawler):
         # A 0 price means the chain published no retail price, and the base
         # parser reads a 0 special_price as none, so the mirror never runs on
         # a 0 either (Luna finding 3, PR #216).
-        on_sale = on_special or data.get("special_sale_type")
+        #
+        # The gate is the explicit flag alone: sale handling runs only when
+        # poseban_oblik_prodaje parsed True. OR-ing it with a populated
+        # special_sale_type would treat a row the chain explicitly marked NE
+        # (not a special form of sale) as on sale whenever the sale-type
+        # column happens to be filled, and then store the price as a special
+        # price from the anchor (Luna FIX finding, PR #216). special_sale_type
+        # is still stored on every row that carries it, DA or NE; it is only
+        # the sale handling that the flag gates.
+        on_sale = on_special is True
         if on_sale and data.get("special_price") is None:
             price = data.get("price")
             anchor = data.get("anchor_price")
