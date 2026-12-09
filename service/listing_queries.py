@@ -104,7 +104,7 @@ _WIPER = ListingRules(
 )
 _NOTEBOOK = ListingRules(
     anchor="bilj",
-    required_name=r"\b(?:bilj\.|biljeznic\w*|biljezn\.)",
+    required_name=r"\b(?:bilj\.(?![a-z])|biljeznic\w*|biljezn\.)",
 )
 _MISSION_RULES = {
     "televizor": _TELEVISION,

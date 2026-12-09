@@ -800,7 +800,9 @@ _NAME_SLASH_PACK_RE = re.compile(r"(?<!\d)(\d{1,4})\s*/\s*1(?![\d/])")
 _NAME_SLASH_PACK_MIN = Decimal(2)
 _NAME_SLASH_PACK_MAX = Decimal(99)
 
-_NOTEBOOK_RE = re.compile(r"\bbilj(?:\.|e[žz]n(?:\.|ic[aeu]\b))", re.IGNORECASE)
+_NOTEBOOK_RE = re.compile(
+    r"\bbilj(?:\.(?![a-z])|e[žz]n(?:\.|ic[aeu]\b))", re.IGNORECASE
+)
 # Some imports join the package and sheet counts as "1,52 L".
 _NOTEBOOK_SHEETS_RE = re.compile(r"(?<![\w.,])(?:1[.,])?\d{2,3}\s*l\b", re.IGNORECASE)
 
@@ -950,7 +952,11 @@ def canonicalise_pack(
     if name and scan_name and piece_goods:
         count = _named_piece_count(name, scan_name)
         # On notebook listings, "52 L" counts sheets in one notebook.
-        if count is None and is_notebook(name) and _NOTEBOOK_SHEETS_RE.search(scan_name):
+        if (
+            count is None
+            and is_notebook(name)
+            and _NOTEBOOK_SHEETS_RE.search(scan_name)
+        ):
             count = Decimal(1)
         if count is not None:
             name_candidate = (QuantityFamily.PIECE, count)

@@ -2070,7 +2070,9 @@ async def search_products(
         chain_codes,
         include_unavailable,
         store_ids=store_ids,
-        listing_filter=rules if rules.required_name or rules.excluded_category else None,
+        listing_filter=rules
+        if rules.required_name or rules.excluded_category
+        else None,
     )
     if town is not None:
         products = _apply_town_relevance_tiering(products, query)

@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 
 from service.listing_queries import fold_name, listing_rules
-from service.pack_size import QuantityFamily, canonicalise_pack
+from service.pack_size import QuantityFamily, canonicalise_pack, is_notebook
 
 
 @pytest.mark.parametrize(
@@ -94,3 +94,35 @@ def test_986_preserves_explicit_notebook_multipacks_and_beverage_volume():
     drink = canonicalise_pack("Mlijeko 1 L", "1 L", "L")
     assert (notebooks.family, notebooks.size) == (QuantityFamily.PIECE, Decimal(5))
     assert (drink.family, drink.size) == (QuantityFamily.VOLUME, Decimal(1))
+
+
+# rev-207 S2: the bare "bilj." alternative over-matched Croatian retailer
+# abbreviations for non-notebook goods (BILJ.ULJ., ZAČ.BILJ., BILJ.PRIP., ...),
+# corrupting the pack-display contract. The lookahead must block those while
+# keeping real notebooks ("BILJ. " dot+space, "bilježnica", "biljezn.").
+_BILJ_ABBREVIATION_JUNK = [
+    "TUNA EVA STEAK BILJ.ULJ.160 g",
+    "ZAČ.BILJ.LOVOR LIST ŠAFRAM 50g",
+    "1KG BILJ.PRIP.OKUS CHEDD SLICE",
+    "BILJ.KRE.KUH.VEGG.SOJA 200 ml",
+    "AVEO SAPUN S BILJ.ULJEM 100 g",
+    "Alpenbauer eko bilj.bomboni mix 90 g",
+    "PRIP.TEK.BILJ.MAST SB 500 ml",
+]
+_REAL_NOTEBOOK_NAMES = [
+    "BILJ. A5/B S LINE 1 52 L",
+    "Bilježnica A4 kocke 60L",
+    "BILJEŽNICA A5/B S LINE 1,52L",
+]
+
+
+@pytest.mark.parametrize("name", _BILJ_ABBREVIATION_JUNK)
+def test_986_bilj_abbreviation_is_not_a_notebook(name):
+    assert not is_notebook(name)
+    assert not listing_rules("biljeznica").accepts(name, None)
+
+
+@pytest.mark.parametrize("name", _REAL_NOTEBOOK_NAMES)
+def test_986_real_notebook_names_still_match(name):
+    assert is_notebook(name)
+    assert listing_rules("biljeznica").accepts(name, None)
