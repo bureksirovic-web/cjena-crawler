@@ -133,6 +133,16 @@ class PostgresDatabase(Database):
                         "current, bootstrap satisfied without DDL"
                     )
                     return
+                if not await conn.fetchval(
+                    "SELECT to_regclass('cjena.current_store_prices')"
+                ):
+                    migration_path = os.path.join(
+                        os.path.dirname(schema_path),
+                        "migrations",
+                        "2026-12-10_current_store_prices.sql",
+                    )
+                    with open(migration_path, "r") as f:
+                        await conn.execute(f.read())
                 self.logger.info("Database tables created successfully")
         except Exception as e:
             self.logger.error(f"Error creating tables: {e}")

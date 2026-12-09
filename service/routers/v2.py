@@ -1045,62 +1045,63 @@ def _aggregate_chains(
     return out
 
 
-# cjena-crawler #34 (F01, S1): availability must be judged against the LATEST
-# row per (chain_product_id, store_id), not per row. The old form carried the
-# `available` predicate inside the WHERE clause, so DISTINCT ON could fall
-# back to an OLDER row that was still available: yesterday's price revived
-# when today's row said unavailable, and search/basket quoted the obsolete
-# price and counted that store as complete. The inner query now picks the
-# latest row first (no availability predicate) and the OUTER query drops the
-# row only when that latest row says available IS FALSE — unless $4
-# (include_unavailable) is true. The flag binds at $4 exactly where the old
-# predicate was, so caller semantics are unchanged; the row shape returned to
-# callers is unchanged too (the inner `p.available` column feeds the outer
-# filter and is not re-exported).
-_LATEST_PRICES_SQL = """
-    SELECT latest.chain_product_id, latest.store_id, latest.price_date,
-           latest.eff_price,
-           latest.regular_price, latest.special_price, latest.unit_price,
-           latest.anchor_price, latest.anchor_price_date,
-           latest.special_sale_type, latest.best_price_30
-    FROM (
-        SELECT DISTINCT ON (p.chain_product_id, p.store_id)
-               p.chain_product_id, p.store_id, p.price_date,
-               p.available,
-               {eff} AS eff_price,
-               p.regular_price, p.special_price, p.unit_price,
-               p.anchor_price, p.anchor_price_date, p.special_sale_type,
-               p.best_price_30
-        FROM public.prices p
-        WHERE p.chain_product_id = ANY($1::int[])
-          AND p.price_date <= $2::date
-          AND ($3::int[] IS NULL OR p.store_id = ANY($3::int[]))
-        ORDER BY p.chain_product_id, p.store_id, p.price_date DESC
-    ) latest
-    WHERE ($4::bool OR latest.available IS DISTINCT FROM FALSE)
+# A historical snapshot (or a future-dated upload) only needs a history
+# probe for pairs whose current row postdates the requested cutoff.
+_OFFER_FIELDS = (
+    "price_date",
+    "regular_price",
+    "special_price",
+    "unit_price",
+    "anchor_price",
+    "anchor_price_date",
+    "special_sale_type",
+    "best_price_30",
+)
+_OFFER_AS_OF_SQL = """
+    CROSS JOIN LATERAL (
+        SELECT {current_fields}, p.eff_price, p.available
+        WHERE p.price_date <= {date}::date
+        UNION ALL
+        SELECT {history_fields}, {eff} AS eff_price, h.available
+        FROM LATERAL (
+            SELECT candidate.*
+            FROM public.prices candidate
+            WHERE p.price_date > {date}::date
+              AND candidate.chain_product_id = p.chain_product_id
+              AND candidate.store_id = p.store_id
+              AND candidate.price_date <= {date}::date
+            ORDER BY candidate.price_date DESC
+            LIMIT 1
+        ) h
+    ) offer
 """
 
-# Town comparisons already know the store IDs. Use the existing unique
-# (chain_product_id, store_id, price_date) index to stop at the newest row
-# for each pair instead of reading and sorting its price history.
-_SCOPED_LATEST_PRICES_SQL = """
-    SELECT p.chain_product_id, p.store_id, p.price_date, {eff} AS eff_price,
-           p.regular_price, p.special_price, p.unit_price,
-           p.anchor_price, p.anchor_price_date, p.special_sale_type, p.best_price_30
-    FROM unnest($1::int[]) AS listing(id)
-    CROSS JOIN unnest($3::int[]) AS store(id)
-    CROSS JOIN LATERAL (
-        SELECT candidate.*
-        FROM public.prices candidate
-        WHERE candidate.chain_product_id = listing.id
-          AND candidate.store_id = store.id
-          AND candidate.price_date <= $2::date
-        ORDER BY candidate.price_date DESC
-        LIMIT 1
-    ) p
-    WHERE ($4::bool OR p.available IS DISTINCT FROM FALSE)
+
+def _offer_as_of(date: str) -> str:
+    return _OFFER_AS_OF_SQL.format(
+        current_fields=", ".join(f"p.{field}" for field in _OFFER_FIELDS),
+        history_fields=", ".join(f"h.{field}" for field in _OFFER_FIELDS),
+        date=date,
+        eff=_EFF.format(a="h"),
+    )
+
+
+_LATEST_PRICES_TEMPLATE = f"""
+    SELECT p.chain_product_id, p.store_id,
+           {", ".join(f"offer.{field}" for field in _OFFER_FIELDS)}, offer.eff_price
+    FROM cjena.current_store_prices p
+    {_offer_as_of("$2")}
+    WHERE p.chain_product_id = ANY($1::int[])
+      {{store_filter}}
+      AND ($4::bool OR offer.available IS DISTINCT FROM FALSE)
     ORDER BY p.chain_product_id, p.store_id
 """
+_SCOPED_LATEST_PRICES_SQL = _LATEST_PRICES_TEMPLATE.format(
+    store_filter="AND p.store_id = ANY($3::int[])"
+)
+_LATEST_PRICES_SQL = _LATEST_PRICES_TEMPLATE.format(
+    store_filter="AND $3::int[] IS NULL"
+)
 
 # Own-history rows for the fake-discount check (cjena-hr #104): every price
 # row of the product's chain products dated in [from, to) — strictly BEFORE
@@ -1143,11 +1144,10 @@ async def _latest_prices(
     sql = _LATEST_PRICES_SQL
     if store_ids is not None:
         sql = _SCOPED_LATEST_PRICES_SQL
-        # ANY accepted duplicate IDs without repeating the resulting offers.
         chain_product_ids = list(dict.fromkeys(chain_product_ids))
         store_ids = list(dict.fromkeys(store_ids))
     rows = await _v2db().fetch(
-        sql.format(eff=_EFF.format(a="p")),
+        sql,
         chain_product_ids,
         date,
         store_ids,
@@ -1420,22 +1420,14 @@ _TOMATO_OTHER_WORDS = (
 )
 _MILK_COSMETIC_WORDS = "gel|sapun|losion|spf|sampon|kupk|tus|balzam|body|maska|krema"
 _MILK_COSMETIC_RE = re.compile(r"\b(?:" + _MILK_COSMETIC_WORDS + ")")
-# As in _latest_prices, only the newest row on or before the requested date
-# can qualify. Keep the eligibility check a per-listing index probe.
+# Apply the same snapshot and tombstone rule before the town candidate cap.
 _SEARCH_PRICE_SCOPE_SQL = """
-        FROM public.prices p
+        FROM cjena.current_store_prices p
+        {offer}
         WHERE p.chain_product_id = cp.id
           AND p.store_id = ANY({stores}::int[])
-          AND p.price_date <= {date}::date
-          AND ({unavailable}::bool OR p.available IS DISTINCT FROM FALSE)
-          AND {eff} IS NOT NULL
-          AND NOT EXISTS (
-              SELECT 1 FROM public.prices newer
-              WHERE newer.chain_product_id = p.chain_product_id
-                AND newer.store_id = p.store_id
-                AND newer.price_date > p.price_date
-                AND newer.price_date <= {date}::date
-          )
+          AND ({unavailable}::bool OR offer.available IS DISTINCT FROM FALSE)
+          AND offer.eff_price IS NOT NULL
 """
 
 
@@ -1611,11 +1603,9 @@ async def _search_matched_product_ids(
             predicate += f" AND {expression} {operator} ${len(args)}"
     scope_clause = ""
     if store_ids is not None:
-        effective_price = _EFF.format(a="p")
         price_scope = _SEARCH_PRICE_SCOPE_SQL.format(
-            eff=effective_price,
+            offer=_offer_as_of(f"${len(args) + 2}"),
             stores=f"${len(args) + 1}",
-            date=f"${len(args) + 2}",
             unavailable=f"${len(args) + 3}",
         )
         args.extend((store_ids, price_date, include_unavailable))

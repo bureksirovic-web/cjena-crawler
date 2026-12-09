@@ -186,6 +186,14 @@ def _pg(sql: str, *, database: str | None = None) -> str:
     return r.stdout
 
 
+def load_current_store_prices(database: str) -> None:
+    migration = (
+        Path(__file__).resolve().parents[1]
+        / "service/db/migrations/2026-12-10_current_store_prices.sql"
+    )
+    _pg(migration.read_text(), database=database)
+
+
 def _new_password() -> str:
     pw = secrets.token_hex(16)
     assert _PASSWORD_RE.match(pw), "password must be lowercase hex (DDL-safe)"
@@ -260,6 +268,7 @@ def provision_scratch(
         unexpected = [ln for ln in errors if tolerated not in ln]
         if unexpected:
             pytest.fail(f"psql.sql failed with unexpected errors: {unexpected}")
+        load_current_store_prices(db)
 
     # CREATE the private role with its own password. Single statement, no
     # ALTER: nothing shared is touched (#193).
@@ -271,6 +280,13 @@ def provision_scratch(
     # PG >= 15 no longer grants CREATE on schema public to PUBLIC; the
     # private role needs it to build its own tables in the scratch DB.
     _pg(f"GRANT CREATE ON SCHEMA public TO {role}", database=db)
+
+    if with_schema:
+        _pg(
+            f"GRANT USAGE ON SCHEMA cjena TO {role};"
+            f"GRANT SELECT, INSERT, UPDATE, DELETE ON cjena.current_store_prices TO {role}",
+            database=db,
+        )
 
     if admin is not None:
         # CI mode: the private role's DSN points at the service container's

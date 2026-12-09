@@ -358,8 +358,8 @@ def test_town_candidate_sql_has_a_price_scope_before_limiting(client_factory):
 
     [town_sql] = sqls("virovitica")
     [national_sql] = sqls(None)
-    assert "FROM public.prices" not in national_sql
-    assert town_sql.index("FROM public.prices") < town_sql.index(
+    assert "FROM cjena.current_store_prices" not in national_sql
+    assert town_sql.index("FROM cjena.current_store_prices") < town_sql.index(
         "GROUP BY cp.product_id"
     )
 

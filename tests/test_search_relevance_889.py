@@ -19,7 +19,12 @@ from service.search_relevance import (
 )
 from service.ratelimit import SlidingWindowRateLimiter
 from service.routers import v2
-from tests._db_provision import _pg, deprovision, provision_scratch
+from tests._db_provision import (
+    _pg,
+    deprovision,
+    load_current_store_prices,
+    provision_scratch,
+)
 
 _STAPLES = [
     ("mlijeko", "PUNOMASNO MLIJEKO 1 L", "ČOKSA ČOK MLIJEKO", "Mlijeko"),
@@ -48,6 +53,7 @@ def relevance_db():
     try:
         schema = Path(__file__).parents[1] / "service/db/cjena_schema.sql"
         _pg(schema.read_text(), database=provision.database)
+        load_current_store_prices(provision.database)
         # Prices are float: the production contract stores them as
         # numeric(10,2) and the v2 router exposes them as float (_f).
         rows: list[tuple[str, str | None, float]] = [
