@@ -76,9 +76,10 @@ class PivacCrawler(BaseCrawler):
     # cjena-crawler#228: tray notation in a product name — "N/1" or
     # "N komada"/"N KOM" as a standalone token. The lookbehind keeps comma
     # decimals and dots from joining the notation ("0,25/1" oil cans,
-    # "PAK.10/1"), so only a bare integer count matches.
+    # "PAK.10/1"), so only a bare integer count matches. Group 1 captures
+    # the count N, used by the pack-total discriminator (cjena-crawler#229).
     TRAY_NOTATION = re.compile(
-        r"(?<![0-9.,])\d{1,3}\s*(?:/1\b|komada?\b|kom\b)", re.IGNORECASE
+        r"(?<![0-9.,])(\d{1,3})\s*(?:/1\b|komada?\b|kom\b)", re.IGNORECASE
     )
 
     def get_zip_url(self, date: datetime.date) -> str | None:
@@ -163,10 +164,10 @@ class PivacCrawler(BaseCrawler):
 
         pivac publishes rows sold as single pieces — eggs "JAJA M 10/1",
         "JAJA M 10 komada*PIKO" — with a placeholder NETO_KOLIČINA (0,01 /
-        0,07 KOM, a per-piece weight or garbage) and no unit price. The
-        price is the per-piece price (0,18 € matches the 0,25 €/egg unit
-        price published on the comparable pack rows), but the tray notation
-        in the name made downstream read it as the pack total.
+        0,001 KOM) and no unit price. The price is the per-piece price
+        (0,18 € matches the 0,25 €/egg unit price published on the
+        comparable pack rows), but the tray notation in the name made
+        downstream read it as the pack total.
 
         Such a row is normalized to quantity "1": one purchasable piece at
         the published price. With no published unit price the base falls
@@ -174,56 +175,64 @@ class PivacCrawler(BaseCrawler):
         published price either way — normalization changes only the junk
         quantity, never a price.
 
-        Only rows whose published price establishes a per-piece price are
-        normalized (cjena-crawler#229, Luna S2). The same gate also matches
-        pack-priced rows — "JAJA M 20 komada*PIVAC" at 2,64 € (NETO 0,2) —
-        whose price is the whole pack's total; setting those to quantity "1"
-        would claim one egg costs 2,64 €. A scan of the 2026-12-08 source
-        (190 store files, 1,775,360 rows) shows the gate-matched rows split
-        cleanly by price: per-piece rows cost 0,17–0,25 € (eggs) and
-        0,02–0,90 € (non-egg, verified single-piece), while pack-total rows
-        cost 1,58–3,43 € (eggs) and 1,00–69,99 € (non-egg). No matched row
-        falls in (0,90, 1,00), so 1 EUR is the separator: a published price
-        at or above 1 EUR keeps the published quantity (downstream can still
-        derive a per-unit price as price/quantity); a missing price keeps it
-        too, since nothing establishes the row is sold per piece.
+        Pack-total rows must keep their published quantity (cjena-crawler#229,
+        Luna S2): "JAJA M 20 komada*PIVAC" at 2,64 € (NETO 0,2) is a whole
+        20-pack, and setting quantity "1" would claim one egg costs 2,64 €.
+        The discriminator is product-specific evidence, not the published
+        price: pivac encodes a pack count into NETO as count/100 (10 -> 0,1;
+        20 -> 0,2; 30 -> 0,3). When NETO*100 equals the integer count in the
+        tray notation (count >= 2), the row is a pack total and keeps its
+        quantity. A scan of the 2026-12-08 source (190 store files,
+        1,775,360 rows, 118 distinct gate-matched rows) confirms the rule:
+        exactly the 6 pack-total rows (5 egg *PIVAC packs + the ZEWA 10-roll
+        pack) match count/100; the other 112 — every one a single purchasable
+        unit, from 0,02 € to 69,99 € — carry a placeholder NETO and normalize
+        to "1". No piece-sold row matches count/100, so the published price
+        is no longer used as a gate. The same classification holds on the
+        2026-12-09 source (190 store files, 1,775,550 rows): identical
+        keep/normalize split, no new gate-matched shapes.
 
         A row keeps its published quantity when it has a published unit
         price, a unit other than KOM, no tray notation in the name, a
-        published price at or above 1 EUR (or none), or a quantity that is
-        not a placeholder fraction (0 < NETO < 1). Meat rows with real
-        weights are unaffected: they carry a unit price or no tray
-        notation, and the KOM gate excludes KG rows outright.
+        quantity that is not a placeholder fraction (0 < NETO < 1), or a
+        NETO of count/100. Meat rows with real weights are unaffected: they
+        carry a unit price or no tray notation, and the KOM gate excludes KG
+        rows outright.
 
         Args:
             data: Row data as parsed by parse_csv_row (quantity/unit are
-                the raw published strings; price is a Decimal or None)
+                the raw published strings)
 
         Returns:
             The quantity to store: "1" for piece-sold rows, else the
             published value unchanged.
         """
         quantity = (data.get("quantity") or "").strip()
-        # price is a Decimal (parse_price) or None here; only a sub-1-EUR
-        # price establishes the row is sold per piece (see docstring).
-        price = data.get("price")
         if (
             data.get("unit", "").strip().upper() != "KOM"
             or data.get("unit_price") is not None
-            or not self.TRAY_NOTATION.search(data.get("product") or "")
-            or price is None
-            or price >= 1
         ):
+            return quantity
+        match = self.TRAY_NOTATION.search(data.get("product") or "")
+        if match is None:
             return quantity
 
         try:
             value = float(quantity.replace(",", "."))
         except ValueError:
             return quantity
+        if not 0 < value < 1:
+            return quantity
 
-        if 0 < value < 1:
-            return "1"
-        return quantity
+        # Pack-total discriminator (cjena-crawler#229, Luna S2): pivac
+        # encodes a pack count into NETO as count/100. When NETO*100 equals
+        # the integer count in the tray notation (count >= 2), the published
+        # price is the pack total and the row keeps its quantity; every
+        # other gate-matched row is a single purchasable unit.
+        count = int(match.group(1))
+        if count >= 2 and abs(value * 100 - count) < 1e-6:
+            return quantity
+        return "1"
 
 
 if __name__ == "__main__":
