@@ -194,8 +194,8 @@ class FakePool:
                 if r["product_id"] in pids
                 and (chain_ids is None or r["chain_id"] in chain_ids)
             ]
-        # --- latest prices (DISTINCT ON form) ---
-        if "DISTINCT ON" in sql:
+        # --- latest prices ---
+        if "FROM public.prices" in sql and "anchor_price_date" in sql:
             return self._price_rows(args, include_unavailable_idx=3)
         # --- own-history prices (with_akcija) ---
         if "price_date >= $2" in sql:

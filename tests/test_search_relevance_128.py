@@ -179,7 +179,7 @@ class FakeDB:
             return self.products
         if "WHERE product_id = ANY" in sql:  # chain_products by product
             return self.cp_rows
-        if "DISTINCT ON (p.chain_product_id" in sql:  # latest prices
+        if "FROM public.prices" in sql and "anchor_price_date" in sql:  # latest prices
             return self.latest_rows
         raise AssertionError(f"FakeDB got unexpected SQL: {sql}")
 
