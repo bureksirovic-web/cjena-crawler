@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Staple search demotes composites before applying the candidate limit and uses stable product identifiers to break ties.
 - Public product search ranks Croatian word forms and peanut-butter phrases ahead of price (#889). Milk exclusions cover inflected and quantity queries, staple uses such as filter coffee retain their rank, and paracetamol supports attached doses and guarded typo suggestions. Startup warns if the category search index is missing.
 - Basket-plan notes no longer over-claim for over-cap towns: when a town has more stores than the plan considers (MAX_PLAN_STORES = 80), an item missing from the considered subset is reported as "not carried by any of the 80 stores considered" instead of the absolute "carried by no store" — the basket view prices such items in the town's full store set for the same `as_of`, so the scoped wording is the claim the subset actually supports. The same scoping applies to `GET /v2/basket/compare-trip/` candidate towns over the cap, whose `pair_reason` carried the identical false absolute claim. Within-cap towns keep the absolute phrasing (Fixes bureksirovic-web/cjena-crawler#219).
 

@@ -99,6 +99,7 @@ from service.search_relevance import (
     is_medicine_query,
     is_plain_butter_query,
     needs_medicine_fuzzy_filter,
+    staple_name_patterns,
     word_patterns,
 )
 
@@ -1417,7 +1418,7 @@ _TOMATO_OTHER_WORDS = (
     "tjesteni|tun[aei]|filet|pas(tet|sat)|mesne|brus(ch|h)|burger|dvopek|"
     "focaccia|gotov|mozzarella|cips"
 )
-_MILK_COSMETIC_WORDS = "gel|sapun|losion|spf|sampon|kupk|tus|balzam"
+_MILK_COSMETIC_WORDS = "gel|sapun|losion|spf|sampon|kupk|tus|balzam|body|maska|krema"
 _MILK_COSMETIC_RE = re.compile(r"\b(?:" + _MILK_COSMETIC_WORDS + ")")
 # As in _latest_prices, only the newest row on or before the requested date
 # can qualify. Keep the eligibility check a per-listing index probe.
@@ -1478,7 +1479,6 @@ async def _search_matched_product_ids(
     score = f"1 - ({expr} <-> {folded_q})"
     query_folded = _fold_diacritics(q)
     group_order = "score DESC, cp.product_id"
-    price_breaks_ties = False
     if basket_patterns is not None:
         args.extend(basket_patterns)
         predicate = f"{expr} ~ $4 AND {name_expr} ~ $5"
@@ -1534,9 +1534,28 @@ async def _search_matched_product_ids(
             if markers is not None:
                 args.append(markers.pattern.replace(r"\b", r"\y"))
                 preferred += f" AND {name_expr} !~ ${len(args)}"
-            price_breaks_ties = _staple_variant_marker(q, patterns) is not None
+            preferred_tier = "3"
+            staple_patterns = staple_name_patterns(q)
+            if staple_patterns is not None:
+                composite, qualifier = staple_patterns
+                args.append(composite)
+                preferred += f" AND {name_expr} !~ ${len(args)}"
+                term = patterns[0]
+                # A leading noun or a noun ending the label before pack details
+                # is a stronger signal than a mention elsewhere in the name.
+                args.append(
+                    rf"(?:^(?:[0-9][^[:space:]]*[[:space:]]+)?{term}|"
+                    rf"{term}(?:[[:space:]]*[0-9]|[[:space:]]*$))"
+                )
+                head = f"{name_expr} ~ ${len(args)}"
+                if qualifier:
+                    args.append(qualifier)
+                    head = f"({head} AND {name_expr} ~ ${len(args)})"
+                preferred_tier = (
+                    f"CASE WHEN {head} OR {category_match} THEN 4 ELSE 3 END"
+                )
             tier = (
-                f"CASE WHEN {preferred} THEN 3"
+                f"CASE WHEN {preferred} THEN {preferred_tier}"
                 f" WHEN {name_match} OR {category_match} THEN 2 ELSE 1 END"
             )
             if is_plain_butter_query(q):
@@ -1575,7 +1594,11 @@ async def _search_matched_product_ids(
     ):
         # Ingredient and cosmetic labels must not lead or suppress milk
         # suggestions. Any inflected milk form counts (cjena-hr#218).
-        args.append(rf"\m({_MILK_COSMETIC_WORDS})|{MILK_SWEETS}")
+        excluded = rf"\m({_MILK_COSMETIC_WORDS})|{MILK_SWEETS}"
+        if fuzzy and (milk_patterns := staple_name_patterns("mlijeko")):
+            # Fuzzy suggestions lack the lexical tiers that demote composites.
+            excluded += f"|{milk_patterns[0]}"
+        args.append(excluded)
         predicate += f" AND {name_expr} !~ ${len(args)}"
     for expression, operator, pattern in (
         (name_expr, "~", rules.required_name if basket_patterns is None else None),
@@ -1586,7 +1609,7 @@ async def _search_matched_product_ids(
             # PostgreSQL uses \y for the word boundary in these internal rules.
             args.append(pattern.replace(r"\b", r"\y"))
             predicate += f" AND {expression} {operator} ${len(args)}"
-    price_join = scope_clause = ""
+    scope_clause = ""
     if store_ids is not None:
         effective_price = _EFF.format(a="p")
         price_scope = _SEARCH_PRICE_SCOPE_SQL.format(
@@ -1596,21 +1619,9 @@ async def _search_matched_product_ids(
             unavailable=f"${len(args) + 3}",
         )
         args.extend((store_ids, price_date, include_unavailable))
-        if price_breaks_ties:
-            # Keep staple variants in the same tier. Use their eligible town
-            # prices before LIMIT, matching the response's price tiebreaker.
-            price_join = f"""
-                CROSS JOIN LATERAL (
-                    SELECT MIN({effective_price}) AS min_price {price_scope}
-                ) offer
-            """
-            scope_clause = "AND offer.min_price IS NOT NULL"
-            group_order = "tier DESC, MIN(offer.min_price), score DESC, cp.product_id"
-        else:
-            scope_clause = f"AND EXISTS (SELECT 1 {price_scope} OFFSET 0)"
+        scope_clause = f"AND EXISTS (SELECT 1 {price_scope} OFFSET 0)"
     eligible = f"""
         FROM public.chain_products cp
-        {price_join}
         WHERE cp.product_id IS NOT NULL
           AND {predicate}
           AND ($2::int[] IS NULL OR cp.chain_id = ANY($2::int[]))
@@ -2108,6 +2119,7 @@ def _apply_town_relevance_tiering(
             -p.get("_search_tier", 3),
             _payload_accessory_demoted(p, query),
             *(_price_sort_key(p, latest_date) if p.get("_search_tier", 3) >= 2 else ()),
+            p.get("ean") or "",
         ),
     )
 
@@ -2180,11 +2192,14 @@ async def search_products(
             match_modes = (True,)
         else:
             match_modes = (False, True)
+    # Price assembled from current town offers breaks relevance ties. Give
+    # small staple searches room to compare several equally relevant offers.
+    ranked_staple = town is not None and staple_name_patterns(query) is not None
     for use_fuzzy in match_modes:
         try:
             matched = await _search_matched_product_ids(
                 query,
-                limit,
+                max(limit, 12) if ranked_staple and not use_fuzzy else limit,
                 chain_ids,
                 use_fuzzy,
                 store_ids=store_ids,
@@ -2214,7 +2229,7 @@ async def search_products(
         relevance=relevance,
     )
     if town is not None:
-        products = _apply_town_relevance_tiering(products, query)
+        products = _apply_town_relevance_tiering(products, query)[:limit]
     for product in products:
         product.pop("_search_tier", None)
     body: dict[str, Any] = {
