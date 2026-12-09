@@ -68,6 +68,20 @@ from common.barcodes import global_ean_key, normalize_barcode
 from service.basket_lines import BasketLinesRequest, basket_lines_response
 from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
+from service.compare_trip import (
+    DEFAULT_KM_COST,
+    DEFAULT_RADIUS_KM,
+    MAX_KM_COST,
+    MAX_RADIUS_KM as MAX_TRIP_RADIUS_KM,
+    haversine_km,
+    items_missing,
+    net_saving,
+    quant_km,
+    road_km,
+    town_centroid,
+    travel_cost,
+    travel_km,
+)
 from service.config import settings
 from service.db.psql import MATCH_EXPR_SQL
 from service.listing_queries import ListingRules, fold_name, listing_rules
@@ -3790,6 +3804,569 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
             "recommended only when it beats the best two-store visit by the "
             "same threshold. Completion claims (no single store finishes "
             "the basket) are exempt from the threshold."
+        ),
+    }
+
+
+# --------------------------------------------------------------------------
+# Issue bureksirovic-web/cjena-hr#893: village vs city — "is the trip to
+# the nearest town worth it for my shopping list?"
+# --------------------------------------------------------------------------
+
+#: Issue #893: candidate towns are ranked by store count and the top
+#: MAX_COMPARE_TOWNS are compared.
+MAX_COMPARE_TOWNS = 3
+
+
+def _compare_trip_cap_stores(
+    store_rows: list[dict[str, Any]],
+    price_index: dict[tuple[int, str], float | None],
+    basket: dict[str, int],
+    town_lat: float | None,
+    town_lon: float | None,
+) -> list[dict[str, Any]]:
+    """Bound the optimizer input at MAX_PLAN_STORES, price-first (#247 rule).
+
+    Mirrors the over-cap selection in POST /basket/plan/: stores carrying
+    EVERY basket item are ranked by their basket total first (a complete
+    store can win the trip; an incomplete one can never be "best single"),
+    ties broken by squared distance to the town centre then store_id;
+    incomplete stores fill the remaining slots by distance. Stores without
+    coordinates rank last (distance inf). Deterministic.
+    """
+
+    def _dist2(sr: dict[str, Any]) -> float:
+        lat, lon = sr.get("lat"), sr.get("lon")
+        if lat is None or lon is None or town_lat is None or town_lon is None:
+            return float("inf")
+        return (float(lat) - town_lat) ** 2 + (float(lon) - town_lon) ** 2
+
+    totals: dict[Any, float] = {}
+    for sr in store_rows:
+        sid = sr["store_id"]
+        carried: dict[str, float] = {
+            ean: price
+            for ean in basket
+            if (price := price_index.get((sid, ean))) is not None
+        }
+        if len(carried) == len(basket):
+            totals[sid] = sum(carried[ean] * basket[ean] for ean in basket)
+
+    complete = [sr for sr in store_rows if sr["store_id"] in totals]
+    incomplete = [sr for sr in store_rows if sr["store_id"] not in totals]
+    complete.sort(key=lambda sr: (totals[sr["store_id"]], _dist2(sr), sr["store_id"]))
+    incomplete.sort(key=lambda sr: (_dist2(sr), sr["store_id"]))
+    return (complete + incomplete)[:MAX_PLAN_STORES]
+
+
+@router.get(
+    "/basket/compare-trip",
+    summary="Village vs city: is the trip to the nearest town worth it? (public)",
+)
+async def basket_compare_trip(
+    town: str = Query(..., description="Local town slug (required)"),
+    eans: str = Query(..., description="Comma-separated EAN barcodes"),
+    radius_km: float = Query(
+        DEFAULT_RADIUS_KM, description="Candidate-town radius in road km (max 500)"
+    ),
+    km_cost: float = Query(
+        float(DEFAULT_KM_COST), description="EUR per km driven (max 10.00)"
+    ),
+    round_trip: bool = Query(True, description="Double the one-way road distance"),
+) -> dict[str, Any]:
+    """Is the drive to a bigger town's supermarkets worth it? (#893).
+
+    Inputs: the local town, the basket (comma-separated EANs, same shape as
+    GET /v2/basket/), radius_km (road km, default 40), km_cost (EUR/km,
+    default 0.20) and round_trip (default true).
+
+    Candidate towns: every town WITH AT LEAST ONE STORE whose centroid is
+    within radius_km by straight-line distance × 1.3 road factor, ranked by
+    store count, top MAX_COMPARE_TOWNS (the local town itself is the
+    baseline, never a candidate; 0-store towns are skipped even when the
+    town row's own coordinates fall inside the radius, S2-1). A town's centroid is the mean of its stores that HAVE
+    coordinates; a town with no store coordinates falls back to the town
+    row's own coordinates; a town with neither is SIGNALLED (listed in
+    ``excluded_towns_without_coords``) instead of given a wrong distance —
+    the UI hides its card (acceptance criterion 2). A local town with no
+    coordinates at all answers 400 for the same reason.
+
+    Per option: the best single store (F7: complete coverage only) and its
+    total; for each city also the best two-store split; travel km and cost;
+    and the NET SAVING ``local_total - city_total - travel_cost`` — None
+    (never fabricated) when the local basket has no complete store or the
+    city cannot supply the basket. Items missing at an option are reported
+    BY NAME (``missing_items``), never silently dropped.
+
+    Coverage is reported: stores with vs without coordinates, towns
+    considered, EANs unknown to the catalog (``unknown_eans``).
+
+    Bounded: ≤ MAX_BASKET_ITEMS items, ≤ MAX_PLAN_STORES stores scored per
+    town (#247 price-first selection beyond the cap), radius ≤ 500 km,
+    km_cost ≤ 10.00, town 404, statement_timeout applies. Read-only.
+    """
+    ean_list = _parse_eans(eans)
+    if not ean_list:
+        raise HTTPException(status_code=400, detail="At least one EAN is required")
+    if len(ean_list) > MAX_BASKET_ITEMS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Basket is limited to {MAX_BASKET_ITEMS} items",
+        )
+    # S2-2 (#893): `<= 0` and `> MAX` are BOTH False for NaN, so the old
+    # pair of checks let Decimal("NaN") through into comparisons → 500.
+    # `not (0 < x <= MAX)` rejects NaN, inf and out-of-range in one test.
+    if not (0 < radius_km <= MAX_TRIP_RADIUS_KM):
+        raise HTTPException(
+            status_code=400,
+            detail=f"radius_km must be a finite number > 0 and <= {MAX_TRIP_RADIUS_KM}",
+        )
+    if not (0 < km_cost <= float(MAX_KM_COST)):
+        raise HTTPException(
+            status_code=400,
+            detail=(f"km_cost must be a finite number > 0 and <= {float(MAX_KM_COST)}"),
+        )
+    basket: dict[str, int] = {e: 1 for e in ean_list}
+    km_cost_dec = Decimal(str(km_cost))
+    radius_dec = Decimal(str(radius_km))
+
+    # -- local town ----------------------------------------------------------
+    # Town resolution reuses the #186 town-first lookup path: the mapping
+    # row (with its store_town EXISTS flag) first; the storeless-town
+    # geospatial widening (_radius_widen_stores) only when the town has NO
+    # mapping rows at all — the same rule _product_store_scope applies for
+    # search (#607/#186), no duplicated resolution logic.
+    t = await _resolve_town_with_mapping(town)
+    if t is None:
+        raise HTTPException(status_code=404, detail=f"Town '{town}' not found")
+
+    store_rows = [
+        dict(r)
+        for r in await _v2db().fetch(
+            """
+            SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
+                   COALESCE(s.address, st.address) AS address,
+                   s.type AS store_type,
+                   COALESCE(st.lat, s.lat) AS lat, COALESCE(st.lon, s.lon) AS lon
+            FROM cjena.store_town st
+            JOIN public.chains c ON c.code = st.chain_code
+            JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
+            WHERE st.town_slug = $1
+            ORDER BY c.code, s.code
+            """,
+            town,
+        )
+    ]
+    # store_town can map the same physical store more than once (cjena-crawler#113):
+    # collapse to one row per store_id, first wins — the rule GET /v2/basket/ and
+    # POST /v2/basket/plan/ already apply.
+    seen_store_ids: set[str] = set()
+    deduped_store_rows = []
+    for r in store_rows:
+        sid = str(r["store_id"])
+        if sid not in seen_store_ids:
+            seen_store_ids.add(sid)
+            deduped_store_rows.append(r)
+    store_rows = deduped_store_rows
+
+    store_source = "store_town"
+    if not store_rows and not t.get("town_has_mapping"):
+        # Storeless town (#607 F2): widen to the geospatial radius search,
+        # exactly like POST /basket/plan/ does.
+        widened_rows, _w_radius, _w_widened = await _radius_widen_stores(t)
+        if widened_rows:
+            store_rows = [dict(r) for r in widened_rows]
+            store_source = "town_radius"
+
+    local_centroid = town_centroid(
+        ((r.get("lat"), r.get("lon")) for r in store_rows),
+        (t.get("lat"), t.get("lon")),
+    )
+    if local_centroid is None:
+        # Acceptance criterion 2: no coordinates anywhere → signal, never a
+        # wrong distance. The UI hides the trip card on this 400.
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Town '{town}' has no coordinates (neither its stores nor the "
+                f"town row); a trip comparison cannot compute distances"
+            ),
+        )
+
+    # -- candidate towns -----------------------------------------------------
+    # One cheap query over the towns table + the store_town mapping: per-town
+    # store count, the mean of the coordinates of its stores that HAVE both
+    # (NULL when none do), and the town row's own coordinates as the
+    # fallback. The mapping table is written cjena."store_town" (quoted) so
+    # this probe does not contain the bare cjena.store_town substring the
+    # #562 test double keys on (same reason as _resolve_town_with_mapping).
+    cand_rows = [
+        dict(r)
+        for r in await _v2db().fetch(
+            """
+            SELECT t.slug, t.name, t.lat AS town_lat, t.lon AS town_lon,
+                   COALESCE(sc.store_count, 0) AS store_count,
+                   sc.stores_with_coords, sc.coord_lat_avg, sc.coord_lon_avg
+            FROM cjena.towns t
+            LEFT JOIN (
+                SELECT st.town_slug,
+                       count(DISTINCT s.id) AS store_count,
+                       count(DISTINCT s.id) FILTER (
+                           WHERE COALESCE(st.lat, s.lat) IS NOT NULL
+                             AND COALESCE(st.lon, s.lon) IS NOT NULL
+                       ) AS stores_with_coords,
+                       avg(COALESCE(st.lat, s.lat)) FILTER (
+                           WHERE COALESCE(st.lat, s.lat) IS NOT NULL
+                             AND COALESCE(st.lon, s.lon) IS NOT NULL
+                       ) AS coord_lat_avg,
+                       avg(COALESCE(st.lon, s.lon)) FILTER (
+                           WHERE COALESCE(st.lat, s.lat) IS NOT NULL
+                             AND COALESCE(st.lon, s.lon) IS NOT NULL
+                       ) AS coord_lon_avg
+                FROM cjena."store_town" st
+                JOIN public.chains c ON c.code = st.chain_code
+                JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
+                GROUP BY st.town_slug
+            ) sc ON sc.town_slug = t.slug
+            """
+        )
+    ]
+
+    candidates: list[dict[str, Any]] = []
+    towns_without_coords: list[dict[str, Any]] = []
+    for r in cand_rows:
+        if r["slug"] == town:
+            continue  # the local town is the baseline, never a candidate
+        if not r["store_count"]:
+            # S2-1 (#893): a 0-store town has nothing to compare even when
+            # the town row's own coordinates fall inside radius_km — skip it
+            # instead of offering an option with an empty store list.
+            continue
+        # The centroid rule (issue #893): stores WITH coordinates first,
+        # the town row's coordinates as fallback — town_centroid() owns
+        # that rule; the SQL average of the town's store coordinates IS
+        # that average, so it is passed as the single store coordinate.
+        store_coords = (
+            [(r["coord_lat_avg"], r["coord_lon_avg"])]
+            if r["coord_lat_avg"] is not None and r["coord_lon_avg"] is not None
+            else []
+        )
+        centroid = town_centroid(store_coords, (r["town_lat"], r["town_lon"]))
+        if centroid is None:
+            if r["store_count"] > 0:
+                towns_without_coords.append(
+                    {
+                        "slug": r["slug"],
+                        "name": r["name"],
+                        "store_count": r["store_count"],
+                    }
+                )
+            continue
+        straight = haversine_km(local_centroid[0], local_centroid[1], *centroid)
+        road = road_km(straight)
+        if road > radius_dec:
+            continue
+        candidates.append(
+            {
+                "slug": r["slug"],
+                "name": r["name"],
+                "store_count": r["store_count"],
+                "stores_with_coords": r["stores_with_coords"],
+                "straight_km": straight,
+                "road_km": road,
+            }
+        )
+
+    # Acceptance-criterion-2 signal: towns that HAVE stores but no
+    # coordinates at all are named (bounded), so the UI knows they were
+    # skipped for a real reason, not silently dropped.
+    towns_without_coords.sort(key=lambda x: (-x["store_count"], x["slug"]))
+    towns_without_coords = towns_without_coords[:10]
+
+    # Ranked by store count (issue #893), deterministic tie-break by slug.
+    candidates.sort(key=lambda c: (-c["store_count"], c["slug"]))
+    candidates = candidates[:MAX_COMPARE_TOWNS]
+
+    # -- stores + prices for every town considered ---------------------------
+    town_store_rows: dict[str, list[dict[str, Any]]] = {town: store_rows}
+    for c in candidates:
+        rows = [
+            dict(r)
+            for r in await _v2db().fetch(
+                """
+                SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
+                       COALESCE(s.address, st.address) AS address,
+                       s.type AS store_type,
+                       COALESCE(st.lat, s.lat) AS lat, COALESCE(st.lon, s.lon) AS lon
+                FROM cjena.store_town st
+                JOIN public.chains c ON c.code = st.chain_code
+                JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
+                WHERE st.town_slug = $1
+                ORDER BY c.code, s.code
+                """,
+                c["slug"],
+            )
+        ]
+        seen: set[str] = set()
+        deduped = []
+        for r in rows:
+            sid = str(r["store_id"])
+            if sid not in seen:
+                seen.add(sid)
+                deduped.append(r)
+        town_store_rows[c["slug"]] = deduped
+
+    all_store_ids = sorted(
+        {r["store_id"] for rows in town_store_rows.values() for r in rows}
+    )
+    prod_rows = await _v2db().fetch(
+        "SELECT id, ean, name FROM public.products WHERE ean = ANY($1::text[])",
+        ean_list,
+    )
+    ean_by_product = {r["id"]: r["ean"] for r in prod_rows}
+    name_by_ean = {r["ean"]: r["name"] for r in prod_rows}
+    found_eans = {r["ean"] for r in prod_rows}
+    unknown_eans = [e for e in ean_list if e not in found_eans]
+
+    cp_rows = await _v2db().fetch(
+        """
+        SELECT id, chain_id, product_id FROM public.chain_products
+        WHERE product_id = ANY($1::int[])
+        """,
+        list(ean_by_product.keys()),
+    )
+    ean_by_cp = {r["id"]: ean_by_product.get(r["product_id"]) for r in cp_rows}
+
+    today = dt.date.today()
+    price_rows: list[dict[str, Any]] = []
+    if ean_by_cp and all_store_ids:
+        price_rows = await _latest_prices(list(ean_by_cp.keys()), today, all_store_ids)
+    price_index: dict[tuple[int, str], float | None] = {
+        key: _f(row["eff_price"])
+        for key, row in _cheapest_price_rows(price_rows, ean_by_cp).items()
+    }
+
+    def _missing_items(slug: str) -> list[dict[str, Any]]:
+        """Basket items NO store of this town carries — by name, never
+        silently dropped (#893). Unknown EANs are missing everywhere."""
+        per_store = [
+            {e: price_index.get((r["store_id"], e)) for e in basket}
+            for r in town_store_rows[slug]
+        ]
+        return [
+            {"ean": ean, "name": name_by_ean.get(ean) or None}
+            for ean in items_missing(basket, per_store)
+        ]
+
+    def _town_coverage(slug: str) -> dict[str, Any]:
+        rows = town_store_rows[slug]
+        return {
+            "stores_considered": len(rows),
+            "stores_with_coords": sum(
+                1 for r in rows if r.get("lat") is not None and r.get("lon") is not None
+            ),
+        }
+
+    # -- local option (best single store; #893 asks single + total only) ----
+    local_rows = store_rows
+    if len(local_rows) > MAX_PLAN_STORES:
+        local_rows = _compare_trip_cap_stores(
+            local_rows, price_index, basket, *local_centroid
+        )
+    local_prices = [
+        StorePrices(
+            store_id=str(sr["store_id"]),
+            name=sr["address"] or sr["store_code"] or "",
+            chain_code=sr["chain_code"],
+            prices={
+                e: price_index[(sr["store_id"], e)]
+                for e in basket
+                if (sr["store_id"], e) in price_index
+            },
+        )
+        for sr in local_rows
+    ]
+    try:
+        local_opt = await asyncio.to_thread(
+            optimize_basket, local_prices, basket, max_triple_stores=1
+        )
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    local_total: Decimal | None = (
+        local_opt.single.total if local_opt.single is not None else None
+    )
+
+    def _store_ref(slug: str, store_id: str) -> dict[str, Any]:
+        meta = next(
+            (r for r in town_store_rows[slug] if str(r["store_id"]) == store_id), {}
+        )
+        chain = meta.get("chain_code", "")
+        return {
+            "store_id": store_id,
+            "store_code": meta.get("store_code"),
+            "address": meta.get("address"),
+            "chain": chain,
+            "chain_name": chain_display_name(chain),
+            # Issue cjena-hr#800: the REAL public.stores.type rides along
+            # (null stays null, never invented).
+            "store_type": meta.get("store_type"),
+        }
+
+    local_out: dict[str, Any] = {
+        "single": (
+            {
+                **_store_ref(town, local_opt.single.store_id),
+                "total": _f(local_opt.single.total),
+            }
+            if local_opt.single is not None
+            else None
+        ),
+        "single_reason": local_opt.single_reason,
+        "missing_items": _missing_items(town),
+        "coverage": _town_coverage(town),
+    }
+
+    # -- city options ---------------------------------------------------------
+    options: list[dict[str, Any]] = []
+    for c in candidates:
+        slug = c["slug"]
+        rows = town_store_rows[slug]
+        scored_rows = rows
+        if len(rows) > MAX_PLAN_STORES:
+            # The candidate ranking already used the SQL store-coordinate
+            # aggregate; the tie-break distance needs a point — recompute
+            # with the same town_centroid rule (same result, shared code).
+            town_centroid_pt = town_centroid(
+                ((r.get("lat"), r.get("lon")) for r in rows), None
+            )
+            scored_rows = _compare_trip_cap_stores(
+                rows, price_index, basket, *(town_centroid_pt or (None, None))
+            )
+        city_prices = [
+            StorePrices(
+                store_id=str(sr["store_id"]),
+                name=sr["address"] or sr["store_code"] or "",
+                chain_code=sr["chain_code"],
+                prices={
+                    e: price_index[(sr["store_id"], e)]
+                    for e in basket
+                    if (sr["store_id"], e) in price_index
+                },
+            )
+            for sr in scored_rows
+        ]
+        try:
+            opt = await asyncio.to_thread(
+                optimize_basket, city_prices, basket, max_triple_stores=1
+            )
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        city_total: Decimal | None = None
+        if opt.single is not None:
+            city_total = opt.single.total
+        if opt.pair is not None and (city_total is None or opt.pair.total < city_total):
+            city_total = opt.pair.total
+
+        driven = travel_km(c["road_km"], round_trip)
+        cost = travel_cost(driven, km_cost_dec)
+        saving = net_saving(local_total, city_total, cost)
+
+        options.append(
+            {
+                "town": {
+                    "slug": slug,
+                    "name": c["name"],
+                    "store_count": c["store_count"],
+                    "stores_with_coords": c["stores_with_coords"],
+                },
+                "straight_km": quant_km(c["straight_km"]),
+                "road_km": c["road_km"],
+                "travel_km": driven,
+                "travel_cost": cost,
+                "single": (
+                    {
+                        **_store_ref(slug, opt.single.store_id),
+                        "total": _f(opt.single.total),
+                    }
+                    if opt.single is not None
+                    else None
+                ),
+                "single_reason": opt.single_reason,
+                "pair": (
+                    {
+                        "store_a": _store_ref(slug, opt.pair.store_a_id),
+                        "store_b": _store_ref(slug, opt.pair.store_b_id),
+                        "total": _f(opt.pair.total),
+                        "trustworthy": opt.pair.trustworthy,
+                        "untrustworthy_reason": opt.pair.untrustworthy_reason,
+                        "split": [
+                            {
+                                "ean": line.ean,
+                                "store_id": line.store_id,
+                                "store_name": line.store_name,
+                                "unit_price": _f(line.unit_price),
+                                "qty": line.qty,
+                                "line_total": _f(line.line_total),
+                            }
+                            for line in opt.pair.split
+                        ],
+                    }
+                    if opt.pair is not None
+                    else None
+                ),
+                "pair_reason": opt.pair_reason,
+                "best_total": _f(city_total),
+                "net_saving": _f(saving),
+                "missing_items": _missing_items(slug),
+                "coverage": _town_coverage(slug),
+            }
+        )
+
+    # JSON-safe km/money floats (Decimal → float, None passes through).
+    for o in options:
+        o["straight_km"] = _f(o["straight_km"])
+        o["road_km"] = _f(o["road_km"])
+        o["travel_km"] = _f(o["travel_km"])
+        o["travel_cost"] = _f(o["travel_cost"])
+
+    return {
+        "local_town": {
+            "slug": town,
+            "name": t["name"],
+            "centroid": [local_centroid[0], local_centroid[1]],
+            "store_source": store_source,
+            **_town_coverage(town),
+        },
+        "local": local_out,
+        "options": options,
+        "excluded_towns_without_coords": towns_without_coords,
+        "unknown_eans": unknown_eans,
+        "radius_km": radius_km,
+        "km_cost": km_cost,
+        "round_trip": round_trip,
+        "coverage": {
+            "basket_size": len(basket),
+            "towns_considered": 1 + len(options),
+            "towns_without_coords": len(towns_without_coords),
+            "stores_considered": len(all_store_ids),
+        },
+        "rule": (
+            "#893: candidate towns are those within radius_km by straight-line "
+            "distance × 1.3 road factor, ranked by store count, top "
+            f"{MAX_COMPARE_TOWNS}; the local town is the baseline, never a "
+            "candidate. Town centroids are the mean of the stores that HAVE "
+            "coordinates, falling back to the town row's coordinates; towns "
+            "with neither are signalled in excluded_towns_without_coords "
+            "(the UI hides their card), never given a wrong distance. "
+            "net_saving = local_total - city_total - travel_cost, where "
+            "travel_cost = road_km × (2 if round_trip else 1) × km_cost; "
+            "None whenever a total is unknown (a city that cannot supply "
+            "the basket gets no saving claim, never a fabricated one). "
+            "Items missing at an option are listed by name in missing_items, "
+            "never silently dropped. Store caps follow #180/#247 (price-first "
+            "selection beyond MAX_PLAN_STORES)."
         ),
     }
 
