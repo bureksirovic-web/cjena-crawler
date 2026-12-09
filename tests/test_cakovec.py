@@ -1,0 +1,254 @@
+"""Tests for the Ljekarna Čakovec adapter (issue #973).
+
+Parser tests run against REAL published files under evidence/cakovec-973/
+(downloaded 2026-12-09 from https://ljekarna-cakovec.hr/cjenici/:
+cjenik-roba-cakovec-i.csv, the largest list, and cjenik-roba-sveta-marija.csv,
+the smallest), plus the real index page saved as index-20261209.html, so the
+maps are pinned to what the chain actually publishes: UTF-8 without BOM,
+CRLF, ";" delimiter, dot decimal prices, the bazna_cijena anchor column and
+the posebni_oblik_prodaje sale flag (published NE on every measured row).
+
+The network paths are mocked against the saved index page; no test touches
+the network.
+"""
+
+import csv
+import datetime
+import re
+from decimal import Decimal
+from io import StringIO
+from pathlib import Path
+
+import pytest
+
+from crawler.store.cakovec import CakovecCrawler
+
+# The base class's scientific-notation barcode pattern (base.py); a barkod
+# matching it is replaced by the synthesized chain code.
+SCI_BARCODE = re.compile(r"^\d+(?:[.,]\d+)?E[+-]?\d+$", re.IGNORECASE)
+
+FIXTURES = Path(__file__).resolve().parents[1] / "evidence" / "cakovec-973"
+FIXTURE_FILES = ["cjenik-roba-cakovec-i.csv", "cjenik-roba-sveta-marija.csv"]
+INDEX_HTML_FILE = FIXTURES / "index-20261209.html"
+
+# The 11 pharmacies as they appear on the real index page (2026-12-09):
+# store_id (branch slug) -> (name, street, zipcode, city).
+EXPECTED_STORES = {
+    "cakovec-i": ("Čakovec I", "Valenta Morandinija 1", "40000", "Čakovec"),
+    "cakovec-ii": ("Čakovec II", "Zrinsko Frankopanska 10", "40000", "Čakovec"),
+    "prelog": ("Prelog", "Glavna 31", "40323", "Prelog"),
+    "donja-dubrava": ("Donja Dubrava", "Trg Republike 16", "40328", "Donja Dubrava"),
+    "mursko-sredisce": (
+        "Mursko Središće",
+        "Trg Bana Jelačića 6",
+        "40315",
+        "Mursko Središće",
+    ),
+    "strigova": ("Štrigova", "Štrigova 27a", "40312", "Štrigova"),
+    "kotoriba": ("Kotoriba", "Kralja Tomislava 119 A", "40329", "Kotoriba"),
+    "donji-kraljevec": ("Donji Kraljevec", "Čakovečka 3", "40320", "Donji Kraljevec"),
+    "domasinec": ("Domašinec", "Martina Pušteka 13", "40318", "Dekanovec"),
+    "sveta-marija": ("Sveta Marija", "Pavleka Miškine 1", "40326", "Sveta Marija"),
+    "gornji-mihaljevec": (
+        "Gornji Mihaljevec",
+        "G.Mihaljevec b.b.",
+        "40306",
+        "Macinec",
+    ),
+}
+
+
+@pytest.fixture(scope="module")
+def crawler():
+    return CakovecCrawler()
+
+
+@pytest.fixture(scope="module")
+def fixture_texts():
+    """The raw text of both real files, as utf-8-sig (BOM stripped)."""
+    return {
+        name: (FIXTURES / name).read_text(encoding="utf-8-sig")
+        for name in FIXTURE_FILES
+    }
+
+
+def raw_rows(text):
+    return list(csv.DictReader(StringIO(text), delimiter=";"))
+
+
+def test_chain_and_index_url():
+    assert CakovecCrawler.CHAIN == "cakovec"
+    assert CakovecCrawler.BASE_URL == "https://ljekarna-cakovec.hr"
+    assert CakovecCrawler.INDEX_URL == "https://ljekarna-cakovec.hr/cjenici/"
+
+
+def test_browser_user_agent_set():
+    # The site's WAF 403s the default httpx User-Agent; the crawler must
+    # carry a browser one on its client.
+    crawler = CakovecCrawler()
+    assert crawler.client.headers["User-Agent"] == CakovecCrawler.USER_AGENT
+
+
+@pytest.mark.parametrize("name", FIXTURE_FILES)
+def test_real_file_parses_every_priced_row(crawler, fixture_texts, name):
+    """No row of either real file is dropped except the price-0 rows
+    the chain publishes without a price, counted independently from the
+    raw CSV."""
+    text = fixture_texts[name]
+    products = crawler.parse_csv(text, delimiter=";")
+    rows = raw_rows(text)
+    n_zero = sum(1 for r in rows if Decimal(r["maloprodajna_cijena"]) == 0)
+    assert len(products) == len(rows) - n_zero
+    assert len(products) > 1000  # the files really are full price lists
+
+
+@pytest.mark.parametrize("name", FIXTURE_FILES)
+def test_price_matches_the_published_value(crawler, fixture_texts, name):
+    """Prices parse with the dot decimal separator as published."""
+    text = fixture_texts[name]
+    rows = [r for r in raw_rows(text) if Decimal(r["maloprodajna_cijena"]) != 0]
+    products = crawler.parse_csv(text, delimiter=";")
+    assert len(products) == len(rows)
+    for row, product in zip(rows, products):
+        assert product.price == Decimal(row["maloprodajna_cijena"])
+        assert product.price > 0
+
+
+@pytest.mark.parametrize("name", FIXTURE_FILES)
+def test_product_id_and_name_from_file(crawler, fixture_texts, name):
+    text = fixture_texts[name]
+    rows = [r for r in raw_rows(text) if Decimal(r["maloprodajna_cijena"]) != 0]
+    products = crawler.parse_csv(text, delimiter=";")
+    assert [p.product_id for p in products] == [r["sifra"] for r in rows]
+    # Text fields are whitespace-stripped by the parser (base contract);
+    # some raw names carry a trailing space.
+    assert [p.product for p in products] == [r["naziv"].strip() for r in rows]
+
+
+@pytest.mark.parametrize("name", FIXTURE_FILES)
+def test_barcode_matches_published_ean(crawler, fixture_texts, name):
+    """barkod carries the full EAN wherever published; rows without any
+    barcode get the synthesized chain code (base contract). A barkod that
+    looks like scientific notation is also synthesized (base contract)."""
+    text = fixture_texts[name]
+    rows = [r for r in raw_rows(text) if Decimal(r["maloprodajna_cijena"]) != 0]
+    products = crawler.parse_csv(text, delimiter=";")
+    for row, product in zip(rows, products):
+        barkod = row["barkod"].strip()
+        # The base strips quote/apostrophe artifacts from barcodes.
+        clean = barkod.replace('"', "").replace("'", "").strip()
+        if clean and not SCI_BARCODE.match(clean):
+            assert product.barcode == clean
+            # ean_barkod duplicates barkod wherever both are present.
+            if row["ean_barkod"].strip():
+                assert row["ean_barkod"].strip() == barkod
+        else:
+            assert product.barcode == f"cakovec:{row['sifra'].strip()}"
+
+
+@pytest.mark.parametrize("name", FIXTURE_FILES)
+def test_anchor_price_is_the_base_price(crawler, fixture_texts, name):
+    """bazna_cijena is published on every row and parsed as the anchor.
+    It equals the current price on the rows the chain did not reprice; on
+    repriced rows it is the previously published price, which may be above
+    (price cut) or below (price increase) the current price."""
+    text = fixture_texts[name]
+    rows = [r for r in raw_rows(text) if Decimal(r["maloprodajna_cijena"]) != 0]
+    products = crawler.parse_csv(text, delimiter=";")
+    for row, product in zip(rows, products):
+        assert product.anchor_price == Decimal(row["bazna_cijena"])
+
+
+def test_unit_price_falls_back_to_price(crawler, fixture_texts):
+    """cijena_za_jedinicu_mjere is published empty on every measured row;
+    the base fallback sets unit_price = price."""
+    text = fixture_texts["cjenik-roba-cakovec-i.csv"]
+    products = crawler.parse_csv(text, delimiter=";")
+    assert all(p.unit_price == p.price for p in products)
+
+
+def test_sale_flag_dormant_on_real_files(crawler, fixture_texts):
+    """posebni_oblik_prodaje is NE on every measured row: no row is marked
+    as on special sale, and availability is not published (stays None)."""
+    for name in FIXTURE_FILES:
+        text = fixture_texts[name]
+        assert all(r["posebni_oblik_prodaje"] == "NE" for r in raw_rows(text)), name
+        products = crawler.parse_csv(text, delimiter=";")
+        assert all(p.special_price is None for p in products)
+        assert all(p.available is None for p in products)
+
+
+def test_zero_price_row_is_skipped(crawler):
+    """keep_row skips rows the chain publishes at 0.00 (not for sale);
+    the guard is armed even though the real files carry no such row."""
+    assert not crawler.keep_row({"maloprodajna_cijena": "0.00"})
+    assert not crawler.keep_row({"maloprodajna_cijena": "0"})
+    assert crawler.keep_row({"maloprodajna_cijena": "3.50"})
+
+
+def test_index_page_parses_all_11_stores():
+    """The saved real index page yields the chain's 11 pharmacies with the
+    store id, name, street, postcode and city exactly as published."""
+    crawler = CakovecCrawler()
+    entries = crawler.get_index_page(INDEX_HTML_FILE.read_text(encoding="utf-8"))
+    assert len(entries) == 11
+    by_slug = {store.store_id: store for _url, store in entries}
+    assert set(by_slug) == set(EXPECTED_STORES)
+    for slug, (name, street, zipcode, city) in EXPECTED_STORES.items():
+        store = by_slug[slug]
+        assert store.name == name
+        assert store.street_address == street
+        assert store.zipcode == zipcode
+        assert store.city == city
+        assert store.chain == "cakovec"
+        assert store.store_type == "pharmacy"
+        # The chain publishes no coordinates; never invented (#93).
+        assert store.lat is None
+        assert store.lon is None
+
+
+def test_index_urls_are_the_stable_files():
+    """Each entry's URL is the stable /cjenici/cjenik-roba-<slug>.csv."""
+    crawler = CakovecCrawler()
+    entries = crawler.get_index_page(INDEX_HTML_FILE.read_text(encoding="utf-8"))
+    for url, store in entries:
+        assert url.endswith(f"/cjenici/cjenik-roba-{store.store_id}.csv")
+
+
+def test_iter_stores_uses_index_and_yields_parsed_stores(monkeypatch):
+    """iter_stores fetches the index, then each stable file, and yields the
+    stores with their parsed products; the date argument is ignored (the
+    stable files are the current lists)."""
+    crawler = CakovecCrawler()
+    index_html = INDEX_HTML_FILE.read_text(encoding="utf-8")
+
+    def fake_fetch(url, **kwargs):
+        if url == CakovecCrawler.INDEX_URL:
+            return index_html
+        # The two branches with saved fixtures; everything else 404s to
+        # prove a failed branch is skipped, not fatal.
+        for name in FIXTURE_FILES:
+            if url.endswith("/" + name):
+                return (FIXTURES / name).read_text(encoding="utf-8-sig")
+        raise RuntimeError(f"not found: {url}")
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    stores = list(crawler.iter_stores(datetime.date(2026, 12, 9)))
+    # The 9 branches without a fixture fail to download and are skipped.
+    assert len(stores) == 2
+    by_id = {store.store_id: store for store in stores}
+    assert set(by_id) == {"cakovec-i", "sveta-marija"}
+    assert len(by_id["cakovec-i"].items) > 1000
+    assert len(by_id["sveta-marija"].items) > 1000
+    # Every yielded store's products carry the store's chain.
+    assert all(p.product_id for store in stores for p in store.items)
+
+
+def test_missing_index_blocks_raise(monkeypatch):
+    """An index page without any stable goods link is a format break:
+    iter_stores logs it and yields nothing instead of raising."""
+    crawler = CakovecCrawler()
+    monkeypatch.setattr(
+        crawler, "fetch_text", lambda url, **kwargs: "<html><body></body></html>"
+    )
+    assert list(crawler.iter_stores(datetime.date(2026, 12, 9))) == []

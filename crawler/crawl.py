@@ -51,6 +51,7 @@ from crawler.store.auto_hrvatska import AutoHrvatskaCrawler
 from crawler.store.babycenter import BabyCenterCrawler
 from crawler.store.bauhaus import BauhausCrawler
 from crawler.store.bigbang import BigBangCrawler
+from crawler.store.cakovec import CakovecCrawler
 from crawler.store.centar_tehnike import CentarTehnikeCrawler
 from crawler.store.deichmann import DeichmannCrawler
 from crawler.store.ekupi import EkupiCrawler
@@ -151,6 +152,8 @@ CRAWLERS = {
     # (bureksirovic-web/cjena-hr#968), registered with the adapter PR
     # ("merged during this registry change" pattern as above).
     VasezdravljeCrawler.CHAIN: VasezdravljeCrawler,
+    # Ljekarna Čakovec price-list adapter (bureksirovic-web/cjena-hr#973).
+    CakovecCrawler.CHAIN: CakovecCrawler,
 }
 
 
