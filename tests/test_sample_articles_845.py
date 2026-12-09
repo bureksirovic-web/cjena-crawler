@@ -1,8 +1,14 @@
 """Issue cjena-hr#845 (S2, data): chain test/sample articles must not enter
 the catalog and occupy search top slots.
 
-The fix is a DATA-QUALITY filter at ingest (three layers), not a search-
-ranking change:
+The fix is a DATA-QUALITY filter at ingest, not a search-ranking change.
+#162 added three crawler-side layers; this PR (#845 follow-up) adds the
+matching importer-chokepoint layers so RE-IMPORTS and archives crawled
+before #162 existed are cleaned too (measured 2026-12-09: the demo still
+ranked bipa:447185 "VVA TEST DETERDŽENT" at #2 of q=deterdžent because the
+adapter filters only clean fresh crawls).
+
+Crawler layers (#162):
 
 1. bipa ``keep_row`` drops Bipa's internal POS test articles — anchored name
    families (VVA/VJVA TEST, TEST ARTIKL, TEST <digit>, SKUP TEST) AND the row
@@ -14,20 +20,30 @@ ranking change:
    (chain sample slots: "BOCA ŽABA 0,20" 3201830, "KNJIGA RAZNA" 016258,
    both carrying 0000000000000). lesnina_xxxl is deliberately NOT touched —
    it publishes all-zeros for REAL products (pinned by its own tests).
-3. The importer (``service.db.import.process_products``) drops rows whose
-   barcode is a known sample-slot EAN (``common.barcodes.KNOWN_SAMPLE_EANS``,
-   currently 8999999999971 = the cellophane SAMPLE "PAPIR CELOFAN-UZORAK",
-   ntl 087324 / studenac 129660 "PAPIR"). The importer is the mapper
-   chokepoint every chain passes through, so the blocklist covers all chains
-   at once.
+
+Importer-chokepoint layers (``service.db.import.process_products``, the
+single point every chain's archive passes through):
+
+3. drops rows whose barcode is a known sample-slot EAN
+   (``common.barcodes.KNOWN_SAMPLE_EANS``, currently 8999999999971 = the
+   cellophane SAMPLE "PAPIR CELOFAN-UZORAK", ntl 087324 / studenac 129660
+   "PAPIR"). The blocklist covers all chains at once.
+4. drops bipa rows whose name matches the anchored test-article families
+   (``common.test_articles.is_bipa_test_article``), scoped to chain "bipa" so
+   other chains' real TEST-named products are untouched. The shared regex is
+   the single source of truth for the crawler and the importer.
+5. drops all-zero-barcode rows for the chains measured to use them as sample
+   slots (``importer.ALL_ZERO_SAMPLE_CHAINS`` = trgocentar, djelo_vodice).
+   Chain-scoped because lesnina_xxxl/bure/plodine publish all-zeros for REAL
+   products.
 
 ``scripts/purge_sample_articles.py`` is the one-time cleanup for rows already
 in an existing catalog (the importer never deletes stale rows); the DB-backed
 test at the bottom of this file exercises its SQL end to end.
 
 Non-vacuity: every layer's test fails without the filter — e.g. the importer
-test asserts the sample-EAN rows are absent from the returned product map
-and from ``db.eans``; pre-fix both rows would be written.
+tests assert the dropped rows are absent from the returned product map and
+from ``db.eans``; pre-fix they would be written.
 """
 
 from __future__ import annotations
@@ -47,6 +63,7 @@ from common.barcodes import (
     is_all_zero_barcode,
     is_known_sample_ean,
 )
+from common.test_articles import BIPA_TEST_ARTICLE_RE, is_bipa_test_article
 from crawler.store.bipa import BipaCrawler
 from crawler.store.djelo_vodice import DjeloVodiceCrawler
 from crawler.store.trgocentar import TrgocentarCrawler
@@ -120,6 +137,64 @@ def test_known_sample_eans_is_narrow():
     # audit comment: name-based filters are unsafe, so EAN-level evidence
     # gates the list).
     assert KNOWN_SAMPLE_EANS == frozenset({"8999999999971"})
+
+
+# ---------------------------------------------------------------------------
+# Shared test-article pattern (common/test_articles.py) — single source of
+# truth for the bipa name filter used by BOTH the crawler keep_row and the
+# importer chokepoint.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # The #845 evidence rows / offender families (measured 2026-12-08/09).
+        "VVA TEST 1/1",
+        "VVA TEST 10/1",
+        "VVA TEST DETERDŽENT",  # bipa:447185, the q=deterdzent top-3 hit
+        "VJVA TEST ART",
+        "TEST ARTIKL 1",
+        "TEST ARTIKL 4",
+        "TEST 59 PROMO_",
+        "SKUP TEST 3 PROMO_",
+        "vva test 2/2",  # case-insensitive
+    ],
+)
+def test_is_bipa_test_article_matches(name):
+    assert is_bipa_test_article(name) is True
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # Real products whose names CONTAIN test-sounding words but do not
+        # start with an anchored family. A substring filter would drop these;
+        # the anchored pattern keeps them (measured available in the live DB).
+        "TEST BOSON RAPID SARS COV-2 SAMOTEST.1/1",
+        "TEST FLUORECARE COV-2,INF A/B,RSV 1/1",
+        "TEST TRAKE ONE TOUCH",
+        "*FIRST SIGN TEST ZA TRUDNOĆU",
+        "DONACIJA 2 TIVA TEST",
+        "LOL TESTOVI I NALJEP.",
+        # Real products from OTHER chains that contain "test" (dm/mueller/
+        # petcentar/zoocity antigen, ovulation and aquarium tests).
+        "JusChek CoV-2 antigenski test 1 kom.",
+        "Tetra Test 7u1 10 trakica",
+        "SERA PO4 Test 15ml",
+        # Empty / None never match.
+        "",
+        None,
+    ],
+)
+def test_is_bipa_test_article_keeps_real_names(name):
+    assert is_bipa_test_article(name) is False
+
+
+def test_bipa_test_article_regex_is_shared_with_crawler():
+    # The crawler keep_row and the importer must use the SAME pattern, so the
+    # crawler attribute IS the shared compiled regex (no drift).
+    assert BipaCrawler.TEST_ARTICLE_RE is BIPA_TEST_ARTICLE_RE
 
 
 # ---------------------------------------------------------------------------
@@ -319,6 +394,97 @@ def test_sample_ean_rows_are_skipped_at_import(db, tmp_path):
 
     assert list(product_map) == ["555"]
     assert db.eans == ["5900951311321"]
+
+
+def test_importer_drops_bipa_internal_test_articles(db, tmp_path):
+    # Non-vacuity: the importer had no name filter before this fix, so the
+    # VVA/TEST ARTIKL rows would land in the product map and db.add_ean would
+    # register their EANs as real products. The crawler keep_row (#162) only
+    # cleans FRESH crawls; an archive crawled before it existed still carries
+    # them, and the re-import path re-reads it. Real TEST-named bipa products
+    # (marked available by Bipa) survive — the anchored pattern does not match
+    # them.
+    path = tmp_path / "products.csv"
+    path.write_text(
+        "product_id,barcode,name,brand,category,unit,quantity\n"
+        "447185,3871234567890,VVA TEST DETERDŽENT,,,,\n"  # issue evidence row
+        "437751,3856023100299,TEST ARTIKL 1,,,,\n"
+        "900001,3856023100305,VVA TEST 1/1,,,,\n"
+        "900010,3871234567895,TEST BOSON RAPID SARS COV-2 SAMOTEST.1/1,,,,\n"
+        "555,5900951311322,ČOKOLADA MARS 51G,,,,\n",
+        encoding="utf-8",
+    )
+
+    product_map = asyncio.run(importer.process_products(path, 1, "bipa", {}))
+
+    # Only the real antigen test and the normal product survive.
+    assert list(product_map) == ["900010", "555"]
+    # The dropped rows' EANs are never registered as global products.
+    assert db.eans == ["3871234567895", "5900951311322"]
+
+
+def test_importer_test_article_filter_is_bipa_scoped(db, tmp_path):
+    # The anchored families are Bipa-internal POS markers. A test-named row at
+    # ANOTHER chain is that chain's real product and must not be dropped (the
+    # filter is scoped to chain "bipa").
+    path = tmp_path / "products.csv"
+    path.write_text(
+        "product_id,barcode,name,brand,category,unit,quantity\n"
+        "Z1,3851234567895,TEST TRAKE ONE TOUCH,,,,\n",
+        encoding="utf-8",
+    )
+
+    product_map = asyncio.run(importer.process_products(path, 1, "zoocity", {}))
+
+    assert list(product_map) == ["Z1"]
+    assert "3851234567895" in db.eans
+
+
+def test_importer_drops_all_zero_sample_slots(db, tmp_path):
+    # Non-vacuity: the #845 evidence rows — trgocentar 3201830 "BOCA ŽABA
+    # 0,20" and djelo_vodice 016258 "KNJIGA RAZNA" carry all-zero barcodes as
+    # chain sample slots, and the bare EAN 0000000000000 resolved to a real
+    # product page. Before this importer filter the rows were written; now they
+    # are dropped at the chokepoint (the crawler adapters already drop them on
+    # fresh crawls; this also cleans archives crawled before that).
+    path = tmp_path / "products.csv"
+    path.write_text(
+        "product_id,barcode,name,brand,category,unit,quantity\n"
+        '3201830,0000000000000,"BOCA ŽABA 0,20",,,,\n'
+        "3294072,3858868457927,BOCA MARASCA 250 ML,,,,\n",
+        encoding="utf-8",
+    )
+
+    product_map = asyncio.run(importer.process_products(path, 1, "trgocentar", {}))
+
+    assert list(product_map) == ["3294072"]
+    assert "0000000000000" not in db.eans
+
+
+def test_importer_keeps_all_zero_for_real_product_chains(db, tmp_path):
+    # Scope pin: lesnina_xxxl, bure and plodine publish all-zero barcodes for
+    # REAL products (lesnina's own fixture pins "all-zeros kept as published"),
+    # so the all-zero drop must NOT apply to them — only to the chains measured
+    # to use all-zeros as sample slots.
+    path = tmp_path / "products.csv"
+    path.write_text(
+        "product_id,barcode,name,brand,category,unit,quantity\n"
+        "L1,0000000000000,STVAR 1,,,,\n",
+        encoding="utf-8",
+    )
+
+    product_map = asyncio.run(importer.process_products(path, 1, "lesnina_xxxl", {}))
+
+    assert list(product_map) == ["L1"]
+    # Kept, so its all-zero EAN is registered (as a real product would be).
+    assert "0000000000000" in db.eans
+
+
+def test_all_zero_sample_chains_is_measured_set():
+    # The all-zero drop is scoped to the chains measured to use all-zeros as
+    # sample slots (issue #845). lesnina_xxxl/bure/plodine are excluded because
+    # they publish all-zeros for real products.
+    assert importer.ALL_ZERO_SAMPLE_CHAINS == frozenset({"trgocentar", "djelo_vodice"})
 
 
 # ---------------------------------------------------------------------------
