@@ -825,3 +825,11 @@ def test_803_live_pazin_jaja_real_eggs_in_top3(live_dsn, monkeypatch):
             pytest.fail(
                 f"q=jaja&town=pazin: non-demoted priced #{i + 1} below unpriced"
             )
+
+
+def test_equal_relevance_and_price_use_ean_as_final_tiebreak():
+    from service.routers.v2 import _apply_town_relevance_tiering
+
+    a = {**_payload("KAVA MLJEVENA", 2.0), "ean": "3850000000001", "_search_tier": 4}
+    b = {**_payload("KAVA U ZRNU", 2.0), "ean": "3850000000002", "_search_tier": 4}
+    assert _apply_town_relevance_tiering([b, a], "kava") == [a, b]

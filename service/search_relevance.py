@@ -31,7 +31,7 @@ _PARACETAMOL_TYPOS = {
     _PARACETAMOL[:i] + _PARACETAMOL[i + 1 :] for i in range(len(_PARACETAMOL))
 }
 PEANUT_SWEETS = r"\m(?:jaffa|buttons|bombon\w*|cokolada|praline|keks\w*)\M|\mm&m\M"
-MILK_SWEETS = r"\m(?:cokolada|cokol|cok|coksa|bombon\w*|keks\w*|praline)\M"
+MILK_SWEETS = r"\m(?:cokol\w*|cok|coksa|vafel\w*|bombon\w*|keks\w*|praline)\M"
 
 
 def _abbreviations() -> dict[str, list[str]]:
@@ -104,3 +104,45 @@ PEANUT_BUTTER = (
     rf"{_BUTTER}[[:space:].-]*(?:od[[:space:]]+)?{_PEANUT}|"
     rf"{_PEANUT_SPREAD}|\mpeanut[[:space:]]+butter\M)"
 )
+
+
+# Catalog terms describe product classes, preparations and common label
+# abbreviations. Keep these scoped to the corresponding single-noun intent.
+_STAPLE_COMPOSITES = {
+    "kava": (
+        r"\m(?:tort|kolac|liker|jogurt|bombon|cokol|keks|napit|mlijek|frappe|"
+        r"cappuccino|kapucino|latte)\w*"
+        r"|\m(?:bijela[[:space:]]+kava|espresso[[:space:]]+[0-9]+[[:space:]]*ml)\M"
+        r"|\m[23][[:space:]]*(?:u|in)[[:space:]]*1\M"
+    ),
+    "ulje": (
+        r"\m(?:tun(?:j|[aeiu])|sardin|srdel|sapun|mirisn|motor|atf|cbd|kozmet|masaz|sprej)\w*"
+        r"|\m(?:ocat|preljev\w*|chain|lanac|2t)\M|\msap\."
+        r"|\mza[[:space:]]+(?:usne|kosu|tijelo|dvotaktne)\M"
+    ),
+    "mlijeko": (
+        r"\m(?:des\.|desert\w*|cokol\w*|kav[aeiou]\w*|puding\w*|namaz\w*|"
+        r"kasica\w*|vafel\w*|body|maska|krema|u[[:space:]]+prahu)"
+    ),
+}
+_STAPLE_QUALIFIERS = {
+    "ulje": (
+        r"\m(?:sunc\w*|sunc\.|maslin\w*|biljn\w*|bucin\w*|repicin\w*|"
+        r"salatn\w*|jestiv\w*|przenje)\M"
+    ),
+    "mlijeko": r"\m(?:uht|trajno|svjeze|punomasno|za[[:space:]]+djecu)\M|[0-9][[:space:]]*%",
+}
+
+
+def staple_name_patterns(query: str) -> tuple[str, str | None] | None:
+    """Return composite and optional qualifier signals for a staple noun."""
+    word = fold_name(query)
+    staple = _INFLECTIONS.get(word, [word])[0]
+    other = _STAPLE_COMPOSITES.get(staple)
+    if other is None:
+        return None
+    ingredient = (
+        r"\m(?:u|s|sa|od|bez)\M[[:space:].-]+(?:[[:alpha:]]+[[:space:].-]+){0,2}"
+        + word_patterns(query)[0]
+    )
+    return f"(?:{ingredient}|{other})", _STAPLE_QUALIFIERS.get(staple)

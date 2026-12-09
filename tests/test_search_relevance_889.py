@@ -73,6 +73,13 @@ def relevance_db():
             ("ULJE ZA PRZENJE", "Namirnice", 2.5),
             ("MASLINOVO ULJE", "Namirnice", 3.0),
             ("PARACETAMOL500 TBL", "Lijekovi", 2.0),
+            ("DES.MLIJ. MLIJEKO 28 G", "Mlijeko", 0.3),
+            ("COKOLADNO MLIJEKO 200 ML", "Mlijeko", 0.4),
+            ("TORTA KAVA 100 G", "Kava", 0.4),
+            ("KAVA INSTANT 3 U 1 16 G", "Kava", 0.2),
+            ("LIKERSKI NAPITAK OD KAVE 200 ML", "Kava", 0.3),
+            ("TUNA U SUNCOKRETOVOM ULJU 100 G", "Ulje", 0.5),
+            ("MIRISNO ULJE 10 ML", "Ulje", 0.6),
             ("MASLAC 250 G", "Namirnice", 10.0),
         ]
         values = ", ".join(
@@ -194,10 +201,11 @@ def test_889_paracetamol_keeps_medicine_and_rejects_food_and_substrings(api):
 
 def test_889_milk_cosmetics_are_excluded_and_typos_still_get_suggestions(api):
     milk = _search(api, "mlijeko")
-    assert [row["name"] for row in milk["products"]] == [
+    assert [row["name"] for row in milk["products"][:2]] == [
         "PUNOMASNO MLIJEKO 1 L",
         "MLIJEKO ZA DJECU",
     ]
+    assert all("LOSION" not in row["name"] for row in milk["products"])
     typo = _search(api, "mljeko")
     assert typo["match"] == "fuzzy"
     assert typo["products"][0]["name"] == "PUNOMASNO MLIJEKO 1 L"
@@ -296,3 +304,18 @@ def test_missing_abbreviation_tsv_is_optional(monkeypatch, caplog):
     assert search["_ABBREVIATIONS"] == {}
     assert search["word_patterns"]("maslac") == word_patterns("maslac")
     assert "Search abbreviations unavailable" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("kava", {"MLJEVENA KAVA 250 G", "FRANCK FILTER KAVA"}),
+        ("mlijeko", {"PUNOMASNO MLIJEKO 1 L", "MLIJEKO ZA DJECU"}),
+        ("ulje", {"SUNCOKRETOVO ULJE 1 L", "ULJE ZA PRZENJE"}),
+    ],
+)
+def test_plain_staples_survive_small_limit_with_cheaper_composites(
+    api, query, expected
+):
+    names = {row["name"] for row in _search(api, query, limit=2)["products"]}
+    assert names == expected
