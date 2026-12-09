@@ -82,6 +82,15 @@ class PivacCrawler(BaseCrawler):
         r"(?<![0-9.,])(\d{1,3})\s*(?:/1\b|komada?\b|kom\b)", re.IGNORECASE
     )
 
+    # cjena-crawler#229 round 6 (Luna): issue #228 is about egg pricing, and
+    # the piece-sold shape also matches non-egg products (a 10-pack of IQOS
+    # sticks, a 3-pack of condoms) where "N/1" or "N komada" describes the
+    # pack contents rather than a single purchasable item. Piece-sold
+    # normalization is therefore limited to egg rows: the name must contain
+    # "JAJA"/"JAJE" as a word (word-boundary, case-insensitive). Non-egg
+    # rows keep main's published quantity untouched.
+    EGG_NAME = re.compile(r"\bJAJ[AE]", re.IGNORECASE)
+
     def get_zip_url(self, date: datetime.date) -> str | None:
         """
         Find the ZIP for the date on its day page.
@@ -160,60 +169,74 @@ class PivacCrawler(BaseCrawler):
 
     def _normalize_piece_quantity(self, data: dict) -> str:
         """
-        Make piece-sold rows unambiguous for downstream (cjena-crawler#228).
+        Make egg piece-sold rows unambiguous for downstream (cjena-crawler#228).
 
-        pivac publishes rows sold as single pieces — eggs "JAJA M 10/1",
+        pivac publishes egg rows sold as single pieces — "JAJA M 10/1",
         "JAJA M 10 komada*PIKO" — with a placeholder NETO_KOLIČINA (0,01 /
         0,001 KOM) and no unit price. The price is the per-piece price
         (0,18 € matches the 0,25 €/egg unit price published on the
         comparable pack rows), but the tray notation in the name made
         downstream read it as the pack total.
 
-        Such a row is normalized to quantity "1": one purchasable piece at
-        the published price. With no published unit price the base falls
-        unit_price back to price, so the row's per-base-unit price is the
-        published price either way — normalization changes only the junk
-        quantity, never a price.
+        Such an egg row is normalized to quantity "1": one purchasable
+        piece at the published price. With no published unit price the base
+        falls unit_price back to price, so the row's per-base-unit price is
+        the published price either way — normalization changes only the
+        junk quantity, never a price.
 
-        Pack-total rows must keep their published quantity (cjena-crawler#229,
-        Luna S2): "JAJA M 20 komada*PIVAC" at 2,64 € (NETO 0,2) is a whole
-        20-pack, and setting quantity "1" would claim one egg costs 2,64 €.
-        The discriminator is product-specific evidence, not the published
-        price: pivac encodes a pack count into NETO as count/100 (10 -> 0,1;
-        20 -> 0,2; 30 -> 0,3). When NETO*100 equals the integer count in the
-        tray notation (count >= 2), the row is a pack total and keeps its
-        quantity. A scan of the 2026-12-08 source (190 store files,
-        1,775,360 rows, 118 distinct gate-matched rows) confirms the rule:
-        exactly the 6 pack-total rows (5 egg *PIVAC packs + the ZEWA 10-roll
-        pack) match count/100; the other 112 — every one a single purchasable
-        unit, from 0,02 € to 69,99 € — carry a placeholder NETO and normalize
-        to "1". No piece-sold row matches count/100, so the published price
-        is no longer used as a gate. The same classification holds on the
-        2026-12-09 source (190 store files, 1,775,550 rows): identical
-        keep/normalize split, no new gate-matched shapes.
+        The normalization is limited to egg rows (cjena-crawler#229 round
+        6, Luna): issue #228 is about egg pricing, and the broad piece-sold
+        shape also matches non-egg products (a 10-pack of IQOS sticks, a
+        3-pack of condoms) where "N/1" or "N komada" describes the pack
+        contents rather than a single purchasable item. Every non-egg row
+        keeps its published quantity — main's untouched behaviour. A scan
+        of the 2026-12-08 source (190 store files, 1,775,360 rows) shows
+        118 distinct rows match the broad shape; of those, exactly the 9
+        egg rows reach this normalizer (the 4 per-piece rows normalize to
+        "1", the 5 egg *PIVAC pack rows are kept by the discriminator
+        below); the other 109 are non-egg and keep their published
+        quantity. The egg name check adds no false positives on that
+        source: the chocolate-egg rows (KINDER, MILKA, ...) all carry a
+        published unit price, a PAK unit, or no tray notation, so they
+        never reach the normalizer either.
 
-        A row keeps its published quantity when it has a published unit
-        price, a unit other than KOM, no tray notation in the name, a
+        Egg pack-total rows must keep their published quantity
+        (cjena-crawler#229, Luna S2): "JAJA M 20 komada*PIVAC" at 2,64 €
+        (NETO 0,2) is a whole 20-pack, and setting quantity "1" would
+        claim one egg costs 2,64 €. The discriminator is product-specific
+        evidence, not the published price: pivac encodes a pack count into
+        NETO as count/100 (10 -> 0,1; 20 -> 0,2; 30 -> 0,3). When NETO*100
+        equals the integer count in the tray notation (count >= 2), the
+        row is a pack total and keeps its quantity. No egg piece-sold row
+        matches count/100, so the published price is not used as a gate.
+
+        An egg row keeps its published quantity when it has a published
+        unit price, a unit other than KOM, no tray notation in the name, a
         quantity that is not a placeholder fraction (0 < NETO < 1), or a
-        NETO of count/100. Meat rows with real weights are unaffected: they
-        carry a unit price or no tray notation, and the KOM gate excludes KG
-        rows outright.
+        NETO of count/100. Meat rows with real weights are unaffected:
+        they carry a unit price or no tray notation, and the KOM gate
+        excludes KG rows outright.
 
         Args:
             data: Row data as parsed by parse_csv_row (quantity/unit are
                 the raw published strings)
 
         Returns:
-            The quantity to store: "1" for piece-sold rows, else the
+            The quantity to store: "1" for egg piece-sold rows, else the
             published value unchanged.
         """
         quantity = (data.get("quantity") or "").strip()
+        product = data.get("product") or ""
+        # Egg-only gate (cjena-crawler#229 round 6): every non-egg row keeps
+        # its published quantity (main's behaviour, untouched).
+        if self.EGG_NAME.search(product) is None:
+            return quantity
         if (
             data.get("unit", "").strip().upper() != "KOM"
             or data.get("unit_price") is not None
         ):
             return quantity
-        match = self.TRAY_NOTATION.search(data.get("product") or "")
+        match = self.TRAY_NOTATION.search(product)
         if match is None:
             return quantity
 

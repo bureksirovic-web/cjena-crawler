@@ -5,33 +5,33 @@ NETO_KOLIČINA "0,01" in KOM and no CIJENA_ZA_JEDINICU_MJERE: the price
 0,18 is the per-piece price — consistent with the 0,25/egg unit price the
 same chain publishes on the comparable "JAJA M 10 komada*PIKO/pak" row —
 but the row read downstream as a purchasable 10-pack priced 0,18 (the
-meal comparison /projekti/obrok). The adapter normalizes piece-sold rows
-— JEDINICA_MJERE=KOM, a tray notation in the name ("N/1", "N komada"),
-a placeholder NETO below 1, and no published unit price — to quantity
-"1": one purchasable piece at the published price. The per-unit price is
-unchanged on every such row (unit_price falls back to price either way);
-only the placeholder quantity changes.
+meal comparison /projekti/obrok). The adapter normalizes EGG piece-sold
+rows — name contains JAJA/JAJE as a word, JEDINICA_MJERE=KOM, a tray
+notation in the name ("N/1", "N komada"), a placeholder NETO below 1,
+and no published unit price — to quantity "1": one purchasable piece at
+the published price. The per-unit price is unchanged on every such row
+(unit_price falls back to price either way); only the placeholder
+quantity changes.
 
-Rows with a published unit price, a non-KOM unit, no tray notation, a
-quantity that is not a placeholder fraction, or a NETO of count/100
-(a pack total) keep their published quantity.
+Round 6 (Luna, PR #229) narrowed the normalization to egg rows only: the
+same broad shape also matches non-egg products (a 10-pack of IQOS
+sticks, a 3-pack of condoms, oil cans) where "N/1" or "N komada"
+describes the pack contents rather than a single purchasable item.
+Issue #228 is about egg pricing, so every NON-egg row keeps its
+published quantity (main's behaviour, untouched); only egg rows are
+normalized.
 
-The pack-total guard is Luna's S2 finding (PR #229): the rule also
-matches rows whose published price is for a whole pack — "JAJA M 20
-komada*PIVAC" at 2,64 € (NETO 0,2); setting quantity "1" would claim one
-egg costs 2,64 €. On such rows pivac encodes the pack count into NETO as
-count/100 (10→0,1; 20→0,2; 30→0,3), so the discriminator is NETO*100
-equal to the integer count in the tray notation (count >= 2), not the
-published price. A scan of the 2026-12-08 source CSVs (190 store files,
-1,775,360 rows, 118 distinct gate-matched rows) confirms it: exactly the
-6 pack-total rows (5 egg *PIVAC packs + the ZEWA 10-roll pack) match
-count/100; the other 112 — every one a single purchasable unit at the
-published price, from 0,02 € to 69,99 € — carry a placeholder NETO and
-normalize to "1". No piece-sold row matches count/100, so the published
-price is no longer used as a gate.
-
-The rule is not egg-specific: the same shape appears on 109 non-egg
-products, and the pack guard catches the non-egg ZEWA pack too.
+Egg pack-total rows keep their published quantity (Luna's S2 finding):
+"JAJA M 20 komada*PIVAC" at 2,64 € (NETO 0,2) is a whole 20-pack, and
+setting quantity "1" would claim one egg costs 2,64 €. On such rows
+pivac encodes the pack count into NETO as count/100 (10→0,1; 20→0,2;
+30→0,3), so the discriminator is NETO*100 equal to the integer count in
+the tray notation (count >= 2), not the published price. A scan of the
+2026-12-08 source CSVs (190 store files, 1,775,360 rows) confirms it:
+of the 118 rows matching the broad shape, exactly the 9 egg rows reach
+the discriminator — the 5 egg *PIVAC packs match count/100 and keep
+their quantity, the 4 per-piece egg rows normalize to "1". The other 109
+broad-shape rows are non-egg and keep their published quantity untouched.
 
 The CSV rows below are verbatim from the pivac.hr price list of
 2026-12-08 (the same central list every store file publishes).
@@ -57,26 +57,23 @@ ROWS = [
     "JAJA M 30/1;60074;;0,07;KOM;0,25;NE;;;;0,25",
     "JAJA M 10 komada*PIKO;60079;;0,07;KOM;0,18;NE;;3859889711180;;0,18",
     "JAJA M 10 KOM*PERFA;60012;;0,07;KOM;0,17;NE;;;;0,17",
-    # Pack-total rows (Luna S2, PR #229): the published price is the whole
-    # pack's total and NETO is count/100 (10 -> 0,1; 20 -> 0,2; 30 -> 0,3).
-    # These keep their published quantity instead of claiming one piece.
-    # Full enumeration from the fix lane's measured scan of the 2026-12-08
-    # source (190 store files): exactly these 6 distinct rows match the
-    # count/100 discriminator. Note the 10-pack egg row is "JAJA 10
+    # Egg pack-total rows (Luna S2, PR #229): the published price is the
+    # whole pack's total and NETO is count/100 (10 -> 0,1; 20 -> 0,2;
+    # 30 -> 0,3). These egg rows keep their published quantity instead of
+    # claiming one piece. Note the 10-pack egg row is "JAJA 10
     # komada*PIVAC" (no size letter), unlike the 20/30-pack rows.
     "JAJA 10 komada*PIVAC;60076;;0,1;KOM;1,58;NE;;3859890611196;;1,58",
     "JAJA M 20 komada*PIVAC;60062;;0,2;KOM;2,64;NE;;3858884994949;;2,64",
     "JAJA M 30 komada*PIVAC;60057;;0,3;KOM;3,43;NE;;;;3,43",
     "JAJA S 20 komada*PIVAC;60072;;0,2;KOM;2,24;NE;;3858884994932;;2,24",
     "JAJA S 30 komada*PIVAC;60067;;0,3;KOM;3,3;NE;;;;3,3",
-    # Non-egg pack-total row: a 10-roll toilet-paper pack. NETO 0,1 is
-    # 10/100 and the 3,3 € is the pack total (comparable 10-roll packs
-    # publish ~0,3 €/roll with a unit price). Keeps its quantity.
+    # Non-egg rows (Luna round-6 narrowing, PR #229): the broad piece-sold
+    # shape also matches these, but issue #228 is about egg pricing, so
+    # they keep their published quantity (main's behaviour, untouched).
+    # ZEWA 10-roll toilet-paper pack: NETO 0,1 is 10/100 and the 3,3 € is
+    # the pack total (comparable 10-roll packs publish ~0,3 €/roll with a
+    # unit price) — kept because it is non-egg, not via the discriminator.
     "ZEWA DELUXE TP 3SL PURE WHITE 10/1;61898;;0,1;KOM;3,3;NE;;7322541171746;;3,3",
-    # Non-egg piece-sold rows (Luna review, PR #229): the same rule shape also
-    # matches unrelated products. Each is sold as a single purchasable unit
-    # (one can, one blister, one pack) at the published price, with a
-    # placeholder NETO. quantity "1" is correct for these too.
     # Oil can sold per unit (5/1 kantica).
     "INA SUPER 5 15W 40 5/1 KANTICA;00316;;0,01;KOM;32,0;NE;;3850388020087;;30,0",
     # Bulb blister sold per unit (2/1).
@@ -115,7 +112,7 @@ def products():
 
 
 # ---------------------------------------------------------------------------
-# #228 — piece-sold rows normalize to quantity 1
+# #228 — egg piece-sold rows normalize to quantity 1
 # ---------------------------------------------------------------------------
 
 
@@ -142,37 +139,42 @@ def test_piece_sold_rows_get_quantity_one(products, product_id, price):
 @pytest.mark.parametrize(
     "product_id,published_quantity,price",
     [
-        # The full enumeration of pack-total rows the discriminator KEEPS on
-        # the 2026-12-08 source: the 5 egg *PIVAC packs and the ZEWA 10-roll
-        # pack (fix lane's measured scan; re-verified independently). The
-        # 10-pack egg row is "JAJA 10 komada*PIVAC" — no size letter.
+        # The egg *PIVAC pack rows the count/100 discriminator KEEPS on the
+        # 2026-12-08 source (fix lane's measured scan; re-verified
+        # independently): exactly these 5 egg rows match count/100. The
+        # 10-pack egg row is "JAJA 10 komada*PIVAC" — no size letter. The
+        # non-egg ZEWA 10-roll pack also matches count/100, but under the
+        # round-6 narrowing it never reaches the discriminator (tested in
+        # test_non_egg_rows_keep_published_quantity).
         ("60076", "0,1", Decimal("1.58")),  # JAJA 10 komada*PIVAC
         ("60062", "0,2", Decimal("2.64")),  # JAJA M 20 komada*PIVAC
         ("60057", "0,3", Decimal("3.43")),  # JAJA M 30 komada*PIVAC
         ("60072", "0,2", Decimal("2.24")),  # JAJA S 20 komada*PIVAC
         ("60067", "0,3", Decimal("3.3")),  # JAJA S 30 komada*PIVAC
-        # ZEWA 10-roll pack: 3,3 € is the pack total, NETO 0,1 = 10/100.
-        ("61898", "0,1", Decimal("3.3")),
     ],
 )
 def test_pack_total_rows_keep_published_quantity(
     products, product_id, published_quantity, price
 ):
-    # Pack-total rows (Luna S2, PR #229): the published price is the whole
-    # pack's total and NETO is count/100, so the row keeps its published
-    # quantity. Normalizing to "1" would claim one piece costs the pack
-    # total. Downstream can still derive a per-unit price as price/quantity.
+    # Egg pack-total rows (Luna S2, PR #229): the published price is the
+    # whole pack's total and NETO is count/100, so the row keeps its
+    # published quantity. Normalizing to "1" would claim one piece costs
+    # the pack total. Downstream can still derive a per-unit price as
+    # price/quantity.
     product = products[product_id]
     assert product.quantity == published_quantity
     assert product.price == price
     assert product.unit_price == price
 
 
-# The complete set of names the discriminator KEEPS, pinned from the fix
-# lane's measured scan of the 2026-12-08 source (190 store files,
-# 1,775,360 rows): exactly these 6 distinct rows match count/100; the
-# other 112 distinct gate-matched rows normalize to "1". Evidence lives in
-# the diff, not only in PR comments (Luna round-4 FIX).
+# The complete set of rows that keep their published quantity, pinned from
+# the fix lane's measured scan of the 2026-12-08 source (190 store files,
+# 1,775,360 rows). Under the round-6 egg-only narrowing the kept set has
+# two mechanisms: the 5 egg *PIVAC packs keep via the count/100
+# pack-total discriminator, and the non-egg ZEWA 10-roll pack keeps via
+# main's untouched behaviour (non-egg rows are never normalized). Only
+# the 4 per-piece egg rows normalize to "1". Evidence lives in the diff,
+# not only in PR comments (Luna round-4 FIX).
 KEPT_PACK_TOTAL_NAMES = {
     "60076": "JAJA 10 komada*PIVAC",
     "60062": "JAJA M 20 komada*PIVAC",
@@ -185,15 +187,14 @@ KEPT_PACK_TOTAL_NAMES = {
 
 def test_full_enumeration_of_kept_pack_total_rows(products):
     # Every kept row is the verbatim source row above and keeps its
-    # published quantity (never normalized to "1"); no other gate-matched
-    # row in the fixture is kept.
+    # published quantity (never normalized to "1").
     assert set(KEPT_PACK_TOTAL_NAMES) <= set(products)
     for product_id, name in KEPT_PACK_TOTAL_NAMES.items():
         product = products[product_id]
         assert product.product == name
         assert product.quantity != "1"
-    # The piece-sold gate-matched rows in the fixture all normalize; the
-    # kept set is exactly the 6 enumerated rows.
+    # Only the egg piece-sold rows normalize (round-6 narrowing); every
+    # non-egg row keeps its published quantity, gate-matched or not.
     normalized = {
         product_id
         for product_id, product in products.items()
@@ -204,44 +205,51 @@ def test_full_enumeration_of_kept_pack_total_rows(products):
         "60074",
         "60079",
         "60012",
-        "00316",
-        "00111",
-        "64567",
-        "65014",
-        "62208",
-        "69847",
     }
     assert not normalized & set(KEPT_PACK_TOTAL_NAMES)
 
 
 # ---------------------------------------------------------------------------
-# #229 round 4 — Luna's S2 finding: the < 1 EUR price gate misclassified
-# piece-sold rows priced at or above 1 EUR. The discriminator is now
-# product-specific evidence (NETO = count/100 marks a pack total), not the
-# published price, so every non-egg piece-sold row normalizes to "1"
-# regardless of its price; only the count/100 pack rows keep their quantity.
+# #229 round 6 — Luna's scope narrowing: normalization is limited to egg
+# rows (issue #228 is about egg pricing). The broad piece-sold shape also
+# matches non-egg products (IQOS sticks, condoms, oil cans) where "N/1"
+# or "N komada" describes pack contents, not a single purchasable item;
+# those rows keep main's published quantity untouched. Only egg rows are
+# normalized, and within eggs the count/100 discriminator still protects
+# pack-total rows (tested above).
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    "product_id,price",
+    "product_id,published_quantity,price",
     [
-        ("00316", Decimal("32.0")),  # oil can, INA SUPER 5 5/1 KANTICA
-        ("00111", Decimal("1.1")),  # bulb blister, ŽARULJA 2/1
-        ("64567", Decimal("9.99")),  # IQOS cleaning sticks, 10/1
-        ("65014", Decimal("1.09")),  # condom pack, DUREX 3/1 (on special)
-        ("62208", Decimal("4.1")),  # kitchen towel roll (NETO 0,8 = weight)
-        ("69847", Decimal("0.5")),  # candy, TROLLI 1 KOM
+        # ZEWA 10-roll pack: 3,3 € is the pack total, NETO 0,1 = 10/100.
+        # Non-egg, so kept by main's untouched behaviour — not via the
+        # discriminator, which egg rows only reach.
+        ("61898", "0,1", Decimal("3.3")),
+        # Oil can (5/1 kantica), bulb blister (2/1), IQOS cleaning sticks
+        # (10/1), condom pack (3/1, on special), kitchen-towel roll (NETO
+        # 0,8 = weight), candy (1 KOM): all non-egg, all keep published.
+        ("00316", "0,01", Decimal("32.0")),
+        ("00111", "0,01", Decimal("1.1")),
+        ("64567", "0,01", Decimal("9.99")),
+        ("65014", "0,01", Decimal("1.09")),
+        ("62208", "0,8", Decimal("4.1")),
+        ("69847", "0,1", Decimal("0.5")),
     ],
 )
-def test_non_egg_piece_sold_rows_get_quantity_one(products, product_id, price):
-    # Each is a single purchasable unit at the published price with a
-    # placeholder NETO (or a weight for the towel roll); none is a pack
-    # total (NETO != count/100), so quantity "1" is correct regardless of
-    # the price. The price and unit price are untouched; with no published
-    # unit price the base falls unit_price back to price.
+def test_non_egg_rows_keep_published_quantity(
+    products, product_id, published_quantity, price
+):
+    # Round-6 narrowing (Luna, PR #229): normalization is limited to egg
+    # rows, so every non-egg row keeps its published quantity even when it
+    # matches the broad piece-sold shape. Luna's IQOS/condom concern: a
+    # "10/1" IQOS pack classified as quantity 1 at the full pack price —
+    # no longer normalized, no longer a risk. The price and unit price are
+    # untouched; with no published unit price the base falls unit_price
+    # back to price.
     product = products[product_id]
-    assert product.quantity == "1"
+    assert product.quantity == published_quantity
     assert product.unit == "KOM"
     assert product.price == pytest.approx(price)
     assert product.unit_price == pytest.approx(price)
@@ -249,10 +257,11 @@ def test_non_egg_piece_sold_rows_get_quantity_one(products, product_id, price):
 
 def test_non_egg_on_special_row_keeps_special_price(products):
     # The DUREX row is on special (POSEBAN_OBLIK_PRODAJE=DA): the published
-    # 1,09 is the sale price. It is a single unit (not a count/100 pack),
-    # so it normalizes to quantity "1" and special_price is undisturbed.
+    # 1,09 is the sale price. Non-egg rows keep their published quantity
+    # (round-6 narrowing), so quantity stays "0,01" and special_price is
+    # undisturbed.
     product = products["65014"]
-    assert product.quantity == "1"
+    assert product.quantity == "0,01"
     assert product.price == Decimal("1.09")
     assert product.special_price == Decimal("1.09")
 
