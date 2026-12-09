@@ -792,6 +792,12 @@ def compare_pack_sizes(
 # quantity is the authoritative source for the size sold and wins over
 # a contradicting name token; the disagreement is logged either way.
 # Failing closed stays the behaviour when no quantity evidence exists.
+#
+# cjena-hr #986 keeps piece counts with the name: a notebook "52 L"
+# token counts sheets (sheet-count fallback), "N kom" multipacks and
+# the "N/1" convention name the pack explicitly, and the retailer's
+# litre quantity on such rows is a sheet / pack total, not a volume —
+# the #482 piece-first precedence wins over the #217 override there.
 
 logger = logging.getLogger("pack_size")
 
@@ -955,7 +961,10 @@ def canonicalise_pack(
     authoritative source for the size sold ("10 L", "15 L" cases whose
     name describes one unit, "1L ...") and wins; the disagreement is
     logged. A bare quantity (unit field or annotation only) never
-    overrides the name.
+    overrides the name. Piece counts stay with the name (cjena-hr #986):
+    a notebook "52 L" token counts sheets, "N kom" multipacks and the
+    "N/1" convention name the pack explicitly, and the retailer's litre
+    quantity on such rows is a sheet / pack total, not a volume.
 
     ``trusted`` is False when no source gives a plausible size. The
     quantity string alone (embedded suffix or ``unit`` field) is never
@@ -1074,7 +1083,18 @@ def canonicalise_pack(
             if q_family is not family or not _sizes_agree(size, q_size):
                 unit_norm = _normalise_unit(unit)
                 display_family = unit_norm[0] if unit_norm is not None else None
-                if quantity_source == "quantity" and q_family is display_family:
+                if (
+                    quantity_source == "quantity"
+                    and q_family is display_family
+                    # cjena-hr #986: piece counts stay with the name.
+                    # Notebook "52 L" tokens count SHEETS (the sheet-count
+                    # fallback), "N kom" multipacks and the "N/1" pack
+                    # convention name the pack explicitly, and the
+                    # retailer's litre quantity on such rows is a sheet /
+                    # pack total, not a volume — the #482 piece-first
+                    # precedence wins over the #217 override.
+                    and family is not QuantityFamily.PIECE
+                ):
                     # #217: the quantity string's OWN unit is in the
                     # display unit's family — the retailer states the
                     # size sold, and the name token contradicts it.
