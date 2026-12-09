@@ -5,10 +5,12 @@ https://farmacia.hr/cjenik. The branch and specialty shape is
 semicolon-delimited; the webshop shape is comma-delimited with a different
 column set. These tests lock the parsing of both shapes, the store metadata
 (name, address, store type) the index page carries, the row filters
-(service rows, zero-price rows) the adapter applies, the sale flags, and the
-archive selection/fallback with its publication-date recording (Luna findings,
-PR #216): a file read for a date carries that date, a latest.csv fallback
-carries the server's Last-Modified date, and None when the server states none.
+(service rows; zero-price rows, skipped only when the source marks them
+unavailable) the adapter applies, the sale flags, the accepted price-column
+spellings, and the archive selection/fallback with its publication-date
+recording (Luna findings, PR #216): a file read for a date carries that
+date, a latest.csv fallback carries the server's Last-Modified date, and
+None when the server states none.
 
 The lane owns only the adapter and its test file, so the fixtures are inline
 rather than files under tests/fixtures/ (the same constraint the iNovine and
@@ -50,7 +52,8 @@ BRANCH_CSV = (
 
 # A real webshop CSV header and rows (webshop-latest.csv). The first row is a
 # product with a quoted name containing a comma; the second row carries price
-# 0.00 (a "nedostupno" item) and must be skipped.
+# 0.00 and is "nedostupno", so it is skipped (a zero-price row is skipped
+# only when the source marks it unavailable; Luna finding 2, PR #216).
 WEBSHOP_CSV = (
     "naziv,sifra,brend,mjerna_jedinica,cijena_po_mjernoj_jedinici,"
     "maloprodajna_cijena,poseban_oblik_prodaje,"
@@ -431,3 +434,85 @@ def test_duplicate_date_archive_keeps_first_listed(crawler):
     assert descriptors[0][2] == {
         "2026-11-20": "https://farmacia.hr/cjenik/002/x_002_1_2026-11-20_080017.csv"
     }
+
+
+# Synthetic rows in the webshop shape carrying the space-separated retail
+# price header "maloprodajna cijena" (the defensive alternate spelling;
+# the header the webshop actually publishes is "maloprodajna_cijena",
+# covered by WEBSHOP_CSV above). Synthetic product IDs follow the repo
+# convention.
+ALT_HEADER_WEBSHOP_CSV = (
+    "naziv,sifra,brend,mjerna_jedinica,cijena_po_mjernoj_jedinici,"
+    "maloprodajna cijena,poseban_oblik_prodaje,"
+    "naziv_posebnog_oblika_prodaje,sidrena_cijena,barkod,dostupnost\n"
+    "Test Alt Header ARTIKAL,SYN-ALT-1,TESTBEND,,,7.77,NE,,7.77,,dostupno\n"
+)
+
+
+def test_price_header_alternate_spelling_accepted(crawler):
+    """A file whose retail price column carries the alternate spelling is
+    accepted, not rejected (Luna finding 1, PR #216). The price is read
+    from that column."""
+    items = crawler.parse_csv(ALT_HEADER_WEBSHOP_CSV, delimiter=",")
+
+    assert len(items) == 1
+    assert items[0].product_id == "SYN-ALT-1"
+    assert items[0].price == Decimal("7.77")
+    assert items[0].anchor_price == Decimal("7.77")
+
+
+def test_price_header_missing_rejects_file(crawler):
+    """A file carrying neither retail-price spelling is still abandoned:
+    the column check must not become lenient (Luna finding 1, PR #216)."""
+    csv_text = (
+        "naziv,sifra,brend,dostupnost\n"
+        "Test No Price ARTIKAL,SYN-NOPRICE-1,TESTBEND,dostupno\n"
+    )
+    with pytest.raises(ValueError, match="Missing required column"):
+        crawler.parse_csv(csv_text, delimiter=",")
+
+
+def test_keep_row_zero_price_only_when_unavailable(crawler):
+    """A zero-price row is skipped only when the source marks it
+    unavailable; an available (or unmarked) zero-price row is retained for
+    review, not silently hidden (Luna finding 2, PR #216)."""
+
+    def row(price: str, dostupnost: str | None) -> dict[str, str]:
+        data = {"naziv": "Test", "sifra": "SYN-ZP-1", "maloprodajna_cijena": price}
+        if dostupnost is not None:
+            data["dostupnost"] = dostupnost
+        return data
+
+    # The evidence pattern: every zero-price row is "nedostupno" and is
+    # skipped.
+    assert crawler.keep_row(row("0.00", "nedostupno")) is False
+    # An available zero-price row is retained for review.
+    assert crawler.keep_row(row("0.00", "dostupno")) is True
+    # A zero-price row the source does not mark either way is retained.
+    assert crawler.keep_row(row("0.00", None)) is True
+    # A priced row is kept regardless of availability.
+    assert crawler.keep_row(row("12.05", "nedostupno")) is True
+
+
+def test_zero_price_available_row_logged_for_review(crawler, caplog):
+    """The available zero-price row keep_row retains surfaces in the per-row
+    log instead of vanishing silently, while the other rows still parse
+    (Luna finding 2, PR #216)."""
+    csv_text = (
+        "naziv,sifra,brend,mjerna_jedinica,cijena_po_mjernoj_jedinici,"
+        "maloprodajna_cijena,poseban_oblik_prodaje,"
+        "naziv_posebnog_oblika_prodaje,sidrena_cijena,barkod,dostupnost\n"
+        "Test Ok ARTIKAL,SYN-OK-1,TESTBEND,,,5.00,NE,,5.00,,dostupno\n"
+        "Test Zero Available ARTIKAL,SYN-ZP-2,TESTBEND,,,0.00,NE,,0.00,,"
+        "dostupno\n"
+    )
+    caplog.set_level(logging.ERROR, logger="crawler.store.base")
+    items = crawler.parse_csv(csv_text, delimiter=",")
+
+    # The priced row parses; the available zero-price row is logged per row
+    # for review (its 0.00 price has no fallback) instead of being dropped
+    # without a trace.
+    assert [item.product_id for item in items] == ["SYN-OK-1"]
+    failed = [r for r in caplog.records if "Failed to parse row" in r.getMessage()]
+    assert len(failed) == 1
+    assert "SYN-ZP-2" in failed[0].getMessage()

@@ -14,6 +14,17 @@ from .base import BaseCrawler, CrawlerBlocked
 
 logger = logging.getLogger(__name__)
 
+# The retail-price column. Both published shapes spell it
+# "maloprodajna_cijena": verified 2026-12-09 against the live files and the
+# dated archives 2026-11-20..2026-12-08 of all 117 blocks (evidence
+# farmacia-965), and no other retail-price spelling appears in that
+# evidence. The space-separated spelling is the defensive alternate, not
+# invented here: it is the real header another NN 101/2026 chain publishes
+# (see auto_hrvatska.py). REQUIRED_COLUMNS, PRICE_MAP and keep_row all read
+# this list, so a renamed price header needs one entry here and cannot
+# reject the whole file (Luna finding 1, PR #216).
+PRICE_COLUMNS = ("maloprodajna_cijena", "maloprodajna cijena")
+
 
 class FarmaciaCrawler(BaseCrawler):
     """
@@ -90,7 +101,7 @@ class FarmaciaCrawler(BaseCrawler):
     # differently; each spec lists the accepted names and reads the first one
     # present in the file.
     PRICE_MAP = {
-        "price": ("maloprodajna_cijena", False),
+        "price": (PRICE_COLUMNS, False),
         "unit_price": (
             ("cijena_za_jedinicu_mjere", "cijena_po_mjernoj_jedinici"),
             False,
@@ -124,11 +135,12 @@ class FarmaciaCrawler(BaseCrawler):
 
     # The three columns both shapes must carry; a file missing any of them is
     # abandoned rather than misread. The rest is optional so a shape change
-    # warns instead of dropping the file.
+    # warns instead of dropping the file. The price entry accepts every
+    # spelling in PRICE_COLUMNS (Luna finding 1, PR #216).
     REQUIRED_COLUMNS = [
         "naziv",
         "sifra",
-        "maloprodajna_cijena",
+        PRICE_COLUMNS,
     ]
 
     OPTIONAL_COLUMNS = [
@@ -440,11 +452,20 @@ class FarmaciaCrawler(BaseCrawler):
         if vrsta and vrsta != "proizvod":
             return False
 
-        # Rows the chain publishes without a price (0.00, typically
-        # "nedostupno" webshop rows) are not for sale; skipping them keeps
-        # them out of the per-row error log.
-        if self.parse_price(lowered.get("maloprodajna_cijena"), required=False) == 0:
-            return False
+        # A zero-price row is skipped only when the source marks it
+        # unavailable (Luna finding 2, PR #216). Every zero-price row in the
+        # 2026-12-09 evidence is "nedostupno", so this changes nothing on
+        # today's data; an available zero-price row is retained for review
+        # instead of being silently hidden — the per-row parse then logs it
+        # (base.parse_csv keeps going after a failed row). The price is read
+        # from the same candidate headers PRICE_MAP accepts, so a renamed
+        # price column cannot escape this check.
+        price_text = next(
+            (lowered[key] for key in PRICE_COLUMNS if key in lowered), None
+        )
+        if self.parse_price(price_text, required=False) == 0:
+            if self.parse_bool(lowered.get("dostupnost")) is False:
+                return False
         return True
 
     def fix_product_data(self, data: dict) -> dict:
