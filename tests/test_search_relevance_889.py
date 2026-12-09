@@ -131,6 +131,40 @@ def test_889_staple_relevance_precedes_price_and_limit(api, query, expected):
     assert _search(api, query)["products"][0]["name"] == expected
 
 
+# Luna PR #218: inflected query forms must normalize to their full
+# inflection group, so e.g. "mlijeka" returns milk, not nothing.
+_INFLECTED_STAPLES = [
+    ("mlijeka", "PUNOMASNO MLIJEKO 1 L"),
+    ("mlijeku", "PUNOMASNO MLIJEKO 1 L"),
+    ("mlijekom", "PUNOMASNO MLIJEKO 1 L"),
+    ("kruha", "KRUHA BIJELOG 500 G"),
+    ("kruhu", "KRUHA BIJELOG 500 G"),
+    ("kruhom", "KRUHA BIJELOG 500 G"),
+    ("jaja", "SVJEŽE JAJE 10 KOM"),
+    ("jajetu", "SVJEŽE JAJE 10 KOM"),
+    ("jajima", "SVJEŽE JAJE 10 KOM"),
+    ("secera", "BIJELI ŠEĆER 1 KG"),
+    ("brasna", "PŠENIČNOG BRAŠNA 1 KG"),
+    ("bananu", "BANANA 1 KG"),
+]
+
+
+@pytest.mark.parametrize(("query", "expected"), _INFLECTED_STAPLES)
+def test_889_inflected_forms_match_base_form_products(api, query, expected):
+    assert _search(api, query, limit=1)["products"][0]["name"] == expected
+
+
+def test_889_word_patterns_normalize_every_form_to_its_group():
+    from service.search_relevance import word_patterns
+
+    for query, base in [("mlijeka", "mlijeko"), ("kruha", "kruh"), ("jaja", "jaje")]:
+        patterns = word_patterns(query)
+        assert len(patterns) == 1
+        assert rf"\m{base}\M" in patterns[0], query
+        # The query form itself stays in the alternation as well.
+        assert rf"\m{query}\M" in patterns[0], query
+
+
 def test_889_paracetamol_keeps_medicine_and_rejects_food_and_substrings(api):
     body = _search(api, "paracetamol")
     assert [row["name"] for row in body["products"]] == ["PRCT.PHARMAS 20X500MG"]

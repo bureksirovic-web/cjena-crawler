@@ -71,6 +71,16 @@ def is_medicine_query(query: str) -> bool:
     )
 
 
+def is_milk_query(query: str) -> bool:
+    """True for any inflected form of the milk group (cjena-hr#218).
+
+    The milk exclusions must fire for "mlijeka"/"mlijeku"/... too, not
+    only the exact base form, or chocolate/cosmetic labels tie with real
+    milk and can outrank it."""
+    milk_forms = set(_INFLECTIONS["mlijeko"])
+    return any(word in milk_forms for word in re.findall(r"[^\W_]+", fold_name(query)))
+
+
 # "mas." and undotted "masl" are ambiguous outside the peanut-butter phrase.
 _PEANUT, _BUTTER = word_patterns("kikiriki maslac")
 _BUTTER = rf"(?:{_BUTTER}|\mmas\.|\mmasl\M)"

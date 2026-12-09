@@ -91,6 +91,7 @@ from service.search_relevance import (
     PEANUT_BUTTER,
     PEANUT_SWEETS,
     is_medicine_query,
+    is_milk_query,
     word_patterns,
 )
 
@@ -1561,10 +1562,10 @@ async def _search_matched_product_ids(
                     f"AND {expr} ~ lower(immutable_unaccent($6))))"
                 )
     if basket_patterns is None and (
-        query_folded == "mljeko"
-        or (relevance is not None and query_folded == "mlijeko")
+        query_folded == "mljeko" or (relevance is not None and is_milk_query(q))
     ):
-        # Ingredient and cosmetic labels must not lead or suppress milk suggestions.
+        # Ingredient and cosmetic labels must not lead or suppress milk
+        # suggestions. Any inflected milk form counts (cjena-hr#218).
         args.append(rf"\m({_MILK_COSMETIC_WORDS})|{MILK_SWEETS}")
         predicate += f" AND {name_expr} !~ ${len(args)}"
     for expression, operator, pattern in (
@@ -1935,8 +1936,8 @@ def _payload_accessory_demoted(
     excluded: tuple[str, ...] = ()
     if query:
         folded_query = _fold_diacritics(query)
-        if folded_query in {"mlijeko", "mljeko"} and _MILK_COSMETIC_RE.search(
-            _fold_diacritics(str(name))
+        if (folded_query == "mljeko" or is_milk_query(query)) and (
+            _MILK_COSMETIC_RE.search(_fold_diacritics(str(name)))
         ):
             return True
         query_words = frozenset(folded_query.split())
