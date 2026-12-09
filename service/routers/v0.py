@@ -2,11 +2,39 @@ from datetime import datetime
 from pathlib import Path
 from typing import List, Dict, Any
 from zoneinfo import ZoneInfo
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
+from fastapi.concurrency import run_in_threadpool
 
 from service.config import settings
+from service.ratelimit import SlidingWindowRateLimiter
+from service.routers.v2 import check_rate_limit
 
 router = APIRouter(tags=["ZIP archives"])
+
+# Issue #614 (S2, DoS vector): /v0/list was unauthenticated and
+# un-rate-limited, and its synchronous iterdir()/stat() ran ON the event
+# loop, so one client could stall the whole single-process API. The
+# cheapest safe guards, all in-process (no infra change required):
+#   1. a per-IP sliding-window rate limiter (same implementation as the
+#      public v2 API, its own budget so v2 traffic is unaffected);
+#   2. a cap on the number of archives listed per response (a directory
+#      of thousands of zips must not turn one request into thousands of
+#      stat() calls);
+#   3. the filesystem scan moved off the event loop via run_in_threadpool,
+#      so a slow/large archive directory cannot block other requests.
+# Legitimate internal callers (cron pollers, the web schema docs) issue
+# occasional single requests and are unaffected; only flood patterns hit
+# the limiter. Blocking /v0/* at the edge (nginx/CDN) is the recommended
+# hardening but is an operator step — see fix-614-report.md.
+V0_LIST_RATE_LIMIT_PER_MIN = 30
+# Bound on the number of archive entries one response may carry. The
+# archive directory holds one zip per day; 500 covers years of history
+# while keeping the per-request stat() count bounded.
+MAX_ARCHIVES_LISTED = 500
+
+_list_limiter = SlidingWindowRateLimiter(
+    max_requests=V0_LIST_RATE_LIMIT_PER_MIN, window_seconds=60.0
+)
 
 
 def format_datetime_with_timezone(dt: datetime) -> str:
@@ -52,13 +80,21 @@ def find_archives() -> list[tuple[str, int, datetime]]:
 
     # Sort by date in reverse chronological order (newest first)
     archives.sort(key=lambda x: x[0], reverse=True)
-    return archives
+    # Issue #614: bound the work one response can cause — keep at most
+    # MAX_ARCHIVES_LISTED entries (newest first).
+    return archives[:MAX_ARCHIVES_LISTED]
 
 
 @router.get("/list", summary="List available ZIP archives")
-async def list_archives() -> Dict[str, List[Dict[str, Any]]]:
+async def list_archives(request: Request) -> Dict[str, List[Dict[str, Any]]]:
     """
     List all available archive files with their metadata.
+
+    Issue #614 (S2): the endpoint stays unauthenticated for internal
+    callers, but its work is now bounded — a per-IP rate limit (429 with
+    Retry-After beyond it), a cap on the number of entries per response
+    (MAX_ARCHIVES_LISTED), and the filesystem scan runs in a worker
+    thread instead of on the event loop.
 
     Response format:
     ```json
@@ -77,7 +113,11 @@ async def list_archives() -> Dict[str, List[Dict[str, Any]]]:
     """
 
     archives = []
-    for date, size, mtime in find_archives():
+    # Issue #614: per-IP rate limit first (cheap, bounds request flood),
+    # then the filesystem scan off the event loop (bounds event-loop
+    # blocking); the entry count is capped inside find_archives().
+    check_rate_limit(request, _list_limiter)
+    for date, size, mtime in await run_in_threadpool(find_archives):
         url = f"{settings.base_url}/v0/archive/{date}.zip"
         updated = format_datetime_with_timezone(mtime)
         archives.append({"date": date, "url": url, "size": size, "updated": updated})
