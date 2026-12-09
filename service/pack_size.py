@@ -803,8 +803,15 @@ _NAME_SLASH_PACK_MAX = Decimal(99)
 _NOTEBOOK_RE = re.compile(
     r"\bbilj(?:\.(?![a-z])|e[žz]n(?:\.|ic[aeu]\b))", re.IGNORECASE
 )
-# Some imports join the package and sheet counts as "1,52 L".
-_NOTEBOOK_SHEETS_RE = re.compile(r"(?<![\w.,])(?:1[.,])?\d{2,3}\s*l\b", re.IGNORECASE)
+# Some imports join the package and sheet counts as "1,52 L". Only
+# sheet-count-plausible values count: the crawl's notebook listings carry
+# 40, 52, 60 and 100 sheets at most ("BILJEŽNICA A5 40L", "A5 52 L",
+# "A4 100 L VK TU" in tests/fixtures/skolska_knjiga/, "60L" and "1,52L"
+# in tests/test_mission_project_986.py). Larger "L" values — e.g. "120 L"
+# on a multipack — are explicit multipack totals, not sheets in one
+# notebook, and must not reduce the pack to a single notebook.
+_NOTEBOOK_SHEETS_RE = re.compile(r"(?<![\w.,])(?:1[.,])?(\d{2,3})\s*l\b", re.IGNORECASE)
+_NOTEBOOK_SHEETS_MAX = Decimal(100)
 
 _PIECE_GOODS_RE = re.compile(
     r"\b(?:pampers|pel(?:en[ae])?|ga[ćc]ic[ae]|ga[ćc]e|maramic[ae]|"
@@ -893,6 +900,20 @@ def _named_piece_count(name: str, scan_name: str) -> Decimal | None:
     return None
 
 
+def _notebook_sheets(name: str) -> Decimal | None:
+    """Sheet count implied by a "<n> L" token in a notebook name, or None.
+
+    Only 2-3 digit values up to ``_NOTEBOOK_SHEETS_MAX`` are sheet counts
+    in one notebook; larger values (e.g. "120 L" on a multipack) are
+    explicit multipack totals and stay out of the fallback.
+    """
+    for match in _NOTEBOOK_SHEETS_RE.finditer(name):
+        sheets = Decimal(match.group(1))
+        if sheets <= _NOTEBOOK_SHEETS_MAX:
+            return sheets
+    return None
+
+
 def canonicalise_pack(
     name: str | None,
     quantity: str | None,
@@ -951,11 +972,13 @@ def canonicalise_pack(
     piece_goods = is_piece_goods(name)
     if name and scan_name and piece_goods:
         count = _named_piece_count(name, scan_name)
-        # On notebook listings, "52 L" counts sheets in one notebook.
+        # On notebook listings, "52 L" counts sheets in one notebook —
+        # but only for sheet-count-plausible values: "120 L" on a
+        # multipack is a pack total, not sheets in one notebook.
         if (
             count is None
             and is_notebook(name)
-            and _NOTEBOOK_SHEETS_RE.search(scan_name)
+            and _notebook_sheets(scan_name) is not None
         ):
             count = Decimal(1)
         if count is not None:

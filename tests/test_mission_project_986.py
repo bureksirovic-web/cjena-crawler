@@ -96,6 +96,41 @@ def test_986_preserves_explicit_notebook_multipacks_and_beverage_volume():
     assert (drink.family, drink.size) == (QuantityFamily.VOLUME, Decimal(1))
 
 
+# rev-207 Luna finding: "120 L" on a multipack is an explicit pack total,
+# not sheets in one notebook. Reading it as a sheet count would reduce the
+# pack to a single notebook and misprice it; the honest degradation is an
+# untrusted pack (no unit-price label) until real evidence arrives.
+@pytest.mark.parametrize(
+    "name",
+    ["BILJEŽNICA A4 120 L", "Bilježnica 120L multipack", "BILJEŽNICA 120 L"],
+)
+def test_986_multipack_litre_total_is_not_a_sheet_count(name):
+    cp = canonicalise_pack(name, None, None)
+    assert (cp.family, cp.size) != (QuantityFamily.PIECE, Decimal(1))
+    assert not cp.trusted
+
+
+# The observed sheet-count formats still reduce to one notebook: 40/52/60/100
+# sheets (tests/fixtures/skolska_knjiga/ online CSV, "60L" and the joined
+# "1,52L" import form).
+@pytest.mark.parametrize(
+    "name",
+    [
+        "BILJEŽNICA A5 52 L K",
+        "BILJEŽNICA A4 100 L VK TU",
+        "Bilježnica A4 kocke 60L",
+        "BILJEŽNICA A5/B S LINE 1,52L",
+    ],
+)
+def test_986_real_sheet_counts_still_reduce_to_one_notebook(name):
+    cp = canonicalise_pack(name, None, None)
+    assert (cp.family, cp.size, cp.trusted) == (
+        QuantityFamily.PIECE,
+        Decimal(1),
+        True,
+    )
+
+
 # rev-207 S2: the bare "bilj." alternative over-matched Croatian retailer
 # abbreviations for non-notebook goods (BILJ.ULJ., ZAČ.BILJ., BILJ.PRIP., ...),
 # corrupting the pack-display contract. The lookahead must block those while
