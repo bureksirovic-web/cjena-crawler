@@ -101,7 +101,7 @@ class PivacCrawler(BaseCrawler):
     # discriminator from keeping a genuine piece-sold egg row outside the
     # family (e.g. "JAJA M 10 komada*XYZ" at NETO 0,1) that happens to
     # match the placeholder shape.
-    PIVAC_FAMILY = re.compile(r"PIVAC", re.IGNORECASE)
+    PIVAC_FAMILY = re.compile(r"\*PIVAC\s*$", re.IGNORECASE)
 
     def get_zip_url(self, date: datetime.date) -> str | None:
         """
@@ -219,7 +219,7 @@ class PivacCrawler(BaseCrawler):
         evidence, not the published price: pivac encodes a pack count into
         NETO as count/100 (10 -> 0,1; 20 -> 0,2; 30 -> 0,3). A row keeps
         its published quantity ONLY when the *PIVAC product family check
-        also holds: the name contains "PIVAC" (case-insensitive), count >=
+        also holds: the name ends in "*PIVAC" (case-insensitive), count >=
         2, and NETO*100 equals the integer count in the tray notation.
         Round-10 (Luna) restricted the exception to the *PIVAC family:
         without it, a genuine piece-sold egg row outside the family (e.g.
@@ -272,7 +272,7 @@ class PivacCrawler(BaseCrawler):
         # Pack-total discriminator (cjena-crawler#229, Luna S2 + round-10
         # restriction): pivac encodes a pack count into NETO as count/100.
         # The exception is restricted to the *PIVAC family — a row keeps
-        # its published quantity only when the name contains "PIVAC"
+        # its published quantity only when the name ends in "*PIVAC"
         # (case-insensitive), count >= 2, and NETO*100 equals the integer
         # count in the tray notation; every other gate-matched row is a
         # single purchasable unit. The 2026-12-08 source scan (950

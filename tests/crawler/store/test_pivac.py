@@ -320,14 +320,11 @@ def test_kom_row_without_tray_notation_unchanged(products):
 # ---------------------------------------------------------------------------
 
 
-def test_non_pivac_egg_row_with_matching_neto_normalizes_to_one():
-    # Round-10 (Luna, PR #229): a genuine piece-sold egg row OUTSIDE the
-    # *PIVAC family whose NETO happens to equal count/100 must still
-    # normalize to "1". Before the fix the count/100 discriminator kept it
-    # as a pack total (quantity "0,1"); after the fix the family check
-    # gates the exception and the row falls through to "1".
+@pytest.mark.parametrize("name", ["JAJA M 10 komada*XYZ", "JAJA M 10 komada*PIVACOV"])
+def test_egg_row_outside_pivac_family_with_matching_neto_normalizes_to_one(name):
+    # A piece-sold row can also publish NETO equal to count/100.
     crawler = PivacCrawler()
-    row = "JAJA M 10 komada*XYZ;99001;;0,1;KOM;0,18;NE;;9900100000001;;0,18"
+    row = f"{name};99001;;0,1;KOM;0,18;NE;;9900100000001;;0,18"
     content = HEADER + "\n" + row + "\n"
     product = crawler.parse_csv(content, delimiter=";")[0]
     # One purchasable piece at the published price, not a kept pack total.
