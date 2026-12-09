@@ -265,6 +265,54 @@ def test_malformed_filename_link_is_never_downloaded(crawler):
         assert store.items[0].barcode == "9999999999991"
 
 
+def test_parse_index_accepts_non_zero001_export_counter(crawler):
+    # The export counter is any three digits; a file published with a
+    # counter other than 001 is valid and must not silently disappear,
+    # or its prices are lost (Luna review finding, PR #214).
+    other = FILE_002.replace("_ROBA_001_", "_ROBA_002_")
+    html = INDEX_HTML.replace(FILE_002, other)
+    entries = crawler.parse_index(html, datetime.date(2026, 12, 8))
+    assert len(entries) == 31
+    assert any(store.store_id == "002" for _url, store in entries)
+    # The counter is captured but does not gate acceptance.
+    m = MandisPharmCrawler.FILE_PATTERN.match(other)
+    assert m is not None
+    assert m["counter"] == "002"
+
+
+def test_non_zero001_counter_with_bad_date_still_rejected(crawler):
+    # The date is validated independently of the counter: a stale file
+    # keeps being rejected even when its counter is not 001.
+    stale = FILE_002.replace("_ROBA_001_", "_ROBA_002_").replace("20261208", "20261207")
+    html = INDEX_HTML.replace(FILE_002, stale)
+    entries = crawler.parse_index(html, datetime.date(2026, 12, 8))
+    assert len(entries) == 30
+    assert all(store.store_id != "002" for _url, store in entries)
+
+
+def test_non_zero001_counter_file_is_downloaded_and_parsed(crawler):
+    # End to end: a file with a non-001 counter is fetched and its
+    # prices parsed like any other file.
+    other = FILE_002.replace("_ROBA_001_", "_ROBA_002_")
+    html = INDEX_HTML.replace(FILE_002, other)
+    downloaded: list[str] = []
+
+    def fake_fetch(url, **kwargs):
+        if "pricelistfile" in url:
+            downloaded.append(url)
+            return SYNTHETIC_CSV
+        return html
+
+    with patch.object(crawler, "fetch_text", side_effect=fake_fetch):
+        stores = list(crawler.iter_stores(datetime.date(2026, 12, 8)))
+
+    assert len(downloaded) == 31
+    assert len(stores) == 31
+    branch = next(store for store in stores if store.store_id == "002")
+    assert len(branch.items) == 1
+    assert branch.items[0].price == Decimal("9.99")
+
+
 def test_parse_store_from_file_name(crawler):
     store = crawler.parse_store("S.GAJ", "002", FILE_002)
     assert store is not None

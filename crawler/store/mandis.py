@@ -79,9 +79,15 @@ class MandisPharmCrawler(BaseCrawler):
     # "07406857929_S-GAJ_SAVSKI-GAJ-IX-PUT-2A-10000-ZAGREB_002_ROBA_001_
     # 20261208_0800.CSV": OIB, branch name, address slug (absent for the
     # WEB entry), branch code, file kind, export counter, date, time.
+    # The export counter is any three digits (the chain publishes 001 on
+    # every measured file, 2026-12-09 evidence); pinning it to 001
+    # literally would silently skip a file published with any other
+    # counter (Luna review finding, PR #214). The date is validated
+    # independently of the counter in parse_index.
     FILE_PATTERN = re.compile(
         r"^(?P<oib>\d+)_(?P<name>[^_]+)_(?:(?P<addr>.+)_)?"
-        r"(?P<code>\d+)_(?P<kind>[^_]+)_001_(?P<date>\d{8})_(?P<time>\d{4})\.CSV$",
+        r"(?P<code>\d+)_(?P<kind>[^_]+)_(?P<counter>\d{3})_"
+        r"(?P<date>\d{8})_(?P<time>\d{4})\.CSV$",
         re.IGNORECASE,
     )
 
