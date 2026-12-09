@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 import json
 import logging
 import os
+from datetime import date
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -413,6 +414,26 @@ async def health_check():
     return {"status": "healthy"}
 
 
+@app.get("/health/ready", tags=["Service status"])
+async def readiness_check() -> dict[str, str]:
+    """Report ready only when the read-only DB has imported price data.
+
+    ``chain_latest_price`` is the importer-maintained, one-row-per-chain
+    summary. Its scalar maximum verifies the pool and exposes the actual data
+    date without scanning the large ``prices`` table.
+    """
+    try:
+        data_date = await v2_db.fetchval(
+            "SELECT max(latest_price) FROM cjena.chain_latest_price"
+        )
+    except Exception as exc:
+        logging.warning("Readiness database probe failed", exc_info=True)
+        raise HTTPException(status_code=503, detail="database is not ready") from exc
+    if not isinstance(data_date, date):
+        raise HTTPException(status_code=503, detail="no imported price data")
+    return {"status": "ready", "data_date": data_date.isoformat()}
+
+
 def main():
     log_level = logging.DEBUG if settings.debug else logging.INFO
     logging.basicConfig(level=log_level)
@@ -422,6 +443,9 @@ def main():
         port=settings.port,
         log_level=log_level,
         reload=settings.debug,
+        # Uvicorn reload and workers are mutually exclusive. Development
+        # keeps its single reloader process; production defaults to four.
+        workers=1 if settings.debug else settings.uvicorn_workers,
         proxy_headers=False,  # Rate limiting must see the actual socket peer.
     )
 

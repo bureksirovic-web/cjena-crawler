@@ -38,6 +38,7 @@ class Settings:
         self.host: str = os.getenv("HOST", "127.0.0.1")
         self.port: int = int(os.getenv("PORT", "8000"))
         self.debug: bool = os.getenv("DEBUG", "false").lower() == "true"
+        self.uvicorn_workers: int = self._positive_int("UVICORN_WORKERS", "4")
         self.timezone: str = os.getenv("TIMEZONE", "Europe/Zagreb")
         self.redirect_url: str = os.getenv("REDIRECT_URL", "https://cijene.dev")
 
@@ -59,8 +60,34 @@ class Settings:
         # An unset V2_DB_DSN makes ReadOnlyDatabase.connect() refuse to start,
         # naming the variable.
         self.v2_db_dsn: str = os.getenv("V2_DB_DSN", "")
-        self.v2_db_min_connections: int = int(os.getenv("V2_DB_MIN_CONNECTIONS", "1"))
-        self.v2_db_max_connections: int = int(os.getenv("V2_DB_MAX_CONNECTIONS", "10"))
+        # Pool sizes are per uvicorn worker. Keep the default aggregate pool
+        # below the former single-worker ceiling of ten connections; an
+        # operator who needs a larger budget must set both values explicitly.
+        self.v2_db_connection_budget: int = self._positive_int(
+            "V2_DB_CONNECTION_BUDGET", "10"
+        )
+        self.v2_db_max_connections: int = int(
+            os.getenv(
+                "V2_DB_MAX_CONNECTIONS",
+                str(max(1, self.v2_db_connection_budget // self.uvicorn_workers)),
+            )
+        )
+        self.v2_db_min_connections: int = self._positive_int(
+            "V2_DB_MIN_CONNECTIONS", "1"
+        )
+        if self.v2_db_max_connections < self.v2_db_min_connections:
+            raise ValueError("V2_DB_MAX_CONNECTIONS must be >= V2_DB_MIN_CONNECTIONS")
+        if (
+            self.v2_db_max_connections * self.uvicorn_workers
+            > self.v2_db_connection_budget
+        ):
+            raise ValueError(
+                "V2_DB_MAX_CONNECTIONS * UVICORN_WORKERS must not exceed "
+                "V2_DB_CONNECTION_BUDGET"
+            )
+        self.v2_lookup_cache_ttl_seconds: float = self._positive_float(
+            "V2_LOOKUP_CACHE_TTL_SECONDS", "300"
+        )
         # Server-side statement timeout for every v2 query (plan-v2 §11).
         self.v2_statement_timeout_ms: int = int(
             os.getenv("V2_STATEMENT_TIMEOUT_MS", "2000")
@@ -123,6 +150,20 @@ class Settings:
         )
         if "*" in self.cors_origins:
             raise ValueError("CORS_ORIGINS must list explicit origins or be empty.")
+
+    @staticmethod
+    def _positive_int(name: str, default: str) -> int:
+        value = int(os.getenv(name, default))
+        if value < 1:
+            raise ValueError(f"{name} must be at least 1")
+        return value
+
+    @staticmethod
+    def _positive_float(name: str, default: str) -> float:
+        value = float(os.getenv(name, default))
+        if value <= 0:
+            raise ValueError(f"{name} must be greater than 0")
+        return value
 
     def get_v2_db(self) -> "ReadOnlyDatabase":
         """Get the read-only database pool used by the /v2 router."""

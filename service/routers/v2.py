@@ -51,6 +51,7 @@ import datetime as dt
 import hmac
 import math
 import re
+import time
 from ipaddress import IPv4Address, IPv6Address, ip_address
 import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
@@ -138,6 +139,35 @@ def _v2db():
     per-request cost is one attribute hit.
     """
     return settings.get_v2_db()
+
+
+class _LookupCache:
+    """Small, per-worker TTL cache for immutable-ish topology lookups.
+
+    Imported store/town mappings can change, so this deliberately uses a
+    short TTL rather than pretending a worker's memory is authoritative.
+    """
+
+    def __init__(self, ttl_seconds: float) -> None:
+        self.ttl_seconds = ttl_seconds
+        self._values: dict[str, tuple[float, Any, Any]] = {}
+
+    def get(self, key: str, source: Any) -> Any | None:
+        value = self._values.get(key)
+        if value is None or time.monotonic() >= value[0] or value[1] is not source:
+            self._values.pop(key, None)
+            return None
+        return value[2]
+
+    def put(self, key: str, source: Any, value: Any) -> Any:
+        self._values[key] = (time.monotonic() + self.ttl_seconds, source, value)
+        return value
+
+    def clear(self) -> None:
+        self._values.clear()
+
+
+_lookup_cache = _LookupCache(settings.v2_lookup_cache_ttl_seconds)
 
 
 # --------------------------------------------------------------------------
@@ -331,8 +361,16 @@ def _parse_eans(eans: str) -> list[str]:
 
 
 async def _chain_id_to_code() -> dict[int, str]:
-    rows = await _v2db().fetch("SELECT id, code FROM public.chains")
-    return {r["id"]: r["code"] for r in rows}
+    db = _v2db()
+    # Production keeps one pool for a worker; retaining and comparing the
+    # actual source object prevents a controlled pool rebind from receiving
+    # topology data from the previous database (even if Python reuses its id).
+    cache_key = "chain-id-to-code"
+    cached = _lookup_cache.get(cache_key, db)
+    if cached is not None:
+        return dict(cached)
+    rows = await db.fetch("SELECT id, code FROM public.chains")
+    return dict(_lookup_cache.put(cache_key, db, {r["id"]: r["code"] for r in rows}))
 
 
 async def _resolve_town(slug: str) -> dict[str, Any] | None:
@@ -347,14 +385,19 @@ async def _resolve_town(slug: str) -> dict[str, Any] | None:
 
 
 async def _town_store_ids(town_id: int) -> list[int]:
-    rows = await _v2db().fetch(
+    db = _v2db()
+    cache_key = f"town-store-ids:{town_id}"
+    cached = _lookup_cache.get(cache_key, db)
+    if cached is not None:
+        return list(cached)
+    rows = await db.fetch(
         """
         SELECT store_id FROM cjena.v_store_town
         WHERE town_id = $1 AND store_id IS NOT NULL
         """,
         town_id,
     )
-    return [r["store_id"] for r in rows]
+    return list(_lookup_cache.put(cache_key, db, [r["store_id"] for r in rows]))
 
 
 async def _resolve_town_with_mapping(slug: str) -> dict[str, Any] | None:
