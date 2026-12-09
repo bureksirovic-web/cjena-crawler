@@ -780,6 +780,24 @@ def compare_pack_sizes(
 # the name wins and the disagreement is logged. When no source gives a
 # plausible size the pack is untrusted: callers publish no unit-price
 # label — never a wrong one.
+#
+# cjena-crawler #217 refined the disagreement rule: Metro chain rows
+# carry the case size in the RETAILER QUANTITY STRING ("10 L", "15 L")
+# while the product NAME describes ONE unit ("1L TENA SUNCOKRETOVO
+# ULJE") — measured live 2026-12-09 on :8123, EAN 3850171710119
+# published €15.75/L and EAN 3858882210034 €25.04/L (9.94x / 15.80x
+# the Zagreb cohort median) because the name token won. When the
+# retailer quantity string parses to a positive size whose OWN embedded
+# unit is in the same family as the display ``unit`` field, that
+# quantity is the authoritative source for the size sold and wins over
+# a contradicting name token; the disagreement is logged either way.
+# Failing closed stays the behaviour when no quantity evidence exists.
+#
+# cjena-hr #986 keeps piece counts with the name: a notebook "52 L"
+# token counts sheets (sheet-count fallback), "N kom" multipacks and
+# the "N/1" convention name the pack explicitly, and the retailer's
+# litre quantity on such rows is a sheet / pack total, not a volume —
+# the #482 piece-first precedence wins over the #217 override there.
 
 logger = logging.getLogger("pack_size")
 
@@ -845,8 +863,11 @@ class CanonicalPack:
     size — callers must then publish ``unit_price: null`` and no label,
     never a wrong one. ``source`` records which input the canonical size
     came from ("name", "quantity" or "name+quantity"); ``disagreement``
-    is True when the name and the chain quantity disagreed and the name
-    won (the disagreement is logged on the module logger).
+    is True when the name and the chain quantity disagreed and one side
+    won — the name (cjena-hr #482), or the retailer quantity string when
+    its own embedded unit is in the display unit's family (cjena-crawler
+    #217, Metro case sizes). Either way the disagreement is logged on
+    the module logger.
     """
 
     family: QuantityFamily | None
@@ -933,11 +954,24 @@ def canonicalise_pack(
     name) and only corroborates: on disagreement the name wins and the
     disagreement is logged.
 
+    Exception (cjena-crawler #217, Metro case sizes): when the name's
+    token contradicts the chain quantity AND the quantity string parses
+    to a positive size whose OWN embedded unit is in the same family as
+    the display ``unit`` field, the retailer quantity string is the
+    authoritative source for the size sold ("10 L", "15 L" cases whose
+    name describes one unit, "1L ...") and wins; the disagreement is
+    logged. A bare quantity (unit field or annotation only) never
+    overrides the name. Piece counts stay with the name (cjena-hr #986):
+    a notebook "52 L" token counts sheets, "N kom" multipacks and the
+    "N/1" convention name the pack explicitly, and the retailer's litre
+    quantity on such rows is a sheet / pack total, not a volume.
+
     ``trusted`` is False when no source gives a plausible size. The
     quantity string alone (embedded suffix or ``unit`` field) is never
     trusted on its own — the #45 evidence gate (unit_price proving the
-    pack) stays the router's job; only the name and the name's own
-    annotations are trusted evidence here.
+    pack) stays the router's job; only the name, the name's own
+    annotations, and a same-family retailer quantity (above) are trusted
+    evidence here.
 
     ``context`` is free-form text (e.g. the chain code) attached to the
     disagreement log line. Pure function: no database, no network, no
@@ -1033,8 +1067,13 @@ def canonicalise_pack(
                 if low <= size <= high:
                     quantity_candidate = (family, size)
 
-    # 4) The name wins. Disagreement with the quantity candidate is
-    #    logged; agreement upgrades the source label.
+    # 4) The name wins — except when the retailer quantity string itself
+    #    carries the size sold in the display unit's family (cjena-crawler
+    #    #217): a Metro name token like "1L ..." describes ONE unit of a
+    #    case the retailer sells as "10 L" / "15 L", so the quantity
+    #    string is the authoritative source there. Disagreement with the
+    #    quantity candidate is logged either way; agreement upgrades the
+    #    source label.
     if name_candidate is not None:
         family, size = name_candidate
         disagreement = False
@@ -1042,20 +1081,55 @@ def canonicalise_pack(
         if quantity_candidate is not None:
             q_family, q_size = quantity_candidate
             if q_family is not family or not _sizes_agree(size, q_size):
-                disagreement = True
-                logger.warning(
-                    "cjena-hr #482 pack size disagreement (%s): name=%r "
-                    "quantity=%r unit=%r — name says %s %s, quantity says "
-                    "%s %s; using the name",
-                    context or "product",
-                    name,
-                    quantity,
-                    unit,
-                    family.value,
-                    size,
-                    q_family.value,
-                    q_size,
-                )
+                unit_norm = _normalise_unit(unit)
+                display_family = unit_norm[0] if unit_norm is not None else None
+                if (
+                    quantity_source == "quantity"
+                    and q_family is display_family
+                    # cjena-hr #986: piece counts stay with the name.
+                    # Notebook "52 L" tokens count SHEETS (the sheet-count
+                    # fallback), "N kom" multipacks and the "N/1" pack
+                    # convention name the pack explicitly, and the
+                    # retailer's litre quantity on such rows is a sheet /
+                    # pack total, not a volume — the #482 piece-first
+                    # precedence wins over the #217 override.
+                    and family is not QuantityFamily.PIECE
+                ):
+                    # #217: the quantity string's OWN unit is in the
+                    # display unit's family — the retailer states the
+                    # size sold, and the name token contradicts it.
+                    family, size = q_family, q_size
+                    source = "quantity"
+                    disagreement = True
+                    logger.warning(
+                        "cjena-hr #217 pack size override (%s): name=%r "
+                        "quantity=%r unit=%r — name says %s %s, the "
+                        "retailer quantity says %s %s in the display "
+                        "unit's family; using the retailer quantity",
+                        context or "product",
+                        name,
+                        quantity,
+                        unit,
+                        name_candidate[0].value,
+                        name_candidate[1],
+                        q_family.value,
+                        q_size,
+                    )
+                else:
+                    disagreement = True
+                    logger.warning(
+                        "cjena-hr #482 pack size disagreement (%s): name=%r "
+                        "quantity=%r unit=%r — name says %s %s, quantity says "
+                        "%s %s; using the name",
+                        context or "product",
+                        name,
+                        quantity,
+                        unit,
+                        family.value,
+                        size,
+                        q_family.value,
+                        q_size,
+                    )
             else:
                 source = "name+quantity"
         return CanonicalPack(

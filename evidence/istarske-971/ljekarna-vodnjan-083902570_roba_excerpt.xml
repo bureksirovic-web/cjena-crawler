@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cjenik vrsta="roba" oib="68657585843">
+ <zapis>
+  <sifra>C032135</sifra>
+  <naziv>KLIGMANOVA KR.20 g MAG LJSD</naziv>
+  <vrsta>proizvod</vrsta>
+  <maloprodajna_cijena>28.58</maloprodajna_cijena>
+  <jedinica_mjere></jedinica_mjere>
+  <cijena_za_jedinicu_mjere></cijena_za_jedinicu_mjere>
+  <sidrena_cijena>28.58</sidrena_cijena>
+  <sidrena_cijena_datum>2026-09-10</sidrena_cijena_datum>
+  <barkod></barkod>
+  <dostupnost>nedostupno</dostupnost>
+ </zapis>
+ <zapis>
+  <sifra>C000320</sifra>
+  <naziv>A VIT.+LANOLIN 20+VASELIN AD 100 g</naziv>
+  <vrsta>proizvod</vrsta>
+  <maloprodajna_cijena>1.30</maloprodajna_cijena>
+  <jedinica_mjere></jedinica_mjere>
+  <cijena_za_jedinicu_mjere></cijena_za_jedinicu_mjere>
+  <sidrena_cijena>1.30</sidrena_cijena>
+  <sidrena_cijena_datum>2026-09-10</sidrena_cijena_datum>
+  <barkod></barkod>
+  <dostupnost>nedostupno</dostupnost>
+ </zapis>
+ <zapis>
+  <sifra>C017533</sifra>
+  <naziv>ABASAGLAR KWIK PEN 100 IU/ML 10 X 3 ML</naziv>
+  <vrsta>proizvod</vrsta>
+  <maloprodajna_cijena>95.00</maloprodajna_cijena>
+  <jedinica_mjere></jedinica_mjere>
+  <cijena_za_jedinicu_mjere></cijena_za_jedinicu_mjere>
+  <sidrena_cijena></sidrena_cijena>
+  <sidrena_cijena_datum></sidrena_cijena_datum>
+  <barkod></barkod>
+  <dostupnost>nedostupno</dostupnost>
+ </zapis>
+</cjenik>
