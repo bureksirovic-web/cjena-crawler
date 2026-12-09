@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-from crawler.store.base import BaseCrawler
+from crawler.store.base import BaseCrawler, CrawlerBlocked
 from crawler.store.cakovec import CakovecCrawler
 
 # The base class's scientific-notation barcode pattern (base.py); a barkod
@@ -220,57 +220,53 @@ def test_zero_price_row_is_skipped(crawler):
     assert crawler.keep_row({"maloprodajna_cijena": "3.50"})
 
 
-def test_missing_or_malformed_price_is_not_silently_dropped(crawler):
-    """Luna PR #213: keep_row skips ONLY an explicitly valid zero price.
-    A missing or malformed price must not be silently dropped there; it
-    follows the base parser's error handling instead (the row is logged
-    and dropped at the parse stage, never silently)."""
-    # keep_row keeps missing and malformed prices.
-    assert crawler.keep_row({"maloprodajna_cijena": ""})
-    assert crawler.keep_row({"maloprodajna_cijena": None})
-    assert crawler.keep_row({"maloprodajna_cijena": "abc"})
-    assert crawler.keep_row({"maloprodajna_cijena": "12.34.56"})
-    # The base parser then handles them: with no price anywhere the row
-    # fails in fix_product_data, so parse_csv logs it and moves on.
-    base_row = raw_rows((FIXTURES / FIXTURE_FILES[0]).read_text(encoding="utf-8-sig"))[
-        0
+def test_missing_or_malformed_price_is_rejected(crawler, caplog):
+    """Luna PR #213: keep_row explicitly rejects rows whose price is
+    missing or malformed. A None price must not slip past the zero-price
+    check and be emitted as a product without a valid price; the
+    rejection is logged, not silent."""
+    # Explicitly valid prices are kept; 0 is the not-for-sale skip.
+    assert crawler.keep_row({"maloprodajna_cijena": "3.50"})
+    assert not crawler.keep_row({"maloprodajna_cijena": "0.00"})
+    # Missing and malformed prices are rejected, with a warning.
+    with caplog.at_level(logging.WARNING, logger="crawler.store.cakovec"):
+        assert not crawler.keep_row({"maloprodajna_cijena": ""})
+        assert not crawler.keep_row({"maloprodajna_cijena": None})
+        assert not crawler.keep_row({"maloprodajna_cijena": "abc"})
+        assert not crawler.keep_row({"maloprodajna_cijena": "12.34.56"})
+    warned = [
+        r.getMessage() for r in caplog.records if "no valid price" in r.getMessage()
     ]
-    for bad in ("", "abc", "12.34.56"):
-        row = dict(base_row)
-        row["maloprodajna_cijena"] = bad
-        with pytest.raises(ValueError):
-            crawler.parse_csv_row(row)
+    assert len(warned) == 4
 
 
 def test_zero_price_skipped_silently_bad_price_logged(crawler, caplog):
     """End to end the two paths differ: an explicit 0.00 row is skipped by
-    keep_row without any log; a missing or malformed price reaches the base
-    parser, which logs the row before dropping it (Luna PR #213)."""
+    keep_row without any log; a missing or malformed price is rejected by
+    keep_row with a warning, so no product without a valid price is ever
+    emitted (Luna PR #213)."""
     header = "naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;posebni_oblik_prodaje;cijena_za_jedinicu_mjere;barkod;ean_barkod;bazna_cijena"
     rows = [
         # Explicit zero price: not for sale, skipped silently.
         "Sintetika Zero;99901;;;kom;0.00;NE;;9900000000219;9900000000219;0.00",
-        # Missing price: base parser error handling, logged not silent.
+        # Missing price: rejected by keep_row, logged not silent.
         "Sintetika Missing;99902;;;kom; ;NE;;9900000000387;9900000000387;0.00",
         # Malformed price: same, logged not silent.
         "Sintetika Malformed;99903;;;kom;abc;NE;;9900000000455;9900000000455;0.00",
     ]
     text = header + "\n" + "\n".join(rows) + "\n"
-    with caplog.at_level(logging.ERROR, logger="crawler.store.base"):
+    with caplog.at_level(logging.WARNING, logger="crawler.store.cakovec"):
         products = crawler.parse_csv(text, delimiter=";")
     # No product survives: the zero row is not for sale, the other two
-    # have no price at all (the base fallback finds none).
+    # have no usable price and are rejected before parsing.
     assert products == []
-    # The two unusable rows were logged by the base parser, not dropped
-    # silently by keep_row.
-    logged = [
-        r.getMessage()
-        for r in caplog.records
-        if "Failed to parse row" in r.getMessage()
+    # The two unusable rows were logged by keep_row, not emitted.
+    warned = [
+        r.getMessage() for r in caplog.records if "no valid price" in r.getMessage()
     ]
-    assert len(logged) == 2
-    assert any("99902" in m for m in logged)
-    assert any("99903" in m for m in logged)
+    assert len(warned) == 2
+    # No row reached the base parser's per-row error path.
+    assert not any("Failed to parse row" in r.getMessage() for r in caplog.records)
 
 
 def test_index_page_parses_all_11_stores():
@@ -339,6 +335,60 @@ def test_missing_index_blocks_raise(monkeypatch):
         crawler, "fetch_text", lambda url, **kwargs: "<html><body></body></html>"
     )
     assert list(crawler.iter_stores(datetime.date(2026, 12, 9))) == []
+
+
+def test_blocked_index_reraises_crawler_blocked(monkeypatch):
+    """Luna PR #213: a blocked index request must re-raise CrawlerBlocked,
+    not be swallowed as an empty crawl. An upstream block hidden behind a
+    successful-looking zero-store result reads as 'no price lists', which
+    it is not."""
+    crawler = CakovecCrawler()
+
+    def fake_fetch(url, **kwargs):
+        raise CrawlerBlocked(f"{CakovecCrawler.CHAIN}: blocked on {url}")
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    with pytest.raises(CrawlerBlocked):
+        list(crawler.iter_stores(datetime.date(2026, 12, 9)))
+
+
+def test_malformed_branch_csv_is_skipped_and_later_branches_still_crawl(
+    monkeypatch, caplog
+):
+    """Luna PR #213: a malformed or changed CSV aborts nothing. The branch
+    whose file fails to parse is logged and skipped; the stores yielded
+    after it are kept (the per-branch skip behavior the adapter documents).
+    cakovec-i is the FIRST branch on the index page, so a parse failure
+    there also proves the later branches still crawl."""
+    crawler = CakovecCrawler()
+    index_html = INDEX_HTML_FILE.read_text(encoding="utf-8")
+
+    def fake_fetch(url, **kwargs):
+        if url == CakovecCrawler.INDEX_URL:
+            return index_html
+        if url.endswith("/cjenik-roba-cakovec-i.csv"):
+            # Header without any barcode column: check_columns rejects it.
+            return "naziv;sifra;marka;maloprodajna_cijena\nSintetika;1;;;3.50\n"
+        if url.endswith("/cjenik-roba-sveta-marija.csv"):
+            return (FIXTURES / "cjenik-roba-sveta-marija.csv").read_text(
+                encoding="utf-8-sig"
+            )
+        raise RuntimeError(f"not found: {url}")
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    with caplog.at_level(logging.ERROR, logger="crawler.store.cakovec"):
+        stores = list(crawler.iter_stores(datetime.date(2026, 12, 9)))
+    # The malformed first branch is skipped; the good later branch still
+    # crawls (the other 9 branches have no fixture and fail to download).
+    assert [store.store_id for store in stores] == ["sveta-marija"]
+    assert len(stores[0].items) > 1000
+    # The parse failure was logged with the offending URL.
+    logged = [
+        r.getMessage()
+        for r in caplog.records
+        if r.levelno >= logging.ERROR and "Failed to parse" in r.getMessage()
+    ]
+    assert any("/cjenik-roba-cakovec-i.csv" in m for m in logged)
 
 
 def test_example_runner_reports_empty_result_without_indexing(monkeypatch, capsys):

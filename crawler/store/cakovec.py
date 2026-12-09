@@ -55,7 +55,8 @@ class CakovecCrawler(BaseCrawler):
     Rows with a price of 0 are not for sale (the chain publishes them without
     a price); they are skipped, the same way Ljekarne Srce does (none appear
     in the measured files, but the guard keeps a future 0 from logging a
-    warning per row).
+    warning per row). Rows with a missing or malformed price are rejected in
+    keep_row (logged), so no product is ever emitted without a valid price.
 
     Store identity comes from the index page, not the file (the file carries
     no store information): each pharmacy is a list item whose title states the
@@ -261,6 +262,11 @@ class CakovecCrawler(BaseCrawler):
         """
         try:
             entries = self.get_index()
+        except CrawlerBlocked:
+            # A blocked index is an upstream refusal, not an empty crawl:
+            # re-raise so crawl_chain marks the chain incomplete (same
+            # pattern as the per-branch download loop below).
+            raise
         except ValueError as e:
             # No blocks is a format break, not a normal gap.
             logger.info(f"No Ljekarna Čakovec price list: {e}")
@@ -279,8 +285,14 @@ class CakovecCrawler(BaseCrawler):
 
             # NN 132/2026 fixes the CSV delimiter to ";". A file that
             # changed it fails loudly in check_columns rather than
-            # parsing as one column.
-            store.items = self.parse_csv(text, delimiter=";")
+            # parsing as one column. A malformed file is a per-branch
+            # gap (documented above): log it and keep the other
+            # branches, the same way a failed download is handled.
+            try:
+                store.items = self.parse_csv(text, delimiter=";")
+            except Exception as e:
+                logger.error(f"Failed to parse {url}: {e}", exc_info=True)
+                continue
             logger.info(f"Ljekarna Čakovec {store.name}: {len(store.items)} products")
             yield store
 
@@ -291,11 +303,18 @@ class CakovecCrawler(BaseCrawler):
     def keep_row(self, row: dict[str, str]) -> bool:
         # Rows the chain publishes without a price (0.00) are not for
         # sale; skipping them keeps them out of the per-row error log.
-        # Only an explicitly valid zero price is skipped: a missing or
-        # malformed price parses as None and must not be silently dropped
-        # here — it follows the base parser's error handling instead.
+        # A missing or malformed price parses as None and is rejected
+        # here too: the price column is optional in the base parser, so
+        # a None price would otherwise slip past the zero-price check
+        # and be emitted as a product without a valid price. The
+        # rejection is logged, not silent (Luna finding, PR #213).
         price = self.parse_price(row.get("maloprodajna_cijena"), required=False)
-        if price is not None and price == 0:
+        if price is None:
+            logger.warning(
+                f"Row has no valid price, skipping: {row.get('maloprodajna_cijena')!r}"
+            )
+            return False
+        if price == 0:
             return False
         return True
 
