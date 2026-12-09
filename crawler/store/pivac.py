@@ -73,6 +73,14 @@ class PivacCrawler(BaseCrawler):
     # The "BAZNA_CIJENA" header states no date
     ANCHOR_PRICE_DATE = None
 
+    # cjena-crawler#228: tray notation in a product name — "N/1" or
+    # "N komada"/"N KOM" as a standalone token. The lookbehind keeps comma
+    # decimals and dots from joining the notation ("0,25/1" oil cans,
+    # "PAK.10/1"), so only a bare integer count matches.
+    TRAY_NOTATION = re.compile(
+        r"(?<![0-9.,])\d{1,3}\s*(?:/1\b|komada?\b|kom\b)", re.IGNORECASE
+    )
+
     def get_zip_url(self, date: datetime.date) -> str | None:
         """
         Find the ZIP for the date on its day page.
@@ -135,6 +143,11 @@ class PivacCrawler(BaseCrawler):
 
     def fix_product_data(self, data: dict) -> dict:
         on_special = data.pop("on_special", None)
+
+        # Before super(): it falls unit_price back to price, erasing whether
+        # the chain published a unit price (cjena-crawler#228).
+        data["quantity"] = self._normalize_piece_quantity(data)
+
         data = super().fix_product_data(data)
 
         # One price column plus a DA/NE flag: on sale rows the published price
@@ -143,6 +156,54 @@ class PivacCrawler(BaseCrawler):
             data["special_price"] = data["price"]
 
         return data
+
+    def _normalize_piece_quantity(self, data: dict) -> str:
+        """
+        Make piece-sold rows unambiguous for downstream (cjena-crawler#228).
+
+        pivac publishes rows sold as single pieces — eggs "JAJA M 10/1",
+        "JAJA M 10 komada*PIKO" — with a placeholder NETO_KOLIČINA (0,01 /
+        0,07 KOM, a per-piece weight or garbage) and no unit price. The
+        price is the per-piece price (0,18 € matches the 0,25 €/egg unit
+        price published on the comparable pack rows), but the tray notation
+        in the name made downstream read it as the pack total.
+
+        Such a row is normalized to quantity "1": one purchasable piece at
+        the published price. With no published unit price the base falls
+        unit_price back to price, so the row's per-base-unit price is the
+        published price either way — normalization changes only the junk
+        quantity, never a price.
+
+        A row keeps its published quantity when it has a published unit
+        price, a unit other than KOM, no tray notation in the name, or a
+        quantity that is not a placeholder fraction (0 < NETO < 1). Meat
+        rows with real weights are unaffected: they carry a unit price or
+        no tray notation, and the KOM gate excludes KG rows outright.
+
+        Args:
+            data: Row data as parsed by parse_csv_row (quantity/unit are
+                the raw published strings)
+
+        Returns:
+            The quantity to store: "1" for piece-sold rows, else the
+            published value unchanged.
+        """
+        quantity = (data.get("quantity") or "").strip()
+        if (
+            data.get("unit", "").strip().upper() != "KOM"
+            or data.get("unit_price") is not None
+            or not self.TRAY_NOTATION.search(data.get("product") or "")
+        ):
+            return quantity
+
+        try:
+            value = float(quantity.replace(",", "."))
+        except ValueError:
+            return quantity
+
+        if 0 < value < 1:
+            return "1"
+        return quantity
 
 
 if __name__ == "__main__":
