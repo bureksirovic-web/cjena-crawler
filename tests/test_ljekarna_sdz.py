@@ -13,24 +13,30 @@ The price, unit, brand, quantity, unit-price, availability and sale-flag
 mappings are pinned against the real fixtures (Luna FIX finding on PR
 #211), so a regression in any of them fails the suite. Rows whose retail
 price is missing or malformed are skipped by keep_row (Luna FIX finding
-on PR #211, second round), and the blank-EAN barcode fallback is pinned
-against synthetic rows.
+on PR #211, second round), a nonblank malformed price is logged before
+the row is skipped (third round), and the blank-EAN barcode fallback is
+pinned against synthetic rows.
 
 The index page is a static DNN document list; its links carry no
 human-readable text, so the store identity is reconstructed from the file
-name. The index-page and network paths are mocked; no test touches the
-network. The real saved index page is parsed once to prove the DNN markup
-is handled.
+name. A name slug containing an underscore does not shift the name and
+address fields (third round). The index-page and network paths are mocked;
+no test touches the network. The real saved index page is parsed once to
+prove the DNN markup is handled.
 """
 
 import csv
 import datetime
+import logging
+import runpy
+import sys
 from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 
 import pytest
 
+from crawler.store.base import BaseCrawler
 from crawler.store.ljekarna_sdz import LjekarnaSdzCrawler
 
 EVIDENCE = Path(__file__).resolve().parents[1] / "evidence" / "sdz-967"
@@ -543,3 +549,145 @@ def test_usluga_fixture_is_the_services_shape():
         "poseban_oblik_prodaje",
         "bazna_cijena",
     }
+
+
+# --- Luna FIX findings, third round (PR #211) ---------------------------
+
+
+def test_name_slug_with_underscore_does_not_shift_fields():
+    """A store-name slug containing an underscore is parsed structurally:
+    the address slug is hyphen-joined and carries no underscore, so it is
+    the token right before the tail and the name is everything before it.
+    Fixed underscore positions would shift the name and address into the
+    wrong fields (Luna FIX finding on PR #211)."""
+    assert LjekarnaSdzCrawler._parse_file_name(
+        "71474870971_LJEKARNA_BACVICE_KRALJA-ZVONIMIRA-2-21000-SPLIT_"
+        "002_ROBA_001_20261208_0951.CSV"
+    ) == (
+        "002",
+        "ROBA",
+        "20261208",
+        "LJEKARNA_BACVICE",
+        "KRALJA-ZVONIMIRA-2-21000-SPLIT",
+    )
+    # The older shape has the same rule (no OIB, no type segment).
+    assert LjekarnaSdzCrawler._parse_file_name(
+        "BILJNI_PREPARATI_ZAGREBACKA-13_007_001_20261117T080005.CSV"
+    ) == ("007", "", "20261117", "BILJNI_PREPARATI", "ZAGREBACKA-13")
+
+
+def test_malformed_file_names_are_skipped():
+    """A file name that does not carry the full structure of either shape
+    (missing OIB, name or address token) matches neither shape, so the
+    crawler skips it instead of inventing a store identity."""
+    # Current shape without an address token.
+    assert (
+        LjekarnaSdzCrawler._parse_file_name(
+            "71474870971_LJEKARNA_002_ROBA_001_20261208_0951.CSV"
+        )
+        is None
+    )
+    # Current shape without the OIB.
+    assert (
+        LjekarnaSdzCrawler._parse_file_name(
+            "LJEKARNA-BACVICE_KRALJA-ZVONIMIRA-2-21000-SPLIT_"
+            "002_ROBA_001_20261208_0951.CSV"
+        )
+        is None
+    )
+    # Older shape without an address token.
+    assert (
+        LjekarnaSdzCrawler._parse_file_name(
+            "BILJNI-PREPARATI_007_001_20261117T080005.CSV"
+        )
+        is None
+    )
+
+
+def test_get_index_underscore_name_keeps_store_identity(monkeypatch):
+    """End to end (mocked): a file whose name slug contains an underscore
+    still yields the correct store identity, not shifted fields."""
+    html = (
+        '<a href="/Files/71474870971_LJEKARNA_BACVICE_'
+        'KRALJA-ZVONIMIRA-2-21000-SPLIT_002_ROBA_001_20261208_0951.CSV"></a>'
+    )
+    crawler = LjekarnaSdzCrawler()
+    monkeypatch.setattr(crawler, "fetch_text", lambda url, **kw: html)
+    entries = crawler.get_index(datetime.date(2026, 12, 8))
+    assert len(entries) == 1
+    _, store = entries[0]
+    assert store.store_id == "002"
+    assert store.name == "Ljekarna_Bacvice"
+    assert store.street_address == "Kralja Zvonimira 2"
+    assert store.zipcode == "21000"
+    assert store.city == "Split"
+
+
+def test_malformed_nonblank_price_is_logged(crawler, caplog):
+    """A nonblank price that does not parse is malformed data, not an
+    unpublished price: keep_row logs it with the row identity before
+    skipping the row, so a corrupted feed surfaces instead of silently
+    publishing an incomplete price list (Luna FIX finding on PR #211)."""
+    row = {"naziv": "TEST", "sifra": "T9", "maloprodajna_cijena": "abc"}
+    with caplog.at_level(logging.WARNING, logger="crawler.store.ljekarna_sdz"):
+        assert crawler.keep_row(row) is False
+    assert any(
+        "abc" in record.message and "T9" in record.message for record in caplog.records
+    )
+
+
+def test_zero_and_blank_price_rows_skip_without_warning(crawler, caplog):
+    """Legitimate zero-price rows and blank prices stay silent skips;
+    only malformed nonblank data is logged."""
+    with caplog.at_level(logging.WARNING, logger="crawler.store.ljekarna_sdz"):
+        assert (
+            crawler.keep_row(
+                {"naziv": "A", "sifra": "1", "maloprodajna_cijena": "0.00"}
+            )
+            is False
+        )
+        assert (
+            crawler.keep_row({"naziv": "A", "sifra": "1", "maloprodajna_cijena": ""})
+            is False
+        )
+        assert crawler.keep_row({"naziv": "A", "sifra": "1"}) is False
+    assert caplog.records == []
+
+
+def test_main_without_published_lists_does_not_crash(monkeypatch, capsys):
+    """__main__ must not index stores[0] when the date has no published
+    lists: get_index raises, iter_stores yields nothing, and the block
+    prints a message instead of crashing (Luna FIX finding on PR #211)."""
+    monkeypatch.setattr(
+        BaseCrawler, "fetch_text", lambda self, url, **kw: "<html></html>"
+    )
+    # Drop the already-imported module so runpy re-executes it; leaving
+    # the stale copy in sys.modules emits a RuntimeWarning and would run
+    # the wrong module body.
+    monkeypatch.delitem(sys.modules, "crawler.store.ljekarna_sdz")
+    runpy.run_module("crawler.store.ljekarna_sdz", run_name="__main__")
+    assert "No price lists published" in capsys.readouterr().out
+
+
+def test_main_with_empty_store_list_does_not_crash(monkeypatch, capsys):
+    """A store that publishes an empty list (header only, no rows) must
+    not crash __main__ on items[0] (Luna FIX finding on PR #211)."""
+    day = f"{datetime.date.today():%Y%m%d}"
+    index_html = (
+        '<a href="/Files/71474870971_LJEKARNA-TEST_ULICA-1-21000-SPLIT_'
+        f'002_ROBA_001_{day}_0951.CSV"></a>'
+    )
+    header_only = "naziv;sifra;maloprodajna_cijena;barkod\n"
+
+    def fake_fetch(self, url, **kw):
+        if url == LjekarnaSdzCrawler.INDEX_URL:
+            return index_html
+        return header_only
+
+    monkeypatch.setattr(BaseCrawler, "fetch_text", fake_fetch)
+    monkeypatch.delitem(sys.modules, "crawler.store.ljekarna_sdz")
+    runpy.run_module("crawler.store.ljekarna_sdz", run_name="__main__")
+    out = capsys.readouterr().out
+    # The store is printed; the missing first item does not crash.
+    assert "Ljekarna Test" in out
+    assert "No price lists" not in out

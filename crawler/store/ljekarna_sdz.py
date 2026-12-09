@@ -91,12 +91,18 @@ class LjekarnaSdzCrawler(BaseCrawler):
     bundled free items. Rows whose retail price is missing or malformed
     are skipped too (Luna FIX finding on PR #211): they are not for sale
     either, and keeping them would emit a product without a valid price.
+    A nonblank malformed price is logged before the row is skipped, so a
+    corrupted feed surfaces instead of silently publishing an incomplete
+    price list.
 
     The store identity (name, street, number, postcode, city) is not stated
     anywhere else — the index-page links carry no human-readable text — so
     it is reconstructed from the diacritic-free upper-case slugs in the file
-    name. One outlet ("Biljni Preparati", Zagrebačka 13) publishes an
-    address slug with no postcode or city, so those stay empty for it.
+    name. The address slug is hyphen-joined and carries no underscore, so
+    it is one token and the name is whatever precedes it; a name slug
+    containing underscores therefore does not shift the fields. One outlet
+    ("Biljni Preparati", Zagrebačka 13) publishes an address slug with no
+    postcode or city, so those stay empty for it.
     """
 
     CHAIN = "sdz"
@@ -106,16 +112,25 @@ class LjekarnaSdzCrawler(BaseCrawler):
     # Polite to the retailer: at least two seconds between requests.
     REQUEST_DELAY = 2.0
 
-    # Current file name ends with "_NNN_ROBA|USLUGA_001_YYYYMMDD_HHMM.CSV";
+    # Current file name is "OIB_name_address_NNN_ROBA|USLUGA_001_YYYYMMDD_HHMM.CSV";
     # the date selects the daily file for a store and the middle segment is
-    # the file type.
+    # the file type. The address slug is hyphen-joined and carries no
+    # underscore, so it is exactly one token; the name is everything between
+    # the OIB and it, so a name slug containing underscores does not shift
+    # the fields (Luna FIX finding on PR #211).
     FILE_NAME_CURRENT = re.compile(
-        r"_(\d{3})_(ROBA|USLUGA)_\d{3}_([0-9]{8})_[0-9]{4}\.CSV$", re.IGNORECASE
+        r"^(?P<oib>\d{11})_(?P<name>.+)_(?P<address>[^_]+)_"
+        r"(?P<number>\d{3})_(?P<type>ROBA|USLUGA)_\d{3}_"
+        r"(?P<date>[0-9]{8})_[0-9]{4}\.CSV$",
+        re.IGNORECASE,
     )
-    # Older file name ends with "_NNN_001_YYYYMMDDTHHMMSS.CSV" (no OIB, no
-    # file-type segment); every such file is a goods file.
+    # Older file name is "name_address_NNN_001_YYYYMMDDTHHMMSS.CSV" (no OIB,
+    # no file-type segment); every such file is a goods file. The same
+    # single-token address rule as the current shape applies.
     FILE_NAME_OLD = re.compile(
-        r"_(\d{3})_\d{3}_([0-9]{8})T[0-9]{6}\.CSV$", re.IGNORECASE
+        r"^(?P<name>.+)_(?P<address>[^_]+)_"
+        r"(?P<number>\d{3})_\d{3}_(?P<date>[0-9]{8})T[0-9]{6}\.CSV$",
+        re.IGNORECASE,
     )
     # The address slug carries the postcode, e.g. "...-2-21000-SPLIT"; the
     # page itself does not state it.
@@ -253,19 +268,35 @@ class LjekarnaSdzCrawler(BaseCrawler):
         Returns:
             (store number, file type, date, name slug, address slug), or
             None when the name matches neither known shape. The file type is
-            "" for the older shape, which carries no type segment.
+            "" for the older shape, which carries no type segment. A name
+            that does not carry the full structure of either shape (missing
+            OIB, name or address token) matches neither and is skipped.
         """
-        match = LjekarnaSdzCrawler.FILE_NAME_CURRENT.search(file_name)
+        match = LjekarnaSdzCrawler.FILE_NAME_CURRENT.match(file_name)
         if match is not None:
-            tokens = file_name.split("_")
-            # Current shape: OIB, name, address, then the matched tail.
-            return match.group(1), match.group(2), match.group(3), tokens[1], tokens[2]
+            # Current shape: OIB, name, address, then the tail. The name is
+            # everything between the OIB and the address token, taken from
+            # the match rather than at fixed underscore positions, so a name
+            # slug containing underscores does not shift the fields (Luna FIX
+            # finding on PR #211).
+            return (
+                match["number"],
+                match["type"],
+                match["date"],
+                match["name"],
+                match["address"],
+            )
 
-        match = LjekarnaSdzCrawler.FILE_NAME_OLD.search(file_name)
+        match = LjekarnaSdzCrawler.FILE_NAME_OLD.match(file_name)
         if match is not None:
-            tokens = file_name.split("_")
-            # Older shape: name, address, then the matched tail.
-            return match.group(1), "", match.group(2), tokens[0], tokens[1]
+            # Older shape: name, address, then the tail; no file type.
+            return (
+                match["number"],
+                "",
+                match["date"],
+                match["name"],
+                match["address"],
+            )
 
         return None
 
@@ -386,10 +417,21 @@ class LjekarnaSdzCrawler(BaseCrawler):
         # A missing, blank or malformed price parses as None, which is
         # not 0, so it is rejected here too: a row without a valid
         # retail price must not be emitted (Luna FIX finding on PR #211).
+        # A nonblank price that parses as None is malformed data, not an
+        # unpublished price: it is logged with the row identity before
+        # being skipped, so a corrupted feed surfaces instead of silently
+        # publishing an incomplete price list (Luna FIX finding on PR
+        # #211). Blank prices and 0 prices stay silent skips.
+        raw = (row.get("maloprodajna_cijena") or "").strip()
         price = self.parse_price(row.get("maloprodajna_cijena"), required=False)
-        if price is None or price == 0:
+        if price is None:
+            if raw:
+                logger.warning(
+                    f"Skipping {row.get('sifra', '?')} {row.get('naziv', '?')!r}: "
+                    f"malformed price {raw!r}"
+                )
             return False
-        return True
+        return price != 0
 
     def parse_csv_row(self, row: dict) -> Product:
         # The current shape publishes "ean_barkod" as the full EAN-13 and
@@ -426,5 +468,12 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.DEBUG)
     crawler = LjekarnaSdzCrawler()
     stores = crawler.get_all_products(datetime.date.today())
-    print(stores[0])
-    print(stores[0].items[0])
+    # The date may have no published lists, and a store may publish an
+    # empty list; indexing into either would crash the run (Luna FIX
+    # finding on PR #211).
+    if stores:
+        print(stores[0])
+        if stores[0].items:
+            print(stores[0].items[0])
+    else:
+        print(f"No price lists published for {datetime.date.today()}")
