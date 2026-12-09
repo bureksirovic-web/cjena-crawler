@@ -133,6 +133,11 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # 2026-12-09: 1 webshop store, 7251 products, no rows dropped);
     # hand-update after the first full run (#23, #643 pattern).
     "vasezdravlje": (1, 7_251, 7_251),
+    # Ljekarne Joukhadar (bureksirovic-web/cjena-hr#966). Full evidence
+    # run 2026-12-09 (evidence/joukhadar-966/crawl-summary.txt: all 49
+    # branch latest.csv files, 360887 products); hand-update after the
+    # first full daily run (#23, #643 pattern).
+    "joukhadar": (49, 360_887, 360_887),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
