@@ -387,6 +387,85 @@ def test_iter_stores_yields_stores_with_items(monkeypatch):
     assert all(s.chain == "joukhadar" and s.store_type == "pharmacy" for s in stores)
 
 
+MALFORMED_INDEX_HTML = """
+<html><body>
+<div class="pricelist-index">
+  <div class="block pricelist-section" id="pricelist-001">
+    <div class="block-title"><strong>Ljekarnicka Jedinica I 001</strong>
+      <span>&middot; Ilica 229 10000 Zagreb</span></div>
+    <div class="block-content"><div class="actions-toolbar"><div class="primary">
+      <a class="action primary"
+         href="https://www.ljekarne-joukhadar.hr/cjenik/001/latest.csv">Preuzmi CSV</a>
+    </div></div></div>
+  </div>
+  <div class="block pricelist-section" id="pricelist-002">
+    <div class="block-title"><strong>Ljekarna Bez Postanskog 002</strong>
+      <span>&middot; Ulica Bez Broja</span></div>
+    <div class="block-content"><div class="actions-toolbar"><div class="primary">
+      <a class="action primary"
+         href="https://www.ljekarne-joukhadar.hr/cjenik/002/latest.csv">Preuzmi CSV</a>
+    </div></div></div>
+  </div>
+  <div class="block pricelist-section" id="pricelist-003">
+    <div class="block-title"><strong>Ljekarna Bez Adrese 003</strong></div>
+    <div class="block-content"><div class="actions-toolbar"><div class="primary">
+      <a class="action primary"
+         href="https://www.ljekarne-joukhadar.hr/cjenik/003/latest.csv">Preuzmi CSV</a>
+    </div></div></div>
+  </div>
+</div>
+</body></html>
+"""
+
+
+def test_get_index_skips_branches_with_malformed_address(monkeypatch):
+    """A branch whose address cannot be parsed into city + postcode is
+    skipped instead of becoming a store with empty city and postcode and
+    the full address in street_address (Luna finding 1, PR #209)."""
+    crawler = JoukhadarCrawler()
+    monkeypatch.setattr(crawler, "fetch_text", lambda url, **kw: MALFORMED_INDEX_HTML)
+    entries = crawler.get_index()
+    # Only the well-formed block 001 survives; 002 has no postcode and
+    # 003 has no address span at all.
+    assert [store.store_id for _, store in entries] == ["001"]
+    store = entries[0][1]
+    assert store.city == "Zagreb"
+    assert store.zipcode == "10000"
+    assert store.street_address == "Ilica 229"
+
+
+def test_iter_stores_raises_on_empty_index(monkeypatch):
+    """An empty or changed index page (no recognizable branch blocks)
+    raises instead of logging and yielding zero stores as success
+    (Luna finding 2, PR #209)."""
+    crawler = JoukhadarCrawler()
+    monkeypatch.setattr(
+        crawler,
+        "fetch_text",
+        lambda url,
+        **kw: "<html><body><div class='notice'>Site down</div></body></html>",
+    )
+    with pytest.raises(ValueError, match="No branch price list"):
+        list(crawler.iter_stores(datetime.date(2026, 12, 9)))
+
+
+def test_iter_stores_raises_on_changed_index_markup(monkeypatch):
+    """The same failure when the markup changed: blocks exist but under
+    a different selector, so the index yields no entries."""
+    crawler = JoukhadarCrawler()
+    changed = """
+<html><body>
+  <div class="pricelist-section-v2" id="pricelist-001">
+    <div class="block-title"><strong>Ljekarnicka Jedinica I 001</strong>
+      <span>&middot; Ilica 229 10000 Zagreb</span></div>
+  </div>
+</body></html>
+"""
+    monkeypatch.setattr(crawler, "fetch_text", lambda url, **kw: changed)
+    with pytest.raises(ValueError, match="No branch price list"):
+        list(crawler.iter_stores(datetime.date(2026, 12, 9)))
+
+
 def test_iter_stores_skips_undownloadable_branch(monkeypatch):
     """A branch whose file cannot be downloaded is logged and skipped;
     the other stores are still yielded."""

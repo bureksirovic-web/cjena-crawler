@@ -175,14 +175,17 @@ class JoukhadarCrawler(BaseCrawler):
         address = addr_el.get_text(strip=True).lstrip("·").strip() if addr_el else ""
         m = self.ADDRESS_PATTERN.match(address)
         if m is None:
+            # An unparseable address would leave the store with empty
+            # city and postcode and the full address in street_address,
+            # so the app shows a malformed location (Luna finding 1,
+            # PR #209). Skip the branch instead; the warning names it.
             logger.warning(
                 f"Store block {store_id} has no parsable address: {address!r}"
             )
-            street, zipcode, city = address, "", ""
-        else:
-            street = m.group("street")
-            zipcode = m.group("zipcode")
-            city = m.group("city")
+            return None
+        street = m.group("street")
+        zipcode = m.group("zipcode")
+        city = m.group("city")
 
         return Store(
             chain=self.CHAIN,
@@ -206,13 +209,19 @@ class JoukhadarCrawler(BaseCrawler):
 
         Raises:
             CrawlerBlocked: Upstream is refusing our requests.
+            ValueError: The index page carries no branch block. An
+                empty index result means the page markup changed (or
+                the page is empty); raising fails the run visibly
+                instead of silently yielding zero stores as success
+                (Luna finding 2, PR #209).
         """
         try:
             entries = self.get_index()
-        except ValueError as e:
-            # No blocks is a format break, not a normal gap.
-            logger.info(f"No Joukhadar price list: {e}")
-            return
+        except ValueError:
+            # An empty index is a format break, not a normal gap:
+            # propagate so the run fails visibly (Luna finding 2,
+            # PR #209) rather than logging and returning success.
+            raise
 
         for url, store in entries:
             try:
