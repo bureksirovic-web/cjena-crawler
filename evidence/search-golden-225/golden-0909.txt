@@ -1,0 +1,82 @@
+
+'mlijeko' @ zadar
+  FAIL 8126: ABC UHT Mlijeko 2,8% | 68G ČOKSA ČOK MLIJEKO | NIVEA BODY MLIJEKO
+  PASS 8127: 1L FARMER MLIJEKO 2,8% | MLIJEKO MILKLAND2,8%mm 1l | MLIJEKO TRAJNO 2,8% 1 L T!
+
+'mlijeka' @ zadar
+  FAIL 8126: MAITO PJENJAČ MLIJEKA CRNA | DOZATOR MLIJEKA TAVOLA *BD | JURA HLAD. MLIJEKA CC1L CRNI
+  PASS 8127: Križevačka mljekara Trajno mli | 1L FARMER MLIJEKO 2,8% | MLIJEKO MILKLAND2,8%mm 1l
+
+'mlijeko' @ osijek
+  FAIL 8126: 1L FARMER MLIJEKO 2,8% | ABC UHT Mlijeko 2,8% | 68G ČOKSA ČOK MLIJEKO
+  PASS 8127: Trajno mlijeko 2,8% | 1L FARMER MLIJEKO 2,8% | ABC UHT Mlijeko 2,8%
+
+'kava' @ split
+  PASS 8126: BIJELA KAVA M | Mljevena kava | Gloria Minas kava XXL
+  PASS 8127: KAVA GOLDEN 200g | ULTRA-KAVA 250g | KAVA KLASIK 250g
+
+'kava' @ zagreb
+  PASS 8126: BIJELA KAVA | KAVA ULTRA | Mljevena kava
+  PASS 8127: KAVA GOLDEN 200g | KAVA KLASIK 250g | KAVA ULTRA
+
+'kruh' @ osijek
+  FAIL 8126: BO Kruh bijeli | FIT KRUH ND 400g | KUTIJA ZA KRUH
+  PASS 8127: BO Kruh bijeli | FIT KRUH ND 400g | KRUH PANJ 400g
+
+'jaja' @ zagreb
+  PASS 8126: Jaja | EMOJI JAJA | JAJA SET
+  PASS 8127: Jaja | EMOJI JAJA | JAJA SET
+
+'maslac' @ zagreb
+  PASS 8126: Pilos maslac | Maslac | DUKAT MASLAC 250 g
+  PASS 8127: Pilos maslac | Maslac | DUKAT MASLAC 250 g
+
+'ulje' @ zagreb
+  FAIL 8126: ULJE ATF-MAX 1/1 | Bučino ulje | CBDREAM ULJE 3% 3#
+  PASS 8127: 1L TENA SUNCOKRETOVO ULJE | Zora Suncokretovo ulje | ULJE SUNCOKRET 1l*SOLE
+
+'suncokretovo ulje' @ zagreb
+  PASS 8126: 1L TENA SUNCOKRETOVO ULJE | Zora Suncokretovo ulje | Suncokretovo ulje 1l
+  PASS 8127: 1L TENA SUNCOKRETOVO ULJE | Zora Suncokretovo ulje | Suncokretovo ulje 1l
+
+'paracetamol' @ zagreb
+  FAIL 8126: 
+  PASS 8127: PRCT.PHARMAS 20X500MG,PHARMAS,
+
+'brašno' @ zagreb
+  PASS 8126: BRAŠNO OŠTRO 1KG T! | BRAŠNO GLATKO 1KG T! | BRAŠNO GLATKO 5KG T!
+  PASS 8127: BRAŠNO OŠTRO 1KG T! | BRAŠNO GLATKO 1KG T! | BRAŠNO GLATKO 5KG T!
+
+'šećer' @ zagreb
+  PASS 8126: ŠEĆER 1KG (10) | SECER BIJELI 1 KG VIRO | ŠEĆER 25/1
+  PASS 8127: ŠEĆER 1KG (10) | SECER BIJELI 1 KG VIRO | ŠEĆER 25/1
+
+'riža' @ zagreb
+  PASS 8126: 1KG RIOPAK RIŽA DUGO ZRNO PVC | RIŽA 950g ŠAFRAM | COKOLADA MIKADO RIZA 300 G
+  PASS 8127: 1KG RIOPAK RIŽA DUGO ZRNO PVC | RIŽA 950g ŠAFRAM | COKOLADA MIKADO RIZA 300 G
+
+'jogurt' @ split
+  PASS 8126: JOGURT GASTRO | JOGURT 2,8% 1kg | Jogurt musli mix
+  PASS 8127: JOGURT GASTRO | JOGURT 2,8% 1kg | Jogurt musli mix
+
+'detergent' @ zagreb
+  PASS 8126: Blitz detergent aromatic 3kg | GENOLL P.P. Eko detergent 500m | DETERGENT LIKVI 500ml FRESH
+  PASS 8127: Blitz detergent aromatic 3kg | GENOLL P.P. Eko detergent 500m | DETERGENT LIKVI 500ml FRESH
+
+'bilježnica' @ osijek
+  PASS 8126: BILJEŽNICA A5/K | BILJEŽNICA A4/K | BILJEŽNICA A4
+  PASS 8127: BILJEŽNICA A5/K | BILJEŽNICA A4/K | BILJEŽNICA A4
+
+'zobeno mlijeko' @ djakovo
+  PASS 8126: NAPITAK ZOB 1L O'PLANT | BOOM BOX BIO NAPITAK ZOB 1L | Alpro napitak od zobi 1 l
+  PASS 8127: NAPITAK ZOB 1L O'PLANT | BOOM BOX BIO NAPITAK ZOB 1L | Alpro napitak od zobi 1 l
+
+'gljive' @ djakovo
+  PASS 8126: DODAT FANT 45 g UMAK OD GLJIVA | GLJIVE DESPAR 400 g | RETRO KUGLICE GLJIVE
+  PASS 8127: DODAT FANT 45 g UMAK OD GLJIVA | GLJIVE DESPAR 400 g | RETRO KUGLICE GLJIVE
+
+'deterdžent za suđe' @ zadar
+  PASS 8126: SCALA DETERDZENT ZA SUDE 2 L L | 5L ČARLI DETERDŽENT ZA SUĐE | 10L ČARLI DETERDŽENT ZA SUĐE
+  PASS 8127: SCALA DETERDZENT ZA SUDE 2 L L | 5L ČARLI DETERDŽENT ZA SUĐE | 10L ČARLI DETERDŽENT ZA SUĐE
+
+SCORE 8126=14/20  8127=20/20

@@ -144,6 +144,13 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # branch latest.csv files, 360887 products); hand-update after the
     # first full daily run (#23, #643 pattern).
     "joukhadar": (49, 360_887, 360_887),
+    # Istarske ljekarne (bureksirovic-web/cjena-hr#971). Full-chain counts
+    # measured on the live site 2026-12-09 (evidence/istarske-971/): all 13
+    # branch CSVs downloaded (131,362 price rows, 0 missing naziv/sifra/
+    # price, no zero prices); products counts distinct sifra (27,033) since
+    # ChainWriter dedupes by product_id. Hand-update after the first full
+    # run (#23, #643 pattern).
+    "istarske": (13, 27_033, 131_362),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.

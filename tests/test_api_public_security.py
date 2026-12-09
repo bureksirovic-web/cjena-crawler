@@ -57,6 +57,33 @@ with patch.object(settings, 'get_db', wraps=settings.get_db) as get_db:
     assert process.returncode == 0, process.stderr
 
 
+def test_missing_category_index_warns_without_blocking_startup():
+    script = """
+from unittest.mock import AsyncMock
+from fastapi.testclient import TestClient
+from service import main
+
+main.db = None
+main.v2_db = AsyncMock()
+main.v2_db.fetchval.return_value = False
+with TestClient(main.app) as client:
+    assert client.get('/health').status_code == 200
+main.v2_db.fetchval.assert_awaited_once()
+sql, name = main.v2_db.fetchval.await_args.args
+assert 'pg_catalog.pg_index' in sql
+assert name == 'public.idx_chain_products_category_trgm'
+"""
+    process = subprocess.run(
+        [sys.executable, "-c", script],
+        env={**os.environ, "PUBLIC_MODE": "1", "REG_DB_DSN": ""},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert process.returncode == 0, process.stderr
+    assert "idx_chain_products_category_trgm is missing or invalid" in process.stderr
+
+
 def test_auth_cache_drops_misses_then_least_recently_used_hits(monkeypatch):
     from service.routers import auth
 

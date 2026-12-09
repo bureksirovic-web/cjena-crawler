@@ -307,6 +307,33 @@ v2_db = settings.get_v2_db()
 # endpoint resolves settings.get_reg_db() per request, so tests can rebind.
 
 
+async def _warn_if_search_index_missing() -> None:
+    index_name = "idx_chain_products_category_trgm"
+    try:
+        available = await v2_db.fetchval(
+            """
+            SELECT EXISTS (
+                SELECT 1 FROM pg_catalog.pg_index
+                WHERE indexrelid = to_regclass($1)
+                  AND indrelid = to_regclass('public.chain_products')
+                  AND indisvalid
+            )
+            """,
+            f"public.{index_name}",
+        )
+    except Exception:
+        logging.warning(
+            "Could not check the search index %s", index_name, exc_info=True
+        )
+        return
+    if not available:
+        logging.warning(
+            "Search index %s is missing or invalid; category searches may be slow. "
+            "See service/db/migrations/889_search_category_trgm.sql.",
+            index_name,
+        )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Lifespan context manager to handle startup and shutdown events."""
@@ -317,6 +344,7 @@ async def lifespan(app: FastAPI):
             if not settings.skip_create_tables:
                 await db.create_tables()
         await v2_db.connect()
+        await _warn_if_search_index_missing()
         if settings.reg_db_dsn.strip():
             await reg_db.connect()
         else:
