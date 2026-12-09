@@ -40,7 +40,9 @@ def _abbreviations() -> dict[str, list[str]]:
     try:
         source = path.open(encoding="utf-8")
     except FileNotFoundError:
-        logging.getLogger(__name__).warning("Search abbreviations unavailable: %s", path)
+        logging.getLogger(__name__).warning(
+            "Search abbreviations unavailable: %s", path
+        )
         return {}
     with source:
         for row in csv.DictReader(

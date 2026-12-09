@@ -322,7 +322,9 @@ async def _warn_if_search_index_missing() -> None:
             f"public.{index_name}",
         )
     except Exception:
-        logging.warning("Could not check the search index %s", index_name, exc_info=True)
+        logging.warning(
+            "Could not check the search index %s", index_name, exc_info=True
+        )
         return
     if not available:
         logging.warning(

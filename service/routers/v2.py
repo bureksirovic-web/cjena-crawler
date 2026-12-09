@@ -84,7 +84,12 @@ from service.compare_trip import (
 )
 from service.config import settings
 from service.db.psql import MATCH_EXPR_SQL
-from service.listing_queries import ListingRules, fold_name, is_milk_query, listing_rules
+from service.listing_queries import (
+    ListingRules,
+    fold_name,
+    is_milk_query,
+    listing_rules,
+)
 from service.product_info import canonical_ean, fetch_product_info
 from service.search_relevance import (
     MILK_SWEETS,
