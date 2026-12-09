@@ -99,6 +99,7 @@ from service.pack_size import (
     _normalise_unit,
     _parse_quantity,
     canonicalise_pack,
+    is_notebook,
     is_piece_goods,
 )
 from service.price_flags import (
@@ -1008,7 +1009,9 @@ def _aggregate_chains(
             "unit": unit,
             "raw_unit": raw_unit,
             "quantity": (
-                None if piece_goods and base_quantity is None else _s(head["quantity"])
+                None
+                if (piece_goods and base_quantity is None) or is_notebook(head["name"])
+                else _s(head["quantity"])
             ),
             "base_quantity": _f(base_quantity),
             "min_price": _f(min_price),
@@ -1171,12 +1174,15 @@ def _cheapest_price_rows(
 def _product_payload(
     product: dict[str, Any], chains_rows: list[dict[str, Any]]
 ) -> dict[str, Any]:
+    notebook = is_notebook(product["name"]) or any(
+        is_notebook(row.get("name")) for row in chains_rows
+    )
     return {
         "ean": product["ean"],
         "name": product["name"],
         "brand": product["brand"],
-        "unit": product["unit"],
-        "quantity": _f(product["quantity"]),
+        "unit": "kom" if notebook else product["unit"],
+        "quantity": None if notebook else _f(product["quantity"]),
         "base_quantity": None,  # filled per chain below; product-level in base units:
         "chains": chains_rows,
     }
@@ -1471,9 +1477,9 @@ async def _search_matched_product_ids(
             f"{expr} LIKE '%' || lower(immutable_unaccent($4)) || '%' ESCAPE '\\'"
         )
         if rules.anchor:
-            # Use the indexed drink anchor and score against the plant name.
-            # The retailer's full name must also satisfy the alias rule below.
-            args[0] = f"{rules.anchor} {fold_name(q.split()[0])}"
+            # Use the indexed anchor, then check the full retailer name.
+            if rules.anchor == "napitak":
+                args[0] = f"{rules.anchor} {fold_name(q.split()[0])}"
         elif query_folded in _TOMATO_FORMS:
             # Singular and plural labels share a lexical match tier. Keep
             # processed forms and gardening supplies below fresh produce.
@@ -2077,7 +2083,7 @@ async def search_products(
     degraded = False
     fuzzy_match = False
     matched: list[tuple[int, float]] = []
-    # Plant aliases have a dedicated lexical lookup for the requested drink.
+    # Anchored intents use lexical lookup with a required product name.
     match_modes = (False, True) if fuzzy and not rules.anchor else (False,)
     for use_fuzzy in match_modes:
         try:
@@ -2106,7 +2112,9 @@ async def search_products(
         chain_codes,
         include_unavailable,
         store_ids=store_ids,
-        listing_filter=rules if rules.excluded_category else None,
+        listing_filter=rules
+        if rules.required_name or rules.excluded_category
+        else None,
     )
     if town is not None:
         products = _apply_town_relevance_tiering(products, query)
