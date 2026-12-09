@@ -230,7 +230,9 @@ def test_milk_listing_rules_cover_variants(query):
 def test_milk_variants_keep_dairy_intent_in_route(api, query):
     names = [row["name"] for row in _search(api, query)["products"]]
     assert names[0] == "PUNOMASNO MLIJEKO 1 L"
-    assert all("KOKOSOVO" not in name and "LOSION" not in name for name in names)
+    assert all(
+        word not in name for name in names for word in ("KOKOSOVO", "LOSION", "ČOKSA")
+    )
 
 
 @pytest.mark.parametrize(

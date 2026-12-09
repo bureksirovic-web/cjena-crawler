@@ -1417,8 +1417,6 @@ _MILK_COSMETIC_RE = re.compile(r"\b(?:" + _MILK_COSMETIC_WORDS + ")")
 # As in _latest_prices, only the newest row on or before the requested date
 # can qualify. Keep the eligibility check a per-listing index probe.
 _SEARCH_PRICE_SCOPE_SQL = """
-    AND EXISTS (
-        SELECT 1
         FROM public.prices p
         WHERE p.chain_product_id = cp.id
           AND p.store_id = ANY({stores}::int[])
@@ -1432,8 +1430,6 @@ _SEARCH_PRICE_SCOPE_SQL = """
                 AND newer.price_date > p.price_date
                 AND newer.price_date <= {date}::date
           )
-        OFFSET 0
-    )
 """
 
 
@@ -1477,6 +1473,7 @@ async def _search_matched_product_ids(
     score = f"1 - ({expr} <-> {folded_q})"
     query_folded = _fold_diacritics(q)
     group_order = "score DESC, cp.product_id"
+    price_breaks_ties = False
     if basket_patterns is not None:
         args.extend(basket_patterns)
         predicate = f"{expr} ~ $4 AND {name_expr} ~ $5"
@@ -1532,6 +1529,7 @@ async def _search_matched_product_ids(
             if markers is not None:
                 args.append(markers.pattern.replace(r"\b", r"\y"))
                 preferred += f" AND {name_expr} !~ ${len(args)}"
+            price_breaks_ties = _staple_variant_marker(q, patterns) is not None
             tier = (
                 f"CASE WHEN {preferred} THEN 3"
                 f" WHEN {name_match} OR {category_match} THEN 2 ELSE 1 END"
@@ -1583,17 +1581,31 @@ async def _search_matched_product_ids(
             # PostgreSQL uses \y for the word boundary in these internal rules.
             args.append(pattern.replace(r"\b", r"\y"))
             predicate += f" AND {expression} {operator} ${len(args)}"
-    scope_clause = ""
+    price_join = scope_clause = ""
     if store_ids is not None:
-        scope_clause = _SEARCH_PRICE_SCOPE_SQL.format(
-            eff=_EFF.format(a="p"),
+        effective_price = _EFF.format(a="p")
+        price_scope = _SEARCH_PRICE_SCOPE_SQL.format(
+            eff=effective_price,
             stores=f"${len(args) + 1}",
             date=f"${len(args) + 2}",
             unavailable=f"${len(args) + 3}",
         )
         args.extend((store_ids, price_date, include_unavailable))
+        if price_breaks_ties:
+            # Keep staple variants in the same tier. Use their eligible town
+            # prices before LIMIT, matching the response's price tiebreaker.
+            price_join = f"""
+                CROSS JOIN LATERAL (
+                    SELECT MIN({effective_price}) AS min_price {price_scope}
+                ) offer
+            """
+            scope_clause = "AND offer.min_price IS NOT NULL"
+            group_order = "tier DESC, MIN(offer.min_price), score DESC, cp.product_id"
+        else:
+            scope_clause = f"AND EXISTS (SELECT 1 {price_scope} OFFSET 0)"
     eligible = f"""
         FROM public.chain_products cp
+        {price_join}
         WHERE cp.product_id IS NOT NULL
           AND {predicate}
           AND ($2::int[] IS NULL OR cp.chain_id = ANY($2::int[]))
@@ -1912,21 +1924,32 @@ def _marker_regex(excluded: tuple[str, ...]) -> re.Pattern[str] | None:
     return _MARKER_REGEX_CACHE[excluded]
 
 
+def _staple_variant_marker(query: str, patterns: list[str]) -> str | None:
+    """Find a marker that can describe a legitimate single-word staple variant."""
+    if len(patterns) != 1:
+        return None
+
+    term = patterns[0].replace(r"\m", r"\b").replace(r"\M", r"\b")
+    if re.fullmatch(term, "kava"):
+        return "filter"
+    if is_milk_query(query) or re.fullmatch(term, "ulje"):
+        return "za"
+    return None
+
+
 def _query_marker_regex(query: str) -> re.Pattern[str] | None:
     words = _fold_diacritics(query).split()
     excluded = tuple(marker for marker in _ACCESSORY_MARKER_WORDS if marker in words)
     patterns = word_patterns(query)
-    if len(patterns) != 1:
-        return _marker_regex(excluded)
-
-    term = patterns[0].replace(r"\m", r"\b").replace(r"\M", r"\b")
-    if re.fullmatch(term, "kava"):
+    marker = _staple_variant_marker(query, patterns)
+    if marker == "filter":
         # Filter coffee is a staple. "Za" still catches coffee filters.
         return _marker_regex((*excluded, "filter"))
-    if "za" in excluded or not (is_milk_query(query) or re.fullmatch(term, "ulje")):
+    if marker != "za":
         return _marker_regex(excluded)
 
     # "Za" before the staple signals an accessory, as in "filter za ulje".
+    term = patterns[0].replace(r"\m", r"\b").replace(r"\M", r"\b")
     other_markers = _marker_regex((*excluded, "za"))
     pattern = rf"\bza\s+{term}"
     if other_markers is not None:
