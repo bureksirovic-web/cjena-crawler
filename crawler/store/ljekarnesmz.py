@@ -1,6 +1,7 @@
 import datetime
 import logging
 import re
+from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
@@ -195,7 +196,14 @@ class LjekarnesmzCrawler(BaseCrawler):
             store = self._store_from_block(block, filename)
             if store is None:
                 continue
-            entries.append((str(link["href"]), store))
+            # Resolve the link against INDEX_URL (Luna #215 finding): the
+            # page publishes absolute URLs today (measured 2026-12-09),
+            # but the crawler docs describe the download link as a
+            # query-only URL (?bazna_cijena_vazeci=<oznaka>&vrsta=roba),
+            # which would fail to download passed through unchanged.
+            # urljoin leaves absolute URLs untouched and resolves a
+            # query-only href against the index, so both forms work.
+            entries.append((urljoin(self.INDEX_URL, str(link["href"])), store))
 
         if not entries:
             raise ValueError(

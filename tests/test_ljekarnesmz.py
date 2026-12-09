@@ -440,6 +440,36 @@ def test_index_skips_blocks_without_address_or_name(monkeypatch):
     assert "LjekarnaNormal" in store_ids
 
 
+def test_query_only_index_href_is_resolved_against_index_url(monkeypatch):
+    """A query-only href — the form the crawler docs describe for the
+    download link — is resolved against INDEX_URL, so the entry carries
+    an absolute download URL instead of a bare query string that would
+    fail to download. Absolute hrefs (the live page's form, measured
+    2026-12-09) pass through urljoin unchanged."""
+    html = (
+        '<details class="sid-object sid-fold" data-sid-location="LjekarnaQ">'
+        "<summary><h2>Ljekarna Q</h2>"
+        '<span class="sid-object__meta">Testna ulica 1, 10000 Zagreb'
+        " · Oznaka: LjekarnaQ</span></summary>"
+        '<div class="sid-fold__body"><div class="sid-current">'
+        '<p class="sid-current__file"><a'
+        ' href="?bazna_cijena_vazeci=LjekarnaQ&amp;vrsta=roba">'
+        "85377178926_ljekarna_q_ljekarnaq_roba_0020_20261208_1000.csv"
+        "</a></p></div></div></details>"
+    )
+    crawler = LjekarnesmzCrawler()
+    monkeypatch.setattr(crawler, "fetch_text", lambda url, **kwargs: html)
+    entries = crawler.get_index(datetime.date(2026, 12, 8))
+
+    assert len(entries) == 1
+    url, store = entries[0]
+    assert (
+        url
+        == "https://ljekarnesmz.hr/bazne-cijene/?bazna_cijena_vazeci=LjekarnaQ&vrsta=roba"
+    )
+    assert store.store_id == "LjekarnaQ"
+
+
 def test_store_id_falls_back_to_block_attribute(monkeypatch):
     """A block whose meta span carries no "Oznaka:" takes its store ID
     from the data-sid-location attribute instead."""
