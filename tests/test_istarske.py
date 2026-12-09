@@ -521,3 +521,6 @@ def test_iter_stores_stamps_published_date(monkeypatch):
     for store in stores:
         assert len(store.items) == 1
         assert store.items[0].published_date == expected[store.store_id]
+
+
+# ci re-trigger 2026-12-09 (PR #210; empty commit 53e2f72 did not fire pull_request synchronize)
