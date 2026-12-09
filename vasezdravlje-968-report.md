@@ -103,3 +103,16 @@ crawled. No schema, port, or service change.
 
 - None blocking. First full daily run will establish the real baseline for
   `EXPECTED` (hand-update then, per #23/#643).
+## Addendum (CI run 1, gitleaks fail → fix)
+
+The first CI run failed gitleaks: the saved evidence page
+`objava-cjenika.html` carried the chain's public reCAPTCHA **site key**
+(`data-recaptcha-site-key="..."`), which gitleaks flags as a generic-api-key.
+The site key is public by design (it is embedded in every visitor's page),
+but to keep the scan clean without broadening `.github/workflows/gitleaksignore`
+(a file this lane does not own), the attribute was stripped from the saved
+evidence copy and the commit amended + force-pushed on the unmerged lane
+branch (history stays clean; the key never entered a merged commit). The
+evidence file keeps everything relevant: the goods/usluge links, the dated
+exports and the page structure. Local `gitleaks git .` then reports
+"no leaks found"; CI gitleaks passed on the amended commit (run 48201506546).
