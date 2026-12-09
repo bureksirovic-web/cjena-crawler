@@ -91,6 +91,18 @@ class PivacCrawler(BaseCrawler):
     # rows keep main's published quantity untouched.
     EGG_NAME = re.compile(r"\bJAJ[AE]", re.IGNORECASE)
 
+    # cjena-crawler#229 round 10 (Luna): the pack-total discriminator is
+    # restricted to the *PIVAC product family. A source scan of the
+    # 2026-12-08 price list (190 store files, 1,775,360 rows) found
+    # exactly 950 egg rows matching the count/100 discriminator shape,
+    # ALL of them *PIVAC (5 distinct names: JAJA 10, JAJA M 20, JAJA M 30,
+    # JAJA S 20, JAJA S 30 komada*PIVAC) and zero non-PIVAC rows — so the
+    # family check keeps every genuine pack-total row and stops the
+    # discriminator from keeping a genuine piece-sold egg row outside the
+    # family (e.g. "JAJA M 10 komada*XYZ" at NETO 0,1) that happens to
+    # match the placeholder shape.
+    PIVAC_FAMILY = re.compile(r"PIVAC", re.IGNORECASE)
+
     def get_zip_url(self, date: datetime.date) -> str | None:
         """
         Find the ZIP for the date on its day page.
@@ -205,17 +217,27 @@ class PivacCrawler(BaseCrawler):
         (NETO 0,2) is a whole 20-pack, and setting quantity "1" would
         claim one egg costs 2,64 €. The discriminator is product-specific
         evidence, not the published price: pivac encodes a pack count into
-        NETO as count/100 (10 -> 0,1; 20 -> 0,2; 30 -> 0,3). When NETO*100
-        equals the integer count in the tray notation (count >= 2), the
-        row is a pack total and keeps its quantity. No egg piece-sold row
-        matches count/100, so the published price is not used as a gate.
+        NETO as count/100 (10 -> 0,1; 20 -> 0,2; 30 -> 0,3). A row keeps
+        its published quantity ONLY when the *PIVAC product family check
+        also holds: the name contains "PIVAC" (case-insensitive), count >=
+        2, and NETO*100 equals the integer count in the tray notation.
+        Round-10 (Luna) restricted the exception to the *PIVAC family:
+        without it, a genuine piece-sold egg row outside the family (e.g.
+        "JAJA M 10 komada*XYZ" at NETO 0,1) could match the placeholder
+        shape and be kept as a pack total. A source scan of the
+        2026-12-08 price list (190 store files, 1,775,360 rows) backs the
+        restriction with zero regression: exactly 950 egg rows match the
+        count/100 discriminator shape, ALL of them are *PIVAC (5 distinct
+        names), and zero non-PIVAC rows match. Non-PIVAC egg rows with a
+        matching NETO fall through to the "1" normalization. The published
+        price is still not used as a gate.
 
         An egg row keeps its published quantity when it has a published
         unit price, a unit other than KOM, no tray notation in the name, a
         quantity that is not a placeholder fraction (0 < NETO < 1), or a
-        NETO of count/100. Meat rows with real weights are unaffected:
-        they carry a unit price or no tray notation, and the KOM gate
-        excludes KG rows outright.
+        NETO of count/100 on a *PIVAC-family row. Meat rows with real
+        weights are unaffected: they carry a unit price or no tray
+        notation, and the KOM gate excludes KG rows outright.
 
         Args:
             data: Row data as parsed by parse_csv_row (quantity/unit are
@@ -247,13 +269,21 @@ class PivacCrawler(BaseCrawler):
         if not 0 < value < 1:
             return quantity
 
-        # Pack-total discriminator (cjena-crawler#229, Luna S2): pivac
-        # encodes a pack count into NETO as count/100. When NETO*100 equals
-        # the integer count in the tray notation (count >= 2), the published
-        # price is the pack total and the row keeps its quantity; every
-        # other gate-matched row is a single purchasable unit.
+        # Pack-total discriminator (cjena-crawler#229, Luna S2 + round-10
+        # restriction): pivac encodes a pack count into NETO as count/100.
+        # The exception is restricted to the *PIVAC family — a row keeps
+        # its published quantity only when the name contains "PIVAC"
+        # (case-insensitive), count >= 2, and NETO*100 equals the integer
+        # count in the tray notation; every other gate-matched row is a
+        # single purchasable unit. The 2026-12-08 source scan (950
+        # matching rows, all *PIVAC, 0 non-PIVAC) shows the restriction
+        # keeps every genuine pack-total row.
         count = int(match.group(1))
-        if count >= 2 and abs(value * 100 - count) < 1e-6:
+        if (
+            count >= 2
+            and abs(value * 100 - count) < 1e-6
+            and self.PIVAC_FAMILY.search(product) is not None
+        ):
             return quantity
         return "1"
 

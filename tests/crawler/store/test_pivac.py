@@ -306,3 +306,44 @@ def test_kom_row_without_tray_notation_unchanged(products):
     product = products["30569"]
     assert product.quantity == "0,08"
     assert product.price == Decimal("0.45")
+
+
+# ---------------------------------------------------------------------------
+# #229 round 10 — Luna: restrict the pack-total discriminator to the *PIVAC
+# family. The count/100 discriminator could keep a genuine piece-sold egg
+# row that happens to carry a matching placeholder NETO; the exception is
+# now limited to rows whose name is in the *PIVAC product family. Source
+# scan of the 2026-12-08 price list (190 store files, 1,775,360 rows):
+# exactly 950 egg rows match the count/100 discriminator shape, ALL are
+# *PIVAC (5 distinct names), and zero non-PIVAC rows match — so the
+# restriction is source-backed with zero regression.
+# ---------------------------------------------------------------------------
+
+
+def test_non_pivac_egg_row_with_matching_neto_normalizes_to_one():
+    # Round-10 (Luna, PR #229): a genuine piece-sold egg row OUTSIDE the
+    # *PIVAC family whose NETO happens to equal count/100 must still
+    # normalize to "1". Before the fix the count/100 discriminator kept it
+    # as a pack total (quantity "0,1"); after the fix the family check
+    # gates the exception and the row falls through to "1".
+    crawler = PivacCrawler()
+    row = "JAJA M 10 komada*XYZ;99001;;0,1;KOM;0,18;NE;;9900100000001;;0,18"
+    content = HEADER + "\n" + row + "\n"
+    product = crawler.parse_csv(content, delimiter=";")[0]
+    # One purchasable piece at the published price, not a kept pack total.
+    assert product.quantity == "1"
+    assert product.unit == "KOM"
+    assert product.price == pytest.approx(Decimal("0.18"))
+    assert product.unit_price == pytest.approx(Decimal("0.18"))
+
+
+def test_pivac_egg_row_with_matching_neto_keeps_published_quantity():
+    # The *PIVAC twin of the row above: same shape, same NETO=count/100,
+    # but the name is in the *PIVAC family, so the discriminator still
+    # fires and the row keeps its published quantity (a genuine pack total).
+    crawler = PivacCrawler()
+    row = "JAJA M 10 komada*PIVAC;99002;;0,1;KOM;1,58;NE;;9900200000002;;1,58"
+    content = HEADER + "\n" + row + "\n"
+    product = crawler.parse_csv(content, delimiter=";")[0]
+    assert product.quantity == "0,1"
+    assert product.price == pytest.approx(Decimal("1.58"))
