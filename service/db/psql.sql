@@ -160,6 +160,10 @@ CREATE INDEX IF NOT EXISTS idx_chain_products_name_trgm
          IN ('no brand', 'nema brend') THEN ''
          ELSE COALESCE(brand, '') END)) gin_trgm_ops);
 
+-- Category-only matches use the same folded trigram lookup as name matches.
+CREATE INDEX IF NOT EXISTS idx_chain_products_category_trgm
+  ON chain_products USING gin (lower(immutable_unaccent(COALESCE(category, ''))) gin_trgm_ops);
+
 -- Prices table to store product prices
 CREATE TABLE IF NOT EXISTS prices (
     id BIGSERIAL PRIMARY KEY,
