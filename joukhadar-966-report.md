@@ -74,9 +74,17 @@ EXPECTED, chain_categories and chain_names.
   2366.56s (0:39:26)**, exit 0 (run at 3080633 + newline fix 0ba1f63).
 - `uv run ruff format --check` + `uv run ruff check` on all changed files:
   clean ("6 files already formatted", "All checks passed!").
-- CI fix during lane-done: first push failed `build` at the ruff format
-  step — `evidence/joukhadar-966/full-crawl.py` was missing its trailing
-  newline ("1 file would be reformatted"). Fixed in commit 0ba1f63.
+- CI fixes during lane-done (two iterations, both in this branch):
+  1. first push failed `build` at the ruff format step —
+     `evidence/joukhadar-966/full-crawl.py` was missing its trailing
+     newline ("1 file would be reformatted"). Fixed in commit 0ba1f63.
+  2. second push failed `build` at the `ty` step —
+     `error[no-matching-overload]: No overload of bound method
+     Pattern.match matches arguments` at joukhadar.py:134 (BeautifulSoup
+     `get("id")` returns `str | list`). Fixed in commit c58771c by
+     narrowing with `isinstance(..., str)`; `uv run ty check` clean.
+- Final CI verdict (run 48214511700, head c58771c): **GREEN** —
+  build 2m52s pass, gitleaks pass, pip-audit pass.
 
 ## Environment fix: test-DB reseed (pre-existing drift, not this diff)
 The full suite initially showed **5 failed / 2031 passed**, all DB-backed
