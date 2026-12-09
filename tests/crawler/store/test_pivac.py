@@ -60,7 +60,15 @@ ROWS = [
     # Pack-total rows (Luna S2, PR #229): the published price is the whole
     # pack's total and NETO is count/100 (10 -> 0,1; 20 -> 0,2; 30 -> 0,3).
     # These keep their published quantity instead of claiming one piece.
+    # Full enumeration from the fix lane's measured scan of the 2026-12-08
+    # source (190 store files): exactly these 6 distinct rows match the
+    # count/100 discriminator. Note the 10-pack egg row is "JAJA 10
+    # komada*PIVAC" (no size letter), unlike the 20/30-pack rows.
+    "JAJA 10 komada*PIVAC;60076;;0,1;KOM;1,58;NE;;3859890611196;;1,58",
     "JAJA M 20 komada*PIVAC;60062;;0,2;KOM;2,64;NE;;3858884994949;;2,64",
+    "JAJA M 30 komada*PIVAC;60057;;0,3;KOM;3,43;NE;;;;3,43",
+    "JAJA S 20 komada*PIVAC;60072;;0,2;KOM;2,24;NE;;3858884994932;;2,24",
+    "JAJA S 30 komada*PIVAC;60067;;0,3;KOM;3,3;NE;;;;3,3",
     # Non-egg pack-total row: a 10-roll toilet-paper pack. NETO 0,1 is
     # 10/100 and the 3,3 € is the pack total (comparable 10-roll packs
     # publish ~0,3 €/roll with a unit price). Keeps its quantity.
@@ -134,8 +142,15 @@ def test_piece_sold_rows_get_quantity_one(products, product_id, price):
 @pytest.mark.parametrize(
     "product_id,published_quantity,price",
     [
-        # Egg 20-pack: 2,64 € is the pack total, NETO 0,2 = 20/100.
-        ("60062", "0,2", Decimal("2.64")),
+        # The full enumeration of pack-total rows the discriminator KEEPS on
+        # the 2026-12-08 source: the 5 egg *PIVAC packs and the ZEWA 10-roll
+        # pack (fix lane's measured scan; re-verified independently). The
+        # 10-pack egg row is "JAJA 10 komada*PIVAC" — no size letter.
+        ("60076", "0,1", Decimal("1.58")),  # JAJA 10 komada*PIVAC
+        ("60062", "0,2", Decimal("2.64")),  # JAJA M 20 komada*PIVAC
+        ("60057", "0,3", Decimal("3.43")),  # JAJA M 30 komada*PIVAC
+        ("60072", "0,2", Decimal("2.24")),  # JAJA S 20 komada*PIVAC
+        ("60067", "0,3", Decimal("3.3")),  # JAJA S 30 komada*PIVAC
         # ZEWA 10-roll pack: 3,3 € is the pack total, NETO 0,1 = 10/100.
         ("61898", "0,1", Decimal("3.3")),
     ],
@@ -151,6 +166,52 @@ def test_pack_total_rows_keep_published_quantity(
     assert product.quantity == published_quantity
     assert product.price == price
     assert product.unit_price == price
+
+
+# The complete set of names the discriminator KEEPS, pinned from the fix
+# lane's measured scan of the 2026-12-08 source (190 store files,
+# 1,775,360 rows): exactly these 6 distinct rows match count/100; the
+# other 112 distinct gate-matched rows normalize to "1". Evidence lives in
+# the diff, not only in PR comments (Luna round-4 FIX).
+KEPT_PACK_TOTAL_NAMES = {
+    "60076": "JAJA 10 komada*PIVAC",
+    "60062": "JAJA M 20 komada*PIVAC",
+    "60057": "JAJA M 30 komada*PIVAC",
+    "60072": "JAJA S 20 komada*PIVAC",
+    "60067": "JAJA S 30 komada*PIVAC",
+    "61898": "ZEWA DELUXE TP 3SL PURE WHITE 10/1",
+}
+
+
+def test_full_enumeration_of_kept_pack_total_rows(products):
+    # Every kept row is the verbatim source row above and keeps its
+    # published quantity (never normalized to "1"); no other gate-matched
+    # row in the fixture is kept.
+    assert set(KEPT_PACK_TOTAL_NAMES) <= set(products)
+    for product_id, name in KEPT_PACK_TOTAL_NAMES.items():
+        product = products[product_id]
+        assert product.product == name
+        assert product.quantity != "1"
+    # The piece-sold gate-matched rows in the fixture all normalize; the
+    # kept set is exactly the 6 enumerated rows.
+    normalized = {
+        product_id
+        for product_id, product in products.items()
+        if product.quantity == "1"
+    }
+    assert normalized == {
+        "60071",
+        "60074",
+        "60079",
+        "60012",
+        "00316",
+        "00111",
+        "64567",
+        "65014",
+        "62208",
+        "69847",
+    }
+    assert not normalized & set(KEPT_PACK_TOTAL_NAMES)
 
 
 # ---------------------------------------------------------------------------
