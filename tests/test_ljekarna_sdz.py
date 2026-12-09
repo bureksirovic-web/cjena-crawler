@@ -11,7 +11,10 @@ shape (sidrena_cijena anchor + sidrena_cijena_datum, dostupnost flag).
 
 The price, unit, brand, quantity, unit-price, availability and sale-flag
 mappings are pinned against the real fixtures (Luna FIX finding on PR
-#211), so a regression in any of them fails the suite.
+#211), so a regression in any of them fails the suite. Rows whose retail
+price is missing or malformed are skipped by keep_row (Luna FIX finding
+on PR #211, second round), and the blank-EAN barcode fallback is pinned
+against synthetic rows.
 
 The index page is a static DNN document list; its links carry no
 human-readable text, so the store identity is reconstructed from the file
@@ -149,6 +152,22 @@ def test_barcode_falls_back_to_barkod(crawler):
     assert crawler.parse_csv_row(row).barcode == "3838957025305"
 
 
+@pytest.mark.parametrize("blank", ["", "   ", "\t"])
+def test_present_but_blank_ean_barkod_keeps_barkod(crawler, blank):
+    """A present-but-blank ean_barkod (empty or whitespace) must not
+    discard a valid barkod: the stripped EAN falls back to the stripped
+    barkod (Luna FIX finding on PR #211; verified already correct at
+    921bab99, this test pins it)."""
+    row = {
+        "naziv": "A",
+        "sifra": "1",
+        "maloprodajna_cijena": "5.00",
+        "barkod": " 3838957025305 ",  # stripped before the fallback
+        "ean_barkod": blank,
+    }
+    assert crawler.parse_csv_row(row).barcode == "3838957025305"
+
+
 def test_barcode_synthesizes_when_both_empty(crawler):
     """Rows with neither barcode column get the chain-scoped fallback
     barcode sdz:<sifra> (base.fix_product_data)."""
@@ -267,7 +286,7 @@ def test_current_shape_sale_flag_is_empty(crawler):
     assert all(p.special_price is None for p in products)
 
 
-# --- zero-price skip ------------------------------------------------------
+# --- rows without a valid price -------------------------------------------
 
 
 def test_zero_price_row_is_skipped(crawler):
@@ -280,6 +299,41 @@ def test_zero_price_row_is_skipped(crawler):
     }
     assert crawler.keep_row(gift) is False
     assert crawler.keep_row({**gift, "maloprodajna_cijena": "1.00"}) is True
+
+
+@pytest.mark.parametrize("price", ["", "   ", "abc", "12.34.5"])
+def test_blank_or_malformed_price_row_is_skipped(crawler, price):
+    """A blank or malformed retail price parses as None, which is not 0,
+    so keep_row rejects the row instead of emitting it without a valid
+    price (Luna FIX finding on PR #211)."""
+    row = {
+        "naziv": "A",
+        "sifra": "1",
+        "maloprodajna_cijena": price,
+    }
+    assert crawler.keep_row(row) is False
+
+
+def test_missing_price_column_row_is_skipped(crawler):
+    """A row without the price key at all parses as None too: skipped."""
+    assert crawler.keep_row({"naziv": "A", "sifra": "1"}) is False
+
+
+def test_rows_without_valid_price_are_not_emitted(crawler):
+    """End to end: rows whose retail price is blank or malformed are
+    dropped by keep_row before parsing, so parse_csv emits only the
+    priced row — including a blank-retail row whose unit price would
+    otherwise rescue it in fix_product_data (Luna FIX finding on PR
+    #211)."""
+    text = (
+        "naziv;sifra;maloprodajna_cijena;cijena_za_jedinicu_mjere;barkod\n"
+        "BLANK PRICE;X2;;5.00;3838957025305\n"
+        "MALFORMED PRICE;X3;abc;;3838957025305\n"
+        "PRICED;X4;5.00;;3838957025305\n"
+    )
+    products = crawler.parse_csv(text, delimiter=";")
+    assert [p.product_id for p in products] == ["X4"]
+    assert products[0].price == Decimal("5.00")
 
 
 def test_zero_price_rows_exist_in_a_real_fixture():

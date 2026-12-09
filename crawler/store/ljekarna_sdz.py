@@ -88,7 +88,9 @@ class LjekarnaSdzCrawler(BaseCrawler):
 
     Rows with a price of 0 are not for sale (the chain publishes them
     without a price); they are skipped, the same way Ljekarne Srce skips
-    bundled free items.
+    bundled free items. Rows whose retail price is missing or malformed
+    are skipped too (Luna FIX finding on PR #211): they are not for sale
+    either, and keeping them would emit a product without a valid price.
 
     The store identity (name, street, number, postcode, city) is not stated
     anywhere else — the index-page links carry no human-readable text — so
@@ -381,7 +383,11 @@ class LjekarnaSdzCrawler(BaseCrawler):
     def keep_row(self, row: dict[str, str]) -> bool:
         # Rows the chain publishes without a price (0.00) are not for
         # sale; skipping them keeps them out of the per-row error log.
-        if self.parse_price(row.get("maloprodajna_cijena"), required=False) == 0:
+        # A missing, blank or malformed price parses as None, which is
+        # not 0, so it is rejected here too: a row without a valid
+        # retail price must not be emitted (Luna FIX finding on PR #211).
+        price = self.parse_price(row.get("maloprodajna_cijena"), required=False)
+        if price is None or price == 0:
             return False
         return True
 
