@@ -131,7 +131,11 @@ class CakovecCrawler(BaseCrawler):
         "maloprodajna_cijena",
         "cijena_za_jedinicu_mjere",
         "bazna_cijena",
-        "barkod",
+        # The barcode field has a fallback ("barkod" primary, "ean_barkod"
+        # alternative); requiring barkod alone would reject a file that drops
+        # it before the fallback can work. The group is satisfied when at
+        # least one of the two columns exists (same pattern as hgspot, ntl).
+        ["barkod", "ean_barkod"],
     ]
 
     # Not required by NN 132/2026, so the chain may drop them when it

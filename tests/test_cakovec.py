@@ -150,6 +150,35 @@ def test_barcode_matches_published_ean(crawler, fixture_texts, name):
             assert product.barcode == f"cakovec:{row['sifra'].strip()}"
 
 
+def test_file_with_only_ean_barkod_is_accepted(crawler):
+    """Luna PR #213: barkod must not be required on its own — the barcode
+    field falls back to ean_barkod, so a file that drops barkod but keeps
+    ean_barkod is accepted and the fallback delivers the barcode."""
+    header = (
+        "naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;"
+        "posebni_oblik_prodaje;cijena_za_jedinicu_mjere;ean_barkod;bazna_cijena"
+    )
+    row = "Sintetika OnlyEan;99904;;;kom;3.50;NE;;9900000000523;2.80"
+    text = header + "\n" + row + "\n"
+    products = crawler.parse_csv(text, delimiter=";")
+    assert len(products) == 1
+    assert products[0].barcode == "9900000000523"
+
+
+def test_file_without_any_barcode_column_is_rejected(crawler):
+    """Luna PR #213: with neither barkod nor ean_barkod present the file
+    is rejected (a missing required column), not silently parsed into
+    synthesized barcodes."""
+    header = (
+        "naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;"
+        "posebni_oblik_prodaje;cijena_za_jedinicu_mjere;bazna_cijena"
+    )
+    row = "Sintetika NoBarcode;99905;;;kom;3.50;NE;;2.80"
+    text = header + "\n" + row + "\n"
+    with pytest.raises(ValueError, match="barkod/ean_barkod"):
+        crawler.parse_csv(text, delimiter=";")
+
+
 @pytest.mark.parametrize("name", FIXTURE_FILES)
 def test_anchor_price_is_the_base_price(crawler, fixture_texts, name):
     """bazna_cijena is published on every row and parsed as the anchor.
