@@ -58,8 +58,8 @@ BRANCH_CSV = (
 
 # A real webshop CSV header and rows (webshop-latest.csv). The first row is a
 # product with a quoted name containing a comma; the second row carries price
-# 0.00 and is "nedostupno", so it is skipped (a zero-price row is skipped
-# only when the source marks it unavailable; Luna finding 2, PR #216).
+# 0.00 and is "nedostupno", but publishes sidrena_cijena 6.87, so it is kept
+# like every other zero-price row (Luna FIX finding, PR #216).
 WEBSHOP_CSV = (
     "naziv,sifra,brend,mjerna_jedinica,cijena_po_mjernoj_jedinici,"
     "maloprodajna_cijena,poseban_oblik_prodaje,"
@@ -297,8 +297,10 @@ def test_webshop_csv_parses_products(crawler):
     """The webshop shape parses with its own column names."""
     items = crawler.parse_csv(WEBSHOP_CSV, delimiter=",")
 
-    # The zero-price "nedostupno" row is skipped; the product row is kept.
-    assert len(items) == 1
+    # Both rows parse: the zero-price "nedostupno" row is kept too, so its
+    # sidrena_cijena comparison price is not hidden (Luna FIX finding,
+    # PR #216).
+    assert len(items) == 2
     item = items[0]
     assert item.product_id == "C067942"
     assert item.product == "Melilax Pediatric, mikroklizma za djecu"
@@ -308,6 +310,15 @@ def test_webshop_csv_parses_products(crawler):
     # The webshop shape states no anchor date, so it stays empty.
     assert item.anchor_price_date is None
     assert item.available is True
+    # The zero-price row: the retail price stays the honest 0, the published
+    # sidrena_cijena survives as the comparison price, no sale price is
+    # fabricated from it, and the availability flag is stored.
+    hidden = items[1]
+    assert hidden.product_id == "C037905"
+    assert hidden.price == Decimal("0.00")
+    assert hidden.anchor_price == Decimal("6.87")
+    assert hidden.special_price is None
+    assert hidden.available is False
 
 
 def test_fix_product_data_marks_sale(crawler):
@@ -348,7 +359,9 @@ def test_iter_stores_end_to_end_offline(crawler, monkeypatch):
     assert len(stores) == 2
     by_id = {store.store_id: store for store in stores}
     assert len(by_id["001"].items) == 2
-    assert len(by_id["webshop"].items) == 1
+    # Both webshop rows parse: the zero-price "nedostupno" row is kept too
+    # (Luna FIX finding, PR #216).
+    assert len(by_id["webshop"].items) == 2
     # Neither store has an archive file for 2026-12-09 (the branch archive
     # holds 2026-11-25, the webshop 2026-12-08), so both read latest.csv.
     assert "https://farmacia.hr/cjenik/001/latest.csv" in requested
@@ -679,10 +692,12 @@ def test_price_header_missing_rejects_file(crawler):
         crawler.parse_csv(csv_text, delimiter=",")
 
 
-def test_keep_row_zero_price_only_when_unavailable(crawler):
-    """A zero-price row is skipped only when the source marks it
-    unavailable; an available (or unmarked) zero-price row is retained for
-    review, not silently hidden (Luna finding 2, PR #216)."""
+def test_keep_row_zero_price_rows_kept_regardless_of_availability(crawler):
+    """A zero-price row is kept whatever the availability flag (Luna FIX
+    finding, PR #216). An earlier revision dropped zero-price rows marked
+    "nedostupno" as not-for-sale, but 375 of the 390 zero-price rows in the
+    2026-12-09 webshop file publish a positive sidrena_cijena, so dropping
+    them hid a valid NN 132/2026 comparison price."""
 
     def row(price: str, dostupnost: str | None) -> dict[str, str]:
         data = {"naziv": "Test", "sifra": "SYN-ZP-1", "maloprodajna_cijena": price}
@@ -690,15 +705,45 @@ def test_keep_row_zero_price_only_when_unavailable(crawler):
             data["dostupnost"] = dostupnost
         return data
 
-    # The evidence pattern: every zero-price row is "nedostupno" and is
-    # skipped.
-    assert crawler.keep_row(row("0.00", "nedostupno")) is False
+    # The evidence pattern: every zero-price row is "nedostupno"; the rows
+    # are kept so their comparison prices survive.
+    assert crawler.keep_row(row("0.00", "nedostupno")) is True
     # An available zero-price row is retained for review.
     assert crawler.keep_row(row("0.00", "dostupno")) is True
     # A zero-price row the source does not mark either way is retained.
     assert crawler.keep_row(row("0.00", None)) is True
     # A priced row is kept regardless of availability.
     assert crawler.keep_row(row("12.05", "nedostupno")) is True
+
+
+def test_zero_price_unavailable_row_with_anchor_not_hidden(crawler):
+    """A zero-price "nedostupno" row that publishes a positive sidrena_cijena
+    is kept, not dropped (Luna FIX finding, PR #216). Real row from the
+    2026-12-09 webshop file (evidence/farmacia-965/webshop-latest.csv, and
+    the same row in the dated archive file for 2026-12-09): 375 of the 390
+    zero-price rows carry an anchor, and dropping them hid a valid NN
+    132/2026 comparison price. The retail price stays the honest 0 — the
+    anchor is kept as the comparison price, never substituted as the price.
+    Pre-fix the row was dropped here (zero price + nedostupno)."""
+    csv_text = (
+        "naziv,sifra,brend,mjerna_jedinica,cijena_po_mjernoj_jedinici,"
+        "maloprodajna_cijena,poseban_oblik_prodaje,"
+        "naziv_posebnog_oblika_prodaje,sidrena_cijena,barkod,dostupnost\n"
+        '"Proculin® Tears",C037905,"ALKALOID OSTALO",,,0.00,NE,,6.87,,'
+        "nedostupno\n"
+    )
+    items = crawler.parse_csv(csv_text, delimiter=",")
+
+    assert [item.product_id for item in items] == ["C037905"]
+    item = items[0]
+    # Zero is preserved as the retail price ...
+    assert item.price == Decimal("0.00")
+    # ... and the published anchor survives as the comparison price.
+    assert item.anchor_price == Decimal("6.87")
+    # The anchor is not substituted as the price and no sale price is
+    # fabricated from it.
+    assert item.special_price is None
+    assert item.available is False
 
 
 def test_zero_price_available_row_keeps_zero_not_unit_price(crawler):

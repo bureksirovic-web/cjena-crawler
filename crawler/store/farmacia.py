@@ -512,20 +512,16 @@ class FarmaciaCrawler(BaseCrawler):
         if vrsta and vrsta != "proizvod":
             return False
 
-        # A zero-price row is skipped only when the source marks it
-        # unavailable (Luna finding 2, PR #216). Every zero-price row in the
-        # 2026-12-09 evidence is "nedostupno", so this changes nothing on
-        # today's data; an available zero-price row is retained instead of
-        # being silently hidden — fix_product_data then keeps its price an
-        # honest 0 rather than substituting unit_price (Luna finding, PR
-        # #216). The price is read from the same candidate headers PRICE_MAP
-        # accepts, so a renamed price column cannot escape this check.
-        price_text = next(
-            (lowered[key] for key in PRICE_COLUMNS if key in lowered), None
-        )
-        if self.parse_price(price_text, required=False) == 0:
-            if self.parse_bool(lowered.get("dostupnost")) is False:
-                return False
+        # A zero-price row is kept whatever the availability flag (Luna FIX
+        # finding, PR #216). An earlier revision dropped zero-price rows the
+        # source marks "nedostupno" as not-for-sale, but the 2026-12-09
+        # webshop file carries 390 zero-price rows, all "nedostupno", and 375
+        # of them publish a positive sidrena_cijena (the NN 132/2026
+        # regular-price figure): dropping them hid a valid comparison price.
+        # Keeping the row loses nothing: fix_product_data preserves the 0 as
+        # the honest retail price — it never substitutes unit_price or the
+        # anchor (Luna findings, PR #216) — the availability flag is stored
+        # on the product, and the anchor stays the comparison price.
         return True
 
     def fix_product_data(self, data: dict) -> dict:
