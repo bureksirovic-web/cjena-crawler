@@ -70,6 +70,14 @@ class MandisPharmCrawler(BaseCrawler):
     BASE_URL = "https://mandispharmljekarne.hr"
     INDEX_URL = f"{BASE_URL}/cjenici-poslovnica/"
 
+    # The host a resolved download link must stay on (Luna review
+    # finding, PR #214): urljoin accepts absolute or scheme-relative
+    # href values, so a malformed index link could otherwise send the
+    # crawler's request to another host. Resolved links must be HTTPS
+    # on this exact host (no port, no userinfo, no subdomain); a link
+    # that fails is skipped and logged, never fetched.
+    ALLOWED_HOST = urlsplit(BASE_URL).netloc
+
     # Polite to the retailer: at least two seconds between requests.
     REQUEST_DELAY = 2.0
 
@@ -224,6 +232,23 @@ class MandisPharmCrawler(BaseCrawler):
                 continue
 
             href = str(link["href"])
+            # Resolve the href against the index URL first: urljoin
+            # accepts absolute or scheme-relative values, and only the
+            # resolved link shows where the request would actually go.
+            # Require HTTPS on the chain's host before the link is
+            # accepted for fetching; a link that fails is skipped and
+            # logged, never fetched (Luna review finding, PR #214).
+            resolved = urljoin(self.INDEX_URL, href)
+            resolved_parts = urlsplit(resolved)
+            if (
+                resolved_parts.scheme != "https"
+                or resolved_parts.netloc.lower() != self.ALLOWED_HOST
+            ):
+                logger.warning(
+                    f"Skipping {name}: link is not HTTPS on "
+                    f"{self.ALLOWED_HOST}: {href!r}"
+                )
+                continue
             query = parse_qs(urlsplit(href).query)
             file_date = (query.get("date") or [""])[0]
             if file_date != day:
@@ -297,7 +322,7 @@ class MandisPharmCrawler(BaseCrawler):
             store = self.parse_store(name, branch_code, filename)
             if store is None:
                 continue
-            entries.append((urljoin(self.INDEX_URL, href), store))
+            entries.append((resolved, store))
 
         if not entries:
             raise ValueError(f"No price list found for {date}")
@@ -455,20 +480,26 @@ class MandisPharmCrawler(BaseCrawler):
         # would present a sale whose special price equals the regular
         # price with no lower regular price to discount from (Luna review
         # finding, PR #214). A special price is stored only when a
-        # distinct regular (reference) price is available and strictly
-        # above the sale price: bazna_cijena — the NN 132/2026 anchor —
-        # is the only regular-price figure the chain publishes, so a
-        # stored special price is always a real discount against the
-        # published regular price (the jysk rule: a stored special price
-        # must be a real discount).
-        # Otherwise the row keeps the neutral no-discount state
-        # (special_price None); the fake-sale check (#507) reads the flag.
-        # The chain publishes the flag empty so far, so this branch is
-        # armed but dormant.
+        # VALID lower price exists: the sale price must be positive —
+        # 0.00 is the chain's "not published" placeholder, the honest-
+        # zero pattern base.py applies to the other price fields — and
+        # strictly below bazna_cijena, the NN 132/2026 anchor and the
+        # only regular-price figure the chain publishes (the jysk rule:
+        # a stored special price must be a real discount). A row that
+        # fails this keeps the honest neutral state (special_price
+        # None): no sale is shown without a discount price; the fake-
+        # sale check (#507) reads the flag. The chain publishes the
+        # flag empty so far, so this branch is armed but dormant.
         if on_special and data.get("special_price") is None:
+            price = data.get("price")
             anchor = data.get("anchor_price")
-            if anchor is not None and anchor > data["price"]:
-                data["special_price"] = data["price"]
+            if (
+                price is not None
+                and price > 0
+                and anchor is not None
+                and anchor > price
+            ):
+                data["special_price"] = price
 
         # A unit price of 0.00 is the chain's "no unit price" placeholder
         # (measured 2026-12-09: 2 rows of the 8,865-row branch 002 file);

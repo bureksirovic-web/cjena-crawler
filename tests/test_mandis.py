@@ -664,3 +664,128 @@ def test_main_no_price_lists_exits_cleanly(monkeypatch, capsys):
     assert excinfo.value.code == 0
     out = capsys.readouterr().out
     assert "No Mandis Pharm price lists" in out
+
+
+# --- Luna BLOCK findings (PR #214, head 87774de): off-host links and
+#     invalid special prices --------------------------------------------------
+
+# The branch 002 goods link prefix on the 2026-12-08 index fixture. Its
+# date, branch_code, kind and checksum query parameters stay untouched
+# when the tests below rewrite the link's host or scheme, so the link
+# fails ONLY the new host/scheme validation.
+GOODS_LINK_002_PREFIX = 'href="/api/pricelistfile/?date=2026-12-08&amp;branch_code=002'
+
+
+def test_parse_index_rejects_absolute_offhost_link(crawler):
+    # Luna BLOCK finding (PR #214): urljoin accepts absolute href
+    # values, so a malformed index link could send the crawler's
+    # request to another host. An absolute link to another host is
+    # rejected before the entry is added: branch 002 disappears, the
+    # other 30 goods links are kept, and every kept URL stays on the
+    # chain's HTTPS host.
+    html = INDEX_HTML.replace(
+        GOODS_LINK_002_PREFIX,
+        'href="https://evil.example.org/api/pricelistfile/?date=2026-12-08'
+        "&amp;branch_code=002",
+    )
+    entries = crawler.parse_index(html, datetime.date(2026, 12, 8))
+    assert len(entries) == 30
+    assert all(store.store_id != "002" for _url, store in entries)
+    assert all(
+        url.startswith("https://mandispharmljekarne.hr/") for url, _store in entries
+    )
+
+
+def test_parse_index_rejects_scheme_relative_offhost_link(crawler):
+    # A scheme-relative href to another host inherits the index's
+    # https scheme under urljoin, so it looks scheme-valid but still
+    # leaves the chain's host: rejected the same way (Luna BLOCK
+    # finding, PR #214).
+    html = INDEX_HTML.replace(
+        GOODS_LINK_002_PREFIX,
+        'href="//evil.example.org/api/pricelistfile/?date=2026-12-08'
+        "&amp;branch_code=002",
+    )
+    entries = crawler.parse_index(html, datetime.date(2026, 12, 8))
+    assert len(entries) == 30
+    assert all(store.store_id != "002" for _url, store in entries)
+    assert all(
+        url.startswith("https://mandispharmljekarne.hr/") for url, _store in entries
+    )
+
+
+def test_parse_index_rejects_http_link_on_chain_host(crawler):
+    # "Require HTTPS": a plain-http link on the chain's own host is
+    # rejected too — the download must not downgrade to http (Luna
+    # BLOCK finding, PR #214).
+    html = INDEX_HTML.replace(
+        GOODS_LINK_002_PREFIX,
+        'href="http://mandispharmljekarne.hr/api/pricelistfile/?date=2026-12-08'
+        "&amp;branch_code=002",
+    )
+    entries = crawler.parse_index(html, datetime.date(2026, 12, 8))
+    assert len(entries) == 30
+    assert all(store.store_id != "002" for _url, store in entries)
+
+
+def test_offhost_link_is_never_downloaded(crawler):
+    # End to end through iter_stores: the off-host link is never
+    # fetched — no request leaves for another host (Luna BLOCK
+    # finding, PR #214).
+    html = INDEX_HTML.replace(
+        GOODS_LINK_002_PREFIX,
+        'href="https://evil.example.org/api/pricelistfile/?date=2026-12-08'
+        "&amp;branch_code=002",
+    )
+    downloaded: list[str] = []
+
+    def fake_fetch(url, **kwargs):
+        if "pricelistfile" in url:
+            downloaded.append(url)
+            return SYNTHETIC_CSV
+        return html
+
+    with patch.object(crawler, "fetch_text", side_effect=fake_fetch):
+        stores = list(crawler.iter_stores(datetime.date(2026, 12, 8)))
+
+    # 31 goods sections, one off-host: 30 downloads, and none of them
+    # goes to the other host.
+    assert len(downloaded) == 30
+    assert len(stores) == 30
+    assert all(store.store_id != "002" for store in stores)
+    assert all("evil.example.org" not in url for url in downloaded)
+
+
+def test_sale_flag_with_zero_price_stays_honest(crawler):
+    # Luna BLOCK finding (PR #214): a special price is stored only
+    # when a VALID lower price exists. 0.00 is the chain's "not
+    # published" placeholder — the honest-zero pattern base.py applies
+    # to the other price fields — so a DA row with a 0.00 price and an
+    # anchor above it must not store special_price=0.00: the row keeps
+    # the honest neutral state (special_price None) instead of showing
+    # a sale without a discount price.
+    row = crawler.parse_csv_row(
+        {
+            **SALE_ROW_BASE,
+            "maloprodajna_cijena": "0.00",
+            "cijena_za_jedinicu_mjere": "0.00",
+            "poseban_oblik_prodaje": "DA",
+            "bazna_cijena": "10.00",
+        }
+    )
+    assert row.special_price is None
+
+
+def test_sale_flag_with_negative_price_stays_honest(crawler):
+    # A negative price is not a valid discount price either: the row
+    # keeps the honest neutral state (Luna BLOCK finding, PR #214).
+    row = crawler.parse_csv_row(
+        {
+            **SALE_ROW_BASE,
+            "maloprodajna_cijena": "-5.00",
+            "cijena_za_jedinicu_mjere": "0.00",
+            "poseban_oblik_prodaje": "DA",
+            "bazna_cijena": "10.00",
+        }
+    )
+    assert row.special_price is None
