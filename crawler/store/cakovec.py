@@ -287,7 +287,11 @@ class CakovecCrawler(BaseCrawler):
     def keep_row(self, row: dict[str, str]) -> bool:
         # Rows the chain publishes without a price (0.00) are not for
         # sale; skipping them keeps them out of the per-row error log.
-        if self.parse_price(row.get("maloprodajna_cijena"), required=False) == 0:
+        # Only an explicitly valid zero price is skipped: a missing or
+        # malformed price parses as None and must not be silently dropped
+        # here — it follows the base parser's error handling instead.
+        price = self.parse_price(row.get("maloprodajna_cijena"), required=False)
+        if price is not None and price == 0:
             return False
         return True
 

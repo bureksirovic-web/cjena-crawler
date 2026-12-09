@@ -14,6 +14,7 @@ the network.
 
 import csv
 import datetime
+import logging
 import re
 from decimal import Decimal
 from io import StringIO
@@ -183,7 +184,61 @@ def test_zero_price_row_is_skipped(crawler):
     the guard is armed even though the real files carry no such row."""
     assert not crawler.keep_row({"maloprodajna_cijena": "0.00"})
     assert not crawler.keep_row({"maloprodajna_cijena": "0"})
+    assert not crawler.keep_row({"maloprodajna_cijena": "0,00"})
     assert crawler.keep_row({"maloprodajna_cijena": "3.50"})
+
+
+def test_missing_or_malformed_price_is_not_silently_dropped(crawler):
+    """Luna PR #213: keep_row skips ONLY an explicitly valid zero price.
+    A missing or malformed price must not be silently dropped there; it
+    follows the base parser's error handling instead (the row is logged
+    and dropped at the parse stage, never silently)."""
+    # keep_row keeps missing and malformed prices.
+    assert crawler.keep_row({"maloprodajna_cijena": ""})
+    assert crawler.keep_row({"maloprodajna_cijena": None})
+    assert crawler.keep_row({"maloprodajna_cijena": "abc"})
+    assert crawler.keep_row({"maloprodajna_cijena": "12.34.56"})
+    # The base parser then handles them: with no price anywhere the row
+    # fails in fix_product_data, so parse_csv logs it and moves on.
+    base_row = raw_rows((FIXTURES / FIXTURE_FILES[0]).read_text(encoding="utf-8-sig"))[
+        0
+    ]
+    for bad in ("", "abc", "12.34.56"):
+        row = dict(base_row)
+        row["maloprodajna_cijena"] = bad
+        with pytest.raises(ValueError):
+            crawler.parse_csv_row(row)
+
+
+def test_zero_price_skipped_silently_bad_price_logged(crawler, caplog):
+    """End to end the two paths differ: an explicit 0.00 row is skipped by
+    keep_row without any log; a missing or malformed price reaches the base
+    parser, which logs the row before dropping it (Luna PR #213)."""
+    header = "naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;posebni_oblik_prodaje;cijena_za_jedinicu_mjere;barkod;ean_barkod;bazna_cijena"
+    rows = [
+        # Explicit zero price: not for sale, skipped silently.
+        "Sintetika Zero;99901;;;kom;0.00;NE;;9900000000219;9900000000219;0.00",
+        # Missing price: base parser error handling, logged not silent.
+        "Sintetika Missing;99902;;;kom; ;NE;;9900000000387;9900000000387;0.00",
+        # Malformed price: same, logged not silent.
+        "Sintetika Malformed;99903;;;kom;abc;NE;;9900000000455;9900000000455;0.00",
+    ]
+    text = header + "\n" + "\n".join(rows) + "\n"
+    with caplog.at_level(logging.ERROR, logger="crawler.store.base"):
+        products = crawler.parse_csv(text, delimiter=";")
+    # No product survives: the zero row is not for sale, the other two
+    # have no price at all (the base fallback finds none).
+    assert products == []
+    # The two unusable rows were logged by the base parser, not dropped
+    # silently by keep_row.
+    logged = [
+        r.getMessage()
+        for r in caplog.records
+        if "Failed to parse row" in r.getMessage()
+    ]
+    assert len(logged) == 2
+    assert any("99902" in m for m in logged)
+    assert any("99903" in m for m in logged)
 
 
 def test_index_page_parses_all_11_stores():
