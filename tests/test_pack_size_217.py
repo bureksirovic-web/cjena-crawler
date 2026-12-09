@@ -138,6 +138,40 @@ def test_name_still_wins_when_quantity_family_differs_from_display():
     assert pack.disagreement is True
 
 
+def test_notebook_sheet_litre_quantity_does_not_override():
+    # cjena-hr #986 x cjena-crawler #217 interaction (PR #220 CI): on
+    # notebook rows the retailer quantity "52 L" is the SHEET count,
+    # not a volume. The name's own candidate is PIECE (sheet fallback
+    # or "N kom"), so the #217 same-family override must not fire and
+    # the name wins — otherwise the notebook multipack is published as
+    # VOLUME 52 instead of the per-notebook pack, losing unit_price_min.
+    from service.pack_size import QuantityFamily, canonicalise_pack
+
+    pack = canonicalise_pack(
+        name="BILJEŽNICA A-5 52L KARO MAR-MAR OTP",
+        quantity="52 L",
+        unit="L",
+        context="ntl",
+    )
+    assert pack.family is QuantityFamily.PIECE
+    assert pack.size == Decimal(1)
+    assert pack.trusted is True
+    assert pack.source == "name"
+    assert pack.disagreement is True  # logged, the name won
+
+    multipack = canonicalise_pack(
+        name="Bilježnica A4 52 L 5 kom",
+        quantity="52 L",
+        unit="L",
+        context="ntl",
+    )
+    assert (multipack.family, multipack.size) == (
+        QuantityFamily.PIECE,
+        Decimal(5),
+    )
+    assert multipack.trusted is True
+
+
 def test_no_quantity_evidence_still_fails_closed():
     # Guard: with no quantity evidence the pack stays untrusted — the
     # fix must not invent a size from the name alone beyond #482, and a
