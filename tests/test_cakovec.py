@@ -16,12 +16,15 @@ import csv
 import datetime
 import logging
 import re
+import runpy
+import warnings
 from decimal import Decimal
 from io import StringIO
 from pathlib import Path
 
 import pytest
 
+from crawler.store.base import BaseCrawler
 from crawler.store.cakovec import CakovecCrawler
 
 # The base class's scientific-notation barcode pattern (base.py); a barkod
@@ -307,3 +310,31 @@ def test_missing_index_blocks_raise(monkeypatch):
         crawler, "fetch_text", lambda url, **kwargs: "<html><body></body></html>"
     )
     assert list(crawler.iter_stores(datetime.date(2026, 12, 9))) == []
+
+
+def test_example_runner_reports_empty_result_without_indexing(monkeypatch, capsys):
+    """Luna finding (PR #213 round 2): the __main__ runner crashed with
+    IndexError when the index is valid but every branch download fails,
+    because get_all_products() then returns [] and the runner indexed
+    stores[0] unguarded. It must report the empty result instead.
+
+    Offline: fetch_text is patched to serve the saved index page and fail
+    every branch file. The patch goes on BaseCrawler because the runner
+    constructs its own CakovecCrawler in a fresh module namespace (runpy),
+    which resolves fetch_text through the same shared BaseCrawler class.
+    """
+    index_html = INDEX_HTML_FILE.read_text(encoding="utf-8")
+
+    def fake_fetch(self, url, encodings=None, prefix=None, attempts=None):
+        if url == CakovecCrawler.INDEX_URL:
+            return index_html
+        raise RuntimeError(f"not found: {url}")
+
+    monkeypatch.setattr(BaseCrawler, "fetch_text", fake_fetch)
+    # Raises IndexError if the runner still indexes into the empty list.
+    # runpy warns that the module is already imported (this test module
+    # imports it); re-executing it is exactly what we want here.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        runpy.run_module("crawler.store.cakovec", run_name="__main__")
+    assert "No products" in capsys.readouterr().out

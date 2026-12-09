@@ -316,5 +316,12 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.DEBUG)
     crawler = CakovecCrawler()
     stores = crawler.get_all_products(datetime.date.today())
-    print(stores[0])
-    print(stores[0].items[0])
+    if not stores:
+        # Every branch download can fail (site down, WAF, renamed file);
+        # get_all_products then yields nothing. Report that instead of
+        # crashing on stores[0] (Luna finding, PR #213 round 2).
+        print("No products: no Ljekarna Čakovec branch file could be downloaded.")
+    else:
+        print(stores[0])
+        if stores[0].items:
+            print(stores[0].items[0])
