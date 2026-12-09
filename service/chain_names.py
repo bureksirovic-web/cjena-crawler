@@ -54,6 +54,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "lesnina_xxxl": "Lesnina XXXL",
     "lidl": "Lidl",
     "links": "Links",
+    "ljekarne_smz": "Ljekarne Sisačko-moslavačke županije",
     "ljekarne_srce": "Ljekarna Srce",
     "lorenco": "Lorenzo",
     "metro": "Metro",

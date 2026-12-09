@@ -66,6 +66,7 @@ from crawler.store.jysk import JyskCrawler
 from crawler.store.joukhadar import JoukhadarCrawler
 from crawler.store.links import LinksCrawler
 from crawler.store.ljekarna_sdz import LjekarnaSdzCrawler
+from crawler.store.ljekarnesmz import LjekarnesmzCrawler
 from crawler.store.ljekarne_srce import LjekarneSrceCrawler
 from crawler.store.pevex import PevexCrawler
 from crawler.store.prima_pharme import PrimaPharmeCrawler
@@ -131,6 +132,7 @@ CRAWLERS = {
     JyskCrawler.CHAIN: JyskCrawler,
     LinksCrawler.CHAIN: LinksCrawler,
     LjekarnaSdzCrawler.CHAIN: LjekarnaSdzCrawler,
+    LjekarnesmzCrawler.CHAIN: LjekarnesmzCrawler,
     LjekarneSrceCrawler.CHAIN: LjekarneSrceCrawler,
     # Ljekarne Joukhadar (incl. Avicenna), cjena-hr#966.
     JoukhadarCrawler.CHAIN: JoukhadarCrawler,

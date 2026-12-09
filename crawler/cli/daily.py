@@ -114,6 +114,13 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "intersport": (44, 47_368, 112_808),
     "jysk": (74, 7_044, 20_008),
     "links": (18, 8_663, 155_934),
+    # Ljekarne Sisačko-moslavačke županije (bureksirovic-web/cjena-hr#972).
+    # Lower bound from the adapter lane's 2026-12-08 evidence run
+    # (evidence/smz-972/current_*.csv: 7 stores publishing, 8731 rows,
+    # 3573 distinct sifra); the census counts 11 pharmacies but the page
+    # carried 7 feeds + 1 closed location that day. Hand-update after the
+    # first full run (#23, #643 pattern).
+    "ljekarne_smz": (7, 3_573, 8_731),
     "ljekarne_srce": (30, 25_124, 204_458),
     "pevex": (1, 300, 300),
     "prima_pharme": (1, 6_743, 6_743),
