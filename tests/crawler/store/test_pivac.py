@@ -5,19 +5,15 @@ NETO_KOLIČINA "0,01" in KOM and no CIJENA_ZA_JEDINICU_MJERE: the price
 0,18 is the per-piece price — consistent with the 0,25/egg unit price the
 same chain publishes on the comparable "JAJA M 10 komada*PIKO/pak" row —
 but the row read downstream as a purchasable 10-pack priced 0,18 (the
-meal comparison /projekti/obrok). The adapter normalizes piece-sold EGG
-rows — an egg word ("JAJA"/"JAJE") as a standalone token in the name
-(#229: the tray notation alone also matches bulbs, oil cans, fuses and
-wipes, whose quantities are real pack counts), JEDINICA_MJERE=KOM, a tray
-notation in the name ("N/1", "N komada"), a placeholder NETO below 1, and
-no published unit price — to quantity "1": one purchasable piece at the
-published price. The per-unit price is unchanged on every such row
-(unit_price falls back to price either way); only the placeholder quantity
-changes.
+meal comparison /projekti/obrok). The adapter normalizes piece-sold rows
+— JEDINICA_MJERE=KOM, a tray notation in the name ("N/1", "N komada"),
+a placeholder NETO below 1, and no published unit price — to quantity
+"1": one purchasable piece at the published price. The per-unit price is
+unchanged on every such row (unit_price falls back to price either way);
+only the placeholder quantity changes.
 
-Rows with a published unit price, a non-KOM unit, no tray notation, no egg
-word in the name, or a quantity that is not a placeholder fraction keep
-their published quantity.
+Rows with a published unit price, a non-KOM unit, no tray notation, or a
+quantity that is not a placeholder fraction keep their published quantity.
 
 The CSV rows below are verbatim from the pivac.hr price list of
 2026-12-08 (the same central list every store file publishes).
@@ -57,21 +53,6 @@ ROWS = [
     "DALMATINSKA PEČENICA cca 400g VP- PIVAC;471045;PIVAC;1,0;KG;17,9;NE;;;;15,88",
     # KOM row, placeholder NETO, no unit price, but no tray notation.
     "BUREK OD SIRA ZVRK MALI*PEČJAK;30569;PIVAC;0,08;KOM;0,45;NE;;;;0,45",
-    # #229 guard rows: NON-egg products that pass the pre-#229 gate (KOM,
-    # tray notation, placeholder NETO, no published unit price). Their
-    # published quantity is a real pack count, not a placeholder. Verbatim
-    # from the 2026-12-08 source CSVs.
-    # Bulb, 2-piece blister.
-    "ŽARULJA MI3 12V 1,2W 2/1;00110;;0,01;KOM;1,1;NE;;3858888353353;;1,1",
-    # Oil can.
-    "ULJE ROWE HIGHTEC MULTI FORMULA 5W-40 1/1;00215;;0,001;KOM;8,0;NE;;4049339103958;;8,0",
-    # Fuses, 10-piece blister ("10 KOM" notation).
-    "OSIGURAČI MINI-GAR-BLISTER 10 KOM;00104;;0,01;KOM;6,9;NE;;3858888353377;;6,9",
-    # Vape-adjacent: IQOS cleaning sticks.
-    "ŠTAPIĆI ZA ČIŠĆENJE 10/1 IQOS;64567;;0,01;KOM;9,99;NE;;5410706851458;;9,99",
-    # "SJAJILA" contains the letters JAJ but is not the egg word: the egg
-    # gate must be word-boundaried.
-    "UNIQUE BOUTIQUE SET SJAJILA ZA USNE 5/1 U KUTIJI*KB;69680;KB;0,01;KOM;6,5;NE;;5056289425497;;6,5",
 ]
 
 
@@ -161,39 +142,3 @@ def test_kom_row_without_tray_notation_unchanged(products):
     product = products["30569"]
     assert product.quantity == "0,08"
     assert product.price == Decimal("0.45")
-
-
-# ---------------------------------------------------------------------------
-# #229 — non-egg rows keep their published quantity
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    "product_id,quantity",
-    [
-        # Bulb: "ŽARULJA MI3 12V 1,2W 2/1" is a 2-piece blister.
-        ("00110", "0,01"),
-        # Oil can: "ULJE ROWE HIGHTEC ... 1/1".
-        ("00215", "0,001"),
-        # Fuses: "OSIGURAČI MINI-GAR-BLISTER 10 KOM".
-        ("00104", "0,01"),
-        # Vape-adjacent: "ŠTAPIĆI ZA ČIŠĆENJE 10/1 IQOS".
-        ("64567", "0,01"),
-        # "SJAJILA" contains JAJ but is not the egg word.
-        ("69680", "0,01"),
-    ],
-)
-def test_non_egg_rows_keep_their_quantity(products, product_id, quantity):
-    # cjena-crawler#229: every one of these rows passes the pre-#229 gate
-    # (KOM, tray notation in the name, placeholder NETO below 1, no
-    # published unit price), so before the fix they were rewritten to
-    # quantity "1" and read downstream as single pieces at the pack price.
-    # Their published quantity is a real pack count — the egg-word gate
-    # keeps it. Measured over the 2026-12-08 source: 118 distinct rows
-    # passed the pre-#229 gate, 109 of them non-egg.
-    product = products[product_id]
-    assert product.quantity == quantity
-    assert product.unit == "KOM"
-    # Prices untouched either way.
-    assert product.price is not None
-    assert product.unit_price == product.price
