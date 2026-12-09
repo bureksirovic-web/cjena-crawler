@@ -299,11 +299,15 @@ def test_index_urls_are_the_stable_files():
 
 
 def test_index_links_must_be_https_on_the_chain_host():
-    """Luna PR #213: the index link was accepted on its path suffix alone,
-    so a matching URL on another host — localhost, an unrelated domain, or
-    plain HTTP on the right host — would be fetched by the crawler. Only
-    links resolving to ljekarna-cakovec.hr (or a subdomain of it) over
-    HTTPS are accepted; the suffix match alone is not enough."""
+    """Luna PR #213 (round 2): the index link was accepted on its path suffix
+    alone, so a matching URL on another host — localhost, an unrelated domain,
+    or plain HTTP on the right host — would be fetched by the crawler. Only
+    links resolving to EXACTLY ljekarna-cakovec.hr over HTTPS are accepted;
+    the suffix match alone is not enough, and neither is a subdomain: a
+    compromised or attacker-controlled subdomain (evil.ljekarna-cakovec.hr)
+    could otherwise supply the CSV that gets crawled. No subdomain is
+    allowed because none is verified in real data (11 of 11 measured links
+    are on the exact host)."""
     crawler = CakovecCrawler()
 
     def item(href):
@@ -329,13 +333,17 @@ def test_index_links_must_be_https_on_the_chain_host():
                 # Hosts that merely end with the domain string.
                 "https://ljekarna-cakovec.hr.evil.example/cjenici/cjenik-roba-host-test.csv",
                 "https://notljekarna-cakovec.hr/cjenici/cjenik-roba-host-test.csv",
+                # Subdomains of the chain's domain: rejected (round 2). The
+                # pre-fix code accepted any subdomain.
+                "https://evil.ljekarna-cakovec.hr/cjenici/cjenik-roba-host-test.csv",
+                "https://www.ljekarna-cakovec.hr/cjenici/cjenik-roba-host-test.csv",
             ]
         )
         + "</ul>"
     )
     entries = crawler.get_index_page(html)
-    # Only the HTTPS link on the chain's own host survives; pre-fix code
-    # accepted all six (suffix-only match).
+    # Only the HTTPS link on the chain's exact host survives; pre-fix code
+    # accepted the subdomains too (and, before round 1, all eight).
     assert [url for url, _store in entries] == [good]
 
 
@@ -411,14 +419,15 @@ def test_blocked_index_reraises_crawler_blocked(monkeypatch):
         list(crawler.iter_stores(datetime.date(2026, 12, 9)))
 
 
-def test_malformed_branch_csv_is_skipped_and_later_branches_still_crawl(
-    monkeypatch, caplog
-):
-    """Luna PR #213: a malformed or changed CSV aborts nothing. The branch
-    whose file fails to parse is logged and skipped; the stores yielded
-    after it are kept (the per-branch skip behavior the adapter documents).
-    cakovec-i is the FIRST branch on the index page, so a parse failure
-    there also proves the later branches still crawl."""
+def test_malformed_branch_csv_marks_chain_incomplete(monkeypatch, caplog):
+    """Luna PR #213 (round 2): a malformed or unparseable branch CSV must
+    not be caught and skipped while the crawl still finishes successfully
+    with incomplete chain prices. The parse/schema failure raises
+    CrawlerBlocked and sets the blocked flag (the base contract: crawl_chain
+    keeps the stores delivered before it and `blocked` tells it the chain is
+    incomplete). cakovec-i (the FIRST branch) parses from its real fixture
+    and is yielded; cakovec-ii (the second) serves a schema-broken file, so
+    the failure also proves the stores delivered before it are kept."""
     crawler = CakovecCrawler()
     index_html = INDEX_HTML_FILE.read_text(encoding="utf-8")
 
@@ -426,28 +435,33 @@ def test_malformed_branch_csv_is_skipped_and_later_branches_still_crawl(
         if url == CakovecCrawler.INDEX_URL:
             return index_html
         if url.endswith("/cjenik-roba-cakovec-i.csv"):
-            # Header without any barcode column: check_columns rejects it.
-            return "naziv;sifra;marka;maloprodajna_cijena\nSintetika;1;;;3.50\n"
-        if url.endswith("/cjenik-roba-sveta-marija.csv"):
-            return (FIXTURES / "cjenik-roba-sveta-marija.csv").read_text(
+            return (FIXTURES / "cjenik-roba-cakovec-i.csv").read_text(
                 encoding="utf-8-sig"
             )
+        if url.endswith("/cjenik-roba-cakovec-ii.csv"):
+            # Header without any barcode column: check_columns rejects it.
+            return "naziv;sifra;marka;maloprodajna_cijena\nSintetika;1;;;3.50\n"
         raise RuntimeError(f"not found: {url}")
 
     monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    yielded: list = []
     with caplog.at_level(logging.ERROR, logger="crawler.store.cakovec"):
-        stores = list(crawler.iter_stores(datetime.date(2026, 12, 9)))
-    # The malformed first branch is skipped; the good later branch still
-    # crawls (the other 9 branches have no fixture and fail to download).
-    assert [store.store_id for store in stores] == ["sveta-marija"]
-    assert len(stores[0].items) > 1000
+        with pytest.raises(CrawlerBlocked) as exc_info:
+            for store in crawler.iter_stores(datetime.date(2026, 12, 9)):
+                yielded.append(store)
+    # The good first branch was delivered before the failure...
+    assert [store.store_id for store in yielded] == ["cakovec-i"]
+    assert len(yielded[0].items) > 1000
+    # ...and the parse failure is marked blocked/incomplete, not skipped.
+    assert crawler.blocked is True
+    assert "/cjenik-roba-cakovec-ii.csv" in str(exc_info.value)
     # The parse failure was logged with the offending URL.
     logged = [
         r.getMessage()
         for r in caplog.records
         if r.levelno >= logging.ERROR and "Failed to parse" in r.getMessage()
     ]
-    assert any("/cjenik-roba-cakovec-i.csv" in m for m in logged)
+    assert any("/cjenik-roba-cakovec-ii.csv" in m for m in logged)
 
 
 def test_example_runner_reports_empty_result_without_indexing(monkeypatch, capsys):

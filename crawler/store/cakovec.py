@@ -29,8 +29,11 @@ class CakovecCrawler(BaseCrawler):
     carries no date in its name, so — like Joukhadar's ``latest.csv`` — the
     ``date`` argument is not used to select a file; the stable URL always
     resolves to the latest published list. A branch whose file cannot be
-    downloaded or parsed is logged and skipped; the stores yielded before it
-    are kept.
+    downloaded is logged and skipped; the stores yielded before it are kept.
+    A branch file that downloads but fails to parse (malformed or changed
+    schema) is not a per-branch gap: it marks the chain incomplete (blocked
+    flag + CrawlerBlocked) instead of hiding the gap in a successful crawl
+    (Luna finding, PR #213 round 2).
 
     The CSV is UTF-8 (no BOM), CRLF, ";" delimited, dot decimal prices, and
     has the same ERP shape as Ljekarne Srce and Ljekarne Joukhadar: naziv,
@@ -175,8 +178,10 @@ class CakovecCrawler(BaseCrawler):
         The store metadata (name, address, postcode) comes from the index
         page title, not from the file (the file carries no store information).
         The stable branch slug from the download link is the store ID.
-        Only links resolving to the chain's own host over HTTPS are
-        accepted (Luna finding, PR #213); everything else is skipped.
+        Only links resolving to EXACTLY ljekarna-cakovec.hr over HTTPS are
+        accepted (Luna findings, PR #213); subdomains of the domain are
+        rejected because none is verified in real data, and everything else
+        is skipped.
 
         Raises:
             ValueError: If no pharmacy with a stable goods link is listed.
@@ -197,17 +202,22 @@ class CakovecCrawler(BaseCrawler):
             # ends in cjenik-roba-<slug>.csv would be fetched. Resolve the
             # href against the index URL (which also makes a relative href
             # absolute) and require it to stay on the chain's own host over
-            # HTTPS before adding it. The host must be exactly the chain's
-            # domain or a subdomain of it, so "evil-ljekarna-cakovec.hr" or
-            # "ljekarna-cakovec.hr.evil.example" do not pass.
+            # HTTPS before adding it. The host must be EXACTLY the chain's
+            # domain (Luna finding, PR #213 round 2): a compromised or
+            # attacker-controlled subdomain (e.g. evil.ljekarna-cakovec.hr)
+            # could otherwise supply the CSV that gets crawled. No
+            # subdomain is allowed because none is verified in real data:
+            # every download link measured 2026-12-09 — the saved index
+            # page and a live GET of https://ljekarna-cakovec.hr/cjenici/
+            # (HTTP 200) — is on the exact host over HTTPS (11 of 11).
             resolved = urljoin(self.INDEX_URL, url)
             parsed = urlparse(resolved)
             host = (parsed.hostname or "").lower()
             domain = urlparse(self.BASE_URL).hostname or ""
-            if parsed.scheme != "https" or not (
-                host == domain or host.endswith(f".{domain}")
-            ):
-                logger.debug(f"Skipping index link not on {domain} over HTTPS: {url}")
+            if parsed.scheme != "https" or host != domain:
+                logger.debug(
+                    f"Skipping index link not on https://{domain} exactly: {url}"
+                )
                 continue
 
             m = self.STABLE_FILE_PATTERN.search(resolved)
@@ -275,11 +285,14 @@ class CakovecCrawler(BaseCrawler):
 
         The date argument is ignored: the stable ``cjenik-roba-<branch>.csv``
         file is the chain's current published list per branch, refreshed every
-        morning. A branch whose file cannot be downloaded or parsed is logged
-        and skipped; the stores yielded before it are kept.
+        morning. A branch whose file cannot be downloaded is logged and
+        skipped; the stores yielded before it are kept. A branch file that
+        downloads but fails to parse marks the chain incomplete instead
+        (Luna finding, PR #213 round 2).
 
         Raises:
-            CrawlerBlocked: Upstream is refusing our requests.
+            CrawlerBlocked: Upstream is refusing our requests, or a branch
+                file failed to parse (chain incomplete).
         """
         try:
             entries = self.get_index()
@@ -306,14 +319,21 @@ class CakovecCrawler(BaseCrawler):
 
             # NN 132/2026 fixes the CSV delimiter to ";". A file that
             # changed it fails loudly in check_columns rather than
-            # parsing as one column. A malformed file is a per-branch
-            # gap (documented above): log it and keep the other
-            # branches, the same way a failed download is handled.
+            # parsing as one column. A malformed file is NOT a per-branch
+            # gap (Luna finding, PR #213 round 2): skipping it would let
+            # the crawl finish successfully with incomplete chain prices.
+            # Mark the chain incomplete instead — the blocked flag plus
+            # CrawlerBlocked, the mueller pattern; the base contract is
+            # that crawl_chain keeps the stores delivered before it and
+            # `blocked` tells it the chain is incomplete.
             try:
                 store.items = self.parse_csv(text, delimiter=";")
             except Exception as e:
                 logger.error(f"Failed to parse {url}: {e}", exc_info=True)
-                continue
+                self.blocked = True
+                raise CrawlerBlocked(
+                    f"{self.CHAIN}: {url} failed to parse; chain incomplete"
+                ) from e
             logger.info(f"Ljekarna Čakovec {store.name}: {len(store.items)} products")
             yield store
 
