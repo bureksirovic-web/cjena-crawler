@@ -156,7 +156,14 @@ class FarmaciaCrawler(BaseCrawler):
 
     # The publication date in a dated archive file name, e.g.
     # "..._001_1_2026-11-25_080013.csv" or "..._938_22_2026-12-08_050004.csv".
-    ARCHIVE_DATE_PATTERN = re.compile(r"(\d{4}-\d{2}-\d{2})")
+    # The date is only a publication date when it sits in the file name's date
+    # position: immediately followed by the six-digit publication time and the
+    # ".csv" suffix at the end of the URL. A date anywhere else in the URL — a
+    # path segment, a query, another file — is not the file's publication
+    # date, so an unrelated date substring cannot select the wrong price list
+    # for a requested day (Luna FIX finding 2, PR #216). Verified 2026-12-09:
+    # all 1180 dated archive links of the census carry this shape; none other.
+    ARCHIVE_DATE_PATTERN = re.compile(r"(?:^|_)(\d{4}-\d{2}-\d{2})_\d{6}\.csv$")
 
     # The branch directory number in a per-branch "latest.csv" URL, e.g.
     # "https://farmacia.hr/cjenik/001/latest.csv". The webshop's is the root
@@ -229,11 +236,25 @@ class FarmaciaCrawler(BaseCrawler):
                 # publishes only one.
                 latest_url = latest_url or href
                 continue
+            # Only a date in the archive file name's date position matches
+            # (the pattern is anchored to the "..._HHMMSS.csv" end); a date
+            # substring anywhere else in the URL is not indexed, so a decoy
+            # date cannot select the wrong price list for a requested day
+            # (Luna FIX finding 2, PR #216).
             m = self.ARCHIVE_DATE_PATTERN.search(href)
-            if m and href.endswith(".csv"):
-                # Several archive rows can carry the same date; the page lists
-                # them newest-first, so the first seen is the newest.
-                dated.setdefault(m.group(1), href)
+            if m is not None:
+                # The matched digits must also be a real calendar date: the
+                # format is validated before indexing, not just the shape.
+                try:
+                    datetime.date.fromisoformat(m.group(1))
+                except ValueError:
+                    logger.debug(
+                        f"Ignoring non-date {m.group(1)!r} in archive URL {href!r}"
+                    )
+                else:
+                    # Several archive rows can carry the same date; the page
+                    # lists them newest-first, so the first seen is the newest.
+                    dated.setdefault(m.group(1), href)
 
         if not latest_url:
             logger.debug(f"Skipping block with no latest.csv link: {title!r}")
@@ -388,10 +409,12 @@ class FarmaciaCrawler(BaseCrawler):
         parsed. A store whose download or parse fails is skipped, not the
         chain. Stores that fall back to "latest.csv" — because their archive
         holds no file for the date, or no files at all — are counted and
-        reported once. The products of a store read from an archive file
-        carry that file's date; a store that falls back to "latest.csv"
-        carries the file's Last-Modified date (None when the server states
-        none), never the wanted date.
+        reported once; the report runs in a finally block, so it is also
+        logged when the run is interrupted (e.g. a CrawlerBlocked abort
+        partway through the loop) (Luna FIX finding 1, PR #216). The products
+        of a store read from an archive file carry that file's date; a store
+        that falls back to "latest.csv" carries the file's Last-Modified date
+        (None when the server states none), never the wanted date.
 
         Args:
             date: The date for which to fetch the price lists.
@@ -407,54 +430,60 @@ class FarmaciaCrawler(BaseCrawler):
         descriptors = self.parse_index(html)
 
         fallbacks = 0
-        for store, latest_url, dated in descriptors:
-            dated_url = dated.get(date.isoformat())
-            if dated_url is not None:
-                url = dated_url
-                # The archive is keyed by the publication date in the file
-                # name, so a file found here was published on the date.
-                published = date
-            else:
-                # No archived file for the date; read the store's current
-                # latest.csv so it still contributes its most recent list.
-                # The file's real publication date is whatever the server
-                # states (Last-Modified), never the wanted date. Every
-                # fallback is counted, including a store whose archive
-                # holds no files at all: an unavailable archive must not
-                # pass silently (Luna finding 1, PR #216).
-                url = latest_url
-                published = None
-                fallbacks += 1
+        # The fallback report runs in a finally block, so an interrupted run —
+        # e.g. a CrawlerBlocked abort partway through the loop — still logs
+        # how many stores fell back; the report semantics are unchanged (once
+        # per run, only when fallbacks occurred) (Luna FIX finding 1, PR
+        # #216).
+        try:
+            for store, latest_url, dated in descriptors:
+                dated_url = dated.get(date.isoformat())
+                if dated_url is not None:
+                    url = dated_url
+                    # The archive is keyed by the publication date in the file
+                    # name, so a file found here was published on the date.
+                    published = date
+                else:
+                    # No archived file for the date; read the store's current
+                    # latest.csv so it still contributes its most recent list.
+                    # The file's real publication date is whatever the server
+                    # states (Last-Modified), never the wanted date. Every
+                    # fallback is counted, including a store whose archive
+                    # holds no files at all: an unavailable archive must not
+                    # pass silently (Luna finding 1, PR #216).
+                    url = latest_url
+                    published = None
+                    fallbacks += 1
 
-            try:
-                text, last_modified = self._fetch_text_with_last_modified(url)
-            except CrawlerBlocked:
-                raise
-            except Exception as e:
-                logger.error(f"Failed to download {url}: {e}", exc_info=True)
-                continue
+                try:
+                    text, last_modified = self._fetch_text_with_last_modified(url)
+                except CrawlerBlocked:
+                    raise
+                except Exception as e:
+                    logger.error(f"Failed to download {url}: {e}", exc_info=True)
+                    continue
 
-            if published is None:
-                published = last_modified
+                if published is None:
+                    published = last_modified
 
-            delimiter = self._detect_delimiter(text)
-            try:
-                store.items = self.parse_csv(text, delimiter=delimiter)
-            except ValueError as e:
-                logger.error(f"Failed to parse {url}: {e}", exc_info=True)
-                continue
+                delimiter = self._detect_delimiter(text)
+                try:
+                    store.items = self.parse_csv(text, delimiter=delimiter)
+                except ValueError as e:
+                    logger.error(f"Failed to parse {url}: {e}", exc_info=True)
+                    continue
 
-            self._stamp_publication(store.items, url, published)
+                self._stamp_publication(store.items, url, published)
 
-            logger.info(f"Farmacia {store.name}: {len(store.items)} products")
-            yield store
-
-        if fallbacks:
-            logger.info(
-                f"{fallbacks} Farmacia store(s) fell back to latest.csv: no "
-                f"archived file for {date}; their prices carry the file's "
-                f"Last-Modified date, not {date}"
-            )
+                logger.info(f"Farmacia {store.name}: {len(store.items)} products")
+                yield store
+        finally:
+            if fallbacks:
+                logger.info(
+                    f"{fallbacks} Farmacia store(s) fell back to latest.csv: no "
+                    f"archived file for {date}; their prices carry the file's "
+                    f"Last-Modified date, not {date}"
+                )
 
     @staticmethod
     def _detect_delimiter(text: str) -> str:

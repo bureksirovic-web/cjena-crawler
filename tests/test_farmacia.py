@@ -35,6 +35,7 @@ from decimal import Decimal
 import httpx
 import pytest
 
+from crawler.store.base import CrawlerBlocked
 from crawler.store.farmacia import FarmaciaCrawler
 from crawler.store.models import Product
 
@@ -700,3 +701,128 @@ def test_zero_price_row_does_not_inherit_branch_unit_price(crawler):
     # The published unit price survives; it is not published as the price.
     assert product.unit_price == Decimal("301.25")
     assert product.available is True
+
+
+# --- Luna FIX findings (round 2), PR #216 ---------------------------------
+# Regression tests for the two Luna FIX findings against sha 3a33803: each
+# fails against the pre-fix code and passes after the fix.
+
+# A decoy price-list file: same branch shape as BRANCH_CSV but a distinct
+# product ID, so a test can tell which file a store actually read.
+DECOY_ARCHIVE_CSV = (
+    "sifra;naziv;vrsta;maloprodajna_cijena;jedinica_mjere;"
+    "cijena_za_jedinicu_mjere;sidrena_cijena;sidrena_cijena_datum;"
+    "barkod;dostupnost\n"
+    "C999999;DECOY WRONG PRICE LIST;proizvod;1.11;;;1.11;2026-11-25;;"
+    "dostupno\n"
+)
+
+# A block whose archive link carries an unrelated date: the date sits in a
+# path segment, not in the archive file name's date position (the
+# "..._YYYY-MM-DD_HHMMSS.csv" shape every real archive link carries, verified
+# against all 1180 dated links of the 2026-12-09 census). Pre-fix, any date
+# substring indexed the link as an archive date, so this decoy would be
+# selected as the 2026-11-25 price list (Luna FIX finding 2, PR #216).
+INDEX_HTML_DECOY_DATE = (
+    '<div class="block pricelist-section" id="pricelist-001">'
+    '<div class="block-title">'
+    "<strong>Farmacia 23 Bjelovar Mihanoviceva 8 001</strong>"
+    "<span>&middot; Mihanoviceva 8 43000 Bjelovar</span>"
+    "</div>"
+    '<a class="action primary" '
+    'href="https://farmacia.hr/cjenik/001/latest.csv">Preuzmi CSV</a>'
+    "<details>"
+    '<a href="https://farmacia.hr/cjenik/001/2026-11-25/cjenik-pregled.csv">'
+    "Pregled 25. stu 2026.</a>"
+    "</details>"
+    "</div>"
+)
+
+
+def test_fallback_report_logged_when_run_aborts_blocked(monkeypatch, caplog):
+    """A CrawlerBlocked abort mid-loop must not swallow the fallback report
+    (Luna FIX finding 1, PR #216): both stores below fall back to latest.csv
+    for 2026-12-09, then the second store's download is refused with a 403,
+    so the run aborts before the loop ends. The fallback count (2) must still
+    be logged: the report runs in a finally block, so fallback use stays
+    visible on interrupted runs."""
+    # A fresh crawler: the blocked flag set by the 403 must not leak into
+    # other tests through the module-scoped fixture.
+    crawler = FarmaciaCrawler()
+    pages = {
+        FarmaciaCrawler.INDEX_URL: (INDEX_HTML_BOTH_FALLBACKS.encode(), {}),
+        "https://farmacia.hr/cjenik/001/latest.csv": (BRANCH_CSV.encode(), {}),
+        "https://farmacia.hr/cjenik/003/latest.csv": (BRANCH_CSV.encode(), {}),
+    }
+
+    def fake_get(url, **kwargs):
+        if url == "https://farmacia.hr/cjenik/003/latest.csv":
+            # 403 is in BLOCKED_STATUS: _with_retry marks the crawler
+            # blocked and raises CrawlerBlocked, aborting the run mid-loop.
+            return httpx.Response(
+                403,
+                headers={"server": "cloudflare"},
+                request=httpx.Request("GET", url),
+            )
+        content, headers = pages[url]
+        return httpx.Response(
+            200, content=content, headers=headers, request=httpx.Request("GET", url)
+        )
+
+    monkeypatch.setattr(crawler, "REQUEST_DELAY", 0.0)
+    monkeypatch.setattr(crawler.client, "get", fake_get)
+
+    caplog.set_level(logging.INFO, logger="crawler.store.farmacia")
+    with pytest.raises(CrawlerBlocked):
+        list(crawler.iter_stores(datetime.date(2026, 12, 9)))
+
+    fallback_logs = [
+        r for r in caplog.records if "fell back to latest.csv" in r.getMessage()
+    ]
+    assert len(fallback_logs) == 1
+    assert "2 Farmacia store(s)" in fallback_logs[0].getMessage()
+
+
+def test_decoy_date_not_indexed_as_archive(crawler):
+    """A date substring that is not in the archive file name's date position
+    is not indexed as an archive date (Luna FIX finding 2, PR #216): the
+    decoy link's date sits in a path segment, while the real archive links
+    carry "..._YYYY-MM-DD_HHMMSS.csv". The decoy date must not appear in the
+    archive map."""
+    descriptors = crawler.parse_index(INDEX_HTML_DECOY_DATE)
+
+    assert len(descriptors) == 1
+    assert descriptors[0][2] == {}
+
+
+def test_decoy_date_does_not_select_wrong_price_list(crawler, monkeypatch):
+    """The decoy date never selects a price list for the wanted day (Luna
+    FIX finding 2, PR #216): for 2026-11-25 the store has no real archive
+    file, so it falls back to latest.csv and reads the real list; the decoy
+    file is never downloaded and no product claims the wanted date from an
+    unrelated file."""
+    pages = {
+        FarmaciaCrawler.INDEX_URL: (INDEX_HTML_DECOY_DATE.encode(), {}),
+        "https://farmacia.hr/cjenik/001/latest.csv": (BRANCH_CSV.encode(), {}),
+        "https://farmacia.hr/cjenik/001/2026-11-25/cjenik-pregled.csv": (
+            DECOY_ARCHIVE_CSV.encode(),
+            {},
+        ),
+    }
+    requested = serve_offline(crawler, monkeypatch, pages)
+
+    stores = list(crawler.iter_stores(datetime.date(2026, 11, 25)))
+
+    assert len(stores) == 1
+    store = stores[0]
+    # The decoy is never downloaded: its date is not an archive date.
+    assert (
+        "https://farmacia.hr/cjenik/001/2026-11-25/cjenik-pregled.csv" not in requested
+    )
+    # The store read its real latest.csv (fallback), not the decoy file.
+    assert store.items[0].product_id == "C052676"
+    assert store.items[0].source_url == "https://farmacia.hr/cjenik/001/latest.csv"
+    # No product claims the wanted date from an unrelated file.
+    assert all(
+        item.published_date != datetime.date(2026, 11, 25) for item in store.items
+    )
