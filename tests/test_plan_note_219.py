@@ -261,8 +261,12 @@ def test_optimize_basket_store_set_capped_flag():
     basket = {"x": 1, "y": 1, "ghost": 1}
     default = optimize_basket(stores, basket)
     capped = optimize_basket(stores, basket, store_set_capped=True)
+    assert default.pair_reason is not None
+    assert default.three_store_reason is not None
     assert "carried by no store" in default.pair_reason
     assert "carried by no store" in default.three_store_reason
+    assert capped.pair_reason is not None
+    assert capped.three_store_reason is not None
     assert "not carried by any of the 2 stores considered" in capped.pair_reason
     assert "not carried by any of the 2 stores considered" in capped.three_store_reason
     # The scoped note still names the items.
