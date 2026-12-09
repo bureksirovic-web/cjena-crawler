@@ -1,0 +1,41 @@
+INFO:httpx:HTTP Request: GET https://ljekarna-cakovec.hr/cjenici/ "HTTP/1.1 200 OK"
+INFO:crawler.store.cakovec:Found 11 Ljekarna Čakovec price list(s)
+INFO:httpx:HTTP Request: GET https://ljekarna-cakovec.hr/cjenici/cjenik-roba-cakovec-i.csv "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:cakovec: barcode in scientific notation ('13280611E7649'), using the chain product ID instead
+INFO:crawler.store.cakovec:Ljekarna Čakovec Čakovec I: 14919 products
+INFO:httpx:HTTP Request: GET https://ljekarna-cakovec.hr/cjenici/cjenik-roba-cakovec-ii.csv "HTTP/1.1 200 OK"
+INFO:crawler.store.cakovec:Ljekarna Čakovec Čakovec II: 8603 products
+INFO:httpx:HTTP Request: GET https://ljekarna-cakovec.hr/cjenici/cjenik-roba-prelog.csv "HTTP/1.1 200 OK"
+INFO:crawler.store.cakovec:Ljekarna Čakovec Prelog: 11131 products
+INFO:httpx:HTTP Request: GET https://ljekarna-cakovec.hr/cjenici/cjenik-roba-donja-dubrava.csv "HTTP/1.1 200 OK"
+INFO:crawler.store.cakovec:Ljekarna Čakovec Donja Dubrava: 6193 products
+INFO:httpx:HTTP Request: GET https://ljekarna-cakovec.hr/cjenici/cjenik-roba-mursko-sredisce.csv "HTTP/1.1 200 OK"
+INFO:crawler.store.cakovec:Ljekarna Čakovec Mursko Središće: 7485 products
+INFO:httpx:HTTP Request: GET https://ljekarna-cakovec.hr/cjenici/cjenik-roba-strigova.csv "HTTP/1.1 200 OK"
+INFO:crawler.store.cakovec:Ljekarna Čakovec Štrigova: 5786 products
+INFO:httpx:HTTP Request: GET https://ljekarna-cakovec.hr/cjenici/cjenik-roba-kotoriba.csv "HTTP/1.1 200 OK"
+INFO:crawler.store.cakovec:Ljekarna Čakovec Kotoriba: 7938 products
+INFO:httpx:HTTP Request: GET https://ljekarna-cakovec.hr/cjenici/cjenik-roba-donji-kraljevec.csv "HTTP/1.1 200 OK"
+INFO:crawler.store.cakovec:Ljekarna Čakovec Donji Kraljevec: 9818 products
+INFO:httpx:HTTP Request: GET https://ljekarna-cakovec.hr/cjenici/cjenik-roba-domasinec.csv "HTTP/1.1 200 OK"
+INFO:crawler.store.cakovec:Ljekarna Čakovec Domašinec: 6112 products
+INFO:httpx:HTTP Request: GET https://ljekarna-cakovec.hr/cjenici/cjenik-roba-sveta-marija.csv "HTTP/1.1 200 OK"
+INFO:crawler.store.cakovec:Ljekarna Čakovec Sveta Marija: 5750 products
+INFO:httpx:HTTP Request: GET https://ljekarna-cakovec.hr/cjenici/cjenik-roba-gornji-mihaljevec.csv "HTTP/1.1 200 OK"
+INFO:crawler.store.cakovec:Ljekarna Čakovec Gornji Mihaljevec: 4639 products
+=== cakovec-973 live counts ===
+n_stores   = 11
+n_products = 18548  (unique product_id across stores)
+n_prices   = 88374  (sum of items across stores)
+
+  cakovec-i              Čakovec I              40000 Čakovec            14919 items
+  cakovec-ii             Čakovec II             40000 Čakovec            8603 items
+  prelog                 Prelog                 40323 Prelog             11131 items
+  donja-dubrava          Donja Dubrava          40328 Donja Dubrava      6193 items
+  mursko-sredisce        Mursko Središće        40315 Mursko Središće    7485 items
+  strigova               Štrigova               40312 Štrigova           5786 items
+  kotoriba               Kotoriba               40329 Kotoriba           7938 items
+  donji-kraljevec        Donji Kraljevec        40320 Donji Kraljevec    9818 items
+  domasinec              Domašinec              40318 Dekanovec          6112 items
+  sveta-marija           Sveta Marija           40326 Sveta Marija       5750 items
+  gornji-mihaljevec      Gornji Mihaljevec      40306 Macinec            4639 items

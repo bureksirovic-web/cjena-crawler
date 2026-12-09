@@ -52,6 +52,7 @@ from crawler.store.auto_hrvatska import AutoHrvatskaCrawler
 from crawler.store.babycenter import BabyCenterCrawler
 from crawler.store.bauhaus import BauhausCrawler
 from crawler.store.bigbang import BigBangCrawler
+from crawler.store.cakovec import CakovecCrawler
 from crawler.store.centar_tehnike import CentarTehnikeCrawler
 from crawler.store.deichmann import DeichmannCrawler
 from crawler.store.ekupi import EkupiCrawler
@@ -164,6 +165,8 @@ CRAWLERS = {
     # (bureksirovic-web/cjena-hr#965), registered per the chain census of
     # 2026-12-08.
     FarmaciaCrawler.CHAIN: FarmaciaCrawler,
+    # Ljekarna Čakovec price-list adapter (bureksirovic-web/cjena-hr#973).
+    CakovecCrawler.CHAIN: CakovecCrawler,
     # Istarske ljekarne price-list adapter (bureksirovic-web/cjena-hr#971),
     # registered per cjena-hr#663 pattern; the adapter file merges with
     # this change.

@@ -162,6 +162,11 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # specialty, 1 webshop), 76,908 distinct products, 1,271,634 price rows.
     # Hand-update after the first production run (#23, #643 pattern).
     "farmacia": (117, 76_908, 1_271_634),
+    # Ljekarna Čakovec (bureksirovic-web/cjena-hr#973). Full-chain evidence
+    # run 2026-12-09 (evidence/cakovec-973/scratch_counts_output.txt): all
+    # 11 pharmacies fetched, exit 0; n_stores 11, n_products 18548, n_prices
+    # 88374. Hand-update after a full run changes the counts (#23, #643).
+    "cakovec": (11, 18_548, 88_374),
     # Istarske ljekarne (bureksirovic-web/cjena-hr#971). Full-chain counts
     # measured on the live site 2026-12-09 (evidence/istarske-971/): all 13
     # branch CSVs downloaded (131,362 price rows, 0 missing naziv/sifra/
