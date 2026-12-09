@@ -252,5 +252,5 @@ def test_mapping_query_selects_the_coalesce_fallback():
     src = inspect.getsource(v2mod.stores_by_town)
     assert "COALESCE(s.address, to_jsonb(st)->>'address') AS address" in src
     assert "COALESCE(s.city, to_jsonb(st)->>'city') AS city" in src
-    assert "COALESCE(s.zipcode, to_jsonb(st)->>'zipcode') AS zipcode" in src
+    assert "COALESCE(s.zipcode, NULLIF(to_jsonb(st)->>'zipcode', ''))" in src
     assert "NULLIF(s.type, '') AS store_type" in src

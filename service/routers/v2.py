@@ -3029,7 +3029,7 @@ async def stores_by_town(
                -- minimal mirror. (Verified identical on the live DB.)
                COALESCE(s.address, to_jsonb(st)->>'address') AS address,
                COALESCE(s.city, to_jsonb(st)->>'city') AS city,
-               COALESCE(s.zipcode, to_jsonb(st)->>'zipcode') AS zipcode,
+               COALESCE(s.zipcode, NULLIF(to_jsonb(st)->>'zipcode', '')) AS zipcode,
                s.lat, s.lon,
                earth_distance(s.earth_point, ll_to_earth($4, $5)) AS distance_m,
                count(*) OVER () AS total_count
