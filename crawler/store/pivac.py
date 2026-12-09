@@ -242,7 +242,7 @@ class PivacCrawler(BaseCrawler):
 
         try:
             value = float(quantity.replace(",", "."))
-        except ValueError:
+        except (TypeError, ValueError):
             return quantity
         if not 0 < value < 1:
             return quantity
