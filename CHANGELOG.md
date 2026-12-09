@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Public product search ranks whole names, Croatian forms and peanut-butter matches ahead of price, and disables fuzzy suggestions for paracetamol (#889).
 - Basket-plan notes no longer over-claim for over-cap towns: when a town has more stores than the plan considers (MAX_PLAN_STORES = 80), an item missing from the considered subset is reported as "not carried by any of the 80 stores considered" instead of the absolute "carried by no store" — the basket view prices such items in the town's full store set for the same `as_of`, so the scoped wording is the claim the subset actually supports. The same scoping applies to `GET /v2/basket/compare-trip/` candidate towns over the cap, whose `pair_reason` carried the identical false absolute claim. Within-cap towns keep the absolute phrasing (Fixes bureksirovic-web/cjena-crawler#219).
 - Town-scoped basket and product comparisons use indexed latest-price lookups for each requested listing and store, reducing time spent scanning price history (#979).
 - Typed shopping lists compare whole-pack checkout prices and report pack counts (#980).

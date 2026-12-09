@@ -1,0 +1,160 @@
+"""Issue #889 relevance regressions through the v2 route and PostgreSQL."""
+
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from service.db.ro import ReadOnlyDatabase
+from service.ratelimit import SlidingWindowRateLimiter
+from service.routers import v2
+from tests._db_provision import _pg, deprovision, provision_scratch
+
+_STAPLES = [
+    ("mlijeko", "PUNOMASNO MLIJEKO 1 L", "ČOKSA ČOK MLIJEKO", "Mlijeko"),
+    ("kruh", "KRUHA BIJELOG 500 G", "NOŽ ZA KRUH", "Pekara"),
+    ("jaja", "SVJEŽE JAJE 10 KOM", "BOJA ZA JAJA", "Perad"),
+    ("šećer", "BIJELI ŠEĆER 1 KG", "ŠEĆERNA VUNA", "Namirnice"),
+    ("brašno", "PŠENIČNOG BRAŠNA 1 KG", "BRAŠNOMAT", "Namirnice"),
+    ("ulje", "SUNCOKRETOVO ULJE 1 L", "FILTER ZA ULJE", "Namirnice"),
+    ("rajčica", "SVJEŽE RAJČICE 500 G", "PASIRANA RAJČICA", "Povrće"),
+    ("banane", "BANANA 1 KG", "BANANELLA BOMBONI", "Voće"),
+    ("piletina", "SVJEŽE PILETINE 500 G", "PILETINAMIX", "Meso"),
+    ("kava", "MLJEVENA KAVA 250 G", "KAVALIR ČOKOLADA", "Napitci"),
+]
+_BUTTERS = [
+    "KIKIR.MASL.CREA.350g",
+    "Maslac kiki.hr.280 g",
+    "1000G NUTRI KIKIRI MASLAC GLAT",
+    "MASLAC OD KIKIRIKIJA 350 G",
+    "NAMAZ KIKRIKI KREMASTI ST. 310 G NUTZ",
+]
+
+
+@pytest.fixture(scope="module")
+def relevance_db():
+    provision = provision_scratch(with_schema=True)
+    try:
+        schema = Path(__file__).parents[1] / "service/db/cjena_schema.sql"
+        _pg(schema.read_text(), database=provision.database)
+        rows = [
+            (name, category, price)
+            for _, good, bad, category in _STAPLES
+            for name, category, price in [(good, category, 2), (bad, None, 1)]
+        ]
+        rows += [(name, "Namazi", idx + 2) for idx, name in enumerate(_BUTTERS)]
+        rows += [
+            ("95G JAFFA BUTTONS KIKIRIKI MASL", "Slatkiši", 1),
+            ("KEKS BUTTONS PEANUT BUTTER JAFFA", "Slatkiši", 1),
+            ("M&M KIKIRIKI MASLAC", "Slatkiši", 1),
+            ("PANCETA DALMATINSKA", "Meso", 1),
+            ("PARACETAMOLSKI ORGANIZATOR", "Pribor", 1),
+            ("PRCT.PHARMAS 20X500MG", "Lijekovi", 3),
+            ("LOSION ZA TIJELO MLIJEKO", "Kozmetika", 1),
+            ("ROBUSTA MLJEVENA 250 G", "Kava", 3),
+        ]
+        values = ", ".join(
+            f"({idx}, '{name}', "
+            + (f"'{category}'" if category else "NULL")
+            + f", {price})"
+            for idx, (name, category, price) in enumerate(rows, 1)
+        )
+        _pg(
+            f"""
+            INSERT INTO cjena.towns(slug, name) VALUES ('djakovo', 'Đakovo');
+            INSERT INTO chains(code) VALUES ('spar');
+            INSERT INTO stores(chain_id, code) SELECT id, 'DJAKOVO' FROM chains;
+            INSERT INTO cjena.store_town
+                (store_key, chain_code, store_code, town_slug, method, confidence)
+            VALUES ('spar:DJAKOVO', 'spar', 'DJAKOVO', 'djakovo', 'manual', 1);
+            CREATE TEMP TABLE fixture(code int, name text, category text, price numeric);
+            INSERT INTO fixture VALUES {values};
+            INSERT INTO products(ean) SELECT lpad(code::text, 13, '8') FROM fixture;
+            INSERT INTO chain_products(chain_id, product_id, code, name, category)
+            SELECT c.id, p.id, f.code::text, f.name, f.category
+            FROM fixture f
+            JOIN products p ON p.ean = lpad(f.code::text, 13, '8')
+            CROSS JOIN chains c;
+            INSERT INTO prices(chain_product_id, store_id, price_date, regular_price)
+            SELECT cp.id, s.id, DATE '2026-12-06', f.price
+            FROM fixture f JOIN chain_products cp ON cp.code = f.code::text
+            CROSS JOIN stores s;
+            GRANT USAGE ON SCHEMA public, cjena TO {provision.role};
+            GRANT SELECT ON ALL TABLES IN SCHEMA public, cjena TO {provision.role};
+            """,
+            database=provision.database,
+        )
+        yield provision.dsn
+    finally:
+        deprovision(provision)
+
+
+@pytest.fixture
+def api(relevance_db, monkeypatch):
+    db = ReadOnlyDatabase(relevance_db, min_size=1, max_size=1)
+    monkeypatch.setattr(v2, "_v2db", lambda: db)
+    monkeypatch.setattr(v2, "_limiter", SlidingWindowRateLimiter(1000))
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        await db.connect()
+        try:
+            yield
+        finally:
+            await db.close()
+
+    app = FastAPI(lifespan=lifespan)
+    app.include_router(v2.router)
+    with TestClient(app) as client:
+        yield client
+
+
+def _search(api, query, **params):
+    response = api.get(
+        "/search/",
+        params={"q": query, "town": "djakovo", "date": "2026-12-06", **params},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert "degraded" not in body
+    assert all("_search_tier" not in row for row in body["products"])
+    return body
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"), [(q, good) for q, good, _, _ in _STAPLES]
+)
+def test_889_staple_relevance_precedes_price_and_limit(api, query, expected):
+    assert _search(api, query, limit=1)["products"][0]["name"] == expected
+    assert _search(api, query)["products"][0]["name"] == expected
+
+
+def test_889_paracetamol_keeps_medicine_and_rejects_food_and_substrings(api):
+    body = _search(api, "paracetamol")
+    assert [row["name"] for row in body["products"]] == ["PRCT.PHARMAS 20X500MG"]
+    assert "match" not in body
+
+
+def test_889_milk_cosmetics_are_excluded_and_typos_still_get_suggestions(api):
+    milk = _search(api, "mlijeko")
+    assert [row["name"] for row in milk["products"]] == ["PUNOMASNO MLIJEKO 1 L"]
+    typo = _search(api, "mljeko")
+    assert typo["match"] == "fuzzy"
+    assert typo["products"][0]["name"] == "PUNOMASNO MLIJEKO 1 L"
+
+
+def test_889_peanut_butter_precedes_cheaper_candy(api):
+    assert [
+        row["name"] for row in _search(api, "kikiriki maslac")["products"][:5]
+    ] == _BUTTERS
+    capped = _search(api, "kikiriki maslac", limit=5)
+    assert {row["name"] for row in capped["products"]} == set(_BUTTERS)
+
+
+def test_889_category_only_match_and_nonsense_query(api):
+    assert "ROBUSTA MLJEVENA 250 G" in {
+        row["name"] for row in _search(api, "kava")["products"]
+    }
+    assert _search(api, "qqqxyz")["products"] == []

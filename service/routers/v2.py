@@ -86,6 +86,13 @@ from service.config import settings
 from service.db.psql import MATCH_EXPR_SQL
 from service.listing_queries import ListingRules, fold_name, listing_rules
 from service.product_info import canonical_ean, fetch_product_info
+from service.search_relevance import (
+    MILK_SWEETS,
+    PEANUT_BUTTER,
+    PEANUT_SWEETS,
+    is_medicine_query,
+    word_patterns,
+)
 
 # cjena-crawler #45: the unit-price semantics ("EUR per base unit of the family"),
 # the unit-token -> family table and the per-family plausible pack-size range
@@ -1402,7 +1409,6 @@ _TOMATO_OTHER_WORDS = (
     "tjesteni|tun[aei]|filet|pas(tet|sat)|mesne|brus(ch|h)|burger|dvopek|"
     "focaccia|gotov|mozzarella|cips"
 )
-_TOMATO_OTHER_RE = re.compile(r"\b(?:" + _TOMATO_OTHER_WORDS + ")")
 _MILK_COSMETIC_WORDS = "gel|sapun|losion|spf|sampon|kupk|tus|balzam"
 _MILK_COSMETIC_RE = re.compile(r"\b(?:" + _MILK_COSMETIC_WORDS + ")")
 # As in _latest_prices, only the newest row on or before the requested date
@@ -1453,6 +1459,7 @@ async def _search_matched_product_ids(
     price_date: dt.date | None = None,
     include_unavailable: bool = False,
     basket_patterns: tuple[str, str] | None = None,
+    relevance: dict[int, int] | None = None,
 ) -> list[tuple[int, float]]:
     """Rank one match mode, using only eligible chain listings in a store scope."""
     if store_ids == []:
@@ -1462,6 +1469,8 @@ async def _search_matched_product_ids(
     args: list[Any] = [q, chain_ids, limit]
     folded_q = "lower(immutable_unaccent($1))"
     name_expr = "lower(immutable_unaccent(cp.name))"
+    category_expr = "lower(immutable_unaccent(COALESCE(cp.category, '')))"
+    tier = "0" if fuzzy else "1"
     score = f"1 - ({expr} <-> {folded_q})"
     query_folded = _fold_diacritics(q)
     group_order = "score DESC, cp.product_id"
@@ -1480,6 +1489,50 @@ async def _search_matched_product_ids(
             # Use the indexed anchor, then check the full retailer name.
             if rules.anchor == "napitak":
                 args[0] = f"{rules.anchor} {fold_name(q.split()[0])}"
+            tier = "3"
+        elif relevance is not None and (patterns := word_patterns(q)):
+            name_matches = []
+            category_matches = []
+            indexed_matches = []
+            for pattern in patterns:
+                args.append(pattern)
+                param = f"${len(args)}"
+                name_matches.append(f"{name_expr} ~ {param}")
+                category_matches.append(f"{category_expr} ~ {param}")
+                indexed_matches.append(f"{expr} ~ {param}")
+            name_match = "(" + " AND ".join(name_matches) + ")"
+            category_match = "(" + " AND ".join(category_matches) + ")"
+            indexed_match = "(" + " AND ".join(indexed_matches) + ")"
+            predicate = f"({predicate} OR {indexed_match} OR {category_match})"
+            preferred = name_match
+            if query_folded in _TOMATO_FORMS:
+                preferred += f" AND {name_expr} !~ '\\m({_TOMATO_OTHER_WORDS})'"
+            elif " ".join(query_folded.split()) in {
+                "kikiriki maslac",
+                "maslac kikiriki",
+                "maslac od kikirikija",
+            }:
+                args.append(PEANUT_BUTTER)
+                predicate = f"({predicate} OR {expr} ~ ${len(args)})"
+                phrase = f"{name_expr} ~ ${len(args)}"
+                args.append(PEANUT_SWEETS)
+                preferred = f"{phrase} AND {name_expr} !~ ${len(args)}"
+            elif len(patterns) > 1:
+                args.append(r"[[:space:]]+".join(patterns))
+                preferred = f"{name_expr} ~ ${len(args)}"
+            if is_medicine_query(q):
+                predicate += f" AND {name_match}"
+            markers = _marker_regex(
+                tuple(m for m in _ACCESSORY_MARKER_WORDS if m in query_folded.split())
+            )
+            if markers is not None:
+                args.append(markers.pattern.replace(r"\b", r"\y"))
+                preferred += f" AND {name_expr} !~ ${len(args)}"
+            tier = (
+                f"CASE WHEN {preferred} THEN 3"
+                f" WHEN {name_match} OR {category_match} THEN 2 ELSE 1 END"
+            )
+            group_order = f"tier DESC, {group_order}"
         elif query_folded in _TOMATO_FORMS:
             # Singular and plural labels share a lexical match tier. Keep
             # processed forms and gardening supplies below fresh produce.
@@ -1507,10 +1560,13 @@ async def _search_matched_product_ids(
                     f"({predicate} OR ({expr} ~ lower(immutable_unaccent($5)) "
                     f"AND {expr} ~ lower(immutable_unaccent($6))))"
                 )
-    if query_folded == "mljeko" and basket_patterns is None:
-        # A misspelling in a cosmetic label must not suppress milk suggestions.
-        predicate += f" AND {name_expr} !~ '\\m({_MILK_COSMETIC_WORDS})'"
-    category_expr = "lower(immutable_unaccent(COALESCE(cp.category, '')))"
+    if basket_patterns is None and (
+        query_folded == "mljeko"
+        or (relevance is not None and query_folded == "mlijeko")
+    ):
+        # Ingredient and cosmetic labels must not lead or suppress milk suggestions.
+        args.append(rf"\m({_MILK_COSMETIC_WORDS})|{MILK_SWEETS}")
+        predicate += f" AND {name_expr} !~ ${len(args)}"
     for expression, operator, pattern in (
         (name_expr, "~", rules.required_name if basket_patterns is None else None),
         (name_expr, "!~", rules.excluded_name),
@@ -1538,7 +1594,7 @@ async def _search_matched_product_ids(
     """
     if basket_patterns is None:
         sql = f"""
-            SELECT cp.product_id, MAX({score}) AS score
+            SELECT cp.product_id, MAX({score}) AS score, MAX({tier}) AS tier
             {eligible}
             GROUP BY cp.product_id
             ORDER BY {group_order}
@@ -1571,6 +1627,10 @@ async def _search_matched_product_ids(
         rows = await _v2db().fetch(sql, *args, set_config=set_config)
     else:
         rows = await _v2db().fetch(sql, *args)
+    if relevance is not None:
+        relevance.update(
+            (r["product_id"], r.get("tier", 0 if fuzzy else 3)) for r in rows
+        )
     return [(r["product_id"], float(r["score"])) for r in rows]
 
 
@@ -1608,6 +1668,7 @@ async def _build_products_response(
     *,
     store_ids: list[int] | None = None,
     listing_filter: ListingRules | None = None,
+    relevance: dict[int, int] | None = None,
 ) -> list[dict[str, Any]]:
     """Assemble product payloads with per-chain town-scoped prices.
 
@@ -1715,6 +1776,8 @@ async def _build_products_response(
         grouped = _aggregate_chains(cps, prices, chain_id_to_code, history_by_cp)
         chains_rows = [row for code in sorted(grouped) for row in grouped[code]]
         payload = _product_payload(product, chains_rows)
+        if relevance is not None:
+            payload["_search_tier"] = max(relevance.get(pid, 0) for pid in pids)
         raw_name = payload["name"]
         if not raw_name or (
             listing_filter is not None and not listing_filter.accepts(raw_name, None)
@@ -1960,54 +2023,27 @@ def _payload_recency_stale(
     return (latest_date - freshest).days > _RECENCY_FRESH_WINDOW_DAYS
 
 
+def _price_sort_key(
+    payload: dict[str, Any], latest_date: dt.date | None
+) -> tuple[bool, bool, float]:
+    price = _payload_min_price(payload) if _payload_priced_in_town(payload) else None
+    return (
+        price is None,
+        _payload_recency_stale(payload, latest_date),
+        price if price is not None else 0.0,
+    )
+
+
 def _apply_town_relevance_tiering(
     products: list[dict[str, Any]], query: str | None = None
 ) -> list[dict[str, Any]]:
-    """Stable-sort search results by the #128 tier key: accessory-demoted
-    names sink BELOW every non-demoted row (cjena-hr #803), priced-in-town
-    ranks above unpriced WITHIN the non-demoted group and within the
-    demoted group, FRESH prices above stale ones within their group (#833),
-    cheapest town price first otherwise. Similarity order is preserved
-    otherwise (stable sort). Deterministic: the key is (0/1 demoted,
-    0/1 priced, 0/1 stale, cheapest town price None-last) and the input
-    order is the SQL order.
-
-    Why demotion now beats the price tier (#803, S2): measured live
-    2026-12-08 on the :3210 demo, q=jaja&town=pazin returned the town's
-    only PRICED "jaja" items — egg decorations/dyes — above the real table
-    eggs, which are unpriced in Pazin. Under the old key
-    (priced, demoted, ...) a demoted priced accessory still outranked an
-    unpriced real product, so completing the marker list alone could not
-    fix the issue: all three decorations demoted, yet still filled the top
-    3. GOAL F3's proof case is "'jaja' -> eggs, not egg dye", and #802
-    (Umag, same class) asks for the price tier "as a tie-breaker within
-    the real-product tier, not across it" — so the name-intent signal (is
-    this row the queried product class at all?) now gates the price signal.
-    The #128 tradeoff this replaces ("demoted priced still above unpriced",
-    pinned by test_demoted_priced_still_above_unpriced) held only while
-    accessories and the real product shared one price tier; with #803's
-    marker list an accessory demoted to the bottom is the honest order:
-    real product first, priced accessories below it.
-
-    Price tiebreak (cjena-hr #218 finding 3): inside each freshness group
-    the cheapest town price ranks first, so the issue query's cheapest
-    result (€0.44) no longer sits at rank 8 behind pricier near-identical
-    rows. Recency factor (cjena-hr #833): a priced row whose freshest
-    price_date is more than _RECENCY_FRESH_WINDOW_DAYS days older than the
-    newest priced price_date observed in the result set sinks below the
-    fresher same-tier rows — a 2026-10-31 price no longer outranks a
-    2026-12-06 price of the same product. This is a POST-SORT of the
-    already-LIMITed list — it reorders rows, never adds or drops them — so
-    LIMIT membership is byte-identical to the untiered query at the same
-    limit (the reason PR #17 rejected a SQL-side tier key: a SQL ORDER BY
-    tier changes which rows fall inside LIMIT). Ties keep the SQL
-    similarity order (stable sort)."""
+    """Keep relevance ahead of offer availability, freshness and price."""
     # #833 recency reference: the newest priced price_date observed in the
     # result set itself — computed here, no DB round-trip. None when no row
     # carries a dated price -> nothing demotes (pre-#833 ordering).
     latest_date: dt.date | None = None
     for p in products:
-        if not _payload_priced_in_town(p):
+        if p.get("_search_tier", 3) < 2 or not _payload_priced_in_town(p):
             continue
         d = _payload_freshest_price_date(p)
         if d is not None and (latest_date is None or d > latest_date):
@@ -2015,10 +2051,9 @@ def _apply_town_relevance_tiering(
     return sorted(
         products,
         key=lambda p: (
-            0 if not _payload_accessory_demoted(p, query) else 1,
-            0 if _payload_priced_in_town(p) else 1,
-            0 if not _payload_recency_stale(p, latest_date) else 1,
-            (0, _payload_min_price(p)) if _payload_priced_in_town(p) else (1, 0.0),
+            -p.get("_search_tier", 3),
+            _payload_accessory_demoted(p, query),
+            *(_price_sort_key(p, latest_date) if p.get("_search_tier", 3) >= 2 else ()),
         ),
     )
 
@@ -2083,8 +2118,13 @@ async def search_products(
     degraded = False
     fuzzy_match = False
     matched: list[tuple[int, float]] = []
-    # Anchored intents use lexical lookup with a required product name.
-    match_modes = (False, True) if fuzzy and not rules.anchor else (False,)
+    # Anchored intents and medicine queries require a lexical match.
+    relevance: dict[int, int] = {}
+    match_modes = (
+        (False, True)
+        if fuzzy and not rules.anchor and not is_medicine_query(query)
+        else (False,)
+    )
     for use_fuzzy in match_modes:
         try:
             matched = await _search_matched_product_ids(
@@ -2095,6 +2135,7 @@ async def search_products(
                 store_ids=store_ids,
                 price_date=effective_date,
                 include_unavailable=include_unavailable,
+                relevance=relevance,
             )
         except QueryCanceledError:
             degraded = True
@@ -2115,17 +2156,12 @@ async def search_products(
         listing_filter=rules
         if rules.required_name or rules.excluded_category
         else None,
+        relevance=relevance,
     )
     if town is not None:
         products = _apply_town_relevance_tiering(products, query)
-        if _fold_diacritics(query) in _TOMATO_FORMS:
-            products.sort(
-                key=lambda p: any(
-                    _TOMATO_OTHER_RE.search(_fold_diacritics(ch["name"])) is not None
-                    for ch in p["chains"]
-                    if ch["min_price"] is not None
-                )
-            )
+    for product in products:
+        product.pop("_search_tier", None)
     body: dict[str, Any] = {
         "query": q,
         "town": town,
