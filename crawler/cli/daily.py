@@ -69,6 +69,12 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "ntl": (343, 18_428, 1_606_748),
     "ribola": (106, 29_931, 952_803),
     "roto": (9, 9_201, 82_949),
+    # Ljekarna Splitsko-dalmatinske županije (bureksirovic-web/cjena-hr#967).
+    # Lower bound from the adapter lane's full-day evidence run of
+    # 2026-12-08 (42 stores, all outlets; every observed date publishes
+    # exactly 42 goods files): 42,664 products, 352,567 prices. Hand-update
+    # after the first full run (#23, #643 pattern).
+    "sdz": (42, 42_664, 352_567),
     "trgovina-krk": (754, 54_123, 2_882_732),
     "brodokomerc": (1, 4_065, 4_065),
     "lorenco": (6, 31_322, 60_123),
