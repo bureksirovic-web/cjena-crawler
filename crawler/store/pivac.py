@@ -174,25 +174,45 @@ class PivacCrawler(BaseCrawler):
         published price either way — normalization changes only the junk
         quantity, never a price.
 
+        Only rows whose published price establishes a per-piece price are
+        normalized (cjena-crawler#229, Luna S2). The same gate also matches
+        pack-priced rows — "JAJA M 20 komada*PIVAC" at 2,64 € (NETO 0,2) —
+        whose price is the whole pack's total; setting those to quantity "1"
+        would claim one egg costs 2,64 €. A scan of the 2026-12-08 source
+        (190 store files, 1,775,360 rows) shows the gate-matched rows split
+        cleanly by price: per-piece rows cost 0,17–0,25 € (eggs) and
+        0,02–0,90 € (non-egg, verified single-piece), while pack-total rows
+        cost 1,58–3,43 € (eggs) and 1,00–69,99 € (non-egg). No matched row
+        falls in (0,90, 1,00), so 1 EUR is the separator: a published price
+        at or above 1 EUR keeps the published quantity (downstream can still
+        derive a per-unit price as price/quantity); a missing price keeps it
+        too, since nothing establishes the row is sold per piece.
+
         A row keeps its published quantity when it has a published unit
-        price, a unit other than KOM, no tray notation in the name, or a
-        quantity that is not a placeholder fraction (0 < NETO < 1). Meat
-        rows with real weights are unaffected: they carry a unit price or
-        no tray notation, and the KOM gate excludes KG rows outright.
+        price, a unit other than KOM, no tray notation in the name, a
+        published price at or above 1 EUR (or none), or a quantity that is
+        not a placeholder fraction (0 < NETO < 1). Meat rows with real
+        weights are unaffected: they carry a unit price or no tray
+        notation, and the KOM gate excludes KG rows outright.
 
         Args:
             data: Row data as parsed by parse_csv_row (quantity/unit are
-                the raw published strings)
+                the raw published strings; price is a Decimal or None)
 
         Returns:
             The quantity to store: "1" for piece-sold rows, else the
             published value unchanged.
         """
         quantity = (data.get("quantity") or "").strip()
+        # price is a Decimal (parse_price) or None here; only a sub-1-EUR
+        # price establishes the row is sold per piece (see docstring).
+        price = data.get("price")
         if (
             data.get("unit", "").strip().upper() != "KOM"
             or data.get("unit_price") is not None
             or not self.TRAY_NOTATION.search(data.get("product") or "")
+            or price is None
+            or price >= 1
         ):
             return quantity
 

@@ -7,20 +7,28 @@ same chain publishes on the comparable "JAJA M 10 komada*PIKO/pak" row —
 but the row read downstream as a purchasable 10-pack priced 0,18 (the
 meal comparison /projekti/obrok). The adapter normalizes piece-sold rows
 — JEDINICA_MJERE=KOM, a tray notation in the name ("N/1", "N komada"),
-a placeholder NETO below 1, and no published unit price — to quantity
-"1": one purchasable piece at the published price. The per-unit price is
-unchanged on every such row (unit_price falls back to price either way);
-only the placeholder quantity changes.
+a placeholder NETO below 1, a published price below 1 EUR, and no
+published unit price — to quantity "1": one purchasable piece at the
+published price. The per-unit price is unchanged on every such row
+(unit_price falls back to price either way); only the placeholder
+quantity changes.
 
-Rows with a published unit price, a non-KOM unit, no tray notation, or a
-quantity that is not a placeholder fraction keep their published quantity.
+Rows with a published unit price, a non-KOM unit, no tray notation, a
+published price at or above 1 EUR, or a quantity that is not a placeholder
+fraction keep their published quantity.
 
-The rule is not egg-specific: a scan of the 2026-12-08 source CSVs (190
-store files, 1,775,360 rows) found the same shape on 109 non-egg
-piece-sold products (oil cans, bulbs, condoms, IQOS sticks, kitchen
-towels, candy), where the published price is likewise the single
-purchasable unit's price and the NETO is a placeholder. Those rows are
-pinned in the tests below (Luna review, PR #229).
+The price gate is Luna's S2 finding (PR #229): the rule also matches rows
+whose published price is for a whole pack — "JAJA M 20 komada*PIVAC" at
+2,64 € (NETO 0,2); setting quantity "1" would claim one egg costs 2,64 €.
+A scan of the 2026-12-08 source CSVs (190 store files, 1,775,360 rows)
+shows the gate-matched rows split cleanly by price: per-piece 0,17–0,25 €
+(eggs) and 0,02–0,90 € (non-egg, verified single-piece sold), vs. pack
+totals 1,58–3,43 € (eggs) and 1,00–69,99 € (non-egg, not verified
+single-piece). 1 EUR is the clean separator; rows at or above it keep
+their published quantity so a pack total is never misread as one piece.
+
+The rule is not egg-specific: the same shape appears on 109 non-egg
+products; only the ones below 1 EUR normalize (Luna review, PR #229).
 
 The CSV rows below are verbatim from the pivac.hr price list of
 2026-12-08 (the same central list every store file publishes).
@@ -46,8 +54,8 @@ ROWS = [
     "JAJA M 30/1;60074;;0,07;KOM;0,25;NE;;;;0,25",
     "JAJA M 10 komada*PIKO;60079;;0,07;KOM;0,18;NE;;3859889711180;;0,18",
     "JAJA M 10 KOM*PERFA;60012;;0,07;KOM;0,17;NE;;;;0,17",
-    # Same shape, but the price is the pack total (1,58–3,43 €); the per-unit
-    # price stays the published price, the placeholder quantity becomes 1.
+    # Same shape, but the price is the pack total (1,58–3,43 €): the price
+    # gate keeps the published quantity instead of claiming one piece.
     "JAJA M 20 komada*PIVAC;60062;;0,2;KOM;2,64;NE;;3858884994949;;2,64",
     # Non-egg piece-sold rows (Luna review, PR #229): the same rule shape also
     # matches unrelated products. Each is sold as a single purchasable unit
@@ -115,42 +123,40 @@ def test_piece_sold_rows_get_quantity_one(products, product_id, price):
     assert product.unit_price == pytest.approx(price)
 
 
-def test_pack_price_rows_keep_their_price_and_get_quantity_one(products):
-    # "JAJA M 20 komada*PIVAC": the published 2,64 is the pack total, but
-    # the placeholder NETO 0,2 is junk; the row becomes one purchasable
-    # unit at the published price. The per-unit price is unchanged from
-    # main (unit_price fell back to price before and after).
+def test_pack_price_row_keeps_published_quantity(products):
+    # "JAJA M 20 komada*PIVAC" (Luna S2 finding, PR #229): the published
+    # 2,64 is the pack total for 20 eggs, NETO 0,2 is a placeholder, and
+    # there is no unit price. Normalizing this row to quantity "1" would
+    # claim one egg costs 2,64 €. The price gate (>= 1 EUR keeps its
+    # published quantity) leaves quantity "0,2" untouched; downstream can
+    # still derive a per-unit price as price/quantity.
     product = products["60062"]
-    assert product.quantity == "1"
+    assert product.quantity == "0,2"
     assert product.price == Decimal("2.64")
     assert product.unit_price == Decimal("2.64")
 
 
 # ---------------------------------------------------------------------------
-# #229 round 2 — the rule also matches non-egg piece-sold rows; quantity "1"
-# is correct for them too (Luna review, PR #229). These regression guards pin
-# that the validated non-egg set normalizes, so a future tightening of the
-# rule (e.g. restricting to eggs only) would fail here instead of silently
-# reintroducing junk quantities on unrelated products.
+# #229 round 2/3 — the rule also matches non-egg piece-sold rows (Luna
+# review, PR #229). Round 2 pinned them all at quantity "1"; Luna's S2
+# finding (round 3) showed a price >= 1 EUR does not establish a per-piece
+# price, so only the rows below the 1 EUR gate normalize. The >= 1 EUR
+# rows below double as guards for the price condition: they keep their
+# published quantity (main's behaviour) and must not silently normalize.
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
     "product_id,price",
     [
-        ("00316", Decimal("32.0")),  # oil can, INA SUPER 5 5/1 KANTICA
-        ("00111", Decimal("1.1")),  # bulb blister, ŽARULJA 2/1
-        ("64567", Decimal("9.99")),  # IQOS cleaning sticks, 10/1
-        ("65014", Decimal("1.09")),  # condom pack, DUREX 3/1 (on special)
-        ("62208", Decimal("4.1")),  # kitchen towel roll, NETO 0,8 (weight)
-        ("69847", Decimal("0.5")),  # candy, TROLLI 1 KOM
+        ("69847", Decimal("0.5")),  # candy, TROLLI 1 KOM — below the gate
     ],
 )
-def test_non_egg_piece_sold_rows_get_quantity_one(products, product_id, price):
-    # Each non-egg row is sold as a single purchasable unit at the published
-    # price with a placeholder NETO, so quantity "1" is correct. The price and
-    # unit price are untouched; with no published unit price the base falls
-    # unit_price back to price (per base unit).
+def test_non_egg_piece_sold_below_gate_get_quantity_one(products, product_id, price):
+    # Sold as a single purchasable unit at the published price with a
+    # placeholder NETO, and the price is below the 1 EUR gate, so quantity
+    # "1" is correct. The price and unit price are untouched; with no
+    # published unit price the base falls unit_price back to price.
     product = products[product_id]
     assert product.quantity == "1"
     assert product.unit == "KOM"
@@ -158,11 +164,33 @@ def test_non_egg_piece_sold_rows_get_quantity_one(products, product_id, price):
     assert product.unit_price == pytest.approx(price)
 
 
+@pytest.mark.parametrize(
+    "product_id,published_quantity",
+    [
+        ("00316", "0,01"),  # oil can, INA SUPER 5 5/1 KANTICA, 32,0 EUR
+        ("00111", "0,01"),  # bulb blister, ŽARULJA 2/1, 1,1 EUR
+        ("64567", "0,01"),  # IQOS cleaning sticks, 10/1, 9,99 EUR
+        ("65014", "0,01"),  # condom pack, DUREX 3/1, 1,09 EUR (on special)
+        ("62208", "0,8"),  # kitchen towel roll, 4,1 EUR (NETO 0,8 = weight)
+    ],
+)
+def test_non_egg_piece_sold_at_or_above_gate_keep_quantity(
+    products, product_id, published_quantity
+):
+    # Price >= 1 EUR: the source does not establish a per-piece price (the
+    # price may be a pack or container total), so the published quantity is
+    # kept — main's behaviour. Prices are untouched.
+    product = products[product_id]
+    assert product.quantity == published_quantity
+    assert product.unit == "KOM"
+
+
 def test_non_egg_on_special_row_keeps_special_price(products):
     # The DUREX row is on special (POSEBAN_OBLIK_PRODAJE=DA): the published
-    # 1,09 is the sale price. Normalization must not disturb special_price.
+    # 1,09 is the sale price. At 1,09 EUR it is at/above the gate, so it
+    # keeps its published quantity and special_price is undisturbed.
     product = products["65014"]
-    assert product.quantity == "1"
+    assert product.quantity == "0,01"
     assert product.price == Decimal("1.09")
     assert product.special_price == Decimal("1.09")
 
