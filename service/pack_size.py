@@ -800,6 +800,10 @@ _NAME_SLASH_PACK_RE = re.compile(r"(?<!\d)(\d{1,4})\s*/\s*1(?![\d/])")
 _NAME_SLASH_PACK_MIN = Decimal(2)
 _NAME_SLASH_PACK_MAX = Decimal(99)
 
+_NOTEBOOK_RE = re.compile(r"\bbilj(?:\.|e[žz]n(?:\.|ic[aeu]\b))", re.IGNORECASE)
+# Some imports join the package and sheet counts as "1,52 L".
+_NOTEBOOK_SHEETS_RE = re.compile(r"(?<![\w.,])(?:1[.,])?\d{2,3}\s*l\b", re.IGNORECASE)
+
 _PIECE_GOODS_RE = re.compile(
     r"\b(?:pampers|pel(?:en[ae])?|ga[ćc]ic[ae]|ga[ćc]e|maramic[ae]|"
     r"vl\.?\s*mar(?:am)?|tablet[ae]|tabl?|tbl|kapsul[ae]|vre[ćc]ic[ae])\b",
@@ -849,12 +853,17 @@ def _sizes_agree(a: Decimal, b: Decimal) -> bool:
     return abs(a - b) <= biggest * _AGREE_REL_TOL
 
 
+def is_notebook(name: str | None) -> bool:
+    return bool(name and _NOTEBOOK_RE.search(name))
+
+
 def is_piece_goods(name: str | None) -> bool:
     """Recognise names of products sold by count in retailer listings."""
     return bool(
         name
         and (
-            _PIECE_GOODS_RE.search(name)
+            is_notebook(name)
+            or _PIECE_GOODS_RE.search(name)
             or (_EGGS_RE.search(name) and not _EGG_ACCESSORY_RE.search(name))
         )
     )
@@ -940,6 +949,9 @@ def canonicalise_pack(
     piece_goods = is_piece_goods(name)
     if name and scan_name and piece_goods:
         count = _named_piece_count(name, scan_name)
+        # On notebook listings, "52 L" counts sheets in one notebook.
+        if count is None and is_notebook(name) and _NOTEBOOK_SHEETS_RE.search(scan_name):
+            count = Decimal(1)
         if count is not None:
             name_candidate = (QuantityFamily.PIECE, count)
     elif scan_name:

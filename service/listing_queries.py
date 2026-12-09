@@ -78,10 +78,50 @@ class ListingRules:
         return 0 if head or category_match else 1
 
 
+_TELEVISION = ListingRules(
+    anchor="televizor",
+    required_name=_word_pattern(r"televizor\w*"),
+    excluded_name=_word_pattern(r"nosac\w*|daljinsk\w*|anten\w*|stalk\w*"),
+)
+_BICYCLE = ListingRules(
+    anchor="bicikl",
+    required_name=_word_pattern(r"bicikl(?:a|e|i|u|om)?"),
+    excluded_name=_word_pattern(
+        r"i bicikl|igrack\w*|figuric\w*|lutk\w*|mini|model|lego|"
+        r"lokot\w*|brav\w*|zvon\w*|alat\w*|tool|pump\w*|"
+        r"nosac\w*|drzac\w*|kacig\w*|svjetl\w*|botl\w*|"
+        r"za bicikl\w*|stala[kc]\w*|torb\w*|sjedal\w*|guma|gume|lanac|lanci|dijel\w*"
+    ),
+)
+_WIPER = ListingRules(
+    anchor="brisac",
+    required_name=(
+        r"^(?=.*\b(?:brisac\w*|metlic\w*)\b)"
+        r"(?=.*\b(?:auto|automobil\w*|vjetrobran\w*|bosch|aerotwin|vale[oa]|"
+        r"\d{3}\s*mm|\d{2}\s*cm)\b)"
+    ),
+    excluded_name=_word_pattern(r"pod[au]?|ploc\w*|magnet\w*|home|spuzv\w*|krp\w*"),
+)
+_NOTEBOOK = ListingRules(
+    anchor="bilj",
+    required_name=r"\b(?:bilj\.|biljeznic\w*|biljezn\.)",
+)
+_MISSION_RULES = {
+    "televizor": _TELEVISION,
+    "bicikl": _BICYCLE,
+    "biljeznica": _NOTEBOOK,
+    "sveska": _NOTEBOOK,
+    "svjeska": _NOTEBOOK,
+    "brisac za auto": _WIPER,
+}
+
+
 def listing_rules(query: str, *, basket: bool = False) -> ListingRules:
     # Normalize spacing and accents for alias lookup only. Other search terms
     # keep their existing matching semantics.
     term = " ".join(fold_name(query).split())
+    if not basket and (mission := _MISSION_RULES.get(term)):
+        return mission
     stem = _PLANT_MILK_STEMS.get(term)
     if stem:
         plant = _ALL_PLANTS if term == "biljno mlijeko" else stem
