@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Ljekarna Čakovec (Međimurje pharmacy chain, bureksirovic-web/cjena-hr#973): new price-list adapter reading the chain's 11 per-branch stable `cjenik-roba-<branch>.csv` files (NN 132/2026 shape). A blocked index request re-raises `CrawlerBlocked` instead of reporting an empty crawl; a branch whose CSV fails to parse is logged and skipped while later branches still crawl; rows with a missing or malformed price are rejected (logged), so no product is emitted without a valid price (PR #213).
 - Basket-plan notes no longer over-claim for over-cap towns: when a town has more stores than the plan considers (MAX_PLAN_STORES = 80), an item missing from the considered subset is reported as "not carried by any of the 80 stores considered" instead of the absolute "carried by no store" — the basket view prices such items in the town's full store set for the same `as_of`, so the scoped wording is the claim the subset actually supports. The same scoping applies to `GET /v2/basket/compare-trip/` candidate towns over the cap, whose `pair_reason` carried the identical false absolute claim. Within-cap towns keep the absolute phrasing (Fixes bureksirovic-web/cjena-crawler#219).
 - Town-scoped basket and product comparisons use indexed latest-price lookups for each requested listing and store, reducing time spent scanning price history (#979).
 - Typed shopping lists compare whole-pack checkout prices and report pack counts (#980).
