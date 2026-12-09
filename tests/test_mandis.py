@@ -1,0 +1,261 @@
+"""Tests for the Mandis Pharm Ljekarne adapter (issue #970).
+
+Parser tests run against REAL published files saved under
+evidence/mandis-970/ (downloaded 2026-12-09 from
+https://mandispharmljekarne.hr/cjenici-poslovnica/?pricelist_date=2026-12-08),
+so the maps are pinned to what the chain actually publishes: UTF-8
+without BOM, CRLF, ";" delimiter, dot decimal prices, the bazna_cijena
+anchor column and the poseban_oblik_prodaje sale flag (published empty
+on every measured row). The services fixture documents why the adapter
+filters kind=products: the file lacks the required product columns.
+
+The index-page and network paths are mocked; no test touches the
+network. The index fixture is the verbatim page of 2026-12-08 (31 goods
+links + 8 services links); the second index fixture is the page of a
+date with no files (the chain only knows the last 30 days).
+"""
+
+import csv
+import datetime
+from decimal import Decimal
+from io import StringIO
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+from crawler.store.mandis import MandisPharmCrawler
+from crawler.store.models import Store
+
+EVIDENCE = Path(__file__).resolve().parents[1] / "evidence" / "mandis-970"
+
+INDEX_HTML = (EVIDENCE / "index-20261208.html").read_text(encoding="utf-8")
+INDEX_NOFILES_HTML = (EVIDENCE / "index-nofiles-20261220.html").read_text(
+    encoding="utf-8"
+)
+
+BRANCH_002_CSV = (EVIDENCE / "branch-002-products-20261208.csv").read_text(
+    encoding="utf-8-sig"
+)
+WEB_090_CSV = (EVIDENCE / "branch-090-web-products-20261208.csv").read_text(
+    encoding="utf-8-sig"
+)
+SERVICES_016_CSV = (EVIDENCE / "branch-016-services-20261208.csv").read_text(
+    encoding="utf-8-sig"
+)
+
+# The published file name of branch 002, from the index fixture.
+FILE_002 = (
+    "07406857929_S-GAJ_SAVSKI-GAJ-IX-PUT-2A-10000-ZAGREB_002_ROBA_001_20261208_0800.CSV"
+)
+# The WEB entry's file name carries no address slug.
+FILE_WEB = "07406857929_WEB_090_ROBA_001_20261208_0800.CSV"
+
+
+@pytest.fixture(scope="module")
+def crawler():
+    return MandisPharmCrawler()
+
+
+def raw_rows(text):
+    return list(csv.DictReader(StringIO(text), delimiter=";"))
+
+
+def test_chain_and_index_url():
+    assert MandisPharmCrawler.CHAIN == "mandis"
+    assert MandisPharmCrawler.INDEX_URL == (
+        "https://mandispharmljekarne.hr/cjenici-poslovnica/"
+    )
+
+
+def test_parse_products_fixture_002(crawler):
+    # Measured 2026-12-09 on the verbatim file: 8,865 data rows, one of
+    # them a 0.00 price (not for sale), so 8,864 products are kept.
+    products = crawler.parse_csv(BRANCH_002_CSV, delimiter=";")
+    assert len(products) == 8_864
+
+    for product in products:
+        assert product.product
+        assert product.product_id
+        # Every kept row has a positive price; the unit price is published
+        # on most rows, and the base fallback covers the empty ones.
+        assert product.price is not None and product.price > 0
+        assert product.unit_price is not None and product.unit_price > 0
+        # Rows without a published barcode get the chain-ID fallback.
+        assert product.barcode
+        # No column states the anchor date (issue #507/#509 mapping).
+        assert product.anchor_price_date is None
+        # The file publishes no availability column: absence must not be
+        # read as "unavailable" (NN 101/2026, issue #509).
+        assert product.available is None
+        # "poseban_oblik_prodaje" is empty on every measured row.
+        assert product.special_price is None
+        assert product.special_sale_type is None
+
+    # The first data row, verbatim: name, code, brand, quantity, unit,
+    # price, unit price, barcode, anchor price.
+    first = products[0]
+    assert first.product == "*CERAVE ADVANCE REPAIR MAST 50ML -30%"
+    assert first.product_id == "C055754"
+    assert first.brand == "Loreal"
+    assert first.quantity == "0.05"
+    assert first.unit == "L"
+    assert first.price == Decimal("10.64")
+    assert first.unit_price == Decimal("212.80")
+    assert first.barcode == "5905076892687"
+    assert first.anchor_price == Decimal("10.64")
+
+
+def test_parse_web_fixture_090(crawler):
+    # The WEB entry is the chain's online assortment list: 14 rows, all
+    # with a price, no address in the file name.
+    products = crawler.parse_csv(WEB_090_CSV, delimiter=";")
+    assert len(products) == 14
+    assert all(product.price > 0 for product in products)
+
+
+def test_services_fixture_lacks_product_columns(crawler):
+    # The services file publishes a four-column shape without a product
+    # code; parsing it as a product list must fail loudly (the adapter
+    # never requests kind=services).
+    with pytest.raises(ValueError, match="Missing required column"):
+        crawler.parse_csv(SERVICES_016_CSV, delimiter=";")
+
+
+def test_keep_row_skips_zero_price():
+    # The one 0.00 row of the 002 file is a free item, not for sale;
+    # an empty price is no price information at all.
+    crawler = MandisPharmCrawler()
+    assert crawler.keep_row({"maloprodajna_cijena": "0.00"}) is False
+    assert crawler.keep_row({"maloprodajna_cijena": ""}) is False
+    assert crawler.keep_row({"maloprodajna_cijena": "10.64"}) is True
+
+
+def test_parse_index_real_page(crawler):
+    # The verbatim page of 2026-12-08 links 31 goods files; the 8
+    # services sections are skipped.
+    entries = crawler.parse_index(INDEX_HTML, datetime.date(2026, 12, 8))
+    assert len(entries) == 31
+
+    stores = [store for _url, store in entries]
+    codes = [store.store_id for store in stores]
+    assert codes == sorted(codes)
+    assert "090" in codes  # the WEB entry is included
+
+    # Branch 002: name as displayed, address from the file-name slug.
+    s = next(store for store in stores if store.store_id == "002")
+    assert s.name == "S.GAJ"
+    assert s.chain == "mandis"
+    assert s.store_type == "pharmacy"
+    assert s.street_address == "SAVSKI GAJ IX PUT 2A"
+    assert s.zipcode == "10000"
+    assert s.city == "ZAGREB"
+
+    # The WEB entry carries no address at all.
+    web = next(store for store in stores if store.store_id == "090")
+    assert web.name == "WEB"
+    assert web.street_address == ""
+    assert web.city == ""
+    assert web.zipcode == ""
+
+    # Every entry URL is the checksum'd API link of its section.
+    for url, store in entries:
+        assert url.startswith(
+            "https://mandispharmljekarne.hr/api/pricelistfile/?date=2026-12-08"
+        )
+        assert f"branch_code={store.store_id}" in url
+        assert "kind=products" in url
+        assert "checksum=" in url
+
+
+def test_parse_index_date_mismatch_skipped(crawler):
+    # The page is authoritative for its date, but a link for another
+    # date must not be imported as the requested one; with no link for
+    # the date, the gap is reported as a ValueError.
+    with pytest.raises(ValueError, match="No price list found"):
+        crawler.parse_index(INDEX_HTML, datetime.date(2026, 12, 7))
+
+
+def test_parse_index_no_files_for_date(crawler):
+    # A date outside the last 30 days: the page links no files, and the
+    # caller logs the gap instead of importing nothing.
+    with pytest.raises(ValueError, match="No price list found"):
+        crawler.parse_index(INDEX_NOFILES_HTML, datetime.date(2026, 12, 20))
+
+
+def test_parse_store_from_file_name(crawler):
+    store = crawler.parse_store("S.GAJ", "002", FILE_002)
+    assert store is not None
+    assert store.store_id == "002"
+    assert store.name == "S.GAJ"
+    assert store.street_address == "SAVSKI GAJ IX PUT 2A"
+    assert store.zipcode == "10000"
+    assert store.city == "ZAGREB"
+
+    # The WEB file name has no address slug; the prices are still kept.
+    web = crawler.parse_store("WEB", "090", FILE_WEB)
+    assert web is not None
+    assert web.store_id == "090"
+    assert web.street_address == ""
+
+
+def test_parse_address():
+    parse = MandisPharmCrawler.parse_address
+    assert parse("SAVSKI-GAJ-IX-PUT-2A-10000-ZAGREB") == (
+        "SAVSKI GAJ IX PUT 2A",
+        "ZAGREB",
+        "10000",
+    )
+    assert parse("JANKOMIR-33-10000-ZAGREB") == ("JANKOMIR 33", "ZAGREB", "10000")
+    # No postcode: the last alphabetic part is the city.
+    assert parse("SOME-PLACE") == ("SOME", "PLACE", "")
+    # Empty slug (the WEB entry): empty parts, never invented.
+    assert parse("") == ("", "", "")
+
+
+def test_iter_stores_downloads_and_yields(crawler):
+    # The network path is mocked: the index fetch and the file download
+    # are replaced, and the store comes out with its products.
+    entries = [
+        (
+            "https://example.invalid/file.csv",
+            Store(
+                chain="mandis",
+                store_id="002",
+                name="S.GAJ",
+                store_type="pharmacy",
+                city="ZAGREB",
+                street_address="SAVSKI GAJ IX PUT 2A",
+                zipcode="10000",
+            ),
+        )
+    ]
+    with (
+        patch.object(crawler, "get_index", return_value=entries),
+        patch.object(crawler, "fetch_text", return_value=BRANCH_002_CSV),
+    ):
+        stores = list(crawler.iter_stores(datetime.date(2026, 12, 8)))
+
+    assert len(stores) == 1
+    assert len(stores[0].items) == 8_864
+    assert stores[0].items[0].barcode == "5905076892687"
+
+
+def test_iter_stores_no_files_is_a_gap_not_an_error(crawler):
+    with patch.object(crawler, "get_index", side_effect=ValueError("no files")):
+        assert list(crawler.iter_stores(datetime.date(2026, 12, 20))) == []
+
+
+def test_registered():
+    from crawler.crawl import CRAWLERS
+    from service.chain_categories import CHAIN_CATEGORIES, get_chain_category
+    from service.chain_names import chain_display_name
+
+    assert CRAWLERS["mandis"] is MandisPharmCrawler
+    assert CHAIN_CATEGORIES["mandis"] == "pharmacy"
+    assert get_chain_category("mandis") == "pharmacy"
+    assert chain_display_name("mandis") == "Mandis Pharm Ljekarne"
+
+    from crawler.cli.daily import EXPECTED
+
+    assert "mandis" in EXPECTED

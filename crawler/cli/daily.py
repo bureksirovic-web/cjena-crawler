@@ -109,6 +109,11 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "jysk": (74, 7_044, 20_008),
     "links": (18, 8_663, 155_934),
     "ljekarne_srce": (30, 25_124, 204_458),
+    # Mandis Pharm Ljekarne (bureksirovic-web/cjena-hr#970). Counts from
+    # the adapter lane's full 2026-12-08 crawl: 31 stores (30 branches +
+    # the WEB entry), 25,041 products, 237,250 prices; see
+    # evidence/mandis-970/full-crawl-20261208.txt.
+    "mandis": (31, 25_041, 237_250),
     "pevex": (1, 300, 300),
     "prima_pharme": (1, 6_743, 6_743),
     "skolska_knjiga": (31, 300, 600),

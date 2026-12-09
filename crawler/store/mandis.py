@@ -1,0 +1,375 @@
+import datetime
+import logging
+import re
+from urllib.parse import parse_qs, urljoin, urlsplit
+
+from bs4 import BeautifulSoup
+
+from crawler.store.models import Store
+
+from .base import BaseCrawler, CrawlerBlocked
+
+logger = logging.getLogger(__name__)
+
+
+class MandisPharmCrawler(BaseCrawler):
+    """
+    Crawler for Mandis Pharm Ljekarne (pharmacy chain) prices.
+
+    The chain publishes daily price lists on
+    https://mandispharmljekarne.hr/cjenici-poslovnica/, one CSV per
+    pharmacy per day plus a services file for some of them. The page
+    takes a ?pricelist_date=YYYY-MM-DD parameter (the last 30 days) and
+    lists the day's files as sections, one per pharmacy and file kind;
+    each download link points at the KNE /api/pricelistfile/ endpoint
+    with a checksum query parameter that the endpoint requires (without
+    it the API answers 404 "Cjenik nije dostupan"). The checksums are
+    only obtainable from the index page, so the page is always fetched
+    first; the files themselves are served directly, no product pages
+    are scraped.
+
+    The published file names carry the company OIB, a diacritic-free
+    branch name, a hyphen-separated address slug with the postcode, the
+    branch code, the file kind, an export counter and the publication
+    date and time, e.g.
+    "07406857929_S-GAJ_SAVSKI-GAJ-IX-PUT-2A-10000-ZAGREB_002_ROBA_001_
+    20261208_0800.CSV". The street, city and postcode are parsed from
+    that slug; the branch name used for the store is the one the page
+    displays (with diacritics), not the slug. The "WEB" entry (branch
+    code 090) is the chain's online assortment list and carries no
+    address.
+
+    Only the goods files (kind=products, ROBA in the file name) are
+    read. The services files (kind=services, USLUGA) publish a
+    different four-column shape without a product code ("USLUGA
+    DOSTAVE"); like Ljekarne Srce, Prima Pharme, Pevex, Mueller and
+    Tisak, the chain's services lists are not product lists and are
+    skipped.
+
+    The CSV is UTF-8 without BOM, CRLF, ";" delimiter, dot decimal
+    prices. Columns: naziv, sifra, marka, neto_kolicina,
+    jedinica_mjere, maloprodajna_cijena, poseban_oblik_prodaje,
+    cijena_za_jedinicu_mjere, barkod, ean_barkod, bazna_cijena — the
+    same shape Ljekarne Srce publishes. "bazna_cijena" is the NN
+    132/2026 base (anchor) price; the header states no reference date,
+    so ANCHOR_PRICE_DATE stays None. "poseban_oblik_prodaje" is the NN
+    101/2026 sale flag (DA/NE shape); the column exists but the chain
+    publishes it empty on every measured row. No availability column
+    is published. "ean_barkod" duplicates "barkod" on almost every row
+    (measured 2026-12-08: 6 of 8,865 rows of branch 002 carry two
+    different values); "barkod" is the primary, "ean_barkod" the
+    alternative spelling used if the chain ever drops "barkod".
+
+    Rows with a price of 0 are not for sale (the chain publishes them
+    without a price); they are skipped, the same way Ljekarne Srce and
+    Prima Pharme skip bundled free items.
+    """
+
+    CHAIN = "mandis"
+    BASE_URL = "https://mandispharmljekarne.hr"
+    INDEX_URL = f"{BASE_URL}/cjenici-poslovnica/"
+
+    # Polite to the retailer: at least two seconds between requests.
+    REQUEST_DELAY = 2.0
+
+    # The index page labels each goods section "Cjenik proizvoda — <name>";
+    # the services sections are labelled "Cjenik usluga — <name>".
+    PRODUCTS_LABEL_PREFIX = "Cjenik proizvoda — "
+
+    # "07406857929_S-GAJ_SAVSKI-GAJ-IX-PUT-2A-10000-ZAGREB_002_ROBA_001_
+    # 20261208_0800.CSV": OIB, branch name, address slug (absent for the
+    # WEB entry), branch code, file kind, export counter, date, time.
+    FILE_PATTERN = re.compile(
+        r"^(?P<oib>\d+)_(?P<name>[^_]+)_(?:(?P<addr>.+)_)?"
+        r"(?P<code>\d+)_(?P<kind>[^_]+)_001_(?P<date>\d{8})_(?P<time>\d{4})\.CSV$",
+        re.IGNORECASE,
+    )
+
+    PRICE_MAP = {
+        "price": ("maloprodajna_cijena", False),
+        "unit_price": ("cijena_za_jedinicu_mjere", False),
+        "anchor_price": ("bazna_cijena", False),
+    }
+
+    FIELD_MAP = {
+        "product": ("naziv", True),
+        "product_id": ("sifra", True),
+        "brand": ("marka", False),
+        "quantity": ("neto_kolicina", False),
+        "unit": ("jedinica_mjere", False),
+        # Barkod and EANBarkod carry the same value on almost every
+        # measured row; Barkod is the primary, EANBarkod the alternative
+        # spelling used if the chain ever drops Barkod.
+        "barcode": (["barkod", "ean_barkod"], False),
+        "category": ("", False),  # not published
+    }
+
+    # "poseban_oblik_prodaje" is the NN 101/2026 sale flag (DA/NE); it
+    # feeds the fake-sale check (#507). The chain publishes no
+    # availability column today, so #509 has nothing to read yet; the
+    # flag column is optional so a change there does not abandon files.
+    BOOL_MAP = {
+        "on_special": ("poseban_oblik_prodaje", False),
+    }
+
+    REQUIRED_COLUMNS = [
+        "naziv",
+        "sifra",
+        "marka",
+        "maloprodajna_cijena",
+        "cijena_za_jedinicu_mjere",
+        "bazna_cijena",
+        "barkod",
+    ]
+
+    # Not required by NN 101/2026, so the chain may drop them when it
+    # switches; a warning beats abandoning the file.
+    OPTIONAL_COLUMNS = [
+        "neto_kolicina",
+        "jedinica_mjere",
+        "poseban_oblik_prodaje",
+        "ean_barkod",
+    ]
+
+    # No header states an anchor date; the file publishes none per row.
+    ANCHOR_PRICE_DATE = None
+
+    def get_index(self, date: datetime.date) -> list[tuple[str, Store]]:
+        """
+        Return (download URL, store) pairs for the date's goods files.
+
+        The page only lists files for a date it knows (the last 30
+        days); a date without files is a normal gap, reported as a
+        ValueError for the caller to log and skip.
+
+        Raises:
+            ValueError: If no goods file for the date is linked.
+            httpx.HTTPError: If the index page cannot be downloaded.
+        """
+        url = f"{self.INDEX_URL}?pricelist_date={date.isoformat()}"
+        content = self.fetch_text(url)
+        return self.parse_index(content, date)
+
+    def parse_index(self, html: str, date: datetime.date) -> list[tuple[str, Store]]:
+        """
+        Find the day's goods files on the index page and build their stores.
+
+        Each section of the page is one (pharmacy, file kind); the goods
+        sections are the ones labelled "Cjenik proizvoda". The store name
+        is the label the page displays, the store code is the branch_code
+        of the download link, and the address is parsed from the published
+        file name in the same section. A link whose date is not the
+        requested one is skipped: the page is authoritative for the date,
+        but a stale link must not import yesterday's prices as today's.
+
+        Raises:
+            ValueError: If no goods file for the date is linked.
+        """
+        soup = BeautifulSoup(html, "html.parser")
+
+        entries: list[tuple[str, Store]] = []
+        day = date.isoformat()
+
+        for section in soup.select("section.pl-branch-file"):
+            # bs4 types attribute values as str | list | None; an
+            # aria-label is a plain string on this page.
+            label_attr = section.get("aria-label")
+            label = label_attr if isinstance(label_attr, str) else ""
+            if not label.startswith(self.PRODUCTS_LABEL_PREFIX):
+                # The services sections are not product lists.
+                continue
+
+            name = label[len(self.PRODUCTS_LABEL_PREFIX) :].strip()
+            if not name:
+                logger.warning(f"Goods section has no branch name, skipping: {label}")
+                continue
+
+            link = section.select_one("a.pl-public-download[href]")
+            if link is None:
+                # "Za odabrani datum cjenik nije dostavljen." — the branch
+                # publishes no goods file for the date.
+                logger.debug(f"No download link in section {label}")
+                continue
+
+            href = str(link["href"])
+            query = parse_qs(urlsplit(href).query)
+            file_date = (query.get("date") or [""])[0]
+            if file_date != day:
+                # A normal gap: the page was not regenerated for the
+                # requested date.
+                logger.debug(
+                    f"Skipping {name}: link date {file_date!r} != requested {day}"
+                )
+                continue
+
+            branch_code = (query.get("branch_code") or [""])[0]
+            kind = (query.get("kind") or [""])[0]
+            if kind != "products":
+                logger.warning(f"Skipping {name}: link kind {kind!r} != 'products'")
+                continue
+
+            filename_el = section.select_one(".pl-branch-name")
+            filename = filename_el.get_text(strip=True) if filename_el else ""
+
+            # The file name carries the publication date too; a file for
+            # another date must not be imported as the requested one.
+            m = self.FILE_PATTERN.match(filename) if filename else None
+            if m is not None and m["date"] != day.replace("-", ""):
+                logger.warning(
+                    f"Skipping {name}: file name date {m['date']} != requested {day}"
+                )
+                continue
+
+            store = self.parse_store(name, branch_code, filename)
+            if store is None:
+                continue
+            entries.append((urljoin(self.INDEX_URL, href), store))
+
+        if not entries:
+            raise ValueError(f"No price list found for {date}")
+
+        logger.info(f"Found {len(entries)} Mandis Pharm price list(s) for {date}")
+        return entries
+
+    def parse_store(self, name: str, branch_code: str, filename: str) -> Store | None:
+        """
+        Build the store from its index-page section.
+
+        The address comes from the published file name's slug; when the
+        file name does not carry the expected shape (or no address, as
+        for the WEB entry), the store keeps what it has so its prices
+        are not lost.
+
+        Returns:
+            Store without products, or None when the file name carries no
+            usable branch code.
+        """
+        m = self.FILE_PATTERN.match(filename) if filename else None
+        code = branch_code
+        addr = ""
+        if m is not None:
+            code = m["code"] or branch_code
+            addr = m["addr"] or ""
+        else:
+            logger.warning(
+                f"File name does not match the expected pattern: {filename!r}"
+            )
+
+        street, city, zipcode = self.parse_address(addr)
+
+        store = Store(
+            chain=self.CHAIN,
+            store_id=code,
+            name=name,
+            store_type="pharmacy",
+            city=city,
+            street_address=street,
+            zipcode=zipcode,
+        )
+        logger.debug(
+            f"Parsed store: {store.name} ({store.store_id}), "
+            f"{store.street_address}, {store.zipcode} {store.city}"
+        )
+        return store
+
+    @staticmethod
+    def parse_address(addr: str) -> tuple[str, str, str]:
+        """
+        Split a hyphen-separated address slug into street, city, postcode.
+
+        The slug ends with the five-digit postcode and the city name,
+        e.g. "SAVSKI-GAJ-IX-PUT-2A-10000-ZAGREB" -> ("SAVSKI GAJ IX PUT
+        2A", "ZAGREB", "10000"). A slug without a postcode falls back to
+        the last alphabetic part as the city (Ljekarna Zagreb's rule);
+        an empty slug (the WEB entry) yields empty parts. Coordinates
+        are never invented.
+
+        Returns:
+            (street_address, city, zipcode)
+        """
+        parts = [part for part in addr.split("-") if part]
+        if not parts:
+            return "", "", ""
+
+        for i, part in enumerate(parts):
+            if len(part) == 5 and part.isdigit():
+                return " ".join(parts[:i]), " ".join(parts[i + 1 :]), part
+
+        # No postcode: the last alphabetic part is the city, if any.
+        if any(character.isalpha() for character in parts[-1]):
+            return " ".join(parts[:-1]), parts[-1], ""
+        return " ".join(parts), "", ""
+
+    def iter_stores(self, date: datetime.date):
+        """
+        Yield the chain's stores for the date, each one when it is complete.
+
+        Raises:
+            CrawlerBlocked: Upstream is refusing our requests.
+        """
+        try:
+            entries = self.get_index(date)
+        except ValueError as e:
+            # No file for the date is a normal gap, not a format break.
+            logger.info(f"No Mandis Pharm price list for {date}: {e}")
+            return
+
+        for url, store in entries:
+            try:
+                # UTF-8 without BOM today; utf-8-sig also reads a BOM if
+                # the chain ever adds one.
+                text = self.fetch_text(url, encodings=["utf-8-sig"])
+            except CrawlerBlocked:
+                raise
+            except Exception as e:
+                logger.error(f"Failed to download {url}: {e}", exc_info=True)
+                continue
+
+            # NN 101/2026 fixes the CSV delimiter to ";". A file that
+            # changed it fails loudly in check_columns rather than
+            # parsing as one column.
+            store.items = self.parse_csv(text, delimiter=";")
+            logger.info(f"Mandis Pharm {store.name}: {len(store.items)} products")
+            yield store
+
+    def get_all_products(self, date: datetime.date) -> list[Store]:
+        """All stores for the date, for tests and __main__ blocks."""
+        return list(self.iter_stores(date))
+
+    def keep_row(self, row: dict[str, str]) -> bool:
+        # Rows the chain publishes without a price (empty or 0.00) are
+        # not for sale; skipping them keeps them out of the per-row error
+        # log.
+        price = self.parse_price(row.get("maloprodajna_cijena"), required=False)
+        return price is not None and price > 0
+
+    def fix_product_data(self, data: dict) -> dict:
+        on_special = data.pop("on_special", None)
+        data = super().fix_product_data(data)
+
+        # One price column plus a DA/NE flag: on sale rows the published
+        # price is the sale price, and the regular price is not published.
+        # Storing the price as both regular and special keeps sale rows in
+        # the neutral NO_DISCOUNT state unless a reference contradicts the
+        # claim (issue #37); the fake-sale check (#507) reads the flag.
+        # The chain publishes the flag empty so far, so this branch is
+        # armed but dormant.
+        if on_special and data.get("special_price") is None:
+            data["special_price"] = data["price"]
+
+        # A unit price of 0.00 is the chain's "no unit price" placeholder
+        # (measured 2026-12-09: 2 rows of the 8,865-row branch 002 file);
+        # a 0.00 €/unit price is meaningless, so the retail price stands
+        # in, the same semantics base.py gives a 0 price.
+        if data.get("unit_price") == 0:
+            data["unit_price"] = data["price"]
+
+        return data
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.DEBUG)
+    crawler = MandisPharmCrawler()
+    stores = crawler.get_all_products(datetime.date.today())
+    print(stores[0])
+    print(stores[0].items[0])

@@ -1,0 +1,49 @@
+Mandis Pharm full crawl 2026-12-08 (evidence for cjena-hr#970 EXPECTED counts)
+Command: .venv/bin/python -m crawler.cli.crawl -d 2026-12-08 -c mandis -z false -v info
+Run: 2026-12-09 01:30-01:31 CET, 63.4s, exit 0
+
+Fetching price data from mandis for 2026-12-08 ...
+2026-12-09 01:30:36,175:crawler.crawl:INFO:Starting crawl for mandis on 2026-12-08
+2026-12-09 01:30:37,575:crawler.store.mandis:INFO:Found 31 Mandis Pharm price list(s) for 2026-12-08
+2026-12-09 01:30:38,998:crawler.store.mandis:INFO:Mandis Pharm S.GAJ: 8864 products
+2026-12-09 01:30:40,945:crawler.store.mandis:INFO:Mandis Pharm BRANIMIR.: 9495 products
+2026-12-09 01:30:42,711:crawler.store.mandis:INFO:Mandis Pharm BAŠTIJAN.: 8968 products
+2026-12-09 01:30:44,870:crawler.store.mandis:INFO:Mandis Pharm SREDIŠĆE: 10522 products
+2026-12-09 01:30:46,780:crawler.store.mandis:INFO:Mandis Pharm V.GORICA: 7957 products
+2026-12-09 01:30:49,204:crawler.store.mandis:INFO:Mandis Pharm PETROVA: 10371 products
+2026-12-09 01:30:50,778:crawler.store.mandis:INFO:Mandis Pharm K.KRALJ.: 5083 products
+2026-12-09 01:30:50,778:crawler.store.cities:INFO:Unmapped city 'KUPINECKI KRALJEVEC' (key='kupinecki kraljevec') -> 'Kupinecki Kraljevec'
+2026-12-09 01:30:53,247:crawler.store.mandis:INFO:Mandis Pharm N.ČIČE: 7704 products
+2026-12-09 01:30:55,515:crawler.store.mandis:INFO:Mandis Pharm S.KRALJ.: 8628 products
+2026-12-09 01:30:57,487:crawler.store.mandis:INFO:Mandis Pharm MESNIČKA: 9625 products
+2026-12-09 01:30:58,964:crawler.store.mandis:INFO:Mandis Pharm ČEMINAC: 5148 products
+2026-12-09 01:31:01,410:crawler.store.mandis:INFO:Mandis Pharm BREZOVICA: 9312 products
+2026-12-09 01:31:01,411:crawler.store.cities:INFO:Unmapped city 'BREZOVICA' (key='brezovica') -> 'Brezovica'
+2026-12-09 01:31:03,673:crawler.store.mandis:INFO:Mandis Pharm OSIJEK: 9060 products
+2026-12-09 01:31:05,527:crawler.store.mandis:INFO:Mandis Pharm SL. BROD: 14468 products
+2026-12-09 01:31:07,622:crawler.store.mandis:INFO:Mandis Pharm KAZALIŠTE: 14254 products
+2026-12-09 01:31:09,627:crawler.store.mandis:INFO:Mandis Pharm JELKOVEC: 8451 products
+2026-12-09 01:31:11,653:crawler.store.mandis:INFO:Mandis Pharm GUNDULIC: 8560 products
+2026-12-09 01:31:12,910:crawler.store.mandis:INFO:Mandis Pharm POLJANA: 6271 products
+2026-12-09 01:31:14,627:crawler.store.mandis:INFO:Mandis Pharm DRAGONOŽEC: 4818 products
+2026-12-09 01:31:14,627:crawler.store.cities:INFO:Unmapped city 'DONJI DRAGONOZEC' (key='donji dragonozec') -> 'Donji Dragonozec'
+2026-12-09 01:31:16,973:crawler.store.mandis:INFO:Mandis Pharm KARLOVAC: 6579 products
+2026-12-09 01:31:19,273:crawler.store.mandis:INFO:Mandis Pharm CITYCENTER: 8850 products
+2026-12-09 01:31:20,823:crawler.store.mandis:INFO:Mandis Pharm VINKOVCI: 4440 products
+2026-12-09 01:31:22,747:crawler.store.mandis:INFO:Mandis Pharm LABIN: 5203 products
+2026-12-09 01:31:24,435:crawler.store.mandis:INFO:Mandis Pharm ČAKOVEC: 4333 products
+2026-12-09 01:31:26,639:crawler.store.mandis:INFO:Mandis Pharm VUKOVAR: 4328 products
+2026-12-09 01:31:28,697:crawler.store.mandis:INFO:Mandis Pharm DUGO SELO: 5146 products
+2026-12-09 01:31:30,765:crawler.store.mandis:INFO:Mandis Pharm SPLIT MANDIS PHARM PLUS: 5017 products
+2026-12-09 01:31:33,627:crawler.store.mandis:INFO:Mandis Pharm KAPUCINSKA MANDIS PLUS: 7980 products
+2026-12-09 01:31:35,811:crawler.store.mandis:INFO:Mandis Pharm MALL SPLIT: 8979 products
+2026-12-09 01:31:37,304:crawler.store.mandis:INFO:Mandis Pharm CITYCENTER POP UP: 8822 products
+2026-12-09 01:31:38,552:crawler.store.mandis:INFO:Mandis Pharm WEB: 14 products
+2026-12-09 01:31:39,552:crawler.crawl:INFO:Crawled mandis for 2026-12-08 in 63.38s
+2026-12-09 01:31:39,552:crawler.crawl:INFO:  * mandis: 31 stores, 25041 products, 237250 prices in 63.31s
+
+Output counts:
+  237251 /tmp/mandis-crawl/2026-12-08/mandis/prices.csv
+   25042 /tmp/mandis-crawl/2026-12-08/mandis/products.csv
+      32 /tmp/mandis-crawl/2026-12-08/mandis/stores.csv
+  262325 total
