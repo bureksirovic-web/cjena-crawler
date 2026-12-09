@@ -18,6 +18,7 @@ date with no files (the chain only knows the last 30 days).
 import csv
 import datetime
 import re
+import runpy
 from decimal import Decimal
 from io import StringIO
 from pathlib import Path
@@ -25,6 +26,7 @@ from unittest.mock import patch
 
 import pytest
 
+from crawler.store.base import BaseCrawler
 from crawler.store.mandis import MandisPharmCrawler
 from crawler.store.models import Store
 
@@ -638,3 +640,27 @@ def test_file_without_any_barcode_column_is_rejected(crawler):
     # a published one.
     with pytest.raises(ValueError, match="barkod/ean_barkod"):
         crawler.parse_csv(NO_BARCODE_HEADER + "\r\n" + NO_BARCODE_ROW, delimiter=";")
+
+
+# --- Luna review fix (PR #214): __main__ guard for empty price lists ------
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_main_no_price_lists_exits_cleanly(monkeypatch, capsys):
+    # Luna review finding (PR #214): __main__ indexed stores[0]
+    # unconditionally; a date with no published price lists made
+    # get_all_products() return [] and the module crashed with
+    # IndexError instead of exiting cleanly. The guarded __main__ now
+    # prints an honest "no price lists" message and exits with 0.
+    # fetch_text lives on BaseCrawler, which the fresh module run
+    # imported by runpy still uses, so patching it here reaches the
+    # __main__ path offline; the no-files index fixture makes
+    # get_index raise the documented ValueError("No price list found").
+    monkeypatch.setattr(
+        BaseCrawler, "fetch_text", lambda self, url, **kwargs: INDEX_NOFILES_HTML
+    )
+    with pytest.raises(SystemExit) as excinfo:
+        runpy.run_module("crawler.store.mandis", run_name="__main__")
+    assert excinfo.value.code == 0
+    out = capsys.readouterr().out
+    assert "No Mandis Pharm price lists" in out

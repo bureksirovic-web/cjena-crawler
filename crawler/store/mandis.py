@@ -483,6 +483,14 @@ class MandisPharmCrawler(BaseCrawler):
 if __name__ == "__main__":
     logging.basicConfig(level=logging.DEBUG)
     crawler = MandisPharmCrawler()
-    stores = crawler.get_all_products(datetime.date.today())
+    today = datetime.date.today()
+    stores = crawler.get_all_products(today)
+    if not stores:
+        # The chain only publishes the last 30 days of price lists, so
+        # an empty result for today is a normal gap, not a crash: print
+        # an honest message and exit cleanly instead of indexing an
+        # empty list (Luna review finding, PR #214).
+        print(f"No Mandis Pharm price lists for {today}; nothing to print.")
+        raise SystemExit(0)
     print(stores[0])
     print(stores[0].items[0])
