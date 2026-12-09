@@ -293,3 +293,6 @@ COMMENT ON COLUMN product_info.allergens IS 'Allergen list (EU 1169/2011 Annex I
 COMMENT ON COLUMN product_info.image_url IS 'Open Food Facts image URL (CC-BY-SA). NULL = OFF has no image; the UI shows no image and links "Pogledaj u trgovini" to the chain page. Chain photos are NEVER re-hosted.';
 COMMENT ON COLUMN product_info.image_license IS 'License of image_url, e.g. ''CC-BY-SA 4.0'' (Open Food Facts); required for attribution.';
 COMMENT ON COLUMN product_info.sources IS 'Per-field provenance: { field: { source, retrieved } }; source is ''off'' or a chain code (issue #178).';
+
+-- Existing large installations can create this index CONCURRENTLY.
+CREATE INDEX IF NOT EXISTS idx_chain_prices_price_date ON chain_prices (price_date);
