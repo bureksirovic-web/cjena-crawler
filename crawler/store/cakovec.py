@@ -29,11 +29,14 @@ class CakovecCrawler(BaseCrawler):
     carries no date in its name, so — like Joukhadar's ``latest.csv`` — the
     ``date`` argument is not used to select a file; the stable URL always
     resolves to the latest published list. A branch whose file cannot be
-    downloaded is logged and skipped; the stores yielded before it are kept.
-    A branch file that downloads but fails to parse (malformed or changed
-    schema) is not a per-branch gap: it marks the chain incomplete (blocked
-    flag + CrawlerBlocked) instead of hiding the gap in a successful crawl
-    (Luna finding, PR #213 round 2).
+    downloaded marks the chain incomplete (blocked flag + CrawlerBlocked);
+    the stores yielded before it are kept (Luna finding, PR #213 round 3 —
+    earlier rounds logged and skipped the failure, letting the crawl
+    succeed with that branch's prices missing). A branch file that
+    downloads but fails to parse (malformed or changed schema) is marked
+    incomplete the same way (Luna finding, PR #213 round 2). An index page
+    with no recognized price-list links is a format break and marks the
+    chain incomplete too (Luna finding, PR #213 round 3).
 
     The CSV is UTF-8 (no BOM), CRLF, ";" delimited, dot decimal prices, and
     has the same ERP shape as Ljekarne Srce and Ljekarne Joukhadar: naziv,
@@ -285,14 +288,15 @@ class CakovecCrawler(BaseCrawler):
 
         The date argument is ignored: the stable ``cjenik-roba-<branch>.csv``
         file is the chain's current published list per branch, refreshed every
-        morning. A branch whose file cannot be downloaded is logged and
-        skipped; the stores yielded before it are kept. A branch file that
-        downloads but fails to parse marks the chain incomplete instead
-        (Luna finding, PR #213 round 2).
+        morning. A branch whose file cannot be downloaded marks the chain
+        incomplete (Luna finding, PR #213 round 3); the stores yielded
+        before it are kept. A branch file that downloads but fails to parse
+        marks the chain incomplete as well (Luna finding, PR #213 round 2).
 
         Raises:
-            CrawlerBlocked: Upstream is refusing our requests, or a branch
-                file failed to parse (chain incomplete).
+            CrawlerBlocked: Upstream is refusing our requests, a branch file
+                failed to download or to parse, or the index has no
+                recognized price-list links (chain incomplete).
         """
         try:
             entries = self.get_index()
@@ -302,9 +306,20 @@ class CakovecCrawler(BaseCrawler):
             # pattern as the per-branch download loop below).
             raise
         except ValueError as e:
-            # No blocks is a format break, not a normal gap.
-            logger.info(f"No Ljekarna Čakovec price list: {e}")
-            return
+            # No blocks is a format break, not a normal gap (Luna finding,
+            # PR #213 round 3): logging it and returning would let the
+            # crawl finish successfully with zero stores. An index with
+            # no recognized price-list links marks the chain incomplete
+            # instead — the blocked flag plus CrawlerBlocked, the same
+            # pattern the parse failure below uses; the base contract is
+            # that crawl_chain keeps the stores delivered before it and
+            # `blocked` tells it the chain is incomplete.
+            logger.error(f"No Ljekarna Čakovec price list: {e}")
+            self.blocked = True
+            raise CrawlerBlocked(
+                f"{self.CHAIN}: no pharmacy price list on the index page; "
+                "chain incomplete"
+            ) from e
 
         for url, store in entries:
             try:
@@ -314,8 +329,20 @@ class CakovecCrawler(BaseCrawler):
             except CrawlerBlocked:
                 raise
             except Exception as e:
+                # A branch download error is not a silent gap (Luna
+                # finding, PR #213 round 3): logging and skipping it
+                # would let the crawl finish successfully with that
+                # branch's prices missing. Mark the chain incomplete
+                # instead — the blocked flag plus CrawlerBlocked, the
+                # same pattern the parse failure below uses; the base
+                # contract is that crawl_chain keeps the stores delivered
+                # before it and `blocked` tells it the chain is
+                # incomplete.
                 logger.error(f"Failed to download {url}: {e}", exc_info=True)
-                continue
+                self.blocked = True
+                raise CrawlerBlocked(
+                    f"{self.CHAIN}: {url} failed to download; chain incomplete"
+                ) from e
 
             # NN 132/2026 fixes the CSV delimiter to ";". A file that
             # changed it fails loudly in check_columns rather than
@@ -379,13 +406,21 @@ class CakovecCrawler(BaseCrawler):
 if __name__ == "__main__":
     logging.basicConfig(level=logging.DEBUG)
     crawler = CakovecCrawler()
-    stores = crawler.get_all_products(datetime.date.today())
-    if not stores:
-        # Every branch download can fail (site down, WAF, renamed file);
-        # get_all_products then yields nothing. Report that instead of
-        # crashing on stores[0] (Luna finding, PR #213 round 2).
-        print("No products: no Ljekarna Čakovec branch file could be downloaded.")
+    try:
+        stores = crawler.get_all_products(datetime.date.today())
+    except CrawlerBlocked as e:
+        # Luna findings (PR #213 rounds 2-3): every branch download can
+        # fail (site down, WAF, renamed file) or the index can carry no
+        # recognized links; the run is then incomplete (CrawlerBlocked).
+        # Report that instead of crashing on stores[0] or claiming
+        # success.
+        print(f"Chain incomplete: {e}")
     else:
-        print(stores[0])
-        if stores[0].items:
-            print(stores[0].items[0])
+        if not stores:
+            # Defensive: no stores without a blocked run (Luna finding,
+            # PR #213 round 2 — the runner used to crash on stores[0]).
+            print("No products: no Ljekarna Čakovec branch file could be downloaded.")
+        else:
+            print(stores[0])
+            if stores[0].items:
+                print(stores[0].items[0])

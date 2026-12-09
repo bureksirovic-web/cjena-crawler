@@ -368,26 +368,37 @@ def test_relative_index_link_is_resolved_and_accepted():
 def test_iter_stores_uses_index_and_yields_parsed_stores(monkeypatch):
     """iter_stores fetches the index, then each stable file, and yields the
     stores with their parsed products; the date argument is ignored (the
-    stable files are the current lists)."""
+    stable files are the current lists). With every branch file available
+    the crawl completes successfully and the chain is not blocked (Luna
+    PR #213 round 3: a failed download now marks the chain incomplete
+    instead of being skipped, so this happy path serves every file)."""
     crawler = CakovecCrawler()
     index_html = INDEX_HTML_FILE.read_text(encoding="utf-8")
 
     def fake_fetch(url, **kwargs):
         if url == CakovecCrawler.INDEX_URL:
             return index_html
-        # The two branches with saved fixtures; everything else 404s to
-        # prove a failed branch is skipped, not fatal.
+        # The two branches with saved real fixtures...
         for name in FIXTURE_FILES:
             if url.endswith("/" + name):
                 return (FIXTURES / name).read_text(encoding="utf-8-sig")
-        raise RuntimeError(f"not found: {url}")
+        # ...the other nine branches serve a minimal valid list (one priced
+        # row, the shape proven by test_file_with_only_ean_barkod_is_accepted).
+        name = url.rsplit("/", 1)[-1].removesuffix(".csv")
+        return (
+            "naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;"
+            "posebni_oblik_prodaje;cijena_za_jedinicu_mjere;ean_barkod;bazna_cijena\n"
+            f"Sintetika {name};99901;;;kom;3.50;NE;;2.80;9900000000001\n"
+        )
 
     monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
     stores = list(crawler.iter_stores(datetime.date(2026, 12, 9)))
-    # The 9 branches without a fixture fail to download and are skipped.
-    assert len(stores) == 2
+    # Every branch file is available: all 11 stores are delivered and the
+    # chain is complete (not blocked).
+    assert len(stores) == 11
     by_id = {store.store_id: store for store in stores}
-    assert set(by_id) == {"cakovec-i", "sveta-marija"}
+    assert set(by_id) == set(EXPECTED_STORES)
+    assert crawler.blocked is False
     assert len(by_id["cakovec-i"].items) > 1000
     assert len(by_id["sveta-marija"].items) > 1000
     # Every yielded store's products carry the store's chain.
@@ -395,13 +406,81 @@ def test_iter_stores_uses_index_and_yields_parsed_stores(monkeypatch):
 
 
 def test_missing_index_blocks_raise(monkeypatch):
-    """An index page without any stable goods link is a format break:
-    iter_stores logs it and yields nothing instead of raising."""
+    """Luna PR #213 (round 3): an index page without any stable goods link
+    is a format break, not a normal gap. The pre-fix code logged it and
+    yielded nothing, so the crawl finished successfully with zero stores;
+    the run must instead be marked incomplete: blocked flag +
+    CrawlerBlocked (the base contract: crawl_chain keeps the stores
+    delivered before it and `blocked` tells it the chain is incomplete)."""
     crawler = CakovecCrawler()
     monkeypatch.setattr(
         crawler, "fetch_text", lambda url, **kwargs: "<html><body></body></html>"
     )
-    assert list(crawler.iter_stores(datetime.date(2026, 12, 9))) == []
+    with pytest.raises(CrawlerBlocked):
+        list(crawler.iter_stores(datetime.date(2026, 12, 9)))
+    assert crawler.blocked is True
+
+
+def test_index_without_recognized_links_marks_chain_incomplete(monkeypatch):
+    """Luna PR #213 (round 3): an index page whose links are all rejected —
+    no recognized price-list links (here: only a subdomain link, rejected
+    by the exact-host check) — is a format change, not an empty crawl.
+    The run must be marked incomplete (blocked flag + CrawlerBlocked),
+    not finish successfully with zero stores."""
+    crawler = CakovecCrawler()
+    html = (
+        '<ul><li class="ljc-datoteka"><div class="ljc-datoteka-naslov">'
+        "Ljekarna Čakovec – Cjenik robe – Sub Test, Testna 3 , 42000 Test, HRVATSKA"
+        '</div><a class="ljc-gumb" href="https://evil.ljekarna-cakovec.hr'
+        '/cjenici/cjenik-roba-sub-test.csv">Preuzmi</a></li></ul>'
+    )
+    monkeypatch.setattr(crawler, "fetch_text", lambda url, **kwargs: html)
+    with pytest.raises(CrawlerBlocked):
+        list(crawler.iter_stores(datetime.date(2026, 12, 9)))
+    assert crawler.blocked is True
+
+
+def test_failed_branch_download_marks_chain_incomplete(monkeypatch, caplog):
+    """Luna PR #213 (round 3): a branch download error (a store's CSV URL
+    404s or times out) must not be logged and skipped while the crawl
+    still finishes successfully with that branch's prices missing. The
+    download failure raises CrawlerBlocked and sets the blocked flag (the
+    base contract: crawl_chain keeps the stores delivered before it and
+    `blocked` tells it the chain is incomplete). cakovec-i (the FIRST
+    branch) parses from its real fixture and is yielded; cakovec-ii's file
+    404s, so the failure also proves the stores delivered before it are
+    kept."""
+    crawler = CakovecCrawler()
+    index_html = INDEX_HTML_FILE.read_text(encoding="utf-8")
+
+    def fake_fetch(url, **kwargs):
+        if url == CakovecCrawler.INDEX_URL:
+            return index_html
+        if url.endswith("/cjenik-roba-cakovec-i.csv"):
+            return (FIXTURES / "cjenik-roba-cakovec-i.csv").read_text(
+                encoding="utf-8-sig"
+            )
+        raise RuntimeError(f"404 not found: {url}")
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    yielded: list = []
+    with caplog.at_level(logging.ERROR, logger="crawler.store.cakovec"):
+        with pytest.raises(CrawlerBlocked) as exc_info:
+            for store in crawler.iter_stores(datetime.date(2026, 12, 9)):
+                yielded.append(store)
+    # The good first branch was delivered before the failure...
+    assert [store.store_id for store in yielded] == ["cakovec-i"]
+    assert len(yielded[0].items) > 1000
+    # ...and the download failure is marked blocked/incomplete, not skipped.
+    assert crawler.blocked is True
+    assert "/cjenik-roba-cakovec-ii.csv" in str(exc_info.value)
+    # The download failure was logged with the offending URL.
+    logged = [
+        r.getMessage()
+        for r in caplog.records
+        if r.levelno >= logging.ERROR and "Failed to download" in r.getMessage()
+    ]
+    assert any("/cjenik-roba-cakovec-ii.csv" in m for m in logged)
 
 
 def test_blocked_index_reraises_crawler_blocked(monkeypatch):
@@ -464,11 +543,12 @@ def test_malformed_branch_csv_marks_chain_incomplete(monkeypatch, caplog):
     assert any("/cjenik-roba-cakovec-ii.csv" in m for m in logged)
 
 
-def test_example_runner_reports_empty_result_without_indexing(monkeypatch, capsys):
-    """Luna finding (PR #213 round 2): the __main__ runner crashed with
-    IndexError when the index is valid but every branch download fails,
-    because get_all_products() then returns [] and the runner indexed
-    stores[0] unguarded. It must report the empty result instead.
+def test_example_runner_reports_incomplete_chain_without_crashing(monkeypatch, capsys):
+    """Luna findings (PR #213 rounds 2-3): with the index valid but every
+    branch download failing, the round-3 contract marks the chain
+    incomplete (CrawlerBlocked) instead of yielding an empty result; the
+    __main__ runner must report that instead of crashing (round 2: it
+    crashed with IndexError on an empty result) or claiming success.
 
     Offline: fetch_text is patched to serve the saved index page and fail
     every branch file. The patch goes on BaseCrawler because the runner
@@ -483,10 +563,13 @@ def test_example_runner_reports_empty_result_without_indexing(monkeypatch, capsy
         raise RuntimeError(f"not found: {url}")
 
     monkeypatch.setattr(BaseCrawler, "fetch_text", fake_fetch)
-    # Raises IndexError if the runner still indexes into the empty list.
     # runpy warns that the module is already imported (this test module
     # imports it); re-executing it is exactly what we want here.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         runpy.run_module("crawler.store.cakovec", run_name="__main__")
-    assert "No products" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    # The runner reports the incomplete chain; it does not crash and does
+    # not print a successful-looking empty result.
+    assert "Chain incomplete" in out
+    assert "No products" not in out
