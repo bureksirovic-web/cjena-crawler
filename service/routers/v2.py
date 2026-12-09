@@ -1421,21 +1421,24 @@ _TOMATO_OTHER_WORDS = (
 _MILK_COSMETIC_WORDS = "gel|sapun|losion|spf|sampon|kupk|tus|balzam|body|maska|krema"
 _MILK_COSMETIC_RE = re.compile(r"\b(?:" + _MILK_COSMETIC_WORDS + ")")
 # As in _latest_prices, only the newest row on or before the requested date
-# can qualify. Keep the eligibility check a per-listing index probe.
+# can qualify.  Do not express that as an anti-join over the price history:
+# for a common search term that makes PostgreSQL inspect every historical row
+# before it can prove which one is newest.  The existing unique
+# (chain_product_id, store_id, price_date) index can instead satisfy one
+# reverse-date probe per town store and stop at the first row.
 _SEARCH_PRICE_SCOPE_SQL = """
-        FROM public.prices p
-        WHERE p.chain_product_id = cp.id
-          AND p.store_id = ANY({stores}::int[])
-          AND p.price_date <= {date}::date
-          AND ({unavailable}::bool OR p.available IS DISTINCT FROM FALSE)
+        FROM unnest({stores}::int[]) AS scoped_store(id)
+        CROSS JOIN LATERAL (
+            SELECT candidate.*
+            FROM public.prices candidate
+            WHERE candidate.chain_product_id = cp.id
+              AND candidate.store_id = scoped_store.id
+              AND candidate.price_date <= {date}::date
+            ORDER BY candidate.price_date DESC
+            LIMIT 1
+        ) p
+        WHERE ({unavailable}::bool OR p.available IS DISTINCT FROM FALSE)
           AND {eff} IS NOT NULL
-          AND NOT EXISTS (
-              SELECT 1 FROM public.prices newer
-              WHERE newer.chain_product_id = p.chain_product_id
-                AND newer.store_id = p.store_id
-                AND newer.price_date > p.price_date
-                AND newer.price_date <= {date}::date
-          )
 """
 
 
