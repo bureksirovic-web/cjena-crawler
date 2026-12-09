@@ -63,6 +63,7 @@ from crawler.store.instar import InstarCrawler
 from crawler.store.intersport import IntersportCrawler
 from crawler.store.jysk import JyskCrawler
 from crawler.store.links import LinksCrawler
+from crawler.store.ljekarnesmz import LjekarnesmzCrawler
 from crawler.store.ljekarne_srce import LjekarneSrceCrawler
 from crawler.store.pevex import PevexCrawler
 from crawler.store.prima_pharme import PrimaPharmeCrawler
@@ -126,6 +127,7 @@ CRAWLERS = {
     IntersportCrawler.CHAIN: IntersportCrawler,
     JyskCrawler.CHAIN: JyskCrawler,
     LinksCrawler.CHAIN: LinksCrawler,
+    LjekarnesmzCrawler.CHAIN: LjekarnesmzCrawler,
     LjekarneSrceCrawler.CHAIN: LjekarneSrceCrawler,
     PevexCrawler.CHAIN: PevexCrawler,
     PrimaPharmeCrawler.CHAIN: PrimaPharmeCrawler,
