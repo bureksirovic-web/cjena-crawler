@@ -1,15 +1,16 @@
 """Whole-word patterns for public product search."""
 
 import csv
+import logging
 import re
 from collections import defaultdict
 from pathlib import Path
 
-from service.listing_queries import fold_name
+from service.listing_queries import MILK_FORMS, fold_name
 
 # Explicit forms avoid turning arbitrary prefixes into Croatian stems.
 _FORMS = (
-    "mlijeko mlijeka mlijeku mlijekom mlije",
+    MILK_FORMS,
     "kruh kruha kruhu kruhom kruhovi",
     "jaje jaja jajeta jajetu jajima",
     "secer secera seceru secerom",
@@ -23,7 +24,12 @@ _FORMS = (
     "maslac maslaca maslacu maslacem",
 )
 _INFLECTIONS = {form: group.split() for group in _FORMS for form in group.split()}
-_MEDICINE_FORMS = {"paracetamol": r"\mprct\."}
+# A dose can be glued to the drug name. Alphabetic compounds remain excluded.
+_PARACETAMOL = "paracetamol"
+PARACETAMOL_PATTERN = r"(?:\mparacetamol(?:\M|[0-9])|\mprct\.)"
+_PARACETAMOL_TYPOS = {
+    _PARACETAMOL[:i] + _PARACETAMOL[i + 1 :] for i in range(len(_PARACETAMOL))
+}
 PEANUT_SWEETS = r"\m(?:jaffa|buttons|bombon\w*|cokolada|praline|keks\w*)\M|\mm&m\M"
 MILK_SWEETS = r"\m(?:cokolada|cokol|cok|coksa|bombon\w*|keks\w*|praline)\M"
 
@@ -31,7 +37,12 @@ MILK_SWEETS = r"\m(?:cokolada|cokol|cok|coksa|bombon\w*|keks\w*|praline)\M"
 def _abbreviations() -> dict[str, list[str]]:
     result: dict[str, list[str]] = defaultdict(list)
     path = Path(__file__).resolve().parents[1] / "scripts" / "abbrev_hr.tsv"
-    with path.open(encoding="utf-8") as source:
+    try:
+        source = path.open(encoding="utf-8")
+    except FileNotFoundError:
+        logging.getLogger(__name__).warning("Search abbreviations unavailable: %s", path)
+        return {}
+    with source:
         for row in csv.DictReader(
             (line for line in source if not line.startswith("#")), delimiter="\t"
         ):
@@ -45,7 +56,7 @@ def _abbreviations() -> dict[str, list[str]]:
 _ABBREVIATIONS = _abbreviations()
 
 
-def word_patterns(query: str) -> list[str]:
+def word_patterns(query: str, *, expand_abbreviations: bool = False) -> list[str]:
     """Build PostgreSQL regexes for plain words, preserving punctuation queries."""
     words = fold_name(query).split()
     if not words or not all(word.isalnum() for word in words):
@@ -54,35 +65,34 @@ def word_patterns(query: str) -> list[str]:
     for word in words:
         forms = _INFLECTIONS.get(word, [word])
         alternatives = [rf"\m{form}\M" for form in forms]
-        for form in forms:
-            alternatives.extend(
-                rf"\m{re.escape(token)}" + ("" if token.endswith(".") else r"\M")
-                for token in _ABBREVIATIONS.get(form, ())
-            )
-        if alias := _MEDICINE_FORMS.get(word):
-            alternatives.append(alias)
+        if word == _PARACETAMOL:
+            patterns.append(PARACETAMOL_PATTERN)
+            continue
+        if expand_abbreviations:
+            for form in forms:
+                alternatives.extend(
+                    rf"\m{re.escape(token)}" + ("" if token.endswith(".") else r"\M")
+                    for token in _ABBREVIATIONS.get(form, ())
+                )
         patterns.append("(?:" + "|".join(alternatives) + ")")
     return patterns
 
 
 def is_medicine_query(query: str) -> bool:
-    return any(
-        word in _MEDICINE_FORMS for word in re.findall(r"[^\W_]+", fold_name(query))
-    )
+    return _PARACETAMOL in re.findall(r"[^\W_]+", fold_name(query))
 
 
-def is_milk_query(query: str) -> bool:
-    """True for any inflected form of the milk group (cjena-hr#218).
+def needs_medicine_fuzzy_filter(query: str) -> bool:
+    words = re.findall(r"[^\W_]+", fold_name(query))
+    return any(word == _PARACETAMOL or word in _PARACETAMOL_TYPOS for word in words)
 
-    The milk exclusions must fire for "mlijeka"/"mlijeku"/... too, not
-    only the exact base form, or chocolate/cosmetic labels tie with real
-    milk and can outrank it."""
-    milk_forms = set(_INFLECTIONS["mlijeko"])
-    return any(word in milk_forms for word in re.findall(r"[^\W_]+", fold_name(query)))
+
+def is_plain_butter_query(query: str) -> bool:
+    return fold_name(query).strip() in _INFLECTIONS["maslac"]
 
 
 # "mas." and undotted "masl" are ambiguous outside the peanut-butter phrase.
-_PEANUT, _BUTTER = word_patterns("kikiriki maslac")
+_PEANUT, _BUTTER = word_patterns("kikiriki maslac", expand_abbreviations=True)
 _BUTTER = rf"(?:{_BUTTER}|\mmas\.|\mmasl\M)"
 # Local priced listings also use "namaz od kikirikija" and "peanut butter".
 # The retailer typo "kikriki" qualifies only in the spread phrase.

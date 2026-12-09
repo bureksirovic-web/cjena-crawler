@@ -1,5 +1,7 @@
 """Issue #889 relevance regressions through the v2 route and PostgreSQL."""
 
+import re
+import runpy
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -8,6 +10,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from service.db.ro import ReadOnlyDatabase
+from service.listing_queries import listing_rules
+from service.search_relevance import (
+    PARACETAMOL_PATTERN,
+    PEANUT_BUTTER,
+    needs_medicine_fuzzy_filter,
+    word_patterns,
+)
 from service.ratelimit import SlidingWindowRateLimiter
 from service.routers import v2
 from tests._db_provision import _pg, deprovision, provision_scratch
@@ -53,7 +62,16 @@ def relevance_db():
             ("PARACETAMOLSKI ORGANIZATOR", "Pribor", 1),
             ("PRCT.PHARMAS 20X500MG", "Lijekovi", 3),
             ("LOSION ZA TIJELO MLIJEKO", "Kozmetika", 1),
-            ("ROBUSTA MLJEVENA 250 G", "Kava", 3),
+            ("ROBUSTA MLJEVENA 250 G", "Kava", 1),
+            ("KOKOSOVO MLIJEKO 1 L", "Biljni napitci", 1),
+            ("LOSION ZA TIJELO MLIJEKO 1 L", "Kozmetika", 1),
+            ("MLIJEKO ZA DJECU", "Mlijeko", 2.5),
+            ("FRANCK FILTER KAVA", "Kava", 2.5),
+            ("FILTER ZA KAVU", "Kava", 1),
+            ("ULJE ZA PRZENJE", "Namirnice", 2.5),
+            ("MASLINOVO ULJE", "Namirnice", 3),
+            ("PARACETAMOL500 TBL", "Lijekovi", 2),
+            ("MASLAC 250 G", "Namirnice", 10),
         ]
         values = ", ".join(
             f"({idx}, '{name}', "
@@ -155,8 +173,6 @@ def test_889_inflected_forms_match_base_form_products(api, query, expected):
 
 
 def test_889_word_patterns_normalize_every_form_to_its_group():
-    from service.search_relevance import word_patterns
-
     for query, base in [("mlijeka", "mlijeko"), ("kruha", "kruh"), ("jaja", "jaje")]:
         patterns = word_patterns(query)
         assert len(patterns) == 1
@@ -167,13 +183,19 @@ def test_889_word_patterns_normalize_every_form_to_its_group():
 
 def test_889_paracetamol_keeps_medicine_and_rejects_food_and_substrings(api):
     body = _search(api, "paracetamol")
-    assert [row["name"] for row in body["products"]] == ["PRCT.PHARMAS 20X500MG"]
+    assert {row["name"] for row in body["products"]} == {
+        "PARACETAMOL500 TBL",
+        "PRCT.PHARMAS 20X500MG",
+    }
     assert "match" not in body
 
 
 def test_889_milk_cosmetics_are_excluded_and_typos_still_get_suggestions(api):
     milk = _search(api, "mlijeko")
-    assert [row["name"] for row in milk["products"]] == ["PUNOMASNO MLIJEKO 1 L"]
+    assert [row["name"] for row in milk["products"]] == [
+        "PUNOMASNO MLIJEKO 1 L",
+        "MLIJEKO ZA DJECU",
+    ]
     typo = _search(api, "mljeko")
     assert typo["match"] == "fuzzy"
     assert typo["products"][0]["name"] == "PUNOMASNO MLIJEKO 1 L"
@@ -192,3 +214,81 @@ def test_889_category_only_match_and_nonsense_query(api):
         row["name"] for row in _search(api, "kava")["products"]
     }
     assert _search(api, "qqqxyz")["products"] == []
+
+
+@pytest.mark.parametrize("query", ["mlijeka", "mlijeku", "mlij", "mlijeko 1 l"])
+def test_milk_listing_rules_cover_variants(query):
+    rules = listing_rules(query)
+    assert rules.accepts("PUNOMASNO MLIJEKO 1 L", "Mlijeko")
+    assert not rules.accepts("KOKOSOVO MLIJEKO", "Napitci")
+    assert not rules.accepts("LOSION ZA TIJELO MLIJEKO", None)
+    assert not rules.accepts("MLIJEKO", "Kozmetika")
+    assert listing_rules("kokosovo mlijeka").accepts("KOKOSOV NAPITAK", None)
+
+
+@pytest.mark.parametrize("query", ["mlijeka", "mlijeku", "mlij", "mlijeko 1 l"])
+def test_milk_variants_keep_dairy_intent_in_route(api, query):
+    names = [row["name"] for row in _search(api, query)["products"]]
+    assert names[0] == "PUNOMASNO MLIJEKO 1 L"
+    assert all("KOKOSOVO" not in name and "LOSION" not in name for name in names)
+
+
+@pytest.mark.parametrize(
+    ("query", "staple", "accessory"),
+    [
+        ("kava", "FRANCK FILTER KAVA", "FILTER ZA KAVU"),
+        ("mlijeko", "MLIJEKO ZA DJECU", "VRČ ZA MLIJEKO"),
+        ("ulje", "ULJE ZA PRZENJE", "FILTER ZA ULJE"),
+    ],
+)
+def test_staple_names_with_markers_keep_rank(query, staple, accessory):
+    assert not v2._payload_accessory_demoted({"name": staple}, query)
+    assert v2._payload_accessory_demoted({"name": accessory}, query)
+
+
+def test_staples_with_markers_outrank_lower_tiers(api):
+    assert "FRANCK FILTER KAVA" in {
+        row["name"] for row in _search(api, "kava", limit=2)["products"]
+    }
+    oil = [row["name"] for row in _search(api, "ulje")["products"]]
+    assert oil.index("ULJE ZA PRZENJE") < oil.index("MASLINOVO ULJE")
+
+
+def test_paracetamol_pattern_guards_fuzzy_and_attached_doses():
+    pattern = PARACETAMOL_PATTERN.replace(r"\m", r"\b").replace(r"\M", r"\b")
+    assert re.search(pattern, "paracetamol500 tbl")
+    assert not re.search(pattern, "paracetamolski organizator")
+    assert not re.search(pattern, "metaparacetamol")
+    assert needs_medicine_fuzzy_filter("paracetamo")
+    assert not needs_medicine_fuzzy_filter("panceta")
+
+
+def test_paracetamol_typo_suggests_only_medicine(api):
+    body = _search(api, "paracetamo")
+    assert body["match"] == "fuzzy"
+    assert [row["name"] for row in body["products"]] == ["PARACETAMOL500 TBL"]
+
+
+def test_butter_abbreviation_is_phrase_only():
+    assert r"masl\." not in word_patterns("maslac")[0]
+    assert r"masl\." in PEANUT_BUTTER
+
+
+def test_plain_butter_outranks_peanut_spreads(api):
+    assert _search(api, "maslac", limit=1)["products"][0]["name"] == "MASLAC 250 G"
+
+
+def test_missing_abbreviation_tsv_is_optional(monkeypatch, caplog):
+    original_open = Path.open
+
+    def missing_tsv(path, *args, **kwargs):
+        if path.name == "abbrev_hr.tsv":
+            raise FileNotFoundError(path)
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", missing_tsv)
+    module_path = Path(__file__).parents[1] / "service" / "search_relevance.py"
+    search = runpy.run_path(str(module_path))
+    assert search["_ABBREVIATIONS"] == {}
+    assert search["word_patterns"]("maslac") == word_patterns("maslac")
+    assert "Search abbreviations unavailable" in caplog.text

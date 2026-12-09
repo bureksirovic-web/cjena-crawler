@@ -515,8 +515,8 @@ def test_query_marker_guard_exempts_only_query_markers():
 
     # Query carries "za"; "vrc" is not in the query -> still demotes.
     assert _payload_accessory_demoted({"name": "VRČ ZA MLIJEKO"}, query="ulje za kosu")
-    # Query WITHOUT a marker: every marker still applies (#128 behaviour).
-    assert _payload_accessory_demoted({"name": "MLIJEKO ZA DJECU"}, query="mlijeko")
+    # A use of the staple is different from an accessory for the staple.
+    assert not _payload_accessory_demoted({"name": "MLIJEKO ZA DJECU"}, query="mlijeko")
     assert _payload_accessory_demoted({"name": "FILTER ZA VODU"}, query="mlijeko")
 
 

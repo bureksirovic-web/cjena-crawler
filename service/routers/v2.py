@@ -84,14 +84,16 @@ from service.compare_trip import (
 )
 from service.config import settings
 from service.db.psql import MATCH_EXPR_SQL
-from service.listing_queries import ListingRules, fold_name, listing_rules
+from service.listing_queries import ListingRules, fold_name, is_milk_query, listing_rules
 from service.product_info import canonical_ean, fetch_product_info
 from service.search_relevance import (
     MILK_SWEETS,
+    PARACETAMOL_PATTERN,
     PEANUT_BUTTER,
     PEANUT_SWEETS,
     is_medicine_query,
-    is_milk_query,
+    is_plain_butter_query,
+    needs_medicine_fuzzy_filter,
     word_patterns,
 )
 
@@ -1481,6 +1483,9 @@ async def _search_matched_product_ids(
     elif fuzzy:
         predicate = f"{expr} %>> {folded_q}"
         score = f"strict_word_similarity({folded_q}, {expr})"
+        if needs_medicine_fuzzy_filter(q):
+            args.append(PARACETAMOL_PATTERN)
+            predicate += f" AND {name_expr} ~ ${len(args)}"
     else:
         args.append(rules.anchor or _escape_like(q))
         predicate = (
@@ -1523,9 +1528,7 @@ async def _search_matched_product_ids(
                 preferred = f"{name_expr} ~ ${len(args)}"
             if is_medicine_query(q):
                 predicate += f" AND {name_match}"
-            markers = _marker_regex(
-                tuple(m for m in _ACCESSORY_MARKER_WORDS if m in query_folded.split())
-            )
+            markers = _query_marker_regex(q)
             if markers is not None:
                 args.append(markers.pattern.replace(r"\b", r"\y"))
                 preferred += f" AND {name_expr} !~ ${len(args)}"
@@ -1533,6 +1536,9 @@ async def _search_matched_product_ids(
                 f"CASE WHEN {preferred} THEN 3"
                 f" WHEN {name_match} OR {category_match} THEN 2 ELSE 1 END"
             )
+            if is_plain_butter_query(q):
+                args.append(PEANUT_BUTTER)
+                tier = f"CASE WHEN {name_expr} ~ ${len(args)} THEN 1 ELSE {tier} END"
             group_order = f"tier DESC, {group_order}"
         elif query_folded in _TOMATO_FORMS:
             # Singular and plural labels share a lexical match tier. Keep
@@ -1906,6 +1912,28 @@ def _marker_regex(excluded: tuple[str, ...]) -> re.Pattern[str] | None:
     return _MARKER_REGEX_CACHE[excluded]
 
 
+def _query_marker_regex(query: str) -> re.Pattern[str] | None:
+    words = _fold_diacritics(query).split()
+    excluded = tuple(marker for marker in _ACCESSORY_MARKER_WORDS if marker in words)
+    patterns = word_patterns(query)
+    if len(patterns) != 1:
+        return _marker_regex(excluded)
+
+    term = patterns[0].replace(r"\m", r"\b").replace(r"\M", r"\b")
+    if re.fullmatch(term, "kava"):
+        # Filter coffee is a staple. "Za" still catches coffee filters.
+        return _marker_regex((*excluded, "filter"))
+    if "za" in excluded or not (is_milk_query(query) or re.fullmatch(term, "ulje")):
+        return _marker_regex(excluded)
+
+    # "Za" before the staple signals an accessory, as in "filter za ulje".
+    other_markers = _marker_regex((*excluded, "za"))
+    pattern = rf"\bza\s+{term}"
+    if other_markers is not None:
+        pattern += f"|{other_markers.pattern}"
+    return re.compile(pattern)
+
+
 def _fold_diacritics(s: str) -> str:
     """NFD-strip combining marks + lowercase — mirrors the DB's
     lower(immutable_unaccent(name)) fold so marker matching agrees with the
@@ -1933,16 +1961,13 @@ def _payload_accessory_demoted(
     name = payload.get("raw_name", payload.get("name"))
     if not name:
         return False
-    excluded: tuple[str, ...] = ()
     if query:
         folded_query = _fold_diacritics(query)
         if (folded_query == "mljeko" or is_milk_query(query)) and (
             _MILK_COSMETIC_RE.search(_fold_diacritics(str(name)))
         ):
             return True
-        query_words = frozenset(folded_query.split())
-        excluded = tuple(m for m in _ACCESSORY_MARKER_WORDS if m in query_words)
-    pattern = _marker_regex(excluded)
+    pattern = _query_marker_regex(query) if query else _marker_regex(())
     if pattern is None:
         return False
     return pattern.search(_fold_diacritics(str(name))) is not None
@@ -2119,13 +2144,14 @@ async def search_products(
     degraded = False
     fuzzy_match = False
     matched: list[tuple[int, float]] = []
-    # Anchored intents and medicine queries require a lexical match.
+    # Anchored intents require a lexical match.
     relevance: dict[int, int] = {}
-    match_modes = (
-        (False, True)
-        if fuzzy and not rules.anchor and not is_medicine_query(query)
-        else (False,)
-    )
+    match_modes = (False,)
+    if fuzzy and not rules.anchor:
+        if needs_medicine_fuzzy_filter(query) and not is_medicine_query(query):
+            match_modes = (True,)
+        else:
+            match_modes = (False, True)
     for use_fuzzy in match_modes:
         try:
             matched = await _search_matched_product_ids(
