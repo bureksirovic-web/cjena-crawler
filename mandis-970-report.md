@@ -63,7 +63,9 @@ EXPECTED entry set to these measured counts.
   tests/test_chain_code_charset.py tests/crawler/test_daily.py` → 91 passed.
 - `ruff format --check` + `ruff check` on all touched files → clean.
 - `ty check` → clean (3 initial diagnostics fixed with an isinstance guard).
-- Full `pytest` suite → see CI verdict from lane-done.
+- Full `pytest` suite → 2072 passed, 2 skipped (local check via lane-done).
+- CI on PR #214 (https://github.com/bureksirovic-web/cjena-crawler/pull/214):
+  build (3.13) pass, gitleaks pass, pip-audit pass — CI: GREEN.
 
 ## Data clearance
 
