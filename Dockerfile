@@ -68,6 +68,7 @@ RUN uv sync --frozen --no-dev
 COPY --chown=appuser:appuser service/ ./service/
 COPY --chown=appuser:appuser common/ ./common/
 COPY --chown=appuser:appuser enrichment/ ./enrichment/
+COPY --chown=appuser:appuser scripts/abbrev_hr.tsv ./scripts/abbrev_hr.tsv
 CMD ["uv", "run", "-m", "service.main"]
 
 FROM common AS production-crawler

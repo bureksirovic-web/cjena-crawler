@@ -1,7 +1,11 @@
 # Changelog
 
 ## [Unreleased]
+- Staple search demotes composites before applying the candidate limit and uses stable product identifiers to break ties.
+- Public product search ranks Croatian word forms and peanut-butter phrases ahead of price (#889). Milk exclusions cover inflected and quantity queries, staple uses such as filter coffee retain their rank, and paracetamol supports attached doses and guarded typo suggestions. Startup warns if the category search index is missing.
 - Basket-plan notes no longer over-claim for over-cap towns: when a town has more stores than the plan considers (MAX_PLAN_STORES = 80), an item missing from the considered subset is reported as "not carried by any of the 80 stores considered" instead of the absolute "carried by no store" — the basket view prices such items in the town's full store set for the same `as_of`, so the scoped wording is the claim the subset actually supports. The same scoping applies to `GET /v2/basket/compare-trip/` candidate towns over the cap, whose `pair_reason` carried the identical false absolute claim. Within-cap towns keep the absolute phrasing (Fixes bureksirovic-web/cjena-crawler#219).
+
+- `canonicalise_pack` no longer fails closed on Metro case quantities: when the retailer quantity string parses to a positive size whose own embedded unit is in the same family as the display unit ("10 L", "15 L" cases sold under a "1L ..." name), the retailer quantity is the authoritative pack size and the router publishes `unit_price_min = min_price / size` (EAN 3850171710119: €15.75/10 L = €1.58/L; EAN 3858882210034: €25.04/15 L = €1.67/L) instead of the whole case price per litre. Bare quantities, unknown units and other families keep failing closed as in #482. (Fixes bureksirovic-web/cjena-crawler#217.)
 - Town-scoped basket and product comparisons use indexed latest-price lookups for each requested listing and store, reducing time spent scanning price history (#979).
 - Typed shopping lists compare whole-pack checkout prices and report pack counts (#980).
 

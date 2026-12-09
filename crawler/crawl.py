@@ -62,6 +62,7 @@ from crawler.store.hgspot import HgspotCrawler
 from crawler.store.hocu_knjigu import HocuKnjiguCrawler
 from crawler.store.instar import InstarCrawler
 from crawler.store.intersport import IntersportCrawler
+from crawler.store.istarske import IstarskeCrawler
 from crawler.store.jysk import JyskCrawler
 from crawler.store.joukhadar import JoukhadarCrawler
 from crawler.store.links import LinksCrawler
@@ -156,6 +157,10 @@ CRAWLERS = {
     # (bureksirovic-web/cjena-hr#965), registered per the chain census of
     # 2026-12-08.
     FarmaciaCrawler.CHAIN: FarmaciaCrawler,
+    # Istarske ljekarne price-list adapter (bureksirovic-web/cjena-hr#971),
+    # registered per cjena-hr#663 pattern; the adapter file merges with
+    # this change.
+    IstarskeCrawler.CHAIN: IstarskeCrawler,
 }
 
 
