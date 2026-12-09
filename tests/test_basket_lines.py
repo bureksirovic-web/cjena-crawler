@@ -848,7 +848,9 @@ def test_issue_980_prices_and_ranks_whole_checkout_packs(monkeypatch, route):
     ]
     products = []
     listings = []
-    prices = {}
+    # Values are either a bare Decimal (eff_price shorthand) or a price-row
+    # dict (eff_price/regular_price/unit_price) — #980 whole-pack checkout.
+    prices: dict[int, dict[int, object]] = {}
     matches = {}
     for product_id, (query, name, price) in enumerate(offers, 100):
         products.append({"id": product_id, "ean": str(product_id)})
