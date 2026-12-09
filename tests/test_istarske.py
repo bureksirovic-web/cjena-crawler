@@ -360,6 +360,132 @@ def test_get_index_raises_when_date_not_published(monkeypatch):
         crawler.get_index(datetime.date(2026, 11, 1))
 
 
+# --- Luna review fixes (PR #210) -----------------------------------------
+
+
+def test_uppercase_csv_suffix_is_accepted(monkeypatch):
+    """A branch that publishes its links with an uppercase .CSV suffix
+    is not dropped; its current and historical price lists are still
+    found (Luna finding 1)."""
+    crawler = IstarskeCrawler()
+    html = (FIXTURES / INDEX_FIXTURE).read_text(encoding="utf-8")
+    upper = html.replace('.csv"', '.CSV"')
+    monkeypatch.setattr(crawler, "fetch_text", lambda url, **kw: upper)
+    entries = crawler.get_index(datetime.date(2026, 12, 9))
+    assert len(entries) == 13
+    assert all(csv_url.upper().endswith(".CSV") for csv_url, _x, _s, _p in entries)
+    # For a date before the current list's validity start the archive
+    # file is chosen; its uppercase suffix must match too.
+    past = crawler.get_index(datetime.date(2026, 12, 7))
+    archive = [e for e in past if "/arhiva/" in e[0]]
+    assert len(archive) == 12
+    assert all(url.upper().endswith(".CSV") for url, _x, _s, _p in archive)
+
+
+def test_off_chain_links_are_rejected(monkeypatch):
+    """Links that do not point at the chain's own HTTPS host are
+    rejected before they can be fetched or turned into a store (Luna
+    finding 2): with every list link off-chain no store remains."""
+    crawler = IstarskeCrawler()
+    html = (FIXTURES / INDEX_FIXTURE).read_text(encoding="utf-8")
+    hostile = html.replace(
+        "https://www.istarske-ljekarne.hr/cjenik/", "https://evil.example/cjenik/"
+    )
+    monkeypatch.setattr(crawler, "fetch_text", lambda url, **kw: hostile)
+    with pytest.raises(ValueError, match="No price list found"):
+        crawler.get_index(datetime.date(2026, 12, 9))
+
+
+def test_one_off_chain_card_is_skipped(monkeypatch):
+    """A single compromised card is dropped while the other twelve
+    branches are kept (Luna finding 2)."""
+    crawler = IstarskeCrawler()
+    html = (FIXTURES / INDEX_FIXTURE).read_text(encoding="utf-8")
+    slug = "ljekarna-vodnjan-083902570"
+    hostile = html.replace(
+        f"https://www.istarske-ljekarne.hr/cjenik/{slug}/",
+        f"https://evil.example/cjenik/{slug}/",
+    )
+    monkeypatch.setattr(crawler, "fetch_text", lambda url, **kw: hostile)
+    entries = crawler.get_index(datetime.date(2026, 12, 9))
+    assert len(entries) == 12
+    assert all(store.store_id != slug for _c, _x, store, _p in entries)
+
+
+def test_is_chain_url(crawler):
+    """The host validation accepts only HTTPS on the chain's own host,
+    with or without www, and rejects everything else."""
+    assert crawler._is_chain_url("https://www.istarske-ljekarne.hr/cjenik/x/roba.csv")
+    assert crawler._is_chain_url("https://istarske-ljekarne.hr/cjenik/x/roba.csv")
+    assert not crawler._is_chain_url(
+        "http://www.istarske-ljekarne.hr/cjenik/x/roba.csv"
+    )
+    assert not crawler._is_chain_url("https://evil.example/roba.csv")
+    # A suffix trick on the host name must not pass.
+    assert not crawler._is_chain_url("https://www.istarske-ljekarne.hr.evil.example/x")
+    # A relative URL carries no host at all.
+    assert not crawler._is_chain_url("/cjenik/x/roba.csv")
+
+
+def test_card_store_rejects_off_chain_url(crawler):
+    """The store ID is derived from the CSV URL, so an off-chain URL
+    yields no store (Luna finding 2)."""
+    from bs4 import BeautifulSoup
+
+    card = BeautifulSoup(
+        '<section class="ilj-card"><h2 class="ilj-name">X</h2></section>',
+        "html.parser",
+    ).select_one("section")
+    good = "https://www.istarske-ljekarne.hr/cjenik/branch-1/roba.csv"
+    evil = "https://evil.example/cjenik/branch-1/roba.csv"
+    plain = "http://www.istarske-ljekarne.hr/cjenik/branch-1/roba.csv"
+    assert crawler._card_store(card, good) is not None
+    assert crawler._card_store(card, evil) is None
+    assert crawler._card_store(card, plain) is None
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")  # runpy re-import notice
+def test_main_block_empty_stores_does_not_crash(monkeypatch, capsys):
+    """The __main__ block must not raise IndexError when no stores come
+    back (Luna finding 3)."""
+    import runpy
+
+    from crawler.store.base import BaseCrawler
+
+    # An index page without cards yields no stores for the date.
+    monkeypatch.setattr(
+        BaseCrawler, "fetch_text", lambda self, url, **kw: "<html></html>"
+    )
+    runpy.run_module("crawler.store.istarske", run_name="__main__")
+    assert "No stores returned." in capsys.readouterr().out
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")  # runpy re-import notice
+def test_main_block_empty_items_does_not_crash(monkeypatch, capsys):
+    """The __main__ block must not raise IndexError when the first store
+    carries no products (Luna finding 3)."""
+    import runpy
+
+    from crawler.store.base import BaseCrawler
+
+    html = (FIXTURES / INDEX_FIXTURE).read_text(encoding="utf-8")
+    # A header with every required column but no data rows: the stores
+    # are yielded, each with an empty items list.
+    header_only = "naziv;sifra;maloprodajna_cijena;bazna_cijena;barkod\n"
+
+    def fake_fetch(self, url, **kw):
+        if url == IstarskeCrawler.INDEX_URL:
+            return html
+        return header_only
+
+    monkeypatch.setattr(BaseCrawler, "fetch_text", fake_fetch)
+    runpy.run_module("crawler.store.istarske", run_name="__main__")
+    out = capsys.readouterr().out
+    # Either guard message proves the block ran to completion without
+    # an IndexError; the items message is the one this fixture reaches.
+    assert "No stores returned." in out or "No products in the first store." in out
+
+
 def test_iter_stores_stamps_published_date(monkeypatch):
     """Each product carries the publication date of the list it came from
     (per-price provenance, issue #581); the index supplies it, the file

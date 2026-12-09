@@ -86,8 +86,12 @@ class IstarskeCrawler(BaseCrawler):
     CURRENT_ROBA_LABEL = "Aktualni cjenik · Roba"
 
     # Archive file names carry the publication date:
-    # ".../arhiva/roba-20261207-082831-7940cfff.csv".
-    ARCHIVE_FILE_PATTERN = re.compile(r"/arhiva/roba-(\d{8})-\d{6}-[0-9a-f]+\.csv$")
+    # ".../arhiva/roba-20261207-082831-7940cfff.csv". The suffix is
+    # matched case-insensitively: a branch publishing ".CSV" is still a
+    # valid price list (Luna review, PR #210).
+    ARCHIVE_FILE_PATTERN = re.compile(
+        r"/arhiva/roba-(\d{8})-\d{6}-[0-9a-f]+\.csv$", re.IGNORECASE
+    )
     # The current list's validity note: "Vrijedi od 08.12.2026. u 08:10".
     PUBLISHED_PATTERN = re.compile(r"Vrijedi od (\d{2})\.(\d{2})\.(\d{4})\.")
     # The card's address line: "Giardini 14, 52100 Pula" -> street,
@@ -202,6 +206,30 @@ class IstarskeCrawler(BaseCrawler):
         logger.info(f"Found {len(entries)} Istarske ljekarne price list(s) for {date}")
         return entries
 
+    # Only the chain's own site may serve the price lists. A malformed
+    # or compromised index link must not make the crawler fetch unrelated
+    # URLs or derive store IDs from them (Luna review, PR #210).
+    ALLOWED_HOSTS = {"istarske-ljekarne.hr", "www.istarske-ljekarne.hr"}
+
+    def _is_chain_url(self, url: str) -> bool:
+        """True when the URL is HTTPS on the chain's own host."""
+        parts = urlsplit(url)
+        return parts.scheme == "https" and (parts.hostname or "") in self.ALLOWED_HOSTS
+
+    def _chain_link(self, link):
+        """Return the link element, or None when it points off-chain.
+
+        Off-chain links are rejected here, before they can be fetched or
+        turned into a store (Luna review, PR #210).
+        """
+        if link is None:
+            return None
+        href = str(link["href"])
+        if not self._is_chain_url(href):
+            logger.warning(f"Goods list link is off-chain, skipping: {href}")
+            return None
+        return link
+
     def _card_candidates(self, card) -> list[tuple[datetime.date, str, str]]:
         """
         List every goods file a card publishes: (published date, CSV URL,
@@ -209,7 +237,9 @@ class IstarskeCrawler(BaseCrawler):
 
         The services section ("Usluge") is not a product list and is
         skipped. A current list missing its CSV or XML link, or whose
-        validity note carries no date, is skipped with a warning.
+        validity note carries no date, is skipped with a warning. Links
+        that do not point at the chain's own HTTPS host are rejected
+        before they can be fetched or turned into a store (PR #210).
         """
         candidates: list[tuple[datetime.date, str, str]] = []
         for section in card.select("div.ilj-list"):
@@ -217,8 +247,14 @@ class IstarskeCrawler(BaseCrawler):
             if label is None or label.get_text(strip=True) != self.CURRENT_ROBA_LABEL:
                 continue
 
-            current_csv = section.select_one("a.ilj-btn:not(.ilj-sec)[href$='.csv']")
-            current_xml = section.select_one("a.ilj-btn:not(.ilj-sec)[href$='.xml']")
+            # The "i" flag makes the suffix match case-insensitive, so a
+            # branch publishing ".CSV" links is not dropped (PR #210).
+            current_csv = self._chain_link(
+                section.select_one("a.ilj-btn:not(.ilj-sec)[href$='.csv' i]")
+            )
+            current_xml = self._chain_link(
+                section.select_one("a.ilj-btn:not(.ilj-sec)[href$='.xml']")
+            )
             meta = section.select_one("p.ilj-meta")
             if current_csv is None or current_xml is None or meta is None:
                 logger.warning(
@@ -240,8 +276,10 @@ class IstarskeCrawler(BaseCrawler):
                     )
 
             for entry in section.select("details .ilj-entry"):
-                csv_link = entry.select_one("a.ilj-btn[href$='.csv']")
-                xml_link = entry.select_one("a.ilj-btn[href$='.xml']")
+                csv_link = self._chain_link(
+                    entry.select_one("a.ilj-btn[href$='.csv' i]")
+                )
+                xml_link = self._chain_link(entry.select_one("a.ilj-btn[href$='.xml']"))
                 if csv_link is None or xml_link is None:
                     continue
                 m = self.ARCHIVE_FILE_PATTERN.search(
@@ -278,6 +316,12 @@ class IstarskeCrawler(BaseCrawler):
         name_el = card.select_one("h2.ilj-name")
         if name_el is None:
             logger.warning(f"Card has no name, skipping: {csv_url}")
+            return None
+
+        # The store ID is derived from the URL, so the URL must be on
+        # the chain's own host first (Luna review, PR #210).
+        if not self._is_chain_url(csv_url):
+            logger.warning(f"CSV URL is off-chain, skipping store: {csv_url}")
             return None
 
         parts = urlsplit(csv_url).path.strip("/").split("/")
@@ -455,5 +499,13 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.DEBUG)
     crawler = IstarskeCrawler()
     stores = crawler.get_all_products(datetime.date.today())
-    print(stores[0])
-    print(stores[0].items[0])
+    # Guard empty results: indexing without a check raises IndexError
+    # when the chain publishes nothing for today (Luna review, PR #210).
+    if not stores:
+        print("No stores returned.")
+    elif not stores[0].items:
+        print(stores[0])
+        print("No products in the first store.")
+    else:
+        print(stores[0])
+        print(stores[0].items[0])
