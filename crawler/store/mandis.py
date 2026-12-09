@@ -158,9 +158,12 @@ class MandisPharmCrawler(BaseCrawler):
         sections are the ones labelled "Cjenik proizvoda". The store name
         is the label the page displays, the store code is the branch_code
         of the download link, and the address is parsed from the published
-        file name in the same section. A link whose date is not the
-        requested one is skipped: the page is authoritative for the date,
-        but a stale link must not import yesterday's prices as today's.
+        file name in the same section. A link is accepted only when its
+        file name matches FILE_PATTERN and the date embedded in it is the
+        requested one: a stale link must not import yesterday's prices as
+        today's, and a malformed or unrelated file name must not skip the
+        date check and let parse_store fall back to the link's branch code
+        (Luna review finding, PR #214).
 
         Raises:
             ValueError: If no goods file for the date is linked.
@@ -212,9 +215,20 @@ class MandisPharmCrawler(BaseCrawler):
             filename = filename_el.get_text(strip=True) if filename_el else ""
 
             # The file name carries the publication date too; a file for
-            # another date must not be imported as the requested one.
+            # another date must not be imported as the requested one. A
+            # file name that does not match FILE_PATTERN at all is
+            # rejected as well: otherwise the date check is skipped,
+            # parse_store falls back to the link's branch code and
+            # imports the prices of an unrelated or malformed file
+            # (Luna review finding, PR #214).
             m = self.FILE_PATTERN.match(filename) if filename else None
-            if m is not None and m["date"] != day.replace("-", ""):
+            if m is None:
+                logger.warning(
+                    f"Skipping {name}: file name does not match the expected "
+                    f"pattern: {filename!r}"
+                )
+                continue
+            if m["date"] != day.replace("-", ""):
                 logger.warning(
                     f"Skipping {name}: file name date {m['date']} != requested {day}"
                 )

@@ -17,6 +17,7 @@ date with no files (the chain only knows the last 30 days).
 
 import csv
 import datetime
+import re
 from decimal import Decimal
 from io import StringIO
 from pathlib import Path
@@ -50,6 +51,15 @@ FILE_002 = (
 )
 # The WEB entry's file name carries no address slug.
 FILE_WEB = "07406857929_WEB_090_ROBA_001_20261208_0800.CSV"
+
+# Minimal product row with a synthetic EAN (repo convention), used to
+# prove which links get downloaded without parsing a real price file.
+SYNTHETIC_CSV = (
+    "naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;"
+    "poseban_oblik_prodaje;cijena_za_jedinicu_mjere;barkod;ean_barkod;"
+    "bazna_cijena\r\n"
+    "Testni Artikal;T001;Testmarka;1.0;KOM;9.99;;9.99;9999999999991;;9.99\r\n"
+)
 
 
 @pytest.fixture(scope="module")
@@ -181,6 +191,78 @@ def test_parse_index_no_files_for_date(crawler):
     # caller logs the gap instead of importing nothing.
     with pytest.raises(ValueError, match="No price list found"):
         crawler.parse_index(INDEX_NOFILES_HTML, datetime.date(2026, 12, 20))
+
+
+# --- Luna review fixes (PR #214): filename validation ---------------------
+
+
+def test_parse_index_accepts_matching_filename_and_date(crawler):
+    # The verbatim page of 2026-12-08: every published file name matches
+    # FILE_PATTERN and carries the requested date, so all 31 goods links
+    # are accepted — branch 002 included.
+    entries = crawler.parse_index(INDEX_HTML, datetime.date(2026, 12, 8))
+    assert len(entries) == 31
+    assert any(store.store_id == "002" for _url, store in entries)
+    # Pin the acceptance condition on the fixture itself: every goods
+    # file name on the page matches the pattern with the requested date.
+    goods_names = [
+        name
+        for name in re.findall(r'<p class="pl-branch-name">([^<]*)</p>', INDEX_HTML)
+        if "_ROBA_" in name
+    ]
+    assert len(goods_names) == 31
+    for name in goods_names:
+        m = MandisPharmCrawler.FILE_PATTERN.match(name)
+        assert m is not None, f"file name does not match: {name!r}"
+        assert m["date"] == "20261208"
+
+
+def test_parse_index_rejects_malformed_filename(crawler):
+    # A malformed or unrelated file name skips the date check and would
+    # let parse_store fall back to the link's branch code, importing the
+    # prices of an unrelated file (Luna finding). The link is rejected:
+    # branch 002 disappears even though its link's query date matches.
+    html = INDEX_HTML.replace(FILE_002, "nepoznata-datoteka.csv")
+    entries = crawler.parse_index(html, datetime.date(2026, 12, 8))
+    assert len(entries) == 30
+    assert all(store.store_id != "002" for _url, store in entries)
+
+
+def test_parse_index_rejects_filename_date_mismatch(crawler):
+    # The link's query date is the requested one, but the file name
+    # carries another date: yesterday's file must not be imported as
+    # today's (Luna finding).
+    stale = FILE_002.replace("20261208", "20261207")
+    html = INDEX_HTML.replace(FILE_002, stale)
+    entries = crawler.parse_index(html, datetime.date(2026, 12, 8))
+    assert len(entries) == 30
+    assert all(store.store_id != "002" for _url, store in entries)
+
+
+def test_malformed_filename_link_is_never_downloaded(crawler):
+    # End to end through iter_stores: the rejected link's CSV is never
+    # fetched, so its prices never enter the crawl. The download returns
+    # a minimal synthetic row (synthetic EAN per repo convention) so the
+    # assertion is about which files were fetched, not about prices.
+    html = INDEX_HTML.replace(FILE_002, "nepoznata-datoteka.csv")
+    downloaded: list[str] = []
+
+    def fake_fetch(url, **kwargs):
+        if "pricelistfile" in url:
+            downloaded.append(url)
+            return SYNTHETIC_CSV
+        return html
+
+    with patch.object(crawler, "fetch_text", side_effect=fake_fetch):
+        stores = list(crawler.iter_stores(datetime.date(2026, 12, 8)))
+
+    # 31 goods sections, one with a malformed file name: 30 downloads.
+    assert len(downloaded) == 30
+    assert len(stores) == 30
+    assert all(store.store_id != "002" for store in stores)
+    for store in stores:
+        assert len(store.items) == 1
+        assert store.items[0].barcode == "9999999999991"
 
 
 def test_parse_store_from_file_name(crawler):
