@@ -789,3 +789,50 @@ def test_sale_flag_with_negative_price_stays_honest(crawler):
         }
     )
     assert row.special_price is None
+
+
+# --- Luna BLOCK findings (PR #214): __main__ empty item list guard ----------
+
+# A product file that carries only its header row parses to zero items:
+# keep_row has nothing to keep and parse_csv returns []. The day is still
+# valid — get_all_products() returns a NON-empty list of stores whose
+# first store's items list is empty — so the old unguarded
+# ``stores[0].items[0]`` in __main__ crashed with IndexError.
+HEADER_ONLY_CSV = (
+    "naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;"
+    "poseban_oblik_prodaje;cijena_za_jedinicu_mjere;barkod;ean_barkod;"
+    "bazna_cijena\r\n"
+)
+
+
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
+def test_main_empty_first_store_prints_honestly(monkeypatch, capsys):
+    # Luna BLOCK finding (PR #214): __main__ printed stores[0].items[0]
+    # unguarded. A valid day whose first product file parses to zero
+    # items (header-only CSV) made get_all_products() return a list whose
+    # first store has an empty items list, and the module crashed with
+    # IndexError instead of exiting cleanly. The guarded __main__ now
+    # prints an honest "no products published" message.
+    #
+    # The index fixture is dated 2026-12-08 and parse_index requires the
+    # requested date to match the date embedded in each link, so we pin
+    # datetime.date (a module attribute; the fresh module run by runpy
+    # imports the same datetime module) to that date, and route
+    # fetch_text to the index fixture for the index URL and the
+    # header-only CSV for every product file. Everything stays offline.
+    class FixedDate(datetime.date):
+        @classmethod
+        def today(cls):
+            return cls(2026, 12, 8)
+
+    monkeypatch.setattr(datetime, "date", FixedDate)
+
+    def fake_fetch(self, url, **kwargs):
+        if "pricelist_date=" in url:
+            return INDEX_HTML
+        return HEADER_ONLY_CSV
+
+    monkeypatch.setattr(BaseCrawler, "fetch_text", fake_fetch)
+    runpy.run_module("crawler.store.mandis", run_name="__main__")
+    out = capsys.readouterr().out
+    assert "no products published" in out

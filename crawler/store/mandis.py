@@ -524,4 +524,12 @@ if __name__ == "__main__":
         print(f"No Mandis Pharm price lists for {today}; nothing to print.")
         raise SystemExit(0)
     print(stores[0])
-    print(stores[0].items[0])
+    # A store whose price file parses to zero products (e.g. every row
+    # skipped by keep_row as "not for sale") is a valid result, so the
+    # item list can be empty even when the store list is not; printing
+    # items[0] unguarded crashed with IndexError (Luna BLOCK finding,
+    # PR #214).
+    if stores[0].items:
+        print(stores[0].items[0])
+    else:
+        print(f"{stores[0].name}: no products published.")
