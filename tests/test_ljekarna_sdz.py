@@ -9,6 +9,10 @@ decimal prices. Both CSV shapes the chain has published are covered — the
 current ``ROBA`` shape (bazna_cijena anchor, ean_barkod) and the older
 shape (sidrena_cijena anchor + sidrena_cijena_datum, dostupnost flag).
 
+The price, unit, brand, quantity, unit-price, availability and sale-flag
+mappings are pinned against the real fixtures (Luna FIX finding on PR
+#211), so a regression in any of them fails the suite.
+
 The index page is a static DNN document list; its links carry no
 human-readable text, so the store identity is reconstructed from the file
 name. The index-page and network paths are mocked; no test touches the
@@ -156,6 +160,111 @@ def test_barcode_synthesizes_when_both_empty(crawler):
         "ean_barkod": "",
     }
     assert crawler.parse_csv_row(row).barcode == "sdz:C019587"
+
+
+# --- unit, brand, quantity and unit-price mappings ------------------------
+# Luna FIX finding on PR #211: the mappings above price/availability were
+# not asserted, so a regression in them could publish incorrect product
+# data. The real fixtures carry the values (units on 6729/4942 rows), so
+# the mappings are pinned against published files, not synthetic rows.
+
+
+@pytest.mark.parametrize("name", NEW_FIXTURES + [OLD_FIXTURE])
+def test_unit_maps_from_jedinica_mjere_verbatim(crawler, name):
+    """jedinica_mjere maps to Product.unit exactly as published (case
+    preserved, whitespace stripped); rows without a unit keep ""."""
+    text = read_fixture(name)
+    rows = [r for r in raw_rows(text) if Decimal(r["maloprodajna_cijena"]) != 0]
+    products = crawler.parse_csv(text, delimiter=";")
+    assert len(products) == len(rows)
+    assert [p.unit for p in products] == [r["jedinica_mjere"].strip() for r in rows]
+    # The fixtures really publish units, so the mapping is not vacuous.
+    assert any(p.unit for p in products)
+
+
+@pytest.mark.parametrize("name", NEW_FIXTURES)
+def test_brand_and_quantity_map_from_current_shape(crawler, name):
+    """marka -> brand and neto_kolicina -> quantity, whitespace-stripped;
+    the fixtures carry real brands and quantities."""
+    text = read_fixture(name)
+    rows = [r for r in raw_rows(text) if Decimal(r["maloprodajna_cijena"]) != 0]
+    products = crawler.parse_csv(text, delimiter=";")
+    assert [p.brand for p in products] == [r["marka"].strip() for r in rows]
+    assert [p.quantity for p in products] == [r["neto_kolicina"].strip() for r in rows]
+    assert any(p.brand for p in products)
+    assert any(p.quantity for p in products)
+
+
+@pytest.mark.parametrize("name", NEW_FIXTURES + [OLD_FIXTURE])
+def test_unit_price_mapping(crawler, name):
+    """cijena_za_jedinicu_mjere maps to unit_price when published; rows
+    without it fall back to the retail price (base.fix_product_data)."""
+    text = read_fixture(name)
+    rows = [r for r in raw_rows(text) if Decimal(r["maloprodajna_cijena"]) != 0]
+    products = crawler.parse_csv(text, delimiter=";")
+    n_published = 0
+    for row, product in zip(rows, products):
+        published = row["cijena_za_jedinicu_mjere"].strip()
+        if published:
+            n_published += 1
+            assert product.unit_price == Decimal(published)
+        else:
+            assert product.unit_price == product.price
+    assert n_published > 0  # the fixtures really publish unit prices
+
+
+@pytest.mark.parametrize("name", NEW_FIXTURES)
+def test_current_shape_publishes_no_availability(crawler, name):
+    """The current shape carries no dostupnost column, so available stays
+    None (absence must not be read as "unavailable", NN 101/2026)."""
+    text = read_fixture(name)
+    products = crawler.parse_csv(text, delimiter=";")
+    assert {p.available for p in products} == {None}
+
+
+# --- sale flag (poseban_oblik_prodaje) ------------------------------------
+
+
+def test_on_special_flag_sets_special_price(crawler):
+    """poseban_oblik_prodaje=DA arms the sale branch of fix_product_data:
+    the published price is stored as special_price too (#37/#507
+    semantics), keeping the row in the neutral NO_DISCOUNT state."""
+    row = {
+        "naziv": "A",
+        "sifra": "1",
+        "maloprodajna_cijena": "5.00",
+        "poseban_oblik_prodaje": "DA",
+        "barkod": "3838957025305",
+    }
+    product = crawler.parse_csv_row(row)
+    assert product.price == Decimal("5.00")
+    assert product.special_price == Decimal("5.00")
+
+
+def test_sale_flag_empty_or_ne_leaves_special_price_none(crawler):
+    """The chain publishes the flag empty so far (NE shapes too): no
+    special_price is invented from it."""
+    base = {
+        "naziv": "A",
+        "sifra": "1",
+        "maloprodajna_cijena": "5.00",
+        "barkod": "3838957025305",
+    }
+    assert crawler.parse_csv_row(base).special_price is None
+    assert (
+        crawler.parse_csv_row({**base, "poseban_oblik_prodaje": "NE"}).special_price
+        is None
+    )
+
+
+def test_current_shape_sale_flag_is_empty(crawler):
+    """The real fixtures publish poseban_oblik_prodaje empty: the sale
+    branch is armed but dormant, and no row gains a special_price."""
+    text = read_fixture(NEW_FIXTURES[0])
+    rows = raw_rows(text)
+    assert {r["poseban_oblik_prodaje"].strip() for r in rows} == {""}
+    products = crawler.parse_csv(text, delimiter=";")
+    assert all(p.special_price is None for p in products)
 
 
 # --- zero-price skip ------------------------------------------------------
