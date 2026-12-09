@@ -4,21 +4,28 @@ Farmacia publishes one CSV price list per branch and one for its webshop on
 https://farmacia.hr/cjenik. The branch and specialty shape is
 semicolon-delimited; the webshop shape is comma-delimited with a different
 column set. These tests lock the parsing of both shapes, the store metadata
-(name, address, store type) the index page carries, and the row filters
-(service rows, zero-price rows) the adapter applies.
+(name, address, store type) the index page carries, the row filters
+(service rows, zero-price rows) the adapter applies, the sale flags, and the
+archive selection/fallback with its publication-date recording (Luna findings,
+PR #216): a file read for a date carries that date, a latest.csv fallback
+carries the server's Last-Modified date, and None when the server states none.
 
 The lane owns only the adapter and its test file, so the fixtures are inline
 rather than files under tests/fixtures/ (the same constraint the iNovine and
 Tisak lanes worked under). The fixture rows are real rows the chain publishes,
-quoted from the files saved under evidence/farmacia-965/ on 2026-12-09.
+quoted from the files saved under evidence/farmacia-965/ on 2026-12-09; the
+DA sale-flag rows are synthetic (the saved webshop file carries only NE rows),
+and synthetic product IDs follow the repo convention.
 
-No network: the index page and the CSV files are served by a fake fetch_text,
+No network: the index page and the CSV files are served by a fake client.get,
 so the full iter_stores path runs offline.
 """
 
 import datetime
+import logging
 from decimal import Decimal
 
+import httpx
 import pytest
 
 from crawler.store.farmacia import FarmaciaCrawler
@@ -82,10 +89,49 @@ INDEX_HTML = (
     "</div>"
 )
 
+# A block whose archive holds no files at all: the store still reads its
+# latest.csv, and the miss is not counted as a date-miss fallback.
+INDEX_HTML_NO_ARCHIVE = (
+    '<div class="block pricelist-section" id="pricelist-003">'
+    '<div class="block-title">'
+    "<strong>Farmacia 3 Zagreb Ilica 20 003</strong>"
+    "<span>&middot; Ilica 20 10000 Zagreb</span>"
+    "</div>"
+    '<a class="action primary" '
+    'href="https://farmacia.hr/cjenik/003/latest.csv">Preuzmi CSV</a>'
+    "</div>"
+)
+
 
 @pytest.fixture(scope="module")
 def crawler() -> FarmaciaCrawler:
     return FarmaciaCrawler()
+
+
+def serve_offline(
+    crawler: FarmaciaCrawler,
+    monkeypatch: pytest.MonkeyPatch,
+    pages: dict[str, tuple[bytes, dict[str, str]]],
+) -> list[str]:
+    """
+    Point the crawler's client at canned responses; no network.
+
+    pages maps URL to (content bytes, response headers). Returns the list of
+    URLs the crawler requests, in order. Pacing is zeroed so the run is fast;
+    the real fetch_text and the real Last-Modified reader run offline.
+    """
+    requested: list[str] = []
+
+    def fake_get(url, **kwargs):
+        requested.append(url)
+        content, headers = pages[url]
+        return httpx.Response(
+            200, content=content, headers=headers, request=httpx.Request("GET", url)
+        )
+
+    monkeypatch.setattr(crawler, "REQUEST_DELAY", 0.0)
+    monkeypatch.setattr(crawler.client, "get", fake_get)
+    return requested
 
 
 def test_parse_index_finds_branch_and_webshop(crawler):
@@ -115,6 +161,18 @@ def test_parse_index_finds_branch_and_webshop(crawler):
     assert by_id["webshop"][2] == {
         "2026-12-08": "https://farmacia.hr/cjenik/farmacia-spec_web-shop_938_22_2026-12-08_050004.csv"
     }
+
+
+# Synthetic DA-sale rows in the webshop shape (the saved webshop file carries
+# only NE rows): one row with the DA flag and a sale-form name, one with NE.
+# Synthetic product IDs follow the repo convention.
+SALE_WEBHOP_CSV = (
+    "naziv,sifra,brend,mjerna_jedinica,cijena_po_mjernoj_jedinici,"
+    "maloprodajna_cijena,poseban_oblik_prodaje,"
+    "naziv_posebnog_oblika_prodaje,sidrena_cijena,barkod,dostupnost\n"
+    "Test Akcija ARTIKAL,SYN-SALE-1,TESTBEND,,,9.99,DA,Akcija,12.99,,dostupno\n"
+    "Test Navadni ARTIKAL,SYN-PLAIN-1,TESTBEND,,,5.50,NE,,7.00,,dostupno\n"
+)
 
 
 def test_parse_index_without_blocks_raises(crawler):
@@ -163,6 +221,9 @@ def test_branch_csv_parses_products(crawler):
     assert second.unit_price == Decimal("45.96")
     assert second.available is False
 
+    # The branch shape publishes no sale flag, so no row gets a special price.
+    assert all(item.special_price is None for item in items)
+
 
 def test_webshop_csv_parses_products(crawler):
     """The webshop shape parses with its own column names."""
@@ -205,20 +266,13 @@ def test_fix_product_data_marks_sale(crawler):
 
 
 def test_iter_stores_end_to_end_offline(crawler, monkeypatch):
-    """The whole iter_stores path runs offline against a fake fetch_text."""
-    fetched: list[str] = []
-
-    def fake_fetch_text(url, encodings=None, prefix=None, attempts=None):
-        fetched.append(url)
-        if url == FarmaciaCrawler.INDEX_URL:
-            return INDEX_HTML
-        if url == "https://farmacia.hr/cjenik/001/latest.csv":
-            return BRANCH_CSV
-        if url == "https://farmacia.hr/cjenik/latest.csv":
-            return WEBSHOP_CSV
-        raise AssertionError(f"unexpected fetch: {url}")
-
-    monkeypatch.setattr(crawler, "fetch_text", fake_fetch_text)
+    """The whole iter_stores path runs offline against a fake client.get."""
+    pages = {
+        FarmaciaCrawler.INDEX_URL: (INDEX_HTML.encode(), {}),
+        "https://farmacia.hr/cjenik/001/latest.csv": (BRANCH_CSV.encode(), {}),
+        "https://farmacia.hr/cjenik/latest.csv": (WEBSHOP_CSV.encode(), {}),
+    }
+    requested = serve_offline(crawler, monkeypatch, pages)
 
     stores = list(crawler.iter_stores(datetime.date(2026, 12, 9)))
 
@@ -226,34 +280,154 @@ def test_iter_stores_end_to_end_offline(crawler, monkeypatch):
     by_id = {store.store_id: store for store in stores}
     assert len(by_id["001"].items) == 2
     assert len(by_id["webshop"].items) == 1
-    # The branch date has no archive file, so latest.csv is read; the webshop
-    # date matches its archive, so the dated file is read instead.
-    assert "https://farmacia.hr/cjenik/001/latest.csv" in fetched
-    assert (
-        "https://farmacia.hr/cjenik/farmacia-spec_web-shop_938_22_2026-12-08_050004.csv"
-        not in fetched
-    )
+    # Neither store has an archive file for 2026-12-09 (the branch archive
+    # holds 2026-11-25, the webshop 2026-12-08), so both read latest.csv.
+    assert "https://farmacia.hr/cjenik/001/latest.csv" in requested
+    assert "https://farmacia.hr/cjenik/latest.csv" in requested
+    assert not [url for url in requested if "_2026-" in url]
 
 
 def test_iter_stores_prefers_dated_archive(crawler, monkeypatch):
     """A store with an archive file for the date reads it, not latest.csv."""
-    fetched: list[str] = []
-
-    def fake_fetch_text(url, encodings=None, prefix=None, attempts=None):
-        fetched.append(url)
-        if url == FarmaciaCrawler.INDEX_URL:
-            return INDEX_HTML
-        if url == "https://farmacia.hr/cjenik/001/x_001_1_2026-11-25_080013.csv":
-            return BRANCH_CSV
-        if url == "https://farmacia.hr/cjenik/latest.csv":
-            return WEBSHOP_CSV
-        raise AssertionError(f"unexpected fetch: {url}")
-
-    monkeypatch.setattr(crawler, "fetch_text", fake_fetch_text)
+    pages = {
+        FarmaciaCrawler.INDEX_URL: (INDEX_HTML.encode(), {}),
+        "https://farmacia.hr/cjenik/001/x_001_1_2026-11-25_080013.csv": (
+            BRANCH_CSV.encode(),
+            {},
+        ),
+        "https://farmacia.hr/cjenik/latest.csv": (WEBSHOP_CSV.encode(), {}),
+    }
+    requested = serve_offline(crawler, monkeypatch, pages)
 
     stores = list(crawler.iter_stores(datetime.date(2026, 11, 25)))
 
     by_id = {store.store_id: store for store in stores}
     assert len(by_id["001"].items) == 2
-    assert "https://farmacia.hr/cjenik/001/x_001_1_2026-11-25_080013.csv" in fetched
-    assert "https://farmacia.hr/cjenik/001/latest.csv" not in fetched
+    assert "https://farmacia.hr/cjenik/001/x_001_1_2026-11-25_080013.csv" in requested
+    assert "https://farmacia.hr/cjenik/001/latest.csv" not in requested
+
+
+def test_fallback_records_last_modified_date(crawler, monkeypatch, caplog):
+    """A latest.csv fallback carries the file's real publication date, not
+    the wanted date; an archive hit carries its own date (Luna finding 1,
+    PR #216). The fallback is logged once per run, not per store."""
+    pages = {
+        FarmaciaCrawler.INDEX_URL: (INDEX_HTML.encode(), {}),
+        "https://farmacia.hr/cjenik/001/x_001_1_2026-11-25_080013.csv": (
+            BRANCH_CSV.encode(),
+            {},
+        ),
+        "https://farmacia.hr/cjenik/latest.csv": (
+            WEBSHOP_CSV.encode(),
+            {"last-modified": "Tue, 08 Dec 2026 05:00:04 GMT"},
+        ),
+    }
+    serve_offline(crawler, monkeypatch, pages)
+
+    caplog.set_level(logging.INFO, logger="crawler.store.farmacia")
+    stores = list(crawler.iter_stores(datetime.date(2026, 11, 25)))
+    by_id = {store.store_id: store for store in stores}
+
+    # The branch store matched its 2026-11-25 archive: its date is that date.
+    branch_item = by_id["001"].items[0]
+    assert branch_item.published_date == datetime.date(2026, 11, 25)
+    assert branch_item.source_url == (
+        "https://farmacia.hr/cjenik/001/x_001_1_2026-11-25_080013.csv"
+    )
+    assert branch_item.source_file == "x_001_1_2026-11-25_080013.csv"
+
+    # The webshop has no file for 2026-11-25; it reads latest.csv, whose real
+    # publication date the server states. It is NOT recorded as 2026-11-25.
+    webshop_item = by_id["webshop"].items[0]
+    assert webshop_item.published_date == datetime.date(2026, 12, 8)
+    assert webshop_item.source_file == "latest.csv"
+    assert webshop_item.source_url == "https://farmacia.hr/cjenik/latest.csv"
+
+    fallback_logs = [
+        r for r in caplog.records if "fell back to latest.csv" in r.getMessage()
+    ]
+    assert len(fallback_logs) == 1
+
+
+def test_fallback_without_last_modified_stays_none(crawler, monkeypatch):
+    """With no Last-Modified the publication date stays None; it is never
+    guessed as the wanted date (Luna finding 1, PR #216). A block whose
+    archive holds no files at all still reads its latest.csv."""
+    pages = {
+        FarmaciaCrawler.INDEX_URL: (INDEX_HTML_NO_ARCHIVE.encode(), {}),
+        "https://farmacia.hr/cjenik/003/latest.csv": (BRANCH_CSV.encode(), {}),
+    }
+    serve_offline(crawler, monkeypatch, pages)
+
+    stores = list(crawler.iter_stores(datetime.date(2026, 12, 9)))
+
+    assert len(stores) == 1
+    item = stores[0].items[0]
+    assert item.published_date is None
+    assert item.source_file == "latest.csv"
+
+
+def test_fallback_unparseable_last_modified_stays_none(crawler, monkeypatch):
+    """An unparseable Last-Modified leaves the date None rather than a guess."""
+    pages = {
+        FarmaciaCrawler.INDEX_URL: (INDEX_HTML_NO_ARCHIVE.encode(), {}),
+        "https://farmacia.hr/cjenik/003/latest.csv": (
+            BRANCH_CSV.encode(),
+            {"last-modified": "not a date at all"},
+        ),
+    }
+    serve_offline(crawler, monkeypatch, pages)
+
+    stores = list(crawler.iter_stores(datetime.date(2026, 12, 9)))
+
+    assert stores[0].items[0].published_date is None
+
+
+def test_webshop_sale_flag_rows(crawler):
+    """A DA sale-flag row stores the price as both regular and special; an NE
+    row stores no special price (Luna finding 2, PR #216)."""
+    items = crawler.parse_csv(SALE_WEBHOP_CSV, delimiter=",")
+
+    assert len(items) == 2
+    da, ne = items
+    assert da.special_sale_type == "Akcija"
+    assert da.price == Decimal("9.99")
+    assert da.special_price == Decimal("9.99")
+    # No sale form name and no sale flag on the NE row: nothing special.
+    assert not ne.special_sale_type
+    assert ne.special_price is None
+
+
+def test_parse_address_edge_cases():
+    """Empty subtitles and middot separators parse without inventing parts."""
+    assert FarmaciaCrawler._parse_address("") == ("", "", "")
+    assert FarmaciaCrawler._parse_address("Mihanoviceva 8 · 43000 Bjelovar") == (
+        "Mihanoviceva 8",
+        "Bjelovar",
+        "43000",
+    )
+    # A subtitle that is only a postcode leaves street and city empty.
+    assert FarmaciaCrawler._parse_address("43000") == ("", "", "43000")
+
+
+def test_duplicate_date_archive_keeps_first_listed(crawler):
+    """Two archive rows for one date: the page lists newest-first, so the
+    first seen is kept (Luna finding 2, PR #216)."""
+    html = (
+        '<div class="block pricelist-section">'
+        '<div class="block-title"><strong>Store X</strong>'
+        "<span>&middot; Ulica 1 10000 Zagreb</span></div>"
+        '<a href="https://farmacia.hr/cjenik/002/latest.csv">Preuzmi CSV</a>'
+        "<details>"
+        '<a href="https://farmacia.hr/cjenik/002/x_002_1_2026-11-20_080017.csv">'
+        "20. stu 2026.</a>"
+        '<a href="https://farmacia.hr/cjenik/002/x_002_2_2026-11-20_131917.csv">'
+        "20. stu 2026. (2)</a>"
+        "</details>"
+        "</div>"
+    )
+    descriptors = crawler.parse_index(html)
+
+    assert descriptors[0][2] == {
+        "2026-11-20": "https://farmacia.hr/cjenik/002/x_002_1_2026-11-20_080017.csv"
+    }

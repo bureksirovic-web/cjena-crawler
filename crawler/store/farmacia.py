@@ -1,11 +1,14 @@
 import datetime
 import logging
 import re
+import urllib.parse
+from email.utils import parsedate_to_datetime
 from typing import Generator
 
+import httpx
 from bs4 import BeautifulSoup
 
-from crawler.store.models import Store
+from crawler.store.models import Product, Store
 
 from .base import BaseCrawler, CrawlerBlocked
 
@@ -45,8 +48,12 @@ class FarmaciaCrawler(BaseCrawler):
     2026-11-25 while the webshop published daily. A store whose archive holds
     no file for the wanted date therefore falls back to its "latest.csv", the
     most recent list the chain publishes for it, so the chain stays complete
-    on days the branches have not republished. The fallback is logged once per
-    run, not per store.
+    on days the branches have not republished. A fallback file is never
+    recorded as the wanted date's own list: its products carry the file's
+    actual publication date — the date in the file name for dated archives,
+    the server's Last-Modified for a latest.csv fallback, and None when the
+    server states none. The date is never guessed (Luna finding, PR #216).
+    The fallback is logged once per run, not per store.
 
     "sidrena_cijena" is the NN 132/2026 base (anchor) price. The branch shape
     states its reference date per row ("sidrena_cijena_datum"); the webshop
@@ -256,6 +263,83 @@ class FarmaciaCrawler(BaseCrawler):
             return " ".join(tokens[:-1]), tokens[-1], ""
         return "", text, ""
 
+    def _fetch_text_with_last_modified(
+        self, url: str
+    ) -> tuple[str, datetime.date | None]:
+        """
+        Download a text file and read the publication date the server states.
+
+        The response's Last-Modified header is the time the file was last
+        published by the retailer's server; it is parsed with
+        parsedate_to_datetime. Returns None when the header is absent or
+        unparseable — the date is never guessed. Pacing, retries and block
+        detection run through the base _with_retry like every other request.
+
+        Args:
+            url: The file URL to download.
+
+        Returns:
+            (text, published_date) tuple; published_date is None when the
+            server states no parseable Last-Modified.
+
+        Raises:
+            CrawlerBlocked: Upstream is refusing our requests.
+            httpx.HTTPError: The download failed and is not worth retrying.
+            ValueError: The content is not valid UTF-8.
+        """
+
+        def send() -> httpx.Response:
+            response = self.client.get(url)
+            response.raise_for_status()
+            return response
+
+        response = self._with_retry(url, send)
+
+        # UTF-8, no BOM in either shape; utf-8-sig also reads a BOM if the
+        # chain ever adds one.
+        try:
+            text = response.content.decode("utf-8-sig")
+        except UnicodeDecodeError as e:
+            raise ValueError(f"Error decoding {url}") from e
+
+        published: datetime.date | None = None
+        # str() keeps the type concrete: httpx types Headers.get as Any, and
+        # parsedate_to_datetime is overloaded on None.
+        header = response.headers.get("last-modified")
+        if header:
+            try:
+                published = parsedate_to_datetime(str(header)).date()
+            except (TypeError, ValueError):
+                published = None
+
+        return text, published
+
+    @staticmethod
+    def _stamp_publication(
+        items: list[Product],
+        url: str,
+        published_date: datetime.date | None,
+    ) -> None:
+        """
+        Tag parsed products with the file they came from (#581 pattern).
+
+        source_file is the file name from the URL, source_url the URL itself,
+        and published_date the file's actual publication date: the date in
+        the file name for a dated archive file, the server's Last-Modified
+        for a latest.csv fallback, None when the server states none. The
+        date is never the wanted date by default and never guessed.
+
+        Args:
+            items: Products parsed from one price list.
+            url: URL the price list was downloaded from.
+            published_date: The file's actual publication date, or None.
+        """
+        file_name = urllib.parse.urlparse(url).path.rsplit("/", 1)[-1]
+        for item in items:
+            item.source_file = file_name or None
+            item.source_url = url
+            item.published_date = published_date
+
     def iter_stores(self, date: datetime.date) -> Generator[Store, None, None]:
         """
         Yield the chain's stores for the date, each one when it is complete.
@@ -263,7 +347,10 @@ class FarmaciaCrawler(BaseCrawler):
         The index is fetched once; each store's file is then downloaded and
         parsed. A store whose download or parse fails is skipped, not the
         chain. Stores that fall back to "latest.csv" because their archive has
-        no file for the date are counted and reported once.
+        no file for the date are counted and reported once. The products of a
+        store read from an archive file carry that file's date; a store that
+        falls back to "latest.csv" carries the file's Last-Modified date
+        (None when the server states none), never the wanted date.
 
         Args:
             date: The date for which to fetch the price lists.
@@ -283,22 +370,29 @@ class FarmaciaCrawler(BaseCrawler):
             dated_url = dated.get(date.isoformat())
             if dated_url is not None:
                 url = dated_url
+                # The archive is keyed by the publication date in the file
+                # name, so a file found here was published on the date.
+                published = date
             else:
                 # No archived file for the date; read the store's current
                 # latest.csv so it still contributes its most recent list.
+                # The file's real publication date is whatever the server
+                # states (Last-Modified), never the wanted date.
                 url = latest_url
+                published = None
                 if dated:
                     fallbacks += 1
 
             try:
-                # UTF-8, no BOM in either shape; utf-8-sig also reads a BOM if
-                # the chain ever adds one.
-                text = self.fetch_text(url, encodings=["utf-8-sig"])
+                text, last_modified = self._fetch_text_with_last_modified(url)
             except CrawlerBlocked:
                 raise
             except Exception as e:
                 logger.error(f"Failed to download {url}: {e}", exc_info=True)
                 continue
+
+            if published is None:
+                published = last_modified
 
             delimiter = self._detect_delimiter(text)
             try:
@@ -307,13 +401,16 @@ class FarmaciaCrawler(BaseCrawler):
                 logger.error(f"Failed to parse {url}: {e}", exc_info=True)
                 continue
 
+            self._stamp_publication(store.items, url, published)
+
             logger.info(f"Farmacia {store.name}: {len(store.items)} products")
             yield store
 
         if fallbacks:
             logger.info(
                 f"{fallbacks} Farmacia store(s) fell back to latest.csv: no "
-                f"archived file for {date}"
+                f"archived file for {date}; their prices carry the file's "
+                f"Last-Modified date, not {date}"
             )
 
     @staticmethod
