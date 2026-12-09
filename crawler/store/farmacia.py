@@ -555,20 +555,34 @@ class FarmaciaCrawler(BaseCrawler):
             data["price"] = Decimal("0.00")
 
         # One price column plus a DA/NE flag (webshop shape): on sale rows the
-        # published price is the sale price, and the regular price is not
-        # published. Storing it as both regular and special keeps sale rows in
-        # the neutral NO_DISCOUNT state unless a reference contradicts the
-        # claim (issue #37); the fake-sale check (#507) reads the flag. The
-        # branch shape publishes no sale flag, so this branch is dormant there.
+        # published price is the current price, and the chain publishes no
+        # separate discount amount. Mirroring the price into special_price on
+        # every DA row would show an undiscounted price as a sale: the "sale
+        # price" would equal the regular price with no lower reference to
+        # discount from (Luna FIX finding, PR #216). The sale flag itself is
+        # preserved through special_sale_type either way; a special_price is
+        # stored only when the source actually provides a discount reference:
+        # the anchor price (sidrena_cijena, the NN 132/2026 regular-price
+        # figure) must be published and strictly above the current price, so
+        # the stored special price is a real discount (the mandis rule). A DA
+        # row with no anchor keeps the honest neutral state (special_price
+        # None): the sale flag stands, no sale price is invented. The branch
+        # shape publishes no sale flag, so this branch is dormant there.
         #
-        # The mirror runs only for a published positive price: a 0 price means
-        # the chain published no retail price, and the base parser reads a 0
-        # special_price as none, so mirroring a 0 would fabricate a sale price
-        # the source does not state (Luna finding 3, PR #216). The sale flag
-        # itself is preserved through special_sale_type either way.
+        # A 0 price means the chain published no retail price, and the base
+        # parser reads a 0 special_price as none, so the mirror never runs on
+        # a 0 either (Luna finding 3, PR #216).
         on_sale = on_special or data.get("special_sale_type")
-        if on_sale and data.get("special_price") is None and data.get("price"):
-            data["special_price"] = data["price"]
+        if on_sale and data.get("special_price") is None:
+            price = data.get("price")
+            anchor = data.get("anchor_price")
+            if (
+                price is not None
+                and price > 0
+                and anchor is not None
+                and anchor > price
+            ):
+                data["special_price"] = price
 
         return data
 

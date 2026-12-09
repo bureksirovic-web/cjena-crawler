@@ -311,7 +311,8 @@ def test_webshop_csv_parses_products(crawler):
 
 
 def test_fix_product_data_marks_sale(crawler):
-    """A DA sale flag stores the price as both regular and special (#37)."""
+    """A DA sale flag with a published anchor above the price stores the price
+    as the special price: a real discount (Luna FIX finding, PR #216)."""
     data = {
         "product": "Test",
         "product_id": "X1",
@@ -323,7 +324,7 @@ def test_fix_product_data_marks_sale(crawler):
         "barcode": "",
         "category": "",
         "special_sale_type": "Akcija",
-        "anchor_price": None,
+        "anchor_price": Decimal("12.99"),
         "anchor_price_date": None,
         "on_special": True,
         "available": True,
@@ -554,6 +555,32 @@ def test_zero_price_sale_row_no_fabricated_special_price(crawler):
     assert item.special_price is None
     # The sale flag itself survives.
     assert item.special_sale_type == "Akcija"
+
+
+def test_webshop_da_row_without_anchor_no_fabricated_special_price(crawler):
+    """A DA webshop row with no anchor/regular price keeps the sale flag but
+    does NOT fabricate a special_price (Luna FIX finding, PR #216). The source
+    publishes no discount amount and no regular price on such a row, so
+    mirroring the price into special_price would show an undiscounted price
+    as a sale; the flag alone carries the sale and no sale price is invented."""
+    csv_text = (
+        "naziv,sifra,brend,mjerna_jedinica,cijena_po_mjernoj_jedinici,"
+        "maloprodajna_cijena,poseban_oblik_prodaje,"
+        "naziv_posebnog_oblika_prodaje,sidrena_cijena,barkod,dostupnost\n"
+        "Test Akcija BEZ SIDRE,SYN-NS-1,TESTBEND,,,9.99,DA,Akcija,,,dostupno\n"
+    )
+    items = crawler.parse_csv(csv_text, delimiter=",")
+
+    # An available DA row is kept for review.
+    assert len(items) == 1
+    item = items[0]
+    # The sale flag survives...
+    assert item.special_sale_type == "Akcija"
+    # ...but no sale price is fabricated: no sidrena_cijena anchor means the
+    # source provides no discount reference, so special_price stays None and
+    # the undiscounted 9.99 is not presented as a sale.
+    assert item.special_price is None
+    assert item.price == Decimal("9.99")
 
 
 def test_parse_address_edge_cases():
