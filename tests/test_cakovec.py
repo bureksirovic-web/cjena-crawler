@@ -298,6 +298,65 @@ def test_index_urls_are_the_stable_files():
         assert url.endswith(f"/cjenici/cjenik-roba-{store.store_id}.csv")
 
 
+def test_index_links_must_be_https_on_the_chain_host():
+    """Luna PR #213: the index link was accepted on its path suffix alone,
+    so a matching URL on another host — localhost, an unrelated domain, or
+    plain HTTP on the right host — would be fetched by the crawler. Only
+    links resolving to ljekarna-cakovec.hr (or a subdomain of it) over
+    HTTPS are accepted; the suffix match alone is not enough."""
+    crawler = CakovecCrawler()
+
+    def item(href):
+        return (
+            '<li class="ljc-datoteka"><div class="ljc-datoteka-naslov">'
+            "Ljekarna Čakovec – Cjenik robe – Host Test, Testna 1 , 42000 Test, HRVATSKA"
+            '</div><a class="ljc-gumb" href="' + href + '">Preuzmi</a></li>'
+        )
+
+    good = "https://ljekarna-cakovec.hr/cjenici/cjenik-roba-host-test.csv"
+    html = (
+        "<ul>"
+        + "".join(
+            item(href)
+            for href in [
+                good,
+                # Plain HTTP on the right host: not HTTPS.
+                "http://ljekarna-cakovec.hr/cjenici/cjenik-roba-host-test.csv",
+                # localhost with a matching path (the finding's example).
+                "http://localhost:9999/cjenici/cjenik-roba-host-test.csv",
+                # Another domain with a matching path suffix.
+                "https://evil.example.org/cjenici/cjenik-roba-host-test.csv",
+                # Hosts that merely end with the domain string.
+                "https://ljekarna-cakovec.hr.evil.example/cjenici/cjenik-roba-host-test.csv",
+                "https://notljekarna-cakovec.hr/cjenici/cjenik-roba-host-test.csv",
+            ]
+        )
+        + "</ul>"
+    )
+    entries = crawler.get_index_page(html)
+    # Only the HTTPS link on the chain's own host survives; pre-fix code
+    # accepted all six (suffix-only match).
+    assert [url for url, _store in entries] == [good]
+
+
+def test_relative_index_link_is_resolved_and_accepted():
+    """A relative href resolves against the index URL: it is accepted
+    because it resolves to the chain's HTTPS host, and the entry stores
+    the resolved absolute URL (httpx requires an absolute URL)."""
+    crawler = CakovecCrawler()
+    html = (
+        '<ul><li class="ljc-datoteka"><div class="ljc-datoteka-naslov">'
+        "Ljekarna Čakovec – Cjenik robe – Rel Test, Testna 2 , 42000 Test, HRVATSKA"
+        '</div><a class="ljc-gumb" href="/cjenici/cjenik-roba-rel-test.csv">Preuzmi</a>'
+        "</li></ul>"
+    )
+    entries = crawler.get_index_page(html)
+    # Pre-fix code stored the raw relative href, which httpx cannot fetch.
+    assert [url for url, _store in entries] == [
+        "https://ljekarna-cakovec.hr/cjenici/cjenik-roba-rel-test.csv"
+    ]
+
+
 def test_iter_stores_uses_index_and_yields_parsed_stores(monkeypatch):
     """iter_stores fetches the index, then each stable file, and yields the
     stores with their parsed products; the date argument is ignored (the

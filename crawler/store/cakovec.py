@@ -2,6 +2,7 @@ import datetime
 import logging
 import re
 from typing import Generator
+from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
@@ -174,6 +175,8 @@ class CakovecCrawler(BaseCrawler):
         The store metadata (name, address, postcode) comes from the index
         page title, not from the file (the file carries no store information).
         The stable branch slug from the download link is the store ID.
+        Only links resolving to the chain's own host over HTTPS are
+        accepted (Luna finding, PR #213); everything else is skipped.
 
         Raises:
             ValueError: If no pharmacy with a stable goods link is listed.
@@ -189,7 +192,25 @@ class CakovecCrawler(BaseCrawler):
                 continue
 
             url = str(link["href"])
-            m = self.STABLE_FILE_PATTERN.search(url)
+            # Luna finding (PR #213): the suffix-only match below accepts a
+            # link on ANY host — a localhost or other-domain URL whose path
+            # ends in cjenik-roba-<slug>.csv would be fetched. Resolve the
+            # href against the index URL (which also makes a relative href
+            # absolute) and require it to stay on the chain's own host over
+            # HTTPS before adding it. The host must be exactly the chain's
+            # domain or a subdomain of it, so "evil-ljekarna-cakovec.hr" or
+            # "ljekarna-cakovec.hr.evil.example" do not pass.
+            resolved = urljoin(self.INDEX_URL, url)
+            parsed = urlparse(resolved)
+            host = (parsed.hostname or "").lower()
+            domain = urlparse(self.BASE_URL).hostname or ""
+            if parsed.scheme != "https" or not (
+                host == domain or host.endswith(f".{domain}")
+            ):
+                logger.debug(f"Skipping index link not on {domain} over HTTPS: {url}")
+                continue
+
+            m = self.STABLE_FILE_PATTERN.search(resolved)
             if m is None:
                 # An archive or services link, not a stable goods file.
                 logger.debug(f"Skipping non-stable link: {url}")
@@ -198,7 +219,7 @@ class CakovecCrawler(BaseCrawler):
             store = self._store_from_item(item, m["slug"])
             if store is None:
                 continue
-            entries.append((url, store))
+            entries.append((resolved, store))
 
         if not entries:
             raise ValueError("No pharmacy price list found on the index page")
