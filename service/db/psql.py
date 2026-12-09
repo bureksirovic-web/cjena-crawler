@@ -8,6 +8,7 @@ from typing import (
     AsyncGenerator,
     AsyncIterator,
     List,
+    Literal,
 )
 
 import asyncpg
@@ -1052,7 +1053,9 @@ class PostgresDatabase(Database):
             kept.setdefault(row["latest"], []).append(row["chain_id"])
         return kept
 
-    async def _price_dates_before(self, before: date) -> AsyncIterator[date]:
+    async def _price_dates_before(
+        self, before: date, *, table: Literal["prices", "chain_prices"] = "prices"
+    ) -> AsyncIterator[date]:
         """
         Yield the price dates before the given date that have rows, oldest first.
 
@@ -1062,14 +1065,14 @@ class PostgresDatabase(Database):
         caller has processed the current one.
         """
         price_date = await self._fetchval(
-            "SELECT min(price_date) FROM prices WHERE price_date < $1",
+            f"SELECT min(price_date) FROM public.{table} WHERE price_date < $1",
             before,
         )
         while price_date is not None:
             yield price_date
             price_date = await self._fetchval(
-                """
-                SELECT min(price_date) FROM prices
+                f"""
+                SELECT min(price_date) FROM public.{table}
                 WHERE price_date > $1 AND price_date < $2
                 """,
                 price_date,
@@ -1135,6 +1138,24 @@ class PostgresDatabase(Database):
         if deleted:
             await self._vacuum_prices(sum(deleted.values()))
         return deleted
+
+    async def prune_chain_prices_before(self, before: date, *, dry_run: bool) -> int:
+        """Count or delete old daily aggregates, committing one date at a time."""
+        total = 0
+        async for price_date in self._price_dates_before(before, table="chain_prices"):
+            async with self._get_conn() as conn:
+                if dry_run:
+                    total += await conn.fetchval(
+                        "SELECT count(*) FROM public.chain_prices WHERE price_date = $1",
+                        price_date,
+                    )
+                else:
+                    status = await conn.execute(
+                        "DELETE FROM public.chain_prices WHERE price_date = $1",
+                        price_date,
+                    )
+                    total += int(status.split()[-1])
+        return total
 
     async def _vacuum_prices(self, deleted: int) -> None:
         """

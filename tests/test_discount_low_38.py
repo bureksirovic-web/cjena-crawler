@@ -144,7 +144,7 @@ class FakePool:
 
     async def fetch(self, sql: str, *args: Any) -> list[dict[str, Any]]:
         self.seen_sql.append(sql)
-        if "DISTINCT ON (p.chain_product_id" in sql:
+        if "FROM public.prices" in sql and "anchor_price_date" in sql:
             return self.latest_rows
         if "p.price_date >= $2::date" in sql:
             # history window query: args are (cp_ids, from_date, to_date, ...)

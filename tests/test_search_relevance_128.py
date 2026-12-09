@@ -179,7 +179,7 @@ class FakeDB:
             return self.products
         if "WHERE product_id = ANY" in sql:  # chain_products by product
             return self.cp_rows
-        if "DISTINCT ON (p.chain_product_id" in sql:  # latest prices
+        if "FROM public.prices" in sql and "anchor_price_date" in sql:  # latest prices
             return self.latest_rows
         raise AssertionError(f"FakeDB got unexpected SQL: {sql}")
 
@@ -515,8 +515,8 @@ def test_query_marker_guard_exempts_only_query_markers():
 
     # Query carries "za"; "vrc" is not in the query -> still demotes.
     assert _payload_accessory_demoted({"name": "VRČ ZA MLIJEKO"}, query="ulje za kosu")
-    # Query WITHOUT a marker: every marker still applies (#128 behaviour).
-    assert _payload_accessory_demoted({"name": "MLIJEKO ZA DJECU"}, query="mlijeko")
+    # A use of the staple is different from an accessory for the staple.
+    assert not _payload_accessory_demoted({"name": "MLIJEKO ZA DJECU"}, query="mlijeko")
     assert _payload_accessory_demoted({"name": "FILTER ZA VODU"}, query="mlijeko")
 
 
@@ -825,3 +825,11 @@ def test_803_live_pazin_jaja_real_eggs_in_top3(live_dsn, monkeypatch):
             pytest.fail(
                 f"q=jaja&town=pazin: non-demoted priced #{i + 1} below unpriced"
             )
+
+
+def test_equal_relevance_and_price_use_ean_as_final_tiebreak():
+    from service.routers.v2 import _apply_town_relevance_tiering
+
+    a = {**_payload("KAVA MLJEVENA", 2.0), "ean": "3850000000001", "_search_tier": 4}
+    b = {**_payload("KAVA U ZRNU", 2.0), "ean": "3850000000002", "_search_tier": 4}
+    assert _apply_town_relevance_tiering([b, a], "kava") == [a, b]

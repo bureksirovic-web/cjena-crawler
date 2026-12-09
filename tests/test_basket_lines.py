@@ -11,7 +11,7 @@ Covered (contract comment 7493017093, FROZEN):
   of query/ean, > 50 lines);
 - the F3 relevance whitelist: "mlijeko" matches "MLIJEKO 2,4 L" but NOT
   "ČOKOLADA S MLIJEKOM" / "MLIJEČNI NAPITAK" / "VRČ ZA MLIJEKO";
-- unit pricing: chosen unit_price (€/kg|l|kom) × requested amount;
+- unit pricing: retail pack price × purchasable pack count;
 - missing lines are never dropped (missing: true, price: null);
 - EAN lines bypass the guard; unknown EANs reported, not fatal;
 - ambiguous: <= 3 suggestions per unpinned line with >= 2 eligible
@@ -167,7 +167,7 @@ def _make_client(
 ):
     """Wire a FakeV2Db + helper stubs onto the v2 router and return a client.
 
-    ``prices`` maps chain_product_id -> {store_id: eff_price};
+    ``prices`` maps chain_product_id -> {store_id: eff_price or price-row fields};
     ``matches`` maps query -> [(product_id, score), ...] (search order).
     """
 
@@ -203,11 +203,10 @@ def _make_client(
     async def fake_latest(cp_ids, date, store_ids, include_unavailable=False):
         rows = []
         for cp_id in cp_ids:
-            for sid, eff in prices.get(cp_id, {}).items():
+            for sid, price in prices.get(cp_id, {}).items():
                 if store_ids is None or sid in store_ids:
-                    rows.append(
-                        {"chain_product_id": cp_id, "store_id": sid, "eff_price": eff}
-                    )
+                    fields = price if isinstance(price, dict) else {"eff_price": price}
+                    rows.append({"chain_product_id": cp_id, "store_id": sid, **fields})
         return rows
 
     monkeypatch.setattr(v2mod, "_v2db", lambda: FakeV2Db())
@@ -221,8 +220,8 @@ def _make_client(
 def test_endpoint_happy_path_whitelist_and_missing(monkeypatch):
     """The contract's worked example end to end.
 
-    Town with two stores. Line 0 "mlijeko" amount 2: store 1 prices
-    "MLIJEKO 2,4 L" (2,40 € -> 1,00 €/l -> line price 2,00 €) while store 2
+    Town with two stores. Line 0 "mlijeko" requests two packs: store 1 prices
+    "MLIJEKO 2,4 L" (2,40 € per pack, 4,80 € total) while store 2
     only carries the guard-rejected "ČOKOLADA S MLIJEKOM" and the accessory
     "VRČ ZA MLIJEKO" -> store 2's line 0 is missing, never dropped. Line 1
     "kruh" is missing everywhere. The EAN line bypasses the guard.
@@ -315,7 +314,7 @@ def test_endpoint_happy_path_whitelist_and_missing(monkeypatch):
     by_id = {s["store_id"]: s for s in body["stores"]}
     s1, s2 = by_id[1], by_id[2]
 
-    # store 1: milk priced 1,00 €/l × 2 = 2,00 €; bread missing (no price row)
+    # store 1: milk priced 2,40 €/pack × 2 = 4,80 €; bread missing (no price row)
     line0 = s1["lines"][0]
     assert line0["line"] == 0
     assert line0["query"] == "mlijeko"
@@ -323,7 +322,8 @@ def test_endpoint_happy_path_whitelist_and_missing(monkeypatch):
     assert line0["chosen"]["name"] == "MLIJEKO 2,4 L"
     assert line0["chosen"]["unit_price"] == "1,00 €/l"
     assert line0["chosen"]["pack"] == "2,4 l"
-    assert line0["price"] == 2.0
+    assert line0["price"] == 4.8
+    assert line0["pack_count"] == 2
     assert s1["lines"][1]["missing"] is True
     assert s1["lines"][1]["chosen"] is None
     assert s1["lines"][1]["price"] is None
@@ -758,6 +758,7 @@ def test_typo_gets_priced_swap_suggestion_but_stays_missing(monkeypatch):
             "name": "BRAŠNO 500 g",
             "pack": "0,5 kg",
             "pack_quantity": 0.5,
+            "pack_count": 1,
             "unit": "kg",
         }
     ]
@@ -831,3 +832,83 @@ def test_larger_basket_quantity_can_use_multiple_retail_packs(monkeypatch):
     )
     assert response.status_code == 200
     assert response.json()["ranking"] == [{"store_id": 1, "total": 8.4}]
+
+
+@pytest.mark.parametrize(
+    "route", ["/v2/basket/lines", "/v2/basket-lines/?town=fakestown"]
+)
+def test_issue_980_prices_and_ranks_whole_checkout_packs(monkeypatch, route):
+    offers = [
+        ("kruh", "KRUH 400 g", "0.60"),
+        ("šećer", "ŠEĆER 1 kg", "1.20"),
+        ("mlijeko", "MLIJEKO 0,2 ZB", "0.45"),
+        ("gljive", "GLJIVE MIJEŠANE 450 g", "2.29"),
+        ("jaja", "JAJA 6 kom", "1.50"),
+        ("šećer", "ŠEĆER 500 g", "0.90"),
+    ]
+    products = []
+    listings = []
+    # Values are either a bare Decimal (eff_price shorthand) or a price-row
+    # dict (eff_price/regular_price/unit_price) — #980 whole-pack checkout.
+    prices: dict[int, dict[int, object]] = {}
+    matches = {}
+    for product_id, (query, name, price) in enumerate(offers, 100):
+        products.append({"id": product_id, "ean": str(product_id)})
+        listings.append({"id": product_id, "product_id": product_id, "name": name})
+        prices[product_id] = {1: Decimal(price)}
+        matches.setdefault(query, []).append((product_id, 0.9))
+    prices[101][2] = Decimal("1.20")
+    listings[2].update(unit="kom", quantity="1 L")
+    prices[102][1] = {
+        "eff_price": Decimal("0.45"),
+        "regular_price": Decimal("0.45"),
+        "unit_price": Decimal("2.25"),
+    }
+    client = _make_client(
+        monkeypatch,
+        {"id": 1, "slug": "fakestown", "name": "Fakestown"},
+        [{"store_id": 1, "chain_code": "lidl"}, {"store_id": 2, "chain_code": "boso"}],
+        products,
+        listings,
+        prices,
+        matches,
+    )
+    response = client.post(
+        route,
+        json={
+            "town": "fakestown",
+            "lines": [
+                {"query": "kruh", "amount": 1},
+                {"query": "šećer", "amount": 0.5, "unit": "kg"},
+                {"query": "mlijeko", "amount": 2},
+                {"query": "mlijeko", "amount": 1, "unit": "l"},
+                {"query": "gljive", "amount": 500, "unit": "g"},
+                {"query": "jaja", "amount": 10},
+                {"query": "jaja", "amount": 1, "unit": "pak"},
+            ],
+        },
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    lines = data["stores"][0]["lines"]
+    assert [
+        (line["unit"], line["chosen"]["pack"], line["pack_count"], line["price"])
+        for line in lines
+    ] == [
+        ("pak", "0,4 kg", 1, 0.60),
+        ("kg", "0,5 kg", 1, 0.90),
+        ("pak", "0,2 l", 2, 0.90),
+        ("l", "0,2 l", 5, 2.25),
+        ("g", "0,45 kg", 2, 4.58),
+        ("kom", "6 kom", 2, 3.00),
+        ("pak", "6 kom", 1, 1.50),
+    ]
+    sugar = next(entry for entry in data["ambiguous"] if entry["line"] == 1)
+    assert [(s["pack"], s["pack_count"]) for s in sugar["suggestions"]] == [
+        ("1 kg", 1),
+        ("0,5 kg", 1),
+    ]
+    assert data["ranking"] == [{"store_id": 1, "total": 13.73}]
+    assert data["stores"][1]["total"] is None
+    assert data["stores"][1]["lines"][1]["pack_count"] == 1
+    assert data["stores"][1]["lines"][1]["price"] == 1.20

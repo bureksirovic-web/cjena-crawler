@@ -157,7 +157,7 @@ def _scripted_basket_db(price_rows):
                     {"id": 202, "chain_id": 1, "product_id": 501},
                 ],
             ),
-            ("public.prices p", price_rows),
+            ("FROM public.prices", price_rows),
         ]
     )
 

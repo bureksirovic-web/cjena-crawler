@@ -1,8 +1,8 @@
 """Read-only generic and exact grocery basket comparison.
 
 The canonical route and the query-parameter alias share this handler. Generic
-lines compare the price per canonical kg, litre or piece times the requested
-quantity. Exact EAN lines charge the retailer's pack price times the pack count.
+lines compare the checkout cost of whole packs. Exact EAN lines charge the
+retailer's pack price times the pack count.
 """
 
 from __future__ import annotations
@@ -217,16 +217,17 @@ def _validate_lines(raw_lines: list[Any]) -> list[QueryLine | EanLine]:
                 )
                 continue
             normalised = _normalise_unit(unit_raw)
-            if normalised is None:
+            unit = unit_raw.strip().lower()
+            if normalised is None and unit != "pak":
                 errors.append(
                     {
                         "loc": [*loc, "unit"],
-                        "msg": f"unknown unit {unit_raw!r} (expected kg/g, l/ml or kom)",
+                        "msg": f"unknown unit {unit_raw!r} (expected kg/g, l/ml, kom or pak)",
                     }
                 )
                 continue
-            family, multiplier = normalised
-            unit = unit_raw.strip().lower()
+            if normalised is not None:
+                family, multiplier = normalised
 
         parsed.append(QueryLine(i, query, amount, unit, family, multiplier))
 
@@ -423,17 +424,51 @@ class _Candidate:
     pack_base: Decimal  # pack size in the family's base unit (implied)
 
 
+def _requested_family(line: QueryLine) -> QuantityFamily | None:
+    # Shorthand such as "jaja 10" counts eggs. Other unitless lines
+    # (and explicit "pak" lines) count retail packs.
+    if line.unit is None and _fold(line.query) == "jaja":
+        return QuantityFamily.PIECE
+    return line.family
+
+
+def _pack_count(line: QueryLine, candidate: _Candidate) -> int:
+    amount = line.amount * line.multiplier
+    if _requested_family(line) is not None:
+        amount /= candidate.pack_base
+    return math.ceil(amount)
+
+
 @lru_cache(maxsize=4096)
 def _pack(name: str, quantity: str | None, unit: str | None):
     return canonicalise_pack(name, quantity, unit)
 
 
-def _offer_pack(name: str, cp: dict[str, Any]) -> tuple[QuantityFamily, Decimal] | None:
+def _offer_pack(
+    name: str, cp: dict[str, Any], row: dict[str, Any]
+) -> tuple[QuantityFamily, Decimal] | None:
     canonical = _pack(name, cp.get("quantity"), cp.get("unit"))
     if canonical.family is not None and canonical.size is not None:
         return canonical.family, canonical.size
+    from service.routers import v2 as v2mod
+
     quantity = _parse_quantity(cp.get("quantity") or "")
     unit = _normalise_unit(cp.get("unit"))
+    # Some retailers publish a one-unit reference quantity alongside a
+    # per-piece sales unit (Stridon milk: 1 L / kom). Use the existing
+    # cross-unit evidence check before trusting an exactly implied pack size.
+    if unit is not None and unit[0] is QuantityFamily.PIECE:
+        basis = v2mod._unit_price_base_unit(
+            [row], {cp["id"]: cp}, cp.get("quantity"), "kom"
+        )
+        if basis is not None:
+            family = v2mod._PUBLISHED_FAMILY[basis]
+            price = Decimal(str(row["eff_price"]))
+            rate = Decimal(str(row["unit_price"]))
+            implied = price / rate
+            size = implied.quantize(Decimal("0.001"))
+            if size > 0 and size * rate == price:
+                return family, size
     if quantity is None or unit is None:
         return None
     value, suffix = quantity
@@ -464,7 +499,7 @@ def _evaluate_candidate(
     if price <= 0:
         return None
     name = cp["name"]
-    pack = _offer_pack(name, cp)
+    pack = _offer_pack(name, cp, row)
     if pack is None:
         return None
     family, pack_base = pack
@@ -578,7 +613,8 @@ async def _query_line_candidates(
         if rules.anchor
         else _STAPLE_FAMILIES.get(_fold(line.query))
     )
-    family = line.family or staple_family
+    requested_family = _requested_family(line)
+    family = requested_family or staple_family
     candidates = [
         cand
         for row in price_rows
@@ -592,23 +628,10 @@ async def _query_line_candidates(
         cp_id: rules.head_rank(cp["name"], cp.get("category"))
         for cp_id, cp in cp_by_id.items()
     }
-    amount = line.amount * line.multiplier
-    term = _fold(line.query)
-    if line.amount != 1 or line.unit is not None:
-        # A larger shopping quantity can be met by several retail packs.
-        # Keep a sample-size floor without tying it to the full purchase.
-        floors = {
-            QuantityFamily.MASS: Decimal("0.1"),
-            QuantityFamily.VOLUME: Decimal("0.25"),
-            QuantityFamily.PIECE: Decimal(1),
-        }
-        comparable = [
-            cand
-            for cand in candidates
-            if min(amount / 2, floors[cand.family]) <= cand.pack_base <= amount * 2
-        ]
+    if requested_family is not None:
+        comparable = candidates
     else:
-        bounds = _RETAIL_PACKS.get(term)
+        bounds = _RETAIL_PACKS.get(_fold(line.query))
         comparable = [
             cand
             for cand in candidates
@@ -632,7 +655,12 @@ async def _query_line_candidates(
     suggestions: dict[str, dict[str, Any]] = {}
     for cand in sorted(
         comparable,
-        key=lambda c: (head_ranks[c.cp_id], c.unit_price, c.eff_price, c.cp_id),
+        key=lambda c: (
+            head_ranks[c.cp_id],
+            _pack_count(line, c) * c.eff_price,
+            c.unit_price,
+            c.cp_id,
+        ),
     ):
         best.setdefault(cand.store_id, cand)
     for cand in sorted(
@@ -646,6 +674,7 @@ async def _query_line_candidates(
                     "name": cand.name,
                     "pack": _fmt_pack(cand.pack_base, cand.family),
                     "pack_quantity": float(cand.pack_base),
+                    "pack_count": _pack_count(line, cand),
                     "unit": _FAMILY_LABEL[cand.family],
                 },
             )
@@ -707,7 +736,7 @@ async def _ean_line_prices(
             continue
         cp = next(r for r in cp_rows if r["id"] == row["chain_product_id"])
         name = cp.get("name") or display or ean
-        pack = _offer_pack(name, cp)
+        pack = _offer_pack(name, cp, row)
         eff_price = Decimal(str(eff))
         price = (eff_price * line.qty).quantize(_PRICE_QUANT, rounding=ROUND_HALF_UP)
         out[store_id] = {
@@ -879,11 +908,15 @@ async def basket_lines_response(
                         {"chosen": None, "price": None, "missing": True}
                     )
                 else:
-                    price = (best.unit_price * line.amount * line.multiplier).quantize(
+                    pack_count = _pack_count(line, best)
+                    price = (best.eff_price * pack_count).quantize(
                         _PRICE_QUANT, rounding=ROUND_HALF_UP
                     )
                     store_prices[line.index] = float(price)
-                    payload_line["unit"] = line.unit or _FAMILY_LABEL[best.family]
+                    payload_line["unit"] = line.unit or (
+                        "kom" if _requested_family(line) is not None else "pak"
+                    )
+                    payload_line["pack_count"] = pack_count
                     payload_line.update(
                         {
                             "chosen": {
@@ -903,6 +936,7 @@ async def basket_lines_response(
                 payload_line["query"] = None
                 payload_line["ean"] = line.ean
                 payload_line["amount"] = float(line.qty)
+                payload_line["pack_count"] = line.qty
                 payload_line["unit"] = None
                 hit = ean_by_line.get(line.index, {}).get(sid)
                 if hit is None or hit["chosen"] is None or hit["price"] is None:
@@ -988,8 +1022,9 @@ async def basket_lines_response(
             "Per store per line: the cheapest product matching the query under "
             "the F3 relevance guard (search match set + accessory demotion + "
             "whole-word containment; 'mlijeko' never matches 'čokolada s "
-            "mlijekom'). Price = canonical unit_price (€/kg|l|kom, #482 pack "
-            "module) × requested amount. A line is never dropped: missing "
+            "mlijekom'). Price = pack price × whole packs required. Requests "
+            "by weight, volume or piece round up to cover the amount. Unitless "
+            "requests count packs, except 'jaja', which counts eggs. Missing "
             "stores carry missing:true. Ranking = complete stores only, total "
             "asc (F7). Split = F8 familiarity threshold (#147): offered only "
             "when it saves >= max(€2.00, 5 % of the best single total), else "

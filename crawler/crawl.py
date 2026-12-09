@@ -61,8 +61,11 @@ from crawler.store.hgspot import HgspotCrawler
 from crawler.store.hocu_knjigu import HocuKnjiguCrawler
 from crawler.store.instar import InstarCrawler
 from crawler.store.intersport import IntersportCrawler
+from crawler.store.istarske import IstarskeCrawler
 from crawler.store.jysk import JyskCrawler
+from crawler.store.joukhadar import JoukhadarCrawler
 from crawler.store.links import LinksCrawler
+from crawler.store.ljekarna_sdz import LjekarnaSdzCrawler
 from crawler.store.ljekarnesmz import LjekarnesmzCrawler
 from crawler.store.ljekarne_srce import LjekarneSrceCrawler
 from crawler.store.pevex import PevexCrawler
@@ -70,6 +73,7 @@ from crawler.store.prima_pharme import PrimaPharmeCrawler
 from crawler.store.skolska_knjiga import SkolskaKnjigaCrawler
 from crawler.store.sportvision import SportVisionCrawler
 from crawler.store.tokic import TokicCrawler
+from crawler.store.vasezdravlje import VasezdravljeCrawler
 
 logger = logging.getLogger(__name__)
 
@@ -127,8 +131,11 @@ CRAWLERS = {
     IntersportCrawler.CHAIN: IntersportCrawler,
     JyskCrawler.CHAIN: JyskCrawler,
     LinksCrawler.CHAIN: LinksCrawler,
+    LjekarnaSdzCrawler.CHAIN: LjekarnaSdzCrawler,
     LjekarnesmzCrawler.CHAIN: LjekarnesmzCrawler,
     LjekarneSrceCrawler.CHAIN: LjekarneSrceCrawler,
+    # Ljekarne Joukhadar (incl. Avicenna), cjena-hr#966.
+    JoukhadarCrawler.CHAIN: JoukhadarCrawler,
     PevexCrawler.CHAIN: PevexCrawler,
     PrimaPharmeCrawler.CHAIN: PrimaPharmeCrawler,
     SkolskaKnjigaCrawler.CHAIN: SkolskaKnjigaCrawler,
@@ -145,6 +152,14 @@ CRAWLERS = {
     # file merged with this change, "merged during this registry change"
     # pattern as above).
     Europa92Crawler.CHAIN: Europa92Crawler,
+    # ZU Ljekarne Vaše zdravlje (Oktal) price-list adapter
+    # (bureksirovic-web/cjena-hr#968), registered with the adapter PR
+    # ("merged during this registry change" pattern as above).
+    VasezdravljeCrawler.CHAIN: VasezdravljeCrawler,
+    # Istarske ljekarne price-list adapter (bureksirovic-web/cjena-hr#971),
+    # registered per cjena-hr#663 pattern; the adapter file merges with
+    # this change.
+    IstarskeCrawler.CHAIN: IstarskeCrawler,
 }
 
 

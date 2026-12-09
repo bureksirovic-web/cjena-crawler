@@ -1,0 +1,51 @@
+001	Ljekarnicka Jedinica I 001	16031
+002	Ljekarnicka Jedinica Ii 002	5819
+003	Vukovar 1 003	3503
+004	Vukovar 3 004	2781
+005	Ilok 005	4191
+006	Vukovar 2 006	7898
+007	Nustar 007	11342
+008	Kasina 008	7218
+009	Tovarnik 009	6891
+010	Vukovar 4 010	3300
+011	Ilok Ii 011	12471
+012	Slavonski Brod 012	8390
+013	Klinca Sela 013	12224
+016	Kastel Stari 016	13027
+017	Split 017	13116
+019	Sinj 019	10017
+020	Sibenik 020	11109
+023	Dubrava Vrbovecka 023	3841
+024	Farkasevac 024	4702
+025	Dubrava 2 025	11464
+027	Marina 027	13437
+028	Hribarov Prilaz Dugave 028	3758
+029	I B Mazuranic Malesnica 029	5244
+032	Cazma 032	2824
+033	Pula 033	11190
+034	Kastel Novi 034	12503
+035	Dugo Selo 035	8801
+036	Slavonski Brod 2 036	3355
+037	Sisak 037	3291
+038	Kozari Bok Nova 038	2806
+039	Virovitica 039	11004
+040	Maksimirska Nova 040	11665
+041	Ivanic Grad 041	5606
+042	Zapresic 042	9253
+201	Ljekarne Avicenna 1 201	2737
+202	Ljekarne Avicenna 2 202	7570
+203	Ljekarne Avicenna 3 203	10163
+204	Ljekarne Avicenna Podruz Ljek Split 1 204	8681
+205	Ljekarne Avicenna Podruz Ljek Split 2 205	3510
+206	Ljekarne Avicenna Podruz Ljek Split 3 206	7278
+207	Ljekarne Avicenna Podruz Ljek Biograd 207	5847
+208	Ljekarne Avicenna Podruz Ljek Rogoznica 208	6575
+209	Ljekarne Avicenna Podruz Ljek Varazdin 209	6344
+501	Ljekarne Kastav Ljek Jed 1 Kastav 501	7224
+502	Ljekarne Kastav Ljek Jed 2 Kravarsko 502	4459
+701	Ljekarne Damaska Ljek Jed 1 Pula 701	3777
+702	Ljekarne Damaska Ljek Jed 2 Unesic 702	2815
+801	Ljekarne Valcic Ljek Jed 1 Zadar 801	4207
+802	Ljekarne Valcic Ljek Jed 2 Preko 802	5628
+TOTAL	49 stores	360887 products
+requests_made	50

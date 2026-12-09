@@ -69,6 +69,12 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "ntl": (343, 18_428, 1_606_748),
     "ribola": (106, 29_931, 952_803),
     "roto": (9, 9_201, 82_949),
+    # Ljekarna Splitsko-dalmatinske županije (bureksirovic-web/cjena-hr#967).
+    # Lower bound from the adapter lane's full-day evidence run of
+    # 2026-12-08 (42 stores, all outlets; every observed date publishes
+    # exactly 42 goods files): 42,664 products, 352,567 prices. Hand-update
+    # after the first full run (#23, #643 pattern).
+    "sdz": (42, 42_664, 352_567),
     "trgovina-krk": (754, 54_123, 2_882_732),
     "brodokomerc": (1, 4_065, 4_065),
     "lorenco": (6, 31_322, 60_123),
@@ -134,6 +140,24 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # n_stores 2, n_products 23262, n_prices 32433); hand-update after the
     # first full run (#23, #643 pattern).
     "europa92": (2, 23_262, 32_433),
+    # ZU Ljekarne Vaše zdravlje (Oktal) (bureksirovic-web/cjena-hr#968).
+    # Baseline from the adapter lane's parse of the stable national
+    # aktualni.csv (evidence/vasezdravlje-968/aktualni.csv, fetched
+    # 2026-12-09: 1 webshop store, 7251 products, no rows dropped);
+    # hand-update after the first full run (#23, #643 pattern).
+    "vasezdravlje": (1, 7_251, 7_251),
+    # Ljekarne Joukhadar (bureksirovic-web/cjena-hr#966). Full evidence
+    # run 2026-12-09 (evidence/joukhadar-966/crawl-summary.txt: all 49
+    # branch latest.csv files, 360887 products); hand-update after the
+    # first full daily run (#23, #643 pattern).
+    "joukhadar": (49, 360_887, 360_887),
+    # Istarske ljekarne (bureksirovic-web/cjena-hr#971). Full-chain counts
+    # measured on the live site 2026-12-09 (evidence/istarske-971/): all 13
+    # branch CSVs downloaded (131,362 price rows, 0 missing naziv/sifra/
+    # price, no zero prices); products counts distinct sifra (27,033) since
+    # ChainWriter dedupes by product_id. Hand-update after the first full
+    # run (#23, #643 pattern).
+    "istarske": (13, 27_033, 131_362),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
