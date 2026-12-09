@@ -131,11 +131,11 @@ class JoukhadarCrawler(BaseCrawler):
         entries: list[tuple[str, Store]] = []
 
         for block in soup.select("div.block.pricelist-section"):
-            m = self.BLOCK_ID_PATTERN.match(block.get("id") or "")
+            raw_id = block.get("id")
+            block_id = raw_id if isinstance(raw_id, str) else ""
+            m = self.BLOCK_ID_PATTERN.match(block_id)
             if m is None:
-                logger.warning(
-                    f"Skipping block with unexpected id: {block.get('id')!r}"
-                )
+                logger.warning(f"Skipping block with unexpected id: {raw_id!r}")
                 continue
 
             link = block.select_one('a[href$="latest.csv"]')
