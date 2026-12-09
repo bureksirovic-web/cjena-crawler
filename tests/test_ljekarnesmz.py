@@ -11,6 +11,13 @@ and datum_bazne_cijene per-row date, the poseban_oblik_prodaje sale flag
 EAN-13 where "barkod" carries a truncated or internal code.
 
 The index-page and network paths are mocked; no test touches the network.
+
+Edge-case rows (missing price, zero price, missing/zero anchor, missing
+optional columns) and index blocks (no address, no name, no Oznaka) are
+not present in the real files, so they are covered by SYNTHETIC fixtures
+under tests/fixtures/ljekarnesmz/, shaped exactly like the published
+files (same header, CRLF, ";" delimiter). Their barcodes are synthetic
+EAN-13s with valid check digits.
 """
 
 import csv
@@ -332,3 +339,128 @@ def test_iter_stores_parses_files_without_network(monkeypatch):
     first = stores[0].items[0]
     assert first.product_id == "C012979"
     assert first.price == Decimal("0.20")
+
+
+# --- Luna review (#215) additions -------------------------------------
+#
+# The paths below are not present in the real 2026-12-08 files (no
+# price-0, missing-price or missing-anchor rows there, and every index
+# block carries a name, an address and an Oznaka), so they are covered
+# against SYNTHETIC fixtures under tests/fixtures/ljekarnesmz/ shaped
+# exactly like the published files (same header, CRLF, ";" delimiter).
+
+
+SYNTH_FIXTURES = (
+    Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "ljekarnesmz"
+)
+
+
+def test_zero_price_row_skipped_in_file(crawler):
+    """A price-0 row never reaches the output: keep_row drops it before
+    parsing, and the parsed file contains no zero-price product."""
+    text = (SYNTH_FIXTURES / "price-rows-20261208.csv").read_text(encoding="utf-8")
+    products = crawler.parse_csv(text, delimiter=";")
+    ids = [p.product_id for p in products]
+    assert "T000002" not in ids  # the 0.00 row
+    assert all(p.price > 0 for p in products)
+
+
+def test_missing_price_row_dropped_per_row(crawler):
+    """A row with no price and no unit price is not for sale: keep_row
+    keeps it (the price column is present but empty) and the row-level
+    parse then fails, so parse_csv drops it with a log line."""
+    text = (SYNTH_FIXTURES / "price-rows-20261208.csv").read_text(encoding="utf-8")
+    assert crawler.keep_row({"maloprodajna_cijena": ""}) is True
+    products = crawler.parse_csv(text, delimiter=";")
+    ids = [p.product_id for p in products]
+    assert "T000003" not in ids  # the row with no price at all
+    assert len(products) == 5  # the other five rows of the fixture
+
+
+def test_price_falls_back_to_unit_price_when_missing(crawler):
+    """A row whose price column is empty but whose unit price is
+    published takes the unit price as its price (base contract)."""
+    text = (SYNTH_FIXTURES / "price-rows-20261208.csv").read_text(encoding="utf-8")
+    products = crawler.parse_csv(text, delimiter=";")
+    by_id = {p.product_id: p for p in products}
+    assert by_id["T000004"].price == Decimal("3.30")
+
+
+def test_missing_and_zero_anchor_price_are_none(crawler):
+    """A missing or 0.00 anchor price means the chain publishes none;
+    the per-row anchor date then stays None with it."""
+    text = (SYNTH_FIXTURES / "price-rows-20261208.csv").read_text(encoding="utf-8")
+    products = crawler.parse_csv(text, delimiter=";")
+    by_id = {p.product_id: p for p in products}
+    assert by_id["T000005"].anchor_price is None  # anchor column empty
+    assert by_id["T000005"].anchor_price_date is None
+    assert by_id["T000006"].anchor_price is None  # anchor published 0.00
+    assert by_id["T000006"].anchor_price_date is None
+
+
+def test_synthetic_ean_preferred_over_truncated_barkod(crawler):
+    """The synthetic fixture's ean_barkod "3859990000012" (a valid
+    synthetic EAN-13) wins over the truncated barkod "889999999"."""
+    text = (SYNTH_FIXTURES / "price-rows-20261208.csv").read_text(encoding="utf-8")
+    products = crawler.parse_csv(text, delimiter=";")
+    by_id = {p.product_id: p for p in products}
+    assert by_id["T000007"].barcode == "3859990000012"
+
+
+def test_file_without_optional_columns_still_parses(crawler):
+    """The four OPTIONAL_COLUMNS (neto_kolicina, poseban_oblik_prodaje,
+    ean_barkod, datum_bazne_cijene) may be absent: the file parses with
+    a warning instead of being abandoned, and the fields they feed stay
+    empty/None."""
+    text = (SYNTH_FIXTURES / "optional-columns-20261208.csv").read_text(
+        encoding="utf-8"
+    )
+    products = crawler.parse_csv(text, delimiter=";")
+    assert len(products) == 1
+    product = products[0]
+    assert product.product_id == "T000008"
+    assert product.price == Decimal("9.99")
+    assert product.quantity == ""
+    assert product.special_price is None  # sale flag column absent
+    assert product.barcode == "ljekarne_smz:T000008"  # no barcode columns
+
+
+def test_index_skips_blocks_without_address_or_name(monkeypatch):
+    """A pharmacy block with no meta span (no address) or no h2 (no
+    name) is skipped; a well-formed block is returned."""
+    html = (SYNTH_FIXTURES / "index-edge-cases.html").read_text(encoding="utf-8")
+    crawler = LjekarnesmzCrawler()
+    monkeypatch.setattr(crawler, "fetch_text", lambda url, **kwargs: html)
+    entries = crawler.get_index(datetime.date(2026, 12, 8))
+
+    store_ids = [store.store_id for _url, store in entries]
+    assert "LjekarnaNoMeta" not in store_ids  # no address -> skipped
+    assert "LjekarnaNoName" not in store_ids  # no name -> skipped
+    assert "LjekarnaNoOznaka" in store_ids
+    assert "LjekarnaNormal" in store_ids
+
+
+def test_store_id_falls_back_to_block_attribute(monkeypatch):
+    """A block whose meta span carries no "Oznaka:" takes its store ID
+    from the data-sid-location attribute instead."""
+    html = (SYNTH_FIXTURES / "index-edge-cases.html").read_text(encoding="utf-8")
+    crawler = LjekarnesmzCrawler()
+    monkeypatch.setattr(crawler, "fetch_text", lambda url, **kwargs: html)
+    entries = crawler.get_index(datetime.date(2026, 12, 8))
+
+    by_id = {store.store_id: store for _url, store in entries}
+    assert by_id["LjekarnaNoOznaka"].name == "Ljekarna BEZ oznake"
+    assert by_id["LjekarnaNoOznaka"].street_address == "Ulica 1"
+    assert by_id["LjekarnaNoOznaka"].city == "Zagreb"
+    assert by_id["LjekarnaNoOznaka"].zipcode == "10000"
+    assert by_id["LjekarnaNormal"].store_id == "LjekarnaNormal"
+
+
+def test_archive_dates_do_not_satisfy_the_date_selection(monkeypatch):
+    """Only the current file counts for date selection: 2026-12-04 is
+    in the real page's archive of Ljekarna1, but querying it finds no
+    current file and raises (the normal-gap path in iter_stores)."""
+    crawler = LjekarnesmzCrawler()
+    monkeypatch.setattr(crawler, "fetch_text", lambda url, **kwargs: INDEX_HTML)
+    with pytest.raises(ValueError, match="No price list found"):
+        crawler.get_index(datetime.date(2026, 12, 4))
