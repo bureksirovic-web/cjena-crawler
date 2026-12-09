@@ -3134,8 +3134,40 @@ async def stores_by_town(
         SELECT s.id AS store_id,
                c.code AS chain_code,
                s.code AS store_code,
-               s.type AS store_type,
-               s.address, s.city, s.zipcode, s.lat, s.lon,
+               -- cjena-hr#896: NULLIF so an empty-string type (the Müller
+               -- shape: public.stores.type='' for all 95 rows) serves as a
+               -- null "unknown" instead of a misleading "". The REAL
+               -- 'prodavaonica' value lives only in the enrichment CSV / the
+               -- 2026-12-08 crawl, not in the live DB — serving it needs a
+               -- data backfill (reported as a follow-up), not a projection
+               -- change. NULLIF only touches '' rows, so every non-empty
+               -- type passes through byte-identical.
+               NULLIF(s.type, '') AS store_type,
+               -- cjena-hr#896: fall back column-by-column to the
+               -- cjena.store_town mapping row this query already joins. For
+               -- the Müller shape public.stores carries NULL address/city/
+               -- zipcode (the crawl that fed the live import had them empty)
+               -- while cjena.store_town carries the real street + city (95/95
+               -- rows, method 'city'). public.stores stays authoritative
+               -- where present, so no existing row changes — only the NULLs
+               -- fill. (Same column-by-column fallback direction as the
+               -- GET /v2/basket/ query above, which already does
+               -- COALESCE(s.address, st.address).)
+               --
+               -- The mapping-table columns are read via to_jsonb(st)->>col
+               -- rather than a bare st.col: the offline/scratch test doubles
+               -- (tests/test_radius_spatial.py et al.) create MINIMAL
+               -- cjena.store_town mirrors that carry only some of these
+               -- columns, and a bare reference to a missing column is a
+               -- hard UndefinedColumnError. to_jsonb(st)->>col yields NULL
+               -- for a column the mirror does not have, so COALESCE simply
+               -- falls through to the public.stores value — identical
+               -- behaviour on the full production schema, no error on a
+               -- minimal mirror. (Verified identical on the live DB.)
+               COALESCE(s.address, to_jsonb(st)->>'address') AS address,
+               COALESCE(s.city, to_jsonb(st)->>'city') AS city,
+               COALESCE(s.zipcode, NULLIF(to_jsonb(st)->>'zipcode', '')) AS zipcode,
+               s.lat, s.lon,
                earth_distance(s.earth_point, ll_to_earth($4, $5)) AS distance_m,
                count(*) OVER () AS total_count
         FROM cjena.store_town st
