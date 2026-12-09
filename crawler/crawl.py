@@ -69,6 +69,7 @@ from crawler.store.prima_pharme import PrimaPharmeCrawler
 from crawler.store.skolska_knjiga import SkolskaKnjigaCrawler
 from crawler.store.sportvision import SportVisionCrawler
 from crawler.store.tokic import TokicCrawler
+from crawler.store.vasezdravlje import VasezdravljeCrawler
 
 logger = logging.getLogger(__name__)
 
@@ -143,6 +144,10 @@ CRAWLERS = {
     # file merged with this change, "merged during this registry change"
     # pattern as above).
     Europa92Crawler.CHAIN: Europa92Crawler,
+    # ZU Ljekarne Vaše zdravlje (Oktal) price-list adapter
+    # (bureksirovic-web/cjena-hr#968), registered with the adapter PR
+    # ("merged during this registry change" pattern as above).
+    VasezdravljeCrawler.CHAIN: VasezdravljeCrawler,
 }
 
 

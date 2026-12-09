@@ -127,6 +127,12 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # n_stores 2, n_products 23262, n_prices 32433); hand-update after the
     # first full run (#23, #643 pattern).
     "europa92": (2, 23_262, 32_433),
+    # ZU Ljekarne Vaše zdravlje (Oktal) (bureksirovic-web/cjena-hr#968).
+    # Baseline from the adapter lane's parse of the stable national
+    # aktualni.csv (evidence/vasezdravlje-968/aktualni.csv, fetched
+    # 2026-12-09: 1 webshop store, 7251 products, no rows dropped);
+    # hand-update after the first full run (#23, #643 pattern).
+    "vasezdravlje": (1, 7_251, 7_251),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
