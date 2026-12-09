@@ -1,6 +1,7 @@
 import datetime
 import logging
 import re
+from collections.abc import Iterable
 from urllib.parse import parse_qs, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
@@ -137,16 +138,21 @@ class MandisPharmCrawler(BaseCrawler):
         "maloprodajna_cijena",
         "cijena_za_jedinicu_mjere",
         "bazna_cijena",
-        "barkod",
     ]
 
     # Not required by NN 101/2026, so the chain may drop them when it
-    # switches; a warning beats abandoning the file.
+    # switches; a warning beats abandoning the file. "barkod" is optional
+    # here because the barcode column is "barkod" OR its alternative
+    # spelling "ean_barkod" (FIELD_MAP tries them in that order);
+    # check_columns below enforces that at least one is present, so a
+    # file dropping "barkod" keeps its prices instead of being rejected
+    # by the column validation (Luna review finding, PR #214).
     OPTIONAL_COLUMNS = [
         "neto_kolicina",
         "jedinica_mjere",
         "poseban_oblik_prodaje",
         "ean_barkod",
+        "barkod",
     ]
 
     # No header states an anchor date; the file publishes none per row.
@@ -367,6 +373,28 @@ class MandisPharmCrawler(BaseCrawler):
         if any(character.isalpha() for character in parts[-1]):
             return " ".join(parts[:-1]), parts[-1], ""
         return " ".join(parts), "", ""
+
+    def check_columns(self, available: Iterable[str], fold_case: bool = True) -> None:
+        """
+        Validate the columns, requiring at least one barcode column.
+
+        The barcode column is "barkod" or its alternative spelling
+        "ean_barkod" (FIELD_MAP tries them in that order), so a file
+        carrying either parses; a file carrying neither is rejected here
+        instead of the column validation abandoning the whole branch when
+        the chain drops "barkod" (Luna review finding, PR #214).
+
+        Raises:
+            ValueError: If a required column is missing, or if neither
+                barcode column is present.
+        """
+        super().check_columns(available, fold_case)
+        present = {name.lower() for name in available if name}
+        if not ({"barkod", "ean_barkod"} & present):
+            found = ", ".join(name for name in available if name)
+            raise ValueError(
+                f"Missing required column(s): barkod/ean_barkod. Found: {found}"
+            )
 
     def iter_stores(self, date: datetime.date):
         """

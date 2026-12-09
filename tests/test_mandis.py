@@ -601,3 +601,40 @@ def test_off_sale_row_never_gets_special_price(crawler):
         {**SALE_ROW_BASE, "poseban_oblik_prodaje": "", "bazna_cijena": "60.00"}
     )
     assert empty.special_price is None
+
+
+# --- Luna review fix (PR #214, luna6): barcode column fallback --------------
+
+NO_BARKOD_HEADER = (
+    "naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;"
+    "poseban_oblik_prodaje;cijena_za_jedinicu_mjere;ean_barkod;bazna_cijena"
+)
+NO_BARKOD_ROW = "Test;T1;M;1.0;KOM;9.99;;9.99;9999999999991;9.99"
+
+NO_BARCODE_HEADER = (
+    "naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;"
+    "poseban_oblik_prodaje;cijena_za_jedinicu_mjere;bazna_cijena"
+)
+NO_BARCODE_ROW = "Test;T1;M;1.0;KOM;9.99;;9.99;9.99"
+
+
+def test_file_without_barkod_keeps_ean_barkod(crawler):
+    # Luna finding (PR #214): "barkod" is required by the column
+    # validation while "ean_barkod" is documented as the alternative
+    # spelling used if the chain drops "barkod" — such a file was
+    # rejected, losing the whole branch's prices. A file carrying
+    # "ean_barkod" but no "barkod" now parses, and the barcode comes
+    # from "ean_barkod".
+    products = crawler.parse_csv(
+        NO_BARKOD_HEADER + "\r\n" + NO_BARKOD_ROW, delimiter=";"
+    )
+    assert len(products) == 1
+    assert products[0].barcode == "9999999999991"
+
+
+def test_file_without_any_barcode_column_is_rejected(crawler):
+    # A file carrying neither barcode column is rejected: the barcode
+    # would have to be invented, and a silently synthesized code is not
+    # a published one.
+    with pytest.raises(ValueError, match="barkod/ean_barkod"):
+        crawler.parse_csv(NO_BARCODE_HEADER + "\r\n" + NO_BARCODE_ROW, delimiter=";")
