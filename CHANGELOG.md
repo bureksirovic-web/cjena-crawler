@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Pivac eggs sold individually now use the single-egg price on v2 product cards and shopping lists even when the name contains a tray count. `JAJA M 10/1` costs €0.18 per egg and €1.80 for ten eggs (#245).
+- The town store list `GET /v2/towns/{slug}/stores/` now includes, for a municipality seat, the stores of every settlement in the same municipality and county (administrative prefixes `Grad `/`Općina `/`Town of `/`Municipality of ` stripped, case-insensitive), listed after the seat's exact matches. Previously `st.town_slug = $1` matched exactly, so a shopper picking **Zagreb** did not see the 36 Grad Zagreb settlements (Ivanja Reka, Buzin, Botinec, …) that Tisak/iNovine address to Zagreb, and a shopper picking **Buzin** lost the metro-addressed kiosks after re-slugging. Each result carries `town_slug`/`town_name` separately from the retailer's address city; chain filtering and pagination apply across the combined set; rows without an import keep `imported: false`; settlement precision is preserved — no store moves (cjena-hr#46 proposed option (a)). Code + 40 regression tests merged in PR #241 (merge a39b030, carried by the v0.1.5 release); this after-the-fact entry closes the missing CHANGELOG record and gives issue #240 its merged-PR close path. (Fixes #240; crawler half of cjena-hr#46.)
 
 ## [0.1.5] - 2026-12-10
 
