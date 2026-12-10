@@ -285,6 +285,18 @@ class PivacCrawler(BaseCrawler):
             and self.PIVAC_FAMILY.search(product) is not None
         ):
             return quantity
+        # cjena-hr #801: log the garbage we refuse to propagate as
+        # authoritative — a placeholder NETO on an egg piece-sold row is
+        # normalized to "1" (one purchasable piece at the published price);
+        # debug level keeps the 1.7M-row daily crawl quiet while ops can
+        # still see every rewrite.
+        logger.debug(
+            "cjena-crawler#228/#801: egg piece-sold row %r — placeholder "
+            "NETO quantity %r is not an authoritative pack size; "
+            "normalizing to '1' (per-piece price)",
+            product,
+            quantity,
+        )
         return "1"
 
 

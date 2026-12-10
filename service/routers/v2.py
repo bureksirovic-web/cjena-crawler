@@ -49,6 +49,7 @@ import asyncio
 import dataclasses
 import datetime as dt
 import hmac
+import logging
 import math
 import re
 from ipaddress import IPv4Address, IPv6Address, ip_address
@@ -109,6 +110,7 @@ from service.search_relevance import (
 # the tables (private names are deliberate: pack_size exposes no public
 # accessor for them).
 from service.pack_size import (
+    CanonicalPack,
     QuantityFamily,
     _PLAUSIBLE_QUANTITY_RANGE,
     _UNIT_ALIASES as _PACK_SIZE_UNITS,
@@ -126,6 +128,8 @@ from service.price_flags import (
     classify_akcija,
 )
 from service.ratelimit import SlidingWindowRateLimiter
+
+logger = logging.getLogger(__name__)
 
 
 def _v2db():
@@ -802,6 +806,110 @@ def _unit_price_base_unit(
     return base_unit
 
 
+# ---------------------------------------------------------------------------
+# cjena-hr #801 (S2): fail closed when the per-unit price scale is ambiguous.
+#
+# The #482 division unit_price_min = min_price / base_quantity ASSERTS the
+# headline price is the WHOLE canonical pack's price. For pivac "10/1"-style
+# egg rows that premise is wrong: pivac publishes no CIJENA_ZA_JEDINICU_MJERE
+# (the crawler falls unit_price back to price — the #45 per-piece signature,
+# base.py:811), and its NETO_KOLIČINA is a placeholder fraction ("0,01" on
+# the 10-egg row, count/100 encoding). Measured 2026-12-09: 0,18 € is then
+# the PER-EGG price (pack ≈ 1,80 €), and the division fabricates 0,018
+# €/kom — 13.6x below the comparable 2,45 €/pack row — a wrong number that
+# ripples into basket totals and comparison views.
+#
+# The safe behaviour is to NOT assert a scale the data does not prove: when
+# the row's own data gives no independent proof of the price scale, publish
+# the headline price with unit_price_min = null (the existing "no unit
+# price" contract — consumers already render that fail-closed) instead of a
+# fabricated normalisation. Never multiply the price up to a pack total:
+# that invents a price the retailer never published.
+#
+# Proof of scale: a chain row carries its OWN unit price — different from
+# the row's prices, so not the crawler's per-piece fallback — that agrees
+# with the division. Absent that proof, the gate fires when the retailer's
+# own quantity column actively contradicts the division: a placeholder
+# fraction (cjena-hr #222: a kom quantity below 1, including a published
+# zero) or a disagreement the #482 name-first rule resolved. Either says
+# the quantity column carries no reliable statement about what the headline
+# price is per. A MISSING quantity is not a placeholder: the #482
+# name-first doctrine still trusts the name when the retailer publishes no
+# quantity at all, and an agreeing name+quantity pair is itself corroboration
+# (no disagreement fires).
+# ---------------------------------------------------------------------------
+
+
+def _quantity_is_placeholder(raw: str | None, unit: str | None) -> bool:
+    """True when the row's own quantity is a #222 placeholder, not a size.
+
+    A countable (kom) quantity below 1 — including a published zero — is a
+    mis-parsed pack notation ("0,01" on a 10-egg row), the same shape the
+    #222 sanity gate quarantines. Weight/volume fractions are real (0.005 kg
+    spice sales are measured) and never placeholders. A missing quantity is
+    NOT a placeholder here: absence leaves the #482 name-first doctrine
+    intact; only an actively bad value fails the row closed.
+    """
+    if _PUBLISHED_FAMILY.get(unit) is not QuantityFamily.PIECE:
+        return False
+    if not raw:
+        return False
+    m = _QTY_NUM_RE.match(raw.strip())
+    if m is None:
+        return False
+    try:
+        q = float(m.group(1).replace(",", "."))
+    except ValueError:
+        return False
+    return q < 1.0
+
+
+def _scale_unproven(
+    rows: list[dict[str, Any]],
+    head_quantity: str | None,
+    published_unit: str | None,
+    canonical: CanonicalPack,
+    min_price: float,
+    base_quantity: float,
+) -> bool:
+    """True when min_price / base_quantity asserts an unproven scale (#801).
+
+    ``rows`` are the chain's latest-price rows, ``canonical`` the #482
+    canonical pack, ``published_unit`` the normalised sales unit. Returns
+    False when the row data proves the headline is the pack total (an
+    independent unit price agrees with the division), True when no such
+    proof exists AND the retailer's own quantity column is a placeholder
+    or contradicted the name-derived pack.
+    """
+    if base_quantity <= 0:
+        return True
+    want = min_price / base_quantity
+    for row in rows:
+        up = row.get("unit_price")
+        if up is None or float(up) <= 0:
+            continue
+        up = float(up)
+        prices = [
+            float(row[key])
+            for key in ("regular_price", "special_price", "eff_price")
+            if row.get(key) is not None and float(row[key]) > 0
+        ]
+        if not prices:
+            continue
+        # The #45 fallback signature: unit_price equal to a price means the
+        # chain published no unit price — not an independent statement.
+        if any(abs(up - p) <= max(0.01, 0.01 * up) for p in prices):
+            continue
+        # The retailer's own unit price agrees with the division: the
+        # scale it states is the scale the division computes — proven.
+        if abs(up - want) <= max(0.01, 0.01 * abs(want)):
+            return False
+    # No independent proof. Does the row's own data actively contradict it?
+    if _quantity_is_placeholder(head_quantity, published_unit):
+        return True
+    return bool(canonical.disagreement and canonical.source == "name")
+
+
 def _flag_payload(result: FlagResult) -> dict[str, Any]:
     """FlagResult.numbers() with Decimals converted to floats for JSON."""
     n = result.numbers()
@@ -937,7 +1045,11 @@ def _aggregate_chains(
     unit_price_min = min price / canonical size (the issue's formula, so
     label and value are consistent by construction). When the name proves
     nothing, a compatible retailer quantity or the #45 evidence gate
-    supplies the pack size.
+    supplies the pack size. The division itself is gated by #801
+    (_scale_unproven): when no independent unit price proves the scale and
+    the retailer's own quantity column is a placeholder or contradicted the
+    name, unit_price_min stays null — the headline price publishes without
+    a fabricated per-unit normalisation.
     """
     cp_by_id = {cp["id"]: cp for cp in cps}
     by_chain: dict[int, list[dict[str, Any]]] = {}
@@ -1001,7 +1113,33 @@ def _aggregate_chains(
             unit, base_quantity = "kom", None
         unit_price_value = None
         if base_quantity is not None and min_price is not None:
-            unit_price_value = min_price / base_quantity
+            # cjena-hr #801: the division asserts the headline price is the
+            # WHOLE pack's price. When the row's own data does not prove that
+            # scale (no independent unit price AND a placeholder or contradicted
+            # quantity column), fail closed: publish the headline price with no
+            # per-unit normalisation rather than a fabricated one.
+            if _scale_unproven(
+                rows,
+                head["quantity"],
+                published_unit,
+                canonical,
+                float(min_price),
+                float(base_quantity),
+            ):
+                logger.warning(
+                    "cjena-hr #801 scale unproven (%s): name=%r quantity=%r "
+                    "unit=%r min_price=%s base_quantity=%s — publishing "
+                    "min_price with unit_price_min=null, no fabricated "
+                    "per-unit normalisation",
+                    code,
+                    head["name"],
+                    head["quantity"],
+                    head["unit"],
+                    min_price,
+                    base_quantity,
+                )
+            else:
+                unit_price_value = min_price / base_quantity
         elif not piece_goods and unit_prices and min_price is not None:
             # #45 and #610: a valid crawler unit price can still supply a
             # quote when the retailer quantity does not establish a pack.
