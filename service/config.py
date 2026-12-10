@@ -1,3 +1,4 @@
+import math
 import os
 from typing import TYPE_CHECKING
 
@@ -201,8 +202,12 @@ class Settings:
     @staticmethod
     def _positive_float(name: str, default: str) -> float:
         value = float(os.getenv(name, default))
-        if value <= 0:
-            raise ValueError(f"{name} must be greater than 0")
+        # NaN and the infinities are not caught by `value <= 0` (both
+        # comparisons are False), and a NaN TTL would never expire a cache
+        # entry — Luna FIX round 5 on PR #236. Require a finite positive
+        # value; `math.isfinite` rejects NaN, +inf and -inf in one check.
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be a finite number greater than 0")
         return value
 
     def get_v2_db(self) -> "ReadOnlyDatabase":
