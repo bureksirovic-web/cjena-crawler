@@ -167,9 +167,17 @@ _WORD = re.compile(r"[^\W_]+")
 
 
 def _normalise_source_name(
-    raw_name: str, brand: str | None, abbreviations: dict[str, str]
+    raw_name: str,
+    brands_to_strip: tuple[str | None, ...],
+    abbreviations: dict[str, str],
 ) -> str:
     """Expand, de-brand and case one source name into its canonical shell.
+
+    Every brand that must not travel inside the canonical name is stripped
+    here: the EAN's fixed brand AND this listing's own brand (Luna FIX 1 on
+    PR #271 — a listing carrying a different brand must not leak that brand
+    into the name while the result reports another one). The brands stay on
+    the result record only.
 
     Casing decision is taken on the RAW name (before expansion changes the
     letter statistics): a mostly-upper-case register shell is degraded to
@@ -185,7 +193,9 @@ def _normalise_source_name(
         else 0.0
     )
     name = expand_abbreviations(raw_name, abbreviations)
-    if brand:
+    for brand in brands_to_strip:
+        if not brand:
+            continue
         brand_pattern = r"(?<!\w)" + re.escape(brand).replace(r"\ ", r"\s+") + r"(?!\w)"
         name = re.sub(brand_pattern, " ", name, flags=re.IGNORECASE)
     name = " ".join(name.split()).strip(" ,.;:_/–-*")
@@ -230,20 +240,25 @@ def canonical_display_name(
     """Pick the best source name for one EAN and fix its brand (#268 part 1).
 
     Every listing of the EAN is a :class:`NameSource`; the most complete and
-    readable one wins (see :func:`_score_name`), its brand words move out of
-    the name into the brand field, and the brand is fixed across ALL sources
-    (cjena-hr#1238). Deterministic: reversing the input never changes the
-    result. Sources without a name can still fix the brand.
+    readable one wins (see :func:`_score_name`). The EAN's fixed brand AND
+    each listing's own brand are stripped out of the names (Luna FIX 1 on
+    PR #271: no listing may leak a brand into the canonical name that is
+    not the fixed one) — the brands stay on the result record only, fixed
+    across ALL sources (cjena-hr#1238). Deterministic: reversing the input
+    never changes the result. Sources without a name can still fix the
+    brand.
     """
     brand = fixed_brand(sources)
     best: tuple[tuple[int, int, int, int, str, str], str, str | None] | None = None
     for source in sources:
         if not source.name or not source.name.strip():
             continue
-        name = _normalise_source_name(source.name, brand, abbreviations)
+        own_brand = _clean_brand(source.brand)
+        brands_to_strip = (brand, own_brand) if own_brand != brand else (brand,)
+        name = _normalise_source_name(source.name, brands_to_strip, abbreviations)
         if not name:
             continue
-        score = _score_name(name, _clean_brand(source.brand), source.chain)
+        score = _score_name(name, own_brand, source.chain)
         if best is None or score > best[0]:
             best = (score, name, source.chain)
     if best is None:

@@ -221,3 +221,48 @@ def test_canonical_name_of_a_non_product_ean_is_not_called_here():
     # silently mix the two responsibilities.
     assert is_product_ean("4006381333931")
     assert not is_product_ean("0000000000000")
+
+
+# --- Luna FIX finding 1 on PR #271: per-source brand stripping -------------
+
+
+def test_non_fixed_brand_never_survives_inside_the_canonical_name():
+    # A listing whose brand is NOT the fixed EAN brand must not retain that
+    # brand in the canonical name while the result reports another brand.
+    sources = [
+        NameSource("Đaković paprika mljevena slatka 100 g", "Đaković", "spar"),
+        NameSource("Šafran paprika 100 g", "Šafran", "studenac"),
+    ]
+    result = canonical_display_name(sources, load_abbreviations(ABBREV_TSV))
+    assert result.brand == "Đaković"
+    assert result.name is not None
+    assert "šafran" not in result.name.casefold()
+
+
+def test_winning_source_strips_its_own_brand_when_it_differs_from_fixed():
+    sources = [
+        NameSource("A paprika 100 g", "A", "spar"),
+        NameSource("B paprika mljevena slatka dimljena 100 g", "B", "studenac"),
+    ]
+    result = canonical_display_name(sources, load_abbreviations(ABBREV_TSV))
+    assert result.brand == "A"
+    # The studenac listing's own brand "B" is stripped from its name; only
+    # the fixed brand stays in the result.
+    assert result.name == "Paprika mljevena slatka dimljena 100 g"
+
+
+def test_fixed_brand_z_kept_while_source_brands_x_y_stripped():
+    # Orchestrator's cross-brand case: source A brand X, source B brand Y,
+    # fixed brand Z (a nameless third source fixes it) → the result carries
+    # Z; the canonical name contains neither X nor Y.
+    sources = [
+        NameSource("X paprika mljevena slatka dimljena 100 g", "X", "spar"),
+        NameSource("Y paprika 100 g", "Y", "studenac"),
+        NameSource(None, "Aa", "lidl"),  # casefold-minimum → fixed brand
+    ]
+    result = canonical_display_name(sources, load_abbreviations(ABBREV_TSV))
+    assert result.brand == "Aa"
+    assert result.name is not None
+    assert " x " not in f" {result.name.casefold()} "
+    assert " y " not in f" {result.name.casefold()} "
+    assert result.name == "Paprika mljevena slatka dimljena 100 g"
