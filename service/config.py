@@ -21,6 +21,17 @@ class Settings:
     def __init__(self):
         self.version: str = os.getenv("VERSION", "0.1.0")
         self.archive_dir: str = os.getenv("ARCHIVE_DIR", "data")
+        # Hard budget on the number of directory entries ONE /v0/list
+        # request may examine while scanning the archive directory
+        # (issue #614 / PR #231, Luna FIX round 4). The bounded heap and
+        # the stat() ceiling bound memory and later stats, but NOT the
+        # scan itself: without this budget a very large archive
+        # directory still made every allowed request walk every entry
+        # (readdir yield + suffix check + is_file() on each .zip). The
+        # scan stops once this many entries have been examined and the
+        # truncation is logged. 20000 covers ~54 years of daily zips
+        # plus junk; legitimate archive directories are far smaller.
+        self.v0_list_scan_budget: int = int(os.getenv("V0_LIST_SCAN_BUDGET", "20000"))
         self.root_path: str = os.getenv("ROOT_PATH", "/")
         self.base_url: str = os.getenv("BASE_URL", "https://api.cijene.dev")
         # Bind address (issue #57). Default is LOOPBACK ONLY: this project's
