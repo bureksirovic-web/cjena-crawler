@@ -1,4 +1,5 @@
 import heapq
+import logging
 import os
 import stat as stat_mod
 from datetime import datetime
@@ -14,6 +15,8 @@ from service.routers.v2 import check_rate_limit
 
 router = APIRouter(tags=["ZIP archives"])
 
+logger = logging.getLogger(__name__)
+
 # Issue #614 (S2, DoS vector): /v0/list was unauthenticated and
 # un-rate-limited, and its synchronous iterdir()/stat() ran ON the event
 # loop, so one client could stall the whole single-process API. The
@@ -24,7 +27,13 @@ router = APIRouter(tags=["ZIP archives"])
 #      of thousands of zips must not turn one request into thousands of
 #      stat() calls);
 #   3. the filesystem scan moved off the event loop via run_in_threadpool,
-#      so a slow/large archive directory cannot block other requests.
+#      so a slow/large archive directory cannot block other requests;
+#   4. a hard entry-scan budget (V0_LIST_SCAN_BUDGET, default 20000)
+#      bounds the scandir loop ITSELF (Luna FIX round 4): the heap and
+#      stat() ceiling bound memory and later stats, but not scan work —
+#      a very large archive directory could still make every allowed
+#      request walk every entry. The scan stops at the budget and the
+#      truncation is logged.
 # Legitimate internal callers (cron pollers, the web schema docs) issue
 # occasional single requests and are unaffected; only flood patterns hit
 # the limiter. Blocking /v0/* at the edge (nginx/CDN) is the recommended
@@ -74,6 +83,21 @@ def find_archives() -> list[tuple[str, int, datetime]]:
 
     Assumes the filename pattern is `YYYY-MM-DD.zip`.
 
+    Issue #614 / PR #231 (Luna FIX round 4): the directory scan is
+    bounded by a hard entry-scan budget (settings.v0_list_scan_budget,
+    V0_LIST_SCAN_BUDGET, default 20000 entries). At most that many
+    directory entries are examined per call — the scandir loop stops
+    once the budget is exhausted, so a very large archive directory
+    cannot make one request proportional to the full directory size.
+    The budget counts EVERY entry examined (readdir yield + suffix
+    check), bounding the walk itself; the file-only filter and the
+    bounded candidate heap below are unchanged. When the budget is
+    exhausted with entries remaining, the scan is truncated and a
+    warning is logged; the response then lists the valid archives found
+    within the scanned prefix (newest-first, same shape as always).
+    Legitimate directories hold one zip per day and stay far below the
+    budget.
+
     Returns:
         List of tuples containing the date (filename without extension),
         size, and modification time of each archive.
@@ -104,9 +128,29 @@ def find_archives() -> list[tuple[str, int, datetime]]:
     # otherwise) become candidates: junk can never displace a valid
     # archive, and the heap still never exceeds MAX_ARCHIVES_SCANNED
     # entries. os.scandir() reads the directory once, as iterdir() did.
+    # Luna FIX round 4: the heap and the stat() ceiling bound MEMORY
+    # and later stats, but NOT scan work — the loop above still walked
+    # EVERY directory entry (readdir yield + suffix check, plus
+    # is_file() on each .zip), so a very large archive directory made
+    # every allowed request proportional to the full directory size.
+    # The entry-scan budget now bounds the scandir loop itself: at most
+    # settings.v0_list_scan_budget entries are examined per call, and
+    # the loop stops as soon as the budget is exhausted. The one extra
+    # pull past the budget is the loop's single-entry lookahead that
+    # detects "more remain" — O(1), no per-entry scan work. The
+    # file-only filter and the bounded heap are unchanged.
+    scan_budget = settings.v0_list_scan_budget
     candidates: list[str] = []
+    examined = 0
+    truncated = False
     with os.scandir(archive_path) as entries:
         for entry in entries:
+            if examined >= scan_budget:
+                # Budget exhausted: stop scanning; do NOT examine (and
+                # in particular do not is_file()) any further entry.
+                truncated = True
+                break
+            examined += 1
             if not entry.name.endswith(".zip"):
                 continue
             if not entry.is_file():
@@ -122,6 +166,21 @@ def find_archives() -> list[tuple[str, int, datetime]]:
                 # stem; a newer candidate replaces it. The heap never
                 # exceeds MAX_ARCHIVES_SCANNED entries.
                 heapq.heapreplace(candidates, stem)
+
+    if truncated:
+        # Record the truncation server-side: the response still carries
+        # the valid archives found within the scanned prefix, newest-
+        # first, but the directory may hold more entries than were
+        # examined. Operators can raise V0_LIST_SCAN_BUDGET if a
+        # legitimate directory ever exceeds the default.
+        logger.warning(
+            "/v0/list archive directory scan truncated at the "
+            "%d-entry budget (V0_LIST_SCAN_BUDGET): %d entries "
+            "examined, more remain in %s",
+            scan_budget,
+            examined,
+            archive_path,
+        )
 
     # Phase 2: stat ONLY the bounded candidate set (regular files only,
     # guaranteed by the scan-phase filter), newest name first, stopping
@@ -163,8 +222,10 @@ async def list_archives(request: Request) -> Dict[str, List[Dict[str, Any]]]:
     Issue #614 (S2): the endpoint stays unauthenticated for internal
     callers, but its work is now bounded — a per-IP rate limit (429 with
     Retry-After beyond it), a cap on the number of entries per response
-    (MAX_ARCHIVES_LISTED), and the filesystem scan runs in a worker
-    thread instead of on the event loop.
+    (MAX_ARCHIVES_LISTED), a hard entry-scan budget on the directory
+    walk itself (V0_LIST_SCAN_BUDGET; truncated scans are logged), and
+    the filesystem scan runs in a worker thread instead of on the event
+    loop.
 
     Response format:
     ```json

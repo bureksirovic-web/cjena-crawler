@@ -7,8 +7,9 @@
     below is a FAKE value — never a real credential.
 
 (b) GET /v0/list must bound its work: a per-IP rate limit (429 +
-    Retry-After), an entry cap (MAX_ARCHIVES_LISTED), and the filesystem
-    scan off the event loop (run_in_threadpool).
+    Retry-After), an entry cap (MAX_ARCHIVES_LISTED), a hard entry-scan
+    budget on the directory walk itself (V0_LIST_SCAN_BUDGET), and the
+    filesystem scan off the event loop (run_in_threadpool).
 
 Run: uv run pytest tests/test_security_614.py
 """
@@ -451,6 +452,14 @@ def test_v0_list_huge_directory_bounded_memory(monkeypatch, tmp_path):
 
     monkeypatch.setattr(os, "scandir", huge_scandir)
     monkeypatch.setattr(settings, "archive_dir", str(tmp_path))
+    # Luna FIX round 4 added a hard entry-scan budget to the scandir
+    # loop. This test measures HEAP boundedness while the ENTIRE
+    # directory streams (its original purpose), so lift the budget
+    # above the streamed size here; budget TRUNCATION has its own
+    # regression test (test_v0_list_scan_budget_stops_iteration).
+    monkeypatch.setattr(
+        settings, "v0_list_scan_budget", len(valid_names) + n_junk + 1000
+    )
 
     tracemalloc.start()
     try:
@@ -475,6 +484,106 @@ def test_v0_list_huge_directory_bounded_memory(monkeypatch, tmp_path):
         : v0_router.MAX_ARCHIVES_LISTED
     ]
     assert dates == expected
+
+
+def test_v0_list_scan_budget_stops_iteration(monkeypatch, tmp_path, caplog):
+    """Luna FIX round 4 on PR #231: the entry-scan budget bounds the
+    scandir loop itself.
+
+    The bounded heap and the stat() ceiling bound MEMORY and later
+    stats, but NOT scan work: before this fix the loop still examined
+    EVERY directory entry (readdir yield + suffix check + is_file() on
+    each .zip), so a very large archive directory made every allowed
+    request proportional to the full directory size. With a directory
+    far larger than the budget, the scan must stop at the budget — the
+    excess entries are never examined (not even is_file()'d) — the
+    truncation must be logged, and the response must stay well-formed:
+    the valid archives within the scanned prefix are listed,
+    newest-first.
+    """
+    import os
+
+    from service.routers import v0 as v0_router
+
+    v0_router._list_limiter.reset()
+    budget = 10
+    monkeypatch.setattr(settings, "v0_list_scan_budget", budget)
+
+    # Valid archives inside the scanned prefix: real files on disk, so
+    # the phase-2 stat pass succeeds.
+    valid_dates = [
+        "2026-01-01",
+        "2026-01-02",
+        "2026-01-03",
+        "2026-01-04",
+        "2026-01-05",
+    ]
+    for date in valid_dates:
+        (tmp_path / f"{date}.zip").write_bytes(b"PK\x03\x04fake")
+
+    # Directory far larger than the budget: 5 valid + 200 junk .zip
+    # entries (non-files), yielded by a COUNTED fake scandir.
+    n_junk = 200
+    pulled = []
+    is_file_calls = {"n": 0}
+
+    class _FakeEntry:
+        """Minimal stand-in for an os.scandir DirEntry: find_archives()
+        reads .name and calls .is_file() during the scan."""
+
+        __slots__ = ("name", "_is_file")
+
+        def __init__(self, name, is_file):
+            self.name = name
+            self._is_file = is_file
+
+        def is_file(self):
+            is_file_calls["n"] += 1
+            return self._is_file
+
+    def counted_scandir(_path):
+        def gen():
+            for date in valid_dates:
+                pulled.append(date)
+                yield _FakeEntry(f"{date}.zip", True)
+            for i in range(n_junk):
+                pulled.append(i)
+                # Junk is OLDER than every valid archive and a non-file:
+                # it must never enter the heap or be listed.
+                yield _FakeEntry(f"2000-{i:06d}.zip", False)
+
+        class _FakeDir:
+            def __enter__(self):
+                return gen()
+
+            def __exit__(self, *exc):
+                return False
+
+        return _FakeDir()
+
+    monkeypatch.setattr(os, "scandir", counted_scandir)
+    monkeypatch.setattr(settings, "archive_dir", str(tmp_path))
+
+    with caplog.at_level(logging.WARNING, logger="service.routers.v0"):
+        result = v0_router.find_archives()
+
+    # (a) The scan stopped at the budget: exactly `budget` entries were
+    # examined — is_file() IS the per-.zip-entry scan work, and it ran
+    # on exactly the first `budget` entries; the excess entries were
+    # never scanned. The loop pulls one entry past the budget as its
+    # single-entry lookahead that detects "more remain" — O(1), no scan
+    # work — so `pulled` is at most budget + 1, far below the total.
+    assert is_file_calls["n"] == budget
+    assert budget < len(pulled) <= budget + 1
+    assert len(pulled) < len(valid_dates) + n_junk
+    # (b) The truncation is recorded server-side (operators need it;
+    # the response shape is unchanged).
+    assert "truncated" in caplog.text
+    assert str(budget) in caplog.text
+    # (c) Response still well-formed: the valid archives within the
+    # scanned prefix, newest-first.
+    dates = [date for date, _size, _mtime in result]
+    assert dates == sorted(valid_dates, reverse=True)
 
 
 def test_v0_list_scan_runs_off_event_loop(monkeypatch, tmp_path):
