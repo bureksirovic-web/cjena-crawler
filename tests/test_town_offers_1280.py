@@ -132,15 +132,21 @@ def test_valpovo_lists_searches_and_prices_ladimirevci(town_client):
 
 def test_product_fallback_uses_priced_stores_and_keeps_scope(town_client):
     detail = get(town_client, f"products/{COFFEE}", town="valpovo")
-    assert all(row["min_price"] is None for row in detail["chains"])
-    assert detail["nearby_offer"]["city"] == "Petrijevci"
-    assert detail["nearby_offer"]["price"] == 2
-    assert 0 < detail["nearby_offer"]["distance_m"] < 20_000
-    assert detail["national_price_range"] == {"min": 1.5, "max": 3}
-    narrow = get(town_client, f"products/{COFFEE}", town="valpovo", radius_km=3)
-    assert narrow["nearby_offer"] is None
-    assert narrow["national_price_range"] == detail["national_price_range"]
+    # Post-merge with main #264: a priced nearby branch (Petrijevci, ~10 km)
+    # rides in chains itself with offer_scope "nearby" + settlement
+    # provenance, so the Valpovo page is no longer empty without the
+    # additive fallback keys.
+    assert [
+        (row["chain"], row["min_price"], row["offer_scope"], row["town_name"])
+        for row in detail["chains"]
+    ] == [("boso", 2.0, "nearby", "Petrijevci")]
+    assert 0 < detail["chains"][0]["distance_km"] < 20
+    assert detail["has_town_offer"] is False
+    # The additive nearby_offer/national_price_range fallback only fires
+    # when NO priced offer exists in scope or radius.
+    assert "nearby_offer" not in detail
     far = get(town_client, f"products/{FAR_ONLY}", town="valpovo")
+    assert far["chains"] == []
     assert far["nearby_offer"] is None
     assert far["national_price_range"] == {"min": 4, "max": 4}
 
@@ -153,3 +159,47 @@ def test_drenje_namesake_keeps_its_own_scope(town_client):
     assert search[0]["ean"] == OIL
     assert not other["chains"]
     assert other["nearby_offer"] is None
+
+
+def test_product_nearby_fallback_is_explicitly_geocoded_only(monkeypatch):
+    """Luna PR#262 finding: the nearby-offer query must clearly limit the
+    fallback to geocoded stores. Stores with a NULL earth_point can never be
+    matched by the earth_box predicate, so the query states that limit
+    explicitly instead of relying on implicit NULL semantics."""
+    import asyncio
+    import datetime as dt
+
+    captured: list[str] = []
+    town = {
+        "id": 1,
+        "slug": "valpovo",
+        "name": "Valpovo",
+        "municipality": "Grad Valpovo",
+        "county": "Osječko-baranjska",
+        "lat": 45.6608,
+        "lon": 18.4186,
+    }
+
+    class _CaptureDB:
+        async def fetch(self, sql, *args):
+            captured.append(sql)
+            return [{"id": 101}]
+
+        async def fetchrow(self, sql, *args):
+            captured.append(sql)
+            if "FROM cjena.towns WHERE slug" in sql:
+                return town
+            return None
+
+    monkeypatch.setattr(v2, "_v2db", lambda: _CaptureDB())
+    asyncio.run(
+        v2._product_price_fallback(
+            7, "valpovo", dt.date(2026, 12, 10), None, 20.0, False
+        )
+    )
+    nearby_sql = [sql for sql in captured if "earth_box" in sql]
+    assert nearby_sql, f"nearby query never ran; captured={captured}"
+    assert "s.earth_point IS NOT NULL" in nearby_sql[0], (
+        "nearby-offer query must explicitly exclude coordinate-less stores "
+        "(Luna PR#262: limit the fallback to geocoded stores)"
+    )

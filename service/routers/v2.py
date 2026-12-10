@@ -3424,7 +3424,15 @@ async def _product_price_fallback(
     radius_km: float,
     include_unavailable: bool,
 ) -> dict[str, Any]:
-    """Product-only fallback kept separate from local chain prices."""
+    """Product-only fallback kept separate from local chain prices.
+
+    The nearby_offer fallback is limited to GEOCODED stores: a store with a
+    NULL earth_point can never satisfy the earth_box/earth_distance
+    predicates, so the query states that limit explicitly (Luna PR#262
+    finding on #1280). Coordinate-less stores are surfaced through the
+    town/store_town mappings on the town-scoped routes instead; they are
+    deliberately not matched here, where distance_m is the ranking key.
+    """
     chain_ids = None
     if chain_codes is not None:
         chain_ids = [
@@ -3451,7 +3459,8 @@ async def _product_price_fallback(
             JOIN public.chain_products cp ON cp.chain_id = s.chain_id AND cp.id = ANY($1::int[])
             CROSS JOIN LATERAL (SELECT ll_to_earth($3, $4) AS point) center
             CROSS JOIN LATERAL ({latest_row}) p
-            WHERE s.earth_point && earth_box(center.point, $5)
+            WHERE s.earth_point IS NOT NULL
+              AND s.earth_point && earth_box(center.point, $5)
               AND earth_distance(s.earth_point, center.point) <= $5
               AND ($6::bool OR p.available IS DISTINCT FROM FALSE)
               AND {price} > 0
@@ -3519,7 +3528,9 @@ async def product_detail(
     bazna (sidrena) cijena required by NN 132/2026.
 
     If that town's price scope has no priced offer, nearby_offer identifies
-    the closest published offer within radius_km, and national_price_range
+    the closest published offer from a GEOCODED store (stores with a NULL
+    earth_point are excluded — the fallback is explicitly limited to
+    geocoded stores) within radius_km, and national_price_range
     gives the national bounds when available. Both are separate from chains.
 
     Each chain row also carries `akcija` (cjena-hr #104): the fake-discount
