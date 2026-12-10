@@ -48,13 +48,13 @@ def _cp(cp_id: int, name: str, quantity, unit: str, code: str | None = None):
     }
 
 
-def _row(cp_id: int, price: str, unit_price=None):
+def _row(cp_id: int, price: str, unit_price=None, store_id: int = 1):
     """One store's latest-price row; unit_price None or equal to the price
     reproduces the crawler's per-piece fallback (no published unit price)."""
     p = Decimal(price)
     return {
         "chain_product_id": cp_id,
-        "store_id": 1,
+        "store_id": store_id,
         "price_date": dt.date(2026, 12, 9),
         "eff_price": p,
         "regular_price": p,
@@ -77,17 +77,20 @@ def _run(aggregate, cp, row):
 # ---------------------------------------------------------------------------
 
 
-def test_piece_sold_row_publishes_no_fabricated_unit_price(aggregate):
+def test_piece_sold_pivac_row_publishes_per_egg_price(aggregate):
     # The #229-normalised shape: quantity "1" (one purchasable piece), no
-    # published unit price (unit_price falls back to the price). The name's
-    # "10/1" gives base_quantity 10, but 0,18 € is the per-egg price — the
-    # division would fabricate 0,018 €/kom. Fail closed: headline stands.
+    # published unit price (unit_price falls back to the price). Superseded
+    # on main by #245/#248: the row is priced PER EGG, so base_quantity is
+    # the retailer's own quantity 1 and unit_price_min = 0,18 € (the row's
+    # own price) is the intended publication — not the pre-#248 fabrication
+    # 0,18 / 10 = 0,018. The #801 gate still fails the placeholder and
+    # disagreement shapes closed (the tests below).
     cp = _cp(60071, "JAJA M 10/1", "1", "KOM")
     row = _run(aggregate, cp, _row(60071, "0.18"))
     assert row["min_price"] == pytest.approx(0.18)
-    assert row["base_quantity"] == pytest.approx(10)
+    assert row["base_quantity"] == pytest.approx(1)
     assert row["unit"] == "kom"
-    assert row["unit_price_min"] is None
+    assert row["unit_price_min"] == pytest.approx(0.18)
 
 
 def test_raw_placeholder_quantity_publishes_no_fabricated_unit_price(aggregate):
@@ -145,6 +148,42 @@ def test_independent_unit_price_contradicting_fails_closed(aggregate):
     row = _run(aggregate, cp, _row(1, "1.80", unit_price="0.90"))
     assert row["min_price"] == pytest.approx(1.80)
     assert row["unit_price_min"] is None
+
+
+def test_other_store_unit_price_cannot_prove_cheapest_row_scale(aggregate):
+    # Luna review FIX on PR #251 (#801 round 2): the scale proof is tied to
+    # the row that SUPPLIED min_price. Store 1 is the cheapest row (0,18 €)
+    # and publishes no unit price (per-piece fallback); store 2's row
+    # (1,80 €) publishes an independent unit price 0,018 that matches
+    # 0,18 / 10. Store 2's unit price says nothing about how store 1 prices
+    # the row (store 1 may be per-egg while store 2 is per-pack), so it
+    # must NOT prove the cheapest row's scale: the fabricated unit_price_min
+    # stays suppressed (the name-vs-quantity disagreement fails closed).
+    cp = _cp(60071, "JAJA M 10/1", "1", "KOM")
+    rows = [
+        _row(60071, "0.18", store_id=1),
+        _row(60071, "1.80", unit_price="0.018", store_id=2),
+    ]
+    out = aggregate([cp], rows, {1: "pivac"})
+    row = out["pivac"][0]
+    assert row["min_price"] == pytest.approx(0.18)
+    assert row["base_quantity"] == pytest.approx(10)
+    assert row["unit_price_min"] is None
+
+
+def test_supplier_row_own_unit_price_still_proves_scale(aggregate):
+    # Positive control for the tie: when the row that supplied min_price
+    # itself carries the matching independent unit price, the proof stands
+    # even though other rows exist (their unit prices are irrelevant).
+    cp = _cp(1, "JAJA M 10/1", "1", "KOM")
+    rows = [
+        _row(1, "4.50", unit_price="0.45", store_id=1),
+        _row(1, "5.20", store_id=2),
+    ]
+    out = aggregate([cp], rows, {1: "pivac"})
+    row = out["pivac"][0]
+    assert row["min_price"] == pytest.approx(4.50)
+    assert row["unit_price_min"] == pytest.approx(0.45)
 
 
 def test_missing_quantity_keeps_name_first_doctrine(aggregate):

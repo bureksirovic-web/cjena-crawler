@@ -909,9 +909,15 @@ def _unit_price_base_unit(
 # fabricated normalisation. Never multiply the price up to a pack total:
 # that invents a price the retailer never published.
 #
-# Proof of scale: a chain row carries its OWN unit price — different from
-# the row's prices, so not the crawler's per-piece fallback — that agrees
-# with the division. Absent that proof, the gate fires when the retailer's
+# Proof of scale: the row that SUPPLIED min_price carries its OWN unit
+# price — different from that row's prices, so not the crawler's per-piece
+# fallback — and it agrees with the division. The proof is tied to the
+# supplier row (Luna review FIX on PR #251): a DIFFERENT store's unit
+# price matching min_price / base_quantity proves nothing about the
+# cheapest row's scale — the cheapest row may be priced per piece while
+# the other store's row is genuinely per pack, so the match must not
+# release the fabricated unit_price_min. Absent the supplier row's proof,
+# the gate fires when the retailer's
 # own quantity column actively contradicts the division: a placeholder
 # fraction (cjena-hr #222: a kom quantity below 1, including a published
 # zero) or a disagreement the #482 name-first rule resolved. Either says
@@ -959,19 +965,38 @@ def _scale_unproven(
 
     ``rows`` are the chain's latest-price rows, ``canonical`` the #482
     canonical pack, ``published_unit`` the normalised sales unit. Returns
-    False when the row data proves the headline is the pack total (an
-    independent unit price agrees with the division), True when no such
-    proof exists AND the retailer's own quantity column is a placeholder
-    or contradicted the name-derived pack.
+    False when a row that supplied ``min_price`` proves the headline is
+    the pack total (that row's OWN independent unit price agrees with the
+    division), True when no such proof exists AND the retailer's own
+    quantity column is a placeholder or contradicted the name-derived
+    pack.
+
+    The proof is tied to the supplier row (Luna review FIX on PR #251):
+    only rows whose own price IS ``min_price`` can prove the scale of
+    ``min_price``. A different store's unit price matching the division
+    is not proof — it says nothing about how the cheapest row is priced
+    (per piece vs per pack), and accepting it would let the cheapest
+    row's fabricated ``unit_price_min`` through.
     """
     if base_quantity <= 0:
         return True
     want = min_price / base_quantity
-    for row in rows:
+    # The rows that supplied min_price: the division's numerator is THEIR
+    # own price, so only their own unit price can corroborate the scale.
+    suppliers = [
+        row
+        for row in rows
+        if row.get("eff_price") is not None
+        and abs(float(row["eff_price"]) - min_price) <= 1e-9
+    ]
+    for row in suppliers:
         up = row.get("unit_price")
         if up is None or float(up) <= 0:
             continue
         up = float(up)
+        # Compare against the supplier row's OWN prices: the #45 fallback
+        # signature (unit_price equal to one of them) means the chain
+        # published no unit price — not an independent statement.
         prices = [
             float(row[key])
             for key in ("regular_price", "special_price", "eff_price")
@@ -979,12 +1004,11 @@ def _scale_unproven(
         ]
         if not prices:
             continue
-        # The #45 fallback signature: unit_price equal to a price means the
-        # chain published no unit price — not an independent statement.
         if any(abs(up - p) <= max(0.01, 0.01 * up) for p in prices):
             continue
-        # The retailer's own unit price agrees with the division: the
-        # scale it states is the scale the division computes — proven.
+        # The supplier row's own unit price agrees with the division of
+        # its own price by the pack quantity: the scale it states is the
+        # scale the division computes — proven.
         if abs(up - want) <= max(0.01, 0.01 * abs(want)):
             return False
     # No independent proof. Does the row's own data actively contradict it?
