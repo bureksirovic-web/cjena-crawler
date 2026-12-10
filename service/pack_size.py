@@ -116,7 +116,7 @@ import re
 from dataclasses import dataclass, replace
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from enum import Enum
-from typing import Sequence
+from typing import Mapping, Sequence
 
 __all__ = [
     "CanonicalPack",
@@ -818,12 +818,11 @@ _NAME_SIZE_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)")
 # that is not a unit alias still never produces a candidate.
 _NAME_CASE_RE = re.compile(r"(\d{1,5})\s*[*xX×]\s*(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)")
 
-# The crawl's "N/1" pack convention in names ("JAJA M 10/1" = a pack of
-# 10): the number before "/1" is the piece count. Same bounds as the
-# router's #222 name-pack recovery (2..99) — "SVJETLO 230/1" is a model
-# number, not a pack. Only tried when the name carries no "<number>
-# <unit>" token; "1/5" (one of five) never matches because "/1" is
-# required.
+# The crawl's "N/1" pack convention in names: the number before "/1"
+# is the piece count unless the listing has stronger evidence. The
+# router's #222 name-pack recovery has the same bounds (2..99) —
+# "SVJETLO 230/1" is a model number, not a pack. Only tried when the
+# name carries no "<number> <unit>" token. "1/5" never matches.
 _NAME_SLASH_PACK_RE = re.compile(r"(?<!\d)(\d{1,4})\s*/\s*1(?![\d/])")
 _NAME_SLASH_PACK_MIN = Decimal(2)
 _NAME_SLASH_PACK_MAX = Decimal(99)
@@ -848,6 +847,10 @@ _PIECE_GOODS_RE = re.compile(
 )
 _EGGS_RE = re.compile(r"\bjaja\b", re.IGNORECASE)
 _EGG_ACCESSORY_RE = re.compile(r"\bza\s+(?:\w+\s+)?jaja\b", re.IGNORECASE)
+_PIVAC_EGG_RE = re.compile(r"\bjaj[ae]\b", re.IGNORECASE)
+_PIVAC_EGG_TRAY_RE = re.compile(
+    r"(?<![\d.,])\d{1,3}\s*(?:/1(?![\d/])|kom(?:ada?)?\b)", re.IGNORECASE
+)
 _PIECE_MULTIPACK_RE = re.compile(
     r"(?<![\d.,])(\d{1,4})\s*[x×]\s*(\d{1,4})(?=$|\W|kom\b|pcs\b)",
     re.IGNORECASE,
@@ -876,8 +879,7 @@ class CanonicalPack:
     is True when the name and the chain quantity disagreed and one side
     won — the name (cjena-hr #482), or the retailer quantity string when
     its own embedded unit is in the display unit's family (cjena-crawler
-    #217, Metro case sizes). Either way the disagreement is logged on
-    the module logger.
+    #217, Metro case sizes) or establishes a single Pivac egg (#245).
     """
 
     family: QuantityFamily | None
@@ -950,12 +952,24 @@ def _notebook_sheets(name: str) -> Decimal | None:
     return None
 
 
+def is_missing_or_fallback_unit_price(row: Mapping[str, object]) -> bool:
+    """Recognize the crawler's selling-price fallback in a stored price row."""
+    return row.get("unit_price") in (
+        None,
+        0,
+        row.get("regular_price"),
+        row.get("special_price"),
+    )
+
+
 def canonicalise_pack(
     name: str | None,
     quantity: str | None,
     unit: str | None,
     *,
     context: str | None = None,
+    chain_code: str | None = None,
+    unit_price_missing_or_fallback: bool = False,
 ) -> CanonicalPack:
     """Return the canonical pack for one crawled row (cjena-hr #482).
 
@@ -975,18 +989,19 @@ def canonicalise_pack(
     the display ``unit`` field, the retailer quantity string is the
     authoritative source for the size sold ("10 L", "15 L" cases whose
     name describes one unit, "1L ...") and wins; the disagreement is
-    logged. A bare quantity (unit field or annotation only) never
-    overrides the name. Piece counts stay with the name (cjena-hr #986):
+    logged. Piece counts normally stay with the name (cjena-hr #986):
     a notebook "52 L" token counts sheets, "N kom" multipacks and the
     "N/1" convention name the pack explicitly, and the retailer's litre
     quantity on such rows is a sheet / pack total, not a volume.
 
+    Pivac (#245) uses tray counts in the names of eggs also sold singly.
+    Explicit 1 KOM is trusted for those rows when the stored prices have
+    no distinct unit-price evidence.
+
     ``trusted`` is False when no source gives a plausible size. The
-    quantity string alone (embedded suffix or ``unit`` field) is never
-    trusted on its own — the #45 evidence gate (unit_price proving the
-    pack) stays the router's job; only the name, the name's own
-    annotations, and a same-family retailer quantity (above) are trusted
-    evidence here.
+    name, its quantity annotation, and the retailer quantity exceptions
+    above are trusted evidence here. The router handles the #45 unit-price
+    evidence gate.
 
     ``context`` is free-form text (e.g. the chain code) attached to the
     disagreement log line. Pure function: no database, no network, no
@@ -1083,6 +1098,33 @@ def canonicalise_pack(
                 if _NAME_SLASH_PACK_MIN <= pieces <= _NAME_SLASH_PACK_MAX:
                     name_candidate = (QuantityFamily.PIECE, pieces)
                     break
+
+    # #229 normalizes piece-sold Pivac eggs to 1 KOM. The tray count
+    # describes the retail packaging and must not set the sellable size.
+    if (
+        chain_code == "pivac"
+        and unit_price_missing_or_fallback
+        and quantity
+        and _parse_quantity(quantity) == (Decimal(1), "")
+        and unit is not None
+        and unit.strip().casefold() == "kom"
+        and name is not None
+        and _PIVAC_EGG_RE.search(name)
+        and not _EGG_ACCESSORY_RE.search(name)
+        and _PIVAC_EGG_TRAY_RE.search(name)
+    ):
+        return CanonicalPack(
+            family=QuantityFamily.PIECE,
+            size=Decimal(1),
+            inner_family=None,
+            inner_size=None,
+            trusted=True,
+            source="quantity",
+            disagreement=(
+                name_candidate is not None
+                and name_candidate != (QuantityFamily.PIECE, Decimal(1))
+            ),
+        )
 
     # 3) Quantity candidate: the quantity string's own unit, else the
     #    ``unit`` field, else the name's annotation family (the quantity
