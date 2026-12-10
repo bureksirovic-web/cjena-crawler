@@ -10,8 +10,8 @@ behaviours the ticket mandates:
 * MISSING-FILE SAFE — an absent (or unreadable) file yields an empty table,
   never an exception, so callers degrade to current behaviour.
 
-Fixture: a 5-row CSV inline via ``tmp_path`` (ticket #296). No database,
-no network, no crawl.
+Fixture: an inline CSV via ``tmp_path`` (ticket #296; 5 data rows + header).
+No database, no network, no crawl.
 """
 
 import importlib
@@ -23,10 +23,11 @@ import service.enrichment_names as enrichment_names
 
 REPO = Path(__file__).resolve().parents[1]
 
-#: 5-row inline fixture (ticket #296). Row 2 carries a zero-padded variant of
-#: row 1's barcode (same ``global_ean_key``, LAST row wins); row 3 is a GS1
-#: restricted-circulation code, row 4 an all-zero slot, row 5 a synthetic
-#: ``chain:id`` code — the last three carry no global key and must be skipped.
+#: Inline fixture: 5 data rows + header (the ticket's "5-row CSV"). Row 2
+#: carries a zero-padded variant of row 1's barcode (same ``global_ean_key``,
+#: LAST row wins); row 3 is a GS1 restricted-circulation code, row 4 an
+#: all-zero slot, row 5 a synthetic ``chain:id`` code — the last three carry
+#: no global key and must be skipped.
 FIXTURE_CSV = """barcode,brand,name,unit,quantity
 3850002950337,Bravo,Nektar Jabuka,L,2.00
 03850002950337,Bravo,Nektar Jabuka Zero-padded,L,2.00
@@ -129,8 +130,14 @@ def test_missing_required_column_degrades_to_empty_table(tmp_path: Path) -> None
 
 
 def test_default_path_points_at_repo_enrichment_csv() -> None:
-    """The default path is the repo's enrichment/products.csv."""
+    """The default path is the repo's enrichment/products.csv.
+
+    The path constant is asserted unconditionally; the presence check only
+    runs when the file ships with the checkout (Luna FIX on #347: the test
+    must not depend on the external file being present).
+    """
     assert (
         enrichment_names.DEFAULT_ENRICHMENT_CSV == REPO / "enrichment" / "products.csv"
     )
-    assert enrichment_names.DEFAULT_ENRICHMENT_CSV.is_file()
+    if not enrichment_names.DEFAULT_ENRICHMENT_CSV.is_file():
+        pytest.skip("enrichment/products.csv not present in this checkout")
