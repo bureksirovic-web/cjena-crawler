@@ -54,7 +54,7 @@ import re
 from ipaddress import IPv4Address, IPv6Address, ip_address
 import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from asyncpg import (
     InsufficientPrivilegeError,
@@ -1101,24 +1101,41 @@ _LATEST_PRICES_SQL = """
 # Town comparisons already know the store IDs. Use the existing unique
 # (chain_product_id, store_id, price_date) index to stop at the newest row
 # for each pair instead of reading and sorting its price history.
+_LATEST_LISTING_STORE_SQL = """
+    SELECT candidate.*
+    FROM public.prices candidate
+    WHERE candidate.chain_product_id = {listing_id}
+      AND candidate.store_id = {store_id}
+      AND candidate.price_date <= {date}::date
+    ORDER BY candidate.price_date DESC
+    LIMIT 1
+"""
+
 _SCOPED_LATEST_PRICES_SQL = """
     SELECT p.chain_product_id, p.store_id, p.price_date, {eff} AS eff_price,
            p.regular_price, p.special_price, p.unit_price,
            p.anchor_price, p.anchor_price_date, p.special_sale_type, p.best_price_30
-    FROM unnest($1::int[]) AS listing(id)
-    CROSS JOIN unnest($3::int[]) AS store(id)
-    CROSS JOIN LATERAL (
-        SELECT candidate.*
-        FROM public.prices candidate
-        WHERE candidate.chain_product_id = listing.id
-          AND candidate.store_id = store.id
-          AND candidate.price_date <= $2::date
-        ORDER BY candidate.price_date DESC
-        LIMIT 1
-    ) p
-    WHERE ($4::bool OR p.available IS DISTINCT FROM FALSE)
+    FROM unnest({listings}::int[]) AS listing(id)
+    CROSS JOIN unnest({stores}::int[]) AS store(id)
+    CROSS JOIN LATERAL ({latest_row}) p
+    WHERE ({unavailable}::bool OR p.available IS DISTINCT FROM FALSE)
     ORDER BY p.chain_product_id, p.store_id
 """
+
+
+def _scoped_latest_prices_sql(
+    listings: str, stores: str, date: str, unavailable: str
+) -> str:
+    return _SCOPED_LATEST_PRICES_SQL.format(
+        eff=_EFF.format(a="p"),
+        listings=listings,
+        stores=stores,
+        unavailable=unavailable,
+        latest_row=_LATEST_LISTING_STORE_SQL.format(
+            listing_id="listing.id", store_id="store.id", date=date
+        ),
+    )
+
 
 # Own-history rows for the fake-discount check (cjena-hr #104): every price
 # row of the product's chain products dated in [from, to) — strictly BEFORE
@@ -1158,14 +1175,14 @@ async def _latest_prices(
 ) -> list[dict[str, Any]]:
     if not chain_product_ids or store_ids == []:
         return []
-    sql = _LATEST_PRICES_SQL
+    sql = _LATEST_PRICES_SQL.format(eff=_EFF.format(a="p"))
     if store_ids is not None:
-        sql = _SCOPED_LATEST_PRICES_SQL
+        sql = _scoped_latest_prices_sql("$1", "$3", "$2", "$4")
         # ANY accepted duplicate IDs without repeating the resulting offers.
         chain_product_ids = list(dict.fromkeys(chain_product_ids))
         store_ids = list(dict.fromkeys(store_ids))
     rows = await _v2db().fetch(
-        sql.format(eff=_EFF.format(a="p")),
+        sql,
         chain_product_ids,
         date,
         store_ids,
@@ -1501,21 +1518,18 @@ def _escape_like(s: str) -> str:
     return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-async def _search_matched_product_ids(
+def _search_match_sql(
     q: str,
     limit: int,
     chain_ids: list[int] | None,
     fuzzy: bool,
     *,
-    store_ids: list[int] | None = None,
-    price_date: dt.date | None = None,
-    include_unavailable: bool = False,
-    basket_patterns: tuple[str, str] | None = None,
-    relevance: dict[int, int] | None = None,
-) -> list[tuple[int, float]]:
-    """Rank one match mode, using only eligible chain listings in a store scope."""
-    if store_ids == []:
-        return []
+    price_scope: str | None = None,
+    scoped: bool,
+    basket_patterns: tuple[str, str] | None,
+    ranked: bool,
+) -> tuple[str, list[Any]]:
+    """Build the candidate query shared by single and batched search."""
     expr = MATCH_EXPR_SQL
     rules = listing_rules(q, basket=basket_patterns is not None)
     args: list[Any] = [q, chain_ids, limit]
@@ -1545,7 +1559,7 @@ async def _search_matched_product_ids(
             if rules.anchor == "napitak":
                 args[0] = f"{rules.anchor} {fold_name(q.split()[0])}"
             tier = "3"
-        elif relevance is not None and (patterns := word_patterns(q)):
+        elif ranked and (patterns := word_patterns(q)):
             name_matches = []
             category_matches = []
             indexed_matches = []
@@ -1637,7 +1651,7 @@ async def _search_matched_product_ids(
                     f"AND {expr} ~ lower(immutable_unaccent($6))))"
                 )
     if basket_patterns is None and (
-        query_folded == "mljeko" or (relevance is not None and is_milk_query(q))
+        query_folded == "mljeko" or (ranked and is_milk_query(q))
     ):
         # Ingredient and cosmetic labels must not lead or suppress milk
         # suggestions. Any inflected milk form counts (cjena-hr#218).
@@ -1656,17 +1670,16 @@ async def _search_matched_product_ids(
             # PostgreSQL uses \y for the word boundary in these internal rules.
             args.append(pattern.replace(r"\b", r"\y"))
             predicate += f" AND {expression} {operator} ${len(args)}"
-    scope_clause = ""
-    if store_ids is not None:
-        effective_price = _EFF.format(a="p")
+    if scoped and price_scope is None:
         price_scope = _SEARCH_PRICE_SCOPE_SQL.format(
-            eff=effective_price,
+            eff=_EFF.format(a="p"),
             stores=f"${len(args) + 1}",
             date=f"${len(args) + 2}",
             unavailable=f"${len(args) + 3}",
         )
-        args.extend((store_ids, price_date, include_unavailable))
-        scope_clause = f"AND EXISTS (SELECT 1 {price_scope} OFFSET 0)"
+    scope_clause = (
+        f"AND EXISTS (SELECT 1 {price_scope} OFFSET 0)" if price_scope else ""
+    )
     eligible = f"""
         FROM public.chain_products cp
         WHERE cp.product_id IS NOT NULL
@@ -1701,6 +1714,35 @@ async def _search_matched_product_ids(
             GROUP BY product_id
             ORDER BY score DESC, product_id
         """
+    return sql, args
+
+
+async def _search_matched_product_ids(
+    q: str,
+    limit: int,
+    chain_ids: list[int] | None,
+    fuzzy: bool,
+    *,
+    store_ids: list[int] | None = None,
+    price_date: dt.date | None = None,
+    include_unavailable: bool = False,
+    basket_patterns: tuple[str, str] | None = None,
+    relevance: dict[int, int] | None = None,
+) -> list[tuple[int, float]]:
+    """Rank one match mode, using only eligible chain listings in a store scope."""
+    if store_ids == []:
+        return []
+    sql, args = _search_match_sql(
+        q,
+        limit,
+        chain_ids,
+        fuzzy,
+        scoped=store_ids is not None,
+        basket_patterns=basket_patterns,
+        ranked=relevance is not None,
+    )
+    if store_ids is not None:
+        args.extend((store_ids, price_date, include_unavailable))
     set_config = _SEARCH_FUZZY_CONFIG if fuzzy else ()
     if store_ids is not None:
         # JIT compilation can dominate these short index-driven lookups.
@@ -1829,6 +1871,31 @@ async def _build_products_response(
             )
     chain_id_to_code = await _chain_id_to_code()
 
+    return _assemble_products(
+        product_ids,
+        products,
+        cp_rows,
+        latest,
+        chain_id_to_code,
+        scoped_search=scoped_search,
+        listing_filter=listing_filter,
+        relevance=relevance,
+        history_by_cp=history_by_cp,
+    )
+
+
+def _assemble_products(
+    product_ids: list[int],
+    products: list[dict[str, Any]],
+    cp_rows: list[dict[str, Any]],
+    latest: list[dict[str, Any]],
+    chain_id_to_code: dict[int, str],
+    *,
+    scoped_search: bool,
+    listing_filter: ListingRules | None,
+    relevance: dict[int, int] | None,
+    history_by_cp: dict[int, list[tuple[int | None, HistoryRow]]] | None = None,
+) -> list[dict[str, Any]]:
     listings_by_product: dict[int, list[dict[str, Any]]] = {}
     for cp in cp_rows:
         listings_by_product.setdefault(cp["product_id"], []).append(cp)
@@ -2297,6 +2364,322 @@ async def search_products(
     if town is not None:
         body.update(store_meta)
     return body
+
+
+# The web's home grid (cjena-hr #989). A fixed profile bounds the cost of
+# this public request and keeps the response aligned with the tile order.
+_HOME_STAPLES = ("mlijeko", "kruh", "jaja", "ulje", "šećer", "brašno", "kava", "sol")
+_STAPLE_SEARCH_LIMIT = 24
+
+
+class StapleProduct(BaseModel):
+    ean: str
+    name: str
+
+
+class StapleOffer(BaseModel):
+    price: float
+    date: dt.date
+    chainCode: str
+
+
+class StapleHit(BaseModel):
+    product: StapleProduct
+    cheapest: StapleOffer
+
+
+class PricedStapleTile(BaseModel):
+    status: Literal["hit"] = "hit"
+    hit: StapleHit
+
+
+class UnpricedStapleTile(BaseModel):
+    status: Literal["no-price"] = "no-price"
+
+
+class StaplesResponse(BaseModel):
+    town: str
+    tiles: list[PricedStapleTile | UnpricedStapleTile]
+    outage: Literal[False] = False
+
+
+# Select the closest stores within the larger radius once. If the smaller
+# ring has stores it takes precedence, just as in _radius_widen_stores.
+_STAPLE_SCOPE_SQL = """
+    SELECT $2::date AS price_date,
+           CASE WHEN cardinality(mapped.ids) > 0 OR EXISTS (
+               SELECT 1 FROM cjena.store_town st WHERE st.town_slug = t.slug
+           ) THEN mapped.ids ELSE ARRAY(
+               SELECT store_id
+               FROM (
+                   SELECT store_id, meters, min(meters) OVER () AS nearest
+                   FROM (
+                       SELECT s.id AS store_id,
+                              earth_distance(s.earth_point, center.point) AS meters
+                       FROM public.stores s
+                       JOIN public.chains c ON c.id = s.chain_id
+                       WHERE s.earth_point && earth_box(center.point, $4)
+                         AND earth_distance(s.earth_point, center.point) <= $4
+                       ORDER BY meters, c.code, s.code
+                       LIMIT $5
+                   ) closest
+               ) nearby
+               WHERE meters <= $3 OR nearest > $3
+           ) END AS store_ids
+    FROM cjena.towns t
+    CROSS JOIN LATERAL (SELECT ll_to_earth(t.lat, t.lon) AS point) center
+    CROSS JOIN LATERAL (
+        SELECT ARRAY(
+            SELECT DISTINCT store_id FROM cjena.v_store_town
+            WHERE town_id = t.id AND store_id IS NOT NULL
+        ) AS ids
+    ) mapped
+    WHERE t.slug = $1
+"""
+
+_STAPLE_PRODUCT_FIELDS = (
+    "id",
+    "ean",
+    "brand",
+    "name",
+    "quantity",
+    "unit",
+    "display_name",
+)
+_STAPLE_LISTING_FIELDS = (
+    "id",
+    "chain_id",
+    "product_id",
+    "code",
+    "name",
+    "brand",
+    "category",
+    "unit",
+    "quantity",
+)
+_STAPLE_PRICE_FIELDS = (
+    "chain_product_id",
+    "store_id",
+    "price_date",
+    "eff_price",
+    "regular_price",
+    "special_price",
+    "unit_price",
+    "anchor_price",
+    "anchor_price_date",
+    "special_sale_type",
+    "best_price_30",
+)
+
+
+# The batch plans with a store array produced by SQL, so PostgreSQL cannot
+# estimate its size from a bound parameter. Use the same latest-row probes as
+# hydration; a broad scan by date can otherwise read every historical row for
+# each candidate before checking availability or moving to the next listing.
+# The leading probe skips store lookups for listings that have no price history.
+_STAPLE_LATEST_ROW_SQL = _LATEST_LISTING_STORE_SQL.format(
+    listing_id="priced_listing.chain_product_id",
+    store_id="store.id",
+    date="scope.price_date",
+)
+_STAPLE_PRICE_SCOPE_SQL = f"""
+    FROM (
+        SELECT chain_product_id FROM public.prices
+        WHERE chain_product_id = cp.id
+        LIMIT 1
+    ) priced_listing
+    CROSS JOIN unnest(scope.store_ids) AS store(id)
+    CROSS JOIN LATERAL ({_STAPLE_LATEST_ROW_SQL}) p
+    WHERE p.available IS DISTINCT FROM FALSE AND {_EFF.format(a="p")} IS NOT NULL
+"""
+
+
+def _staple_candidate_sql(index: int, query: str, args: list[Any]) -> str:
+    """One indexed search per term, with a fuzzy lookup only on a lexical miss."""
+    modes = []
+    for fuzzy in (False, True):
+        sql, params = _search_match_sql(
+            query,
+            _STAPLE_SEARCH_LIMIT,
+            None,
+            fuzzy,
+            price_scope=_STAPLE_PRICE_SCOPE_SQL,
+            scoped=True,
+            basket_patterns=None,
+            ranked=True,
+        )
+        offset = len(args)
+        # Rebind placeholders from the generated SQL, never from bound text.
+        sql = re.sub(r"\$(\d+)", lambda match: f"${offset + int(match[1])}", sql)
+        args.extend(params)
+        modes.append(sql)
+    lexical, fuzzy = modes
+    return f"""
+        SELECT {index} AS tile, match.*
+        FROM (SELECT * FROM scope WHERE cardinality(store_ids) > 0) scope
+        CROSS JOIN LATERAL (
+            WITH lexical AS MATERIALIZED ({lexical})
+            SELECT * FROM lexical
+            UNION ALL
+            SELECT * FROM ({fuzzy}) fallback WHERE NOT EXISTS (SELECT 1 FROM lexical)
+        ) match
+    """
+
+
+def _staple_batch_sql(town: str, date: dt.date) -> tuple[str, list[Any]]:
+    args: list[Any] = [
+        town,
+        date,
+        PLAN_WIDEN_RADIUS_KM * 1000,
+        PLAN_WIDEN_RADIUS_MAX_KM * 1000,
+        MAX_STORES_PER_TOWN,
+    ]
+    candidates = " UNION ALL ".join(
+        _staple_candidate_sql(index, query, args)
+        for index, query in enumerate(_HOME_STAPLES)
+    )
+    latest = _scoped_latest_prices_sql(
+        "ARRAY(SELECT id FROM listings)", "(SELECT store_ids FROM scope)", "$2", "FALSE"
+    )
+    sql = f"""
+        WITH scope AS MATERIALIZED ({_STAPLE_SCOPE_SQL}),
+        matches AS MATERIALIZED ({candidates}),
+        matched_ids AS (SELECT DISTINCT product_id FROM matches),
+        listings AS MATERIALIZED (
+            SELECT cp.*, c.code AS chain_code
+            FROM matched_ids m
+            JOIN public.chain_products cp ON cp.product_id = m.product_id
+            JOIN public.chains c ON c.id = cp.chain_id
+        )
+        SELECT ARRAY(
+            SELECT ROW(tile, product_id, tier)
+            FROM matches ORDER BY tile, tier DESC, score DESC, product_id
+        ) AS matches, ARRAY(
+            SELECT ROW(id, ean, brand, name, quantity, unit, to_jsonb(p)->>'display_name')
+            FROM matched_ids m JOIN public.products p ON p.id = m.product_id
+        ) AS products, ARRAY(
+            SELECT ROW({", ".join(_STAPLE_LISTING_FIELDS)}, chain_code)
+            FROM listings
+        ) AS listings, ARRAY(
+            SELECT ROW({", ".join(_STAPLE_PRICE_FIELDS)}) FROM ({latest}) offers
+        ) AS offers
+    """
+    return sql, args
+
+
+def _first_priced_staple(
+    products: list[dict[str, Any]],
+) -> PricedStapleTile | UnpricedStapleTile:
+    for product in products:
+        offers = [
+            offer
+            for offer in product["chains"]
+            if offer["min_price"] is not None and offer["price_date"] is not None
+        ]
+        if offers:
+            # Search emits chain rows in code order. min() preserves that
+            # order on price ties, just like the web's strict comparison.
+            cheapest = min(offers, key=lambda offer: offer["min_price"])
+            name = product["name"]
+            return PricedStapleTile(
+                hit=StapleHit(
+                    product=StapleProduct(
+                        ean=product["ean"],
+                        name=name if name is not None else product["ean"],
+                    ),
+                    cheapest=StapleOffer(
+                        price=cheapest["min_price"],
+                        date=cheapest["price_date"],
+                        chainCode=cheapest["chain"],
+                    ),
+                )
+            )
+    return UnpricedStapleTile()
+
+
+@router.get("/staples/", include_in_schema=False)
+@router.get(
+    "/staples",
+    summary="First priced town search hit for each home staple",
+    responses={503: {"description": "The batch timed out. Retry the request."}},
+)
+async def staples(
+    town: Annotated[str, Query(min_length=1, max_length=200, description="Town slug")],
+    profile: Annotated[
+        Literal["home"],
+        Query(
+            description="Tile order: mlijeko, kruh, jaja, ulje, šećer, brašno, kava, sol"
+        ),
+    ] = "home",
+) -> StaplesResponse:
+    """Return one tile per profile term, in order. Unknown towns give unpriced tiles."""
+    town = town.strip()
+    if not town:
+        raise HTTPException(status_code=422, detail="Town is required")
+    sql, args = _staple_batch_sql(town, dt.date.today())
+    try:
+        # Reuse the fixed statement's generic plan across towns. The
+        # transaction-local matching settings mirror the individual searches.
+        row = (
+            await _v2db().fetch(
+                sql,
+                *args,
+                set_config=(
+                    *_SEARCH_FUZZY_CONFIG,
+                    ("jit", "off"),
+                    ("plan_cache_mode", "force_generic_plan"),
+                ),
+            )
+        )[0]
+    except QueryCanceledError as exc:
+        raise HTTPException(
+            status_code=503, detail="Staple price search timed out"
+        ) from exc
+
+    products = [
+        dict(zip(_STAPLE_PRODUCT_FIELDS, product, strict=True))
+        for product in row["products"]
+    ]
+    chain_codes = {listing[1]: listing[-1] for listing in row["listings"]}
+    listings = [
+        dict(zip(_STAPLE_LISTING_FIELDS, listing[:-1], strict=True))
+        for listing in row["listings"]
+    ]
+    offers = [
+        dict(zip(_STAPLE_PRICE_FIELDS, offer, strict=True)) for offer in row["offers"]
+    ]
+    matches: list[dict[int, int]] = [{} for _ in _HOME_STAPLES]
+    for index, product_id, tier in row["matches"]:
+        matches[index][product_id] = tier
+
+    tiles = []
+    for query, relevance in zip(_HOME_STAPLES, matches, strict=True):
+        rules = listing_rules(query)
+        listing_filter = (
+            rules if rules.required_name or rules.excluded_category else None
+        )
+        matched_listings = [
+            listing
+            for listing in listings
+            if listing["product_id"] in relevance
+            and (
+                listing_filter is None
+                or listing_filter.accepts(listing["name"], listing["category"])
+            )
+        ]
+        assembled = _assemble_products(
+            list(relevance),
+            products,
+            matched_listings,
+            offers,
+            chain_codes,
+            scoped_search=True,
+            listing_filter=listing_filter,
+            relevance=relevance,
+        )
+        ranked = _apply_town_relevance_tiering(assembled, query)[:_STAPLE_SEARCH_LIMIT]
+        tiles.append(_first_priced_staple(ranked))
+    return StaplesResponse(town=town, tiles=tiles)
 
 
 # --------------------------------------------------------------------------
