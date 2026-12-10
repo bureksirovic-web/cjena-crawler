@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `GET /v2/search/` no longer answers HTTP 500 when the read-only pool's 2000 ms `statement_timeout` cancels a statement on the town-scope resolution (`_product_store_scope` → `_resolve_town_with_mapping` / `_town_store_ids`) or the price-assembly pass (`_build_products_response` → `_latest_prices`) under load: both steps now carry the same `except QueryCanceledError` degraded handling as the trigram-match step (#822) and return an honest empty-but-200 with `degraded: true`, which the UI renders as the partial-results notice. Prod evidence 2026-12-10 (cjena-hr#1210, S2): `q=kikiriki+maslac&town=djakovo` 500'd on a town-slug PK lookup — a millisecond query when idle — during parallel E2E load; no timeout was raised and no request volume was added. Regression tests: `tests/test_search_timeout_1210.py` (baseline priced town search + one real `QueryCanceledError` injection per unguarded step + genuine-error 500 specificity guards).
+
 - Pivac eggs sold individually now use the single-egg price on v2 product cards and shopping lists even when the name contains a tray count. `JAJA M 10/1` costs €0.18 per egg and €1.80 for ten eggs (#245).
 
 ## [0.1.5] - 2026-12-10
