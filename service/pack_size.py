@@ -985,27 +985,6 @@ def _name_pack(name: str, piece_goods: bool) -> CanonicalPack:
                 inner_quantity=inner,
                 source="name",
             )
-        # A case-format marker ("<cases> <sep> <size> <unit>") names the
-        # sellable case unambiguously even on counted goods: "PAMPERS
-        # 600*4 G" is a case of 600 x 4 g sachets (2.4 kg), not one retail
-        # piece — the sales-unit fallback must not publish the full case
-        # price as a per-piece price (#266 RC3, metro EAN refuter). Same
-        # bounds and unknown-letter rule as the non-piece branch below.
-        for match in _NAME_CASE_RE.finditer(name):
-            if measure := _UNIT_ALIASES.get(match.group(3).lower()):
-                family, multiplier = measure
-                count = int(match.group(1))
-                inner = Decimal(match.group(2).replace(",", ".")) * multiplier
-                if _plausible_size(family, count * inner) and _plausible_size(
-                    family, inner
-                ):
-                    return CanonicalPack(
-                        family=family,
-                        pack_count=count,
-                        inner_quantity=inner,
-                        source="name",
-                    )
-                return CanonicalPack()
     else:
         for match in _NAME_CASE_RE.finditer(name):
             if measure := _UNIT_ALIASES.get(match.group(3).lower()):
@@ -1368,33 +1347,5 @@ def canonicalise_pack(
             family=declared[0],
             inner_quantity=Decimal(1),
             source="sales-unit",
-        )
-
-    # A priced piece-goods row must never end with an empty pack (#266
-    # RC3): counted goods whose name carries no measured size, a published
-    # zero placeholder or a contradictory mass/volume quantity are sold as
-    # ONE piece — the declared sales unit — so the projection publishes a
-    # computed €/kom instead of silently dropping unit_price_min. A gift
-    # bag priced by the chain is a sold piece like any other; contradictory
-    # feed evidence (a measured non-piece quantity on a counted product) is
-    # flagged as a disagreement, not swallowed into a None.
-    if piece_goods and declared is not None and declared[0] is QuantityFamily.PIECE:
-        conflict = (
-            parsed is not None and value > 0 and family is not QuantityFamily.PIECE
-        )
-        if conflict:
-            logger.warning(
-                "pack size disagreement (%s): %r, %r, %r; "
-                "publishing one counted sale unit",
-                context or chain_code,
-                name,
-                quantity,
-                unit,
-            )
-        return CanonicalPack(
-            family=QuantityFamily.PIECE,
-            inner_quantity=Decimal(1),
-            source="sales-unit",
-            disagreement=conflict,
         )
     return CanonicalPack()
