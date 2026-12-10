@@ -255,6 +255,10 @@ _QUERY_NAMES = {
         "tp",
     ),
     "deterdzent": ("deterdzent", "detergent", "det"),
+    # Boso's milk listings abbreviate the word to "mlije" (cjena-hr#1142,
+    # regression #1235): "MLIJE DUKAT 1 l TRAJ.2,8% PET" must answer a
+    # "mlijeko" basket line.
+    "mlijeko": ("mlijeko", "mlije"),
 }
 # The generic term "za" is exempt only in these product-use phrases.
 _DETERGENT_USES = re.compile(r"\bza (?:rublje|pranje|posude|sude)\b")
