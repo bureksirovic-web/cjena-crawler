@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Town search narrows candidates to chains serving the town and uses indexed latest-offer lookups to avoid rescanning price history. Searches for table eggs rank them ahead of mayonnaise, chocolate eggs, egg pasta and accessories (#247).
+
 ## [0.1.5] - 2026-12-10
 
 First rolled section (#1052 in cjena-hr): it holds every entry written since the project started, including what shipped in v0.1.0–v0.1.4. Rollback tag: v0.1.4.

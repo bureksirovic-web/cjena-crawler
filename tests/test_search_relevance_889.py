@@ -81,6 +81,11 @@ def relevance_db():
             ("TUNA U SUNCOKRETOVOM ULJU 100 G", "Ulje", 0.5),
             ("MIRISNO ULJE 10 ML", "Ulje", 0.6),
             ("MASLAC 250 G", "Namirnice", 10.0),
+            ("MAJONEZA OD JAJA 165 G", "Majoneza", 0.1),
+            ("ČOKOLADNA JAJA 120 G", "Slatkiši", 0.2),
+            ("165G ZVIJEZDA MAJO DELIK TUBA", "Jaja", 0.3),
+            ("TIJESTO ŠURLICE SVJ JAJA 400 G", "Tjestenina", 0.4),
+            ("REZAČ JAJA", "Pribor", 0.5),
         ]
         values = ", ".join(
             f"({idx}, '{name}', "
@@ -108,6 +113,11 @@ def relevance_db():
             SELECT cp.id, s.id, DATE '2026-12-06', f.price
             FROM fixture f JOIN chain_products cp ON cp.code = f.code::text
             CROSS JOIN stores s;
+            UPDATE prices p SET price_date = DATE '2026-12-07'
+            FROM chain_products cp
+            WHERE cp.id = p.chain_product_id
+              AND (cp.name LIKE '%JAJA%' AND p.regular_price < 1
+                   OR cp.name = '165G ZVIJEZDA MAJO DELIK TUBA');
             GRANT USAGE ON SCHEMA public, cjena TO {provision.role};
             GRANT SELECT ON ALL TABLES IN SCHEMA public, cjena TO {provision.role};
             """,
@@ -319,3 +329,23 @@ def test_plain_staples_survive_small_limit_with_cheaper_composites(
 ):
     names = {row["name"] for row in _search(api, query, limit=2)["products"]}
     assert names == expected
+
+
+@pytest.mark.parametrize("query", ["jaja", "jajima"])
+def test_table_eggs_outrank_cheaper_newer_composites(api, query):
+    products = _search(api, query, date="2026-12-07", limit=6)["products"]
+    assert products[0]["name"] == "SVJEŽE JAJE 10 KOM"
+    assert products[0]["chains"][0]["price_date"] == "2026-12-06"
+    assert {row["name"] for row in products[1:]} == {
+        "MAJONEZA OD JAJA 165 G",
+        "ČOKOLADNA JAJA 120 G",
+        "165G ZVIJEZDA MAJO DELIK TUBA",
+        "TIJESTO ŠURLICE SVJ JAJA 400 G",
+        "REZAČ JAJA",
+    }
+    assert (
+        _search(api, "majoneza od jaja", date="2026-12-07", limit=1)["products"][0][
+            "name"
+        ]
+        == "MAJONEZA OD JAJA 165 G"
+    )
