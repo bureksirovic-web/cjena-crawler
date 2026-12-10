@@ -137,12 +137,6 @@ def _scripted_basket_db(price_rows):
     """
     return _FakeDB(
         [
-            # #1280: the basket store query now JOINs cjena.towns too, so the
-            # town-lookup marker must name the lookup's own FROM/WHERE text.
-            (
-                "FROM cjena.towns WHERE slug",
-                [{"id": 1, "slug": "zagreb", "name": "Zagreb"}],
-            ),
             (
                 "cjena.store_town st",
                 [
@@ -154,6 +148,7 @@ def _scripted_basket_db(price_rows):
                     }
                 ],
             ),
+            ("cjena.towns", [{"id": 1, "slug": "zagreb", "name": "Zagreb"}]),
             ("FROM public.products", [{"id": 501, "ean": EAN}]),
             (
                 "FROM public.chain_products",
@@ -230,6 +225,9 @@ class TestBasketEndpointShapeUnchanged:
                 # Additive key sanctioned by issue cjena-hr#562: the real
                 # public.stores.type, joined in the store_rows SELECT.
                 "store_type",
+                "offer_scope",
+                "distance_km",
+                "town_name",
             }
             assert store["complete"] is True
             assert store["total"] == 3.5  # cheapest row wins, both orders
@@ -241,6 +239,9 @@ class TestBasketEndpointShapeUnchanged:
                 "regular_price",
                 "special_price",
                 "price_date",
+                "offer_scope",
+                "distance_km",
+                "town_name",
             }
             assert item["price"] == 3.5
             assert item["special_price"] == 3.5
@@ -255,6 +256,9 @@ class TestBasketEndpointShapeUnchanged:
                     # honestly yields null ("unknown type", #562 contract).
                     "store_type": None,
                     "total": 3.5,
+                    "offer_scope": "town",
+                    "distance_km": None,
+                    "town_name": None,
                 }
             ]
             assert out["cheapest"] == out["ranking"][0]
