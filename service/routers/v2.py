@@ -51,6 +51,8 @@ import datetime as dt
 import hmac
 import math
 import re
+import time
+from collections import OrderedDict
 from ipaddress import IPv4Address, IPv6Address, ip_address
 import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
@@ -139,6 +141,73 @@ def _v2db():
     per-request cost is one attribute hit.
     """
     return settings.get_v2_db()
+
+
+# Cap for the per-worker topology lookup cache (Luna FIX, PR #236): keys are
+# one chains entry plus one per distinct town id, and the public /v2 surface
+# lets unauthenticated callers enumerate arbitrary town ids, so the dict must
+# not grow without limit. 1024 entries is a few hundred KB per worker and
+# comfortably exceeds the number of towns with stores; operators can override
+# via V2_LOOKUP_CACHE_MAX_ENTRIES.
+DEFAULT_LOOKUP_CACHE_MAX_ENTRIES = 1_024
+
+
+class _LookupCache:
+    """Small, per-worker TTL cache for immutable-ish topology lookups.
+
+    Imported store/town mappings can change, so this deliberately uses a
+    short TTL rather than pretending a worker's memory is authoritative.
+
+    Bounded (Luna FIX, PR #236): an unauthenticated caller can request
+    arbitrary distinct town ids, and an expired entry is only removed when
+    its own key is looked up again, so an unbounded dict would grow without
+    limit in every worker. Entries live in an OrderedDict — the same eviction
+    shape as the rate limiter's key map (service/ratelimit.py, PR #83
+    review): a hit marks the key most-recently-used, and an insert past the
+    cap sweeps expired entries first, then evicts the least recently used
+    one. A full cache never rejects a fresh lookup; it drops the coldest
+    entry.
+    """
+
+    def __init__(
+        self, ttl_seconds: float, max_entries: int = DEFAULT_LOOKUP_CACHE_MAX_ENTRIES
+    ) -> None:
+        self.ttl_seconds = ttl_seconds
+        self.max_entries = max_entries
+        self._values: OrderedDict[str, tuple[float, Any, Any]] = OrderedDict()
+
+    def get(self, key: str, source: Any) -> Any | None:
+        value = self._values.get(key)
+        if value is None or time.monotonic() >= value[0] or value[1] is not source:
+            self._values.pop(key, None)
+            return None
+        self._values.move_to_end(key)  # mark most-recently-used
+        return value[2]
+
+    def put(self, key: str, source: Any, value: Any) -> Any:
+        self._values[key] = (time.monotonic() + self.ttl_seconds, source, value)
+        self._values.move_to_end(key)
+        if len(self._values) > self.max_entries:
+            self._evict_to_cap()
+        return value
+
+    def _evict_to_cap(self) -> None:
+        """Shrink back to the cap: expired entries first, then least-recently-used."""
+        now = time.monotonic()
+        expired = [key for key, value in self._values.items() if now >= value[0]]
+        for key in expired:
+            del self._values[key]
+        while len(self._values) > self.max_entries:
+            self._values.popitem(last=False)
+
+    def clear(self) -> None:
+        self._values.clear()
+
+
+_lookup_cache = _LookupCache(
+    settings.v2_lookup_cache_ttl_seconds,
+    settings.v2_lookup_cache_max_entries,
+)
 
 
 # --------------------------------------------------------------------------
@@ -332,8 +401,16 @@ def _parse_eans(eans: str) -> list[str]:
 
 
 async def _chain_id_to_code() -> dict[int, str]:
-    rows = await _v2db().fetch("SELECT id, code FROM public.chains")
-    return {r["id"]: r["code"] for r in rows}
+    db = _v2db()
+    # Production keeps one pool for a worker; retaining and comparing the
+    # actual source object prevents a controlled pool rebind from receiving
+    # topology data from the previous database (even if Python reuses its id).
+    cache_key = "chain-id-to-code"
+    cached = _lookup_cache.get(cache_key, db)
+    if cached is not None:
+        return dict(cached)
+    rows = await db.fetch("SELECT id, code FROM public.chains")
+    return dict(_lookup_cache.put(cache_key, db, {r["id"]: r["code"] for r in rows}))
 
 
 async def _resolve_town(slug: str) -> dict[str, Any] | None:
@@ -348,14 +425,19 @@ async def _resolve_town(slug: str) -> dict[str, Any] | None:
 
 
 async def _town_store_ids(town_id: int) -> list[int]:
-    rows = await _v2db().fetch(
+    db = _v2db()
+    cache_key = f"town-store-ids:{town_id}"
+    cached = _lookup_cache.get(cache_key, db)
+    if cached is not None:
+        return list(cached)
+    rows = await db.fetch(
         """
         SELECT store_id FROM cjena.v_store_town
         WHERE town_id = $1 AND store_id IS NOT NULL
         """,
         town_id,
     )
-    return [r["store_id"] for r in rows]
+    return list(_lookup_cache.put(cache_key, db, [r["store_id"] for r in rows]))
 
 
 async def _resolve_town_with_mapping(slug: str) -> dict[str, Any] | None:
@@ -1108,6 +1190,14 @@ _LATEST_PRICES_SQL = """
 # Town comparisons already know the store IDs. Use the existing unique
 # (chain_product_id, store_id, price_date) index to stop at the newest row
 # for each pair instead of reading and sorting its price history.
+# Latest row per (listing, store) ON OR BEFORE the requested date:
+# `price_date <= {date}` filters out future-dated rows, `ORDER BY
+# price_date DESC LIMIT 1` picks the newest remaining one. The UNIQUE
+# (chain_product_id, store_id, price_date) constraint (service/db/psql.sql)
+# makes the ordering deterministic — at most one row per (listing, store,
+# day), so LIMIT 1 can never tie. Luna BLOCK on PR #249 asked for exactly
+# this verification; the semantics are pinned by
+# tests/test_search_work_247.py::test_latest_listing_store_lookup_picks_row_on_or_before_date.
 _LATEST_LISTING_STORE_SQL = """
     SELECT candidate.*
     FROM public.prices candidate
@@ -1513,22 +1603,22 @@ _TOMATO_OTHER_WORDS = (
 )
 _MILK_COSMETIC_WORDS = "gel|sapun|losion|spf|sampon|kupk|tus|balzam|body|maska|krema"
 _MILK_COSMETIC_RE = re.compile(r"\b(?:" + _MILK_COSMETIC_WORDS + ")")
-# As in _latest_prices, only the newest row on or before the requested date
-# can qualify. Keep the eligibility check a per-listing index probe.
+# Resolve the town's store IDs once and probe only stores in the listing's
+# chain. The latest-row index lookup avoids walking older offers when the
+# newest one is unavailable.
+_SEARCH_STORES_SQL = """
+    SELECT chain_id, array_agg(id) AS store_ids
+    FROM public.stores
+    WHERE id = ANY({stores}::int[])
+    GROUP BY chain_id
+"""
 _SEARCH_PRICE_SCOPE_SQL = """
-        FROM public.prices p
-        WHERE p.chain_product_id = cp.id
-          AND p.store_id = ANY({stores}::int[])
-          AND p.price_date <= {date}::date
+        FROM search_stores
+        CROSS JOIN LATERAL unnest(search_stores.store_ids) AS store(id)
+        CROSS JOIN LATERAL ({latest_row}) p
+        WHERE search_stores.chain_id = cp.chain_id
           AND ({unavailable}::bool OR p.available IS DISTINCT FROM FALSE)
           AND {eff} IS NOT NULL
-          AND NOT EXISTS (
-              SELECT 1 FROM public.prices newer
-              WHERE newer.chain_product_id = p.chain_product_id
-                AND newer.store_id = p.store_id
-                AND newer.price_date > p.price_date
-                AND newer.price_date <= {date}::date
-          )
 """
 
 
@@ -1699,11 +1789,24 @@ def _search_match_sql(
             # PostgreSQL uses \y for the word boundary in these internal rules.
             args.append(pattern.replace(r"\b", r"\y"))
             predicate += f" AND {expression} {operator} ${len(args)}"
+    scope_cte = ""
     if scoped and price_scope is None:
+        stores = f"${len(args) + 1}"
+        date = f"${len(args) + 2}"
+        scope_cte = (
+            "search_stores AS MATERIALIZED ("
+            + _SEARCH_STORES_SQL.format(stores=stores)
+            + ")"
+        )
+        predicate = (
+            "cp.chain_id = ANY(ARRAY(SELECT chain_id FROM search_stores))"
+            f" AND {predicate}"
+        )
         price_scope = _SEARCH_PRICE_SCOPE_SQL.format(
+            latest_row=_LATEST_LISTING_STORE_SQL.format(
+                listing_id="cp.id", store_id="store.id", date=date
+            ),
             eff=_EFF.format(a="p"),
-            stores=f"${len(args) + 1}",
-            date=f"${len(args) + 2}",
             unavailable=f"${len(args) + 3}",
         )
     scope_clause = (
@@ -1717,7 +1820,9 @@ def _search_match_sql(
           {scope_clause}
     """
     if basket_patterns is None:
+        with_scope = f"WITH {scope_cte}" if scope_cte else ""
         sql = f"""
+            {with_scope}
             SELECT cp.product_id, MAX({score}) AS score, MAX({tier}) AS tier
             {eligible}
             GROUP BY cp.product_id
@@ -1726,8 +1831,9 @@ def _search_match_sql(
         """
     else:
         # Apply the same availability gate before each retailer's cap.
+        with_scope = f"{scope_cte}," if scope_cte else ""
         sql = f"""
-            WITH matches AS (
+            WITH {with_scope} matches AS (
                 SELECT cp.chain_id, cp.product_id, MAX({score}) AS score
                 {eligible}
                 GROUP BY cp.chain_id, cp.product_id

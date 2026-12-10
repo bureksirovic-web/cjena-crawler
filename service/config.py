@@ -1,3 +1,4 @@
+import math
 import os
 from typing import TYPE_CHECKING
 
@@ -49,6 +50,13 @@ class Settings:
         self.host: str = os.getenv("HOST", "127.0.0.1")
         self.port: int = int(os.getenv("PORT", "8000"))
         self.debug: bool = os.getenv("DEBUG", "false").lower() == "true"
+        # Safe default: ONE worker (Luna FIX, PR #236 round 3). The rate
+        # limiter is per-process, so per-process limits multiply across
+        # workers; raising UVICORN_WORKERS above 1 requires shared or edge
+        # rate limiting to be configured first (issue #181 deployment
+        # prerequisite). The env override stays available for operators who
+        # meet that prerequisite.
+        self.uvicorn_workers: int = self._positive_int("UVICORN_WORKERS", "1")
         self.timezone: str = os.getenv("TIMEZONE", "Europe/Zagreb")
         self.redirect_url: str = os.getenv("REDIRECT_URL", "https://cijene.dev")
 
@@ -70,8 +78,62 @@ class Settings:
         # An unset V2_DB_DSN makes ReadOnlyDatabase.connect() refuse to start,
         # naming the variable.
         self.v2_db_dsn: str = os.getenv("V2_DB_DSN", "")
-        self.v2_db_min_connections: int = int(os.getenv("V2_DB_MIN_CONNECTIONS", "1"))
-        self.v2_db_max_connections: int = int(os.getenv("V2_DB_MAX_CONNECTIONS", "10"))
+        # Pool sizes are per uvicorn worker (issue #181; Luna FIX, PR #236:
+        # the stated default is TWO connections per worker, and the default
+        # minimum used to be 1, so four workers could open four connections
+        # before reaching the ten-connection budget). BOTH bounds now derive
+        # from the worker budget — max(1, budget // workers) — so the
+        # aggregate minimum AND maximum stay at or below the budget for any
+        # worker count. With the default ONE worker the budget yields ten
+        # per worker; that is deliberate production parity, not an oversight
+        # (Luna FIX round 6): the pre-change service ran exactly one worker
+        # with a ten-connection v2 pool, so the default pool size is
+        # unchanged by this PR. The two-per-worker figure only applied while
+        # the worker default was four (10 // 4 = 2). An operator who needs a
+        # larger budget must set both values explicitly, and any explicit
+        # pair that breaks the budget (min > max, or either bound times the
+        # worker count over the budget) fails fast at startup instead of
+        # opening more connections than allowed.
+        self.v2_db_connection_budget: int = self._positive_int(
+            "V2_DB_CONNECTION_BUDGET", "10"
+        )
+        per_worker_pool_size = max(
+            1, self.v2_db_connection_budget // self.uvicorn_workers
+        )
+        self.v2_db_max_connections: int = self._positive_int(
+            "V2_DB_MAX_CONNECTIONS", str(per_worker_pool_size)
+        )
+        self.v2_db_min_connections: int = self._positive_int(
+            "V2_DB_MIN_CONNECTIONS", str(per_worker_pool_size)
+        )
+        if self.v2_db_max_connections < self.v2_db_min_connections:
+            raise ValueError("V2_DB_MAX_CONNECTIONS must be >= V2_DB_MIN_CONNECTIONS")
+        if (
+            self.v2_db_min_connections * self.uvicorn_workers
+            > self.v2_db_connection_budget
+        ):
+            raise ValueError(
+                "V2_DB_MIN_CONNECTIONS * UVICORN_WORKERS must not exceed "
+                "V2_DB_CONNECTION_BUDGET"
+            )
+        if (
+            self.v2_db_max_connections * self.uvicorn_workers
+            > self.v2_db_connection_budget
+        ):
+            raise ValueError(
+                "V2_DB_MAX_CONNECTIONS * UVICORN_WORKERS must not exceed "
+                "V2_DB_CONNECTION_BUDGET"
+            )
+        self.v2_lookup_cache_ttl_seconds: float = self._positive_float(
+            "V2_LOOKUP_CACHE_TTL_SECONDS", "300"
+        )
+        # Cap for the per-worker topology lookup cache (Luna FIX, PR #236):
+        # the public /v2 surface lets unauthenticated callers enumerate
+        # arbitrary town ids, so the cache must stay bounded (LRU eviction
+        # past the cap; expired entries are swept first).
+        self.v2_lookup_cache_max_entries: int = self._positive_int(
+            "V2_LOOKUP_CACHE_MAX_ENTRIES", "1024"
+        )
         # Server-side statement timeout for every v2 query (plan-v2 §11).
         self.v2_statement_timeout_ms: int = int(
             os.getenv("V2_STATEMENT_TIMEOUT_MS", "2000")
@@ -134,6 +196,24 @@ class Settings:
         )
         if "*" in self.cors_origins:
             raise ValueError("CORS_ORIGINS must list explicit origins or be empty.")
+
+    @staticmethod
+    def _positive_int(name: str, default: str) -> int:
+        value = int(os.getenv(name, default))
+        if value < 1:
+            raise ValueError(f"{name} must be at least 1")
+        return value
+
+    @staticmethod
+    def _positive_float(name: str, default: str) -> float:
+        value = float(os.getenv(name, default))
+        # NaN and the infinities are not caught by `value <= 0` (both
+        # comparisons are False), and a NaN TTL would never expire a cache
+        # entry — Luna FIX round 5 on PR #236. Require a finite positive
+        # value; `math.isfinite` rejects NaN, +inf and -inf in one check.
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be a finite number greater than 0")
+        return value
 
     def get_v2_db(self) -> "ReadOnlyDatabase":
         """Get the read-only database pool used by the /v2 router."""
