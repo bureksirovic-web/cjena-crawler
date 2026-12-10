@@ -155,7 +155,8 @@ class Settings:
         self.trust_client_ip_header: bool = os.getenv(
             "TRUST_CLIENT_IP_HEADER", "0"
         ).lower() in ("1", "true")
-        # Authenticate the separate Next.js SSR identity header (#179).
+        # Authenticate Next.js SSR identity from loopback for the v2 limiter
+        # independently of the unsigned proxy trust toggle.
         self.ssr_client_ip_secret: str = os.getenv("CJENA_SSR_CLIENT_IP_SECRET", "")
 
         # --- Cjena.hr registration (issues #66/#67) — additive ---
