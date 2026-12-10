@@ -1,0 +1,46 @@
+{
+  "_comment": [
+    "Staple intent table for search ranking tiers (bureksirovic-web/cjena-crawler#265, RC2).",
+    "Loaded by service/search_relevance.py; keys are folded (fold_name) at load time, so the",
+    "Croatian display keys may carry diacritics but every pattern MUST be folded ASCII because",
+    "the SQL compares against lower(immutable_unaccent(name)). Boundaries use PostgreSQL ARE",
+    "word markers \\m \\M \\y (never \\b, which PostgreSQL rejects in these expressions).",
+    "Per entry:",
+    "  allowed_categories  regex over the folded cp.category that confirms the staple intent",
+    "                      (head-noun-at-start OR allowed category -> the high tier).",
+    "  derived_name        regex over the folded product name marking a DERIVED product",
+    "                      (s rizom, vanilin, vlazni, okus kave, kozmetika ...). Matches drop",
+    "                      the product to the LAST ranking tier; they are never filtered out.",
+    "  derived_category    same demotion, keyed on the folded cp.category.",
+    "Tiers (v2 _search_match_sql, ranked lexical mode): 4 head noun at start or allowed",
+    "category, 3 plain name match, 2 category-only match, 1 non-preferred, 0 derived/denied."
+  ],
+  "version": 1,
+  "staples": {
+    "riža": {
+      "allowed_categories": "\\m(?:riža|riže|žu|riza|rize|rizu|žitaric\\w*|zitaric\\w*|tjestenin\\w*)\\M",
+      "derived_name": "\\m(?:rizom|rižom)\\M|\\mcokol\\w*\\M|\\mcok\\M|\\mkreker\\w*\\M|\\mgrickalic\\w*\\M|\\mpahulj\\w*\\M|\\mgalet\\w*\\M|\\mkrisp\\w*\\M|\\mnapit\\w*\\M|\\mdesert\\w*\\M|\\mpuding\\w*\\M|\\mkolac\\w*\\M|\\mkeks\\w*\\M|\\mbombon\\w*\\M|\\mcips\\w*\\M|\\mcoksa\\M|na[[:space:]]+mlijek\\w*",
+      "derived_category": "\\m(?:sladic\\w*|slađic\\w*|keks\\w*|cips\\w*|napit\\w*|dezert\\w*)\\M"
+    },
+    "toaletni papir": {
+      "allowed_categories": "\\m(?:toaletn\\w*|toaletni|potrepštin\\w*|potreps tin\\w*|hidijen\\w*|higijen\\w*|papir\\w*)\\M",
+      "derived_name": "\\m(?:vlazn\\w*|vlazne|vlazni|maramic\\w*|drzac\\w*|drzaca|sapun\\w*|osvjez\\w*|cistac\\w*|kuhinj\\w*|ubruse|ubrus|salvet\\w*|micelar\\w*|micelarn\\w*)\\M",
+      "derived_category": "\\m(?:krp\\w*|ubruse|salvet\\w*|kuhinj\\w*|maramic\\w*)\\M"
+    },
+    "šećer": {
+      "allowed_categories": "\\m(?:secer\\w*|šećer\\w*|sladic\\w*|slađic\\w*|zaslađ\\w*|zaslad\\w*|brašn\\w*|brasn\\w*|pek\\w*)\\M",
+      "derived_name": "\\m(?:vanil\\w*|vanilin|vanili|vanilija|sladil\\w*|bez[[:space:]]+secera|u[[:space:]]+prahu|bombon\\w*|cokol\\w*|cok|keks\\w*|napit\\w*|sok|sokovima|sirup\\w*)\\M",
+      "derived_category": "\\m(?:napit\\w*|sladiced\\w*|sladici\\w*|keks\\w*|cokol\\w*)\\M"
+    },
+    "mlijeko": {
+      "allowed_categories": "\\m(?:mlijek\\w*|mliek\\w*|mlec\\w*|mliječn\\w*|mlijecn\\w*|proizvod\\w*[[:space:]]+od[[:space:]]+mlijeka)\\M",
+      "derived_name": "\\m(?:kozmetik\\w*|after[[:space:]]*sun|poslije[[:space:]]+suncanj|suncanj\\w*|tijel\\w*|losion|sampon\\w*|gel|kupk\\w*|tusiranj\\w*|balzam\\w*|body|maska|krema|sapun\\w*|dezodorans\\w*|cist\\w*|cisc\\w*|dojen\\w*|beba\\w*)\\M|\\mcokol\\w*\\M|\\mcok\\M|\\mkav[aeiou]\\w*|\\mpuding\\w*|\\mnamaz\\w*|\\mvafel\\w*|\\mkasic\\w*|\\msladolj\\w*|\\msladoled\\w*|\\mled[io]\\w*|\\msmut\\w*|\\msmoothie\\w*|\\mnapit\\w*|\\mkasa\\w*|\\mžitaric\\w*|\\ mzitaric\\w*|\\mgranol\\w*|\\msir\\w*|\\mskyr\\M|\\mjogur\\w*|\\mkiselo[[:space:]]+mlijeko|\\maslac\\w*|\\msirup\\w*",
+      "derived_category": "\\m(?:kozmetik\\w*|kosmetik\\w*|after[[:space:]]*sun|hidijec\\w*|hidijensk\\w*|higijen\\w*|drogerij\\w*|non[[:space:]]*food|ne[[:space:]]*hran\\w*)\\M"
+    },
+    "kava": {
+      "allowed_categories": "\\m(?:kava\\w*|kave\\W*|kawa\\w*|coffee\\w*|napitc\\w*|napitci\\w*|pihi\\w*|pica\\w*)\\M",
+      "derived_name": "\\m(?:jogurt\\w*|jogur\\w*|mirisn\\w*|za[[:space:]]+auto|auto|osvjez\\w*|osvjež\\w*|salic\\w*|šalic\\w*|soljic\\w*|mlin|aparat\\w*|uredjaj\\w*|uređaj\\w*|vrhnje|okus[[:space:]]+kav\\w*|ukus[[:space:]]+kav\\w*|okusa[[:space:]]+kav\\w*|sladoled\\w*|sirup\\w*|napitak[[:space:]]+od[[:space:]]+kav\\w*|cokol\\w*|cok|bombon\\w*|keks\\w*|liker|frappe|tort\\w*|kolac\\w*|puding\\w*|krem[[:space:]]+za|smrznut\\w*)\\M",
+      "derived_category": "\\m(?:kozmetik\\w*|kosmetik\\w*|auto|automobil\\w*|miris\\w*|osvjez\\w*|osvjež\\w*|kemij\\w*)\\M"
+    }
+  }
+}
