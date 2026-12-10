@@ -117,6 +117,7 @@ from service.pack_size import (
     _normalise_unit,
     _parse_quantity,
     canonicalise_pack,
+    is_missing_or_fallback_unit_price,
     is_notebook,
     is_piece_goods,
 )
@@ -1057,15 +1058,21 @@ def _aggregate_chains(
         head = max(chain_cps, key=lambda cp: len(cp["name"] or ""))
         base_unit, _, raw_unit = parse_base_unit(head["unit"], name=head["name"])
         published_unit = base_unit or head["unit"]
-        # cjena-hr #482: one canonical pack per product — the name is the
-        # first evidence ("330 G", "1KG", "0,5 L", "10 kom"), the chain
-        # quantity corroborates, and on disagreement the name wins (the
-        # disagreement is logged).
+        # #245: the crawler copies the selling price into an omitted unit
+        # price. Check each observation against its own price, and only
+        # use this evidence when the displayed listing supplies the prices.
+        unit_price_missing_or_fallback = code == "pivac" and all(
+            row["chain_product_id"] == head["id"]
+            and is_missing_or_fallback_unit_price(row)
+            for row in rows
+        )
         canonical = canonicalise_pack(
             name=head["name"],
             quantity=head["quantity"],
             unit=head["unit"],
             context=code,
+            chain_code=code,
+            unit_price_missing_or_fallback=unit_price_missing_or_fallback,
         )
         if (
             canonical.trusted
