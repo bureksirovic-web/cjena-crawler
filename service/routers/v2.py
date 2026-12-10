@@ -421,47 +421,74 @@ async def _resolve_town(slug: str) -> dict[str, Any] | None:
     return dict(row) if row else None
 
 
-async def _town_store_ids(town_id: int) -> list[int]:
+def _town_settlements_sql(picked: str) -> str:
+    """Settlement membership shared by store lists and price scopes."""
+    return f"""
+        WITH picked AS ({picked}),
+        seat AS (
+            SELECT *, regexp_replace(municipality, '^(Grad |Općina |Town of |Municipality of )', '', 'i')
+                      AS municipality_name
+            FROM picked
+        )
+        SELECT id, slug FROM seat
+        UNION ALL
+        SELECT member.id, member.slug
+        FROM seat
+        JOIN cjena.towns member ON member.county = seat.county
+        WHERE seat.municipality_name = seat.name AND seat.county <> ''
+          AND member.slug <> seat.slug
+          AND regexp_replace(member.municipality, '^(Grad |Općina |Town of |Municipality of )', '', 'i')
+              = seat.municipality_name
+    """
+
+
+_TOWN_SETTLEMENTS_BY_SLUG = _town_settlements_sql(
+    "SELECT * FROM cjena.towns WHERE slug = $1"
+)
+
+
+async def _town_store_rows(town_id: int) -> list[dict[str, Any]]:
     db = _v2db()
     cache_key = f"town-store-ids:{town_id}"
     cached = _lookup_cache.get(cache_key, db)
     if cached is not None:
         return list(cached)
+    settlements = _town_settlements_sql("SELECT * FROM cjena.towns WHERE id = $1")
     rows = await db.fetch(
-        """
-        SELECT store_id FROM cjena.v_store_town
-        WHERE town_id = $1 AND store_id IS NOT NULL
+        f"""
+        WITH scope AS ({settlements})
+        SELECT DISTINCT ON (mapping.store_id)
+               mapping.store_id, (mapping.town_id <> $1) AS nearby,
+               member.name AS town_name,
+               CASE WHEN mapping.town_id <> $1 THEN earth_distance(
+                   COALESCE(s.earth_point, ll_to_earth(member.lat, member.lon)),
+                   ll_to_earth(picked.lat, picked.lon)
+               ) END AS distance_m
+        FROM cjena.v_store_town mapping
+        JOIN scope ON scope.id = mapping.town_id
+        JOIN cjena.towns member ON member.id = mapping.town_id
+        JOIN cjena.towns picked ON picked.id = $1
+        JOIN public.stores s ON s.id = mapping.store_id
+        ORDER BY mapping.store_id, nearby, distance_m, member.slug
         """,
         town_id,
     )
-    return list(_lookup_cache.put(cache_key, db, [r["store_id"] for r in rows]))
+    return list(_lookup_cache.put(cache_key, db, [dict(r) for r in rows]))
+
+
+async def _town_store_ids(town_id: int) -> list[int]:
+    return [row["store_id"] for row in await _town_store_rows(town_id)]
 
 
 async def _resolve_town_with_mapping(slug: str) -> dict[str, Any] | None:
-    """cjena-hr#607: resolve the town AND, in the same query, whether it has
-    ANY cjena.store_town mapping rows.
-
-    The #181 pattern (the stores_by_town fallback in /stores/): the EXISTS
-    flag rides on the town row so it is checked independently of the
-    chains=/radius filters applied to the caller's mapping query — a
-    filtered-empty result for a town that HAS mapping rows must not trigger
-    the storeless-town fallback. One round trip; no separate EXISTS probe,
-    so a mapped town never issues geospatial SQL even when its filter
-    empties the mapped set.
-
-    The table is written ``cjena."store_town"`` (quoted) so this probe SQL
-    does not contain the bare ``cjena.store_town`` substring: the #562
-    test double picks the FIRST query containing that substring as "the
-    store query" (tests/test_storetype562.py), and an unquoted EXISTS here
-    would shadow it. Same identifier, same plan.
-    """
+    """Detect town scope mappings independently of import and chain filters."""
     row = await _v2db().fetchrow(
-        """
+        f"""
         SELECT id, slug, name, municipality, county, lat, lon,
                EXISTS (
                    SELECT 1
                    FROM cjena."store_town" st
-                   WHERE st.town_slug = cjena.towns.slug
+                   WHERE st.town_slug IN (SELECT slug FROM ({_TOWN_SETTLEMENTS_BY_SLUG}) scope)
                ) AS town_has_mapping
         FROM cjena.towns WHERE slug = $1
         """,
@@ -498,7 +525,9 @@ async def _radius_widen_stores(
         rows = await _v2db().fetch(
             """
             SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
-                   s.address AS address, s.type AS store_type
+                   s.address AS address, s.type AS store_type,
+                   s.city AS town_name,
+                   earth_distance(s.earth_point, ll_to_earth($2, $3)) AS distance_m
             FROM public.stores s
             JOIN public.chains c ON c.id = s.chain_id
             WHERE s.earth_point IS NOT NULL
@@ -971,6 +1000,7 @@ def _aggregate_chains(
     history_by_cp: dict[int, list[tuple[int | None, HistoryRow]]] | None = None,
     *,
     product_name: str | None = None,
+    locations: dict[int, dict[str, Any]] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Group per-chain-product latest-price rows into per-chain response rows.
 
@@ -1107,6 +1137,17 @@ def _aggregate_chains(
             "reference_price": _f(ref_price),
             "reference_price_date": ref_date.isoformat() if ref_date else None,
         }
+        if locations is not None:
+            representative = min(
+                (r for r in rows if r["eff_price"] is not None),
+                key=lambda r: (
+                    r["eff_price"],
+                    bool(locations.get(r["store_id"], {}).get("nearby")),
+                    r["store_id"],
+                ),
+                default=rows[0],
+            )
+            row.update(_offer_location(locations.get(representative["store_id"], {})))
         if history_by_cp is not None:
             row["akcija"] = _chain_akcija(rows, history_by_cp)
         out.setdefault(code, []).append(row)
@@ -1454,17 +1495,9 @@ async def town_stores(
     if town is None:
         raise HTTPException(status_code=404, detail=f"Town '{slug}' not found")
     chain_filter = _parse_chain_param(chains)
-    # cjena-hr#46: list the selected settlement first. A municipality seat
-    # also includes fellow settlements in its municipality and county.
-    # Registry labels can include an administrative prefix such as Grad.
     rows = await _v2db().fetch(
-        """
-        WITH picked AS (
-            SELECT name, county,
-                   regexp_replace(municipality, $5, '', 'i') AS municipality_name
-            FROM cjena.towns
-            WHERE slug = $1
-        )
+        f"""
+        WITH scope AS ({_TOWN_SETTLEMENTS_BY_SLUG})
         SELECT st.chain_code, st.store_code,
                -- cjena-hr#808: fall back to public.stores (already joined
                -- below) column-by-column; mapping-table values win where
@@ -1482,18 +1515,7 @@ async def town_stores(
         LEFT JOIN cjena.towns settlement ON settlement.slug = st.town_slug
         LEFT JOIN public.chains c ON c.code = st.chain_code
         LEFT JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
-        WHERE st.town_slug IN (
-            SELECT $1::text
-            UNION ALL
-            SELECT member.slug
-            FROM picked
-            JOIN cjena.towns member ON member.county = picked.county
-            WHERE picked.municipality_name = picked.name
-              AND picked.county <> ''
-              AND regexp_replace(member.municipality, $5, '', 'i')
-                  = picked.municipality_name
-              AND member.slug <> $1
-        )
+        WHERE st.town_slug IN (SELECT slug FROM scope)
           AND ($2::text[] IS NULL OR st.chain_code = ANY($2::text[]))
         ORDER BY (st.town_slug = $1) DESC, st.chain_code, st.store_code, st.store_key
         LIMIT $3 OFFSET $4
@@ -1502,7 +1524,6 @@ async def town_stores(
         chain_filter,
         limit,
         offset,
-        r"^(Grad |Općina |Town of |Municipality of )",
     )
     # Issue #188: `total_count` is the window count over the page query's
     # full row space (computed before LIMIT/OFFSET), so it needs no second
@@ -1631,6 +1652,7 @@ def _search_match_sql(
     scoped: bool,
     basket_patterns: tuple[str, str] | None,
     ranked: bool,
+    exclude_products: bool = False,
 ) -> tuple[str, list[Any]]:
     """Build the candidate query shared by single and batched search."""
     expr = MATCH_EXPR_SQL
@@ -1796,6 +1818,8 @@ def _search_match_sql(
     scope_clause = (
         f"AND EXISTS (SELECT 1 {price_scope} OFFSET 0)" if price_scope else ""
     )
+    if exclude_products:
+        predicate += f" AND cp.product_id <> ALL(${len(args) + 4}::int[])"
     eligible = f"""
         FROM public.chain_products cp
         WHERE cp.product_id IS NOT NULL
@@ -1846,6 +1870,7 @@ async def _search_matched_product_ids(
     price_date: dt.date | None = None,
     include_unavailable: bool = False,
     basket_patterns: tuple[str, str] | None = None,
+    exclude_product_ids: list[int] | None = None,
     relevance: dict[int, int] | None = None,
 ) -> list[tuple[int, float]]:
     """Rank one match mode, using only eligible chain listings in a store scope."""
@@ -1859,9 +1884,12 @@ async def _search_matched_product_ids(
         scoped=store_ids is not None,
         basket_patterns=basket_patterns,
         ranked=relevance is not None,
+        exclude_products=bool(exclude_product_ids),
     )
     if store_ids is not None:
         args.extend((store_ids, price_date, include_unavailable))
+    if exclude_product_ids:
+        args.append(exclude_product_ids)
     set_config = _SEARCH_FUZZY_CONFIG if fuzzy else ()
     if store_ids is not None:
         # JIT compilation can dominate these short index-driven lookups.
@@ -1877,27 +1905,233 @@ async def _search_matched_product_ids(
     return [(r["product_id"], float(r["score"])) for r in rows]
 
 
+class OfferLocation(BaseModel):
+    offer_scope: Literal["town", "nearby"] = Field(
+        description="Whether the quoted store is in the selected settlement or elsewhere."
+    )
+    distance_km: float | None = Field(
+        default=None,
+        description="Straight-line distance from the selected settlement centre, if known.",
+    )
+    town_name: str | None = Field(
+        default=None, description="Settlement of the quoted store."
+    )
+
+
+def _offer_response_schema(**properties: Any) -> dict[str, Any]:
+    return {
+        "responses": {
+            "200": {
+                "content": {
+                    "application/json": {
+                        "schema": {"type": "object", "properties": properties}
+                    }
+                }
+            }
+        }
+    }
+
+
+_OFFER_FIELDS = {
+    "type": "object",
+    "properties": OfferLocation.model_json_schema()["properties"],
+}
+_PRODUCT_OFFERS = {"type": "array", "items": _OFFER_FIELDS}
+_PRODUCT_OFFER_PROPERTIES = {
+    "chains": _PRODUCT_OFFERS,
+    "has_town_offer": {
+        "type": "boolean",
+        "description": "At least one priced store in the selected settlement itself.",
+    },
+}
+
+_BASKET_STORES = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {**_OFFER_FIELDS["properties"], "items": _PRODUCT_OFFERS},
+    },
+}
+
+
+def _offer_location(store: dict[str, Any]) -> dict[str, Any]:
+    meters = store.get("distance_m")
+    return {
+        "offer_scope": "nearby" if store.get("nearby") else "town",
+        "distance_km": round(float(meters) / 1000, 2) if meters is not None else None,
+        "town_name": store.get("town_name"),
+    }
+
+
+@dataclasses.dataclass
+class _TownOfferScope:
+    town: dict[str, Any]
+    stores: dict[int, dict[str, Any]]
+    chain_codes: list[str] | None
+    nearby: dict[int, dict[str, Any]] | None = None
+
+    async def nearby_stores(self) -> dict[int, dict[str, Any]]:
+        if self.nearby is None:
+            rows = (
+                await _nearby_offer_stores(self.town, self.chain_codes)
+                if self.town.get("town_has_mapping")
+                else []
+            )
+            self.nearby = {row["store_id"]: row for row in rows}
+        return self.nearby
+
+
+async def _nearby_offer_stores(
+    town: dict[str, Any], chain_codes: list[str] | None
+) -> list[dict[str, Any]]:
+    if town.get("lat") is None or town.get("lon") is None:
+        return []
+    db = _v2db()
+    cache_key = f"nearby-offer-stores:{town['id']}"
+    candidates = _lookup_cache.get(cache_key, db)
+    if candidates is None:
+        candidates = await _fetch_nearby_offer_stores(db, town)
+        _lookup_cache.put(cache_key, db, candidates)
+    return [
+        row
+        for row in candidates
+        if chain_codes is None or row["chain_code"] in chain_codes
+    ]
+
+
+async def _fetch_nearby_offer_stores(
+    db: Any, town: dict[str, Any]
+) -> list[dict[str, Any]]:
+    rows = await db.fetch(
+        """
+        WITH nearby AS (
+            SELECT s.id AS store_id,
+                   earth_distance(s.earth_point, ll_to_earth($2, $3)) AS distance_m,
+                   COALESCE(NULLIF(s.city, ''), mapped.name) AS town_name
+            FROM public.stores s
+            LEFT JOIN LATERAL (
+                SELECT t.name
+                FROM cjena."store_town" st
+                JOIN cjena.towns t ON t.slug = st.town_slug
+                JOIN public.chains c ON c.code = st.chain_code
+                WHERE c.id = s.chain_id AND st.store_code = s.code
+                  AND NULLIF(s.city, '') IS NULL
+                ORDER BY st.store_key
+                LIMIT 1
+            ) mapped ON TRUE
+            WHERE s.earth_point && earth_box(ll_to_earth($2, $3), $1)
+              AND earth_distance(s.earth_point, ll_to_earth($2, $3)) <= $1
+            UNION ALL
+            SELECT s.id, centroid.distance_m, centroid.name
+            FROM (
+                SELECT slug, name,
+                       earth_distance(ll_to_earth(lat, lon), ll_to_earth($2, $3)) AS distance_m
+                FROM cjena.towns
+                WHERE ll_to_earth(lat, lon) && earth_box(ll_to_earth($2, $3), $1)
+                  AND earth_distance(ll_to_earth(lat, lon), ll_to_earth($2, $3)) <= $1
+            ) centroid
+            JOIN cjena."store_town" st ON st.town_slug = centroid.slug
+            JOIN public.chains c ON c.code = st.chain_code
+            JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
+            WHERE s.earth_point IS NULL
+        )
+        SELECT DISTINCT ON (n.store_id) n.store_id, n.distance_m, n.town_name,
+               c.code AS chain_code, s.code AS store_code, s.address,
+               s.type AS store_type, TRUE AS nearby, TRUE AS outside_town_scope
+        FROM nearby n
+        JOIN public.stores s ON s.id = n.store_id
+        JOIN public.chains c ON c.id = s.chain_id
+        ORDER BY n.store_id, n.distance_m, n.town_name
+        """,
+        20_000.0,
+        _f(town["lat"]),
+        _f(town["lon"]),
+    )
+    return [dict(row) for row in rows]
+
+
 async def _product_store_scope(
     town_slug: str,
     chain_codes: list[str] | None,
     store_meta: dict[str, Any],
-) -> list[int]:
+) -> _TownOfferScope:
     store_meta.update(store_source="store_town", radius_km=None, radius_widened=False)
     town = await _resolve_town_with_mapping(town_slug)
     if town is None:
         raise HTTPException(status_code=404, detail=f"Town '{town_slug}' not found")
-    store_ids = await _town_store_ids(town["id"])
-    if store_ids or town.get("town_has_mapping"):
-        return store_ids
-    # Preserve the storeless-town radius fallback from cjena-hr#607.
-    rows, radius_km, radius_widened = await _radius_widen_stores(town, chain_codes)
-    if rows:
-        store_meta.update(
-            store_source="town_radius",
-            radius_km=radius_km,
-            radius_widened=radius_widened,
+    rows = await _town_store_rows(town["id"])
+    if not rows and not town.get("town_has_mapping"):
+        # Preserve the storeless-town 15/30 km rings from cjena-hr#607.
+        rows, radius_km, radius_widened = await _radius_widen_stores(town, chain_codes)
+        if rows:
+            rows = [dict(row, nearby=True) for row in rows]
+            store_meta.update(
+                store_source="town_radius",
+                radius_km=radius_km,
+                radius_widened=radius_widened,
+            )
+    return _TownOfferScope(town, {row["store_id"]: row for row in rows}, chain_codes)
+
+
+async def _nearby_prices_for_missing(
+    scope: _TownOfferScope,
+    key_by_listing: dict[int, Any],
+    latest: list[dict[str, Any]],
+    date: dt.date,
+    include_unavailable: bool,
+) -> list[dict[str, Any]]:
+    priced = {
+        key_by_listing.get(row["chain_product_id"])
+        for row in latest
+        if row["eff_price"] is not None
+    }
+    missing = [cid for cid, key in key_by_listing.items() if key not in priced]
+    if not missing:
+        return []
+    stores = await scope.nearby_stores()
+    store_ids = [sid for sid in stores if sid not in scope.stores]
+    if not store_ids:
+        return []
+
+    latest_row = _LATEST_LISTING_STORE_SQL.format(
+        listing_id="listing.id", store_id="store.id", date="$2"
+    )
+    eff = _EFF.format(a="p")
+    rows = await _v2db().fetch(
+        f"""
+        SELECT p.chain_product_id, p.store_id, p.price_date, {eff} AS eff_price,
+               p.regular_price, p.special_price, p.unit_price,
+               p.anchor_price, p.anchor_price_date, p.special_sale_type, p.best_price_30
+        FROM public.chain_products listing
+        JOIN public.stores store ON store.chain_id = listing.chain_id
+        CROSS JOIN LATERAL ({latest_row}) p
+        WHERE listing.id = ANY($1::int[]) AND store.id = ANY($3::int[])
+          AND ($4::bool OR p.available IS DISTINCT FROM FALSE)
+          AND {eff} IS NOT NULL
+        """,
+        missing,
+        date,
+        store_ids,
+        include_unavailable,
+    )
+    # Pick a concrete branch per item. Within that branch the cheapest
+    # listing wins, with stable IDs breaking ties.
+    nearest: dict[Any, dict[str, Any]] = {}
+
+    def rank(row: dict[str, Any]) -> tuple[Any, ...]:
+        return (
+            stores[row["store_id"]]["distance_m"],
+            row["eff_price"],
+            row["store_id"],
+            row["chain_product_id"],
         )
-    return [r["store_id"] for r in rows]
+
+    for row in rows:
+        key = key_by_listing[row["chain_product_id"]]
+        current = nearest.get(key)
+        if current is None or rank(row) < rank(current):
+            nearest[key] = dict(row)
+    return list(nearest.values())
 
 
 async def _build_products_response(
@@ -1912,6 +2146,7 @@ async def _build_products_response(
     store_ids: list[int] | None = None,
     listing_filter: ListingRules | None = None,
     relevance: dict[int, int] | None = None,
+    scope: _TownOfferScope | None = None,
 ) -> list[dict[str, Any]]:
     """Assemble product payloads with per-chain town-scoped prices.
 
@@ -1928,9 +2163,10 @@ async def _build_products_response(
         return []
     scoped_search = store_ids is not None
     if town_slug is not None and store_ids is None:
-        store_ids = await _product_store_scope(
+        scope = await _product_store_scope(
             town_slug, chain_codes, store_meta if store_meta is not None else {}
         )
+        store_ids = list(scope.stores)
 
     chain_ids: list[int] | None = None
     if chain_codes is not None:
@@ -1967,6 +2203,38 @@ async def _build_products_response(
     latest = await _latest_prices(
         [cp["id"] for cp in cp_rows], date, store_ids, include_unavailable
     )
+    locations = scope.stores if scope is not None else None
+    if scope is not None:
+        ean_by_id = {p["id"]: global_ean_key(p["ean"]) or p["id"] for p in products}
+        nearby_prices = await _nearby_prices_for_missing(
+            scope,
+            {row["id"]: ean_by_id[row["product_id"]] for row in cp_rows},
+            latest,
+            date,
+            include_unavailable,
+        )
+        if nearby_prices:
+            # Drop unpriced local rows for products now carrying a nearby offer.
+            nearby_listing_ids = {row["chain_product_id"] for row in nearby_prices}
+            nearby_items = {
+                ean_by_id[cp["product_id"]]
+                for cp in cp_rows
+                if cp["id"] in nearby_listing_ids
+            }
+            unpriced_listings = {
+                cp["id"]
+                for cp in cp_rows
+                if ean_by_id[cp["product_id"]] in nearby_items
+            }
+            latest = [
+                row
+                for row in latest
+                if row["chain_product_id"] not in unpriced_listings
+            ]
+            latest.extend(nearby_prices)
+            locations = (scope.nearby or {}) | scope.stores
+            if store_ids is not None:
+                store_ids = store_ids + [row["store_id"] for row in nearby_prices]
     history_by_cp: dict[int, list[tuple[int | None, HistoryRow]]] | None = None
     if with_akcija:
         history_by_cp = {}
@@ -2000,6 +2268,7 @@ async def _build_products_response(
         listing_filter=listing_filter,
         relevance=relevance,
         history_by_cp=history_by_cp,
+        locations=locations,
     )
 
 
@@ -2014,6 +2283,7 @@ def _assemble_products(
     listing_filter: ListingRules | None,
     relevance: dict[int, int] | None,
     history_by_cp: dict[int, list[tuple[int | None, HistoryRow]]] | None = None,
+    locations: dict[int, dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     listings_by_product: dict[int, list[dict[str, Any]]] = {}
     for cp in cp_rows:
@@ -2042,12 +2312,29 @@ def _assemble_products(
         cps = [cp for pid in pids for cp in listings_by_product[pid]]
         prices = [row for pid in pids for row in latest_by_product.get(pid, ())]
         grouped = _aggregate_chains(
-            cps, prices, chain_id_to_code, history_by_cp, product_name=product["name"]
+            cps,
+            prices,
+            chain_id_to_code,
+            history_by_cp,
+            product_name=product["name"],
+            locations=locations,
         )
         chains_rows = [row for code in sorted(grouped) for row in grouped[code]]
         payload = _product_payload(product, chains_rows)
+        if locations is not None:
+            payload["has_town_offer"] = any(
+                row["eff_price"] is not None
+                and not locations.get(row["store_id"], {}).get("nearby")
+                for row in prices
+            )
+
         if relevance is not None:
             payload["_search_tier"] = max(relevance.get(pid, 0) for pid in pids)
+            if locations is not None and prices:
+                payload["_outside_town_scope"] = all(
+                    locations.get(row["store_id"], {}).get("outside_town_scope")
+                    for row in prices
+                )
         raw_name = payload["name"]
         if not raw_name or (
             listing_filter is not None and not listing_filter.accepts(raw_name, None)
@@ -2381,7 +2668,16 @@ def _apply_town_relevance_tiering(
     )
 
 
-@router.get("/search/", summary="Search products by name (public)")
+@router.get(
+    "/search/",
+    summary="Search products by name (public)",
+    openapi_extra=_offer_response_schema(
+        products={
+            "type": "array",
+            "items": {"type": "object", "properties": _PRODUCT_OFFER_PROPERTIES},
+        }
+    ),
+)
 async def search_products(
     q: str = Query(
         ...,
@@ -2401,9 +2697,9 @@ async def search_products(
 ) -> dict[str, Any]:
     """Search folded product names, with trigram suggestions as a fallback.
 
-    Town-scoped candidates need a price at one of the selected stores as of
-    the requested date. Town results retain the accessory, recency and
-    price tiers. Standalone tomato searches place fresh produce first.
+    Town-scoped candidates use the settlement and municipality-seat stores
+    first. Nearby offers within 20 km can fill the remaining result slots.
+    Town results retain the accessory, recency and price tiers. Standalone tomato searches place fresh produce first.
     """
     if not q.strip():
         return {
@@ -2434,10 +2730,12 @@ async def search_products(
     rules = listing_rules(query)
     store_meta: dict[str, Any] = {}
     degraded = False
+    scope: _TownOfferScope | None = None
     store_ids: list[int] | None = None
     if town is not None:
         try:
-            store_ids = await _product_store_scope(town, chain_codes, store_meta)
+            scope = await _product_store_scope(town, chain_codes, store_meta)
+            store_ids = list(scope.stores)
         except QueryCanceledError:
             # cjena-hr#1210 (S2): under pool/timeout saturation even the
             # trivial town-slug PK lookup in _product_store_scope can be
@@ -2469,11 +2767,13 @@ async def search_products(
     # Price assembled from current town offers breaks relevance ties. Give
     # small staple searches room to compare several equally relevant offers.
     ranked_staple = town is not None and staple_name_patterns(query) is not None
+    local_ids: set[int] = set()
     for use_fuzzy in match_modes:
+        match_limit = max(limit, 12) if ranked_staple and not use_fuzzy else limit
         try:
             matched = await _search_matched_product_ids(
                 query,
-                max(limit, 12) if ranked_staple and not use_fuzzy else limit,
+                match_limit,
                 chain_ids,
                 use_fuzzy,
                 store_ids=store_ids,
@@ -2486,6 +2786,25 @@ async def search_products(
             continue
         # A completed fuzzy lookup can recover from a lexical timeout.
         degraded = False
+        local_ids = {pid for pid, _ in matched}
+        if scope is not None and len(matched) < limit:
+            try:
+                nearby = await scope.nearby_stores()
+                nearby_ids = [sid for sid in nearby if sid not in scope.stores]
+                if nearby_ids:
+                    matched += await _search_matched_product_ids(
+                        query,
+                        limit - len(matched),
+                        chain_ids,
+                        use_fuzzy,
+                        store_ids=nearby_ids,
+                        price_date=effective_date,
+                        include_unavailable=include_unavailable,
+                        exclude_product_ids=list(local_ids),
+                        relevance=relevance,
+                    )
+            except QueryCanceledError:
+                degraded = True
         if matched:
             fuzzy_match = use_fuzzy
             break
@@ -2498,6 +2817,7 @@ async def search_products(
             chain_codes,
             include_unavailable,
             store_ids=store_ids,
+            scope=scope,
             listing_filter=rules
             if rules.required_name or rules.excluded_category
             else None,
@@ -2514,9 +2834,12 @@ async def search_products(
         degraded = True
         products = []
     if town is not None:
-        products = _apply_town_relevance_tiering(products, query)[:limit]
+        products = _apply_town_relevance_tiering(products, query)
+        products.sort(key=lambda product: product.get("_outside_town_scope", False))
+        products = products[:limit]
     for product in products:
         product.pop("_search_tier", None)
+        product.pop("_outside_town_scope", None)
     body: dict[str, Any] = {
         "query": q,
         "town": town,
@@ -2573,10 +2896,12 @@ class StaplesResponse(BaseModel):
 
 # Select the closest stores within the larger radius once. If the smaller
 # ring has stores it takes precedence, just as in _radius_widen_stores.
-_STAPLE_SCOPE_SQL = """
+_STAPLE_SCOPE_SQL = f"""
+    WITH settlements AS ({_TOWN_SETTLEMENTS_BY_SLUG})
     SELECT $2::date AS price_date,
            CASE WHEN cardinality(mapped.ids) > 0 OR EXISTS (
-               SELECT 1 FROM cjena.store_town st WHERE st.town_slug = t.slug
+               SELECT 1 FROM cjena.store_town st
+               WHERE st.town_slug IN (SELECT slug FROM settlements)
            ) THEN mapped.ids ELSE ARRAY(
                SELECT store_id
                FROM (
@@ -2599,7 +2924,7 @@ _STAPLE_SCOPE_SQL = """
     CROSS JOIN LATERAL (
         SELECT ARRAY(
             SELECT DISTINCT store_id FROM cjena.v_store_town
-            WHERE town_id = t.id AND store_id IS NOT NULL
+            WHERE town_id IN (SELECT id FROM settlements) AND store_id IS NOT NULL
         ) AS ids
     ) mapped
     WHERE t.slug = $1
@@ -2909,6 +3234,7 @@ async def products_list(
 @router.get(
     "/products/{ean}/",
     summary="Product detail with town-scoped per-chain prices (public)",
+    openapi_extra=_offer_response_schema(**_PRODUCT_OFFER_PROPERTIES),
 )
 async def product_detail(
     ean: str,
@@ -3454,6 +3780,9 @@ async def freshness() -> dict[str, Any]:
 @router.get(
     "/basket/",
     summary="Basket comparison across a town's stores (public)",
+    openapi_extra=_offer_response_schema(
+        stores=_BASKET_STORES, ranking=_PRODUCT_OFFERS
+    ),
 )
 async def basket(
     town: str = Query(..., description="Town slug (required)"),
@@ -3485,29 +3814,33 @@ async def basket(
             detail=f"Basket is limited to {MAX_BASKET_ITEMS} items",
         )
 
-    # cjena-hr#607: mapping-existence rides on the town row (#181 pattern);
-    # a chains= filter emptying a mapped town must not widen.
+    chain_filter = _parse_chain_param(chains)
     t = await _resolve_town_with_mapping(town)
     if t is None:
         raise HTTPException(status_code=404, detail=f"Town '{town}' not found")
-
-    chain_filter = _parse_chain_param(chains)
-    store_rows = await _v2db().fetch(
-        """
+    mapped_rows = await _v2db().fetch(
+        f"""
+        WITH scope AS ({_TOWN_SETTLEMENTS_BY_SLUG})
         SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
-               COALESCE(s.address, st.address) AS address,
-               s.type AS store_type
+               COALESCE(s.address, st.address) AS address, s.type AS store_type,
+               st.town_slug <> $1 AS nearby, member.name AS town_name,
+               CASE WHEN st.town_slug <> $1 THEN earth_distance(
+                   COALESCE(s.earth_point, ll_to_earth(member.lat, member.lon)),
+                   ll_to_earth(picked.lat, picked.lon)
+               ) END AS distance_m
         FROM cjena.store_town st
+        JOIN cjena.towns member ON member.slug = st.town_slug
+        JOIN cjena.towns picked ON picked.slug = $1
         JOIN public.chains c ON c.code = st.chain_code
         JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
-        WHERE st.town_slug = $1
+        WHERE st.town_slug IN (SELECT slug FROM scope)
           AND ($2::text[] IS NULL OR c.code = ANY($2::text[]))
-        ORDER BY c.code, s.code
+        ORDER BY c.code, s.code, (st.town_slug = $1) DESC, st.store_key
         """,
         town,
         chain_filter,
     )
-    store_rows = [dict(r) for r in store_rows]
+    store_rows: list[dict[str, Any]] = [dict(r) for r in mapped_rows]
     # cjena-crawler#113: store_town can map the same physical store more
     # than once (Zagreb has two rows for tommy:10142 — store_keys
     # "tommy:10142" and "tommy:10142#2" — both resolving to the same
@@ -3524,35 +3857,21 @@ async def basket(
             seen_store_ids.add(sid)
             deduped_store_rows.append(r)
     store_rows = deduped_store_rows
-    # cjena-hr#607 (GOAL F2 "never an empty page"): a storeless town must
-    # not dead-end here — widen to the geospatial fallback exactly like
-    # POST /basket/plan/ (#130): only when the town genuinely has NO
-    # store_town mapping rows (#181: a chains= filter emptying a mapped
-    # town stays empty), the town has coordinates, and the 15 km then
-    # 30 km rings find stores. The fallback keys are additive.
-    store_source = "store_town"
-    fallback_radius_km: float | None = None
-    radius_widened = False
+    store_meta: dict[str, Any] = dict(
+        store_source="store_town", radius_km=None, radius_widened=False
+    )
     if not store_rows and not t.get("town_has_mapping"):
-        radius_rows, fallback_radius_km, radius_widened = await _radius_widen_stores(
-            t, chain_filter
-        )
-        if radius_rows:
-            store_rows = radius_rows
-            store_source = "town_radius"
-    if not store_rows:
-        return {
-            "town": town,
-            "town_name": t["name"],
-            "items_requested": len(ean_list),
-            "stores": [],
-            "ranking": [],
-            "cheapest": None,
-            "store_source": store_source,
-            "radius_km": fallback_radius_km,
-            "radius_widened": radius_widened,
-            "note": "No stores mapped to this town (or no stores imported yet).",
-        }
+        rows, radius_km, radius_widened = await _radius_widen_stores(t, chain_filter)
+        if rows:
+            store_rows = [dict(row, nearby=True) for row in rows]
+            store_meta.update(
+                store_source="town_radius",
+                radius_km=radius_km,
+                radius_widened=radius_widened,
+            )
+    scope = _TownOfferScope(
+        t, {row["store_id"]: row for row in store_rows}, chain_filter
+    )
 
     # Resolve EANs → product ids; report unknown EANs instead of failing.
     prod_rows = await _v2db().fetch(
@@ -3578,6 +3897,26 @@ async def basket(
         price_rows = await _latest_prices(
             list(ean_by_cp.keys()), today, store_ids, include_unavailable
         )
+
+    nearby_prices = await _nearby_prices_for_missing(
+        scope, ean_by_cp, price_rows, today, include_unavailable
+    )
+    nearby = scope.nearby or {}
+    nearby_ids = dict.fromkeys(row["store_id"] for row in nearby_prices)
+    store_rows.extend(nearby[sid] for sid in nearby_ids)
+    price_rows.extend(nearby_prices)
+    locations = nearby | scope.stores
+    if not store_rows:
+        return {
+            "town": town,
+            "town_name": t["name"],
+            "items_requested": len(ean_list),
+            "stores": [],
+            "ranking": [],
+            "cheapest": None,
+            **store_meta,
+            "note": "No stores mapped to this town (or no stores imported yet).",
+        }
 
     # (store_id, ean) → price row. cjena-crawler#36: when several retailer
     # codes map to one global product, the same key can appear more than
@@ -3617,6 +3956,9 @@ async def basket(
                         "regular_price": _f(row["regular_price"]),
                         "special_price": _f(row["special_price"]),
                         "price_date": row["price_date"].isoformat(),
+                        **_offer_location(
+                            locations.get(sr["store_id"], {"town_name": t["name"]})
+                        ),
                     }
                 )
         stores_out.append(
@@ -3634,6 +3976,9 @@ async def basket(
                 # value — some rows are null in the live data too (e.g.
                 # mueller), per the issue's data caveats.
                 "store_type": sr.get("store_type"),
+                **_offer_location(
+                    locations.get(sr["store_id"], {"town_name": t["name"]})
+                ),
                 "complete": complete,
                 "missing_count": len(missing),
                 "missing_eans": missing,
@@ -3659,6 +4004,9 @@ async def basket(
             # the matching `stores` row (public.stores.type via #562).
             "store_type": s["store_type"],
             "total": s["total"],
+            "offer_scope": s["offer_scope"],
+            "distance_km": s["distance_km"],
+            "town_name": s["town_name"],
         }
         for s in sorted(
             (s for s in stores_out if s["complete"]),
@@ -3674,11 +4022,7 @@ async def basket(
         "stores": stores_out,
         "ranking": ranking,
         "cheapest": ranking[0] if ranking else None,
-        # cjena-hr#607: additive store-source keys, same conventions as
-        # POST /basket/plan/ (store_source/radius_km/radius_widened).
-        "store_source": store_source,
-        "radius_km": fallback_radius_km,
-        "radius_widened": radius_widened,
+        **store_meta,
         "rule": "Incomplete stores (missing_count > 0) never enter the ranking; total is null.",
     }
 
@@ -4210,7 +4554,8 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
     store_rows = [
         dict(r)
         for r in await _v2db().fetch(
-            """
+            f"""
+            WITH scope AS ({_TOWN_SETTLEMENTS_BY_SLUG})
             SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
                    COALESCE(s.address, st.address) AS address,
                    s.type AS store_type,
@@ -4218,7 +4563,7 @@ async def basket_plan(payload: BasketPlanRequest) -> dict[str, Any]:
             FROM cjena.store_town st
             JOIN public.chains c ON c.code = st.chain_code
             JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
-            WHERE st.town_slug = $1
+            WHERE st.town_slug IN (SELECT slug FROM scope)
               AND ($2::text[] IS NULL OR c.code = ANY($2::text[]))
             ORDER BY c.code, s.code
             """,
@@ -4725,7 +5070,8 @@ async def basket_compare_trip(
     store_rows = [
         dict(r)
         for r in await _v2db().fetch(
-            """
+            f"""
+            WITH scope AS ({_TOWN_SETTLEMENTS_BY_SLUG})
             SELECT s.id AS store_id, c.code AS chain_code, s.code AS store_code,
                    COALESCE(s.address, st.address) AS address,
                    s.type AS store_type,
@@ -4733,7 +5079,7 @@ async def basket_compare_trip(
             FROM cjena.store_town st
             JOIN public.chains c ON c.code = st.chain_code
             JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
-            WHERE st.town_slug = $1
+            WHERE st.town_slug IN (SELECT slug FROM scope)
             ORDER BY c.code, s.code
             """,
             town,
