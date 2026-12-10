@@ -382,15 +382,17 @@ async def _resolve_stores(
         return [dict(row) for row in rows]
 
     rows = await v2mod._v2db().fetch(
-        """
+        f"""
+        WITH town_scope AS ({v2mod._TOWN_SCOPE_BY_SLUG})
         SELECT s.id AS store_id, c.id AS chain_id, c.code AS chain_code,
                s.code AS store_code,
-               COALESCE(s.address, st.address) AS address,
+               COALESCE(s.address, st.address) AS address, settlement.name AS city,
                COALESCE(st.lat, s.lat) AS lat, COALESCE(st.lon, s.lon) AS lon
         FROM cjena.store_town st
+        JOIN cjena.towns settlement ON settlement.slug = st.town_slug
         JOIN public.chains c ON c.code = st.chain_code
         JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
-        WHERE st.town_slug = $1
+        WHERE st.town_slug IN (SELECT slug FROM town_scope)
         ORDER BY c.code, s.code
         """,
         town_slug,

@@ -137,7 +137,12 @@ def _scripted_basket_db(price_rows):
     """
     return _FakeDB(
         [
-            ("cjena.towns", [{"id": 1, "slug": "zagreb", "name": "Zagreb"}]),
+            # #1280: the basket store query now JOINs cjena.towns too, so the
+            # town-lookup marker must name the lookup's own FROM/WHERE text.
+            (
+                "FROM cjena.towns WHERE slug",
+                [{"id": 1, "slug": "zagreb", "name": "Zagreb"}],
+            ),
             (
                 "cjena.store_town st",
                 [
