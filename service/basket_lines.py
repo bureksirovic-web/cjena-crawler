@@ -271,6 +271,16 @@ _STAPLE_EXCLUSIONS = {
     "secer": "gastro vanilin vanilija rum",
     "pelene": "tetra visekratne",
 }
+# Croatian inflections cannot be enumerated word-for-word: "VLAŽANI" slipped
+# past the exact list above and wet wipes won as cheapest for "toaletni
+# papir" (cjena-hr#1502 defect 2, issue #353). A stem prefix matches every
+# inflected form ("vlaz*" = vlažan/vlažna/vlažno/vlažni/vlažne/vlažani ...;
+# note the stem is "vlaz", not "vlazn" — "vlazani" inflects before the -n).
+# Stems are per-term: they demote only inside this guard, never on the
+# search side, and never for other queries.
+_STEM_EXCLUSIONS = {
+    "toaletni papir": ("vlaz",),
+}
 # These staples have a natural dimension even when a quantity has no unit.
 _STAPLE_FAMILIES = {
     "mlijeko": QuantityFamily.VOLUME,
@@ -320,7 +330,14 @@ def _passes_accessory_guard(display_name: str, query: str) -> bool:
     if term == "deterdzent":
         folded = _DETERGENT_USES.sub("", folded)
     exclusions = _STAPLE_EXCLUSIONS.get(term, "").split()
-    if set(_words(folded)).intersection(exclusions):
+    name_words = _words(folded)
+    if set(name_words).intersection(exclusions):
+        return False
+    if any(
+        word.startswith(stem)
+        for stem in _STEM_EXCLUSIONS.get(term, ())
+        for word in name_words
+    ):
         return False
     return not v2mod._payload_accessory_demoted({"name": folded}, query)
 
