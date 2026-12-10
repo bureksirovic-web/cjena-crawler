@@ -84,11 +84,16 @@ class Settings:
         # before reaching the ten-connection budget). BOTH bounds now derive
         # from the worker budget — max(1, budget // workers) — so the
         # aggregate minimum AND maximum stay at or below the budget for any
-        # worker count (defaults: budget 10 / 1 worker -> 10 per worker).
-        # An operator who needs a larger budget must set both values
-        # explicitly, and any explicit pair that breaks the budget (min >
-        # max, or either bound times the worker count over the budget) fails
-        # fast at startup instead of opening more connections than allowed.
+        # worker count. With the default ONE worker the budget yields ten
+        # per worker; that is deliberate production parity, not an oversight
+        # (Luna FIX round 6): the pre-change service ran exactly one worker
+        # with a ten-connection v2 pool, so the default pool size is
+        # unchanged by this PR. The two-per-worker figure only applied while
+        # the worker default was four (10 // 4 = 2). An operator who needs a
+        # larger budget must set both values explicitly, and any explicit
+        # pair that breaks the budget (min > max, or either bound times the
+        # worker count over the budget) fails fast at startup instead of
+        # opening more connections than allowed.
         self.v2_db_connection_budget: int = self._positive_int(
             "V2_DB_CONNECTION_BUDGET", "10"
         )
