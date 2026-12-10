@@ -1,4 +1,5 @@
 import heapq
+import os
 import stat as stat_mod
 from datetime import datetime
 from pathlib import Path
@@ -33,14 +34,15 @@ V0_LIST_RATE_LIMIT_PER_MIN = 30
 # archive directory holds one zip per day; 500 covers years of history
 # while keeping the per-request stat() count bounded.
 MAX_ARCHIVES_LISTED = 500
-# Hard ceiling on stat() calls per /v0/list scan. The scan stops early
-# once MAX_ARCHIVES_LISTED regular files are collected (the normal case:
-# exactly 500 stats); the ceiling only bites when the directory holds
-# many non-file entries named *.zip, which would otherwise make the
-# filter-before-select scan grow with the junk count. It is ALSO the
-# size cap of the bounded candidate heap built while streaming the
-# directory (Luna FIX round 2), so candidate memory stays O(ceiling),
-# never O(all names in the directory).
+# Hard ceiling on stat() calls per /v0/list scan, applied in phase 2
+# (the candidate-set stat pass): the scan stops early once
+# MAX_ARCHIVES_LISTED regular files are collected (the normal case:
+# exactly 500 stats). It is ALSO the size cap of the bounded candidate
+# heap built while streaming the directory (Luna FIX round 2), so
+# candidate memory stays O(ceiling), never O(all names in the
+# directory). Since Luna FIX round 3 the heap only ever holds regular
+# files, so junk entries cannot grow or displace the candidate set at
+# all; the ceiling remains as the phase-2 stat() bound.
 MAX_ARCHIVES_SCANNED = 5000
 
 _list_limiter = SlidingWindowRateLimiter(
@@ -91,31 +93,45 @@ def find_archives() -> list[tuple[str, int, datetime]]:
     # the newest candidates are kept, so memory and comparison cost are
     # O(MAX_ARCHIVES_SCANNED) regardless of directory size, and the
     # full name list is never built.
-    # The regular-file filter still runs BEFORE selection (phase 2): a
-    # candidate is accepted only when it stats as a regular file, so
-    # junk entries (directories, vanished names) cannot displace older
-    # valid archives; they can only consume candidates, hard-capped at
-    # MAX_ARCHIVES_SCANNED stat() attempts. iterdir() reads the
-    # directory once, as before.
+    # Luna FIX round 3: the regular-file check now runs DURING the
+    # bounded scan, BEFORE a name enters the heap. The previous round
+    # kept the newest MAX_ARCHIVES_SCANNED *names* and filtered
+    # non-regular entries only afterwards (phase 2), so more than
+    # MAX_ARCHIVES_SCANNED junk entries (e.g. directories) with newer
+    # names still filled the heap and evicted every valid archive from
+    # the candidate set. Now only entries that pass DirEntry.is_file()
+    # (the readdir d_type where the filesystem provides it, stat()
+    # otherwise) become candidates: junk can never displace a valid
+    # archive, and the heap still never exceeds MAX_ARCHIVES_SCANNED
+    # entries. os.scandir() reads the directory once, as iterdir() did.
     candidates: list[str] = []
-    for entry in archive_path.iterdir():
-        if entry.suffix != ".zip":
-            continue
-        stem = entry.stem
-        if len(candidates) < MAX_ARCHIVES_SCANNED:
-            heapq.heappush(candidates, stem)
-        elif stem > candidates[0]:
-            # Bounded top-N: the min-heap root is the smallest kept
-            # stem; a newer candidate replaces it. The heap never
-            # exceeds MAX_ARCHIVES_SCANNED entries.
-            heapq.heapreplace(candidates, stem)
+    with os.scandir(archive_path) as entries:
+        for entry in entries:
+            if not entry.name.endswith(".zip"):
+                continue
+            if not entry.is_file():
+                # Not a regular file (directory, socket, vanished or
+                # unstatable name): never a candidate, so it cannot
+                # displace a valid archive from the bounded heap.
+                continue
+            stem = entry.name[: -len(".zip")]
+            if len(candidates) < MAX_ARCHIVES_SCANNED:
+                heapq.heappush(candidates, stem)
+            elif stem > candidates[0]:
+                # Bounded top-N: the min-heap root is the smallest kept
+                # stem; a newer candidate replaces it. The heap never
+                # exceeds MAX_ARCHIVES_SCANNED entries.
+                heapq.heapreplace(candidates, stem)
 
-    # Phase 2: stat ONLY the bounded candidate set, newest name first,
-    # stopping as soon as MAX_ARCHIVES_LISTED REGULAR files are
-    # collected (the normal case: exactly MAX_ARCHIVES_LISTED stat()
-    # calls) or the MAX_ARCHIVES_SCANNED stat() ceiling is reached.
-    # The candidate set can never exceed the ceiling, so the scan
-    # semantics are unchanged from the sorted-list round.
+    # Phase 2: stat ONLY the bounded candidate set (regular files only,
+    # guaranteed by the scan-phase filter), newest name first, stopping
+    # as soon as MAX_ARCHIVES_LISTED regular files are collected (the
+    # normal case: exactly MAX_ARCHIVES_LISTED stat() calls) or the
+    # MAX_ARCHIVES_SCANNED stat() ceiling is reached. The S_ISREG check
+    # here is defence in depth: an entry that changed type between the
+    # scan and this stat() is skipped. The candidate set can never
+    # exceed the ceiling, so the scan semantics are unchanged from the
+    # sorted-list round.
     archives = []
     scanned = 0
     for date in sorted(candidates, reverse=True):

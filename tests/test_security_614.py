@@ -304,13 +304,50 @@ def test_v0_list_non_files_do_not_displace_valid_archives(monkeypatch, tmp_path)
     assert all(a["url"].endswith(".zip") for a in r.json()["archives"])
 
 
-def test_v0_list_scan_stays_bounded_with_junk(monkeypatch, tmp_path):
-    """The regular-file filter keeps the scan bounded even when junk
-    entries force stat() calls beyond the accepted-file count.
+def test_v0_list_junk_beyond_heap_cap_cannot_evict_archives(monkeypatch, tmp_path):
+    """Luna FIX round 3 on PR #231: junk entries beyond the bounded-heap
+    cap must not evict valid archives.
 
-    Junk beyond MAX_ARCHIVES_SCANNED stat() attempts stops the scan
-    (hard ceiling), so one request can never turn into an unbounded
-    stat() storm over a junk-filled directory.
+    The previous round kept the newest MAX_ARCHIVES_SCANNED *names* in
+    the candidate heap and applied the regular-file check only
+    afterwards (phase 2), so more than MAX_ARCHIVES_SCANNED junk
+    directories with newer names still filled the heap and evicted every
+    valid archive from the candidate set. The regular-file check now
+    runs DURING the scan, so only files enter the heap: the valid
+    archives must be present in the response even with junk exceeding
+    the cap.
+    """
+    from service.routers import v0 as v0_router
+
+    v0_router._list_limiter.reset()
+    # Three valid archives, OLDEST dates.
+    for day in ("01", "02", "03"):
+        (tmp_path / f"2026-01-{day}.zip").write_bytes(b"PK\x03\x04fake")
+    # Junk NEWER than every valid archive and beyond the heap cap:
+    # MAX_ARCHIVES_SCANNED + 50 directories named like zips.
+    n_junk = v0_router.MAX_ARCHIVES_SCANNED + 50
+    for i in range(n_junk):
+        (tmp_path / f"2027-{i // 28 + 1:02d}-{i % 28 + 1:02d}-{i:04d}.zip").mkdir()
+
+    monkeypatch.setattr(settings, "archive_dir", str(tmp_path))
+    app = FastAPI()
+    app.include_router(v0_router.router)
+    with TestClient(app) as c:
+        r = c.get("/list")
+    assert r.status_code == 200
+    dates = [a["date"] for a in r.json()["archives"]]
+    # The valid archives survive; the junk directories never appear.
+    assert dates == ["2026-01-03", "2026-01-02", "2026-01-01"]
+
+
+def test_v0_list_scan_stays_bounded_with_junk(monkeypatch, tmp_path):
+    """The scan-phase regular-file filter keeps the stat() budget
+    bounded even when the directory is junk-filled.
+
+    Only phase-2 candidate stats count against the MAX_ARCHIVES_SCANNED
+    ceiling, and junk directories never enter the candidate heap, so one
+    request can never turn into an unbounded stat() storm over a
+    junk-filled directory.
     """
     import pathlib
 
@@ -359,7 +396,7 @@ def test_v0_list_huge_directory_bounded_memory(monkeypatch, tmp_path):
     directory (far beyond any cap) is streamed — and the response still
     carries the newest MAX_ARCHIVES_LISTED valid files.
     """
-    import pathlib
+    import os
     import tracemalloc
 
     from service.routers import v0 as v0_router
@@ -377,37 +414,42 @@ def test_v0_list_huge_directory_bounded_memory(monkeypatch, tmp_path):
     streamed = {"n": 0}
 
     class _JunkEntry:
-        """Minimal stand-in for a DirEntry: find_archives() only reads
-        .suffix and .stem in the scan phase. (Yielding real Path objects
-        would make the TEST itself allocate + sys.intern 150k path
-        strings, masking the measurement.)"""
+        """Minimal stand-in for an os.scandir DirEntry: find_archives()
+        reads .name and calls .is_file() in the scan phase (Luna FIX
+        round 3). Junk is a NON-file entry (is_file() False), so it
+        exercises the scan-phase regular-file filter: it must never
+        enter the bounded heap. (Yielding real Path objects would make
+        the TEST itself allocate + sys.intern 150k path strings,
+        masking the measurement.)"""
 
         __slots__ = ("name",)
 
         def __init__(self, name):
             self.name = name
 
-        @property
-        def suffix(self):
-            return ".zip"
+        def is_file(self):
+            return False
 
-        @property
-        def stem(self):
-            return self.name[: -len(".zip")]
-
-    def huge_iterdir(self):
+    def huge_scandir(_path):
         def gen():
             for name in valid_names:
-                yield self / name
+                yield tmp_path / name
             for i in range(n_junk):
                 streamed["n"] += 1
                 # Junk is OLDER than every valid archive and absent
                 # from disk: it must never displace or be listed.
                 yield _JunkEntry(f"2000-{i:06d}.zip")
 
-        return gen()
+        class _FakeDir:
+            def __enter__(self):
+                return gen()
 
-    monkeypatch.setattr(pathlib.Path, "iterdir", huge_iterdir)
+            def __exit__(self, *exc):
+                return False
+
+        return _FakeDir()
+
+    monkeypatch.setattr(os, "scandir", huge_scandir)
     monkeypatch.setattr(settings, "archive_dir", str(tmp_path))
 
     tracemalloc.start()
