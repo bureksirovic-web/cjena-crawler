@@ -110,6 +110,9 @@ def test_validate_lines_over_bound():
         ("ČOKOLADA S MLIJEKOM", False),  # "mlijekom" != "mlijeko"
         ("MLIJEČNI NAPITAK", False),  # "mlijecni" != "mlijeko"
         ("Mlijeko cijelo", True),  # case folded; whole word present
+        # Boso abbreviates milk to "mlije" (cjena-hr#1142, regression #1235)
+        ("MLIJE DUKAT 1 l TRAJ.2,8% PET", True),  # whole word "mlije" present
+        ("MLIJEVENA KAVA 500 G", False),  # "mljevena" != "mlije" (word boundary)
     ],
 )
 def test_word_whitelist(name, expected):
@@ -346,6 +349,99 @@ def test_endpoint_happy_path_whitelist_and_missing(monkeypatch):
     assert body["split"] is None
     assert s1["missing"] == [1]
     assert body["ambiguous"] == [{"line": 1, "query": "kruh", "suggestions": []}]
+    assert body["unknown_eans"] == []
+
+
+def test_endpoint_1235_drenje_abbreviated_milk_resolves(monkeypatch):
+    """Regression #1235: Boso's abbreviated milk answers a "mlijeko" line.
+
+    The live Drenje case: POST /v2/basket-lines/?town=drenje-2 with
+    mlijeko×2, kruh×1 and a nonsense line must select Boso's
+    "MLIJE DUKAT 1 l TRAJ.2,8% PET" (EAN 3850354006053, €0.90) and mark
+    ONLY the nonsense line missing. Before the "mlije" name alias the milk
+    line came back missing with zero suggestions (missing == [0, 2]).
+    """
+    town = {"id": 1, "slug": "drenje-2", "name": "Drenje", "lat": 45.6, "lon": 17.65}
+    stores = [
+        {
+            "store_id": 1,
+            "chain_code": "boso",
+            "store_code": "DRENJE",
+            "address": "LJ. GAJA 23",
+            "lat": 45.6,
+            "lon": 17.65,
+        },
+    ]
+    products = [
+        {"id": 10, "ean": "3850354006053", "name": None},  # MLIJE DUKAT PET
+        {"id": 40, "ean": "444", "name": None},  # KRUH
+    ]
+    chain_products = [
+        {
+            "id": 100,
+            "product_id": 10,
+            "code": "c10",
+            "name": "MLIJE DUKAT 1 l TRAJ.2,8% PET",
+            "unit": "L",
+            "quantity": "1",
+        },
+        {
+            "id": 400,
+            "product_id": 40,
+            "code": "c40",
+            "name": "KRUH",
+            "unit": "kg",
+            "quantity": "0,5",
+        },
+    ]
+    prices = {
+        100: {1: Decimal("0.90")},  # Boso Drenje: 0,90 € per 1 l PET
+        400: {1: Decimal("0.60")},  # Boso Drenje: 0,60 € loaf
+    }
+    matches = {"mlijeko": [(10, 0.9)], "kruh": [(40, 0.8)]}
+    client = _make_client(
+        monkeypatch, town, stores, products, chain_products, prices, matches
+    )
+
+    r = client.post(
+        "/v2/basket-lines/?town=drenje-2",
+        json={
+            "lines": [
+                {"query": "mlijeko", "amount": 2},
+                {"query": "kruh", "amount": 1},
+                {"query": "zzznepostojeciartikl", "amount": 1},
+            ]
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+
+    (store,) = body["stores"]
+    # Only the deliberately unfindable line is missing (was [0, 2]).
+    assert store["missing"] == [2]
+    assert store["missing_count"] == 1
+
+    milk = store["lines"][0]
+    assert milk["missing"] is False
+    assert milk["chosen"]["ean"] == "3850354006053"
+    assert milk["chosen"]["name"] == "MLIJE DUKAT 1 l TRAJ.2,8% PET"
+    assert milk["price"] == 1.8  # 0,90 € × 2 packs
+    assert milk["pack_count"] == 2
+
+    kruh = store["lines"][1]
+    assert kruh["missing"] is False
+    assert kruh["price"] == 0.6
+
+    zzz = store["lines"][2]
+    assert zzz["missing"] is True
+    assert zzz["chosen"] is None
+    assert zzz["price"] is None
+
+    # The milk and bread lines each had exactly one candidate -> not
+    # ambiguous; the nonsense line is listed with empty suggestions.
+    assert body["ambiguous"] == [
+        {"line": 2, "query": "zzznepostojeciartikl", "suggestions": []}
+    ]
     assert body["unknown_eans"] == []
 
 
