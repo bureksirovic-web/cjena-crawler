@@ -872,6 +872,11 @@ class CanonicalPack:
 
     family: QuantityFamily | None
     size: Decimal | None
+    # The named item inside a larger sellable case.  It is deliberately
+    # separate from ``size``: 1 kg in a title and 10 kg in the retailer
+    # quantity can both be true (a ten-pack), rather than competing facts.
+    inner_family: QuantityFamily | None
+    inner_size: Decimal | None
     trusted: bool
     source: str | None
     disagreement: bool
@@ -1067,6 +1072,19 @@ def canonicalise_pack(
                 if low <= size <= high:
                     quantity_candidate = (family, size)
 
+    # A unit annotation such as ``g (1kg)`` establishes the inner/base pack
+    # without claiming that it is the sellable amount.  The router combines it
+    # with its independently established outer amount only when it divides
+    # evenly into a case; otherwise it remains harmless metadata.
+    inner_candidate: tuple[QuantityFamily, Decimal] | None = name_candidate
+    if inner_candidate is None and unit:
+        annotation = _UNIT_ANNOTATION_RE.search(unit.lower())
+        if annotation is not None:
+            norm = _normalise_unit(annotation.group(1).strip().strip(".,/"))
+            if norm is not None:
+                family, size = norm
+                inner_candidate = (family, size)
+
     # 4) The name wins — except when the retailer quantity string itself
     #    carries the size sold in the display unit's family (cjena-crawler
     #    #217): a Metro name token like "1L ..." describes ONE unit of a
@@ -1135,6 +1153,8 @@ def canonicalise_pack(
         return CanonicalPack(
             family=family,
             size=size,
+            inner_family=(name_candidate[0] if source == "quantity" else None),
+            inner_size=(name_candidate[1] if source == "quantity" else None),
             trusted=True,
             source=source,
             disagreement=disagreement,
@@ -1153,10 +1173,18 @@ def canonicalise_pack(
         return CanonicalPack(
             family=family,
             size=size,
+            inner_family=None,
+            inner_size=None,
             trusted=True,
             source="name+quantity",
             disagreement=False,
         )
     return CanonicalPack(
-        family=None, size=None, trusted=False, source=None, disagreement=False
+        family=None,
+        size=None,
+        inner_family=inner_candidate[0] if inner_candidate else None,
+        inner_size=inner_candidate[1] if inner_candidate else None,
+        trusted=False,
+        source=None,
+        disagreement=False,
     )
