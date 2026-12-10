@@ -110,6 +110,9 @@ def test_validate_lines_over_bound():
         ("ČOKOLADA S MLIJEKOM", False),  # "mlijekom" != "mlijeko"
         ("MLIJEČNI NAPITAK", False),  # "mlijecni" != "mlijeko"
         ("Mlijeko cijelo", True),  # case folded; whole word present
+        # Boso abbreviates milk to "mlije" (cjena-hr#1142, regression #1235)
+        ("MLIJE DUKAT 1 l TRAJ.2,8% PET", True),  # whole word "mlije" present
+        ("MLIJEVENA KAVA 500 G", False),  # "mljevena" != "mlije" (word boundary)
     ],
 )
 def test_word_whitelist(name, expected):
@@ -346,6 +349,99 @@ def test_endpoint_happy_path_whitelist_and_missing(monkeypatch):
     assert body["split"] is None
     assert s1["missing"] == [1]
     assert body["ambiguous"] == [{"line": 1, "query": "kruh", "suggestions": []}]
+    assert body["unknown_eans"] == []
+
+
+def test_endpoint_1235_drenje_abbreviated_milk_resolves(monkeypatch):
+    """Regression #1235: Boso's abbreviated milk answers a "mlijeko" line.
+
+    The live Drenje case: POST /v2/basket-lines/?town=drenje-2 with
+    mlijeko×2, kruh×1 and a nonsense line must select Boso's
+    "MLIJE DUKAT 1 l TRAJ.2,8% PET" (EAN 3850354006053, €0.90) and mark
+    ONLY the nonsense line missing. Before the "mlije" name alias the milk
+    line came back missing with zero suggestions (missing == [0, 2]).
+    """
+    town = {"id": 1, "slug": "drenje-2", "name": "Drenje", "lat": 45.6, "lon": 17.65}
+    stores = [
+        {
+            "store_id": 1,
+            "chain_code": "boso",
+            "store_code": "DRENJE",
+            "address": "LJ. GAJA 23",
+            "lat": 45.6,
+            "lon": 17.65,
+        },
+    ]
+    products = [
+        {"id": 10, "ean": "3850354006053", "name": None},  # MLIJE DUKAT PET
+        {"id": 40, "ean": "444", "name": None},  # KRUH
+    ]
+    chain_products = [
+        {
+            "id": 100,
+            "product_id": 10,
+            "code": "c10",
+            "name": "MLIJE DUKAT 1 l TRAJ.2,8% PET",
+            "unit": "L",
+            "quantity": "1",
+        },
+        {
+            "id": 400,
+            "product_id": 40,
+            "code": "c40",
+            "name": "KRUH",
+            "unit": "kg",
+            "quantity": "0,5",
+        },
+    ]
+    prices = {
+        100: {1: Decimal("0.90")},  # Boso Drenje: 0,90 € per 1 l PET
+        400: {1: Decimal("0.60")},  # Boso Drenje: 0,60 € loaf
+    }
+    matches = {"mlijeko": [(10, 0.9)], "kruh": [(40, 0.8)]}
+    client = _make_client(
+        monkeypatch, town, stores, products, chain_products, prices, matches
+    )
+
+    r = client.post(
+        "/v2/basket-lines/?town=drenje-2",
+        json={
+            "lines": [
+                {"query": "mlijeko", "amount": 2},
+                {"query": "kruh", "amount": 1},
+                {"query": "zzznepostojeciartikl", "amount": 1},
+            ]
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+
+    (store,) = body["stores"]
+    # Only the deliberately unfindable line is missing (was [0, 2]).
+    assert store["missing"] == [2]
+    assert store["missing_count"] == 1
+
+    milk = store["lines"][0]
+    assert milk["missing"] is False
+    assert milk["chosen"]["ean"] == "3850354006053"
+    assert milk["chosen"]["name"] == "MLIJE DUKAT 1 l TRAJ.2,8% PET"
+    assert milk["price"] == 1.8  # 0,90 € × 2 packs
+    assert milk["pack_count"] == 2
+
+    kruh = store["lines"][1]
+    assert kruh["missing"] is False
+    assert kruh["price"] == 0.6
+
+    zzz = store["lines"][2]
+    assert zzz["missing"] is True
+    assert zzz["chosen"] is None
+    assert zzz["price"] is None
+
+    # The milk and bread lines each had exactly one candidate -> not
+    # ambiguous; the nonsense line is listed with empty suggestions.
+    assert body["ambiguous"] == [
+        {"line": 2, "query": "zzznepostojeciartikl", "suggestions": []}
+    ]
     assert body["unknown_eans"] == []
 
 
@@ -716,6 +812,188 @@ def test_alias_radius_uses_canonical_pack_and_converts_grams(monkeypatch):
 )
 def test_generic_staples_exclude_accessories_and_other_products(query, name):
     assert not bl._passes_accessory_guard(name, query)
+
+
+# ---------------------------------------------------------------------------
+# cjena-hr #1150 (S1): seasonal egg decorations are not edible-grocery
+# candidates. Measured 2026-12-10 on e2e-rerun-20261210/shard2 S27-B: the
+# Popis compare line "jaja 10 kom" was filled with "JAJA U KUTIJI PLAVA
+# 12/1" (Kenty decorative egg carton, product_id 90705760, EAN
+# 3850334036728, 0,01 €/pack) and the ranking declared that store cheapest.
+# The #803 whole-word markers missed the inflected/abbreviated decoration
+# vocabulary ("kutiji" != "kutija"); the query-scoped prefix stems in
+# v2.py::_EGG_DECORATION_RE close the gap.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # the exact offender from the issue evidence
+        "JAJA U KUTIJI PLAVA 12/1",
+        # the measured Kenty / other-brand decoration family (2026-12-06
+        # dedupe corpus) that shares the offender's vocabulary
+        "JAJA U KUTIJI MINT 12/1",
+        "JAJA U JAJU MINT 12/1",
+        "JAJA U JAJU PRUG 3B 12/1",
+        "JAJA NA ŠTAPIĆU KARO 6/1",
+        "JAJA STAKLENA 6/1",
+        "JAJA USKRŠNJA U KUTIJI 6CM",
+        "JAJA U TUBI 6/1 6CM",
+        "DRŽAČ ZA JAJA ZEKo",
+        "TANJUR ZA JAJA",
+        "DEKORACIJA ZA JAJA",
+        "UKRAS JAJA",
+        "JAJA DEKO SET 6CM",
+        "LED SVJETLA USKRŠNA JAJA",
+    ],
+)
+def test_1150_egg_decorations_fail_the_accessory_guard(name):
+    assert not bl._passes_accessory_guard(name, "jaja")
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # real table-egg names from the same corpus — none may be demoted
+        "JAJA 10/1 NADALINA",
+        "JAJA A 10/1 VRANA",
+        "JAJA A BIO MOJE JUTRO 6/1",
+        "JAJA A KL.RAZRED L 10/1 GALA",
+        "JAJA BIO 6/1 VITA-E",
+        "JAJA KONZ. 10/1 PETRIČEVIĆ",
+        "JAJA SVJEŽA M 10/1 PODNI UZGOJ GALOV",
+        "DERIFAJ JAJA A KLASA L 10/1",
+        "JAJA 12/1",
+        'JAJA "M" 10/1',
+        "JAJA M 10/1 SL.UZGOJ PEŽELJ",
+    ],
+)
+def test_1150_real_table_eggs_pass_the_accessory_guard(name):
+    assert bl._passes_accessory_guard(name, "jaja")
+
+
+def test_1150_egg_guard_is_query_scoped():
+    """The decoration stems only fire for egg queries — a non-egg query is
+    untouched by them (the offender name is not demoted for q="kruh")."""
+    assert bl._passes_accessory_guard("JAJA U KUTIJI PLAVA 12/1", "kruh")
+
+
+def test_1150_decoration_seeking_queries_stay_undemoted():
+    """A user who deliberately searches for the decoration / dye / Easter
+    class is not shown an empty result: the query-scoped exemption keeps
+    those queries undemoted."""
+    assert bl._passes_accessory_guard("BOJA ZA JAJA", "boja za jaja")
+    assert bl._passes_accessory_guard(
+        "USKRŠNJA JAJA MIX 140 G ROVELLI", "uskrsnja jaja"
+    )
+
+
+def test_1150_ten_egg_request_excludes_the_decoy_and_ranks_real_eggs(monkeypatch):
+    """End-to-end reproduction of the issue: the line "jaja" amount 10 unit
+    "kom". Store 1 carries ONLY the seasonal decoration "JAJA U KUTIJI
+    PLAVA 12/1" (product_id 90705760, EAN 3850334036728) at 0,01 €/pack;
+    store 2 carries real table eggs "JAJA A 10/1 NADALINA". Before the fix
+    the decoration was a candidate and store 1 won the ranking at a
+    near-zero total; after the fix the decoration is excluded BEFORE the
+    solver ranks, store 1's line is missing, and store 2 is the only
+    complete store in the ranking.
+    """
+    town = {
+        "id": 1,
+        "slug": "fakestown",
+        "name": "Fakestown",
+        "lat": 45.0,
+        "lon": 18.0,
+    }
+    stores = [
+        {
+            "store_id": 1,
+            "chain_code": "konzum",
+            "store_code": "S1",
+            "address": "Samoborska Cesta 102",
+            "lat": 45.0,
+            "lon": 18.0,
+        },
+        {
+            "store_id": 2,
+            "chain_code": "lidl",
+            "store_code": "S2",
+            "address": "Ulica 2",
+            "lat": 45.1,
+            "lon": 18.1,
+        },
+    ]
+    products = [
+        # the offender product, pinned by the issue evidence
+        {"id": 90705760, "ean": "3850334036728", "name": None},
+        # a real table-egg product
+        {"id": 20, "ean": "222", "name": None},
+    ]
+    chain_products = [
+        {
+            "id": 100,
+            "product_id": 90705760,
+            "code": "90705760",
+            "name": "JAJA U KUTIJI PLAVA 12/1",
+            "brand": "KENTY",
+            "category": "",
+            "unit": "ko",
+            "quantity": "12",
+        },
+        {
+            "id": 200,
+            "product_id": 20,
+            "code": "c20",
+            "name": "JAJA A 10/1 NADALINA",
+            "brand": "NADALINA",
+            "category": "",
+            "unit": "ko",
+            "quantity": "10",
+        },
+    ]
+    # store 1 prices the decoration at 0,01 €/pack (the issue's winning
+    # total); store 2 prices real eggs at 1,99 €/pack.
+    prices = {
+        100: {1: Decimal("0.01")},
+        200: {2: Decimal("1.99")},
+    }
+    matches = {"jaja": [(90705760, 0.9), (20, 0.8)]}
+    client = _make_client(
+        monkeypatch, town, stores, products, chain_products, prices, matches
+    )
+
+    r = client.post(
+        "/v2/basket-lines/?town=fakestown&radius_km=10",
+        json={
+            "town": "fakestown",
+            "lines": [{"query": "jaja", "amount": 10, "unit": "kom"}],
+        },
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    by_id = {s["store_id"]: s for s in body["stores"]}
+
+    # store 1: the decoration is excluded from edible-grocery candidates ->
+    # the line is missing, the store is incomplete, never ranked.
+    line0 = by_id[1]["lines"][0]
+    assert line0["missing"] is True
+    assert line0["chosen"] is None
+    assert by_id[1]["complete"] is False
+    assert by_id[1]["total"] is None
+
+    # store 2: real table eggs are chosen (pack 10, one pack covers 10 kom).
+    line0 = by_id[2]["lines"][0]
+    assert line0["missing"] is False
+    assert line0["chosen"]["name"] == "JAJA A 10/1 NADALINA"
+    assert line0["chosen"]["ean"] == "222"
+    assert line0["pack_count"] == 1
+    assert line0["price"] == 1.99
+
+    # ranking: only the real-egg store is complete -> it is the winner.
+    assert body["ranking"] == [{"store_id": 2, "total": 1.99}]
+    # the decoy is not surfaced as an ambiguity suggestion either.
+    assert body["ambiguous"] == []
 
 
 def test_toilet_paper_abbreviation_matches_retailer_name():

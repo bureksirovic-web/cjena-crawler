@@ -44,6 +44,21 @@ G = [  # (query, town, want top-1 regex, bad top-3 regex)
     ("zobeno mlijeko", "djakovo", r"zob", r"ledena|ice|kava"),
     ("gljive", "djakovo", r"gljiv|šampinjon", r"pizza|juha|gotov"),
     ("deterdžent za suđe", "zadar", r"su[đd]", r"mlijek"),
+    # Issue #227: cat food, wet wipes and snack-flavour ketchup ranked junk.
+    (
+        "piletina",
+        "split",
+        r"pilet",
+        r"mač|mac|hrana za|poslastica|pašteta|sheba|friskies|felix|dreamies|"
+        r"pedig|whisk|kitek|dorty|loki|simba|purina|ljubim|za pse|cips|čips",
+    ),
+    (
+        "toaletni papir",
+        "split",
+        r"toalet",
+        r"vlaž|vlaz|maramic|mokr|drža|drza|sapun",
+    ),
+    ("kečap", "zagreb", r"kečap|kecap", r"cips|čips|chip|flip|clip|grickalic"),
 ]
 
 

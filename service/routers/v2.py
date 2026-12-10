@@ -51,9 +51,11 @@ import datetime as dt
 import hmac
 import math
 import re
+import time
+from collections import OrderedDict
 from ipaddress import IPv4Address, IPv6Address, ip_address
 import unicodedata
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Annotated, Any, Literal
 
 from asyncpg import (
@@ -139,6 +141,73 @@ def _v2db():
     per-request cost is one attribute hit.
     """
     return settings.get_v2_db()
+
+
+# Cap for the per-worker topology lookup cache (Luna FIX, PR #236): keys are
+# one chains entry plus one per distinct town id, and the public /v2 surface
+# lets unauthenticated callers enumerate arbitrary town ids, so the dict must
+# not grow without limit. 1024 entries is a few hundred KB per worker and
+# comfortably exceeds the number of towns with stores; operators can override
+# via V2_LOOKUP_CACHE_MAX_ENTRIES.
+DEFAULT_LOOKUP_CACHE_MAX_ENTRIES = 1_024
+
+
+class _LookupCache:
+    """Small, per-worker TTL cache for immutable-ish topology lookups.
+
+    Imported store/town mappings can change, so this deliberately uses a
+    short TTL rather than pretending a worker's memory is authoritative.
+
+    Bounded (Luna FIX, PR #236): an unauthenticated caller can request
+    arbitrary distinct town ids, and an expired entry is only removed when
+    its own key is looked up again, so an unbounded dict would grow without
+    limit in every worker. Entries live in an OrderedDict — the same eviction
+    shape as the rate limiter's key map (service/ratelimit.py, PR #83
+    review): a hit marks the key most-recently-used, and an insert past the
+    cap sweeps expired entries first, then evicts the least recently used
+    one. A full cache never rejects a fresh lookup; it drops the coldest
+    entry.
+    """
+
+    def __init__(
+        self, ttl_seconds: float, max_entries: int = DEFAULT_LOOKUP_CACHE_MAX_ENTRIES
+    ) -> None:
+        self.ttl_seconds = ttl_seconds
+        self.max_entries = max_entries
+        self._values: OrderedDict[str, tuple[float, Any, Any]] = OrderedDict()
+
+    def get(self, key: str, source: Any) -> Any | None:
+        value = self._values.get(key)
+        if value is None or time.monotonic() >= value[0] or value[1] is not source:
+            self._values.pop(key, None)
+            return None
+        self._values.move_to_end(key)  # mark most-recently-used
+        return value[2]
+
+    def put(self, key: str, source: Any, value: Any) -> Any:
+        self._values[key] = (time.monotonic() + self.ttl_seconds, source, value)
+        self._values.move_to_end(key)
+        if len(self._values) > self.max_entries:
+            self._evict_to_cap()
+        return value
+
+    def _evict_to_cap(self) -> None:
+        """Shrink back to the cap: expired entries first, then least-recently-used."""
+        now = time.monotonic()
+        expired = [key for key, value in self._values.items() if now >= value[0]]
+        for key in expired:
+            del self._values[key]
+        while len(self._values) > self.max_entries:
+            self._values.popitem(last=False)
+
+    def clear(self) -> None:
+        self._values.clear()
+
+
+_lookup_cache = _LookupCache(
+    settings.v2_lookup_cache_ttl_seconds,
+    settings.v2_lookup_cache_max_entries,
+)
 
 
 # --------------------------------------------------------------------------
@@ -332,8 +401,16 @@ def _parse_eans(eans: str) -> list[str]:
 
 
 async def _chain_id_to_code() -> dict[int, str]:
-    rows = await _v2db().fetch("SELECT id, code FROM public.chains")
-    return {r["id"]: r["code"] for r in rows}
+    db = _v2db()
+    # Production keeps one pool for a worker; retaining and comparing the
+    # actual source object prevents a controlled pool rebind from receiving
+    # topology data from the previous database (even if Python reuses its id).
+    cache_key = "chain-id-to-code"
+    cached = _lookup_cache.get(cache_key, db)
+    if cached is not None:
+        return dict(cached)
+    rows = await db.fetch("SELECT id, code FROM public.chains")
+    return dict(_lookup_cache.put(cache_key, db, {r["id"]: r["code"] for r in rows}))
 
 
 async def _resolve_town(slug: str) -> dict[str, Any] | None:
@@ -348,14 +425,19 @@ async def _resolve_town(slug: str) -> dict[str, Any] | None:
 
 
 async def _town_store_ids(town_id: int) -> list[int]:
-    rows = await _v2db().fetch(
+    db = _v2db()
+    cache_key = f"town-store-ids:{town_id}"
+    cached = _lookup_cache.get(cache_key, db)
+    if cached is not None:
+        return list(cached)
+    rows = await db.fetch(
         """
         SELECT store_id FROM cjena.v_store_town
         WHERE town_id = $1 AND store_id IS NOT NULL
         """,
         town_id,
     )
-    return [r["store_id"] for r in rows]
+    return list(_lookup_cache.put(cache_key, db, [r["store_id"] for r in rows]))
 
 
 async def _resolve_town_with_mapping(slug: str) -> dict[str, Any] | None:
@@ -905,6 +987,102 @@ def _chain_akcija(
     return _flag_payload(result)
 
 
+# ---------------------------------------------------------------------------
+# cjena-crawler #253 (S2): the per-piece canonicalisation guard.
+#
+# The #482 name-first canonicalisation lets the product NAME's pack token
+# ("JAJA K PLUS M 10/1 GASTRO" -> 10 pieces) set base_quantity and divide
+# min_price by it: unit_price_min = min_price / base_quantity. When the
+# row's own arithmetic proves the price is PER PIECE, that division
+# fabricates a per-piece price the pack token divides down by its size.
+#
+# Measured case (lane fix-1254-eggunit, 2026-12-10, read-only; evidence in
+# cjena-hr branch fix-1254-eggunit d100ce84): EAN konzum:02000043 "JAJA K
+# PLUS M 10/1 GASTRO" — crawler quantity "1.00 ko" (1 piece), unit_price ==
+# regular_price = 0.14 (the #45 per-piece fallback signature, base.py:811:
+# the chain published no unit price, so the crawler copied the selling
+# price), yet search/product published unit_price_min = 0.014 with
+# base_quantity = 10 while basket/branch published the raw 0.14 — a 10x
+# disagreement on the same EAN. Market proof: 10/1 egg packs are EUR
+# 1.69-3.55, so EUR 0.14/PACK is 12-24x below every comparable; EUR 0.14
+# PER EGG (EUR 1.40/pack) is in market.
+#
+# The guard: when the row's arithmetic proves per-piece pricing, the name's
+# pack token must NOT divide the price. The proof is the FEED's: the
+# retailer quantity resolving to exactly one piece ("1.00 ko") — the row
+# then publishes the feed's quantity (base_quantity 1) with
+# unit_price_min = min_price. The #45 signature (unit_price == price)
+# alone is deliberately NOT a trigger: the #245/#228 pack-total rows
+# (pivac "JAJA M 20 komada*PIVAC", NETO "0,2" = 20/100) carry the same
+# signature with a placeholder NETO fraction and are pinned to divide by
+# the name token (test_pack_size_482.py::test_pivac_egg_card_245) — the
+# feed's ONE-PIECE statement is the discriminator. A chain row carrying
+# an independent (differing) unit price keeps the division: that unit
+# price is a scale statement outranking the per-piece reading.
+# ---------------------------------------------------------------------------
+
+
+def _feed_piece_quantity(quantity: str | None) -> Decimal | None:
+    """The feed quantity when it resolves to exactly ONE piece, else None.
+
+    "1.00 ko" / "1 kom" -> Decimal(1); anything else (a different count, a
+    mass/volume token, no quantity) -> None. The retailer's own quantity
+    column stating one piece is a per-piece statement the name token must
+    not override (cjena-crawler #253).
+    """
+    if not quantity:
+        return None
+    m = _QTY_TOKEN_RE.match(quantity.strip())
+    if m is None:
+        return None
+    try:
+        value = Decimal(m.group(1).replace(",", "."))
+    except InvalidOperation:
+        return None
+    if value != 1:
+        return None
+    entry = _PACK_SIZE_UNITS.get(m.group(2).strip().rstrip(".").lower())
+    if entry is None or entry[0] is not QuantityFamily.PIECE:
+        return None
+    return Decimal(1)
+
+
+def _per_piece_evidence(rows: list[dict[str, Any]]) -> tuple[bool, bool]:
+    """(independent_unit_price, fallback_signature) over the chain's rows.
+
+    ``independent_unit_price``: at least one row carries a unit price that
+    differs from all of its prices (regular / special / effective) — the
+    chain DID publish a per-base-unit price; a scale statement that
+    outranks any per-piece reading. ``fallback_signature``: at least one
+    row's unit price equals its own price — the #45 fallback copy
+    (base.py:811: the chain published no unit price, the crawler copied
+    the selling price), the per-piece proof of cjena-crawler #253. Rows
+    without a unit price carry no statement and are ignored. The
+    comparison tolerance mirrors the #251 signature check.
+    """
+    independent = False
+    seen_signature = False
+    for row in rows:
+        up = row.get("unit_price")
+        if up is None or float(up) <= 0:
+            continue
+        up = float(up)
+        prices = [
+            float(row[key])
+            for key in ("regular_price", "special_price", "eff_price")
+            if row.get(key) is not None and float(row[key]) > 0
+        ]
+        if not prices:
+            continue
+        if any(abs(up - p) <= max(0.01, 0.01 * p) for p in prices):
+            seen_signature = True
+        else:
+            # An independent unit price: the chain DID publish a unit price
+            # and it is not the per-piece fallback — no per-piece proof.
+            independent = True
+    return independent, seen_signature
+
+
 def _aggregate_chains(
     cps: list[dict[str, Any]],
     latest_rows: list[dict[str, Any]],
@@ -1006,6 +1184,50 @@ def _aggregate_chains(
         piece_goods = is_piece_goods(head["name"])
         if piece_goods and unit != "kom":
             unit, base_quantity = "kom", None
+        # cjena-crawler #253: per-piece canonicalisation guard. A name-
+        # derived pack token (base_quantity > 1, feed did NOT corroborate
+        # it — source "name") must not divide the price when the row's
+        # arithmetic proves per-piece pricing. The proof is the FEED: the
+        # retailer quantity resolving to exactly one piece ("1.00 ko")
+        # publishes the feed's quantity (base_quantity 1) with
+        # unit_price_min = min_price. The #45 signature (unit_price ==
+        # price) alone is NOT a trigger: the #245/#228 pack-total rows
+        # carry the same signature with a placeholder NETO fraction
+        # ("0,01" = 10/100, "0,2" = 20/100) and are pinned to divide by
+        # the name token (tests/test_pack_size_482.py::test_pivac_egg_card_245)
+        # — the feed's ONE-PIECE statement is the discriminator. A chain
+        # row carrying an independent (differing) unit price keeps the
+        # division: that unit price is a scale statement outranking the
+        # per-piece reading. Rows whose feed quantity AGREES with the
+        # name token (source "name+quantity") are untouched.
+        feed_one_piece = _feed_piece_quantity(head["quantity"])
+        independent_up, _ = _per_piece_evidence(rows)
+        if (
+            feed_one_piece is not None
+            and base_quantity is not None
+            and base_quantity > 1
+            and canonical.family is QuantityFamily.PIECE
+            and canonical.source == "name"
+            and not independent_up
+        ):
+            base_quantity = feed_one_piece
+            unit = _FAMILY_BASE_UNIT[QuantityFamily.PIECE]
+            # Re-stamp the canonical pack as feed-derived: the feed's
+            # one-piece statement IS the pack now (source "quantity",
+            # no disagreement), so downstream consumers — and the
+            # #801 scale gate of open PR #251, which reads
+            # canonical.disagreement/source at this same division —
+            # see a corroborated pack, not a quarantined name token.
+            canonical = dataclasses.replace(
+                canonical,
+                family=QuantityFamily.PIECE,
+                size=feed_one_piece,
+                inner_family=None,
+                inner_size=None,
+                trusted=True,
+                source="quantity",
+                disagreement=False,
+            )
         unit_price_value = None
         if base_quantity is not None and min_price is not None:
             unit_price_value = min_price / base_quantity
@@ -1108,6 +1330,14 @@ _LATEST_PRICES_SQL = """
 # Town comparisons already know the store IDs. Use the existing unique
 # (chain_product_id, store_id, price_date) index to stop at the newest row
 # for each pair instead of reading and sorting its price history.
+# Latest row per (listing, store) ON OR BEFORE the requested date:
+# `price_date <= {date}` filters out future-dated rows, `ORDER BY
+# price_date DESC LIMIT 1` picks the newest remaining one. The UNIQUE
+# (chain_product_id, store_id, price_date) constraint (service/db/psql.sql)
+# makes the ordering deterministic — at most one row per (listing, store,
+# day), so LIMIT 1 can never tie. Luna BLOCK on PR #249 asked for exactly
+# this verification; the semantics are pinned by
+# tests/test_search_work_247.py::test_latest_listing_store_lookup_picks_row_on_or_before_date.
 _LATEST_LISTING_STORE_SQL = """
     SELECT candidate.*
     FROM public.prices candidate
@@ -1513,22 +1743,61 @@ _TOMATO_OTHER_WORDS = (
 )
 _MILK_COSMETIC_WORDS = "gel|sapun|losion|spf|sampon|kupk|tus|balzam|body|maska|krema"
 _MILK_COSMETIC_RE = re.compile(r"\b(?:" + _MILK_COSMETIC_WORDS + ")")
-# As in _latest_prices, only the newest row on or before the requested date
-# can qualify. Keep the eligibility check a per-listing index probe.
+# cjena-hr #1150 (S1): seasonal egg decorations ranked as edible eggs. The
+# Popis compare line "jaja 10 kom" was filled with "JAJA U KUTIJI PLAVA
+# 12/1" (product_id 90705760, EAN 3850334036728, Kenty decorative egg
+# carton, 0,01 €/pack) and the store ranking declared that store cheapest.
+# The #803 _ACCESSORY_MARKER_WORDS match WHOLE words, so the inflected /
+# abbreviated decoration vocabulary slips through: "kutiji" != "kutija",
+# "DEKORACIJA" is not the word "dekor", "u jaju" is not "jaje". These
+# query-scoped PREFIX stems (word-start, like _MILK_COSMETIC_RE) close that
+# gap. Measured against the 2026-12-06 dedupe corpus (demo-data/dedupe,
+# 342 table-egg names + the decoration class): every stem hit is a
+# decoration / dye / holder / coloured-egg / seasonal product, and ZERO
+# table-egg names (JAJA 10/1 NADALINA, JAJA A 10/1 VRANA, JAJA A BIO MOJE
+# JUTRO 6/1, JAJA A KL.RAZRED L 10/1 GALA, JAJA BIO 6/1 VITA-E, JAJA KONZ.
+# 10/1 ..., DERIFAJ JAJA A KLASA ...) carry any of them. The stem list is
+# deliberately query-scoped (only fires when the query itself is an egg
+# query) so it cannot touch other staples; the _EGG_DECOR_QUERY exemption
+# keeps a user who deliberately searches for decorations / dyes / Easter
+# eggs (q="boja za jaja", q="uskrsnja jaja") undemoted.
+_EGG_DECORATION_WORDS = (
+    "uskrs|dek|ukras|boj|kutij|tubi|stapic|staklen|svjetl|"
+    "drzac|tanjur|stalak|zeco|igrac|poklon|naljepnic|jaju|prug|karo|"
+    "mint|zl|plav|zut|zelen|crn|roz|siv|bij|saren|kristal|sjajn|gips"
+)
+_EGG_DECORATION_RE = re.compile(r"\b(?:" + _EGG_DECORATION_WORDS + r")")
+# A query that already names the egg word activates the guard ...
+_EGG_QUERY_RE = re.compile(r"\b(?:jaja|jaje)\b")
+# ... unless the query itself asks for the decoration / dye / seasonal class,
+# in which case demoting that class would hide exactly what was searched for.
+# The exemption is NARROW (PR #254 round-2 finding): the decoration / dye
+# word must HEAD the phrase — optionally followed by "za" — with the egg
+# word after it, so q="boja za jaja" / q="uskrsnja jaja" / q="dekoracija
+# jaja" stay undemoted, while a stray decoration word appended to an egg
+# query (q="jaja boja") does NOT disable the demotion: the offender carton
+# must still sink below real table eggs for that query.
+_EGG_DECOR_QUERY_RE = re.compile(
+    r"\b(?:uskrs|dekor|ukras|boj|naljepnic|kalup|rezac|staklen|kutij|tubi|"
+    r"stapic|igrac|drzac|tanjur|stalak|zeco|svjetl|kristal|gips|saren|"
+    r"oslikavan)\w*(?:\s+za)?\s+(?:jaja|jaje)\b"
+)
+# Resolve the town's store IDs once and probe only stores in the listing's
+# chain. The latest-row index lookup avoids walking older offers when the
+# newest one is unavailable.
+_SEARCH_STORES_SQL = """
+    SELECT chain_id, array_agg(id) AS store_ids
+    FROM public.stores
+    WHERE id = ANY({stores}::int[])
+    GROUP BY chain_id
+"""
 _SEARCH_PRICE_SCOPE_SQL = """
-        FROM public.prices p
-        WHERE p.chain_product_id = cp.id
-          AND p.store_id = ANY({stores}::int[])
-          AND p.price_date <= {date}::date
+        FROM search_stores
+        CROSS JOIN LATERAL unnest(search_stores.store_ids) AS store(id)
+        CROSS JOIN LATERAL ({latest_row}) p
+        WHERE search_stores.chain_id = cp.chain_id
           AND ({unavailable}::bool OR p.available IS DISTINCT FROM FALSE)
           AND {eff} IS NOT NULL
-          AND NOT EXISTS (
-              SELECT 1 FROM public.prices newer
-              WHERE newer.chain_product_id = p.chain_product_id
-                AND newer.store_id = p.store_id
-                AND newer.price_date > p.price_date
-                AND newer.price_date <= {date}::date
-          )
 """
 
 
@@ -1699,11 +1968,24 @@ def _search_match_sql(
             # PostgreSQL uses \y for the word boundary in these internal rules.
             args.append(pattern.replace(r"\b", r"\y"))
             predicate += f" AND {expression} {operator} ${len(args)}"
+    scope_cte = ""
     if scoped and price_scope is None:
+        stores = f"${len(args) + 1}"
+        date = f"${len(args) + 2}"
+        scope_cte = (
+            "search_stores AS MATERIALIZED ("
+            + _SEARCH_STORES_SQL.format(stores=stores)
+            + ")"
+        )
+        predicate = (
+            "cp.chain_id = ANY(ARRAY(SELECT chain_id FROM search_stores))"
+            f" AND {predicate}"
+        )
         price_scope = _SEARCH_PRICE_SCOPE_SQL.format(
+            latest_row=_LATEST_LISTING_STORE_SQL.format(
+                listing_id="cp.id", store_id="store.id", date=date
+            ),
             eff=_EFF.format(a="p"),
-            stores=f"${len(args) + 1}",
-            date=f"${len(args) + 2}",
             unavailable=f"${len(args) + 3}",
         )
     scope_clause = (
@@ -1717,7 +1999,9 @@ def _search_match_sql(
           {scope_clause}
     """
     if basket_patterns is None:
+        with_scope = f"WITH {scope_cte}" if scope_cte else ""
         sql = f"""
+            {with_scope}
             SELECT cp.product_id, MAX({score}) AS score, MAX({tier}) AS tier
             {eligible}
             GROUP BY cp.product_id
@@ -1726,8 +2010,9 @@ def _search_match_sql(
         """
     else:
         # Apply the same availability gate before each retailer's cap.
+        with_scope = f"{scope_cte}," if scope_cte else ""
         sql = f"""
-            WITH matches AS (
+            WITH {with_scope} matches AS (
                 SELECT cp.chain_id, cp.product_id, MAX({score}) AS score
                 {eligible}
                 GROUP BY cp.chain_id, cp.product_id
@@ -2152,6 +2437,17 @@ def _payload_accessory_demoted(
             _MILK_COSMETIC_RE.search(_fold_diacritics(str(name)))
         ):
             return True
+        # cjena-hr #1150: seasonal egg decorations are not edible-grocery
+        # candidates. Query-scoped (egg query, not a decoration-seeking
+        # query) prefix-stem check; mirrors the milk-cosmetic branch above
+        # and is reached by BOTH the search tiering and the basket-lines
+        # F3 guard (service/basket_lines.py::_passes_accessory_guard).
+        if (
+            _EGG_QUERY_RE.search(folded_query)
+            and not _EGG_DECOR_QUERY_RE.search(folded_query)
+            and _EGG_DECORATION_RE.search(_fold_diacritics(str(name)))
+        ):
+            return True
     pattern = _query_marker_regex(query) if query else _marker_regex(())
     if pattern is None:
         return False
@@ -2322,12 +2618,29 @@ async def search_products(
     query = q.strip()
     rules = listing_rules(query)
     store_meta: dict[str, Any] = {}
-    store_ids = (
-        await _product_store_scope(town, chain_codes, store_meta)
-        if town is not None
-        else None
-    )
     degraded = False
+    store_ids: list[int] | None = None
+    if town is not None:
+        try:
+            store_ids = await _product_store_scope(town, chain_codes, store_meta)
+        except QueryCanceledError:
+            # cjena-hr#1210 (S2): under pool/timeout saturation even the
+            # trivial town-slug PK lookup in _product_store_scope can be
+            # cancelled by the pool's 2000 ms statement_timeout (prod
+            # 2026-12-10 13:57:36: q=kikiriki+maslac&town=djakovo -> 500).
+            # Mirror the trigram-step handling below: degrade to an honest
+            # empty-but-200 carrying the degraded marker the UI renders as
+            # the partial-results notice, instead of letting the
+            # cancellation escape as HTTP 500. No retry and no wider
+            # (unscoped) search: request volume is unchanged.
+            return {
+                "query": q,
+                "town": town,
+                "date": effective_date.isoformat(),
+                "products": [],
+                "degraded": True,
+                **store_meta,
+            }
     fuzzy_match = False
     matched: list[tuple[int, float]] = []
     # Anchored intents require a lexical match.
@@ -2362,18 +2675,29 @@ async def search_products(
             fuzzy_match = use_fuzzy
             break
 
-    products = await _build_products_response(
-        [pid for pid, _ in matched],
-        effective_date,
-        town,
-        chain_codes,
-        include_unavailable,
-        store_ids=store_ids,
-        listing_filter=rules
-        if rules.required_name or rules.excluded_category
-        else None,
-        relevance=relevance,
-    )
+    try:
+        products = await _build_products_response(
+            [pid for pid, _ in matched],
+            effective_date,
+            town,
+            chain_codes,
+            include_unavailable,
+            store_ids=store_ids,
+            listing_filter=rules
+            if rules.required_name or rules.excluded_category
+            else None,
+            relevance=relevance,
+        )
+    except QueryCanceledError:
+        # cjena-hr#1210 (S2): statement_timeout can cancel the
+        # price-assembly pass (_build_products_response -> _latest_prices)
+        # under pool saturation (prod 2026-12-10 14:15:31:
+        # q=mlijeko&town=zagreb&limit=100 -> 500). Same degradation
+        # convention as the trigram step above: an honest degraded 200 with
+        # no products (the UI shows the partial-results notice), never an
+        # unhandled cancellation escaping as HTTP 500.
+        degraded = True
+        products = []
     if town is not None:
         products = _apply_town_relevance_tiering(products, query)[:limit]
     for product in products:

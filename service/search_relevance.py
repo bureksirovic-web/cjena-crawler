@@ -19,6 +19,7 @@ _FORMS = (
     "rajcica rajcice rajcici rajcicu rajcicom rajcicama",
     "banana banane banani bananu bananom bananama",
     "piletina piletine piletini piletinu piletinom",
+    "kecap kecapa kecapu kecapom",
     "kava kave kavi kavu kavom kavama",
     "kikiriki kikirikija kikirikiju kikirikijem",
     "maslac maslaca maslacu maslacem",
@@ -109,6 +110,7 @@ PEANUT_BUTTER = (
 # Catalog terms describe product classes, preparations and common label
 # abbreviations. Keep these scoped to the corresponding single-noun intent.
 _STAPLE_COMPOSITES = {
+    "jaje": (r"\m(?:majonez\w*|majo|cokolad\w*|tijest\w*|tjestenin\w*|rezac|drzac)\M"),
     "kava": (
         r"\m(?:tort|kolac|liker|jogurt|bombon|cokol|keks|napit|mlijek|frappe|"
         r"cappuccino|kapucino|latte)\w*"
@@ -124,6 +126,17 @@ _STAPLE_COMPOSITES = {
         r"\m(?:des\.|desert\w*|cokol\w*|kav[aeiou]\w*|puding\w*|namaz\w*|"
         r"kasica\w*|vafel\w*|body|maska|krema|u[[:space:]]+prahu)"
     ),
+    # Issue #227: pet food, snack flavours and wet wipes must not outrank the
+    # plain staple. Markers are stem-based and query-scoped by the staple gate.
+    "piletina": (
+        r"\m(?:hrana[[:space:]]+za|poslastica|pasteta|pastic\w*|ljubim\w*|"
+        r"sheba|friskies|felix|dreamies|pedigr\w*|whisk\w*|wisk\w*|kitek\w*|"
+        r"dorty|dotty|loki|simba|purina|chappi\w*|rima|wise|proof|voli|hobby|"
+        r"macj\w*|mack\w*|za[[:space:]]+ps\w*|cat|dog|"
+        r"cips\w*|chip\w*|flip\w*|clip\w*)\M"
+    ),
+    "kecap": r"\m(?:cips\w*|chip\w*|flip\w*|clip\w*|grickalic\w*)\M",
+    "toaletni papir": r"\m(?:vlazn\w*|maramic\w*|drzac\w*|sapun\w*)\M",
 }
 _STAPLE_QUALIFIERS = {
     "ulje": (
