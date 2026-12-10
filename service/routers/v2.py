@@ -1190,6 +1190,14 @@ _LATEST_PRICES_SQL = """
 # Town comparisons already know the store IDs. Use the existing unique
 # (chain_product_id, store_id, price_date) index to stop at the newest row
 # for each pair instead of reading and sorting its price history.
+# Latest row per (listing, store) ON OR BEFORE the requested date:
+# `price_date <= {date}` filters out future-dated rows, `ORDER BY
+# price_date DESC LIMIT 1` picks the newest remaining one. The UNIQUE
+# (chain_product_id, store_id, price_date) constraint (service/db/psql.sql)
+# makes the ordering deterministic — at most one row per (listing, store,
+# day), so LIMIT 1 can never tie. Luna BLOCK on PR #249 asked for exactly
+# this verification; the semantics are pinned by
+# tests/test_search_work_247.py::test_latest_listing_store_lookup_picks_row_on_or_before_date.
 _LATEST_LISTING_STORE_SQL = """
     SELECT candidate.*
     FROM public.prices candidate
@@ -1595,22 +1603,22 @@ _TOMATO_OTHER_WORDS = (
 )
 _MILK_COSMETIC_WORDS = "gel|sapun|losion|spf|sampon|kupk|tus|balzam|body|maska|krema"
 _MILK_COSMETIC_RE = re.compile(r"\b(?:" + _MILK_COSMETIC_WORDS + ")")
-# As in _latest_prices, only the newest row on or before the requested date
-# can qualify. Keep the eligibility check a per-listing index probe.
+# Resolve the town's store IDs once and probe only stores in the listing's
+# chain. The latest-row index lookup avoids walking older offers when the
+# newest one is unavailable.
+_SEARCH_STORES_SQL = """
+    SELECT chain_id, array_agg(id) AS store_ids
+    FROM public.stores
+    WHERE id = ANY({stores}::int[])
+    GROUP BY chain_id
+"""
 _SEARCH_PRICE_SCOPE_SQL = """
-        FROM public.prices p
-        WHERE p.chain_product_id = cp.id
-          AND p.store_id = ANY({stores}::int[])
-          AND p.price_date <= {date}::date
+        FROM search_stores
+        CROSS JOIN LATERAL unnest(search_stores.store_ids) AS store(id)
+        CROSS JOIN LATERAL ({latest_row}) p
+        WHERE search_stores.chain_id = cp.chain_id
           AND ({unavailable}::bool OR p.available IS DISTINCT FROM FALSE)
           AND {eff} IS NOT NULL
-          AND NOT EXISTS (
-              SELECT 1 FROM public.prices newer
-              WHERE newer.chain_product_id = p.chain_product_id
-                AND newer.store_id = p.store_id
-                AND newer.price_date > p.price_date
-                AND newer.price_date <= {date}::date
-          )
 """
 
 
@@ -1781,11 +1789,24 @@ def _search_match_sql(
             # PostgreSQL uses \y for the word boundary in these internal rules.
             args.append(pattern.replace(r"\b", r"\y"))
             predicate += f" AND {expression} {operator} ${len(args)}"
+    scope_cte = ""
     if scoped and price_scope is None:
+        stores = f"${len(args) + 1}"
+        date = f"${len(args) + 2}"
+        scope_cte = (
+            "search_stores AS MATERIALIZED ("
+            + _SEARCH_STORES_SQL.format(stores=stores)
+            + ")"
+        )
+        predicate = (
+            "cp.chain_id = ANY(ARRAY(SELECT chain_id FROM search_stores))"
+            f" AND {predicate}"
+        )
         price_scope = _SEARCH_PRICE_SCOPE_SQL.format(
+            latest_row=_LATEST_LISTING_STORE_SQL.format(
+                listing_id="cp.id", store_id="store.id", date=date
+            ),
             eff=_EFF.format(a="p"),
-            stores=f"${len(args) + 1}",
-            date=f"${len(args) + 2}",
             unavailable=f"${len(args) + 3}",
         )
     scope_clause = (
@@ -1799,7 +1820,9 @@ def _search_match_sql(
           {scope_clause}
     """
     if basket_patterns is None:
+        with_scope = f"WITH {scope_cte}" if scope_cte else ""
         sql = f"""
+            {with_scope}
             SELECT cp.product_id, MAX({score}) AS score, MAX({tier}) AS tier
             {eligible}
             GROUP BY cp.product_id
@@ -1808,8 +1831,9 @@ def _search_match_sql(
         """
     else:
         # Apply the same availability gate before each retailer's cap.
+        with_scope = f"{scope_cte}," if scope_cte else ""
         sql = f"""
-            WITH matches AS (
+            WITH {with_scope} matches AS (
                 SELECT cp.chain_id, cp.product_id, MAX({score}) AS score
                 {eligible}
                 GROUP BY cp.chain_id, cp.product_id
