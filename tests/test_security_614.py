@@ -269,6 +269,82 @@ def test_v0_list_scan_is_bounded(monkeypatch, tmp_path):
     assert stat_calls["zip"] <= v0_router.MAX_ARCHIVES_LISTED
 
 
+def test_v0_list_non_files_do_not_displace_valid_archives(monkeypatch, tmp_path):
+    """Luna FIX on PR #231: a non-file entry among the NEWEST names must
+    not displace older valid archives.
+
+    The old bounded-heap code selected the newest MAX_ARCHIVES_LISTED
+    *names* and skipped non-regular entries only AFTER selection, so
+    >500 junk entries (e.g. directories named like recent zips) newer
+    than the valid archives produced an EMPTY response. The fix filters
+    to regular files BEFORE selection: the valid archives must come
+    back even with more junk entries than the cap.
+    """
+    from service.routers import v0 as v0_router
+
+    v0_router._list_limiter.reset()
+    # 3 valid archives, OLDEST dates.
+    for day in ("01", "02", "03"):
+        (tmp_path / f"2026-01-{day}.zip").write_bytes(b"PK\x03\x04fake")
+    # Junk newer than every valid archive: 550 DIRECTORIES (non-regular)
+    # named like zips — more than MAX_ARCHIVES_LISTED.
+    n_junk = v0_router.MAX_ARCHIVES_LISTED + 50
+    for i in range(n_junk):
+        (tmp_path / f"2027-{i // 28 + 1:02d}-{i % 28 + 1:02d}.zip").mkdir()
+
+    monkeypatch.setattr(settings, "archive_dir", str(tmp_path))
+    app = FastAPI()
+    app.include_router(v0_router.router)
+    with TestClient(app) as c:
+        r = c.get("/list")
+    assert r.status_code == 200
+    dates = [a["date"] for a in r.json()["archives"]]
+    # The valid archives survive; the junk directories never appear.
+    assert dates == ["2026-01-03", "2026-01-02", "2026-01-01"]
+    assert all(a["url"].endswith(".zip") for a in r.json()["archives"])
+
+
+def test_v0_list_scan_stays_bounded_with_junk(monkeypatch, tmp_path):
+    """The regular-file filter keeps the scan bounded even when junk
+    entries force stat() calls beyond the accepted-file count.
+
+    Junk beyond MAX_ARCHIVES_SCANNED stat() attempts stops the scan
+    (hard ceiling), so one request can never turn into an unbounded
+    stat() storm over a junk-filled directory.
+    """
+    import pathlib
+
+    from service.routers import v0 as v0_router
+
+    v0_router._list_limiter.reset()
+    # One valid archive + more junk directories than the hard ceiling.
+    (tmp_path / "2026-01-01.zip").write_bytes(b"PK\x03\x04fake")
+    n_junk = v0_router.MAX_ARCHIVES_SCANNED + 50
+    for i in range(n_junk):
+        (tmp_path / f"2027-{i // 28 + 1:02d}-{i % 28 + 1:02d}-{i:04d}.zip").mkdir()
+
+    monkeypatch.setattr(settings, "archive_dir", str(tmp_path))
+
+    real_stat = pathlib.Path.stat
+    stat_calls = {"zip": 0}
+
+    def counting_stat(self, *args, **kwargs):
+        if self.suffix == ".zip":
+            stat_calls["zip"] += 1
+        return real_stat(self, *args, **kwargs)
+
+    monkeypatch.setattr(pathlib.Path, "stat", counting_stat)
+
+    app = FastAPI()
+    app.include_router(v0_router.router)
+    with TestClient(app) as c:
+        r = c.get("/list")
+    assert r.status_code == 200
+    # Scan is hard-capped: stat() attempts on *.zip entries stop at the
+    # ceiling even though the junk far exceeds it.
+    assert stat_calls["zip"] <= v0_router.MAX_ARCHIVES_SCANNED
+
+
 def test_v0_list_scan_runs_off_event_loop(monkeypatch, tmp_path):
     """find_archives is awaited via run_in_threadpool, not called inline.
 

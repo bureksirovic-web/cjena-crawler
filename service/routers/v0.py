@@ -1,4 +1,3 @@
-import heapq
 import stat as stat_mod
 from datetime import datetime
 from pathlib import Path
@@ -33,6 +32,12 @@ V0_LIST_RATE_LIMIT_PER_MIN = 30
 # archive directory holds one zip per day; 500 covers years of history
 # while keeping the per-request stat() count bounded.
 MAX_ARCHIVES_LISTED = 500
+# Hard ceiling on stat() calls per /v0/list scan. The scan stops early
+# once MAX_ARCHIVES_LISTED regular files are collected (the normal case:
+# exactly 500 stats); the ceiling only bites when the directory holds
+# many non-file entries named *.zip, which would otherwise make the
+# filter-before-select scan grow with the junk count.
+MAX_ARCHIVES_SCANNED = 5000
 
 _list_limiter = SlidingWindowRateLimiter(
     max_requests=V0_LIST_RATE_LIMIT_PER_MIN, window_seconds=60.0
@@ -73,24 +78,42 @@ def find_archives() -> list[tuple[str, int, datetime]]:
         return []
 
     # Issue #614 / PR #231 (Luna): bound the SCAN, not just the output.
-    # Filter by suffix only (no stat), keep the newest MAX_ARCHIVES_LISTED
-    # dates via a bounded heap, and stat only the entries we keep — a
-    # directory of 10,000 zips costs at most MAX_ARCHIVES_LISTED stat()
-    # calls, not 10,000.
-    candidates = heapq.nlargest(
-        MAX_ARCHIVES_LISTED,
-        (p.stem for p in archive_path.iterdir() if p.suffix == ".zip"),
-    )
+    # Luna FIX on this PR: the regular-file filter must run BEFORE the
+    # newest-MAX_ARCHIVES_LISTED selection. Selecting the newest names
+    # first and skipping non-files afterwards let a directory (or any
+    # non-regular entry) named like a recent zip displace older valid
+    # archives from the response.
+    # Bound: the suffix-filtered date stems are sorted newest-first and
+    # stat()ed in that order, stopping as soon as MAX_ARCHIVES_LISTED
+    # REGULAR files are collected. In the all-valid case that is exactly
+    # MAX_ARCHIVES_LISTED stat() calls (same bound as the old heap
+    # approach). Junk non-file entries can no longer displace valid
+    # archives; they can only add stat() calls, hard-capped at
+    # MAX_ARCHIVES_SCANNED. iterdir() itself reads the directory once,
+    # as before.
     archives = []
-    for date in candidates:
+    scanned = 0
+    for date in sorted(
+        (p.stem for p in archive_path.iterdir() if p.suffix == ".zip"),
+        reverse=True,
+    ):
+        if scanned >= MAX_ARCHIVES_SCANNED:
+            break
+        scanned += 1
         file_path = archive_path / f"{date}.zip"
-        st = file_path.stat()
-        if not stat_mod.S_ISREG(st.st_mode):
+        try:
+            st = file_path.stat()
+        except OSError:
+            # Entry vanished between iterdir() and stat(), or is an
+            # unstatable link: not a valid archive, skip it.
             continue
-        archives.append((date, st.st_size, datetime.fromtimestamp(st.st_mtime)))
+        if stat_mod.S_ISREG(st.st_mode):
+            archives.append((date, st.st_size, datetime.fromtimestamp(st.st_mtime)))
+            if len(archives) == MAX_ARCHIVES_LISTED:
+                break
 
-    # Candidates came back newest-first from nlargest; keep that order
-    # (reverse chronological, same as before).
+    # Scanned newest-first, so the result is reverse chronological
+    # (same ordering as before).
     return archives
 
 
