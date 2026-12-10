@@ -1015,6 +1015,17 @@ def _aggregate_chains(
                 unit_price_value = min(unit_prices)
                 if min_price > 0:
                     base_quantity = min_price / unit_price_value
+        outer_pack_count = None
+        if (
+            base_quantity is not None
+            and canonical.inner_size is not None
+            and canonical.inner_family is not None
+            and _FAMILY_BASE_UNIT[canonical.inner_family] == unit
+            and canonical.inner_size > 0
+        ):
+            count = base_quantity / canonical.inner_size
+            if count >= 2 and count == count.to_integral_value():
+                outer_pack_count = count
         row: dict[str, Any] = {
             "chain": code,
             "chain_name": chain_display_name(code),
@@ -1030,6 +1041,13 @@ def _aggregate_chains(
                 else _s(head["quantity"])
             ),
             "base_quantity": _f(base_quantity),
+            # #222: ``base_quantity`` is always the sellable outer amount.
+            # Case-only fields retain the named/base inner pack separately;
+            # they are absent for ordinary single packs.
+            "inner_pack_quantity": _f(canonical.inner_size)
+            if outer_pack_count is not None
+            else None,
+            "outer_pack_count": _f(outer_pack_count),
             "min_price": _f(min_price),
             "max_price": _f(max(effs)) if effs else None,
             "avg_price": (_f(sum(effs) / len(effs)) if effs else None),
@@ -1202,6 +1220,35 @@ def _product_payload(
         "base_quantity": None,  # filled per chain below; product-level in base units:
         "chains": chains_rows,
     }
+
+
+def _format_case_number(value: float | int) -> str:
+    return str(int(value)) if float(value).is_integer() else str(value)
+
+
+def _case_annotated_name(
+    name: str | None, chains_rows: list[dict[str, Any]]
+) -> str | None:
+    """Annotate a raw inner-pack title when the offer is a larger case (#222)."""
+    if not name:
+        return name
+    named = canonicalise_pack(name=name, quantity=None, unit=None)
+    if not named.trusted or named.family is None or named.size is None:
+        return name
+    for row in chains_rows:
+        inner = row.get("inner_pack_quantity")
+        count = row.get("outer_pack_count")
+        if (
+            inner is not None
+            and count is not None
+            and row.get("unit") == _FAMILY_BASE_UNIT[named.family]
+            and float(inner) == float(named.size)
+        ):
+            return (
+                f"{name} ({_format_case_number(count)} × "
+                f"{_format_case_number(inner)} {row['unit']})"
+            )
+    return name
 
 
 # --------------------------------------------------------------------------
@@ -1817,9 +1864,12 @@ async def _build_products_response(
             raw_name = min(
                 names or [cp["name"] for cp in cps if cp.get("name")], default=None
             )
-        display_name = next(
+        stored_display_name = next(
             (name for pid in pids if (name := product_by_id[pid].get("display_name"))),
-            raw_name,
+            None,
+        )
+        display_name = stored_display_name or _case_annotated_name(
+            raw_name, chains_rows
         )
         payload.update(name=display_name, display_name=display_name, raw_name=raw_name)
         # product-level base unit/quantity: first chain row that has one

@@ -18,11 +18,10 @@ unless CJENA_REQUIRE_DB=1):
    come from public.prices exactly as before the migration.
 3. A MISSING summary table falls back too (UndefinedTableError /
    InsufficientPrivilegeError are caught, not 500).
-4. Small-scale equivalence: with the summary seeded to the true per-chain
-   max, the endpoint output equals the legacy query's output
-   (code/date/gate_verified triple-for-triple). The full 36-chain
-   byte-identical check against the prod-sized DB is the lane's evidence
-   file, not a unit test (45.7M rows do not belong in a pytest run).
+4. The migration seeds historical prices. After migration, the endpoint
+   matches the legacy query's output without running its grouped scan.
+5. Reapplying the migration repairs a partial summary and preserves
+   a newer date already written by the importer.
 
 cjena.chain_latest_price here mirrors service/db/migrations/
 2026-12-08_chain_latest_price.sql (chain_id PK -> public.chains(id),
@@ -33,6 +32,7 @@ superuser via _su: the private role does not own the tables.
 import asyncio
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 from unittest import mock
 
 import asyncpg
@@ -69,20 +69,23 @@ CREATE TABLE IF NOT EXISTS cjena.chain_latest_price (
     latest_price date NOT NULL
 );
 """
+_MIGRATION = (
+    Path(__file__).resolve().parents[1]
+    / "service/db/migrations/2026-12-08_chain_latest_price.sql"
+)
 
 # chain code -> (price dates, summary latest_price or None,
 #                fold_runs rows as (verdict, gate_reason, date)).
 # sum168a: the summary carries a date public.prices does NOT (2026-12-05 vs
 #   2026-12-01) — the only way the endpoint can serve 2026-12-05 is by
 #   reading the summary.
-# sum168b: summary-only chain (prices side empty) with an older gated fold
-#   day behind it.
+# sum168b: the summary is newer than both its historical price and gated fold.
 # sum168c: fold-only chain, ungated fold day, no summary row.
 # sum168d: no prices, no summary, no fold => null date on both paths.
 _SEED = {
-    "sum168a": ([date(2026, 12, 1)], date(2026, 12, 5), []),
+    "sum168a": ([date(2026, 12, 1), date(2026, 11, 30)], date(2026, 12, 5), []),
     "sum168b": (
-        [],
+        [date(2026, 11, 17)],
         date(2026, 11, 20),
         [("folded", "gate passed", date(2026, 11, 18))],
     ),
@@ -95,10 +98,10 @@ _SEED = {
 }
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def scratch_db():
     """Per-run scratch DB with public schema + fold_runs + the #168 summary
-    table, seeded once for the whole module."""
+    table."""
     require_local_postgres()
     prov = provision_scratch(with_schema=True)
     try:
@@ -284,22 +287,16 @@ def test_missing_summary_table_falls_back(scratch_db):
     assert by_chain["sum168b"]["gate_verified"] is True
 
 
-def test_seeded_summary_matches_legacy_output_triple_for_triple(scratch_db):
-    """Acceptance (2) at small scale: with the summary seeded to the TRUE
-    per-chain max, the endpoint output equals the legacy query's output —
-    same code, same date, same gate_verified for every chain. (The full
-    36-chain byte-identical check runs against the prod-sized DB in the
-    lane evidence, not here.)"""
-    # Recreate + reseed the summary to the true per-chain prices max (the
-    # backfill's exact semantics), undoing the previous tests' DELETE/DROP.
-    _su(_SUMMARY_TABLE_DDL, scratch_db.database)
-    _su("TRUNCATE cjena.chain_latest_price", scratch_db.database)
+def test_migration_seeds_historical_prices_and_serves_them_without_a_scan(scratch_db):
+    _su("DROP TABLE IF EXISTS cjena.chain_latest_price", scratch_db.database)
+    _su(_MIGRATION.read_text(), scratch_db.database)
     _su(
-        "INSERT INTO cjena.chain_latest_price (chain_id, latest_price) "
-        "SELECT cp.chain_id, MAX(p.price_date) "
-        "FROM public.prices p "
-        "JOIN public.chain_products cp ON cp.id = p.chain_product_id "
-        "GROUP BY cp.chain_id",
+        f"GRANT SELECT ON cjena.chain_latest_price TO {scratch_db.role}",
+        scratch_db.database,
+    )
+    seeded = _su(
+        "SELECT c.code, clp.latest_price FROM cjena.chain_latest_price clp "
+        "JOIN public.chains c ON c.id = clp.chain_id ORDER BY c.code",
         scratch_db.database,
     )
 
@@ -313,7 +310,13 @@ def test_seeded_summary_matches_legacy_output_triple_for_triple(scratch_db):
 
     legacy_triples = asyncio.run(_legacy_triples())
 
-    result, _succeeded, _failed = _freshness_logged(scratch_db.dsn)
+    result, succeeded, failed = _freshness_logged(scratch_db.dsn)
+    assert not failed
+    assert _ran_summary(succeeded)
+    assert not _ran_legacy(succeeded), (
+        "migration left freshness on the legacy prices scan"
+    )
+    assert seeded.splitlines() == ["sum168a|2026-12-01", "sum168b|2026-11-17"]
     assert result["chains"], "endpoint returned no chains"
     for entry in result["chains"]:
         code = entry["chain"]
@@ -326,3 +329,21 @@ def test_seeded_summary_matches_legacy_output_triple_for_triple(scratch_db):
         assert served_gate is expected_gate, (
             f"{code}: summary path gate {served_gate} != legacy {expected_gate}"
         )
+
+
+def test_migration_repairs_partial_summary_without_lowering_newer_date(scratch_db):
+    _su(
+        "DELETE FROM cjena.chain_latest_price "
+        "WHERE chain_id = (SELECT id FROM public.chains WHERE code = 'sum168a')",
+        scratch_db.database,
+    )
+    _su(_MIGRATION.read_text(), scratch_db.database)
+    _su(_MIGRATION.read_text(), scratch_db.database)
+
+    result, succeeded, failed = _freshness_logged(scratch_db.dsn)
+    assert not failed
+    assert _ran_summary(succeeded)
+    assert not _ran_legacy(succeeded)
+    by_chain = {entry["chain"]: entry for entry in result["chains"]}
+    assert by_chain["sum168a"]["latest_price_date"] == "2026-12-01"
+    assert by_chain["sum168b"]["latest_price_date"] == "2026-11-20"
