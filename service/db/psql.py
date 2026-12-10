@@ -102,6 +102,29 @@ class PostgresDatabase(Database):
         if self.pool:
             await self.pool.close()
 
+    async def _apply_current_store_prices_migration(
+        self, conn: asyncpg.Connection
+    ) -> None:
+        """Apply the issue #180 S2 projection migration when it is absent.
+
+        Called from BOTH ``create_tables()`` paths. PR #237 (Luna verdict):
+        the privilege-refused path used to return before this check, so on an
+        existing database whose connecting role is not the schema owner the
+        ``cjena.current_store_prices`` projection was never created and the
+        current-offers readers failed. The check must run there too; if the
+        migration itself is refused for privilege reasons it fails loud, like
+        every other bootstrap gap.
+        """
+        if await conn.fetchval("SELECT to_regclass('cjena.current_store_prices')"):
+            return
+        migration_path = os.path.join(
+            os.path.dirname(__file__),
+            "migrations",
+            "2026-12-10_current_store_prices.sql",
+        )
+        with open(migration_path, "r") as f:
+            await conn.execute(f.read())
+
     async def create_tables(self) -> None:
         """Ensure the schema psql.sql describes is present.
 
@@ -112,6 +135,12 @@ class PostgresDatabase(Database):
         verify that the schema is already current. See
         ``service/db/schema_ready.py`` for the measurement behind the change
         and for why the alternatives are worse.
+
+        The #180 S2 projection migration check
+        (``_apply_current_store_prices_migration``) runs on both paths: the
+        privilege-refused path verifies the projection before returning, so an
+        existing database is never left without ``cjena.current_store_prices``
+        just because the connecting role cannot run the base DDL (PR #237).
         """
         schema_path = os.path.join(os.path.dirname(__file__), "psql.sql")
 
@@ -127,22 +156,16 @@ class PostgresDatabase(Database):
                     # Verify instead of skipping: a schema that is not already
                     # current re-raises, so a missing bootstrap still fails loud.
                     await schema_ready.assert_schema_current(conn, cause=exc)
+                    # PR #237: still run the projection migration check before
+                    # returning — the early return used to skip it.
+                    await self._apply_current_store_prices_migration(conn)
                     self.logger.info(
                         "Schema DDL refused for privilege reasons (the connecting "
                         "role is not the schema owner); schema verified already "
                         "current, bootstrap satisfied without DDL"
                     )
                     return
-                if not await conn.fetchval(
-                    "SELECT to_regclass('cjena.current_store_prices')"
-                ):
-                    migration_path = os.path.join(
-                        os.path.dirname(schema_path),
-                        "migrations",
-                        "2026-12-10_current_store_prices.sql",
-                    )
-                    with open(migration_path, "r") as f:
-                        await conn.execute(f.read())
+                await self._apply_current_store_prices_migration(conn)
                 self.logger.info("Database tables created successfully")
         except Exception as e:
             self.logger.error(f"Error creating tables: {e}")
