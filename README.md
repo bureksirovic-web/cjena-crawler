@@ -190,6 +190,14 @@ Nakon što ste kreirali `.env` datoteku, pokrenite servis koristeći:
 uv run -m service.main
 ```
 
+Napomena o workerima: ova komanda pokreće modul `service.main` i jedina je
+dokumentirana putanja pokretanja koja poštuje postavku `UVICORN_WORKERS`
+(zadano: 4 workera) — broj workerа prosljeđuje Uvicornu funkcija `main()`.
+Izravno pokretanje `uvicorn service.main:app` zaobilazi `main()`, ignorira
+`UVICORN_WORKERS` i pokreće jedan worker; ako se taj CLI već koristi, broj
+workerа treba zadati eksplicitno (`uvicorn service.main:app --workers 4`).
+Produkcija (Dockerfile) koristi istu komandu kao iznad.
+
 Servis će biti dostupan na `http://localhost:8000` (ako niste mijenjali port), a na
 `http://localhost:8000/docs` je dostupna Swagger dokumentacija API-ja.
 

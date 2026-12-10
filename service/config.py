@@ -60,23 +60,39 @@ class Settings:
         # An unset V2_DB_DSN makes ReadOnlyDatabase.connect() refuse to start,
         # naming the variable.
         self.v2_db_dsn: str = os.getenv("V2_DB_DSN", "")
-        # Pool sizes are per uvicorn worker. Keep the default aggregate pool
-        # below the former single-worker ceiling of ten connections; an
-        # operator who needs a larger budget must set both values explicitly.
+        # Pool sizes are per uvicorn worker (issue #181; Luna FIX, PR #236:
+        # the stated default is TWO connections per worker, and the default
+        # minimum used to be 1, so four workers could open four connections
+        # before reaching the ten-connection budget). BOTH bounds now derive
+        # from the worker budget — max(1, budget // workers) — so the
+        # aggregate minimum AND maximum stay at or below the budget for any
+        # worker count (defaults: budget 10 / 4 workers -> min 2, max 2).
+        # An operator who needs a larger budget must set both values
+        # explicitly, and any explicit pair that breaks the budget (min >
+        # max, or either bound times the worker count over the budget) fails
+        # fast at startup instead of opening more connections than allowed.
         self.v2_db_connection_budget: int = self._positive_int(
             "V2_DB_CONNECTION_BUDGET", "10"
         )
+        per_worker_pool_size = max(
+            1, self.v2_db_connection_budget // self.uvicorn_workers
+        )
         self.v2_db_max_connections: int = int(
-            os.getenv(
-                "V2_DB_MAX_CONNECTIONS",
-                str(max(1, self.v2_db_connection_budget // self.uvicorn_workers)),
-            )
+            os.getenv("V2_DB_MAX_CONNECTIONS", str(per_worker_pool_size))
         )
         self.v2_db_min_connections: int = self._positive_int(
-            "V2_DB_MIN_CONNECTIONS", "1"
+            "V2_DB_MIN_CONNECTIONS", str(per_worker_pool_size)
         )
         if self.v2_db_max_connections < self.v2_db_min_connections:
             raise ValueError("V2_DB_MAX_CONNECTIONS must be >= V2_DB_MIN_CONNECTIONS")
+        if (
+            self.v2_db_min_connections * self.uvicorn_workers
+            > self.v2_db_connection_budget
+        ):
+            raise ValueError(
+                "V2_DB_MIN_CONNECTIONS * UVICORN_WORKERS must not exceed "
+                "V2_DB_CONNECTION_BUDGET"
+            )
         if (
             self.v2_db_max_connections * self.uvicorn_workers
             > self.v2_db_connection_budget

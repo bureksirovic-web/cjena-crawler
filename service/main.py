@@ -435,9 +435,20 @@ async def readiness_check() -> dict[str, str]:
 
 
 def main():
+    # Documented production launcher (README and the Dockerfile CMDs run
+    # `uv run -m service.main`, which executes this function). The bare
+    # `uvicorn service.main:app` CLI only imports this module and serves
+    # `app` WITHOUT running main(), so it ignores UVICORN_WORKERS and starts
+    # a single worker no matter what the setting says (Luna FIX, PR #236):
+    # the advertised worker default is real only through this launcher —
+    # start the service with `uv run -m service.main` (or pass `--workers`
+    # explicitly when using the uvicorn CLI directly). Regression test:
+    # tests/test_issue_181_runtime.py pins the uvicorn.run kwargs below.
     log_level = logging.DEBUG if settings.debug else logging.INFO
     logging.basicConfig(level=log_level)
     uvicorn.run(
+        # Import string, not the app object: uvicorn can only spawn multiple
+        # workers when the app is given as an import string.
         "service.main:app",
         host=settings.host,
         port=settings.port,

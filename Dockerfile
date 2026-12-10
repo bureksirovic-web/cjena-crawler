@@ -69,6 +69,8 @@ COPY --chown=appuser:appuser service/ ./service/
 COPY --chown=appuser:appuser common/ ./common/
 COPY --chown=appuser:appuser enrichment/ ./enrichment/
 COPY --chown=appuser:appuser scripts/abbrev_hr.tsv ./scripts/abbrev_hr.tsv
+# Module launch (not `uvicorn service.main:app`) so main() applies
+# UVICORN_WORKERS (default 4); the bare uvicorn CLI would ignore it.
 CMD ["uv", "run", "-m", "service.main"]
 
 FROM common AS production-crawler

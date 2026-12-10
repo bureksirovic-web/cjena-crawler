@@ -192,3 +192,132 @@ def test_multiworker_pool_rejects_unsafe_explicit_size(monkeypatch):
     monkeypatch.setenv("V2_DB_MAX_CONNECTIONS", "3")
     with pytest.raises(ValueError, match="CONNECTION_BUDGET"):
         Settings()
+
+
+def test_v2_pool_defaults_are_two_per_worker_within_budget(monkeypatch):
+    """Luna FIX (PR #236): the stated default is two connections per worker
+    — BOTH pool bounds derive from the worker budget, so the aggregate
+    minimum and maximum stay at or below it (10 / 4 -> min 2, max 2)."""
+    from service.config import Settings
+
+    for name in (
+        "UVICORN_WORKERS",
+        "V2_DB_CONNECTION_BUDGET",
+        "V2_DB_MAX_CONNECTIONS",
+        "V2_DB_MIN_CONNECTIONS",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    settings = Settings()
+    assert settings.uvicorn_workers == 4
+    assert settings.v2_db_min_connections == 2
+    assert settings.v2_db_max_connections == 2
+    # Aggregate minimum and maximum both honour the budget.
+    assert (
+        settings.v2_db_min_connections * settings.uvicorn_workers
+        <= settings.v2_db_connection_budget
+    )
+    assert (
+        settings.v2_db_max_connections * settings.uvicorn_workers
+        <= settings.v2_db_connection_budget
+    )
+
+
+def test_v2_pool_bounds_scale_with_budget_and_workers(monkeypatch):
+    """Luna FIX (PR #236): the per-worker derivation tracks the budget —
+    budget 8 / 4 workers -> 2 per worker; budget 4 / 4 workers -> the
+    one-connection floor."""
+    from service.config import Settings
+
+    for name in ("V2_DB_MAX_CONNECTIONS", "V2_DB_MIN_CONNECTIONS"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("UVICORN_WORKERS", "4")
+
+    monkeypatch.setenv("V2_DB_CONNECTION_BUDGET", "8")
+    settings = Settings()
+    assert settings.v2_db_max_connections == 2
+    assert settings.v2_db_min_connections == 2
+    assert settings.v2_db_max_connections * 4 <= 8
+
+    monkeypatch.setenv("V2_DB_CONNECTION_BUDGET", "4")
+    settings = Settings()
+    assert settings.v2_db_max_connections == 1
+    assert settings.v2_db_min_connections == 1
+    assert settings.v2_db_max_connections * 4 <= 4
+
+
+def test_v2_pool_validates_explicit_bounds_against_budget(monkeypatch):
+    """Luna FIX (PR #236): explicit overrides are validated as a pair —
+    an in-budget pair is accepted; min > max and an aggregate minimum over
+    the budget fail fast at startup."""
+    from service.config import Settings
+
+    monkeypatch.setenv("UVICORN_WORKERS", "4")
+    monkeypatch.setenv("V2_DB_CONNECTION_BUDGET", "10")
+
+    # In-budget explicit pair (aggregate 4..8 <= 10) is accepted.
+    monkeypatch.setenv("V2_DB_MIN_CONNECTIONS", "1")
+    monkeypatch.setenv("V2_DB_MAX_CONNECTIONS", "2")
+    settings = Settings()
+    assert settings.v2_db_min_connections == 1
+    assert settings.v2_db_max_connections == 2
+
+    # min > max is rejected.
+    monkeypatch.setenv("V2_DB_MIN_CONNECTIONS", "3")
+    with pytest.raises(ValueError, match="must be >="):
+        Settings()
+
+    # Aggregate minimum over the budget is rejected (5 * 4 > 10).
+    monkeypatch.setenv("V2_DB_MIN_CONNECTIONS", "5")
+    monkeypatch.setenv("V2_DB_MAX_CONNECTIONS", "5")
+    with pytest.raises(ValueError, match=r"MIN_CONNECTIONS \* UVICORN_WORKERS"):
+        Settings()
+
+
+def _capture_uvicorn_run(main, monkeypatch):
+    """Patch service.main's uvicorn.run + logging setup; return the calls."""
+    calls: list[tuple[tuple, dict]] = []
+
+    def fake_run(*args, **kwargs):
+        calls.append((args, kwargs))
+
+    monkeypatch.setattr(main.uvicorn, "run", fake_run)
+    monkeypatch.setattr(main.logging, "basicConfig", lambda **kwargs: None)
+    return calls
+
+
+def test_main_launcher_passes_configured_workers_to_uvicorn(monkeypatch):
+    """Luna FIX (PR #236): the documented startup path — `uv run -m
+    service.main` / the Dockerfile CMD, i.e. main() — must hand the
+    configured worker count to uvicorn. The bare `uvicorn service.main:app`
+    CLI cannot do this (it never runs main() and uvicorn defaults to one
+    worker), which is why the module launcher is the documented production
+    entry point and the README/Dockerfile pin it."""
+    import service.main as main
+
+    calls = _capture_uvicorn_run(main, monkeypatch)
+    monkeypatch.setattr(main.settings, "debug", False)
+    monkeypatch.setattr(main.settings, "uvicorn_workers", 4)
+    main.main()
+
+    assert len(calls) == 1
+    args, kwargs = calls[0]
+    # Workers require an import string, not the app object.
+    assert args == ("service.main:app",)
+    assert kwargs["workers"] == 4
+    assert kwargs["reload"] is False
+
+
+def test_main_launcher_debug_mode_uses_single_reloading_worker(monkeypatch):
+    """Debug mode keeps uvicorn's single reloader process (reload and
+    workers are mutually exclusive), regardless of UVICORN_WORKERS."""
+    import service.main as main
+
+    calls = _capture_uvicorn_run(main, monkeypatch)
+    monkeypatch.setattr(main.settings, "debug", True)
+    monkeypatch.setattr(main.settings, "uvicorn_workers", 4)
+    main.main()
+
+    assert len(calls) == 1
+    _args, kwargs = calls[0]
+    assert kwargs["workers"] == 1
+    assert kwargs["reload"] is True
