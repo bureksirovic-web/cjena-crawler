@@ -62,7 +62,8 @@ ROBOTS_URL = f"{BASE_URL}/robots.txt"
 
 # Generic, non-spoofed User-Agent (issue rule: "generic User-Agent").
 USER_AGENT = (
-    "cjena-facts-crawler/1.0 (Cjena.hr product facts; 1 req/s; contact: ops@cjena.hr)"
+    "razbojnice-facts-crawler/1.0 (product facts; 1 req/s; "
+    "+https://github.com/bureksirovic-web/necesrazbojnice-crawler)"
 )
 
 REQUEST_DELAY = 1.0  # seconds; <= 1 request/second per host (issue rule)
@@ -293,7 +294,7 @@ def robots_blocks_products(robots_text: str) -> list[str]:
     "*" or our crawler token; an empty Disallow allows everything.
     """
     targets = ("/web/products", "/web/products/some-product-slug")
-    ua_token = USER_AGENT.split("/")[0].lower()  # e.g. "cjena-facts-crawler"
+    ua_token = USER_AGENT.split("/")[0].lower()  # e.g. "razbojnice-facts-crawler"
     blocked: list[str] = []
     agent_matches = False  # current group applies to us?
     for line in robots_text.splitlines():
