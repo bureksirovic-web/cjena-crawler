@@ -51,6 +51,8 @@ import datetime as dt
 import hmac
 import math
 import re
+import time
+from collections import OrderedDict
 from ipaddress import IPv4Address, IPv6Address, ip_address
 import unicodedata
 from decimal import Decimal, ROUND_HALF_UP
@@ -139,6 +141,73 @@ def _v2db():
     per-request cost is one attribute hit.
     """
     return settings.get_v2_db()
+
+
+# Cap for the per-worker topology lookup cache (Luna FIX, PR #236): keys are
+# one chains entry plus one per distinct town id, and the public /v2 surface
+# lets unauthenticated callers enumerate arbitrary town ids, so the dict must
+# not grow without limit. 1024 entries is a few hundred KB per worker and
+# comfortably exceeds the number of towns with stores; operators can override
+# via V2_LOOKUP_CACHE_MAX_ENTRIES.
+DEFAULT_LOOKUP_CACHE_MAX_ENTRIES = 1_024
+
+
+class _LookupCache:
+    """Small, per-worker TTL cache for immutable-ish topology lookups.
+
+    Imported store/town mappings can change, so this deliberately uses a
+    short TTL rather than pretending a worker's memory is authoritative.
+
+    Bounded (Luna FIX, PR #236): an unauthenticated caller can request
+    arbitrary distinct town ids, and an expired entry is only removed when
+    its own key is looked up again, so an unbounded dict would grow without
+    limit in every worker. Entries live in an OrderedDict — the same eviction
+    shape as the rate limiter's key map (service/ratelimit.py, PR #83
+    review): a hit marks the key most-recently-used, and an insert past the
+    cap sweeps expired entries first, then evicts the least recently used
+    one. A full cache never rejects a fresh lookup; it drops the coldest
+    entry.
+    """
+
+    def __init__(
+        self, ttl_seconds: float, max_entries: int = DEFAULT_LOOKUP_CACHE_MAX_ENTRIES
+    ) -> None:
+        self.ttl_seconds = ttl_seconds
+        self.max_entries = max_entries
+        self._values: OrderedDict[str, tuple[float, Any, Any]] = OrderedDict()
+
+    def get(self, key: str, source: Any) -> Any | None:
+        value = self._values.get(key)
+        if value is None or time.monotonic() >= value[0] or value[1] is not source:
+            self._values.pop(key, None)
+            return None
+        self._values.move_to_end(key)  # mark most-recently-used
+        return value[2]
+
+    def put(self, key: str, source: Any, value: Any) -> Any:
+        self._values[key] = (time.monotonic() + self.ttl_seconds, source, value)
+        self._values.move_to_end(key)
+        if len(self._values) > self.max_entries:
+            self._evict_to_cap()
+        return value
+
+    def _evict_to_cap(self) -> None:
+        """Shrink back to the cap: expired entries first, then least-recently-used."""
+        now = time.monotonic()
+        expired = [key for key, value in self._values.items() if now >= value[0]]
+        for key in expired:
+            del self._values[key]
+        while len(self._values) > self.max_entries:
+            self._values.popitem(last=False)
+
+    def clear(self) -> None:
+        self._values.clear()
+
+
+_lookup_cache = _LookupCache(
+    settings.v2_lookup_cache_ttl_seconds,
+    settings.v2_lookup_cache_max_entries,
+)
 
 
 # --------------------------------------------------------------------------
@@ -332,8 +401,16 @@ def _parse_eans(eans: str) -> list[str]:
 
 
 async def _chain_id_to_code() -> dict[int, str]:
-    rows = await _v2db().fetch("SELECT id, code FROM public.chains")
-    return {r["id"]: r["code"] for r in rows}
+    db = _v2db()
+    # Production keeps one pool for a worker; retaining and comparing the
+    # actual source object prevents a controlled pool rebind from receiving
+    # topology data from the previous database (even if Python reuses its id).
+    cache_key = "chain-id-to-code"
+    cached = _lookup_cache.get(cache_key, db)
+    if cached is not None:
+        return dict(cached)
+    rows = await db.fetch("SELECT id, code FROM public.chains")
+    return dict(_lookup_cache.put(cache_key, db, {r["id"]: r["code"] for r in rows}))
 
 
 async def _resolve_town(slug: str) -> dict[str, Any] | None:
@@ -348,14 +425,19 @@ async def _resolve_town(slug: str) -> dict[str, Any] | None:
 
 
 async def _town_store_ids(town_id: int) -> list[int]:
-    rows = await _v2db().fetch(
+    db = _v2db()
+    cache_key = f"town-store-ids:{town_id}"
+    cached = _lookup_cache.get(cache_key, db)
+    if cached is not None:
+        return list(cached)
+    rows = await db.fetch(
         """
         SELECT store_id FROM cjena.v_store_town
         WHERE town_id = $1 AND store_id IS NOT NULL
         """,
         town_id,
     )
-    return [r["store_id"] for r in rows]
+    return list(_lookup_cache.put(cache_key, db, [r["store_id"] for r in rows]))
 
 
 async def _resolve_town_with_mapping(slug: str) -> dict[str, Any] | None:
