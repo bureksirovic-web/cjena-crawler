@@ -243,12 +243,22 @@ def test_town_stores_come_from_real_mapping(client, dbq):
     # The `imported` flag must EXACTLY match which mapped stores exist in
     # public.stores after the import (a mapped store the crawler never saw is
     # legitimately imported=false — mapping is a superset of the crawl).
+    # The seeded Zagreb municipality is bounded by the Grad Zagreb county.
+    slugs = [
+        row["slug"]
+        for row in dbq(
+            "SELECT slug FROM cjena.towns WHERE municipality = ANY($1) AND county = $2",
+            ["Zagreb", "Grad Zagreb"],
+            "Grad Zagreb",
+        )
+    ]
+    assert TOWN in slugs
     db_rows = dbq(
         """
         SELECT store_code FROM cjena.store_town
-        WHERE town_slug = $1 AND chain_code = 'lidl'
+        WHERE town_slug = ANY($1) AND chain_code = 'lidl'
         """,
-        TOWN,
+        slugs,
     )
     assert {s["store_code"] for s in stores} == {r["store_code"] for r in db_rows}
     db_imported = {
@@ -259,9 +269,9 @@ def test_town_stores_come_from_real_mapping(client, dbq):
             FROM cjena.store_town st
             JOIN public.chains c ON c.code = st.chain_code
             JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
-            WHERE st.town_slug = $1 AND st.chain_code = 'lidl'
+            WHERE st.town_slug = ANY($1) AND st.chain_code = 'lidl'
             """,
-            TOWN,
+            slugs,
         )
     }
     assert {s["store_code"] for s in stores if s["imported"]} == db_imported
