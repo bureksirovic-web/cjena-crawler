@@ -9,24 +9,14 @@
 -- ADDITIVE migration for the LIVE cjena database. Apply as a superuser
 -- (the cjena schema is owned by postgres, like the rest of it):
 --
---     sudo -u postgres psql -d cjena \
+--     sudo -u postgres psql -v ON_ERROR_STOP=1 -d cjena \
 --         -f service/db/migrations/2026-12-08_chain_latest_price.sql
 --
--- Idempotent (CREATE TABLE IF NOT EXISTS + conditional GRANTs): safe to
--- re-run. Deploy order is free — service/routers/v2.py falls back to the
--- legacy grouped-scan query while the table is missing or empty, so the
--- code and the migration can land in either order without a downtime.
---
--- AFTER applying, seed the table (the endpoint keeps using the legacy
--- query until it is non-empty):
---
---     CJENA_BACKFILL_DSN="postgresql://cjena_rw:${PW}@127.0.0.1:5432/cjena" \
---         uv run python scripts/backfill_freshness.py --apply
---
--- The table is then kept current by service.db.import at every import
--- (update_chain_latest_price, an O(1) GREATEST upsert next to
--- record_freshness) and can be re-seeded at any time with the backfill
--- script above (it sets the exact per-chain max, never a stale value).
+-- cjena-crawler#164: create, seed and grant access in one transaction.
+-- The grouped scan runs during this explicit migration. Reapply the file
+-- to seed databases where an earlier run created an empty or partial table.
+-- Arrange the cutover between imports and resume with the importer that
+-- maintains the summary. To repair it later, use scripts/backfill_freshness.py.
 --
 -- ROLLBACK (issue #168 acceptance criterion): drop the table and revert
 -- the endpoint query in service/routers/v2.py to the legacy GROUP BY form
@@ -34,12 +24,21 @@
 --
 --     DROP TABLE IF EXISTS cjena.chain_latest_price;
 --
--- Nothing else references the table, so the drop is the whole rollback.
+BEGIN;
 
 CREATE TABLE IF NOT EXISTS cjena.chain_latest_price (
     chain_id integer PRIMARY KEY REFERENCES public.chains (id),
     latest_price date NOT NULL
 );
+
+INSERT INTO cjena.chain_latest_price (chain_id, latest_price)
+SELECT cp.chain_id, MAX(p.price_date)
+FROM public.prices p
+JOIN public.chain_products cp ON cp.id = p.chain_product_id
+GROUP BY cp.chain_id
+ON CONFLICT (chain_id) DO UPDATE
+SET latest_price = EXCLUDED.latest_price
+WHERE cjena.chain_latest_price.latest_price < EXCLUDED.latest_price;
 
 -- Role grants, mirroring the live role split (cjena_ro reads, cjena_rw
 -- writes; same pattern as the grants in .github/workflows/ci.yml).
@@ -55,3 +54,5 @@ BEGIN
     END IF;
 END
 $$;
+
+COMMIT;
