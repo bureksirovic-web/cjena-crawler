@@ -816,9 +816,7 @@ _NAME_SIZE_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)")
 # (cjena-hr #1113, live family trial 2026-12-10). Separators: "*", "x",
 # "X" and "×". The case count is capped at 5 digits; a run of letters
 # that is not a unit alias still never produces a candidate.
-_NAME_CASE_RE = re.compile(
-    r"(\d{1,5})\s*[*xX×]\s*(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)"
-)
+_NAME_CASE_RE = re.compile(r"(\d{1,5})\s*[*xX×]\s*(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)")
 
 # The crawl's "N/1" pack convention in names ("JAJA M 10/1" = a pack of
 # 10): the number before "/1" is the piece count. Same bounds as the
