@@ -30,6 +30,7 @@ from fastapi.testclient import TestClient
 
 from service.db.ro import ReadOnlyDatabase
 from service.listing_queries import (
+    StapleIntent,
     fold_name,
     intent_denied,
     intent_tier,
@@ -1284,7 +1285,7 @@ def test_miss_irrelevant_top3_names_are_denied():
         rows
     )  # riža 25, toaletni papir 24, šećer 22, jaja 7, banane 3, paprika 1, ulje 1
     for query, town, _verdict, names in rows:
-        intent = staple_intent(query)
+        intent = require_intent(query)
         for name, label in names:
             assert label == "irrelevant", (query, town, name, label)
             assert intent_denied(intent, name), (query, town, name)
@@ -1296,7 +1297,7 @@ def test_canonical_staple_never_ranks_below_unjudged_top3():
     for query, town, verdict, names in MISS_FIXTURES:
         if verdict != "unjudged":
             continue
-        intent = staple_intent(query)
+        intent = require_intent(query)
         canon = CANONICAL_STAPLE[query]
         canon_tier = intent_tier(intent, canon)
         assert canon_tier > 0, (query, canon)
@@ -1316,7 +1317,7 @@ def test_miss_empty_rows_are_inventory_not_ranking():
     empty = [r for r in MISS_FIXTURES if r[2] == "miss_empty"]
     assert len(empty) == 33, len(empty)
     for query, _town, _verdict, names in empty:
-        intent = staple_intent(query)
+        intent = require_intent(query)
         assert intent is not None
         for name, _label in names:
             # Nothing was priced, so the sweep recorded no product names;
@@ -1330,10 +1331,10 @@ def test_miss_empty_rows_are_inventory_not_ranking():
 def test_deny_prefix_semantics_match_the_oracle():
     """Word-START prefixes: 'cokolad' denies ČOKOLADA but not 'COK.';
     'vlazn' denies VLAŽNI but not VLAŽANI (a dry-paper label quirk)."""
-    rice = staple_intent("riža")
+    rice = require_intent("riža")
     assert intent_denied(rice, "COKOLADA MIKADO RIZA 75 G")
     assert not intent_denied(rice, "COK. RIŽA 20 g")  # oracle: relevant
-    wipes = staple_intent("toaletni papir")
+    wipes = require_intent("toaletni papir")
     assert intent_denied(wipes, "VLAŽNI TOALETNI PAPIR 60 kom")
     assert not intent_denied(wipes, "VLAŽANI TOALETNI PAPIR 10/1")
 
@@ -1341,7 +1342,7 @@ def test_deny_prefix_semantics_match_the_oracle():
 def test_head_detection_with_pack_size_prefix():
     """Head-noun tier fires at the start of the name, also after a pack-size
     token ('1KG RIŽA ...'), and at the end of a label ('... RIŽA')."""
-    rice = staple_intent("riža")
+    rice = require_intent("riža")
     assert intent_tier(rice, "1KG RIŽA DUGO ZRNO") == 4
     assert intent_tier(rice, "RIŽA DUGOZRNATA 1kg") == 4
     assert intent_tier(rice, "AROMRIZA RIŽA 1 KG") == 3
@@ -1352,18 +1353,25 @@ def test_head_detection_with_pack_size_prefix():
 def test_word_stems_widen_matching_like_the_oracle():
     """'TOAL PAP' and 'MLJ.' abbreviations match through the stem overrides;
     brand names (PAMPERS) count for pelene."""
-    paper = staple_intent("toaletni papir")
+    paper = require_intent("toaletni papir")
     assert re.search(paper_word_pattern(paper), fold_name("TOAL PAP. VIOLETA 60"))
-    paprika = staple_intent("paprika mljevena")
+    paprika = require_intent("paprika mljevena")
     patterns = intent_word_patterns(paprika)
     folded = fold_name("PAPRIKA MLJ.25 g ČILI")
     assert all(re.search(p, folded) for p in patterns)
-    pelene = staple_intent("pelene")
+    pelene = require_intent("pelene")
     assert re.search(intent_word_patterns(pelene)[0], fold_name("PAMPERS GAC VP"))
 
 
 def paper_word_pattern(intent):
     return intent_word_patterns(intent)[0]
+
+
+def require_intent(query: str) -> StapleIntent:
+    """``staple_intent`` narrowed to non-None for the pure-function tests."""
+    intent = staple_intent(query)
+    assert intent is not None, query
+    return intent
 
 
 # --------------------------------------------------------------------------
@@ -1725,8 +1733,7 @@ def test_live_top3_keeps_staple_ahead_of_derived(
             await db.close()
 
     tiered = asyncio.run(run())
-    intent = staple_intent(query)
-    assert intent is not None
+    intent = require_intent(query)
     priced = [
         p
         for p in tiered
