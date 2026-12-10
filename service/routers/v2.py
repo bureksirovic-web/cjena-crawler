@@ -2428,12 +2428,29 @@ async def search_products(
     query = q.strip()
     rules = listing_rules(query)
     store_meta: dict[str, Any] = {}
-    store_ids = (
-        await _product_store_scope(town, chain_codes, store_meta)
-        if town is not None
-        else None
-    )
     degraded = False
+    store_ids: list[int] | None = None
+    if town is not None:
+        try:
+            store_ids = await _product_store_scope(town, chain_codes, store_meta)
+        except QueryCanceledError:
+            # cjena-hr#1210 (S2): under pool/timeout saturation even the
+            # trivial town-slug PK lookup in _product_store_scope can be
+            # cancelled by the pool's 2000 ms statement_timeout (prod
+            # 2026-12-10 13:57:36: q=kikiriki+maslac&town=djakovo -> 500).
+            # Mirror the trigram-step handling below: degrade to an honest
+            # empty-but-200 carrying the degraded marker the UI renders as
+            # the partial-results notice, instead of letting the
+            # cancellation escape as HTTP 500. No retry and no wider
+            # (unscoped) search: request volume is unchanged.
+            return {
+                "query": q,
+                "town": town,
+                "date": effective_date.isoformat(),
+                "products": [],
+                "degraded": True,
+                **store_meta,
+            }
     fuzzy_match = False
     matched: list[tuple[int, float]] = []
     # Anchored intents require a lexical match.
@@ -2468,18 +2485,29 @@ async def search_products(
             fuzzy_match = use_fuzzy
             break
 
-    products = await _build_products_response(
-        [pid for pid, _ in matched],
-        effective_date,
-        town,
-        chain_codes,
-        include_unavailable,
-        store_ids=store_ids,
-        listing_filter=rules
-        if rules.required_name or rules.excluded_category
-        else None,
-        relevance=relevance,
-    )
+    try:
+        products = await _build_products_response(
+            [pid for pid, _ in matched],
+            effective_date,
+            town,
+            chain_codes,
+            include_unavailable,
+            store_ids=store_ids,
+            listing_filter=rules
+            if rules.required_name or rules.excluded_category
+            else None,
+            relevance=relevance,
+        )
+    except QueryCanceledError:
+        # cjena-hr#1210 (S2): statement_timeout can cancel the
+        # price-assembly pass (_build_products_response -> _latest_prices)
+        # under pool saturation (prod 2026-12-10 14:15:31:
+        # q=mlijeko&town=zagreb&limit=100 -> 500). Same degradation
+        # convention as the trigram step above: an honest degraded 200 with
+        # no products (the UI shows the partial-results notice), never an
+        # unhandled cancellation escaping as HTTP 500.
+        degraded = True
+        products = []
     if town is not None:
         products = _apply_town_relevance_tiering(products, query)[:limit]
     for product in products:
