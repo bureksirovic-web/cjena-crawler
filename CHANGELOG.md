@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Town search narrows candidates to chains serving the town and uses indexed latest-offer lookups to avoid rescanning price history. Searches for table eggs rank them ahead of mayonnaise, chocolate eggs, egg pasta and accessories (#247).
+- Pivac eggs sold individually now use the single-egg price on v2 product cards and shopping lists even when the name contains a tray count. `JAJA M 10/1` costs €0.18 per egg and €1.80 for ten eggs (#245).
 
 ## [0.1.5] - 2026-12-10
 

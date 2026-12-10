@@ -31,6 +31,9 @@ from fastapi.testclient import TestClient
 
 import service.basket_lines as bl
 import service.routers.v2 as v2mod
+from tests.crawler.store import test_pivac
+
+pivac_products = test_pivac.products
 
 
 # ---------------------------------------------------------------------------
@@ -808,8 +811,52 @@ def test_multiword_basket_query_uses_unaccented_order_free_match(monkeypatch):
     line = bl._validate_lines([{"query": "smeđi šećer"}])[0]
     assert isinstance(line, bl.QueryLine)
     assert asyncio.run(
-        bl._query_line_candidates(line, [1], [1], bl.dt.date.today())
+        bl._query_line_candidates(line, [1], [1], bl.dt.date.today(), {1: "lidl"})
     ) == ({}, [])
+
+
+def test_pivac_eggs_are_priced_per_piece_in_shopping_lists(monkeypatch, pivac_products):
+    item = pivac_products["60071"]
+    client = _make_client(
+        monkeypatch,
+        {"id": 1, "slug": "zagreb", "name": "Zagreb"},
+        [{"store_id": 1, "chain_id": 1, "chain_code": "pivac"}],
+        [{"id": 10, "ean": item.barcode}],
+        [
+            {
+                "id": 100,
+                "product_id": 10,
+                "name": item.product,
+                "quantity": item.quantity,
+                "unit": item.unit,
+            }
+        ],
+        {
+            100: {
+                1: {
+                    "eff_price": item.price,
+                    "regular_price": item.price,
+                    "unit_price": item.unit_price,
+                }
+            }
+        },
+        {"jaja": [(10, 0.9)]},
+    )
+    response = client.post(
+        "/v2/basket/lines",
+        json={
+            "town": "zagreb",
+            "lines": [
+                {"query": "jaja", "amount": 10},
+                {"ean": item.barcode, "qty": 10},
+            ],
+        },
+    )
+    assert response.status_code == 200, response.text
+    lines = response.json()["stores"][0]["lines"]
+    assert [(line["pack_count"], line["price"]) for line in lines] == [(10, 1.8)] * 2
+    assert [line["chosen"]["pack"] for line in lines] == ["1 kom"] * 2
+    assert [line["chosen"]["unit_price"] for line in lines] == ["0,18 €/kom"] * 2
 
 
 def test_larger_basket_quantity_can_use_multiple_retail_packs(monkeypatch):

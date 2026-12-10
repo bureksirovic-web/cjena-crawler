@@ -34,7 +34,10 @@ from decimal import Decimal
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.crawler.store import test_pivac
+
 CLAIM_DATE = dt.date(2026, 12, 6)  # synthetic "checked day", pinned clock
+pivac_products = test_pivac.products
 
 
 # ---------------------------------------------------------------------------
@@ -237,6 +240,9 @@ class FakeDB:
         self.chain_rows = chain_rows
 
     async def fetch(self, sql, *args):
+        if "FROM cjena.v_store_town" in sql:
+            assert args == (1,)
+            return [{"store_id": 10}]
         if "FROM public.prices" in sql and "anchor_price_date" in sql:
             return self.latest_rows
         if "p.price_date >= $2::date" in sql:  # history window: no history
@@ -250,8 +256,11 @@ class FakeDB:
         raise AssertionError(f"FakeDB got unexpected SQL: {sql}")
 
     async def fetchrow(self, sql, *args):
+        if "AS town_has_mapping" in sql:
+            assert args == ("zagreb",)
+            return {"id": 1, "town_has_mapping": True}
         if "WHERE ean = $1" in sql:
-            return self.product
+            return self.product if args == (self.product["ean"],) else None
         return None
 
     async def fetchval(self, sql, *args):
@@ -394,6 +403,66 @@ def test_count_products_label_per_kom(client_factory):
     assert row["unit"] == "kom"
     assert row["base_quantity"] == pytest.approx(10)
     assert row["unit_price_min"] == pytest.approx(0.45)
+
+
+@pytest.mark.parametrize(
+    "product_id,chain,overrides,expected_count",
+    [
+        ("60071", "pivac", {}, 1),  # JAJA M 10/1, €0.18
+        ("60074", "pivac", {}, 1),  # JAJA M 30/1, €0.25
+        ("60079", "pivac", {}, 1),  # JAJA M 10 komada*PIKO
+        ("60012", "pivac", {}, 1),  # JAJA M 10 KOM*PERFA
+        ("60090", "pivac", {}, 10),  # real PIKO pack, €2.45
+        ("60062", "pivac", {}, 20),  # real PIVAC pack, €2.64
+        ("60071", "pivac", {"unit_price": None}, 1),
+        ("60071", "pivac", {"unit_price": Decimal("0.17")}, 10),
+        ("60071", "pivac", {"quantity": "0,01"}, 10),
+        ("60071", "pivac", {"quantity": "1 kg"}, 10),
+        ("60071", "pivac", {"unit": "PAK"}, 10),
+        ("60071", "kaufland", {}, 10),
+        ("61898", "pivac", {"quantity": "1"}, 10),  # ZEWA 10-roll pack
+    ],
+)
+def test_pivac_egg_card_245(
+    client_factory, pivac_products, product_id, chain, overrides, expected_count
+):
+    item = pivac_products[product_id]
+    product = {**PRODUCT, "ean": item.barcode}
+    cp = {
+        "id": 1,
+        "chain_id": 28,
+        "product_id": product["id"],
+        "code": item.product_id,
+        "name": item.product,
+        "brand": None,
+        "category": None,
+        "unit": overrides.get("unit", item.unit),
+        "quantity": overrides.get("quantity", item.quantity),
+    }
+    db = FakeDB(
+        product=product,
+        cp_rows=[cp],
+        latest_rows=[
+            _latest_row(
+                unit_price=overrides.get("unit_price", item.unit_price),
+                regular=item.price,
+                cp_id=cp["id"],
+            )
+        ],
+        chain_rows=[{"id": 28, "code": chain}],
+    )
+    response = client_factory(db).get(
+        f"/v2/products/{item.barcode}/",
+        params={"town": "zagreb", "date": CLAIM_DATE.isoformat()},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    row = body["chains"][0]
+    assert row["quantity"] == cp["quantity"]
+    assert row["unit"] == "kom"
+    assert row["min_price"] == float(item.price)
+    assert row["base_quantity"] == body["base_quantity"] == expected_count
+    assert row["unit_price_min"] == pytest.approx(float(item.price) / expected_count)
 
 
 def test_untrusted_size_publishes_no_unit_price(client_factory):
