@@ -455,7 +455,8 @@ def main():
         log_level=log_level,
         reload=settings.debug,
         # Uvicorn reload and workers are mutually exclusive. Development
-        # keeps its single reloader process; production defaults to four.
+        # keeps its single reloader process; production defaults to one
+        # worker (safe default — >1 requires shared/edge rate limiting).
         workers=1 if settings.debug else settings.uvicorn_workers,
         proxy_headers=False,  # Rate limiting must see the actual socket peer.
     )

@@ -38,7 +38,13 @@ class Settings:
         self.host: str = os.getenv("HOST", "127.0.0.1")
         self.port: int = int(os.getenv("PORT", "8000"))
         self.debug: bool = os.getenv("DEBUG", "false").lower() == "true"
-        self.uvicorn_workers: int = self._positive_int("UVICORN_WORKERS", "4")
+        # Safe default: ONE worker (Luna FIX, PR #236 round 3). The rate
+        # limiter is per-process, so per-process limits multiply across
+        # workers; raising UVICORN_WORKERS above 1 requires shared or edge
+        # rate limiting to be configured first (issue #181 deployment
+        # prerequisite). The env override stays available for operators who
+        # meet that prerequisite.
+        self.uvicorn_workers: int = self._positive_int("UVICORN_WORKERS", "1")
         self.timezone: str = os.getenv("TIMEZONE", "Europe/Zagreb")
         self.redirect_url: str = os.getenv("REDIRECT_URL", "https://cijene.dev")
 
@@ -66,7 +72,7 @@ class Settings:
         # before reaching the ten-connection budget). BOTH bounds now derive
         # from the worker budget — max(1, budget // workers) — so the
         # aggregate minimum AND maximum stay at or below the budget for any
-        # worker count (defaults: budget 10 / 4 workers -> min 2, max 2).
+        # worker count (defaults: budget 10 / 1 worker -> 10 per worker).
         # An operator who needs a larger budget must set both values
         # explicitly, and any explicit pair that breaks the budget (min >
         # max, or either bound times the worker count over the budget) fails

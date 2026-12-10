@@ -179,8 +179,10 @@ def test_multiworker_pool_defaults_stay_within_connection_budget(monkeypatch):
     ):
         monkeypatch.delenv(name, raising=False)
     settings = Settings()
-    assert settings.uvicorn_workers == 4
-    assert settings.v2_db_max_connections == 2
+    # Safe default: one worker (shared/edge rate limiting is a prerequisite
+    # for more); the whole budget then belongs to that single worker.
+    assert settings.uvicorn_workers == 1
+    assert settings.v2_db_max_connections == 10
     assert settings.v2_db_max_connections * settings.uvicorn_workers <= 10
 
 
@@ -194,10 +196,12 @@ def test_multiworker_pool_rejects_unsafe_explicit_size(monkeypatch):
         Settings()
 
 
-def test_v2_pool_defaults_are_two_per_worker_within_budget(monkeypatch):
-    """Luna FIX (PR #236): the stated default is two connections per worker
-    — BOTH pool bounds derive from the worker budget, so the aggregate
-    minimum and maximum stay at or below it (10 / 4 -> min 2, max 2)."""
+def test_v2_pool_defaults_scale_to_single_safe_worker_within_budget(monkeypatch):
+    """Luna FIX (PR #236, round 3): the safe default is ONE worker (more
+    requires shared/edge rate limiting first), so the whole budget derives
+    to that worker (10 / 1 -> min 10, max 10). BOTH pool bounds still come
+    from the worker budget, so the aggregate minimum and maximum stay at or
+    below it for any worker count."""
     from service.config import Settings
 
     for name in (
@@ -208,9 +212,9 @@ def test_v2_pool_defaults_are_two_per_worker_within_budget(monkeypatch):
     ):
         monkeypatch.delenv(name, raising=False)
     settings = Settings()
-    assert settings.uvicorn_workers == 4
-    assert settings.v2_db_min_connections == 2
-    assert settings.v2_db_max_connections == 2
+    assert settings.uvicorn_workers == 1
+    assert settings.v2_db_min_connections == 10
+    assert settings.v2_db_max_connections == 10
     # Aggregate minimum and maximum both honour the budget.
     assert (
         settings.v2_db_min_connections * settings.uvicorn_workers
@@ -291,18 +295,33 @@ def test_main_launcher_passes_configured_workers_to_uvicorn(monkeypatch):
     configured worker count to uvicorn. The bare `uvicorn service.main:app`
     CLI cannot do this (it never runs main() and uvicorn defaults to one
     worker), which is why the module launcher is the documented production
-    entry point and the README/Dockerfile pin it."""
+    entry point and the README/Dockerfile pin it. The safe default is ONE
+    worker; an operator who has configured shared/edge rate limiting can
+    still override with UVICORN_WORKERS (the override path is pinned too)."""
     import service.main as main
+    from service.config import Settings
 
     calls = _capture_uvicorn_run(main, monkeypatch)
     monkeypatch.setattr(main.settings, "debug", False)
-    monkeypatch.setattr(main.settings, "uvicorn_workers", 4)
+    # No UVICORN_WORKERS override in effect: the safe single-worker default.
+    monkeypatch.delenv("UVICORN_WORKERS", raising=False)
+    monkeypatch.setattr(main.settings, "uvicorn_workers", Settings().uvicorn_workers)
+    assert main.settings.uvicorn_workers == 1
     main.main()
 
     assert len(calls) == 1
     args, kwargs = calls[0]
     # Workers require an import string, not the app object.
     assert args == ("service.main:app",)
+    assert kwargs["workers"] == 1
+    assert kwargs["reload"] is False
+
+    # The env override still works for operators who met the shared-rate-
+    # limiting prerequisite: a configured count >1 is passed through.
+    monkeypatch.setattr(main.settings, "uvicorn_workers", 4)
+    main.main()
+    assert len(calls) == 2
+    _args, kwargs = calls[1]
     assert kwargs["workers"] == 4
     assert kwargs["reload"] is False
 
