@@ -116,6 +116,18 @@ def test_lookup_normalizes_ean_forms(fixture_csv: Path) -> None:
     assert enrichment_names.lookup_enrichment_name(None, path=fixture_csv) is None
 
 
+def test_missing_required_column_degrades_to_empty_table(tmp_path: Path) -> None:
+    """Luna FIX on #347: a CSV missing one of the required headers
+    (``barcode``, ``brand``, ``name``) is malformed — treat it as empty
+    (with a warning log), not as rows of half-empty values."""
+    malformed = tmp_path / "no-name-column.csv"
+    malformed.write_text("barcode,brand,unit,quantity\n3850002950337,Bravo,L,2.00\n")
+    assert enrichment_names.enrichment_names_table(path=malformed) == {}
+    assert (
+        enrichment_names.lookup_enrichment_name("3850002950337", path=malformed) is None
+    )
+
+
 def test_default_path_points_at_repo_enrichment_csv() -> None:
     """The default path is the repo's enrichment/products.csv."""
     assert (
