@@ -269,14 +269,14 @@ def _signed_ssr_ip(request: Request) -> IPv4Address | IPv6Address | None:
     )
 
 
-def _client_key(request: Request) -> str:
+def _client_key(request: Request, *, trust_signed_ssr: bool = False) -> str:
     host = request.client.host if request.client else "unknown"
     peer = _ip_address(host)
-    local_proxy = (
-        settings.trust_client_ip_header and peer is not None and peer.is_loopback
-    )
-    if local_proxy and (address := _signed_ssr_ip(request)):
-        return _rate_limit_key(address)
+    loopback_peer = peer is not None and peer.is_loopback
+    local_proxy = loopback_peer and settings.trust_client_ip_header
+    if local_proxy or (loopback_peer and trust_signed_ssr):
+        if address := _signed_ssr_ip(request):
+            return _rate_limit_key(address)
     if settings.trust_cf_ip:
         if address := _header_ip(request, "cf-connecting-ip"):
             return _rate_limit_key(address)
@@ -295,8 +295,15 @@ def _client_key(request: Request) -> str:
     return _rate_limit_key(peer) if peer is not None else host
 
 
-def check_rate_limit(request: Request, limiter: SlidingWindowRateLimiter) -> None:
-    allowed, retry_after = limiter.allow(_client_key(request))
+def check_rate_limit(
+    request: Request,
+    limiter: SlidingWindowRateLimiter,
+    *,
+    trust_signed_ssr: bool = False,
+) -> None:
+    allowed, retry_after = limiter.allow(
+        _client_key(request, trust_signed_ssr=trust_signed_ssr)
+    )
     if not allowed:
         raise HTTPException(
             status_code=429,
@@ -306,7 +313,7 @@ def check_rate_limit(request: Request, limiter: SlidingWindowRateLimiter) -> Non
 
 
 async def enforce_rate_limit(request: Request) -> None:
-    check_rate_limit(request, _limiter)
+    check_rate_limit(request, _limiter, trust_signed_ssr=True)
 
 
 router = APIRouter(
