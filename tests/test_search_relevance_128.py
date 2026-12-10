@@ -184,6 +184,31 @@ def test_1150_decoration_seeking_query_keeps_decorations_undemoted():
     ]
 
 
+def test_1150_egg_query_with_trailing_decoration_word_still_demotes():
+    """PR #254 round-2 regression (Luna finding 1/2): the decoration-class
+    exemption only fires when the decoration word HEADS the query
+    (q="boja za jaja"). A stray decoration word appended to an egg query
+    (q="jaja boja") must NOT disable the demotion — the offender carton
+    still sinks below real table eggs, exactly as for plain q="jaja"."""
+    from service.routers.v2 import _apply_town_relevance_tiering
+
+    rows = [
+        # real table eggs, unpriced (as in the Pazin evidence)
+        _payload("JAJA A 10/1 NADALINA", None),
+        _payload("JAJA BIO 6/1 VITA-E", None),
+        # the offender family, priced (0,01 €/pack in the evidence)
+        _payload("JAJA U KUTIJI PLAVA 12/1", 0.01),
+        _payload("JAJA U JAJU MINT 12/1", 0.01),
+    ]
+    out = _apply_town_relevance_tiering(rows, "jaja boja")
+    assert [p["name"] for p in out] == [
+        "JAJA A 10/1 NADALINA",
+        "JAJA BIO 6/1 VITA-E",
+        "JAJA U KUTIJI PLAVA 12/1",
+        "JAJA U JAJU MINT 12/1",
+    ]
+
+
 def test_diacritic_folding_and_word_boundaries():
     from service.routers.v2 import _payload_accessory_demoted
 

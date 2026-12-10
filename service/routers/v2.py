@@ -1631,10 +1631,16 @@ _EGG_DECORATION_RE = re.compile(r"\b(?:" + _EGG_DECORATION_WORDS + r")")
 _EGG_QUERY_RE = re.compile(r"\b(?:jaja|jaje)\b")
 # ... unless the query itself asks for the decoration / dye / seasonal class,
 # in which case demoting that class would hide exactly what was searched for.
+# The exemption is NARROW (PR #254 round-2 finding): the decoration / dye
+# word must HEAD the phrase — optionally followed by "za" — with the egg
+# word after it, so q="boja za jaja" / q="uskrsnja jaja" / q="dekoracija
+# jaja" stay undemoted, while a stray decoration word appended to an egg
+# query (q="jaja boja") does NOT disable the demotion: the offender carton
+# must still sink below real table eggs for that query.
 _EGG_DECOR_QUERY_RE = re.compile(
     r"\b(?:uskrs|dekor|ukras|boj|naljepnic|kalup|rezac|staklen|kutij|tubi|"
     r"stapic|igrac|drzac|tanjur|stalak|zeco|svjetl|kristal|gips|saren|"
-    r"oslikavan)"
+    r"oslikavan)\w*(?:\s+za)?\s+(?:jaja|jaje)\b"
 )
 # Resolve the town's store IDs once and probe only stores in the listing's
 # chain. The latest-row index lookup avoids walking older offers when the
