@@ -808,6 +808,16 @@ logger = logging.getLogger("pack_size")
 # ("2.8%2", "1/5 VINDIJA") never produce a candidate.
 _NAME_SIZE_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)")
 
+# A case-format size token in a display name: "<cases> <separator> <size>
+# <unit>" — "600*4 g" (a case of 600 sachets of 4 g), "12 x 0,5 L",
+# "6×330 ml". The pack is cases × size, NOT the per-unit size: reading
+# "600*4 g" with the plain size token below matches only "4 g" (4 g), so
+# a €6.00 case published €1,500/kg instead of €2.50/kg over 2.4 kg
+# (cjena-hr #1113, live family trial 2026-12-10). Separators: "*", "x",
+# "X" and "×". The case count is capped at 5 digits; a run of letters
+# that is not a unit alias still never produces a candidate.
+_NAME_CASE_RE = re.compile(r"(\d{1,5})\s*[*xX×]\s*(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)")
+
 # The crawl's "N/1" pack convention in names ("JAJA M 10/1" = a pack of
 # 10): the number before "/1" is the piece count. Same bounds as the
 # router's #222 name-pack recovery (2..99) — "SVJETLO 230/1" is a model
@@ -1023,22 +1033,50 @@ def canonicalise_pack(
         if count is not None:
             name_candidate = (QuantityFamily.PIECE, count)
     elif scan_name:
-        for match in _NAME_SIZE_RE.finditer(scan_name):
-            unit_norm = _UNIT_ALIASES.get(match.group(2).lower())
+        # Case format first (cjena-hr #1113): "600*4 g" is a case of 600
+        # sachets of 4 g — the pack is 600 × 4 g = 2.4 kg, not 4 g. When
+        # the case pattern matched a known unit alias, it is decisive:
+        # the plain "<number> <unit>" scan below would otherwise match
+        # only the per-unit size ("4 g") and publish a 600×-too-large
+        # unit price. An implausible case total (e.g. a dimension like
+        # "2 x 1 m") yields no candidate rather than falling back to the
+        # per-unit misread.
+        case_format_seen = False
+        for match in _NAME_CASE_RE.finditer(scan_name):
+            unit_norm = _UNIT_ALIASES.get(match.group(3).lower())
             if unit_norm is None:
                 continue  # letters that are not a known unit: never guess
+            case_format_seen = True
             try:
-                value = Decimal(match.group(1).replace(",", "."))
+                cases = Decimal(match.group(1))
+                size_each = Decimal(match.group(2).replace(",", "."))
             except InvalidOperation:
                 continue
-            if value <= 0:
+            if cases <= 0 or size_each <= 0:
                 continue
             family, multiplier = unit_norm
-            size = value * multiplier
+            size = cases * size_each * multiplier
             low, high = _PLAUSIBLE_QUANTITY_RANGE[family]
             if low <= size <= high:
                 name_candidate = (family, size)
                 break
+        if name_candidate is None and not case_format_seen:
+            for match in _NAME_SIZE_RE.finditer(scan_name):
+                unit_norm = _UNIT_ALIASES.get(match.group(2).lower())
+                if unit_norm is None:
+                    continue  # letters that are not a known unit: never guess
+                try:
+                    value = Decimal(match.group(1).replace(",", "."))
+                except InvalidOperation:
+                    continue
+                if value <= 0:
+                    continue
+                family, multiplier = unit_norm
+                size = value * multiplier
+                low, high = _PLAUSIBLE_QUANTITY_RANGE[family]
+                if low <= size <= high:
+                    name_candidate = (family, size)
+                    break
         if name_candidate is None:
             for match in _NAME_SLASH_PACK_RE.finditer(scan_name):
                 pieces = Decimal(match.group(1))

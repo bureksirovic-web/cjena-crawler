@@ -1494,8 +1494,17 @@ async def town_stores(
     if town is None:
         raise HTTPException(status_code=404, detail=f"Town '{slug}' not found")
     chain_filter = _parse_chain_param(chains)
+    # cjena-hr#46: list the selected settlement first. A municipality seat
+    # also includes fellow settlements in its municipality and county.
+    # Registry labels can include an administrative prefix such as Grad.
     rows = await _v2db().fetch(
         """
+        WITH picked AS (
+            SELECT name, county,
+                   regexp_replace(municipality, $5, '', 'i') AS municipality_name
+            FROM cjena.towns
+            WHERE slug = $1
+        )
         SELECT st.chain_code, st.store_code,
                -- cjena-hr#808: fall back to public.stores (already joined
                -- below) column-by-column; mapping-table values win where
@@ -1507,24 +1516,37 @@ async def town_stores(
                COALESCE(st.lon, s.lon) AS lon,
                s.type AS store_type,
                (s.id IS NOT NULL) AS imported,
+               st.town_slug, settlement.name AS town_name,
                count(*) OVER () AS total_count
         FROM cjena.store_town st
+        LEFT JOIN cjena.towns settlement ON settlement.slug = st.town_slug
         LEFT JOIN public.chains c ON c.code = st.chain_code
         LEFT JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
-        WHERE st.town_slug = $1
+        WHERE st.town_slug IN (
+            SELECT $1::text
+            UNION ALL
+            SELECT member.slug
+            FROM picked
+            JOIN cjena.towns member ON member.county = picked.county
+            WHERE picked.municipality_name = picked.name
+              AND picked.county <> ''
+              AND regexp_replace(member.municipality, $5, '', 'i')
+                  = picked.municipality_name
+              AND member.slug <> $1
+        )
           AND ($2::text[] IS NULL OR st.chain_code = ANY($2::text[]))
-        ORDER BY st.chain_code, st.store_code
+        ORDER BY (st.town_slug = $1) DESC, st.chain_code, st.store_code, st.store_key
         LIMIT $3 OFFSET $4
         """,
         slug,
         chain_filter,
         limit,
         offset,
+        r"^(Grad |Općina |Town of |Municipality of )",
     )
     # Issue #188: `total_count` is the window count over the page query's
     # full row space (computed before LIMIT/OFFSET), so it needs no second
-    # query and stays exact for any offset. Stripped from the row dicts
-    # below so the per-store shape is byte-identical to before. In-memory
+    # query on a non-empty page. Stripped from the row dicts below. In-memory
     # test doubles that predate #188 fall back to the page length.
     total = (
         int(rows[0]["total_count"]) if rows and "total_count" in rows[0] else len(rows)
