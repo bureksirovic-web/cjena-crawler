@@ -1603,6 +1603,39 @@ _TOMATO_OTHER_WORDS = (
 )
 _MILK_COSMETIC_WORDS = "gel|sapun|losion|spf|sampon|kupk|tus|balzam|body|maska|krema"
 _MILK_COSMETIC_RE = re.compile(r"\b(?:" + _MILK_COSMETIC_WORDS + ")")
+# cjena-hr #1150 (S1): seasonal egg decorations ranked as edible eggs. The
+# Popis compare line "jaja 10 kom" was filled with "JAJA U KUTIJI PLAVA
+# 12/1" (product_id 90705760, EAN 3850334036728, Kenty decorative egg
+# carton, 0,01 €/pack) and the store ranking declared that store cheapest.
+# The #803 _ACCESSORY_MARKER_WORDS match WHOLE words, so the inflected /
+# abbreviated decoration vocabulary slips through: "kutiji" != "kutija",
+# "DEKORACIJA" is not the word "dekor", "u jaju" is not "jaje". These
+# query-scoped PREFIX stems (word-start, like _MILK_COSMETIC_RE) close that
+# gap. Measured against the 2026-12-06 dedupe corpus (demo-data/dedupe,
+# 342 table-egg names + the decoration class): every stem hit is a
+# decoration / dye / holder / coloured-egg / seasonal product, and ZERO
+# table-egg names (JAJA 10/1 NADALINA, JAJA A 10/1 VRANA, JAJA A BIO MOJE
+# JUTRO 6/1, JAJA A KL.RAZRED L 10/1 GALA, JAJA BIO 6/1 VITA-E, JAJA KONZ.
+# 10/1 ..., DERIFAJ JAJA A KLASA ...) carry any of them. The stem list is
+# deliberately query-scoped (only fires when the query itself is an egg
+# query) so it cannot touch other staples; the _EGG_DECOR_QUERY exemption
+# keeps a user who deliberately searches for decorations / dyes / Easter
+# eggs (q="boja za jaja", q="uskrsnja jaja") undemoted.
+_EGG_DECORATION_WORDS = (
+    "uskrs|dek|ukras|boj|kutij|tubi|stapic|staklen|svjetl|"
+    "drzac|tanjur|stalak|zeco|igrac|poklon|naljepnic|jaju|prug|karo|"
+    "mint|zl|plav|zut|zelen|crn|roz|siv|bij|saren|kristal|sjajn|gips"
+)
+_EGG_DECORATION_RE = re.compile(r"\b(?:" + _EGG_DECORATION_WORDS + r")")
+# A query that already names the egg word activates the guard ...
+_EGG_QUERY_RE = re.compile(r"\b(?:jaja|jaje)\b")
+# ... unless the query itself asks for the decoration / dye / seasonal class,
+# in which case demoting that class would hide exactly what was searched for.
+_EGG_DECOR_QUERY_RE = re.compile(
+    r"\b(?:uskrs|dekor|ukras|boj|naljepnic|kalup|rezac|staklen|kutij|tubi|"
+    r"stapic|igrac|drzac|tanjur|stalak|zeco|svjetl|kristal|gips|saren|"
+    r"oslikavan)"
+)
 # Resolve the town's store IDs once and probe only stores in the listing's
 # chain. The latest-row index lookup avoids walking older offers when the
 # newest one is unavailable.
@@ -2256,6 +2289,17 @@ def _payload_accessory_demoted(
         folded_query = _fold_diacritics(query)
         if (folded_query == "mljeko" or is_milk_query(query)) and (
             _MILK_COSMETIC_RE.search(_fold_diacritics(str(name)))
+        ):
+            return True
+        # cjena-hr #1150: seasonal egg decorations are not edible-grocery
+        # candidates. Query-scoped (egg query, not a decoration-seeking
+        # query) prefix-stem check; mirrors the milk-cosmetic branch above
+        # and is reached by BOTH the search tiering and the basket-lines
+        # F3 guard (service/basket_lines.py::_passes_accessory_guard).
+        if (
+            _EGG_QUERY_RE.search(folded_query)
+            and not _EGG_DECOR_QUERY_RE.search(folded_query)
+            and _EGG_DECORATION_RE.search(_fold_diacritics(str(name)))
         ):
             return True
     pattern = _query_marker_regex(query) if query else _marker_regex(())
