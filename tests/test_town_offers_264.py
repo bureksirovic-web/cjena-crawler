@@ -23,6 +23,16 @@ OIL = "3858882210010"
 LOCAL_OIL = "3859890104131"
 FAR_ONLY = "3859890104148"
 
+# cjena-crawler#272 (RC1-T1) fixtures. Branchtown mirrors the 9 km OIL case:
+# four Boso branches at 6/7/8/9 km carrying BRANCH_OIL only at the 9 km one,
+# so a "nearest N per chain" cap would drop the only stocked branch. Crowdtown
+# carries 300 stores inside 20 km so the 200-store candidate ceiling is the
+# binding constraint, not the radius.
+BRANCH_OIL = "3859890104155"
+FALLBACK_OIL = "3859890104162"
+ABSENT_OIL = "3859890104179"
+CEIL_OIL = "3859890104186"
+
 
 @pytest.fixture(scope="module")
 def offers_db():
@@ -220,3 +230,134 @@ def test_openapi_documents_offer_locations(offers_api):
     assert chain == search_chain == basket_item
     assert chain["offer_scope"]["enum"] == ["town", "nearby"]
     assert {"distance_km", "town_name"} <= chain.keys()
+
+
+# --- cjena-crawler#272 (RC1-T1): batched, ceiling-bounded nearby scope -------
+
+
+@pytest.fixture(scope="module")
+def rc1272_db():
+    require_local_postgres()
+    provision = provision_scratch(with_schema=True)
+    try:
+        _pg(
+            Path("service/db/cjena_schema.sql").read_text(), database=provision.database
+        )
+        _pg(
+            f"""
+            INSERT INTO cjena.towns (slug, name, municipality, county, lat, lon) VALUES
+              ('branchtown', 'Branchtown', 'Općina Branchtown', 'OBŽ', 45.00, 17.50),
+              ('crowdtown', 'Crowdtown', 'Općina Crowdtown', 'OBŽ', 46.50, 17.50);
+            INSERT INTO public.chains (code) VALUES ('boso'), ('spar');
+            -- Four Boso branches at ~6/7/8/9 km north of Branchtown plus a Spar
+            -- branch at ~10 km. A far Boso dummy gives Branchtown a store_town
+            -- mapping (town_has_mapping) without joining the nearby candidate set.
+            INSERT INTO public.stores (chain_id, code, city, lat, lon)
+            SELECT c.id, r.code, r.city, r.lat, r.lon
+            FROM (VALUES
+                ('boso', 'boso-6km', 'Boso Six',    45.054, 17.50),
+                ('boso', 'boso-7km', 'Boso Seven',  45.063, 17.50),
+                ('boso', 'boso-8km', 'Boso Eight',  45.072, 17.50),
+                ('boso', 'boso-9km', 'Boso Nine',   45.081, 17.50),
+                ('spar', 'spar-10km', 'Spar Ten',   45.090, 17.50),
+                ('boso', 'branch-dummy', 'Branch Dummy', 47.00, 17.50)
+            ) r(chain, code, city, lat, lon)
+            JOIN public.chains c ON c.code = r.chain;
+            -- 300 Boso stores inside 20 km of Crowdtown, ordered by latitude so
+            -- distance is monotonic with the index (store i ~ i * 55 m north).
+            INSERT INTO public.stores (chain_id, code, city, lat, lon)
+            SELECT c.id, 'crowd-' || g.i, 'Crowd Row', 46.50 + g.i * 0.0005, 17.50
+            FROM generate_series(0, 299) AS g(i)
+            JOIN public.chains c ON c.code = 'boso';
+            INSERT INTO public.stores (chain_id, code, city, lat, lon)
+            SELECT c.id, 'crowd-dummy', 'Crowd Dummy', 47.50, 17.50
+            FROM public.chains c WHERE c.code = 'boso';
+            INSERT INTO cjena.store_town
+              (store_key, chain_code, store_code, town_slug, method, confidence)
+            VALUES
+              ('boso:branch-dummy', 'boso', 'branch-dummy', 'branchtown', 'manual', 1),
+              ('boso:crowd-dummy', 'boso', 'crowd-dummy', 'crowdtown', 'manual', 1);
+            INSERT INTO public.products (ean, name) VALUES
+              ('{BRANCH_OIL}', 'Ulje Grančevito'),
+              ('{FALLBACK_OIL}', 'Ulje Rezervno'),
+              ('{ABSENT_OIL}', 'Ulje odsutan'),
+              ('{CEIL_OIL}', 'Ulje Strop');
+            INSERT INTO public.chain_products (chain_id, product_id, code, name)
+            SELECT c.id, p.id, p.ean, p.name
+            FROM public.products p CROSS JOIN public.chains c;
+            INSERT INTO public.prices
+              (chain_product_id, store_id, price_date, regular_price, available)
+            SELECT cp.id, s.id, current_date, r.price, true
+            FROM (VALUES
+                ('{BRANCH_OIL}', 'boso-9km', 2.99),
+                ('{FALLBACK_OIL}', 'spar-10km', 4.49),
+                ('{CEIL_OIL}', 'crowd-250', 3.33)
+            ) r(ean, store, price)
+            JOIN public.stores s ON s.code = r.store
+            JOIN public.chain_products cp ON cp.code = r.ean AND cp.chain_id = s.chain_id;
+            GRANT USAGE ON SCHEMA public, cjena TO {provision.role};
+            GRANT SELECT ON ALL TABLES IN SCHEMA public, cjena TO {provision.role};
+            """,
+            database=provision.database,
+        )
+        yield provision.dsn
+    finally:
+        deprovision(provision)
+
+
+@pytest.fixture
+def rc1272_api(rc1272_db, monkeypatch):
+    db = ReadOnlyDatabase(rc1272_db, min_size=1, max_size=2)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        await db.connect()
+        try:
+            yield
+        finally:
+            await db.close()
+
+    monkeypatch.setattr(settings, "get_v2_db", lambda: db)
+    monkeypatch.setattr(v2, "_limiter", SlidingWindowRateLimiter(10_000))
+    app = FastAPI(lifespan=lifespan)
+    app.include_router(v2.router, prefix="/v2")
+    with TestClient(app) as client:
+        yield client
+
+
+def test_fourth_branch_stock_is_recovered(rc1272_api):
+    # BRANCH_OIL is stocked only at the 9 km Boso branch. A "nearest N per
+    # chain" cap would keep the three closer branches and drop it; the
+    # distance-ordered batch scan must recover the fourth branch.
+    chains = get(rc1272_api, f"products/{BRANCH_OIL}", town="branchtown")["chains"]
+    (offer,) = chains
+    assert offer["chain"] == "boso"
+    assert offer["offer_scope"] == "nearby"
+    assert offer["town_name"] == "Boso Nine"
+    assert offer["distance_km"] == pytest.approx(9, abs=0.3)
+
+
+def test_nearby_candidates_stop_at_two_hundred_ceiling(rc1272_api):
+    # Crowdtown has 300 stores inside 20 km. CEIL_OIL is stocked only at the
+    # 251st-nearest store, past the 200-store hard ceiling, so it must not be
+    # resolved. Without the ceiling the far store would be scanned and found.
+    assert get(rc1272_api, f"products/{CEIL_OIL}", town="crowdtown")["chains"] == []
+
+
+def test_missing_ean_falls_to_other_chain_or_empty(rc1272_api):
+    # FALLBACK_OIL is stocked only at the Spar branch (the nearby Boso branches
+    # do not carry it): the scan must not stop at the first chain.
+    (fallback,) = get(rc1272_api, f"products/{FALLBACK_OIL}", town="branchtown")[
+        "chains"
+    ]
+    assert fallback["chain"] == "spar"
+    assert fallback["distance_km"] == pytest.approx(10, abs=0.3)
+    # ABSENT_OIL has no price anywhere within 20 km: empty, not an error.
+    assert get(rc1272_api, f"products/{ABSENT_OIL}", town="branchtown")["chains"] == []
+    # A chain filter still applies to the nearby candidate set.
+    assert (
+        get(rc1272_api, f"products/{FALLBACK_OIL}", town="branchtown", chains="boso")[
+            "chains"
+        ]
+        == []
+    )
