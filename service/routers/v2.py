@@ -359,6 +359,18 @@ MAX_LIST_LIMIT = 1000
 MAX_STORES_PER_TOWN = 2000
 MAX_TOWN_SUGGESTIONS = 20
 
+# cjena-crawler#272 (RC1-T1, epic #264): the nearby-offer candidate scope is
+# a distance-ordered scan, not "everything within 20 km". Candidates are
+# fetched nearest-first in batches of NEARBY_STORE_BATCH_SIZE and price
+# resolution stops as soon as every still-missing EAN has an offer (or the
+# 20 km ring / NEARBY_STORE_CEILING is exhausted). The ceiling bounds one
+# request's candidate set so a dense town cannot make a product lookup scan
+# hundreds of branches; it is deliberately above the point where the nearest
+# stocked branch is normally found (recall-preserving, per Astra B1).
+NEARBY_OFFER_RADIUS_M = 20_000.0
+NEARBY_STORE_BATCH_SIZE = 25
+NEARBY_STORE_CEILING = 200
+
 # The effective-price rule, byte-identical to upstream compute_chain_prices():
 # the lesser of (regular falling back to special, special falling back to
 # regular); unavailable items are not payable and are excluded by default.
@@ -452,7 +464,7 @@ _TOWN_SETTLEMENTS_BY_SLUG = _town_settlements_sql(
 
 async def _town_store_rows(town_id: int) -> list[dict[str, Any]]:
     db = _v2db()
-    cache_key = f"town-store-ids:{town_id}"
+    cache_key = f"town-store-rows:{town_id}"
     cached = _lookup_cache.get(cache_key, db)
     if cached is not None:
         return list(cached)
@@ -2230,15 +2242,26 @@ async def _fetch_nearby_offer_stores(
             JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
             WHERE s.earth_point IS NULL
         )
-        SELECT DISTINCT ON (n.store_id) n.store_id, n.distance_m, n.town_name,
-               c.code AS chain_code, s.code AS store_code, s.address,
-               s.type AS store_type, TRUE AS nearby, TRUE AS outside_town_scope
-        FROM nearby n
-        JOIN public.stores s ON s.id = n.store_id
-        JOIN public.chains c ON c.id = s.chain_id
-        ORDER BY n.store_id, n.distance_m, n.town_name
+        SELECT * FROM (
+            SELECT DISTINCT ON (n.store_id) n.store_id, n.distance_m, n.town_name,
+                   c.code AS chain_code, s.code AS store_code, s.address,
+                   s.type AS store_type, TRUE AS nearby, TRUE AS outside_town_scope
+            FROM nearby n
+            JOIN public.stores s ON s.id = n.store_id
+            JOIN public.chains c ON c.id = s.chain_id
+            ORDER BY n.store_id, n.distance_m, n.town_name
+        ) ranked
+        -- cjena-crawler#272: return the candidate pool nearest-first so the
+        -- price-resolution batching in _nearby_prices_for_missing walks branches
+        -- in distance order. The 200-store ceiling is deliberately NOT applied
+        -- here: chain filtering and same-town scope exclusion happen downstream,
+        -- so capping this raw set would both dilute the out-of-scope candidate
+        -- pool and change the cached `nearby-offer-stores:` payload (which the
+        -- issue requires stay unchanged). The ceiling is enforced on the
+        -- out-of-scope, chain-filtered candidate set instead.
+        ORDER BY distance_m, store_id
         """,
-        20_000.0,
+        NEARBY_OFFER_RADIUS_M,
         _f(town["lat"]),
         _f(town["lon"]),
     )
@@ -2284,34 +2307,23 @@ async def _nearby_prices_for_missing(
     if not missing:
         return []
     stores = await scope.nearby_stores()
-    store_ids = [sid for sid in stores if sid not in scope.stores]
-    if not store_ids:
+    # Distance-ordered candidate branches outside the town's own scope, hard-
+    # capped at NEARBY_STORE_CEILING (cjena-crawler#272). The cap is applied
+    # HERE — after the chain filter and same-town scope exclusion — so it counts
+    # the candidate stores actually scanned for prices, not the raw nearby set.
+    # The sort is a defensive guarantee that batching is distance-ordered
+    # regardless of the row order _nearby_offer_stores returned.
+    candidates = sorted(
+        (row for row in stores.values() if row["store_id"] not in scope.stores),
+        key=lambda row: (row["distance_m"], row["store_id"]),
+    )[:NEARBY_STORE_CEILING]
+    if not candidates:
         return []
 
     latest_row = _LATEST_LISTING_STORE_SQL.format(
         listing_id="listing.id", store_id="store.id", date="$2"
     )
     eff = _EFF.format(a="p")
-    rows = await _v2db().fetch(
-        f"""
-        SELECT p.chain_product_id, p.store_id, p.price_date, {eff} AS eff_price,
-               p.regular_price, p.special_price, p.unit_price,
-               p.anchor_price, p.anchor_price_date, p.special_sale_type, p.best_price_30
-        FROM public.chain_products listing
-        JOIN public.stores store ON store.chain_id = listing.chain_id
-        CROSS JOIN LATERAL ({latest_row}) p
-        WHERE listing.id = ANY($1::int[]) AND store.id = ANY($3::int[])
-          AND ($4::bool OR p.available IS DISTINCT FROM FALSE)
-          AND {eff} IS NOT NULL
-        """,
-        missing,
-        date,
-        store_ids,
-        include_unavailable,
-    )
-    # Pick a concrete branch per item. Within that branch the cheapest
-    # listing wins, with stable IDs breaking ties.
-    nearest: dict[Any, dict[str, Any]] = {}
 
     def rank(row: dict[str, Any]) -> tuple[Any, ...]:
         return (
@@ -2321,11 +2333,43 @@ async def _nearby_prices_for_missing(
             row["chain_product_id"],
         )
 
-    for row in rows:
-        key = key_by_listing[row["chain_product_id"]]
-        current = nearest.get(key)
-        if current is None or rank(row) < rank(current):
-            nearest[key] = dict(row)
+    # Pick a concrete branch per item. Within that branch the cheapest listing
+    # wins, with stable IDs breaking ties. Batches are walked nearest-first and
+    # a listing stops being queried once its EAN has an offer somewhere, so a
+    # dense town is never scanned past the branch that first fills the gap
+    # (cjena-crawler#272: stop-when-resolved, hard ceiling NEARBY_STORE_CEILING).
+    nearest: dict[Any, dict[str, Any]] = {}
+    resolved: set[Any] = set()
+    pending = list(missing)
+    for start in range(0, len(candidates), NEARBY_STORE_BATCH_SIZE):
+        if not pending:
+            break
+        batch = candidates[start : start + NEARBY_STORE_BATCH_SIZE]
+        batch_store_ids = [row["store_id"] for row in batch]
+        rows = await _v2db().fetch(
+            f"""
+            SELECT p.chain_product_id, p.store_id, p.price_date, {eff} AS eff_price,
+                   p.regular_price, p.special_price, p.unit_price,
+                   p.anchor_price, p.anchor_price_date, p.special_sale_type, p.best_price_30
+            FROM public.chain_products listing
+            JOIN public.stores store ON store.chain_id = listing.chain_id
+            CROSS JOIN LATERAL ({latest_row}) p
+            WHERE listing.id = ANY($1::int[]) AND store.id = ANY($3::int[])
+              AND ($4::bool OR p.available IS DISTINCT FROM FALSE)
+              AND {eff} IS NOT NULL
+            """,
+            pending,
+            date,
+            batch_store_ids,
+            include_unavailable,
+        )
+        for row in rows:
+            key = key_by_listing[row["chain_product_id"]]
+            current = nearest.get(key)
+            if current is None or rank(row) < rank(current):
+                nearest[key] = dict(row)
+            resolved.add(key)
+        pending = [cid for cid in pending if key_by_listing[cid] not in resolved]
     return list(nearest.values())
 
 
