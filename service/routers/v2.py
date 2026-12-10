@@ -55,7 +55,7 @@ import time
 from collections import OrderedDict
 from ipaddress import IPv4Address, IPv6Address, ip_address
 import unicodedata
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Annotated, Any, Literal
 
 from asyncpg import (
@@ -987,6 +987,102 @@ def _chain_akcija(
     return _flag_payload(result)
 
 
+# ---------------------------------------------------------------------------
+# cjena-crawler #253 (S2): the per-piece canonicalisation guard.
+#
+# The #482 name-first canonicalisation lets the product NAME's pack token
+# ("JAJA K PLUS M 10/1 GASTRO" -> 10 pieces) set base_quantity and divide
+# min_price by it: unit_price_min = min_price / base_quantity. When the
+# row's own arithmetic proves the price is PER PIECE, that division
+# fabricates a per-piece price the pack token divides down by its size.
+#
+# Measured case (lane fix-1254-eggunit, 2026-12-10, read-only; evidence in
+# cjena-hr branch fix-1254-eggunit d100ce84): EAN konzum:02000043 "JAJA K
+# PLUS M 10/1 GASTRO" — crawler quantity "1.00 ko" (1 piece), unit_price ==
+# regular_price = 0.14 (the #45 per-piece fallback signature, base.py:811:
+# the chain published no unit price, so the crawler copied the selling
+# price), yet search/product published unit_price_min = 0.014 with
+# base_quantity = 10 while basket/branch published the raw 0.14 — a 10x
+# disagreement on the same EAN. Market proof: 10/1 egg packs are EUR
+# 1.69-3.55, so EUR 0.14/PACK is 12-24x below every comparable; EUR 0.14
+# PER EGG (EUR 1.40/pack) is in market.
+#
+# The guard: when the row's arithmetic proves per-piece pricing, the name's
+# pack token must NOT divide the price. The proof is the FEED's: the
+# retailer quantity resolving to exactly one piece ("1.00 ko") — the row
+# then publishes the feed's quantity (base_quantity 1) with
+# unit_price_min = min_price. The #45 signature (unit_price == price)
+# alone is deliberately NOT a trigger: the #245/#228 pack-total rows
+# (pivac "JAJA M 20 komada*PIVAC", NETO "0,2" = 20/100) carry the same
+# signature with a placeholder NETO fraction and are pinned to divide by
+# the name token (test_pack_size_482.py::test_pivac_egg_card_245) — the
+# feed's ONE-PIECE statement is the discriminator. A chain row carrying
+# an independent (differing) unit price keeps the division: that unit
+# price is a scale statement outranking the per-piece reading.
+# ---------------------------------------------------------------------------
+
+
+def _feed_piece_quantity(quantity: str | None) -> Decimal | None:
+    """The feed quantity when it resolves to exactly ONE piece, else None.
+
+    "1.00 ko" / "1 kom" -> Decimal(1); anything else (a different count, a
+    mass/volume token, no quantity) -> None. The retailer's own quantity
+    column stating one piece is a per-piece statement the name token must
+    not override (cjena-crawler #253).
+    """
+    if not quantity:
+        return None
+    m = _QTY_TOKEN_RE.match(quantity.strip())
+    if m is None:
+        return None
+    try:
+        value = Decimal(m.group(1).replace(",", "."))
+    except InvalidOperation:
+        return None
+    if value != 1:
+        return None
+    entry = _PACK_SIZE_UNITS.get(m.group(2).strip().rstrip(".").lower())
+    if entry is None or entry[0] is not QuantityFamily.PIECE:
+        return None
+    return Decimal(1)
+
+
+def _per_piece_evidence(rows: list[dict[str, Any]]) -> tuple[bool, bool]:
+    """(independent_unit_price, fallback_signature) over the chain's rows.
+
+    ``independent_unit_price``: at least one row carries a unit price that
+    differs from all of its prices (regular / special / effective) — the
+    chain DID publish a per-base-unit price; a scale statement that
+    outranks any per-piece reading. ``fallback_signature``: at least one
+    row's unit price equals its own price — the #45 fallback copy
+    (base.py:811: the chain published no unit price, the crawler copied
+    the selling price), the per-piece proof of cjena-crawler #253. Rows
+    without a unit price carry no statement and are ignored. The
+    comparison tolerance mirrors the #251 signature check.
+    """
+    independent = False
+    seen_signature = False
+    for row in rows:
+        up = row.get("unit_price")
+        if up is None or float(up) <= 0:
+            continue
+        up = float(up)
+        prices = [
+            float(row[key])
+            for key in ("regular_price", "special_price", "eff_price")
+            if row.get(key) is not None and float(row[key]) > 0
+        ]
+        if not prices:
+            continue
+        if any(abs(up - p) <= max(0.01, 0.01 * p) for p in prices):
+            seen_signature = True
+        else:
+            # An independent unit price: the chain DID publish a unit price
+            # and it is not the per-piece fallback — no per-piece proof.
+            independent = True
+    return independent, seen_signature
+
+
 def _aggregate_chains(
     cps: list[dict[str, Any]],
     latest_rows: list[dict[str, Any]],
@@ -1088,6 +1184,50 @@ def _aggregate_chains(
         piece_goods = is_piece_goods(head["name"])
         if piece_goods and unit != "kom":
             unit, base_quantity = "kom", None
+        # cjena-crawler #253: per-piece canonicalisation guard. A name-
+        # derived pack token (base_quantity > 1, feed did NOT corroborate
+        # it — source "name") must not divide the price when the row's
+        # arithmetic proves per-piece pricing. The proof is the FEED: the
+        # retailer quantity resolving to exactly one piece ("1.00 ko")
+        # publishes the feed's quantity (base_quantity 1) with
+        # unit_price_min = min_price. The #45 signature (unit_price ==
+        # price) alone is NOT a trigger: the #245/#228 pack-total rows
+        # carry the same signature with a placeholder NETO fraction
+        # ("0,01" = 10/100, "0,2" = 20/100) and are pinned to divide by
+        # the name token (tests/test_pack_size_482.py::test_pivac_egg_card_245)
+        # — the feed's ONE-PIECE statement is the discriminator. A chain
+        # row carrying an independent (differing) unit price keeps the
+        # division: that unit price is a scale statement outranking the
+        # per-piece reading. Rows whose feed quantity AGREES with the
+        # name token (source "name+quantity") are untouched.
+        feed_one_piece = _feed_piece_quantity(head["quantity"])
+        independent_up, _ = _per_piece_evidence(rows)
+        if (
+            feed_one_piece is not None
+            and base_quantity is not None
+            and base_quantity > 1
+            and canonical.family is QuantityFamily.PIECE
+            and canonical.source == "name"
+            and not independent_up
+        ):
+            base_quantity = feed_one_piece
+            unit = _FAMILY_BASE_UNIT[QuantityFamily.PIECE]
+            # Re-stamp the canonical pack as feed-derived: the feed's
+            # one-piece statement IS the pack now (source "quantity",
+            # no disagreement), so downstream consumers — and the
+            # #801 scale gate of open PR #251, which reads
+            # canonical.disagreement/source at this same division —
+            # see a corroborated pack, not a quarantined name token.
+            canonical = dataclasses.replace(
+                canonical,
+                family=QuantityFamily.PIECE,
+                size=feed_one_piece,
+                inner_family=None,
+                inner_size=None,
+                trusted=True,
+                source="quantity",
+                disagreement=False,
+            )
         unit_price_value = None
         if base_quantity is not None and min_price is not None:
             unit_price_value = min_price / base_quantity
