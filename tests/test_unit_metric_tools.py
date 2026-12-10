@@ -114,6 +114,19 @@ def _write(tmp_path, products):
     return tmp_path
 
 
+def _clean_row(ean: str, i: int) -> dict:
+    """A judged, defect-free row used to lift fixture coverage above the
+    stored baseline (the coverage gate is not a CLI knob, crawler#302)."""
+    return _row(
+        ean,
+        name=f"MLIJEKO 1,00L {i}",
+        unit="L",
+        min_price=1.02 + i / 1000,
+        base_quantity=1.0,
+        unit_price_min=1.02 + i / 1000,
+    )
+
+
 def test_each_defect_kind_and_clean_row(tmp_path):
     _write(
         tmp_path,
@@ -159,11 +172,15 @@ def test_gate_uses_unrounded_rate_and_exits_on_threshold(tmp_path):
 
 
 def test_rate_gate_passes_at_or_below_threshold(tmp_path):
-    _write(tmp_path, [CLEAN, SINGLE_ONE_OVER_ONE])
+    # The coverage gate is tied to the stored baseline (not a CLI knob), so
+    # the fixture carries enough clean rows to clear it and isolates the rate
+    # gate (crawler#302, Luna FIX).
+    extra = [_clean_row(f"30{i:02d}", i) for i in range(20)]
+    _write(tmp_path, [CLEAN, SINGLE_ONE_OVER_ONE, *extra])
     result = run_metric(tmp_path, max_rate=1.0)
     assert result["gate"]["passed"] is True
     assert result["gate"]["rate_pct"] == 0.0
-    assert main([str(tmp_path), "--max-rate", "1.0", "--coverage-baseline", "0"]) == 0
+    assert main([str(tmp_path), "--max-rate", "1.0"]) == 0
 
 
 def test_coverage_counts_judged_vs_skipped_rows(tmp_path):
@@ -230,9 +247,41 @@ def test_coverage_gate_fails_on_more_than_two_point_drop(tmp_path):
     assert main([str(tmp_path), "--max-rate", "100.0"]) == 1
 
 
+def test_cli_cannot_lower_the_coverage_baseline(tmp_path):
+    # crawler#302 (Luna FIX): the coverage gate is tied to the stored baseline
+    # and is not a CLI knob — --coverage-baseline must be rejected, so a run
+    # can never pass despite a coverage drop by lowering the baseline.
+    _write(
+        tmp_path,
+        [
+            CLEAN,
+            _row(
+                "1008",
+                name="X",
+                unit=None,
+                min_price=1.0,
+                base_quantity=1.0,
+                unit_price_min=1.0,
+            ),
+        ],
+    )
+    with pytest.raises(SystemExit):
+        main([str(tmp_path), "--max-rate", "100.0", "--coverage-baseline", "0"])
+    # The test API can still inject a baseline (that is the supported seam).
+    assert (
+        run_metric(tmp_path, max_rate=100.0, coverage_baseline=0.0)["coverage_gate"][
+            "passed"
+        ]
+        is True
+    )
+
+
 def test_output_keeps_original_metric_as_separate_line(tmp_path, capsys):
-    _write(tmp_path, [CLEAN, MULTIPACK, NO_UNIT_PRICE])
-    assert main([str(tmp_path), "--max-rate", "100.0", "--coverage-baseline", "0"]) == 0
+    # Clean rows lift coverage above the stored baseline so the run exits 0
+    # with the coverage gate tied to COVERAGE_BASELINE_PCT (crawler#302).
+    extra = [_clean_row(f"40{i:02d}", i) for i in range(20)]
+    _write(tmp_path, [CLEAN, MULTIPACK, NO_UNIT_PRICE, *extra])
+    assert main([str(tmp_path), "--max-rate", "100.0"]) == 0
     out = capsys.readouterr().out
     assert "original" in out
     assert "multipack_count" in out

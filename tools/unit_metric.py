@@ -275,18 +275,12 @@ def main(argv: list[str] | None = None) -> int:
         default=DEFAULT_MAX_RATE_PCT,
         help="gate threshold in percent on the UNROUNDED original-metric rate",
     )
-    ap.add_argument(
-        "--coverage-baseline",
-        type=float,
-        default=COVERAGE_BASELINE_PCT,
-        help="coverage percent the run is compared against (stored baseline)",
-    )
     args = ap.parse_args(argv)
-    result = run_metric(
-        args.replay_dir,
-        max_rate=args.max_rate,
-        coverage_baseline=args.coverage_baseline,
-    )
+    # The coverage gate is tied to the stored baseline (COVERAGE_BASELINE_PCT)
+    # and is NOT a CLI knob: a run must not be able to lower the baseline and
+    # pass despite a coverage drop (crawler#302, Luna FIX). A custom baseline
+    # is only injectable through the test API (run_metric / measure).
+    result = run_metric(args.replay_dir, max_rate=args.max_rate)
     cov = result["coverage"]
     original = result["original"]
     with_multipack = result["with_multipack_count"]
