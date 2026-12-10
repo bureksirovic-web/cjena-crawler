@@ -1,0 +1,1261 @@
+town,query,verdict,ms,degraded,top3
+banj,mlijeko,hit,155,,"MIA MILL UHT MLIJEKO 2,5% mm 1L [relevant] | MLIJEKO UHT SOLE 2,8% 1L [relevant] | MLIJEKO MOJE JUTRO 2,8% 1 l [relevant]"
+banj,kruh,hit,55,,"KRUH POLUBIJELI 600 g [relevant] | KRUH ZADARSKI ""C"" TKZ 700 g [relevant] | KRUH PANJ 650G LUSHA J [relevant]"
+banj,jaja,hit,48,,JAJA M 10/1 KAVEZ BALTICOVO [relevant] | JAJA MOJE JUTRO M 10/1 P.U. NADALINA [relevant] | JAJA MOJE JUTRO M 10/1 KAVEZ NAD [relevant]
+banj,kava,hit,161,,KAVA BARCAFFE BLACK&EASY 8 g [relevant] | KAVA MLJ. COFFEE&GO JUBILARNA ORIG. 9 g [relevant] | KAVA MLJ. BARCAFFE CLASSIC 175 g [relevant]
+banj,ulje,hit,37,,ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE BILJNO ZVIJEZDA 1 l [relevant] | ULJE SUNCOKRETOVO TENA 1 l [relevant]
+banj,šećer,hit,26,,ŠEĆER MOJ KOLAČIĆ 1 kg [relevant] | ŠEĆER U PRAHU MOJ KOLAČIĆ 200 g [relevant] | ŠEĆER VIRO 1 kg [relevant]
+banj,brašno,hit,21,,BRAŠNO GLATKO T550 PANONICA 1 kg [relevant] | BRAŠNO OŠTRO T-400 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant]
+banj,paprika mljevena,hit,18,,PAPRIKA MLJ. SLATKA 100 g [relevant]
+banj,pelene,hit,42,,MAR. PAMPERS FRESH CLEAN 52 kom [relevant]
+banj,deterdžent,hit,70,,"PERSIL POWDER UNIVERSAL 20WL LC [relevant] | PERSIL DISCS COLOR 13WL LC1 [relevant] | PERSIL GEL COLOR 1,98L 44wl [relevant]"
+banj,toaletni papir,hit,26,,TOALET.PAPIR NUVOLETTE 10/1 2sl V [relevant] | TOAL. PAP. VIOLETA BRESKVA 3-SL 10 kom [relevant] | TOAL. PAP. VIOLETA P&S 3-SLOJNI 10 kom [relevant]
+banj,riža,hit,54,,RIŽA RIZZA 1 kg [relevant] | ČOK. RIKI S RIŽOM 75 g [unjudged] | ČOK. RIKI S RIŽOM 200 g [unjudged]
+banj,banane,hit,34,,BANANA SNIŽENA kg [relevant] | BANANA kg [relevant] | SNACK CORNY BIG BANANA 50 g [relevant]
+banj,voda,hit,165,,"VODA STUDENA 1,5L PET [relevant] | VODA SARA 1,5 l [relevant] | VODA JANA 0,5 l [relevant]"
+belisce,mlijeko,hit,100,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO K PLUS TRAJNO 2.8% 1L [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]
+belisce,kruh,hit,52,,KRUH CORNY SMR 406 g [relevant] | KRUH POLUBIJELI 700g MLINAR [relevant] | KRUH KUKURUZNI 600g PAK K PLUS [relevant]
+belisce,jaja,hit,53,,JAJA K PLUS M 10/1 GASTRO [relevant] | NAVLAKA OBUCI JAJE 6/1 [relevant] | COK. JAJE 20 g [relevant]
+belisce,kava,hit,165,,BARCAFFE BLACK & EASY 8g [relevant] | KAVA MUST CREMOSO NS 10/1 50g [relevant] | KAVA MUST LUNGO NS 10/1 50g [relevant]
+belisce,ulje,hit,48,,ULJE SUNCOKRET K PLUS 1L [relevant] | ULJE SUNCOKRETOVO 1L ZORELA [relevant] | ULJE ZA PRŽENJE ZVIJEZDA GASTRO [relevant]
+belisce,šećer,hit,30,,ŠEĆER U PRAHU 200g SWEET CHEF [relevant] | ŠEĆER U PRAHU 200 g FINETA [relevant] | ŠEĆER RUM DOLCELA 10g 3PAK [relevant]
+belisce,brašno,hit,28,,BRAŠNO T-550 GLATKO 1 kg NTL [relevant] | BRAŠNO GLATKO T-550 1kg BELJE [relevant] | KOKOS BRAŠNO 200g SWEET CHEF [relevant]
+belisce,paprika mljevena,hit,24,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant]
+belisce,pelene,hit,52,,PELENE DJEČJE MIDI (4-9kg)3 36 kom SMILEY [relevant] | PELENE DJEČJE MAXI (7-16kg)4 40 kom SMILEY [relevant] | PELENE DJEČJE JUNIOR (11-25kg)5 36 kom SMILEY [relevant]
+belisce,deterdžent,hit,83,,DETERDŽENT AQUAMARINE HYG. 220 g /4 PRANJA FAKS [relevant] | ARIEL SPR MRLJE GOLD 750 ml [relevant] | DET JAR LEMON 900ml [unjudged]
+belisce,toaletni papir,hit,35,,TOALETNI PAPIR ECONOMY 2-SL 10/1 CEBA [relevant] | TOALETNI PAPIR 3-SL 10KOM CEBA [relevant] | TOALETNI PAPIR ECONOMY 3-SL 10/1 CEBA [relevant]
+belisce,riža,hit,57,,DESERT DORINA TAMNA RIŽA 26 g [relevant] | RIŽA K PLUS 1kg VREĆ GASTRO [relevant] | RIŽA DUGO ZRNO 1kg [relevant]
+belisce,banane,hit,47,,"SIRUP VOĆNI MONIN BANANA 0,7L [relevant] | HIPPIS BIO JABUKA/KRUŠKA/BANANA 100g [relevant] | BANANA SNIŽENJE [relevant]"
+belisce,voda,hit,64,,VODA MINERALNA SARA 1.5L [relevant] | MIN VODA JAMNICA 1L PB [relevant] | VODA DEST DAX 1L ISKRA [relevant]
+biograd-na-moru,mlijeko,hit,147,,"MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO TRAJNO 2,8% m.m.1l [relevant]"
+biograd-na-moru,kruh,hit,91,,SEOSKI KRUH 450g. [relevant] | CIABATTA KRUH 300g [relevant] | KRUH LUGARSKI 460g [relevant]
+biograd-na-moru,jaja,hit,87,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+biograd-na-moru,kava,hit,227,,KAVA GOLDEN 200g [relevant] | KAVA KLASIK 250g [relevant] | KAVA BRAZIL 200g [relevant]
+biograd-na-moru,ulje,hit,165,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | Tena Ulje suncokretovo 1 l_OC [relevant]
+biograd-na-moru,šećer,hit,58,,RUM ŠEĆER 10 g PODR. [relevant] | LIMUN ŠEĆER 10 g [relevant] | Dolcela rum šećer 3x10 g [relevant]
+biograd-na-moru,brašno,hit,43,,STOČNO BRAŠNO [relevant] | BRAŠNO GLATKO 1KG T! [relevant] | BRAŠNO OŠTRO 1KG T! [relevant]
+biograd-na-moru,paprika mljevena,hit,26,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | Kotanyi paprika s aromom dima 25 g [unjudged]
+biograd-na-moru,pelene,hit,70,,"PELENE 50/1 NANNY'S BABY MAXI+ [relevant] | PELENE 50/1 NANNY'S BABY JUMBO [relevant] | PAMPERS PANTS 8, 32 KOM (19+ KG) [relevant]"
+biograd-na-moru,deterdžent,hit,110,,"KREM DETERDŽENT 375 ml OPAL [relevant] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+biograd-na-moru,toaletni papir,hit,46,,"TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALETNI PAPIR MIRISNI 4S,150L,6R [relevant]"
+biograd-na-moru,riža,hit,83,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA DUGO ZRNO 800g T! [relevant] | RIŽA DUGOZRNATA 1kg [relevant]
+biograd-na-moru,banane,hit,55,,CHOCO BANANA 17 g T! [relevant] | BANANE SNIŽENE [relevant] | AROMA BANANA 15 ML [relevant]
+biograd-na-moru,voda,hit,258,,"VODA 0,5 l SARA [relevant] | VODA LEDA 0,5 l PVC [relevant] | Leda Voda prirodna negazirana 1L [relevant]"
+bizovac,mlijeko,hit,109,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO K PLUS TRAJNO 2.8% 1L [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]
+bizovac,kruh,hit,53,,KRUH POLUBIJELI 700g MLINAR [relevant] | KRUH PEKAR 400 g DOMAĆI [relevant] | KRUH KUKURUZNI 600g PAK K PLUS [relevant]
+bizovac,jaja,hit,56,,KINDE JAJE 20 g IZNENAĐ.SURPR [relevant] | ČOKOL JAJE 20 g PAW PATROL [relevant] | DESERT ČOK/VAN JAJE 70G [relevant]
+bizovac,kava,hit,168,,KAVA MINAS 175 g ARABESCA [relevant] | KAVA NTL 100 g INST.CLASSIC [relevant] | KAVA BARCAFFE CLASSIC 175g [relevant]
+bizovac,ulje,hit,51,,SARDI GIANA 125 g BILJNO ULJE [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant] | ULJE SUNCOKRETOVO 1 L K PLUS [relevant]
+bizovac,šećer,hit,35,,ŠEĆER U PRAHU 200g SWEET CHEF [relevant] | ŠEĆER U PRAHU 200 g FINETA [relevant] | ŠEĆER RUM DOLCELA 10g 3PAK [relevant]
+bizovac,brašno,hit,28,,BRAŠNO T-550 GLATKO 1 kg NTL [relevant] | BRAŠNO GLATKO T-550 1kg BELJE [relevant] | KOKOS BRAŠNO 200g SWEET CHEF [relevant]
+bizovac,paprika mljevena,hit,23,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA LJUTA 100g ŠAFRAM [unjudged]
+bizovac,pelene,hit,50,,PELEN SMILEY 36/1(5-9 kg) MIDI 3 [relevant] | PELEN SMILEY 40/1 (7-16 kg)MAX.4 [relevant] | PELEN SMILEY 36/1 (11-25 kg)JU.5 [relevant]
+bizovac,deterdžent,hit,89,,DETERDŽENT APPLE 450 ml JAR [relevant] | DETER FAKS 220 g AQUAM.4 P. [relevant] | DETER ARIEL 500 g DIAMOND WHITE [relevant]
+bizovac,toaletni papir,hit,36,,TOAL CEBA 10/1 2 SL.ECONOMY [relevant] | TOALETNI PAPIR 3-SL 10KOM CEBA [relevant] | TOALETNI PAPIR ECONOMY 3-SL 10/1 CEBA [relevant]
+bizovac,riža,hit,58,,ČOKOL MIKAD 75 g RIŽA [relevant] | ČOKOL DORINA RIŽA 75g NL [relevant] | RIŽA DUGO ZRNO 1kg [relevant]
+bizovac,banane,hit,48,,HIPPIS BIO JABUKA/KRUŠKA/BANANA 100g [relevant] | BANANA SNIŽENJE [relevant] | BANANA CAVENDISH II KL [relevant]
+bizovac,voda,hit,59,,"MIN VODA JAMNICA 1L PB [relevant] | VODA LEDA 1,5 L NEGAZIRANA [relevant] | VODA JANA 0,5L [relevant]"
+bjelovar,mlijeko,hit,165,,"DUKAT JUNIOR MLIJEKO CLASSIC 0.2L [relevant] | Trajno mlijeko 2,8% [relevant] | MLIJEKO 2,8% 1 L PLODINE [relevant]"
+bjelovar,kruh,hit,105,,SEOSKI KRUH 450g. [relevant] | Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant]
+bjelovar,jaja,hit,86,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10/1 [relevant] | JAJA M 30/1 [relevant]
+bjelovar,kava,hit,253,,KAVA GOLDEN 200g [relevant] | BARCAFFE 100g [relevant] | KAVA KLASIK 250g [relevant]
+bjelovar,ulje,hit,232,,ULJE SUNCOKRET 1l*KOGO [relevant] | Zora Suncokretovo ulje [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+bjelovar,šećer,hit,66,,Dolcela Rum - šećer 10 g [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant] | Agragold Šećer u prahu [relevant]
+bjelovar,brašno,hit,50,,KOKOS 200 G KRESTO [unjudged] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | BRAŠNO T-550 GLATKO 1kg [relevant]
+bjelovar,paprika mljevena,hit,29,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | Kotanyi paprika s aromom dima 25 g [unjudged]
+bjelovar,pelene,hit,73,,PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PW Pelene jednok. bijele S [relevant] | PW Pelene jednok. crne S [relevant]
+bjelovar,deterdžent,hit,134,,"GREEN LINE 3kg DETERDŽENT [relevant] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+bjelovar,toaletni papir,hit,87,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | PALOMA TP PRINT 12/1 3SL** [unjudged] | TOALETNI PAPIR PERFEX COTTON NATURAL 10/ [relevant]
+bjelovar,riža,hit,105,,Konjak riža [relevant] | RIŽA DUGOZRNATA 1kg [relevant] | RISO SCOTTI RIŽA 800 g [relevant]
+bjelovar,banane,hit,60,,AROMA BANANA 15 ML [relevant] | BANANA KG. [relevant] | Banana baby kom [relevant]
+bjelovar,voda,hit,362,,"SARA 1,5L PVC [unjudged] | MIN VODA RADENSKA 1L GAZ POV AMB [relevant] | Leda Voda prirodna negazirana 0,5L [relevant]"
+buzet,mlijeko,hit,115,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO K PLUS TRAJNO 2.8% 1L [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]
+buzet,kruh,hit,70,,KRUH BIJELI PS 500 G OHO [relevant] | KRUH CORNY SMR 406 g [relevant] | KRUH SELJACKI 410 G [relevant]
+buzet,jaja,hit,60,,RIBANA KASICA 400 G MARODI [unjudged] | JAJA PLODINE PODNI M 10/1 [relevant] | JAJA PLODINE M 6/1 [relevant]
+buzet,kava,hit,180,,KAVA 18 g [relevant] | KAVA CREMA 2GO STICK 9 G [relevant] | KAVA BARCAFFE CLASIC 175G [relevant]
+buzet,ulje,hit,76,,ULJE SU 1 L TENA CEPIN [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant] | ULJE SUNCOKRETOVO 1 L K PLUS [relevant]
+buzet,šećer,hit,39,,DOLCELA RUM-SECER 10 G [relevant] | CIMET SECER 10 G DR OTKER [relevant] | RUM SECER 10 G DR OETKER [relevant]
+buzet,brašno,hit,30,,BRASNO T-550 GLATKO 1 KG BELJE [relevant] | KOKOS BRAŠNO 200g SWEET CHEF [relevant] | BRASNO T-550 1 KG GLATKO TENA [relevant]
+buzet,paprika mljevena,hit,26,,PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA MLJEVENA S AROMOM DIMA 25 G KOTANYI [relevant] | PAPRIKA LJUTA 100g ŠAFRAM [unjudged]
+buzet,pelene,hit,47,,"PAMPERS V.MAR.60 KOM AQUA [relevant] | PAMPERS VL.MAR.4X80 KOM SENSITIVE [relevant] | PAMPERS ACTIBE BABY 7, 44 KOM (15+ KG) [relevant]"
+buzet,deterdžent,hit,89,,"ARIEL DETERDŽENT M.SPRING 6 PRANJA 330 g [relevant] | DET. OPAL PASTA 375 ml [unjudged] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+buzet,toaletni papir,hit,39,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOAL PAP PERFEX COTT. COMF 10/1 3SL [relevant]
+buzet,riža,hit,71,,TJ.RIŽA SHAN SHI 100 g [relevant] | RIŽA DUGO ZRNO 1kg [relevant] | RIZA LONG GRAIN 900 G GALLO [relevant]
+buzet,banane,hit,54,,"SIRUP VOĆNI MONIN BANANA 0,7L [relevant] | CEDEVITA PRAH PUC PUC BANANA 5 G [relevant] | BOMBONI BANANA 100 G TROLLI [relevant]"
+buzet,voda,hit,202,,"VODA MINERALNA SARA 1.5L [relevant] | VODA CETINA 0,5 L PET [relevant] | VODA ZALA 0,5 l [relevant]"
+cakovec,mlijeko,hit,188,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+cakovec,kruh,hit,125,,SEOSKI KRUH 450g. [relevant] | Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant]
+cakovec,jaja,hit,109,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+cakovec,kava,hit,289,,KAVA GOLDEN 200g [relevant] | BARCAFFE 100g [relevant] | KAVA KLASIK 250g [relevant]
+cakovec,ulje,hit,260,,ULJE SUNCOKRET 1l*KOGO [relevant] | Zora Suncokretovo ulje [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+cakovec,šećer,hit,71,,DOLCELA RUM-SECER 10 G [relevant] | LIMUN ŠEĆER 10 g PODRAVKA [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant]
+cakovec,brašno,hit,56,,KOKOS 200 G KRESTO [unjudged] | KOKOS BRAŠNO 100 g ZORELA NTL [relevant] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged]
+cakovec,paprika mljevena,hit,32,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant]
+cakovec,pelene,hit,76,,PW Pelene jednok. crne S [relevant] | PW Pelene jednok. crne M [relevant] | CAM Pelene muške 30/46cm [relevant]
+cakovec,deterdžent,hit,149,,"DET. GREEN LINE 3 KG [unjudged] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+cakovec,toaletni papir,hit,52,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | PALOMA TP PRINT 12/1 3SL** [unjudged] | TOAL. CEBA ECONOMY 10/1 2-SLOJ. [relevant]
+cakovec,riža,hit,106,,Konjak riža [relevant] | RIZA RIO PAK DUGO ZRNO 1 KG PVC [relevant] | RIŽA DUGOZRNATA 1kg [relevant]
+cakovec,banane,hit,64,,AROMA BANANA 15 ML [relevant] | Mini banana 250g [relevant] | Banana baby kom [relevant]
+cakovec,voda,hit,517,,BOCA VODA 0.25 [relevant] | BOCA VODA 0.5 (15) [relevant] | BOCA VODA 0.33 (20) [relevant]
+cavle,mlijeko,hit,110,,"1L MIA MILL TRAJNO MLIJEKO2,5% [relevant] | 1L FARMER MLIJEKO 2,8% [relevant] | 1L ARO TRAJNO MLIJEKO 2,8% [relevant]"
+cavle,kruh,hit,60,,KRUH LOVAČKI PAN PEK 400 g [relevant] | KRUH NARODNI BRIOŠ 500 G [relevant] | KRUH BIJELI KALUP [relevant]
+cavle,jaja,hit,60,,TIJE REZ ŠIROKI JAJA 400G KOLEDA [relevant] | JAJA M 6/1 TOMAŽIN [relevant] | JAJA M 10/1 KAVEZ BALTICOVO [relevant]
+cavle,kava,hit,168,,"KAVA 18 g [relevant] | KAVA CREMA MLJ. 9g STICK 40# [relevant] | 0,235L Z'BREGOV LEDENA KAVA [relevant]"
+cavle,ulje,hit,66,,1L TENA SUNCOKRETOVO ULJE [relevant] | 1L ISKON SUNCOKRETOVO ULJE [relevant] | 1L ZVIJEZDA ULJE SUNCOKRET [relevant]
+cavle,šećer,hit,39,,ŠEĆER MLJEVENI 250 g SRP FRANCK [relevant] | 1KG ARO BIJELI KRISTAL ŠEĆER [relevant] | 1KG ARO BIJELI KRISTALNI ŠEĆER [relevant]
+cavle,brašno,hit,29,,BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | 1KG ČM BRAŠ.PŠEN. GLATKO T-550 [unjudged] | BRAŠNO T-550 1 kg NTL NTL [relevant]
+cavle,paprika mljevena,hit,23,,PAPRIKA MLJ. LJUTA 100 g TO JE TO ŠAFRA [relevant] | PAPRIKA MLJ. SLATKA 100 g TO JE TO NTL [relevant] | 100G ŠAFRAM PAPR.MLJ.SLAT [unjudged]
+cavle,pelene,hit,38,,PELENE DC AIR DRY MA. 60 kom+ MAR. [relevant] | PELENE VIOLETA AIR DRY MIDI 3 66/1 JUMBO VIOL [relevant] | MAR. PAMPERS FRESH CLEAN 52 kom [relevant]
+cavle,deterdžent,hit,85,,"1,1KG FAKS DET. 20PR AQUAMAR [relevant] | DETERDŽENT TEKUĆI WOSH 3 l WOOSH COLOUR [relevant] | PERSIL GEL COLOR 1,98L 44wl [relevant]"
+cavle,toaletni papir,hit,32,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALETNI PAPIR BRAVO 2 SL.6/1 MAXI [relevant]
+cavle,riža,hit,57,,RIŽA RIZZA 1 kg [relevant] | RIŽA NATUREL S.ANDREA KUT. 500 g [relevant] | 1KG MC JASMIN RIŽA [relevant]
+cavle,banane,hit,40,,"SIRUP VOĆNI MONIN BANANA 0,7L [relevant] | BIG CORNY CHOCOLATE-BANANA [relevant] | CORNY BIG BANANA 50GR [relevant]"
+cavle,voda,hit,246,,"0,5L CETINA VODA PET [relevant] | 0,75L CETINA VODA PET [relevant] | 0,5L STUDENA VODA PET [relevant]"
+djakovo,mlijeko,hit,142,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+djakovo,kruh,hit,86,,SEOSKI KRUH 450g. [relevant] | Kruh djedov 400 g [relevant] | Krumpirov kruh 400 g [relevant]
+djakovo,jaja,hit,83,,JAJA K PLUS M 10/1 GASTRO [relevant] | Jaja [relevant] | JAJA SPAR M RAZRED 6/1 [relevant]
+djakovo,kava,hit,246,,KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | KAVA TO GO MINUTE B KOM [relevant] | KAVA BARCAFFE 100 g [relevant]
+djakovo,ulje,hit,137,,Giana Sardine u biljnom ulju 125/90 g_OC [unjudged] | Zora Suncokretovo ulje [relevant] | Tena Ulje suncokretovo 1 l_OC [relevant]
+djakovo,šećer,hit,51,,ŠEĆER UGOST 4 g [relevant] | Dolcela Rum - šećer 10 g [relevant] | AROMA DR.OE 10 g RUM ŠEĆER [relevant]
+djakovo,brašno,hit,44,,KOKOS 200 G KRESTO [unjudged] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | KOKOS BRAŠNO 100g ZORELA [relevant]
+djakovo,paprika mljevena,hit,25,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant]
+djakovo,pelene,hit,60,,"PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PAMPERS PELENE GACICE NIGHT VP S6 19KOM [relevant] | PAMPERS PANTS 5, 48 KOM (12-17 KG) [relevant]"
+djakovo,deterdžent,hit,107,,"DETER OPAL 375 ml METEOR [unjudged] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+djakovo,toaletni papir,hit,43,,TOAL CEBA 10/1 2 SL.ECONOMY [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged] | TOALETNI PAPIR 3-SL 10KOM CEBA [relevant]
+djakovo,riža,hit,83,,ČOKOL MIKAD 75 g RIŽA [relevant] | RIŽA DUGO ZRNO 1kg [relevant] | RIŽA DUGOZRNATA 1kg [relevant]
+djakovo,banane,hit,49,,AROMA AROM. 15 ml BANANA [relevant] | Mini banana 250g [relevant] | Banana baby kom [relevant]
+djakovo,voda,hit,264,,"Studena neg.voda 0,25 l PET sport.čep [relevant] | Sara negazirana voda 1,5 l PET [relevant] | VODA PRIRODNA MINERALNA NEGAZIRANA ZALA 0,5L PET [relevant]"
+donja-pusca,mlijeko,hit,105,,"MIA MILL UHT MLIJEKO 2,5% mm 1L [relevant] | MLIJEKO 2,8% mm ZBREGOV 0,2 l [relevant] | MLIJEKO UHT 2,8% MM 1L TO JE TO VIND [relevant]"
+donja-pusca,kruh,hit,60,,"KRUH KUKUR 0,50kg MIJEŠ TRGO PRONECT [relevant] | KRUH POLUBIJELI 0,60KG TRGO PRONECT [relevant] | KRUH KUKUR MJEŠ 0,60KG DUBRAVICA [relevant]"
+donja-pusca,jaja,hit,54,,TIJE REZ ŠIROKI JAJA 400G KOLEDA [relevant] | JAJA M 10/1 KAVEZ BALTICOVO [relevant] | JAJE ČOK.PAW PATROL 20g [relevant]
+donja-pusca,kava,hit,160,,FRANCK COFFEE&GO ORIGINAL MLJ KAVA V9 G [relevant] | KAVA CREMA MLJ. 9g STICK 40# [relevant] | KAVA JUBILARNA 175g MLJEVENA [relevant]
+donja-pusca,ulje,hit,55,,ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE SUNCOKRET 1L [relevant] | ULJE SUNCOKRETOVO 1 L ZORELA [relevant]
+donja-pusca,šećer,hit,33,,AROMA LIMUN ŠEĆER [relevant] | RUM ŠEĆER 10g PODRAVKA [relevant] | LIMUN ŠEĆER 10g [relevant]
+donja-pusca,brašno,hit,26,,KOKOS BRAŠNO 100 g ZORELA NTL [relevant] | BRAŠNO GLATKO T-550 ČAKOVEČKI M. 1 kg [relevant] | BRAŠNO POD.GLATKO 1kg T-550 [relevant]
+donja-pusca,paprika mljevena,hit,19,,PAPRIKA LJUTA 100g TOJETO [unjudged] | PAPRIKA MLJ. SLATKA 100 g TO JE TO NTL [relevant] | PAPRIKA LJUTA ŠAFRAM 100g [unjudged]
+donja-pusca,pelene,hit,40,,PELENE SMILEY MIDI(5-9) 3 36/1 [relevant] | PELENE SMILEY MAXI(8-19) 4 40/1 [relevant] | PELENE SMILEY JUNIOR(11-25) 5 36/1 [relevant]
+donja-pusca,deterdžent,hit,78,,"PERSIL GEL 0,99L UNIVERSAL 22WL [relevant] | PERSIL DISCS COLOR 13WL LC1 [relevant] | DETERDŽENT TEKUĆI WOSH 3 l WOOSH COLOUR [relevant]"
+donja-pusca,toaletni papir,hit,31,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant]
+donja-pusca,riža,hit,58,,FRUTEK KAŠICA BRESKVA/RIŽA 120g [relevant] | RIŽA DUGO ZRNO 1kg NTL RIOPAK [relevant] | RIŽA RIZZA 1 kg [relevant]
+donja-pusca,banane,hit,44,,BIG CORNY CHOCOLATE-BANANA [relevant] | BANANA CHIPS 100g MARJAN VOĆE [relevant] | BANANA KG. [relevant]
+donja-pusca,voda,hit,234,,"JAMNICA 1 l [relevant] | LEDA VODA 0,5L PET [relevant] | VODA ZALA 0,5 l [relevant]"
+donje-vratno,mlijeko,hit,90,,"MLIJEKO TRAJNO Z BREGOV VINDIJA N.2,8%1L [relevant] | MLIJEKO TRAJNO BEZ LAKTOZE 2,8% 1L [relevant] | PROTEIN.PLOČ.KOKO.MLIJE.ČOKO.PROT.SI 55g [unjudged]"
+donje-vratno,kruh,miss_empty,171,,
+donje-vratno,jaja,hit,40,,KEKSI KAKAO BEZ MLIJEK.JAJA MISURA 120g [relevant] | ČOKOLADNO JAJE HELLO KITTY I KUROMI [irrelevant] | ČOKOLADNO JAJE BARBIE HOT WHEELS [irrelevant]
+donje-vratno,kava,hit,146,,KAVA JUBILARNA MLJEVENA 175g [relevant] | KAVA BARCAFFE CLASSIC MLJEVENA 300g [relevant] | KAVA JUBILARNA MLJEVENA VAKUMIRANA 250g [relevant]
+donje-vratno,ulje,hit,27,,STP ADITIV ZA M. POTR.ULJA I DIM. 450ml [relevant] | KIKIRIKI PRŽEN U ULJU SLANI 125g [unjudged] | KIKIRIKI PRŽEN U ULJU SLANI CHIO 250g [unjudged]
+donje-vratno,šećer,hit,23,,"LANDESSA CAPPUCCINO MANJE ŠEĆERA 230ml [relevant] | SIRUP MONIN LIMUN BEZ ŠEĆERA 0,7L [irrelevant]"
+donje-vratno,brašno,miss_empty,71,,
+donje-vratno,paprika mljevena,unjudged,125,,N.A! RIŽIN KREKER PAPRIKA 85g [unjudged] | KAVA BARCAFFE CLASSIC MLJEVENA 300g [unjudged] | SNACK POM-BÄR PAPRIKA STYLE 50g [unjudged]
+donje-vratno,pelene,miss_empty,118,,
+donje-vratno,deterdžent,hit,69,,"DETERDŽENT ARIEL 100 PRANJA 5,5kg [relevant]"
+donje-vratno,toaletni papir,hit,22,,TOALETNI PAPIR ZEWA DELUX BIJELI 8 ROLA [relevant] | TOALETNI PAPIR ZEWA DELUX BRESKVA 8 ROLA [relevant] | TOALETNI VLAŽNI PAPIR ZEWA PURE WHITE [irrelevant]
+donje-vratno,riža,unjudged,51,,"HL INSTANT LUTRIJA IHL-43 ""KRIŽALJKA"" [unjudged] | ISPITIVAČ ANTIFRIZA [unjudged] | KREKER OD RIŽE HAVAJSKA SOL B.YOND 100g [irrelevant]"
+donje-vratno,banane,hit,39,,"SIRUP VOĆNI MONIN BANANA 0,7L [relevant] | ENERGETSKA PLOČICA CORNY BIG BANANA 50g [relevant] | VOĆNI SNACK NUTR. JABUKA BANANA 180g [relevant]"
+donje-vratno,voda,hit,30,,"VODA NEGAZIRANA CETINA 0,5L PET [relevant] | VODA NEGAZ.JANA KIDS 0,33L PET SČ [relevant] | VODA NEGAZIRANA CETINA 0,75L PET [relevant]"
+donji-miholjac,mlijeko,hit,121,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+donji-miholjac,kruh,hit,66,,BO Polubijeli domaći kruh [relevant] | BO Domaći miješani kruh [relevant] | Moj kruh Baguette bijeli kruh [relevant]
+donji-miholjac,jaja,hit,61,,Jaja [relevant] | JAJA PLODINE PODNI M 10/1 [relevant] | JAJA PLODINE M 6/1 [relevant]
+donji-miholjac,kava,hit,187,,KAVA MINAS 175g ANAMARIA [relevant] | KAVA MLJEVENA ZLATNA DZEZVA 200 G [relevant] | KAVA INSTANT GOLD 90 g NTL [relevant]
+donji-miholjac,ulje,hit,86,,Zora Suncokretovo ulje [relevant] | ULJE SU 1 L TENA CEPIN [relevant] | Suncokretovo ulje [relevant]
+donji-miholjac,šećer,hit,39,,DOLCELA RUM-SECER 10 G [relevant] | RUM SECER 10 G DR OETKER [relevant] | LIMUN SECER 10 G DR OETKER [relevant]
+donji-miholjac,brašno,hit,29,,BRASNO T-550 1 KG GLATKO TENA [relevant] | BRAŠNO T-400 OŠTRO 1 kg NTL [relevant] | BRASNO PSENICNO OSTRO T-400 1 KG BELJE [relevant]
+donji-miholjac,paprika mljevena,hit,26,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant]
+donji-miholjac,pelene,hit,56,,"PAMPERS PELENE PREMIUM CARE.S2 23KOM [relevant] | PAMPERS PANTS 5, 48 KOM (12-17 KG) [relevant] | PAMPERS PANTS 4, 54 KOM (9-15 KG) [relevant]"
+donji-miholjac,deterdžent,hit,94,,"DETERDŽENT APPLE 900ml JAR [relevant] | OPAL 375ML KREM DETERDŽENT [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+donji-miholjac,toaletni papir,hit,34,,TOALETNI PAPIR ECONOMY 2-SL 10/1 CEBA [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged] | TOALETNI PAPIR 3-SL 10KOM CEBA [relevant]
+donji-miholjac,riža,hit,67,,Konjak riža [relevant] | RIŽA DUGO ZRNO 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant]
+donji-miholjac,banane,hit,48,,Müsli pločice banana [relevant] | FRUTEK NEKTAR BANANA 125ML [relevant] | BOMBONI BANANA 100 G TROLLI [relevant]
+donji-miholjac,voda,hit,88,,"VODA MINERALNA SARA 1.5L [relevant] | VODA CETINA 0,5 L PET [relevant] | VODA DEST DAX 1L ISKRA [relevant]"
+drnis,mlijeko,hit,122,,"MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO TRAJNO 2,8% 1 L T! [relevant]"
+drnis,kruh,hit,74,,KRUH KRUMPIROV 400G [relevant] | KRUH GRAHAM 450G [relevant] | BRAČKI KRUH 300G [relevant]
+drnis,jaja,hit,69,,JAJA M 6x2 PODNI [relevant] | JAJA PLODINE M 6/1 [relevant] | JAJA AGROKOKA M 6/1 [relevant]
+drnis,kava,hit,195,,KAVA CREMA 2GO STICK 9 G [relevant] | TO GO KAVA/DUGA KAVA [relevant] | KAVA BARCAFFE 100G [relevant]
+drnis,ulje,hit,96,,BOCA ZA MASLINOVO ULJE 1L [relevant] | ULJE SU 1 L TENA CEPIN [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant]
+drnis,šećer,hit,45,,DOLCELA RUM-SECER 10 G [relevant] | LIMUN ŠEĆER 10 g DOLCELA [relevant] | RUM SECER 10 G DR OETKER [relevant]
+drnis,brašno,hit,37,,KOKOS 200 G KRESTO [unjudged] | BRAŠNO GLATKO 1KG T! [relevant] | BRASNO T-550 1 KG GLATKO CAKOVECKI MLINOVI [relevant]
+drnis,paprika mljevena,hit,26,,PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA MLJEVENA S AROMOM DIMA 25 G KOTANYI [relevant] | PAPRIKA MLJ. SLATKA 100 g [relevant]
+drnis,pelene,hit,51,,PEL VIOLETA AD MAXI 4 7-18kg 60/1 [unjudged] | PELENE 50/1 NANNY'S BABY MIDI [relevant] | PELENE 50/1 NANNY'S BABY MAXI [relevant]
+drnis,deterdžent,hit,90,,"ARIEL DETERDŽENT M.SPRING 6 PRANJA 330 g [relevant] | DET. OPAL PASTA 375 ml [unjudged] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+drnis,toaletni papir,hit,43,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | PAPIR TOAL.8/1 VIOLETA 2SL [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant]
+drnis,riža,hit,71,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA DUGO ZRNO 800g T! [relevant] | SNACK RIŽA 100 g NATUREL [relevant]
+drnis,banane,hit,48,,KREM BANANA 17GR [relevant] | CHOCO BANANA 17 g T! [relevant] | CHOCO BANANA 17 g KANDIT [relevant]
+drnis,voda,hit,215,,"VODA VITEA 1,5L [relevant] | VODA LEDA 0,5L [relevant] | VODA CETINA 0,5 L PET [relevant]"
+dubosevica,mlijeko,hit,93,,"MLIJEKO TRAJNO 2,8 % m. m. 1L TOJETO [relevant] | MLIJEKO TRAJNO 2,8%MM 1L DUKAT BOCA [relevant] | MLIJEKO TRAJNO 2,8% mm 1L EDGE DUKAT [relevant]"
+dubosevica,kruh,hit,41,,KRUH OBITELJSKI BIJELI 700g PEKAR TOMO [relevant] | KRUH PŠEN. POLUB. REZANI 500 g PEKAR [relevant] | KRUH INTEGRALNI MIJEŠANI 400g PEKAR TOMO [relevant]
+dubosevica,jaja,hit,51,,JAJA KL. A RAZ. M NTL 10/1 [relevant] | MLINCI S JAJIMA 250g TO JE TO [irrelevant] | MLINCI IZ CENTRA SVIJETA S JAJIMA 400 g [irrelevant]
+dubosevica,kava,hit,156,,KAVA MINAS 175 g ARABESCA [relevant] | KAVA MLJEVENA TO JE TO 200 g [relevant] | KAVA INSTANT GOLD 90 g NTL [relevant]
+dubosevica,ulje,hit,29,,ULJE SUNCOKRETOVO 1L ZORELA [relevant] | ULJE SUNCOKRETOVO 1L TENA [relevant] | ULJE SUNCOKRETOVO 1L ZVIJEZDA [relevant]
+dubosevica,šećer,hit,31,,ŠEĆER U PRAHU 200 g FINETA [relevant] | ŠEĆER 1 kg [relevant] | ŠEĆER U PRAHU 500 g FINETA [relevant]
+dubosevica,brašno,hit,21,,BRAŠNO T-550 GLATKO 1 kg NTL [relevant] | BRAŠNO PŠENIČNO T-550 GLATKO 1 kg PODRAVKA [relevant] | BRAŠNO T-400 OŠTRO 1 kg NTL [relevant]
+dubosevica,paprika mljevena,hit,18,,PAPRIKA MLJ.LJUTA 100 g ŠAFRAM [relevant] | PAPRIKA MLJ.100 g SLATKA ŠAFRAM [relevant]
+dubosevica,pelene,hit,38,,PELENE DJEČJE MAXI (7-16kg)4 40 kom SMILEY [relevant]
+dubosevica,deterdžent,hit,94,,DETERDŽENT LEMON 900ml JAR [relevant] | DETERDŽENT COLOUR XXL 4 L MERI MERINO [relevant] | DETERDŽENT ZA SUĐE ULTRA FRESH 450 ml LIKVI [relevant]
+dubosevica,toaletni papir,hit,29,,TOALETNI PAPIR ECONOMY 2-SL 10/1 CEBA [relevant] | TOALETNI PAPIR ECONOMY 3-SL 10/1 CEBA [relevant] | TOALETNI PAPIR BRESKVA STANDARD 3-SL 10 kom VIOLETA [relevant]
+dubosevica,riža,hit,54,,RIŽA 1 kg NTL (DUGO ZRNO) VREĆICA [relevant] | ČOKO.S RIŽOM 75 g MIKADO [unjudged] | RIŽA 1 kg PARBOILED TOJETO [relevant]
+dubosevica,banane,hit,37,,"BANANA [relevant] | HIPPIS BIO JABUKA/BANANA/JAGODA 100 g [relevant] | NAPITAK PROTEINSKI ČOKOLADA BANANA 0,5 L PET VINDIJA [irrelevant]"
+dubosevica,voda,hit,40,,"VODA GAZIRANA MINERALNA TILEA 0,5L PET [relevant] | VODA LEDA 1,5 L PET [relevant] | VODA GAZ.JAMNICA 1L POV.BOCA [relevant]"
+ernestinovo,mlijeko,hit,100,,"MLIJEKO TRAJNO MEGAMILK 2,8 % m.m. 1L [relevant] | MLIJEKO TRAJNO 2,8 % m. m. 1L TOJETO [relevant] | MLIJEKO TRAJNO 2,8%MM 1L DUKAT BOCA [relevant]"
+ernestinovo,kruh,hit,56,,KRUH RAŽENI MIX 400g PEKAR TOMO [relevant] | KRUH OBITELJSKI BIJELI 700g PEKAR TOMO [relevant] | KRUH PŠEN. POLUB. REZANI 500 g PEKAR [relevant]
+ernestinovo,jaja,hit,46,,JAJA KL. A RAZ. M NTL 10/1 [relevant] | JAJA KL. A RAZ. L NTL 10/1 PETRIČEVIĆ [relevant] | JAJA KL. A RAZ. M 10/1 GALA [relevant]
+ernestinovo,kava,hit,158,,KAVA MINAS 175 g ARABESCA [relevant] | KAVA MLJEVENA TO JE TO 200 g [relevant] | KAVA INSTANT CREMA 75 g NTL [relevant]
+ernestinovo,ulje,hit,30,,ULJE SUNCOKRETOVO 1L ZORELA [relevant] | ULJE SUNCOKRETOVO 1L TENA [relevant] | ULJE SUNCOKRETOVO 1L ZVIJEZDA [relevant]
+ernestinovo,šećer,hit,31,,ŠEĆER U PRAHU 200 g FINETA [relevant] | ŠEĆER U PRAHU 250 g FRANCK [relevant] | ŠEĆER 1 kg [relevant]
+ernestinovo,brašno,hit,18,,BRAŠNO T-550 GLATKO 1 kg NTL [relevant] | BRAŠNO PŠENIČNO T-550 GLATKO 1 kg PODRAVKA [relevant] | BRAŠNO T-400 OŠTRO 1 kg NTL [relevant]
+ernestinovo,paprika mljevena,hit,18,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJ.LJUTA 100 g ŠAFRAM [relevant] | PAPRIKA MLJ.100 g SLATKA ŠAFRAM [relevant]
+ernestinovo,pelene,hit,37,,PELENE DJEČJE MIDI (4-9kg)3 36 kom SMILEY [relevant] | PELENE DJEČJE MAXI (7-16kg)4 40 kom SMILEY [relevant] | PELENE DJEČJE JUNIOR (11-25kg)5 36 kom SMILEY [relevant]
+ernestinovo,deterdžent,hit,75,,DETERDŽENT AQUAMARINE HYG. 220 g /4 PRANJA FAKS [relevant] | DETERDŽENT LEMON 900ml JAR [relevant] | DETERDŽENT COLOUR XXL 4 L MERI MERINO [relevant]
+ernestinovo,toaletni papir,hit,27,,TOALETNI PAPIR MIRISNI 2-SLOJA 8 kom VIOLETA [relevant] | TOALETNI PAPIR ECONOMY 2-SL 10/1 CEBA [relevant] | TOALETNI PAPIR ECONOMY 3-SL 10/1 CEBA [relevant]
+ernestinovo,riža,hit,57,,RIŽA 1 kg NTL (DUGO ZRNO) VREĆICA [relevant] | ČOKO.S RIŽOM 75 g MIKADO [unjudged] | RIŽA 1 kg PARBOILED TOJETO [relevant]
+ernestinovo,banane,hit,33,,BANANA CHIPS 100G [relevant] | BANANA [relevant] | BANANA CHIPS 300G [relevant]
+ernestinovo,voda,hit,42,,"VODA LEDA 0,5 L PET [relevant] | VODA GAZIRANA MINERALNA TILEA 0,5L PET [relevant] | VODA LEDA 1,5 L PET [relevant]"
+fazana,mlijeko,hit,106,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO K PLUS TRAJNO 2.8% 1L [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]
+fazana,kruh,hit,55,,KRUH SELJACKI 410 G [relevant] | BAKIN KRUH 405 G [relevant] | KRUH KALUP BIJELI 600 G [relevant]
+fazana,jaja,hit,55,,JAJA PLODINE PODNI M 10/1 [relevant] | EMOJI JAJA [relevant] | JAJA PLODINE M 6/1 [relevant]
+fazana,kava,hit,165,,LEDENA KAVA 230 ML MARESI [relevant] | KAVA MINAS 175g ANAMARIA [relevant] | KAVA MINAS 175 G ARABESCA [relevant]
+fazana,ulje,hit,64,,ULJE SUNCOKRET K PLUS 1L [relevant] | ULJE SUNCOKRETOVO 1 L K PLUS [relevant] | SUNCOKRETOVO ULJE 1 L OHO [relevant]
+fazana,šećer,hit,34,,"KAVA 3U1 BROWN SUG. 16,5 G NESCAFE [unjudged] | RUM SECER 10 G DR OETKER [relevant] | LIMUN SECER 10 G DR OETKER [relevant]"
+fazana,brašno,hit,23,,BRAŠNO GLATKO T-550 1kg MLINETA [relevant] | BRASNO T-550 GLATKO 1 KG BELJE [relevant] | KOKOS BRAŠNO 200g SWEET CHEF [relevant]
+fazana,paprika mljevena,hit,22,,PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA MLJEVENA S AROMOM DIMA 25 G KOTANYI [relevant] | PAPRIKA SLATKA MLJ VR 50g VEGETA MAESTRO [relevant]
+fazana,pelene,hit,45,,"PEL KUPANJE PAMPERS 3 6-11kg 12/1 [relevant] | PEL KUPANJE PAMPERS 5 14+kg 10/1 [relevant] | PAMPERS PANTS 5, 48 KOM (12-17 KG) [relevant]"
+fazana,deterdžent,hit,75,,"OPAL KREM DETERDZENT 375 ML [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+fazana,toaletni papir,hit,29,,TOALETNI PAPIR ZEWA DELUX BIJELI 8 ROLA [relevant] | TOALETNI PAPIR ZEWA DELUX BRESKVA 8 ROLA [relevant] | SOFTY TOALETNI PAPIR 8 ROLA 110 LISTICA 3 SLOJA ULTRA SOFT [relevant]
+fazana,riža,hit,56,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant] | HIPP BIO TEL.POV.RIZA 220 G HIPP [relevant]
+fazana,banane,hit,48,,"SIRUP VOĆNI MONIN BANANA 0,7L [relevant] | CEDEVITA PRAH PUC PUC BANANA 5 G [relevant] | POUCH JABUKA/KRUSKA/BANANA 100 G LIVE FREE ORGANIC [relevant]"
+fazana,voda,hit,59,,"VODA MINERALNA SARA 1.5L [relevant] | VODA CETINA 0,5 L PET [relevant] | MIN VODA JAMNICA 1L PB [relevant]"
+garesnica,mlijeko,hit,120,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO K PLUS TRAJNO 2.8% 1L [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]
+garesnica,kruh,hit,70,,SAVICA*CRNI KRUH 500g [relevant] | KRUH GRAHAM 500g*HVAR [relevant] | KRUH KOPRIVA 500g*PARK [relevant]
+garesnica,jaja,hit,60,,JAJA K PLUS M 10/1 GASTRO [relevant] | JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant]
+garesnica,kava,hit,183,,KAVA 18 g [relevant] | KAVA GOLDEN 200g [relevant] | KAVA MLJEVENA ZLATNA DŽEZVA 200g [relevant]
+garesnica,ulje,hit,94,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant]
+garesnica,šećer,hit,44,,RUM ŠEĆER DOLCELA 10 g [relevant] | LIMUN ŠEĆER 10 g PODRAVKA [relevant] | RUM ŠEĆER DOLCELA 3/1 10 g [relevant]
+garesnica,brašno,hit,29,,BRAŠNO GLATKO T-550 1kg BELJE [relevant] | KOKOS BRAŠNO 200g SWEET CHEF [relevant] | BRAŠNO GLATKO T550 1kg*TENA [relevant]
+garesnica,paprika mljevena,hit,28,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA MLJ. LJUTA 100 g TO JE TO ŠAFRA [relevant]
+garesnica,pelene,hit,50,,%PAMPERS PREMIUM PELENE GAC. VP S4 38/1 [relevant] | PAMPERS PELENE PREMIUM CARE.S2 23KOM [relevant] | PELENE MOLFIX 6 XL 34/1 [relevant]
+garesnica,deterdžent,hit,95,,PET PROFESSIONAL DETERDŽENT 500 ml [relevant] | DET FAKS COLOR HYG 1.8 L 40 PR [relevant] | BECUTAN TEKUĆI DETERDŽENT 1L [relevant]
+garesnica,toaletni papir,hit,39,,TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALETNI PAPIR ULTRA 2-SL 10/1 [relevant] | TOALETNI PAPIR BRAVO 2 SL.6/1 MAXI [relevant]
+garesnica,riža,hit,67,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant] | RIŽA 1 kg RIOPAK [relevant]
+garesnica,banane,hit,43,,CHOCO BANANA 18g*TREND [relevant] | BANANA KG. [relevant] | BANANA SNIŽENJE [relevant]
+garesnica,voda,hit,251,,"JAMNICA 1 l [relevant] | VODA DEST DAX 1L ISKRA [relevant] | VODA LEDA 0,5l [relevant]"
+gornje-bazje,mlijeko,hit,88,,"MLIJEKO UHT 2,8% MM 1L TO JE TO VIND [relevant] | MLIJEKO TRAJNO 2,8% MM 1L NOVO PAKIRANJE VIND [relevant] | MLIJEKO TRAJNO 2,8% BOCA 0,5 L DUKAT [relevant]"
+gornje-bazje,kruh,hit,43,,KRUH DRAVSKI MIJEŠANI 650G [relevant] | KRUH KUKURUZNI BAGET 350 g [relevant] | KRUH DRAVSKI KUKURUZNI 500g DE [relevant]
+gornje-bazje,jaja,hit,49,,SVIJEĆA JAJE 1/1 [relevant] | JAJA SVJEŽA A KL.RAZ.L MP PODNI UZGOJ 10/1 [relevant] | LAMPION JAJE MALO [relevant]
+gornje-bazje,kava,hit,152,,KAVA 200g NTL ANAMARIA [relevant] | KAVA BARCAFFE CLASIC 175 g ATLANTIC [relevant] | KAVA LECAFE GOLD 100 gr [relevant]
+gornje-bazje,ulje,hit,41,,"ULJE SUNCOKRET PVC 1 L ČEP ZVIJEZDA [relevant] | ULJE SUNCOKRET PLUTUS OILUS 1 L [relevant] | ULJE BUČINO 0,25 L ČAKOV [relevant]"
+gornje-bazje,šećer,hit,31,,LIMUN ŠEĆER 10 g PODRAVKA [relevant] | ŠEĆER MLJEVENI 200 gr FINETA [relevant] | ŠEĆER 1/1 DIAMANT [relevant]
+gornje-bazje,brašno,hit,23,,KOKOS BRAŠNO 100 g ZORELA NTL [relevant] | BRAŠNO T-550 1 kg ČAKOVEC [relevant] | BRAŠNO GLATKO T-550 1KG MIP [relevant]
+gornje-bazje,paprika mljevena,hit,18,,PAPRIKA MLJ. LJUTA 100 g TO JE TO ŠAFRA [relevant] | PAPRIKA MLJ. SLATKA 100 g TO JE TO NTL [relevant] | PAPRIKA MLJEVENA ZAČ.SL.100 g ŠAF [relevant]
+gornje-bazje,pelene,hit,38,,PELENE SMILEY MIDI(5-9) 3 36/1 [relevant] | PELENE SMILEY MAXI(8-19) 4 40/1 [relevant] | PELENE VIOLETA AIR DRY MAXI 4 60/1 JUMBO VIOL [relevant]
+gornje-bazje,deterdžent,hit,68,,FAKS KAPSULE COLOR 14 KOM 5IN1 8/1 [relevant] | FAKS KAPSULE UNIVERZAL 14 KOM 5IN1 8/1 [relevant] | DETERDŽENT TEKUĆI WOSH 3 l WOOSH COLOUR [relevant]
+gornje-bazje,toaletni papir,hit,28,,TOALETNI PAPIR BRAVO 2 SL.6/1 MAXI [relevant] | TOALETNI PAPIR PALOMA LIMITED EDITION 12/1 [relevant] | TOALETNI PAPIR FLORES 3-SLOJNI 10X210 LISTOVA [relevant]
+gornje-bazje,riža,hit,47,,RIŽA DUGO ZRNO PARBOILED TO JE TO 1kg NTL [relevant] | RIŽA DUGO ZRNO 1kg NTL RIOPAK [relevant] | RIŽA DUGO ZRNO TO JE TO 1kg NTL [relevant]
+gornje-bazje,banane,hit,34,,CHIPS BANANA 100G MARJAN VOĆE [relevant] | BANANA [relevant] | ŠTAPIĆI BIG CORNY BANANA 50 g ATLAN [relevant]
+gornje-bazje,voda,hit,84,,"VODA RADENSKA KRALJEVI VRELEC 1,50 L AWT [relevant] | JAMNICA VODA 1 L JAMNICA [relevant] | VODA CETINA 0,5 L NEGAZIRANA NATURALIS [relevant]"
+greda-2,mlijeko,hit,94,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO K PLUS TRAJNO 2.8% 1L [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]
+greda-2,kruh,hit,44,,KRUH CORNY SMR 406 g [relevant] | KRUH POLUBIJELI 700g MLINAR [relevant] | KRUH KUKURUZNI 600g PAK K PLUS [relevant]
+greda-2,jaja,hit,47,,DESERT ČOK/VAN JAJE 70G [relevant] | JAJA SVJEŽA KAVEZ M 10/1 BALTICOVO [relevant] | JAJA SVJEŽA K PLUS M 10/1 [relevant]
+greda-2,kava,hit,146,,KAVA RITUAL ESPRESSO NS 10/1 56 g [relevant] | KAVA MINAS 175g ANAMARIA [relevant] | KAVA RITUAL ESPRESSO DG 16/1 120 g [relevant]
+greda-2,ulje,hit,40,,ULJE SUNCOKRET K PLUS 1L [relevant] | ULJE SUNCOKRET 1L PET ZVIJEZDA [relevant] | ULJE SUNCOKRET 1.2 L ZVIJEZDA [relevant]
+greda-2,šećer,hit,29,,KRAFNA S POSIPOM ŠEĆER 50 g [relevant] | ŠEĆER LIMUN DOLCELA 10g 3PAK [relevant] | KRAFNA S POSIPOM ŠEĆER 100G 2/1 [relevant]
+greda-2,brašno,hit,20,,BRAŠNO GLATKO T-550 1kg MLINETA [relevant] | BRAŠNO GLATKO T-550 1kg BELJE [relevant] | KOKOS BRAŠNO 200g SWEET CHEF [relevant]
+greda-2,paprika mljevena,hit,18,,PAPRIKA SLATKA MLJEV MAXX SPICE CHEF 200 g [relevant] | PAPRIKA SLATKA MLJ VR 100g VEGETA MAESTRO [relevant]
+greda-2,pelene,hit,40,,PEL PAMPERS PREMIUM JP S4 68/1 [relevant] | PEL PAMPERS PREMIUM JP S5 58/1 [relevant]
+greda-2,deterdžent,hit,72,,DET FAKS 5IN1 UNIVERSAL 14TAB [relevant] | FAKS AQUAMARINE 4.95 KG/90 PR.+POKLO [relevant] | DET ARIEL COLOR 1L=20PR [relevant]
+greda-2,toaletni papir,miss_empty,101,,
+greda-2,riža,hit,56,,DESERT DORINA MLIJEČNA RIŽA 26 g [relevant] | RIŽA K PLUS 500g 4X125g DUGO ZRNO [relevant] | ČOKOL DORINA RIŽA 75g NL [relevant]
+greda-2,banane,hit,31,,BANANA SNIŽENJE [relevant] | BANANA [relevant] | CHOCO BANANA 280g KANDIT [relevant]
+greda-2,voda,hit,34,,VODA MOJ DAN MIN NEGAZ 1.5L PET [relevant] | VODA MINERALNA JANA 0.5L [relevant] | VODA MINERALNA JANA 1L [relevant]
+gusce,mlijeko,hit,97,,"MLIJEKO 2,8%MM 1 L B.Č. TRAJNO NTL KIM [relevant] | MLIJEKO TRAJNO FARMER 2,8% mm 1 l [relevant] | MLIJEKO UHT 2,8% MM 1L TO JE TO VIND [relevant]"
+gusce,kruh,hit,50,,KRUH PŠENIČNI POLUBIJELI 650G [relevant] | KRUH SENDVIČ POLUBIJELI 0.7 kg KLARA [relevant] | KRUH PŠENIČNI CRNI 650 g [relevant]
+gusce,jaja,hit,51,,JAJA M 10/1 PODNI UZGOJ M KONES [relevant] | JAJA SVJEŽA A KL.RAZ.M PODNI UZGOJ 10/1 [relevant] | JAJA SVJEŽA A KL.RAZ.L MP PODNI UZGOJ 10/1 [relevant]
+gusce,kava,hit,153,,KAVA 200g NTL ANAMARIA [relevant] | KAVA LECAFE CLASSIC 100 gr [relevant] | KAVA LECAFE GOLD 100 gr [relevant]
+gusce,ulje,hit,52,,ULJE SUNCOKRETOVO 1 L ZORELA [relevant] | ULJE SUNCOKRET PVC 1 L ČEP ZVIJEZDA [relevant] | ULJE SUNCOKRET PLUTUS OILUS 1 L [relevant]
+gusce,šećer,hit,34,,ŠEĆER RUM 10 g PODRA [relevant] | LIMUN ŠEĆER 10 g PODRAVKA [relevant] | ŠEĆER MLJEVENI 200 gr FINETA [relevant]
+gusce,brašno,hit,29,,BRAŠNO T-550 1 kg ČAKOVEC [relevant] | BRAŠNO GLATKO T-550 1KG MIP [relevant] | BRAŠNO OŠTRO NAMJENSKO 1KG MIP [relevant]
+gusce,paprika mljevena,hit,21,,PAPRIKA MLJ. LJUTA 100 g TO JE TO ŠAFRA [relevant] | PAPRIKA MLJ. SLATKA 100 g TO JE TO NTL [relevant] | PAPRIKA MLJEVENA ZAČ.SL.100 g ŠAF [relevant]
+gusce,pelene,hit,39,,PELENE DC JUNIOR 6+ 16 kg 48/1 [relevant] | PELENE VIOLETA AIR DRY JUNIOR 52/1 JUMBO VIOL [relevant]
+gusce,deterdžent,hit,79,,"FAKS KAPSULE UNIVERZAL 14 KOM 5IN1 8/1 [relevant] | DETERDŽENT TEKUĆI WOSH 3 l WOOSH COLOUR [relevant] | FAKS AQUAMARINE HYG. 1,1KG 20 PRANJA [relevant]"
+gusce,toaletni papir,hit,33,,TOALETNI PAPIR ULTRA 2-SL 10/1 [relevant] | TOALETNI PAPIR SOFTLUX GENTLE&WHITE 10/1 3-SL [relevant] | TOALETNI PAPIR PALOMA LIMITED EDITION 12/1 [relevant]
+gusce,riža,hit,53,,RIŽA DUGO ZRNO 1kg NTL RIOPAK [relevant] | RIŽA DUGO ZRNO PARBOILED TO JE TO 1kg NTL [relevant] | RIŽA DUGO ZRNO TO JE TO 1kg NTL [relevant]
+gusce,banane,hit,36,,CHIPS BANANA 100G MARJAN VOĆE [relevant] | BANANA [relevant] | KREM BANANA 289 g (17x17 g) [relevant]
+gusce,voda,hit,90,,"VODA CETINA 0,5 L NEGAZIRANA NATURALIS [relevant] | VODA CETINA 1,5 l NEGAZIRANA [relevant] | JAMNICA VODA 1 L JAMNICA [relevant]"
+hrvace,mlijeko,hit,99,,"MIA MILL UHT MLIJEKO 2,5% mm 1L [relevant] | MLIJEKO UHT SOLE 2,8% 1L [relevant] | MLIJEKO MOJE JUTRO 2,8% 1 l [relevant]"
+hrvace,kruh,hit,45,,KRUH BIJELI NARODNI IMO 450 g [relevant] | KRUH BIJELI TENŽERA 500 g [relevant] | KRUH S BUĆINIM SJEM. 500 g [relevant]
+hrvace,jaja,hit,46,,"TIJE REZ ŠIROKI JAJA 400G KOLEDA [relevant] | JAJA M 10/1 KAVEZ BALTICOVO [relevant] | SVJEŽA JAJA 10/1, RAZRED M [relevant]"
+hrvace,kava,hit,164,,KAVA BARCAFFE BLACK&EASY 8 g [relevant] | KAVA MLJ. FRANCK CREMA 9 g [relevant] | KAVA MLJ. BARCAFFE CLASSIC 175 g [relevant]
+hrvace,ulje,hit,36,,ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE BILJNO ZVIJEZDA 1 l [relevant] | ULJE SUNCOKRETOVO TENA 1 l [relevant]
+hrvace,šećer,hit,27,,ŠEĆER U PRAHU MOJ KOLAČIĆ 200 g [relevant] | ŠEĆER U PRAHU FRANCK 250 g [relevant] | ŠEĆER MOJ KOLAČIĆ 1 kg [relevant]
+hrvace,brašno,hit,20,,BRAŠNO GLATKO T550 PANONICA 1 kg [relevant] | BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T-550 ČAKOVEČKI M. 1 kg [relevant]
+hrvace,paprika mljevena,hit,17,,PAPRIKA MLJ. SLATKA 100 g [relevant] | PAPRIKA SLATKA MLJ. 200g VEG.MAES. [relevant]
+hrvace,pelene,hit,41,,MAR. PAMPERS FRESH CLEAN 52 kom [relevant] | PEL. PAMPERS CARRY P. JUNIOR 22 kom [relevant] | MARAM. VL. PAMPERS 80 kom SENSTIVE [irrelevant]
+hrvace,deterdžent,hit,70,,ARIEL DETERDŽENT M.SPRING 6 PRANJA 330 g [relevant] | FAKS AQUAMARINE HYG. 220G [relevant] | PERSIL DISCS UNIVE. BOX 13WL LC1 [relevant]
+hrvace,toaletni papir,hit,30,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALET.PAPIR NUVOLETTE 10/1 2sl V [relevant]
+hrvace,riža,hit,49,,KAŠICA FRUTEK BRESKVA/RIŽA 120 g [relevant] | ČOK. RIKI S RIŽOM 75 g [unjudged] | RIŽA RIZZA 1 kg [relevant]
+hrvace,banane,hit,36,,BANANA SNIŽENA kg [relevant] | SNACK CORNY BIG BANANA 50 g [relevant] | BANANA kg [relevant]
+hrvace,voda,hit,163,,"VODA SARA 1,5 l [relevant] | VODA ZALA 0,5 l [relevant] | VODA CETINA 0,5 l [relevant]"
+hrvatska-dubica,mlijeko,hit,103,,"MIA MILL UHT MLIJEKO 2,5% mm 1L [relevant] | MLIJEKO UHT SOLE 2,8% 1L [relevant] | MLIJEKO MOJE JUTRO 2,8% 1 l [relevant]"
+hrvatska-dubica,kruh,hit,59,,KRUH ISPOD PEK. 500g [relevant] | KRUH BJELOVARAC 650 g [relevant] | KRUH MOSLAVAC 650g [relevant]
+hrvatska-dubica,jaja,hit,62,,JAJA M 10/1 KAVEZ BALTICOVO [relevant] | JAJA M KAVEZNI UZGOJ10/1 [relevant] | JAJA MOJE JUTRO M10/1 KAVEZ PETR [relevant]
+hrvatska-dubica,kava,hit,176,,KAVA BARCAFFE BLACK&EASY 8 g [relevant] | FRANCK COFFEE&GO ORIGINAL MLJ. KAVA 9 g V FRAN [relevant] | KAVA MLJ. BARCAFFE CLASSIC 175 g [relevant]
+hrvatska-dubica,ulje,hit,51,,ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE BILJNO ZVIJEZDA 1 l [relevant] | ULJE SUNCOKRET PVC 1 L ČEP ZVIJEZDA [relevant]
+hrvatska-dubica,šećer,hit,34,,LIMUN ŠEĆER 10 g PODRAVKA [relevant] | ŠEĆER U PRAHU MOJ KOLAČIĆ 200 g [relevant] | ŠEĆER MLJEVENI 200 gr FINETA [relevant]
+hrvatska-dubica,brašno,hit,25,,BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T-550 ČAKOVEČKI M. 1 kg [relevant] | BRAŠNO T-550 25/1 ČAK [relevant]
+hrvatska-dubica,paprika mljevena,hit,20,,PAPRIKA MLJ. LJUTA 100 g TO JE TO ŠAFRA [relevant] | PAPRIKA MLJ. SLATKA 100 g TO JE TO NTL [relevant] | PAPRIKA MLJ. SLATKA 100 g [relevant]
+hrvatska-dubica,pelene,hit,39,,PELENE VIOLETA AIR DRY MAXI 4 60/1 JUMBO VIOL [relevant] | MAR. PAMPERS FRESH CLEAN 52 kom [relevant]
+hrvatska-dubica,deterdžent,hit,93,,FAKS KAPSULE COLOR 14 KOM 5IN1 8/1 [relevant] | PERSIL DISCS COLOR 13WL LC1 [relevant] | PERSIL POWDER FBS 18WL LC1 [relevant]
+hrvatska-dubica,toaletni papir,hit,37,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALET PAP NUVOLETTE 10/1 3 sl D [relevant]
+hrvatska-dubica,riža,hit,58,,ČOK. RIKI S RIŽOM 75 g [unjudged] | RIŽA RIZZA 1 kg [relevant] | RIŽA DUGO ZRNO 1kg NTL RIOPAK [relevant]
+hrvatska-dubica,banane,hit,41,,BOM. PUC PUC 5 g BANANA [relevant] | BANANA SNIŽENA kg [relevant] | BANANA SNIŽENA 2 [relevant]
+hrvatska-dubica,voda,hit,224,,"VODA SARA 1,5 l [relevant] | JAMNICA 1 l [relevant] | VODA CETINA 0,5 l [relevant]"
+hrvatska-kostajnica,mlijeko,hit,114,,"MLIJEKO MILKLAND2,8%mm 1l [relevant] | MLIJEKO UHT 3,2% mm 500ml*MEGGLE [relevant] | MLIJEKO TRAJNO 2,8% mm 1L*BELJE [relevant]"
+hrvatska-kostajnica,kruh,hit,74,,SAVICA*CRNI KRUH 500g [relevant] | KRUH GRAHAM 500g*HVAR [relevant] | KRUH KOPRIVA 500g*PARK [relevant]
+hrvatska-kostajnica,jaja,hit,60,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+hrvatska-kostajnica,kava,hit,176,,KAVA 18 g [relevant] | KAVA BRAZIL 200G (20) [relevant] | KAVA GOLDEN 200g [relevant]
+hrvatska-kostajnica,ulje,hit,73,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET VITALLY 1L (15) [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+hrvatska-kostajnica,šećer,hit,42,,LIMUN ŠEĆER 10 g (50) PODRAVKA [relevant] | RUM ŠEĆER 10 g PODRAVKA (50) [relevant] | ŠEĆER U PRAHU 250 g FRANCK VREĆ. (10) [relevant]
+hrvatska-kostajnica,brašno,hit,32,,BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T550 1kg*TENA [relevant] | BRAŠNO OŠTRO TIP-400 BELJE 1kg [relevant]
+hrvatska-kostajnica,paprika mljevena,hit,24,,PAPRIKA MLJ. SLATKA 100 g TO JE TO NTL [relevant] | PAPRIKA MLJ. LJUTA 100 g TO JE TO ŠAFRA [relevant] | PAPRIKA MLJ. SLATKA 100 g [relevant]
+hrvatska-kostajnica,pelene,hit,49,,PELENE TENERA MINI 3-6 KG 30 KOM (6) [relevant] | PELENE TENERA MIDI 5-9 KG 74 KOM (4) [relevant] | PAMPERS PREMIUM PELENE-GAĆICE S4 38 pcs (9-15 kg) [relevant]
+hrvatska-kostajnica,deterdžent,hit,98,,ARIEL DETERDŽENT M.SPRING 6 PRANJA 330 g [relevant] | OPAL KREM DETERDŽENT 150 ml METEOR (12) [relevant] | DET. FAKS GEL COLOR 18 W 900 ml [relevant]
+hrvatska-kostajnica,toaletni papir,hit,37,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALETNI PAPIR SMOOTH CARE 10/1 2SLOJNI OLALA (8/1 [relevant]
+hrvatska-kostajnica,riža,hit,62,,RIŽA DUGO ZRNO 1/1 RIO-PAK VREĆ. (20) [relevant] | RIŽA DUGO ZRNO 1kg NTL RIOPAK [relevant] | RIŽA RIZZA 1 kg [relevant]
+hrvatska-kostajnica,banane,hit,39,,CHOCO BANANA 18g*TREND [relevant] | BANANA KG. [relevant] | CORNY BIG - BANANA 50g [relevant]
+hrvatska-kostajnica,voda,hit,383,,"BOCA VODA 0.25 [relevant] | BOCA VODA 0.33 (20) [relevant] | PRIRODNA VODA 1,5l*DANA [relevant]"
+ivanec,mlijeko,hit,134,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+ivanec,kruh,hit,76,,SEOSKI KRUH 450g. [relevant] | Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant]
+ivanec,jaja,hit,76,,"JAJA K PLUS M 10/1 GASTRO [relevant] | JAJA U VREĆI 12/1 4B [relevant] | ČOK. JAJA 17,5g BARBIE DOLCI [relevant]"
+ivanec,kava,hit,219,,KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | BARCAFFE 100g [relevant] | KAVA KLASIK 250g [relevant]
+ivanec,ulje,hit,121,,Zora Suncokretovo ulje [relevant] | Tena Ulje suncokretovo 1 l_OC [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant]
+ivanec,šećer,hit,41,,Dolcela Rum - šećer 10 g [relevant] | LIMUN ŠEĆER 10g DOLCELA [relevant] | Agragold Šećer u prahu [relevant]
+ivanec,brašno,hit,35,,KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | KOKOS BRAŠNO 200g KRESTO [relevant] | KOKOS BRAŠNO 100g ZORELA [relevant]
+ivanec,paprika mljevena,hit,27,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant]
+ivanec,pelene,hit,62,,PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PELENE MOLFIX 6 XL 34/1 [relevant] | PAMPERS PELENE MEGA PACK S3 152KOM** [relevant]
+ivanec,deterdžent,hit,118,,"OPAL 375ML KREM DETERDŽENT [relevant] | GREEN LINE 3kg DETERDŽENT [relevant] | DETERDŽENT RUB. BICARBON.2,95l45P [relevant]"
+ivanec,toaletni papir,hit,35,,TOALETNI PAPIR ECONOMY 2-SL 10/1 CEBA [relevant] | TOALETNI PAPIR ECONOMY 3-SL 10/1 CEBA [relevant] | TOALETNI PAPIR PERFEX COTTON NATURAL 10/ [relevant]
+ivanec,riža,hit,85,,FRUTEK BRESKVA/RIŽA 190g [relevant] | RIŽA 1 kg RIOPAK [relevant] | RIŽA DUGO ZRNO 1kg LARA [relevant]
+ivanec,banane,hit,50,,BIG CORNY CHOCOLATE-BANANA [relevant] | AROMA BANANA 15ML AROMAR [relevant] | PROSERIES 31% PROTEIN BAR 35G BANANA [relevant]
+ivanec,voda,hit,117,,"STUDENA 0,25 PET SPORT ČEP [relevant] | MIN VODA RADENSKA 1L GAZ POV AMB [relevant] | JAMNICA VODA 1/1 [relevant]"
+ivanska,mlijeko,hit,104,,"MIA MILL UHT MLIJEKO 2,5% mm 1L [relevant] | MLIJEKO UHT SOLE 2,8% 1L [relevant] | MLIJEKO MOJE JUTRO 2,8% 1 l [relevant]"
+ivanska,kruh,hit,53,,KRUH BJELOVARAC 650 g [relevant] | KRUH RUSTIK 650g [relevant] | KRUH ZLATNI KORIJEN MLINAR 300 g [relevant]
+ivanska,jaja,hit,52,,TIJE REZ ŠIROKI JAJA 400G KOLEDA [relevant] | JAJA M 10/1 KAVEZ BALTICOVO [relevant] | JAJA M KAVEZNI UZGOJ10/1 [relevant]
+ivanska,kava,hit,166,,BARCAFFE BLACK & EASY 8g [relevant] | KAVA MLJ. FRANCK CREMA 9 g [relevant] | KAVA MLJ. BARCAFFE CLASSIC 175 g [relevant]
+ivanska,ulje,hit,39,,ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE BILJNO ZVIJEZDA 1 l [relevant] | ULJE SUNCOKRETOVO TENA 1 l [relevant]
+ivanska,šećer,hit,33,,ŠEĆER U PRAHU MOJ KOLAČIĆ 200 g [relevant] | ŠEĆER U PRAHU FRANCK 250 g [relevant] | ŠEĆER MOJ KOLAČIĆ 1 kg [relevant]
+ivanska,brašno,hit,24,,BRAŠNO GLATKO T550 PANONICA 1 kg [relevant] | BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T-550 ČAKOVEČKI M. 1 kg [relevant]
+ivanska,paprika mljevena,hit,21,,PAPRIKA MLJ. LJUTA 100 g [relevant] | PAPRIKA MLJ. SLATKA 100 g [relevant]
+ivanska,pelene,hit,41,,MAR. PAMPERS FRESH CLEAN 52 kom [relevant] | MAR. PAMPERS SENSITIVE 52 kom [relevant] | MARAM. VL. PAMPERS 80 kom SENSTIVE [irrelevant]
+ivanska,deterdžent,hit,73,,"PERSIL POWDER UNIVERSAL 20WL LC [relevant] | PERSIL GEL UNIVERSAL 0,99L 22WL LC1 [relevant] | PERSIL DISCS COLOR 13WL LC1 [relevant]"
+ivanska,toaletni papir,hit,35,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALET PAP NUVOLETTE 16/1 3 sl D [relevant]
+ivanska,riža,hit,58,,KAŠICA FRUTEK BRESKVA/RIŽA 120 g [relevant] | RIŽA RIZZA 1 kg [relevant] | RIŽA RIZZA ORIGINAR. 1kg [relevant]
+ivanska,banane,hit,43,,ENERGETSKA PLOČICA CORNY BIG BANANA 50g [relevant] | BANANA SNIŽENA kg [relevant] | BANANA kg [relevant]
+ivanska,voda,hit,198,,"VODA SARA 1,5 l [relevant] | JAMNICA PET 1 l [relevant] | VODA CETINA 0,5 l [relevant]"
+jakacici,mlijeko,hit,125,,"MIA MILL UHT MLIJEKO 2,5% mm 1L [relevant] | MLIJEKO 2,8% mm MOJE JUTRO BONAFARM [relevant] | MLIJEKO MOJE JUTRO 2,8% 1 l [relevant]"
+jakacici,kruh,hit,53,,KRUH NARODNI BRIOŠ 500 G [relevant] | KRUH FRANCUZ BRIOŠ 400 g [relevant] | KRUH FRANCUZ IZO 350 g [relevant]
+jakacici,jaja,hit,47,,JAJA M 10/1 KAVEZ BALTICOVO [relevant] | JAJA RAZRED M 6/1 TOMAŽIN [relevant] | JAJA M 10/1 TOMAŽIN [relevant]
+jakacici,kava,hit,158,,KAVA BARCAFFE BLACK&EASY 8 g [relevant] | KAVA MLJ. COFFEE&GO JUBILARNA ORIG. 9 g [relevant] | KAVA MLJ. BARCAFFE CLASSIC 175 g [relevant]
+jakacici,ulje,hit,37,,ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE SUNCOKRETOVO TENA 1 l [relevant] | ULJE SUNCOKRETOVO ZVIJEZDA 1 l [relevant]
+jakacici,šećer,hit,24,,ŠEĆER U PRAHU MOJ KOLAČIĆ 200 g [relevant] | ŠEĆER MOJ KOLAČIĆ 1 kg [relevant] | ŠEĆER VIRO 1 kg [relevant]
+jakacici,brašno,hit,20,,BRAŠNO GLATKO T550 PANONICA 1 kg [relevant] | BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T-550 ČAKOVEČKI M. 1 kg [relevant]
+jakacici,paprika mljevena,hit,16,,PAPRIKA MLJ. SLATKA 100 g [relevant]
+jakacici,pelene,miss_irrelevant,38,,PAMPERS VL.MARAMICE FRESH CLEAN 4x80 [irrelevant]
+jakacici,deterdžent,hit,65,,"PERSIL POWDER UNIVERSAL 20WL LC [relevant] | PERSIL POWDER FBS 18WL LC1 [relevant] | FAKS AQUAMARINE HYG. 20 PRANJA 1,1kg [relevant]"
+jakacici,toaletni papir,hit,26,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALET PAP NUVOLETTE 16/1 3 sl D [relevant]
+jakacici,riža,hit,46,,RIŽA RIZZA 1 kg [relevant] | ČOK. RIKI S RIŽOM 200 g [unjudged] | RIŽA RIZZA ORIGINAR. 1kg [relevant]
+jakacici,banane,hit,31,,BANANA SNIŽENA kg [relevant] | BANANA kg [relevant] | KRUH BANANA BRIOŠ 500g [relevant]
+jakacici,voda,hit,163,,"VODA STUDENA 1,5L PET [relevant] | VODA SARA 1,5 l [relevant] | VODA CETINA 0,5 l [relevant]"
+kanfanar,mlijeko,hit,94,,"MLIJEKO UHT SOLE 2,8% 1L [relevant] | MLIJEKO MOJE JUTRO 2,8% 1 l [relevant] | MLIJEKO 2,8% mm ZBREGOV 0,2 l [relevant]"
+kanfanar,kruh,hit,46,,KRUH REZANI AN-SA 500 g [relevant] | KRUH BEZGLUT. BALVITEN BIJE. 190g [relevant] | KRUH FRANCUZ IZO 350 g [relevant]
+kanfanar,jaja,hit,45,,TIJE REZ ŠIROKI JAJA 400G KOLEDA [relevant] | JAJA RAZRED M 6/1 TOMAŽIN [relevant] | JAJA M 10/1 TOMAŽIN [relevant]
+kanfanar,kava,hit,152,,KAVA MLJ. FRANCK CREMA 9 g [relevant] | KAVA MLJ. BARCAFFE 100 g [relevant] | KAVA MLJ. ARABESCA 175 g [relevant]
+kanfanar,ulje,hit,35,,ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE BILJNO ZVIJEZDA 1 l [relevant] | ULJE SUNCOKRETOVO TENA 1 l [relevant]
+kanfanar,šećer,hit,28,,ŠEĆER U PRAHU MOJ KOLAČIĆ 200 g [relevant] | ŠEĆER U PRAHU FRANCK 250 g [relevant] | ŠEĆER MOJ KOLAČIĆ 1 kg [relevant]
+kanfanar,brašno,hit,22,,BRAŠNO GLATKO T550 PANONICA 1 kg [relevant] | BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T-550 ČAKOVEČKI M. 1 kg [relevant]
+kanfanar,paprika mljevena,hit,19,,PAPRIKA MLJ. SLATKA 100 g [relevant]
+kanfanar,pelene,hit,41,,PELENE PAMPERS PANTS CARRY P. 25 kom [relevant] | MAR. PAMPERS FRESH CLEAN 52 kom [relevant] | MAR. PAMPERS SENSITIVE 52 kom [relevant]
+kanfanar,deterdžent,hit,71,,"PERSIL GEL COLOR 0,99L 22WL LC1 [relevant] | PERSIL GEL UNIVERSAL 0,99L 22WL LC1 [relevant] | PERSIL DISCS COLOR 13WL LC1 [relevant]"
+kanfanar,toaletni papir,hit,30,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALET PAP NUVOLETTE 10/1 3 sl D [relevant]
+kanfanar,riža,hit,48,,KAŠICA FRUTEK BRESKVA/RIŽA 120 g [relevant] | ČOK. MIKADO S RIŽOM 75 g [unjudged] | RIŽA RIZZA 1 kg [relevant]
+kanfanar,banane,hit,35,,KREM BANANA 17GR [relevant] | BOM. PUC PUC 5 g BANANA [relevant] | BANANA KG. [relevant]
+kanfanar,voda,hit,160,,"VODA STUDENA 1,5L PET [relevant] | VODA SARA 1,5 l [relevant] | VODA STUDENA SP. ČEP 0,5l [relevant]"
+kaniza-gospicka,mlijeko,hit,89,,"MLIJEKO MOJE JUTRO 2,8% 1 l [relevant] | MLIJEKO 2,8% mm ZBREGOV 0,2 l [relevant] | MLIJEKO 2,8% mm TE ZBREGOV 1 l [relevant]"
+kaniza-gospicka,kruh,hit,48,,"KRUH POLUBIJELI 0,60kg TUŠAK [relevant] | KRUH DOMAĆI BIJELI PAN PEK 500 g [relevant] | KRUH RAŽENI 500G [relevant]"
+kaniza-gospicka,jaja,hit,47,,"SVJEŽA JAJA 10/1, RAZRED M [relevant] | JAJA M KAVEZNI UZGOJ10/1 [relevant] | JAJA MOJE JUTRO M 10/1 KAVEZ NAD [relevant]"
+kaniza-gospicka,kava,hit,146,,KAVA BARCAFFE BLACK&EASY 8 g [relevant] | KAVA MLJ. FRANCK CREMA 9 g [relevant] | KAVA MLJ. COFFEE&GO JUBILARNA ORIG. 9 g [relevant]
+kaniza-gospicka,ulje,hit,35,,ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE BILJNO ZVIJEZDA 1 l [relevant] | ULJE SUNCOKRETOVO TENA 1 l [relevant]
+kaniza-gospicka,šećer,hit,30,,ŠEĆER U PRAHU MOJ KOLAČIĆ 200 g [relevant] | ŠEĆER U PRAHU FRANCK 250 g [relevant] | ŠEĆER MOJ KOLAČIĆ 1 kg [relevant]
+kaniza-gospicka,brašno,hit,20,,BRAŠNO GLATKO T550 PANONICA 1 kg [relevant] | BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T-550 ČAKOVEČKI M. 1 kg [relevant]
+kaniza-gospicka,paprika mljevena,hit,17,,PAPRIKA MLJ. SLATKA 100 g [relevant]
+kaniza-gospicka,pelene,hit,39,,MAR. PAMPERS FRESH CLEAN 52 kom [relevant] | MARAM. VL. PAMPERS 80 kom SENSTIVE [irrelevant]
+kaniza-gospicka,deterdžent,hit,71,,"PERSIL GEL EXP. LAVA. 0,9L 20WL L [relevant] | PERSIL DISCS UNIVE. BOX 13WL LC1 [relevant] | PERSIL POWDER UNIVERSAL 20WL LC [relevant]"
+kaniza-gospicka,toaletni papir,hit,29,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOALET.PAPIR NUVOLETTE 10/1 2sl V [relevant] | TOAL. PAP. VIOLETA ECONOMY 2-SL 8 kom [relevant]
+kaniza-gospicka,riža,hit,54,,KAŠICA FRUTEK BRESKVA/RIŽA 120 g [relevant] | ČOK. RIKI S RIŽOM 75 g [unjudged] | RIŽA RIZZA 1 kg [relevant]
+kaniza-gospicka,banane,hit,40,,"BOM. PUC PUC 5 g BANANA [relevant] | PLOČ. NESTLE FITN. 23,5G CH&BANANA [relevant] | BANANA CHIPS NATURA 100 g [relevant]"
+kaniza-gospicka,voda,hit,159,,"VODA STUDENA 1,5L PET [relevant] | VODA SARA 1,5 l [relevant] | VODA ZALA 0,5 l [relevant]"
+knezevi-vinogradi,mlijeko,hit,117,,"MLIJE TRAJNO 2,8% 1 L MEGA [unjudged] | MLIJEKO TRAJNO 2,8 % m. m. 1L TOJETO [relevant] | MLIJE TOJETO 1 L TRAJ. 2,8% m.m. [unjudged]"
+knezevi-vinogradi,kruh,hit,61,,KRUH PEKAR 400 g PŠEN.POLUBIJELI [relevant] | KRUH PEKAR 400 g RAŽENI MIX [relevant] | KRUH MINHENSKI REZANI MIJEŠANI 600 g PEKAR TOMO [relevant]
+knezevi-vinogradi,jaja,hit,51,,TRAKA JAJE 5 mm METALIK MIX 6 BO [relevant] | KINDE JAJE 20 g IZNENAĐ.SURPR [relevant] | ČOKOL JAJE 20 g PAW PATROL [relevant]
+knezevi-vinogradi,kava,hit,161,,KAVA FRANC 18 g ICE COFFEE [relevant] | INSTANT KAVA U VREĆICI 75g NTL [relevant] | KAVA MINAS 175 g ARABESCA [relevant]
+knezevi-vinogradi,ulje,hit,34,,SARDI GIANA 125 g BILJNO ULJE [relevant] | ULJE SUNCOKRETOVO 1L ZORELA [relevant] | ULJE SUNCOKRETOVO 1L TENA [relevant]
+knezevi-vinogradi,šećer,hit,33,,AROMA DR.OE 10 g RUM ŠEĆER [relevant] | ŠEĆER U PRAHU 200 g FINETA [relevant] | ŠEĆER U PRAHU 250 g FRANCK [relevant]
+knezevi-vinogradi,brašno,hit,27,,BRAŠNO T-550 GLATKO 1 kg NTL [relevant] | BRAŠNO PŠENIČNO T-550 GLATKO 1 kg PODRAVKA [relevant] | BRAŠN NTL 1 kg T-400 OŠTRO [unjudged]
+knezevi-vinogradi,paprika mljevena,hit,20,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJ.LJUTA 100 g ŠAFRAM [relevant] | PAPRIKA MLJ.100 g SLATKA ŠAFRAM [relevant]
+knezevi-vinogradi,pelene,hit,45,,PELEN SMILEY 36/1(5-9 kg) MIDI 3 [relevant] | PELEN SMILEY 40/1 (7-16 kg)MAX.4 [relevant] | PELEN SMILEY 36/1 (11-25 kg)JU.5 [relevant]
+knezevi-vinogradi,deterdžent,hit,77,,DETERDŽENT APPLE 450 ml JAR [relevant] | DETER FAKS 220 g AQUAM.4 P. [relevant] | DETERDŽENT LEMON 900ml JAR [relevant]
+knezevi-vinogradi,toaletni papir,hit,32,,TOAL CEBA 10/1 2 SL.ECONOMY [relevant] | TOALETNI PAPIR 3-SL 10KOM CEBA [relevant] | TOALETNI PAPIR ECONOMY 3-SL 10/1 CEBA [relevant]
+knezevi-vinogradi,riža,hit,54,,ČOKOL MIKAD 75 g RIŽA [relevant] | ČOKOL DORIN 75 g S RIŽOM [unjudged] | RIŽA 1 kg NTL (DUGO ZRNO) VREĆICA [relevant]
+knezevi-vinogradi,banane,hit,41,,"SIRUP VOĆNI MONIN BANANA 0,7L [relevant] | PIĆE FRUTEK 125 ml NEKT.BANANA [relevant] | BANANA [relevant]"
+knezevi-vinogradi,voda,hit,53,,"VODA LEDA 0,5 L PET [relevant] | VODA GAZIRANA MINERALNA TILEA 0,5L PET [relevant] | VODA TICHE 500 ml NEGAZ. MIN. [relevant]"
+koncanica,mlijeko,hit,94,,"MLIJEKO TOJETO 1L 2,8%mm BČ (Dukat) [relevant] | MLIJEKO DUKAT 2,8% 1L TRAJNO EDGE [relevant] | MLIJEKO VINDIJA 2,8%mm UHT 1L TE [relevant]"
+koncanica,kruh,hit,43,,KRUH SIRAČ POLUBIJELI PAPUČKI 500g [relevant] | KRUH SIRAČ CRNI 600g [relevant] | TOST KRUH 285g PAN CARE [relevant]
+koncanica,jaja,hit,52,,JAJE ČOK.PAW PATROL 20g [relevant] | JAJE ČOK.L.O.L. 20g [relevant] | JAJA A KL. RAZRED M 10/1 LUNETA [relevant]
+koncanica,kava,hit,151,,KAVA INSTANT CLASSIC 75g NTL [relevant] | KAVA BARCAFFE 175g CLASSIC [relevant] | KAVA GLORIA 175g MLJEVENA [relevant]
+koncanica,ulje,hit,32,,"ULJE SUNCOKRET 1L ZVIJEZDA [relevant] | ULJE BUČINO 0,25l ČAK.MLINOVI [relevant] | ULJE MASLINOVO 1L EX. DJEVIČANSKO FARCHIONI [relevant]"
+koncanica,šećer,hit,60,,RUM ŠEĆER 10g PODRAVKA [relevant] | LIMUN ŠEĆER 10g [relevant] | ŠEĆER U PRAHU 200g FINETA [relevant]
+koncanica,brašno,hit,20,,BRAŠNO POD.GLATKO 1kg T-550 [relevant] | BRAŠNO NTL GLATKO 1kg T-550 ČM [relevant] | BRAŠNO POD.OŠTRO 1kg T-400 [relevant]
+koncanica,paprika mljevena,hit,17,,PAPRIKA SLATKA MLJEV. 50g ŠAFRAM [relevant]
+koncanica,pelene,miss_irrelevant,40,,PAMPERS MARAMICE SENSITIVE 80/1 [irrelevant] | PAMPERS MARAMICE FRESH 80/1 [irrelevant]
+koncanica,deterdžent,hit,69,,"FAKS AQUAMARINE 1,10kg 20pranja [relevant] | FAKS SUPERAKTIV 1,10kg 20pranja [relevant] | FAKS GEL UNIVERSAL 900ml 20pranja [relevant]"
+koncanica,toaletni papir,hit,24,,VIOLETA TOALETNI PAPIR 10/1 3-SL BRESKVA [relevant] | VIOLETA TOALETNI PAPIR 10/1 3-SLOJNI PURE & STRONG [relevant] | VIOLETA TOALETNI PAPIR 8/1 2-SLOJA ECONOMY [relevant]
+koncanica,riža,hit,50,,DORINA ČOK.RIŽA 26g [relevant] | FRUTEK KAŠICA BRESKVA/RIŽA 120g [relevant] | DORINA ČOK.RIŽA 75g [relevant]
+koncanica,banane,hit,36,,BANANA CHIPS 100g MARJAN VOĆE [relevant] | BANANA [relevant] | AROMA BANANA 15ml AROMAR [relevant]
+koncanica,voda,hit,35,,"VODA SARA 0,5L [relevant] | VODA JAMNICA 1L STAKLO [relevant] | VODA SARA 1,5L [relevant]"
+koprivnica,mlijeko,hit,155,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+koprivnica,kruh,hit,98,,SEOSKI KRUH 450g. [relevant] | Krumpirov kruh 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant]
+koprivnica,jaja,hit,92,,JAJA K PLUS M 10/1 GASTRO [relevant] | Jaja [relevant] | JAJA SPAR M RAZRED 6/1 [relevant]
+koprivnica,kava,hit,250,,KAVA BRAZIL 200G (20) [relevant] | KAVA 250 G MLJEVENA FOLIJA ANAMARIJA [relevant] | BARCAFFE 100g [relevant]
+koprivnica,ulje,hit,210,,Zora Suncokretovo ulje [relevant] | Tena Ulje suncokretovo 1 l_OC [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant]
+koprivnica,šećer,hit,58,,Dolcela Rum - šećer 10 g [relevant] | LIMUN ŠEĆER 10 g (50) PODRAVKA [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant]
+koprivnica,brašno,hit,48,,KOKOS BRAŠNO 200g KRESTO [relevant] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | KOKOS BRAŠNO 100g ZORELA [relevant]
+koprivnica,paprika mljevena,hit,31,,CHILLI PAPRIKA LJUTA 25 g ŠAFRAM [unjudged] | PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant]
+koprivnica,pelene,hit,68,,PELENE PRETTY BABY JUNIOR 44/1 [relevant] | Ninjamas Pelene gaćice Space jp S7 10/1 [relevant] | Ninjamas Pelene gaćice Heart jp S7 10/1 [relevant]
+koprivnica,deterdžent,hit,123,,DET. OPAL PASTA 375 ml [unjudged] | GREEN LINE 3kg DETERDŽENT [relevant] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant]
+koprivnica,toaletni papir,hit,47,,PALOMA T.P.DINO 8 KOM 3 SL [unjudged] | TOALETNI PAPIR ECONOMY 2-SL 10/1 CEBA [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged]
+koprivnica,riža,hit,98,,Konjak riža [relevant] | RIŽA DUGO ZRNO 1kg LARA [relevant] | RIŽA DUGOZRNATA 1kg [relevant]
+koprivnica,banane,hit,63,,AROMA BANANA 15 ml AROMAR (20) [relevant] | BANANA KG. [relevant] | Mini banana 250g [relevant]
+koprivnica,voda,hit,445,,BOCA VODA 0.25 [relevant] | MIN VODA RADENSKA 1L GAZ POV AMB [relevant] | Leda Voda prirodna negazirana 1L [relevant]
+koprivnicki-ivanec,mlijeko,hit,94,,"MLIJEKO TRAJNO MEGAMILK 2,8 % m.m. 1L [relevant] | MLIJEKO TRAJNO 2,8 % m. m. 1L TOJETO [relevant] | MLIJEKO TRAJNO 2,8%MM 1L DUKAT BOCA [relevant]"
+koprivnicki-ivanec,kruh,hit,46,,KRUH CRNKO POLUBIJELI 500 g DERGEZ [relevant] | KRUH RAŽENI MIJEŠANI 450 g KLARA [relevant] | AMERIČKI TOST SANDWICH KRUH 375g GRISSITALIA [relevant]
+koprivnicki-ivanec,jaja,hit,49,,COK. JAJE 20 g [relevant] | JAJA KL. A RAZ. M 10/1 GALA [relevant] | TJ. REZANCI VALJANI JAJA 400 g ZP [relevant]
+koprivnicki-ivanec,kava,hit,150,,KAVA MINAS 175 g ARABESCA [relevant] | KAVA MLJEVENA TO JE TO 200 g [relevant] | KAVA INSTANT CREMA 75 g NTL [relevant]
+koprivnicki-ivanec,ulje,hit,29,,ULJE SUNCOKRETOVO 1L ZORELA [relevant] | ULJE SUNCOKRETOVO 1L TENA [relevant] | ULJE SUNCOKRETOVO 1L ZVIJEZDA [relevant]
+koprivnicki-ivanec,šećer,hit,33,,RUM ŠEĆER 10 g DOLCELA VREĆICA [relevant] | ŠEĆER U PRAHU 200 g FINETA [relevant] | ŠEĆER U PRAHU 250 g FRANCK [relevant]
+koprivnicki-ivanec,brašno,hit,21,,BRAŠNO T-550 GLATKO 1 kg NTL [relevant] | BRAŠNO GL.T-550 1 kg ČAKOVEČKI MLINOVI [relevant] | BRAŠNO PŠENIČNO T-550 GLATKO 1 kg PODRAVKA [relevant]
+koprivnicki-ivanec,paprika mljevena,hit,17,,PAPRIKA MLJ.LJUTA 100 g ŠAFRAM [relevant] | PAPRIKA MLJ.100 g SLATKA ŠAFRAM [relevant]
+koprivnicki-ivanec,pelene,hit,38,,PELENE DJEČJE MIDI (4-9kg)3 36 kom SMILEY [relevant] | PELENE DJEČJE MAXI (7-16kg)4 40 kom SMILEY [relevant] | PELENE DJEČJE JUNIOR (11-25kg)5 36 kom SMILEY [relevant]
+koprivnicki-ivanec,deterdžent,hit,76,,DETERDŽENT APPLE 450 ml JAR [relevant] | DETERDŽENT AQUAMARINE HYG. 220 g /4 PRANJA FAKS [relevant] | DETERDŽENT LEMON 900ml JAR [relevant]
+koprivnicki-ivanec,toaletni papir,hit,29,,TOALETNI PAPIR ECONOMY 2-SL 10/1 CEBA [relevant] | TOALETNI PAPIR 3-SL 10KOM CEBA [relevant] | TOALETNI PAPIR ECONOMY 3-SL 10/1 CEBA [relevant]
+koprivnicki-ivanec,riža,hit,148,,RIŽA 1 kg NTL (DUGO ZRNO) VREĆICA [relevant] | ČOKO.S RIŽOM 75 g MIKADO [unjudged] | RIŽA 1 kg PARBOILED TOJETO [relevant]
+koprivnicki-ivanec,banane,hit,40,,CORNY BIG-BANANA 50 g SCHWARTAU [relevant] | BANANA [relevant] | HIPPIS BIO JABUKA/KRUŠKA/BANANA 100g [relevant]
+koprivnicki-ivanec,voda,hit,50,,"VODA GAZ. STUDENAC 1L N.P. [relevant] | VODA LEDA 1,5 L PET [relevant] | VODA GAZ.JAMNICA 1L POV.BOCA [relevant]"
+korenica,mlijeko,hit,119,,"MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO MILKLAND2,8%mm 1l [relevant]"
+korenica,kruh,hit,91,,KRUH BIJELI 600g*VIS [relevant] | KRUH LASTOVAC 700g*LASTOVO [relevant] | KRUH BIJELI 500G TKZ [relevant]
+korenica,jaja,hit,60,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+korenica,kava,hit,180,,KAVA GOLDEN 200g [relevant] | KAVA MLJEVENA ZLATNA DZEZVA 200 G [relevant] | KAVA BRAZIL 200g [relevant]
+korenica,ulje,hit,71,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant]
+korenica,šećer,hit,39,,CIMET SECER 10 G DR OTKER [relevant] | RUM SECER 10 G DR OETKER [relevant] | LIMUN SECER 10 G DR OETKER [relevant]
+korenica,brašno,hit,30,,BRASNO T-550 GLATKO 1 KG BELJE [relevant] | BRASNO T-550 1 KG GLATKO TENA [relevant] | BRAŠNO GLATKO T550 1kg*TENA [relevant]
+korenica,paprika mljevena,hit,23,,PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA SLATKA MLJEVENA 45 G VRECICA KOTANYI [relevant] | PAPRIKA SLATKA MLJEVENA 200 G FINO [relevant]
+korenica,pelene,hit,148,,PAMPERS V.MAR.60 KOM AQUA [relevant] | PAMPERS PREMIUM PELENE-GAĆICE S4 38 pcs (9-15 kg) [relevant] | PAMPERS PREMIUM PELENE-GAĆICE S6 31 pcs (15 + kg) [relevant]
+korenica,deterdžent,hit,86,,"OPAL KREM DETERDZENT 375 ML [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+korenica,toaletni papir,hit,38,,TOALETNI PAPIR 10/1 3sl BRESKVA [relevant] | TOALETNI PAPIR COMFORT 16/1 3sl.*PALOMA [relevant] | TOALETNI PAPIR FLOWER 12/1 3sl*PALOMA [relevant]
+korenica,riža,hit,71,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant] | RIZA RIO PAK DUGO ZRNO 1 KG PVC [relevant]
+korenica,banane,hit,50,,CHOCO BANANA 18g*TREND [relevant] | BOMBONI BANANA 100 G TROLLI [relevant] | BANANA SNIŽENJE [relevant]
+korenica,voda,hit,76,,"VODA MINERALNA SARA 1.5L [relevant] | VODA CETINA 0,5 L PET [relevant] | JAMNICA 1 l*STAKLO [relevant]"
+kotoriba,mlijeko,hit,108,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO K PLUS TRAJNO 2.8% 1L [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]
+kotoriba,kruh,hit,459,,KRUH BIJELI 700g REGATA [relevant] | KRUH BIJELI 500G TKZ [relevant] | KRUH CRNI 500g PEKOM [relevant]
+kotoriba,jaja,hit,63,,SVIJEĆA JAJE 1/1 [relevant] | DESERT ČOK/VAN JAJE 70G [relevant] | JAJA VISEĆA 3D Ø9x12 cm 5/1 SORT [relevant]
+kotoriba,kava,hit,556,,KAVA BARCAFFE BLACK & EASY 8G [relevant] | KAVA CREMA MLJ. 9g STICK 40# [relevant] | KAVA JUBILARNA MLJ.175g 12# [relevant]
+kotoriba,ulje,hit,61,,ULJE SUNCOKRET K PLUS 1L [relevant] | ULJE SUNCOKRETOVO 1 L K PLUS [relevant] | ULJE SUNCOKRETOVO 1L ZORELA [relevant]
+kotoriba,šećer,hit,330,,CIMET AROMA ŠEĆER [relevant] | AROMA LIMUN ŠEĆER [relevant] | ŠEĆER U PRAHU 200g SWEET CHEF [relevant]
+kotoriba,brašno,hit,27,,BRAŠNO T-550 1 kg NTL NTL [relevant] | BRAŠNO GLATKO T-550 1kg BELJE [relevant] | KOKOS BRAŠNO 200g SWEET CHEF [relevant]
+kotoriba,paprika mljevena,hit,23,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA LJUTA 100 g TOJETO [unjudged]
+kotoriba,pelene,hit,1441,,PELENE DJEČJE MIDI (4-9kg)3 36 kom SMILEY [relevant] | PELENE DJEČJE MAXI (7-16kg)4 40 kom SMILEY [relevant] | PELENE DJEČJE JUNIOR (11-25kg)5 36 kom SMILEY [relevant]
+kotoriba,deterdžent,hit,91,,DETERDŽENT AQUAMARINE HYG. 220 g /4 PRANJA FAKS [relevant] | DET PERSIL COLOR 13TAB [relevant] | DETERDŽENT TEKUĆI WOSH 3 l WOOSH COLOUR [relevant]
+kotoriba,toaletni papir,hit,36,,TOAL. CEBA ECONOMY 10/1 2-SLOJ. [relevant] | TOAL. PAPIR CEBA 3SL 10/1 EURO ROSA [relevant] | TOAL. PAPIR CEBA ECONOMY 3SL. 10/1 DRENIK NTL [relevant]
+kotoriba,riža,hit,371,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant] | RIŽA 1 kg PARBOILED TOJETO [relevant]
+kotoriba,banane,hit,46,,BIG CORNY CHOCOLATE-BANANA [relevant] | HIPPIS BIO JABUKA/KRUŠKA/BANANA 100g [relevant] | BANANA SNIŽENJE [relevant]
+kotoriba,voda,hit,125,,VODA MINERALNA SARA 1.5L [relevant] | JAMNICA VODA 1 L JAMNICA [relevant] | VODA IZVORSKA STUDENA 0.5L [relevant]
+krapinske-toplice,mlijeko,hit,425,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO 2.8% 200 ML VINDIJA [relevant]
+krapinske-toplice,kruh,hit,1088,,Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant] | BAKIN KRUH 405 G [relevant]
+krapinske-toplice,jaja,hit,74,,JAJA SPAR M RAZRED 6/1 [relevant] | JAJA PLODINE PODNI M 10/1 [relevant] | JAJA SVJEŽA K PLUS M 6/1 [relevant]
+krapinske-toplice,kava,hit,530,,KAVA CREMA 2GO STICK 9 G [relevant] | CAPPUCCINO Z BREGOV 250 ML [relevant] | KAVA BARCAFFE 100 g [relevant]
+krapinske-toplice,ulje,hit,119,,ULJE SU 1 L TENA CEPIN [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant] | SUNCOKRETOVO ULJE 1 L OHO [relevant]
+krapinske-toplice,šećer,hit,49,,RUM ŠEĆER 10G (50) PODRAVKA (PAL 468) [relevant] | RUM SECER 10 G DR OETKER [relevant] | LIMUN SECER 10 G DR OETKER [relevant]
+krapinske-toplice,brašno,hit,38,,BRASNO T-550 GLATKO 1 KG BELJE [relevant] | KOKOS BRAŠNO 200g SWEET CHEF [relevant] | BRASNO T-550 1 KG GLATKO TENA [relevant]
+krapinske-toplice,paprika mljevena,hit,26,,"PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA LJUTA 100G (20), ŠAFRAM [unjudged] | PAPRIKA MLJ. SLATKA 100 g [relevant]"
+krapinske-toplice,pelene,hit,51,,PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PELENE AIR DRY MIDI 3 66/1 JUMBO VIOLETA [relevant] | PELENE PAMPERS AB MAXI PACK 70 [relevant]
+krapinske-toplice,deterdžent,hit,95,,"ARIEL DETERDŽENT M.SPRING 6 PRANJA 330 g [relevant] | DETERDŽENT OPAL 375 ml [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+krapinske-toplice,toaletni papir,hit,41,,"TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALETNI PAPIR OLALA SILKY SOFT 12/1, 3SL [relevant]"
+krapinske-toplice,riža,hit,70,,"RIŽA DUGO ZRNO 1kg [relevant] | RIŽA 950G (24), ŠAFRAM [relevant] | RIŽA LARA PVC 1KG, VM2 (25) [relevant]"
+krapinske-toplice,banane,hit,47,,BIG CORNY CHOCOLATE-BANANA [relevant] | Banana baby kom [relevant] | BANANA SNIŽENJE [relevant]
+krapinske-toplice,voda,hit,221,,"VODA STUDENA 0,25 L [relevant] | VODA 0,5L CETINA [relevant] | JAMNICA 1 l [relevant]"
+kukuljanovo,mlijeko,hit,131,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+kukuljanovo,kruh,hit,72,,SEOSKI KRUH 450g. [relevant] | CIABATTA KRUH 300g [relevant] | KRUH LUGARSKI 460g [relevant]
+kukuljanovo,jaja,hit,68,,"PREPELIČJA JAJA 12/1 [relevant] | Jaja, razred M, 10kom. [relevant] | JAJA S BUDGET M 10/1 [relevant]"
+kukuljanovo,kava,hit,208,,INST.KAVA JACOBS MONARCH 2 g [relevant] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | KAVA BARCAFFE 100 g [relevant]
+kukuljanovo,ulje,hit,124,,Zora Suncokretovo ulje [relevant] | ULJE SU 1 L TENA CEPIN [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant]
+kukuljanovo,šećer,hit,41,,ŠEĆER RUM 10g DOLCELA [relevant] | LIMUN SECER 10 G DOLCELA [relevant] | RUM SECER 10 G DR OETKER [relevant]
+kukuljanovo,brašno,hit,31,,KOKOS 200 G KRESTO [unjudged] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | KOKOS BRAŠNO 100g NATURA [relevant]
+kukuljanovo,paprika mljevena,hit,24,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA KOT.S AROMOM DIMA 25 g [unjudged]
+kukuljanovo,pelene,hit,56,,PELENE PRETTY BABY MINI 2 42/1 [relevant] | PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PELENE GAĆICE NINJAMAS 10/1 [relevant]
+kukuljanovo,deterdžent,hit,93,,"DETERDŽENT OPAL 375 ml [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+kukuljanovo,toaletni papir,hit,34,,"TOALETNI PAPIR MIRISNI 4S,150L,6R [relevant] | Toaletni papir 3-sloja [relevant] | TOALETNI PAPIR KAMIL.3S,150L,10R [relevant]"
+kukuljanovo,riža,hit,77,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA DUGOZRNATA 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant]
+kukuljanovo,banane,hit,51,,COK.BANANA 17 G KANDIT [relevant] | FRUTEK NEKTAR BANANA 125ML [relevant] | Banana baby kom [relevant]
+kukuljanovo,voda,hit,143,,"VODA IZVORSKA STUDENA 0.25 L SČ [relevant] | VODA MINERALNA SARA 1.5L [relevant] | VODA JANA KIDS 0,33 L [relevant]"
+kupari,mlijeko,hit,107,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO K PLUS TRAJNO 2.8% 1L [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]
+kupari,kruh,hit,60,,KRUH BIJELI 500G BABIĆ [relevant] | KRUH ŠKOJ 330g PAK TKZ [relevant] | KRUH GRAHAM 250G BABIĆ [relevant]
+kupari,jaja,hit,55,,JAJA K PLUS M 10/1 GASTRO [relevant] | JAJA U VREĆI 12/1 4B [relevant] | TIJESTO RIB KAŠICA JAJ 400g MARODI [unjudged]
+kupari,kava,hit,163,,BARCAFFE BLACK & EASY 8g [relevant] | KAVA CREMA MLJEV. 9g STICK [relevant] | KAVA TO GO MINUTE B KOM [relevant]
+kupari,ulje,hit,60,,ULJE SUNCOKRET K PLUS 1L [relevant] | ULJE BILJNO 1L PET ZVIJEZDA [relevant] | ULJE ZA PRŽENJE ZVIJEZDA GASTRO [relevant]
+kupari,šećer,hit,34,,LIMUN ŠEĆER 10g DOLCELA [relevant] | ŠEĆER U PRAHU 200g SWEET CHEF [relevant] | ŠEĆER RUM DOLCELA 10g 3PAK [relevant]
+kupari,brašno,hit,25,,BRAŠNO GLATKO T-550 1kg BELJE [relevant] | KOKOS BRAŠNO 200g SWEET CHEF [relevant] | BRAŠNO OŠTRO T-400 1kg BELJE [relevant]
+kupari,paprika mljevena,hit,22,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA MLJEV LJUTA 100 g SPICE CHEF [relevant]
+kupari,pelene,hit,46,,PELENE PAMPERS PANTS CARRY P. 25 kom [relevant] | PEL VIOLETA AD MIDI 3 4-9kg 66/1 [unjudged] | PEL VIOLETA AD MAXI 4 7-18kg 60/1 [unjudged]
+kupari,deterdžent,hit,89,,DET PERSIL UNIVERSAL 1.1kg=20PR [relevant] | DET FAKS 5IN1 COLOR 14TAB [relevant] | DET FAKS 5IN1 UNIVERSAL 14TAB [relevant]
+kupari,toaletni papir,hit,31,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOAL. PAPIR ZEWA DELUXE PURE W. 8/1 [relevant]
+kupari,riža,hit,57,,ČOK. MIKADO S RIŽOM 75 g [unjudged] | RIŽA DUGO ZRNO 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant]
+kupari,banane,hit,43,,"SIRUP VOĆNI MONIN BANANA 0,7L [relevant] | BOM. PUC PUC 5 g BANANA [relevant] | BANANA KG. [relevant]"
+kupari,voda,hit,181,,VODA MINERALNA SARA 1.5L [relevant] | VODA DEST DAX 1L ISKRA [relevant] | VODA IZVORSKA NEGAZ VIVA 0.5L [relevant]
+kutina,mlijeko,hit,148,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO MILKLAND2,8%mm 1l [relevant] | Trajno mlijeko 2,8% m.m. [relevant]"
+kutina,kruh,hit,91,,"KRUH BIJELI 600g*VIS [relevant] | GAVZA*OTOČKI KRUH 0,7 [relevant] | KRUH LASTOVAC 700g*LASTOVO [relevant]"
+kutina,jaja,hit,72,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+kutina,kava,hit,216,,KAVA GOLDEN 200g [relevant] | KAVA BRAZIL 200g [relevant] | BARCAFE MLJEVENA KAVA 175g [relevant]
+kutina,ulje,hit,147,,ULJE SUNCOKRET 1l*KOGO [relevant] | Zora Suncokretovo ulje [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+kutina,šećer,hit,51,,DOLCELA RUM-SECER 10 G [relevant] | LIMUN ŠEĆER 10 g PODRAVKA [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant]
+kutina,brašno,hit,40,,BRAŠNO GLATKO T550 1kg*TENA [relevant] | BRAŠNO T-550 GLATKO 1kg [relevant] | BRAŠNO OŠTRO NAMJENSKO 1KG MIP [relevant]
+kutina,paprika mljevena,hit,29,,Kotanyi paprika s aromom dima 25 g [unjudged] | PAPRIKA MLJ. LJUTA 100 g TO JE TO ŠAFRA [relevant] | PAPRIKA MLJ. SLATKA 100 g TO JE TO NTL [relevant]
+kutina,pelene,hit,61,,PAMPERS PELENE GACICE NIGHT VP S6 19KOM [relevant] | OC VIOLETA PEL.AIR DRY MAXI4 JUMB 60KOM [unjudged] | OC VIOLETA PEL.AIR DRY JUN.5 JUMB 52KOM [unjudged]
+kutina,deterdžent,hit,107,,"DET. GREEN LINE 3 KG [unjudged] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+kutina,toaletni papir,hit,48,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | PALOMA TP PRINT 12/1 3SL** [unjudged] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged]
+kutina,riža,hit,81,,FRUTEK BRESKVA/RIŽA 190g [relevant] | RIZA RIO PAK DUGO ZRNO 1 KG PVC [relevant] | RIŽA DUGO ZRNO 1kg LARA [relevant]
+kutina,banane,hit,56,,CHOCO BANANA 18g*TREND [relevant] | CHOCO BANANA KANDIT 17g** [relevant] | AROMA BANANA 15 ML [relevant]
+kutina,voda,hit,444,,"BOCA VODA 0.25 [relevant] | BOCA VODA 0.33 (20) [relevant] | Leda Voda prirodna negazirana 0,5L [relevant]"
+kutjevo,mlijeko,hit,110,,"MLIJEKO 2,8%MM 1 L B.Č. TRAJNO NTL KIM [relevant] | MLIJEKO MILKLAND2,8%mm 1l [relevant] | MLIJEKO TRAJNO 1l 2,8% mm*L [relevant]"
+kutjevo,kruh,hit,52,,SAVICA*CRNI KRUH 500g [relevant] | KRUH GRAHAM 500g*HVAR [relevant] | KRUH KOPRIVA 500g*PARK [relevant]
+kutjevo,jaja,hit,50,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+kutjevo,kava,hit,163,,KAVA GOLDEN 200g [relevant] | KAVA BRAZIL 200g [relevant] | KAVA NTL 100 g INST.CLASSIC [relevant]
+kutjevo,ulje,hit,56,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | SARDI GIANA 125 g BILJNO ULJE [relevant]
+kutjevo,šećer,hit,35,,ŠEĆER MLJEVENI 200 gr FINETA [relevant] | LIMUN ŠEĆER 10 g PODRAVKA [relevant] | ŠEĆER U PRAHU 250 g FRANCK [relevant]
+kutjevo,brašno,hit,25,,BRAŠNO GLATKO T-550 1kg*ČAKOVEČKI MLINOVI [relevant] | BRAŠNO GLATKO T550 1kg*PODRAVKA [relevant] | BRAŠNO GLATKO T550 1kg*TENA [relevant]
+kutjevo,paprika mljevena,hit,31,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA LJUTA 100 g TOJETO [unjudged] | PAPRIKA MLJ. SLATKA 100 g TO JE TO NTL [relevant]
+kutjevo,pelene,hit,47,,PAMPERS PREMIUM PELENE-GAĆICE S4 38 pcs (9-15 kg) [relevant] | PAMPERS PREMIUM PELENE-GAĆICE S6 31 pcs (15 + kg) [relevant] | PELEN SMILEY 36/1(5-9 kg) MIDI 3 [relevant]
+kutjevo,deterdžent,hit,100,,"DETER FAKS 220 g AQUAM.4 P. [relevant] | DETER FAKS 14 UNIVERSAL CAPS [relevant] | DETER FAKS 1,1kg AQUAMARINE 20p [relevant]"
+kutjevo,toaletni papir,hit,34,,TOAL CEBA 10/1 2 SL.ECONOMY [relevant] | TOALETNI PAPIR 3-SL 10KOM CEBA [relevant] | TOAL. PAPIR CEBA ECONOMY 3SL. 10/1 DRENIK NTL [relevant]
+kutjevo,riža,hit,57,,ČOKOL MIKAD 75 g RIŽA [relevant] | RIŽA 1 kg NTL (DUGO ZRNO) VREĆICA [relevant] | RIŽA 1 kg PARBOILED TOJETO [relevant]
+kutjevo,banane,hit,38,,CHOCO BANANA 18g*TREND [relevant] | CORNY BIG - BANANA 50g [relevant] | BANANA CHIPS 100 g II KL [relevant]
+kutjevo,voda,hit,119,,"PRIRODNA VODA 1,5l*DANA [relevant] | VODA LEDA 0,5 L PET [relevant] | VODA LEDA 0,25l STAKLENKA [relevant]"
+lepoglava,mlijeko,hit,118,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO K PLUS TRAJNO 2.8% 1L [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]
+lepoglava,kruh,hit,63,,KRUH BIJELI 600g*VIS [relevant] | KRUH LASTOVAC 700g*LASTOVO [relevant] | KRUH BIJELI 500G TKZ [relevant]
+lepoglava,jaja,hit,58,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+lepoglava,kava,hit,179,,LEDENA KAVA 230 ML MARESI [relevant] | KAVA GOLDEN 200g [relevant] | KAVA MLJEVENA ZLATNA DZEZVA 200 G [relevant]
+lepoglava,ulje,hit,82,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | ULJE SU 1 L TENA CEPIN [relevant]
+lepoglava,šećer,hit,38,,RUM SECER 10 G DR OETKER [relevant] | LIMUN SECER 10 G DR OETKER [relevant] | ŠEĆER U PRAHU 200 g FINETA [relevant]
+lepoglava,brašno,hit,30,,BRAŠNO GLATKO T550 1kg*TENA [relevant] | BRASNO PSENICNO OSTRO T-400 1 KG BELJE [relevant] | BRAŠNO OŠTRO T-400 1kg*ČAKOVEČKI MLINOVI [relevant]
+lepoglava,paprika mljevena,hit,27,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA MLJEVENA S AROMOM DIMA 25 G KOTANYI [relevant]
+lepoglava,pelene,hit,50,,"%PAMPERS PREMIUM PELENE GAC. VP S4 38/1 [relevant] | PAMPERS PANTS 5, 48 KOM (12-17 KG) [relevant] | OC VIOLETA PEL. AIR DRY JUN.PLUS 6,48KOM [unjudged]"
+lepoglava,deterdžent,hit,91,,"OPAL 375ML KREM DETERDŽENT [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+lepoglava,toaletni papir,hit,32,,TOALETNI PAPIR ECONOMY 2-SL 10/1 CEBA [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged] | TOALETNI PAPIR 3-SL 10KOM CEBA [relevant]
+lepoglava,riža,hit,61,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant] | RIŽA 1 kg PARBOILED TOJETO [relevant]
+lepoglava,banane,hit,42,,CHOCO BANANA 18g*TREND [relevant] | FRUTEK NEKTAR BANANA 125ML [relevant] | BOMBONI BANANA 100 G TROLLI [relevant]
+lepoglava,voda,hit,71,,"VODA MINERALNA SARA 1.5L [relevant] | VODA CETINA 0,5 L PET [relevant] | JAMNICA 1 l*STAKLO [relevant]"
+ludbreg,mlijeko,hit,133,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+ludbreg,kruh,hit,87,,SEOSKI KRUH 450g. [relevant] | Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant]
+ludbreg,jaja,hit,69,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+ludbreg,kava,hit,207,,KAVA GOLDEN 200g [relevant] | KAVA BARCAFFE 100 g [relevant] | KAVA KLASIK 250g [relevant]
+ludbreg,ulje,hit,151,,ULJE SUNCOKRET 1l*KOGO [relevant] | Zora Suncokretovo ulje [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+ludbreg,šećer,hit,45,,DOLCELA RUM-SECER 10 G [relevant] | LIMUN SECER 10 G DOLCELA [relevant] | RUM SECER 10 G DR OETKER [relevant]
+ludbreg,brašno,hit,34,,KOKOS 200 G KRESTO [unjudged] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | BRAŠNO T-550 GLATKO 1kg [relevant]
+ludbreg,paprika mljevena,hit,26,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA LJUTA 100 g TOJETO [unjudged]
+ludbreg,pelene,hit,56,,"PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PAMPERS PANTS 8, 32 KOM (19+ KG) [relevant] | OC VIOLETA PEL. AIR DRY JUN.PLUS 6,48KOM [unjudged]"
+ludbreg,deterdžent,hit,105,,"BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+ludbreg,toaletni papir,hit,36,,TOAL. CEBA ECONOMY 10/1 2-SLOJ. [relevant] | TOAL. PAPIR CEBA 3SL 10/1 EURO ROSA [relevant] | TOAL. PAPIR CEBA ECONOMY 3SL. 10/1 DRENIK NTL [relevant]
+ludbreg,riža,hit,82,,Konjak riža [relevant] | RIŽA DUGO ZRNO 1kg [relevant] | RIŽA DUGOZRNATA 1kg [relevant]
+ludbreg,banane,hit,54,,CHOCO BANANA 18g*TREND [relevant] | Banana baby kom [relevant] | BANANA SNIŽENJE [relevant]
+ludbreg,voda,hit,172,,"VODA LEDA 0,5 L PET [relevant] | VODA STUDENA 0,25 L [relevant] | VODA MINERALNA SARA 1.5L [relevant]"
+makarska,mlijeko,hit,146,,"MLIJEKO UHT 2,8%MM 0,2l DUKAT [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+makarska,kruh,hit,90,,KRUH MORNAR 600 g [relevant] | KRUH SELJAK M 600 g [relevant] | KRUH BAG.SELJ 230 g [relevant]
+makarska,jaja,hit,86,,JAJA M 10/1 [relevant] | JAJA M 30/1 [relevant] | JAJA PLODINE M 6/1 [relevant]
+makarska,kava,hit,230,,FRANCK CREMA MLJEVENA KAVA 9 g [relevant] | KAVA ESPRESSO [relevant] | KAVA GOLDEN 200g [relevant]
+makarska,ulje,hit,188,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | Tena Ulje suncokretovo 1 l_OC [relevant]
+makarska,šećer,hit,56,,Dolcela Rum - šećer 10 g [relevant] | LIMUN ŠEĆER 10 g DOLCELA [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant]
+makarska,brašno,hit,37,,KOKOS 200 G KRESTO [unjudged] | BRAŠNO GLATKO 1KG T! [relevant] | BRAŠNO OŠTRO 1KG T! [relevant]
+makarska,paprika mljevena,hit,27,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | Kotanyi paprika s aromom dima 25 g [unjudged]
+makarska,pelene,hit,63,,PELENE 50/1 NANNY'S BABY MIDI [relevant] | PELENE 50/1 NANNY'S BABY MAXI [relevant] | PELENE 50/1 NANNY'S BABY MAXI+ [relevant]
+makarska,deterdžent,hit,114,,"DET. OPAL PASTA 375 ml [unjudged] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+makarska,toaletni papir,hit,50,,Paloma Toal.papir 3sl.Soft & Strong12/1 [relevant] | TOAL PAP PERFEX COTT. COMF 10/1 3SL [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged]
+makarska,riža,hit,89,,ČOK.RIŽA 75 g ULTRA [relevant] | RIŽA DUGO ZRNO 1kg [relevant] | RIŽA DUGO ZRNO 800g T! [relevant]
+makarska,banane,hit,56,,CHOCO BANANA 17 g T! [relevant] | AROMA BANANA 15 ml AROMAR [relevant] | BANANA II.KL [relevant]
+makarska,voda,hit,279,,"Sara Voda prirodna mineralna 6L PET [relevant] | KALA PRIRODNA IZVORSKA VODA 0,5L [relevant] | Cetina Voda prir.miner.negaz.0,5 l PET [relevant]"
+marina,mlijeko,hit,94,,"MIA MILL UHT MLIJEKO 2,5% mm 1L [relevant] | MLIJEKO UHT SOLE 2,8% 1L [relevant] | MLIJEKO 2,8% mm ZBREGOV 0,2 l [relevant]"
+marina,kruh,hit,45,,KRUH SELJAK MALI 600G BABIĆ [relevant] | KRUH POLUBIJELI BABIĆ 700 g [relevant] | KRUH HRSKAVO ZLATO PAN PEK 420 g [relevant]
+marina,jaja,hit,47,,JAJA U GNJEZDU [relevant] | SALVETE PASTELNA JAJA 25 kom [relevant] | TIJE REZ ŠIROKI JAJA 400G KOLEDA [relevant]
+marina,kava,hit,146,,KAVA MLJ. FRANCK CREMA 9 g [relevant] | KAVA MLJ. ARABESCA 175 g [relevant] | KAVA MLJ. GLORIA 250 g [relevant]
+marina,ulje,hit,34,,ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE BILJNO ZVIJEZDA 1 l [relevant] | ULJE SUNCOKRETOVO TENA 1 l [relevant]
+marina,šećer,hit,30,,ŠEĆER MOJ KOLAČIĆ 1 kg [relevant] | ŠEĆER U PRAHU MOJ KOLAČIĆ 200 g [relevant] | ŠEĆER U PRAHU FRANCK 250 g [relevant]
+marina,brašno,hit,25,,BRAŠNO GLATKO T550 PANONICA 1 kg [relevant] | BRAŠNO OŠTRO T-400 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant]
+marina,paprika mljevena,hit,18,,PAPRIKA MLJ. SLATKA 100 g [relevant] | PAPRIKA SLATKA MLJ. 200g VEG.MAES. [relevant]
+marina,pelene,hit,38,,MAR. PAMPERS FRESH CLEAN 52 kom [relevant] | MAR. PAMPERS SENSITIVE 52 kom [relevant] | MARAM. VL. PAMPERS 80 kom SENSTIVE [irrelevant]
+marina,deterdžent,hit,69,,ARIEL DETERDŽENT M.SPRING 6 PRANJA 330 g [relevant] | FAKS AQUAMARINE HYG. 220G [relevant] | PERSIL POWDER UNIVERSAL 20WL LC [relevant]
+marina,toaletni papir,hit,30,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALETNI PAPIR ZEWA 4 ROLE XXL 3sl [relevant]
+marina,riža,hit,49,,KAŠICA FRUTEK BRESKVA/RIŽA 120 g [relevant] | RIŽA RIZZA 1 kg [relevant] | KAŠICA FRUTEK BRESKVA/RIŽA 190 g [relevant]
+marina,banane,hit,40,,"BOM. PUC PUC 5 g BANANA [relevant] | PLOČ. NESTLE FITN. 23,5G CH&BANANA [relevant] | BANANA SNIŽENA kg [relevant]"
+marina,voda,hit,163,,"VODA SARA 1,5 l [relevant] | VODA CETINA 1,5 l [relevant] | VODA CETINA 0,5 l [relevant]"
+martinscica,mlijeko,hit,98,,"MLIJEKO 0,2L KOZJE 3,2%MM Z'BREGOV [relevant] | MLIJEKO 2.8%mm 1L ULTRA BČ [relevant] | MLIJEKO 2,8%mm 0,2L TRAJNO Z'BREGOV [relevant]"
+martinscica,kruh,hit,48,,KRUMPIROV KRUH 400G [relevant] | KRUH POGAČA PEČENA PT [relevant] | KRUH BAKIN FRANCUZ 350g [relevant]
+martinscica,jaja,hit,54,,"JAJA SVJEŽA 30/1 KLASA A, RAZRED M [relevant] | JAJA JAJA L 10/1 [relevant] | JAJA SVJEŽA 10/1 OBLIĆ KLASA A, RAZRED M NE KORISTITI [relevant]"
+martinscica,kava,hit,166,,"KAVA MLJEVENA 9G FRANCK CREMA STICK [relevant] | LEDENA KAVA 0,2L VINDIJA [relevant] | KAVA MLJEVENA 175G ANAMARIA [relevant]"
+martinscica,ulje,hit,40,,"ULJE SUNCOKRETOVO 0,5L ZVIJEZDA [relevant] | ULJE SUNCOKRETOVO 1L ISKON [relevant] | ULJE SUNCOKRETOVO 1L TENA [relevant]"
+martinscica,šećer,hit,31,,ŠEĆER UG.SMEĐI BARCAFFE&GO 4G (1000*4g) [relevant] | ŠEĆER UG.BIJELI BARCAFFE&GO 4G (2000*4g) [relevant] | INSTANT KAVA MLJEVENA CREMA MLIJEKO ŠEĆER 9G FRANCK [relevant]
+martinscica,brašno,hit,23,,BRAŠNO PŠENIČNO POLUBIJELO T-850 1/1 PODRAVKA [relevant] | BRAŠNO PŠENIČNO T-550 GLATKO 1/1 PODRAVKA [relevant] | BRAŠNO PŠENIČNO T-550 GLATKO 1/1 ULTRA PLUS [relevant]
+martinscica,paprika mljevena,hit,19,,PAPRIKA SLATKA MLJEVENA 50g VEGETA MAESTRO [relevant] | PAPRIKA SLATKA MLJEVENA 50g ŠAFRAM [relevant] | PAPRIKA SLATKA MLJEVENA 100G ULTRA PLUS [relevant]
+martinscica,pelene,hit,39,,PELENE PAMPERS PANTS JUMBO PACK S6 42KOM [relevant] | PELENE PAMPERS PANTS SPLASHER CP S3 12 [relevant] | PELENE PAMPERS PANTS SPLASHER CP S4 11 [relevant]
+martinscica,deterdžent,hit,77,,FAKS 4WL 260G AQUAMARINE COMP. [relevant] | ARIEL 10KOM GEL KAPSULE EXTRA CLEAN [relevant] | ARIEL 13KOM COLOR GEL KAPSULE [relevant]
+martinscica,toaletni papir,hit,23,,TOALETNI PAPIR EUROSOFT [relevant] | PAPIR WC TOALETNI VLAŽNI 60/1 FRESH PREMIUM [irrelevant]
+martinscica,riža,hit,52,,RIŽA DUGO ZRNO 1KG ULTRA PLUS [relevant] | CJEDILO RIŽA 16CM [relevant] | RIŽA DUGO ZRNO 1KG RIO [relevant]
+martinscica,banane,hit,43,,BANANA CHIPS 100G NATURA [relevant] | KORN PROIZVODI CORNY BIG BANANA 50G [relevant] | DJEČJA HRANA FRUTOLINO JABUKA KRUŠKA BANANA 100G POUCH POD [relevant]
+martinscica,voda,hit,33,,"VODA NEG.0,5L STUDENA PET [relevant] | VODA NEG.0,5L MAYA [relevant] | VODA GAZ. 0,5L MAYA PET [relevant]"
+marusevec,mlijeko,hit,92,,"MLIJEKO TRAJNO 2,8 % m. m. 1L TOJETO [relevant] | MLIJEKO TRAJNO 2,8%MM 1L DUKAT BOCA [relevant] | MLIJEKO TRAJNO 2,8% mm 1L BEZ ČEPA VINDIJA [relevant]"
+marusevec,kruh,hit,42,,KRUH RAŽENI MIJEŠANI 450 g KLARA [relevant] | AMERIČKI TOST SANDWICH KRUH 375g GRISSITALIA [relevant] | KRUH PROTEINSKI 400g BAULETTO GRISSITALIA [relevant]
+marusevec,jaja,hit,48,,COK. JAJE 20 g [relevant] | JAJA KL. A RAZ. M 10/1 GALA [relevant] | TJ. REZANCI VALJANI JAJA 400 g ZP [relevant]
+marusevec,kava,hit,146,,KAVA MINAS 175 g ARABESCA [relevant] | KAVA INSTANT CLASSIC 100 g NTL [relevant] | KAVA MLJEVENA TO JE TO 200 g [relevant]
+marusevec,ulje,hit,32,,ULJE SUNCOKRETOVO 1L ZORELA [relevant] | ULJE SUNCOKRETOVO 1L TENA [relevant] | ULJE SUNCOKRETOVO 1L ZVIJEZDA [relevant]
+marusevec,šećer,hit,29,,ŠEĆER U PRAHU 200 g FINETA [relevant] | RUM ŠEĆER 10 g DOLCELA VREĆICA [relevant] | ŠEĆER U PRAHU 250 g FRANCK [relevant]
+marusevec,brašno,hit,23,,BRAŠNO T-550 GLATKO 1 kg NTL [relevant] | BRAŠNO GL.T-550 1 kg ČAKOVEČKI MLINOVI [relevant] | BRAŠNO PŠENIČNO T-550 GLATKO 1 kg PODRAVKA [relevant]
+marusevec,paprika mljevena,hit,21,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJ.LJUTA 100 g ŠAFRAM [relevant] | PAPRIKA MLJ.100 g SLATKA ŠAFRAM [relevant]
+marusevec,pelene,hit,40,,PELENE DJEČJE DOUBLE CARE AIR DRY 3 MIDI 4-9 kg. 66 kom VIOLETA [relevant] | PELENE DJEČJE DOUBLE CARE AIR DRY JUMBO 4-MAXI 8-14 kg 60 kom VIOLETA [relevant] | PELENE AB MAXI PACK S6+48 PAMPERS [relevant]
+marusevec,deterdžent,hit,71,,DETERDŽENT AQUAMARINE HYG. 220 g /4 PRANJA FAKS [relevant] | DETERDŽENT LEMON 900ml JAR [relevant] | DETERDŽENT TREE TEA AND MINT 900ml JAR [relevant]
+marusevec,toaletni papir,hit,26,,TOALETNI PAPIR ECONOMY 2-SL 10/1 CEBA [relevant] | TOALETNI PAPIR 3-SL 10KOM CEBA [relevant] | TOALETNI PAPIR ECONOMY 3-SL 10/1 CEBA [relevant]
+marusevec,riža,hit,47,,KAŠICA BRESKVA S RIŽOM 120 G FRUCTAL [unjudged] | RIŽA 1 kg NTL (DUGO ZRNO) VREĆICA [relevant] | ČOKO.S RIŽOM 75 g MIKADO [unjudged]
+marusevec,banane,hit,37,,CORNY BIG-BANANA 50 g SCHWARTAU [relevant] | BANANA [relevant] | HIPPIS BIO JABUKA/KRUŠKA/BANANA 100g [relevant]
+marusevec,voda,hit,40,,"VODA GAZ. STUDENAC 1L N.P. [relevant] | VODA GAZIRANA MINERALNA TILEA 0,5L PET [relevant] | VODA GAZ.JAMNICA 1L POV.BOCA [relevant]"
+medjuric,mlijeko,hit,96,,"MIA MILL UHT MLIJEKO 2,5% mm 1L [relevant] | MLIJEKO UHT SOLE 2,8% 1L [relevant] | MLIJEKO MOJE JUTRO 2,8% 1 l [relevant]"
+medjuric,kruh,hit,47,,KRUH ISPOD PEK. 500g [relevant] | KRUH BJELOVARAC 650 g [relevant] | KRUH MOSLAVAC 650g [relevant]
+medjuric,jaja,hit,46,,TIJE REZ ŠIROKI JAJA 400G KOLEDA [relevant] | JAJA M 10/1 KAVEZ BALTICOVO [relevant] | JAJA M KAVEZNI UZGOJ10/1 [relevant]
+medjuric,kava,hit,153,,KAVA BARCAFFE BLACK&EASY 8 g [relevant] | KAVA MLJ. FRANCK CREMA 9 g [relevant] | KAVA MLJ. BARCAFFE CLASSIC 175 g [relevant]
+medjuric,ulje,hit,36,,ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE BILJNO ZVIJEZDA 1 l [relevant] | ULJE SUNCOKRETOVO TENA 1 l [relevant]
+medjuric,šećer,hit,27,,ŠEĆER U PRAHU MOJ KOLAČIĆ 200 g [relevant] | ŠEĆER U PRAHU FRANCK 250 g [relevant] | ŠEĆER MOJ KOLAČIĆ 1 kg [relevant]
+medjuric,brašno,hit,25,,BRAŠNO GLATKO T550 PANONICA 1 kg [relevant] | BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T-550 ČAKOVEČKI M. 1 kg [relevant]
+medjuric,paprika mljevena,hit,17,,PAPRIKA MLJ. LJUTA 100 g [relevant] | PAPRIKA MLJ. SLATKA 100 g [relevant]
+medjuric,pelene,hit,43,,MAR. PAMPERS FRESH CLEAN 52 kom [relevant] | MAR. PAMPERS SENSITIVE 52 kom [relevant] | PAMPERS VL.MARAMICE FRESH CLEAN 4x80 [irrelevant]
+medjuric,deterdžent,hit,74,,"ARIEL TEK.COLOR 43PR.LE.SP.AW.850 [relevant] | PERSIL POWDER UNIVERSAL 20WL LC [relevant] | FAKS AQUAMARINE HYG.40 PRANJA 2,2 kg [relevant]"
+medjuric,toaletni papir,hit,27,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOAL PAP PERFEX FAM. P PW 16/1 3 SL [relevant]
+medjuric,riža,hit,49,,KAŠICA FRUTEK BRESKVA/RIŽA 120 g [relevant] | ČOK. RIKI S RIŽOM 75 g [unjudged] | RIŽA RIZZA 1 kg [relevant]
+medjuric,banane,hit,35,,BOM. PUC PUC 5 g BANANA [relevant] | BANANA SNIŽENA kg [relevant] | BANANA SNIŽENA 2 [relevant]
+medjuric,voda,hit,164,,"VODA SARA 1,5 l [relevant] | VODA CETINA 0,5 l [relevant] | VODA JANA 0,5 l [relevant]"
+nasice,mlijeko,hit,139,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+nasice,kruh,hit,84,,Kruh ciabatta 300 g [relevant] | Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant]
+nasice,jaja,hit,69,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+nasice,kava,hit,209,,KAVA GOLDEN 200g [relevant] | KAVA BARCAFFE 100 g [relevant] | KAVA BRAZIL 200g [relevant]
+nasice,ulje,hit,125,,ULJE SUNCOKRET 1l*KOGO [relevant] | Zora Suncokretovo ulje [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+nasice,šećer,hit,43,,LIMUN ŠEĆER 10 g PODRAVKA [relevant] | AROMA DR.OE 10 g RUM ŠEĆER [relevant] | Šećer u prahu [relevant]
+nasice,brašno,hit,36,,KOKOS 200 G KRESTO [unjudged] | BRAŠNO T-550 GLATKO 1kg [relevant] | KOKOS BRAŠNO 100g ZORELA [relevant]
+nasice,paprika mljevena,hit,32,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant]
+nasice,pelene,hit,54,,"PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PELENE MOLFIX 6 XL 34/1 [relevant] | PAMPERS PANTS 5, 48 KOM (12-17 KG) [relevant]"
+nasice,deterdžent,hit,106,,"DETER OPAL 375 ml METEOR [unjudged] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+nasice,toaletni papir,hit,41,,TOAL CEBA 10/1 2 SL.ECONOMY [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged] | TOALETNI PAPIR 3-SL 10KOM CEBA [relevant]
+nasice,riža,hit,73,,Konjak riža [relevant] | ČOKOL MIKAD 75 g RIŽA [relevant] | RIŽA DUGO ZRNO 1kg [relevant]
+nasice,banane,hit,51,,CHOCO BANANA 18g*TREND [relevant] | Mullermilch Zero banana [relevant] | BANANA SNIŽENJE [relevant]
+nasice,voda,hit,163,,"VODA LEDA 0,5 L PET [relevant] | VODA IZVORSKA STUDENA 0.25 L SČ [relevant] | VODA MINERALNA SARA 1.5L [relevant]"
+nin,mlijeko,hit,120,,"MLIJEKO TRAJNO 2,8% 1L DOLINE [relevant] | MLIJEKO 2,8% mm ZBREGOV 0,2 l [relevant] | MLIJEKO UHT 2,8% S BUDGET 1 L [relevant]"
+nin,kruh,hit,68,,Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant] | BAKIN KRUH 405 G [relevant]
+nin,jaja,hit,61,,JAJA SPAR M RAZRED 6/1 [relevant] | JAJA PLODINE PODNI M 10/1 [relevant] | JAJA S BUDGET M 10/1 [relevant]
+nin,kava,hit,192,,"KAVA CREMA 2GO STICK 9 G [relevant] | INS.KAVA JACOBS ICE 12,7 g [relevant] | CAPPUCCINO Z BREGOV 250 ML [relevant]"
+nin,ulje,hit,84,,ULJE SU 1 L TENA CEPIN [relevant] | SUNCOKRETOVO ULJE 1 L OHO [relevant] | ULJE BILJNO JESTIVO ZVIJEZ.1 L [relevant]
+nin,šećer,hit,40,,RUM ŠEĆER 10 g DOLCELA [relevant] | LIMUN ŠEĆER 10 g DOLCELA [relevant] | RUM SECER 10 G DR OETKER [relevant]
+nin,brašno,hit,28,,BRAŠNO GLATKO 1KG T! [relevant] | BRASNO T-550 1 KG GLATKO TENA [relevant] | BRAŠNO OŠTRO 1KG T! [relevant]
+nin,paprika mljevena,hit,28,,PAPRIKA KOT.S AROMOM DIMA 25 g [unjudged] | PAPRIKA MLJ. SLATKA 100 g [relevant] | ZAČIN PAPRIKA MLJEV.ŠAFRAM 25g [relevant]
+nin,pelene,hit,49,,PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PELENE 50/1 NANNY'S BABY MIDI [relevant] | PELENE 50/1 NANNY'S BABY MAXI [relevant]
+nin,deterdžent,hit,76,,"ARIEL DETERDŽENT M.SPRING 6 PRANJA 330 g [relevant] | DET. OPAL PASTA 375 ml [unjudged] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+nin,toaletni papir,hit,32,,TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | VL.TOALETNI PAPIR LOVELY 60/1 [relevant] | SOFTY TOALETNI PAPIR 8 ROLA 110 LISTICA 3 SLOJA ULTRA SOFT [relevant]
+nin,riža,hit,63,,RIŽA DUGO ZRNO 800g T! [relevant] | SNACK RIŽA 100 g NATUREL [relevant] | RIŽA SPAR DUGO ZRNO 1 kg [relevant]
+nin,banane,hit,47,,CHOCO BANANA 17 g T! [relevant] | CHOCO BANANA 17 g KANDIT [relevant] | BOM. PUC PUC 5 g BANANA [relevant]
+nin,voda,hit,199,,"VODA NEGAZ.0,25 L STUDENA PET [relevant] | VODA NEGAZ.1,5 L SARA [relevant] | JAMNICA 1 l [relevant]"
+novi-marof,mlijeko,hit,124,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+novi-marof,kruh,hit,77,,Kruh ciabatta 300 g [relevant] | Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant]
+novi-marof,jaja,hit,68,,JAJA K PLUS M 10/1 GASTRO [relevant] | UKR.TRAKA JAJE [relevant] | Jaja [relevant]
+novi-marof,kava,hit,200,,"KAVA CAPP. Z BREGOV 250 ml [relevant] | Barcaffe mljevena kava, 175g [relevant] | KAVA BARCAFFE BIJE. KAVA 160 g [relevant]"
+novi-marof,ulje,hit,121,,Zora Suncokretovo ulje [relevant] | Suncokretovo ulje [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant]
+novi-marof,šećer,hit,44,,RUM ŠEĆER 10 g DOLCELA VREĆICA [relevant] | LIMUN ŠEĆER 10 g PODRAVKA [relevant] | Šećer u prahu [relevant]
+novi-marof,brašno,hit,31,,KOKOS BRAŠNO 100g ZORELA [relevant] | KOKOS BRAŠNO 100g NATURA [relevant] | Integralno brašno [relevant]
+novi-marof,paprika mljevena,hit,27,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant]
+novi-marof,pelene,hit,52,,PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PAMPERS PELENE PREMIUM CARE.S2 23KOM [relevant] | OC VIOLETA PEL.AIR DRY MAXI4 JUMB 60KOM [unjudged]
+novi-marof,deterdžent,hit,99,,DET PERFEKTE WASCHE ZELENI 4.305L=123PR [unjudged] | Tekući deterdžent 44pr. SK4 [relevant] | DET MERI MERINO COLOR 4L [unjudged]
+novi-marof,toaletni papir,hit,35,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL. CEBA ECONOMY 10/1 2-SLOJ. [relevant] | TOALETNI PAPIR 3-SL 10KOM CEBA [relevant]
+novi-marof,riža,hit,70,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant] | RIŽA 1 kg PARBOILED TOJETO [relevant]
+novi-marof,banane,hit,48,,BANANA KG. [relevant] | Mullermilch Zero banana [relevant] | Banana baby kom [relevant]
+novi-marof,voda,hit,290,,"VODA STUDENA 0,25 L [relevant] | VODA PRIRODNA MINERALNA NEGAZIRANA ZALA 0,5L PET [relevant] | VODA PRIRODNA MINERALNA NEGAZIRANA ZALA 1,5L PET [relevant]"
+novigrad-2,mlijeko,hit,114,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO K PLUS TRAJNO 2.8% 1L [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]
+novigrad-2,kruh,hit,70,,KRUH BIJELI PS 500 G OHO [relevant] | KRUH CORNY SMR 406 g [relevant] | KRUH SELJACKI 410 G [relevant]
+novigrad-2,jaja,hit,57,,JAJA PLODINE PODNI M 10/1 [relevant] | EMOJI JAJA [relevant] | JAJA PLODINE M 6/1 [relevant]
+novigrad-2,kava,hit,177,,BARCAFFE BLACK & EASY 8g [relevant] | KAVA CREMA 2GO STICK 9 G [relevant] | KAVA BARCAFFE CLASIC 175G [relevant]
+novigrad-2,ulje,hit,75,,ULJE SU 1 L TENA CEPIN [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant] | SUNCOKRETOVO ULJE 1 L OHO [relevant]
+novigrad-2,šećer,hit,40,,LIMUN SECER 10 G DOLCELA [relevant] | RUM SECER 10 G DR OETKER [relevant] | ŠEĆER U PRAHU 200g SWEET CHEF [relevant]
+novigrad-2,brašno,hit,28,,KOKOS 200 G KRESTO [unjudged] | BRASNO T-550 GLATKO 1 KG BELJE [relevant] | KOKOS BRAŠNO 200g SWEET CHEF [relevant]
+novigrad-2,paprika mljevena,hit,23,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA MLJ. SLATKA 100 g [relevant]
+novigrad-2,pelene,hit,47,,VL MAR PAMPERS 99%WATER S TOUCH 60/1 [relevant] | PEL KUPANJE PAMPERS 3 6-11kg 12/1 [relevant] | PEL KUPANJE PAMPERS 5 14+kg 10/1 [relevant]
+novigrad-2,deterdžent,hit,80,,"ARIEL DETERDŽENT M.SPRING 6 PRANJA 330 g [relevant] | OPAL KREM DETERDZENT 375 ML [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+novigrad-2,toaletni papir,hit,34,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALET PAP NUVOLETTE 10/1 3 sl D [relevant]
+novigrad-2,riža,hit,61,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant] | RIZA LONG GRAIN 900 G GALLO [relevant]
+novigrad-2,banane,hit,46,,KREM BANANA 17GR [relevant] | BOM. PUC PUC 5 g BANANA [relevant] | BANANA SNIŽENJE [relevant]
+novigrad-2,voda,hit,196,,"VODA MINERALNA SARA 1.5L [relevant] | VODA CETINA 1,5 L PET [relevant] | VODA CETINA 0,5 L PET [relevant]"
+novo-seliste,mlijeko,miss_empty,198,,
+novo-seliste,kruh,miss_empty,158,,
+novo-seliste,jaja,hit,41,,IGR FIG KAPIBARA ZLATNO JAJE [relevant] | ČOKOLADNO JAJE KINDER 20G [irrelevant]
+novo-seliste,kava,hit,140,,KAVA JUBILARNA 250G [relevant] | ŠALICA KAVA SUVENIR [irrelevant] | SUVENIR ŠALICA ZA KAVU [irrelevant]
+novo-seliste,ulje,miss_irrelevant,22,,ETERIČNO ULJE 10ML LAVANDA [irrelevant] | ETERIČNO ULJE 10ML GROŽĐE [irrelevant] | ETERIČNO ULJE 10ML MASLINA [irrelevant]
+novo-seliste,šećer,miss_empty,210,,
+novo-seliste,brašno,miss_empty,71,,
+novo-seliste,paprika mljevena,miss_irrelevant,112,,ČIPI ČIPS PAPRIKA 120 G [irrelevant]
+novo-seliste,pelene,miss_empty,113,,
+novo-seliste,deterdžent,miss_empty,105,,
+novo-seliste,toaletni papir,miss_empty,99,,
+novo-seliste,riža,unjudged,53,,KRIŽALJKA KVIZ KOMPLET [unjudged] | OGLEDALO TURIZAM ZAGREB [unjudged] | KEMIJSKA ZEN PEN TURIZAM [unjudged]
+novo-seliste,banane,hit,33,,POD VUSE SINGLE BANANA ICE 20MG [relevant] | E-CIG VUSE 1000 BANANA ICE 20MG [relevant] | DESERT CORNY BIG - BANANA 50g [irrelevant]
+novo-seliste,voda,hit,34,,"VODA JANA KIDS 0,33L [relevant] | VODA JANA 0,5L [relevant] | VODA JAMNICA GAZIRANA MILD 0,5L [relevant]"
+novska,mlijeko,hit,132,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+novska,kruh,hit,83,,"KRUH GRAHAM 500g*HVAR [relevant] | KRUH BIJELI 600g*VIS [relevant] | GAVZA*OTOČKI KRUH 0,7 [relevant]"
+novska,jaja,hit,77,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+novska,kava,hit,217,,KAVA GOLDEN 200g [relevant] | KAVA MLJEVENA ZLATNA DZEZVA 200 G [relevant] | KAVA BRAZIL 200g [relevant]
+novska,ulje,hit,141,,ULJE SUNCOKRET 1l*KOGO [relevant] | Zora Suncokretovo ulje [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+novska,šećer,hit,47,,DOLCELA RUM-SECER 10 G [relevant] | LIMUN ŠEĆER 10 g PODRAVKA [relevant] | RUM SECER 10 G DR OETKER [relevant]
+novska,brašno,hit,33,,BRASNO T-550 1 KG GLATKO TENA [relevant] | BRAŠNO GLATKO T550 1kg*TENA [relevant] | BRASNO PSENICNO OSTRO T-400 1 KG BELJE [relevant]
+novska,paprika mljevena,hit,28,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA MLJEVENA S AROMOM DIMA 25 G KOTANYI [relevant]
+novska,pelene,unjudged,57,,PEL VIOLETA AD MAXI 4 7-18kg 60/1 [unjudged] | PEL VIOLETA AD JUNIOR 5 11-25kg 52/1 [unjudged] | PEL VIOLETA AD JUNIOR PLUS 6 16+kg 48/1 [unjudged]
+novska,deterdžent,hit,98,,"BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+novska,toaletni papir,hit,42,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOAL. PAP. VIOLETA BRESKVA 3-SL 10 kom [relevant]
+novska,riža,hit,74,,Konjak riža [relevant] | RIŽA DUGO ZRNO 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant]
+novska,banane,hit,54,,CHOCO BANANA 18g*TREND [relevant] | BANANA KG. [relevant] | PAGO BANANA 0.2(12) [relevant]
+novska,voda,hit,433,,"BOCA VODA 0.33 (20) [relevant] | VODA LEDA 0,5l [relevant] | VODA LEDA 1,5l [relevant]"
+ogulin,mlijeko,hit,130,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+ogulin,kruh,hit,112,,SAVICA*CRNI KRUH 500g [relevant] | KRUH GRAHAM 500g*HVAR [relevant] | KRUH BIJELI 600g*VIS [relevant]
+ogulin,jaja,hit,74,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+ogulin,kava,hit,213,,KAVA GOLDEN 200g [relevant] | KAVA MLJEVENA ZLATNA DZEZVA 200 G [relevant] | KAVA BRAZIL 200g [relevant]
+ogulin,ulje,hit,124,,ULJE SUNCOKRET 1l*KOGO [relevant] | Zora Suncokretovo ulje [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+ogulin,šećer,hit,48,,LIMUN ŠEĆER 10g [relevant] | RUM SECER 10 G DR OETKER [relevant] | LIMUN SECER 10 G DR OETKER [relevant]
+ogulin,brašno,hit,38,,BRAŠNO GLATKO T550 1kg*TENA [relevant] | BRAŠNO T-550 GLATKO 1kg [relevant] | BRASNO PSENICNO T-550 1 KG OSTRO TENA [relevant]
+ogulin,paprika mljevena,hit,32,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA MLJEVENA S AROMOM DIMA 25 G KOTANYI [relevant]
+ogulin,pelene,hit,68,,"PAMPERS PELENE PREMIUM CARE.S2 23KOM [relevant] | OC VIOLETA PEL. AIR DRY JUN.PLUS 6,48KOM [unjudged] | PAMPERS PANTS 5, 48 KOM (12-17 KG) [relevant]"
+ogulin,deterdžent,hit,108,,"OPAL 375ML KREM DETERDŽENT [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+ogulin,toaletni papir,hit,40,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged]
+ogulin,riža,hit,76,,Konjak riža [relevant] | RIŽA DUGO ZRNO 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant]
+ogulin,banane,hit,53,,CHOCO BANANA 18g*TREND [relevant] | BANANA KG. [relevant] | Banana [relevant]
+ogulin,voda,hit,237,,"VODA CETINA 0,5 L PET [relevant] | JAMNICA 1 l [relevant] | VODA JANA 0,33 l [relevant]"
+opatija,mlijeko,hit,136,,"MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJ. UHT 2,8% JUNIOR DU.0,2 L [unjudged]"
+opatija,kruh,hit,82,,PARTY KRUH 220 G [relevant] | Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant]
+opatija,jaja,hit,73,,JAJA M 6/1 TOMAŽIN [relevant] | JAJA PLODINE M 6/1 [relevant] | JAJA L 6/1 TOMAŽIN [relevant]
+opatija,kava,hit,208,,KAVA TO GO MINUTE B KOM [relevant] | LEDENA KAVA 230 ML MARESI [relevant] | KAVA BARCAFFE 100 g [relevant]
+opatija,ulje,hit,131,,ULJE SU 1 L TENA CEPIN [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant] | SUNCOKRETOVO ULJE 1 L OHO [relevant]
+opatija,šećer,hit,43,,LIMUN ŠEĆER 10 g DOLCELA [relevant] | RUM SECER 10 G DR OETKER [relevant] | LIMUN SECER 10 G DR OETKER [relevant]
+opatija,brašno,hit,38,,BRAŠNO GLATKO 1KG T! [relevant] | BRAŠNO OŠTRO 1KG T! [relevant] | BRASNO PSENICNO OSTRO T-400 1 KG BELJE [relevant]
+opatija,paprika mljevena,hit,30,,PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA KOT.S AROMOM DIMA 25 g [unjudged] | PAPRIKA MLJ. LJUTA 100 g TO JE TO ŠAFRA [relevant]
+opatija,pelene,hit,58,,PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PAMPERS PELENE GACICE SPLASH.VEL.3.12/1 [relevant] | PAMPERS PELENE GACICE SPLASH.VEL.4.11/1 [relevant]
+opatija,deterdžent,hit,94,,"DETERDŽENT OPAL 375 ml [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+opatija,toaletni papir,hit,38,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOALETNI PAPIR BRAVO 2 SL.6/1 MAXI [relevant] | PAPIR TOALETNI 8/1 ZEWA CARE [relevant]
+opatija,riža,hit,79,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA DUGO ZRNO 800g T! [relevant] | RIŽA BASMATI K PLUS 500g [relevant]
+opatija,banane,hit,51,,CHOCO BANANA 17 g T! [relevant] | BIG CORNY CHOCOLATE-BANANA [relevant] | FRUTEK NEKTAR BANANA 125ML [relevant]
+opatija,voda,hit,280,,"VODA NEGAZ.0,25 L STUDENA PET [relevant] | VODA MINERALNA SARA 1.5L [relevant] | JAMNICA 1 l [relevant]"
+orebic,mlijeko,hit,128,,"MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJ.JUNIOR 0,2 l DU [unjudged]"
+orebic,kruh,hit,83,,"KRUH BIJELI 600g*VIS [relevant] | GAVZA*OTOČKI KRUH 0,7 [relevant] | KRUH LASTOVAC 700g*LASTOVO [relevant]"
+orebic,jaja,hit,72,,JAJA M 10/1 [relevant] | JAJA M 30/1 [relevant] | JAJA PLODINE M 6/1 [relevant]
+orebic,kava,hit,189,,KAVA CREMA 2GO STICK 9 G [relevant] | KAVA GOLDEN 200g [relevant] | ČOK.DELIC.KAVA 126 g [relevant]
+orebic,ulje,hit,99,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | ULJE SUNCOK.1L [relevant]
+orebic,šećer,hit,42,,RUM ŠEĆER 10 g DOLCELA [relevant] | LIMUN ŠEĆER 10 g DOL CELA [relevant] | ŠEĆER U PRAHU 200 g ULTRA [relevant]
+orebic,brašno,hit,31,,KOKOS BRASNO 200 G NATURA [relevant] | BRAŠNO GLATKO 1KG T! [relevant] | BRAŠNO OŠTRO 1KG T! [relevant]
+orebic,paprika mljevena,hit,26,,PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA MLJ. SLATKA 100 g [relevant] | PAPRIKA MLJEV. 100 g FRANCK [relevant]
+orebic,pelene,hit,51,,H.H. PELENE 54 KOM [relevant] | PELENE 50/1 NANNY'S BABY MIDI [relevant] | PELENE 50/1 NANNY'S BABY MAXI [relevant]
+orebic,deterdžent,hit,96,,"DET. OPAL PASTA 375 ml [unjudged] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+orebic,toaletni papir,hit,37,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | PAPIR TOAL. 10/1 3SL. VIOLET [relevant]
+orebic,riža,hit,73,,ČOK.RIŽA 75 g ULTRA [relevant] | RIŽA DUGO ZRNO 1kg [relevant] | RIŽA DUGO ZRNO 800g T! [relevant]
+orebic,banane,hit,49,,CHOCO BANANA 17 g T! [relevant] | CHOCO BANANA 18g*TREND [relevant] | BANANA II.KL [relevant]
+orebic,voda,hit,211,,"KALA PRIRODNA IZVORSKA VODA 0,5L [relevant] | VODA CETINA 1,5 L PET [relevant] | VODA CETINA 0,5 L PET [relevant]"
+osijek,mlijeko,hit,193,,"DUKAT JUNIOR MLIJEKO CLASSIC 0.2L [relevant] | Trajno mlijeko 2,8% [relevant] | 1L FARMER MLIJEKO 2,8% [relevant]"
+osijek,kruh,hit,122,,SEOSKI KRUH 450g. [relevant] | Krumpirov kruh 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant]
+osijek,jaja,hit,119,,Jaja [relevant] | JAJA PLODINE M 6/1 [relevant] | PLASTIČNA JAJA [relevant]
+osijek,kava,hit,303,,KAVA-CTG (1) [relevant] | KAVA BARCAFFE 100 g [relevant] | KAVA KLASIK 250g [relevant]
+osijek,ulje,hit,250,,Zora Suncokretovo ulje [relevant] | 1L TENA SUNCOKRETOVO ULJE [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant]
+osijek,šećer,hit,75,,DOLCELA RUM-SECER 10 G [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant] | 1KG AGRAGOLD BIJ KRIST ŠEĆER [relevant]
+osijek,brašno,hit,66,,KOKOS 200 G KRESTO [unjudged] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | KOKOS BRAŠNO 100g ZORELA [relevant]
+osijek,paprika mljevena,hit,44,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV SLATKA 100 G SPICE CHEF (20) [relevant] | PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant]
+osijek,pelene,hit,83,,Ninjamas Pelene gaćice Space jp S7 10/1 [relevant] | Ninjamas Pelene gaćice Heart jp S7 10/1 [relevant] | Ninjamas Pelene gaćice Space jp S8 9/1 [relevant]
+osijek,deterdžent,hit,167,,"375ML OPAL KREM DETERDŽENT [relevant] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+osijek,toaletni papir,hit,58,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL. PAP. VIOLETA ECONOMY 2-SL 8 kom [relevant] | TOAL CEBA 10/1 2 SL.ECONOMY [relevant]
+osijek,riža,hit,115,,Konjak riža [relevant] | 1KG RIOPAK RIŽA DUGO ZRNO PVC [relevant] | RIŽA DUGOZRNATA 1kg [relevant]
+osijek,banane,hit,70,,AROMA BANANA 15 ml. AROMAR [relevant] | MINI BANANA 250G [relevant] | Mini banana 250g [relevant]
+osijek,voda,hit,367,,"Studena neg.voda 0,25 l PET sport.čep [relevant] | 0,5L JANA VODA PET [relevant] | 1,0L JANA VODA PET [relevant]"
+plaski,mlijeko,hit,103,,"MIA MILL UHT MLIJEKO 2,5% mm 1L [relevant] | MLIJEKO 2,8% HDPE vitD DUKAT 1 l [relevant] | MLIJEKO 2,8% vitD DUKAT 1 l [relevant]"
+plaski,kruh,hit,61,,KRUH HRSKAVO ZLATO PAN PEK 420 g [relevant] | LOVAČKI KRUH 400G ŽITOPROIZVOD [relevant] | KRUH RAŽENI MIJEŠANI 700 g [relevant]
+plaski,jaja,hit,63,,JAJA A KLASA RAZRED M GALA [relevant] | JAJE 13 cm [relevant] | JAJA U GNIJEZDU 10cm OFFERTISS. [relevant]
+plaski,kava,hit,154,,KAVA MLJ. FRANCK CREMA 9 g [relevant] | KAVA BRAZIL 200G (20) [relevant] | KAVA ARABESCA 175g MINAS [relevant]
+plaski,ulje,hit,50,,ULJE SUNCOKRET VITALLY 1L (15) [relevant] | ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE BILJNO ZVIJEZDA 1 l [relevant]
+plaski,šećer,hit,35,,RUM ŠEĆER 10 g PODRAVKA (50) [relevant] | LIMUN ŠEĆER 10 g (50) PODRAVKA [relevant] | ŠEĆER U PRAHU 200g FINETA [relevant]
+plaski,brašno,hit,29,,BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | KOKOS BRAŠNO 100 g ŠAFRAM (12) [relevant] | BRAŠNO OŠTRO T-400 PODRAVKA 1 kg [relevant]
+plaski,paprika mljevena,hit,21,,PAPRIKA MLJ. SLATKA 100 g [relevant] | PAPRIKA LJUTA ŠAFRAM 100g [unjudged] | PAPRIKA MLJ.ZAČ.SL.200 g ŠAFRAM (16) [relevant]
+plaski,pelene,hit,45,,PELENE TENERA MINI 3-6 KG 30 KOM (6) [relevant] | PELENE TENERA NEW PREM.MAXI PLUS 9-20KG 54 KOM (4) [relevant] | PELENE TENERA MIDI 5-9 KG 74 KOM (4) [relevant]
+plaski,deterdžent,hit,89,,"ČELIČNA VUNA S DETERDŽENTOM 6/1 L BPSMATTOM [relevant] | FAKS COLOR CAPS 14 kom (8) SAPONIA [relevant] | PERSIL POWDER UNIVERSAL 1,10kg [relevant]"
+plaski,toaletni papir,hit,49,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALET PAP NUVOLETTE 10/1 3 sl D [relevant]
+plaski,riža,hit,72,,RIŽA DUGO ZRNO 1/1 RIO-PAK VREĆ. (20) [relevant] | RIŽA DUGO ZRNO (VREĆICA) KRESTO 1 KG (12) [relevant] | RIŽA NTL 1kg DUGO ZRNO RIO-PAK [relevant]
+plaski,banane,hit,60,,KREM BANANA 17 G (250) $ CONVOCO [relevant] | CHOCO BANANA 18 g (49) [relevant] | BOM. PUC PUC 5 g BANANA [relevant]
+plaski,voda,hit,340,,BOCA VODA 1/1 NOVA JAMNICA [relevant] | VODA LEDA 0.50 L PET (12) [relevant] | VODA LEDA 1.50 L PET (6) [relevant]
+pozega,mlijeko,hit,187,,"Milkland trajno mlijeko 2,8% [relevant] | Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+pozega,kruh,hit,395,,SEOSKI KRUH 450g. [relevant] | Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant]
+pozega,jaja,hit,243,,Jaja [relevant] | JAJA SPAR M RAZRED 6/1 [relevant] | Gala Jaja iz podnog uzgoja [relevant]
+pozega,kava,hit,270,,KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | KAVA KLASIK 250g [relevant] | BARCAFE MLJEVENA KAVA 175g [relevant]
+pozega,ulje,hit,174,,BIBO DJ.VL.MARAMICE MASLIN.ULJE 60/1 [relevant] | Zora Suncokretovo ulje [relevant] | Tena Ulje suncokretovo 1 l_OC [relevant]
+pozega,šećer,hit,58,,Dolcela Rum - šećer 10 g [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant] | Agragold Šećer kristal 1kg_OC [relevant]
+pozega,brašno,hit,50,,KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | KOKOS BRAŠNO 100g ZORELA [relevant] | BRAŠNO OD KOKOSA 200g [relevant]
+pozega,paprika mljevena,hit,42,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA LJUTA 100 g TOJETO [unjudged] | PAPRIKA MLJ. SLATKA 100 g TO JE TO NTL [relevant]
+pozega,pelene,hit,87,,PAMPERS PANTS NIGHT 4 -25 KOM [relevant] | PAMPERS PANTS NIGHT 6 -19 KOM [relevant] | PELENE PRETTY BABY JUNIOR 44/1 [relevant]
+pozega,deterdžent,hit,1140,,"DET. GREEN LINE 3 KG [unjudged] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+pozega,toaletni papir,hit,46,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL CEBA 10/1 2 SL.ECONOMY [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged]
+pozega,riža,hit,107,,Konjak riža [relevant] | ČOKOL MIKAD 75 g RIŽA [relevant] | FRUTEK BRESKVA/RIŽA 190g [relevant]
+pozega,banane,hit,55,,AROMA AROM. 15 ml BANANA [relevant] | BANANA KG. [relevant] | Banana baby kom [relevant]
+pozega,voda,hit,366,,"STUDENA 0,25 PET SPORT ČEP [relevant] | SARA 1,5L PVC [unjudged] | MIN VODA RADENSKA 1L GAZ POV AMB [relevant]"
+pregrada,mlijeko,hit,129,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO 2.8% 200 ML VINDIJA [relevant]
+pregrada,kruh,hit,81,,Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant] | BAKIN KRUH 405 G [relevant]
+pregrada,jaja,hit,69,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+pregrada,kava,hit,217,,KAVA GOLDEN 200g [relevant] | KAVA BRAZIL 200g [relevant] | KAVA GOLDEN 500g [relevant]
+pregrada,ulje,hit,1230,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | ULJE SU 1 L TENA CEPIN [relevant]
+pregrada,šećer,hit,44,,RUM ŠEĆER 10g PODRAVKA [relevant] | RUM SECER 10 G DR OETKER [relevant] | LIMUN SECER 10 G DR OETKER [relevant]
+pregrada,brašno,hit,160,,BRAŠNO GLATKO T550 1kg*TENA [relevant] | BRASNO PSENICNO OSTRO T-400 1 KG BELJE [relevant] | BRAŠNO T-550 GLATKO 1kg [relevant]
+pregrada,paprika mljevena,hit,144,,PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | KOTANYI PAPRIKA AROMA DIMA 25g [unjudged] | PAPRIKA LJUTA ČILI ŠAFRAM 25g [unjudged]
+pregrada,pelene,hit,60,,%PAMPERS PREMIUM PELENE GAC. VP S4 38/1 [relevant] | PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PAMPERS PREMIUM C.PELENE SM.PACK 0-30/1 [relevant]
+pregrada,deterdžent,hit,93,,"OPAL 375ML KREM DETERDŽENT [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+pregrada,toaletni papir,hit,44,,OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged] | TOALETNI PAPIR COMFORT 16/1 3sl.*PALOMA [relevant] | TOALETNI PAPIR FLOWER 12/1 3sl*PALOMA [relevant]
+pregrada,riža,hit,75,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant] | RIZA RIO PAK DUGO ZRNO 1 KG PVC [relevant]
+pregrada,banane,hit,48,,CHOCO BANANA 18g*TREND [relevant] | Banana baby kom [relevant] | BANANA SNIŽENJE [relevant]
+pregrada,voda,hit,157,,"VODA STUDENA 0,25 L [relevant] | VODA MINERALNA SARA 1.5L [relevant] | JAMNICA 1 l*STAKLO [relevant]"
+prelog,mlijeko,hit,148,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+prelog,kruh,hit,94,,Kruh ciabatta 300 g [relevant] | KRUH KRUMPIROV 420 g [relevant] | KRUH SELJACKI 410 G [relevant]
+prelog,jaja,hit,229,,JAJA SPAR M RAZRED 6/1 [relevant] | Gala Jaja iz podnog uzgoja [relevant] | JAJA PLODINE PODNI M 10/1 [relevant]
+prelog,kava,hit,205,,BARCAFFE 100g [relevant] | BARCAFFE PERFETTO LATTE 160g [relevant] | BARCAFE MLJEVENA KAVA 175g [relevant]
+prelog,ulje,hit,126,,Zora Suncokretovo ulje [relevant] | ULJE SU 1 L TENA CEPIN [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant]
+prelog,šećer,hit,45,,ŠEĆER MLJEVENI 250 g SRP FRANCK [relevant] | Šećer u prahu [relevant] | Smeđi šećer [relevant]
+prelog,brašno,hit,35,,KOKOS 200 G KRESTO [unjudged] | BRASNO PSENICNO OSTRO T-400 1 KG BELJE [relevant] | KOKOS BRAŠNO 100g ZORELA [relevant]
+prelog,paprika mljevena,hit,30,,PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA LJUTA 100 g TOJETO [unjudged] | PAPRIKA MLJ. SLATKA 100 g TO JE TO NTL [relevant]
+prelog,pelene,hit,55,,"PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PAMPERS PELENE PREMIUM CARE.S2 23KOM [relevant] | OC VIOLETA PEL. AIR DRY JUN.PLUS 6,48KOM [unjudged]"
+prelog,deterdžent,hit,110,,"GREEN LINE 3kg DETERDŽENT [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+prelog,toaletni papir,hit,41,,TOAL. CEBA ECONOMY 10/1 2-SLOJ. [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged] | TOAL. PAPIR CEBA 3SL 10/1 EURO ROSA [relevant]
+prelog,riža,hit,77,,FRUTEK BRESKVA/RIŽA 190g [relevant] | RIŽA DUGO ZRNO 1kg [relevant] | RIŽA DUGO ZRNO 1kg LARA [relevant]
+prelog,banane,hit,50,,BIG CORNY CHOCOLATE-BANANA [relevant] | FRULLA JABUKA BANANA 100g [relevant] | FRUTEK NEKTAR BANANA 125ML [relevant]
+prelog,voda,hit,184,,"STUDENA 0,25 PET SPORT ČEP [relevant] | RADENSKA VODA 1/1 [relevant] | JANA KIDS 0,33L [relevant]"
+pula,mlijeko,hit,185,,"1L FARMER MLIJEKO 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+pula,kruh,hit,146,,SEOSKI KRUH 450g. [relevant] | KRUH KRUMPIROV 420 g [relevant] | BAKIN KRUH 405 G [relevant]
+pula,jaja,hit,118,,JAJA M 10/1 [relevant] | JAJA M 30/1 [relevant] | JAJA U KOŠARI [relevant]
+pula,kava,hit,294,,KAVA-CTG (1) [relevant] | KAVA BARCAFFE 100 g [relevant] | KAVA GOLDEN 200g [relevant]
+pula,ulje,hit,239,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | 1L TENA SUNCOKRETOVO ULJE [relevant]
+pula,šećer,hit,77,,DOLCELA RUM-SECER 10 G [relevant] | LIMUN SECER 10 G DOLCELA [relevant] | SECER BIJELI 1 KG VIRO [relevant]
+pula,brašno,hit,56,,KOKOS 200 G KRESTO [unjudged] | BRAŠNO GLATKO 1KG T! [relevant] | BRAŠNO ULTRA PLUS1/1 [relevant]
+pula,paprika mljevena,hit,37,,PAPRIKA MLJEV SLATKA 100 G SPICE CHEF (20) [relevant] | PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant]
+pula,pelene,hit,80,,PW Pelene jednok. crne S [relevant] | Ninjamas Pelene gaćice Space jp S7 10/1 [relevant] | Ninjamas Pelene gaćice Heart jp S7 10/1 [relevant]
+pula,deterdžent,hit,127,,DETERDŽENT 500 ml BR EL NARANČA [relevant] | DET. OPAL PASTA 375 ml [unjudged] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant]
+pula,toaletni papir,hit,65,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOALETNI PAPIR PERFEX 3-SL. 10 M (8) [relevant] | Paloma Toal.papir 3sl.Soft & Strong12/1 [relevant]
+pula,riža,hit,117,,RIŽA DUGO ZRNO 800g T! [relevant] | 1KG RIOPAK RIŽA DUGO ZRNO PVC [relevant] | RIŽA DUGOZRNATA 1kg [relevant]
+pula,banane,hit,69,,MINI BANANA [relevant] | Banana baby kom [relevant] | BANANA SNIŽENJE [relevant]
+pula,voda,hit,334,,"LEDA VODA 1,5L PET [relevant] | LEDA VODA 1L PET [relevant] | LEDA VODA 0,5L PET [relevant]"
+rakovica,mlijeko,hit,105,,"MLIJEKO 2,8% mm ZBREGOV 0,2 l [relevant] | MLIJEKO MILKLAND2,8%mm 1l [relevant] | MLIJEKO UHT 3,2% mm 500ml*MEGGLE [relevant]"
+rakovica,kruh,hit,63,,SAVICA*CRNI KRUH 500g [relevant] | KRUH GRAHAM 500g*HVAR [relevant] | KRUH KOPRIVA 500g*PARK [relevant]
+rakovica,jaja,hit,53,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+rakovica,kava,hit,162,,KAVA 18 g [relevant] | KAVA CREMA MLJEVENA 9 g FRANCK [relevant] | KAVA MLJ. COFFEE&GO JUBILARNA ORIG. 9 g [relevant]
+rakovica,ulje,hit,73,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | ULJE BILJNO ZVIJEZDA 1 l [relevant]
+rakovica,šećer,hit,35,,"KAVA INST. NESCAFFE 3U1 BR. SUG. 16,5 g [unjudged] | RUM ŠEĆER 10 g DOLCELA [relevant] | LIMUN ŠEĆER 10 g DOLCELA [relevant]"
+rakovica,brašno,hit,25,,BRAŠNO GLATKO 1KG T! [relevant] | BRAŠNO OŠTRO 1KG T! [relevant] | BRAŠNO GLATKO T550 1kg*TENA [relevant]
+rakovica,paprika mljevena,hit,19,,PAPRIKA MLJ. SLATKA 100 g [relevant] | PAPRIKA LJUTA 100g*ŠAFRAM [unjudged] | ZAČIN PAPRIKA MLJ.100 g FRANCK [relevant]
+rakovica,pelene,hit,50,,%PAMPERS PREMIUM PELENE GAC. VP S4 38/1 [relevant] | PAMPERS PREMIUM C.PELENE SM.PACK 0-30/1 [relevant] | PAMPERS PELENE PREMIUM CARE.S2 23KOM [relevant]
+rakovica,deterdžent,hit,85,,"KREM DETERDŽENT 375 ml OPAL [relevant] | BECUTAN TEKUĆI DETERDŽENT 1L [relevant] | DET. VIOLETA COLOR 2,7 l [unjudged]"
+rakovica,toaletni papir,hit,31,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged]
+rakovica,riža,hit,60,,RIŽA DUGO ZRNO 800g T! [relevant] | FRUTEK KAŠ.BRES/RIŽA 190 g [relevant] | RIŽA GALLO CLASSICO 1000g [relevant]
+rakovica,banane,hit,44,,CHOCO BANANA 17 g T! [relevant] | CHOCO BANANA 18g*TREND [relevant] | FRUTEK NEKTAR BANANA 125ML [relevant]
+rakovica,voda,hit,185,,"PRIRODNA VODA 1,5l*DANA [relevant] | VODA NEGAZ.1,5 L SARA [relevant] | VODA LEDA 0,5l [relevant]"
+rijeka,mlijeko,hit,197,,"Trajno mlijeko 2,8% [relevant] | ACIDOFILNO MLIJEKO 200G [relevant] | Dukat Mlijeko traj.Junior2,8% 0,2L TETRA [relevant]"
+rijeka,kruh,hit,153,,KRUH KRUMPIROV 400G [relevant] | KRUH GRAHAM 450G [relevant] | BRAČKI KRUH 300G [relevant]
+rijeka,jaja,hit,131,,JAJA M 10/1 [relevant] | JAJA M 30/1 [relevant] | EMOJI JAJA [relevant]
+rijeka,kava,hit,331,,FRANCK CREMA MLJEVENA KAVA 9 g [relevant] | KAVA BARCAFFE 100 g [relevant] | KAVA GOLDEN 200g [relevant]
+rijeka,ulje,hit,284,,ULJE SUNCOKRET 1l*KOGO [relevant] | Zora Suncokretovo ulje [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+rijeka,šećer,hit,89,,DOLCELA RUM-SECER 10 G [relevant] | Dr. Oetker šećer s aromom limuna 10 g [relevant] | SECER BIJELI 1 KG VIRO [relevant]
+rijeka,brašno,hit,51,,KOKOS 200 G KRESTO [unjudged] | BRAŠNO GLATKO 1KG T! [relevant] | BRAŠNO OŠTRO 1KG T! [relevant]
+rijeka,paprika mljevena,hit,40,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | Kotanyi paprika s aromom dima 25 g [unjudged]
+rijeka,pelene,hit,95,,Ninjamas Pelene gaćice Space jp S7 10/1 [relevant] | Ninjamas Pelene gaćice Heart jp S7 10/1 [relevant] | Ninjamas Pelene gaćice Space jp S8 9/1 [relevant]
+rijeka,deterdžent,hit,168,,"BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+rijeka,toaletni papir,hit,90,,Paloma Toal.papir 3sl.Soft & Strong12/1 [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged] | PAPIR TOAL.8/1 VIOLETA 2SL [relevant]
+rijeka,riža,hit,125,,RIZA 500 G U VRECICI (4X125G) KRESTO [relevant] | RIŽA DUGO ZRNO 800g T! [relevant] | RIŽA DUGO ZRNO 1/1 [relevant]
+rijeka,banane,hit,75,,KREM BANANA 17GR [relevant] | BANANA SNIŽENA [relevant] | AROMA BANANA 15 ML [relevant]
+rijeka,voda,hit,405,,"LEDA VODA 1,5L PET [relevant] | KALA PRIRODNA IZVORSKA VODA 0,5L [relevant] | VODA VITEA 1,5L [relevant]"
+rovinj,mlijeko,hit,156,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO K PLUS TRAJNO 2.8% 1L [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]
+rovinj,kruh,hit,92,,Kruh heljdin 450 g PAK [relevant] | KRUH BIJELI 500g NOSHI [relevant] | KRUH SELJACKI 410 G [relevant]
+rovinj,jaja,hit,86,,EMOJI JAJA [relevant] | JAJA PLODINE M 6/1 [relevant] | JAJA AGROKOKA M 6/1 [relevant]
+rovinj,kava,hit,223,,KAVA JACOBS MONARCH 2G [relevant] | KAVA TO GO MINUTE B KOM [relevant] | FRANCK JUBILARNA MLJEVENA KAVA 175 g [relevant]
+rovinj,ulje,hit,177,,Tena Ulje suncokretovo 1 l_OC [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant] | SUNCOKRETOVO ULJE 1 L OHO [relevant]
+rovinj,šećer,hit,82,,DOLCELA RUM-SECER 10 G [relevant] | LIMUN ŠEĆER 10 g DOLCELA [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant]
+rovinj,brašno,hit,36,,KOKOS 200 G KRESTO [unjudged] | BRAŠNO GLATKO 1KG T! [relevant] | BRAŠNO OŠTRO 1KG T! [relevant]
+rovinj,paprika mljevena,hit,30,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | Kotanyi paprika s aromom dima 25 g [unjudged]
+rovinj,pelene,hit,75,,PELENE 50/1 NANNY'S BABY MAXI+ [relevant] | PELENE 50/1 NANNY'S BABY JUMBO [relevant] | %PAMPERS PELENE GACICE NIGHT VP S4 25KOM [relevant]
+rovinj,deterdžent,hit,103,,"OPAL 375ML KREM DETERDŽENT [relevant] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+rovinj,toaletni papir,hit,44,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | Paloma Toal.papir 3sl.Soft & Strong12/1 [relevant] | PAPIR TOALETNI 8/1 ZEWA CARE [relevant]
+rovinj,riža,hit,83,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA DUGO ZRNO 800g T! [relevant] | RIŽA BASMATI K PLUS 500g [relevant]
+rovinj,banane,hit,63,,CHOCO BANANA 17 g T! [relevant] | AROMA BANANA 15 ML [relevant] | BANANA KG. [relevant]
+rovinj,voda,hit,290,,"JANA KIDS PET 0,33/6 sč [relevant] | Sara negazirana voda 1,5 l PET [relevant] | Cetina Voda prir.miner.negaz.1,5 l PET [relevant]"
+rovisce,mlijeko,hit,94,,"MLIJEKO MILKLAND2,8%mm 1l [relevant] | MLIJEKO TRAJNO 1l 2,8% mm*L [relevant] | MLIJEKO UHT 3,2% mm 500ml*MEGGLE [relevant]"
+rovisce,kruh,hit,55,,SAVICA*CRNI KRUH 500g [relevant] | KRUH GRAHAM 500g*HVAR [relevant] | KRUH KOPRIVA 500g*PARK [relevant]
+rovisce,jaja,hit,47,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+rovisce,kava,hit,157,,KAVA 18 g [relevant] | KAVA MLJ. FRANCK CREMA 9 g [relevant] | KAVA GOLDEN 200g [relevant]
+rovisce,ulje,hit,43,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | ULJE SUNC. SUNČANA POLJA 1 l [relevant]
+rovisce,šećer,hit,31,,ŠEĆER U PRAHU MOJ KOLAČIĆ 200 g [relevant] | ŠEĆER U PRAHU FRANCK 250 g [relevant] | ŠEĆER MOJ KOLAČIĆ 1 kg [relevant]
+rovisce,brašno,hit,25,,BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T550 1kg*TENA [relevant] | BRAŠNO GLATKO TIP-550 BELJE 1 kg KOM [relevant]
+rovisce,paprika mljevena,hit,18,,PAPRIKA MLJ. SLATKA 100 g [relevant] | PAPRIKA LJUTA 100g*ŠAFRAM [unjudged] | DIMLJENA SLATKA MLJEVENA PAPRIKA vr. 70g*PODRAVKA [relevant]
+rovisce,pelene,hit,41,,"PAMPERS PREMIUM PELENE-GAĆICE S4 38 pcs (9-15 kg) [relevant] | PAMPERS PREMIUM PELENE-GAĆICE S6 31 pcs (15 + kg) [relevant] | PELENE DC AIR DRY JUMBO MAXI-4 (7-18kg, 60kom)*VIOLETA [relevant]"
+rovisce,deterdžent,hit,76,,"PERSIL DISCS UNIVE. BOX 13WL LC1 [relevant] | PERSIL POWDER UNIVERSAL 20WL LC [relevant] | DET. VIOLETA COLOR 2,7 l [unjudged]"
+rovisce,toaletni papir,hit,29,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant]
+rovisce,riža,hit,52,,KAŠICA FRUTEK BRESKVA/RIŽA 120 g [relevant] | RIŽA RIZZA 1 kg [relevant] | RIŽA GALLO CLASSICO 1000g [relevant]
+rovisce,banane,hit,38,,CHOCO BANANA 18g*TREND [relevant] | CORNY BIG - BANANA 50g [relevant] | BANANA SNIŽENA kg [relevant]
+rovisce,voda,hit,168,,"PRIRODNA VODA 1,5l*DANA [relevant] | VODA GAZ. STUDENAC 1 l [relevant] | VODA LEDA 0,25l STAKLENKA [relevant]"
+selci-djakovacki,mlijeko,unjudged,87,,"MLIJE TOJETO 1 L TRAJ. 2,8% m.m. [unjudged] | MLIJE DUKAT 1 l TRAJ.2,8%MM [unjudged] | MLIJE DUKAT 1 l TRAJ.2,8% PET [unjudged]"
+selci-djakovacki,kruh,hit,38,,KRUH PEKAR 600 g PŠEN.MIH.REZ. [relevant] | KRUH PEKAR 700 g OBITELJSKI [relevant] | KRUH PEKAR 400 g DOMAĆI [relevant]
+selci-djakovacki,jaja,hit,45,,KINDE JAJE 20 g IZNENAĐ.SURPR [relevant] | ČOKOL JAJE 20 g PAW PATROL [relevant] | JAJA KONZ. 10/1 S RAZ.PETRIČ [relevant]
+selci-djakovacki,kava,hit,158,,KAVA GLORI 175 g MLJEV.VAK. [relevant] | KAVA NTL 100 g INST.CLASSIC [relevant] | KAVA NTL 200 g MLJEVENA [relevant]
+selci-djakovacki,ulje,hit,24,,SARDI GIANA 125 g BILJNO ULJE [relevant] | ULJE ZVIJE 1 L SUNCOKRETOVO [relevant] | ULJE ZOREL 1 l SUNCOKR.NTL [relevant]
+selci-djakovacki,šećer,hit,25,,ŠEĆER PRAH 200 g FINETA [relevant] | ŠEĆER PRAH 200 g ŠAFRAM [relevant] | ŠEĆER KRIST 1 kg AGRAGOLD [relevant]
+selci-djakovacki,brašno,hit,21,,KOKOS ZORELA 200 g BRAŠNO [relevant] | KOKOS ŠAFRA 200 g BRAŠNO [relevant] | SITO ZA BRAŠNO 10 cm INOX EDCO [relevant]
+selci-djakovacki,paprika mljevena,unjudged,120,,PAPRIKA BABURA II KL [unjudged] | DELKO CEKIN 500 g PAPRIKA [unjudged] | KAVA NTL 200 g MLJEVENA [unjudged]
+selci-djakovacki,pelene,hit,39,,PELEN SMILEY 36/1(5-9 kg) MIDI 3 [relevant] | PELEN SMILEY 36/1 (11-25 kg)JU.5 [relevant] | PELEN VIOLE JUN. 5 52/1 AIR DRY [relevant]
+selci-djakovacki,deterdžent,hit,75,,DETER ARIEL 260 g 4 W MOUNT.SPRI [relevant] | DETER FAKS 220 g AQUAM.4 P. [relevant] | DETER ARIEL 275 g 5 W MOUNT.SPRI [relevant]
+selci-djakovacki,toaletni papir,miss_irrelevant,20,,TOAL. CEBA 60/1 VLAŽNI PAPIR [irrelevant]
+selci-djakovacki,riža,hit,50,,ČOKOL MIKAD 75 g RIŽA [relevant] | RIŽA NTL 1 kg BIJELA POLIRANA [relevant] | RIŽA TOJETO 1 kg DUGO ZRNO KUT. [relevant]
+selci-djakovacki,banane,hit,34,,BANANA CAVENDISH II KL [relevant] | ECIG VUSEGO 20 mg 1000 BANANA IC [relevant]
+selci-djakovacki,voda,hit,33,,"VODA LEDA 500 ml NEGAZIRANA [relevant] | VODA TILEA 500ml MINERALNA VODA [relevant] | VODA SARAJ 1,5 l KISELJAK PET [relevant]"
+sesvete,mlijeko,hit,151,,"MLIJEKO MILKLAND2,8%mm 1l [relevant] | Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+sesvete,kruh,hit,95,,SAVICA*CRNI KRUH 500g [relevant] | KRUH GRAHAM 500g*HVAR [relevant] | KRUH BIJELI 600g*VIS [relevant]
+sesvete,jaja,hit,91,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+sesvete,kava,hit,232,,KAVA JACOBS MONARCH 2G [relevant] | KAVA GOLDEN 200g [relevant] | KAVA [relevant]
+sesvete,ulje,hit,171,,ULJE SUNCOKRET 1l*KOGO [relevant] | Zora Suncokretovo ulje [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+sesvete,šećer,hit,53,,Dolcela Rum - šećer 10 g [relevant] | LIMUN ŠEĆER 10 g DOLCELA [relevant] | Viro Šećer bijeli kristal 1 kg_OC [relevant]
+sesvete,brašno,hit,34,,BRAŠNO GLATKO 1KG T! [relevant] | BRAŠNO OŠTRO 1KG T! [relevant] | KOKOS BRAŠNO 200g KRESTO [relevant]
+sesvete,paprika mljevena,hit,31,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant]
+sesvete,pelene,hit,67,,PW Pelene jednok. crne S [relevant] | PW Pelene jednok. crne M [relevant] | CAM Pelene muške 30/46cm [relevant]
+sesvete,deterdžent,hit,129,,DET. JAR APPLE 450 ml [unjudged] | DET. OPAL PASTA 375 ml [unjudged] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant]
+sesvete,toaletni papir,hit,48,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | Paloma Toal.papir 3sl.Soft & Strong12/1 [relevant] | TOAL CEBA 10/1 2 SL.ECONOMY [relevant]
+sesvete,riža,hit,84,,Konjak riža [relevant] | ČOKOL MIKAD 75 g RIŽA [relevant] | RIŽA DUGO ZRNO 800g T! [relevant]
+sesvete,banane,hit,56,,CHOCO BANANA 17 g T! [relevant] | AROMA AROM. 15 ml BANANA [relevant] | BANANA SNIŽENJE [relevant]
+sesvete,voda,hit,289,,"Leda Voda prirodna negazirana 0,5L [relevant] | VODA PRIRODNA MINERALNA NEGAZIRANA ZALA 0,5L PET [relevant] | Leda Voda prirodna negazirana 1,5L [relevant]"
+sinj,mlijeko,hit,152,,"MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO MILKLAND2,8%mm 1l [relevant]"
+sinj,kruh,hit,92,,KRUH SELJAK M 600 g [relevant] | KRUH BAG.SELJ 230 g [relevant] | KRUH SELJACKI 410 G [relevant]
+sinj,jaja,hit,87,,JAJA M 10/1 [relevant] | JAJA M 30/1 [relevant] | JAJA PLODINE M 6/1 [relevant]
+sinj,kava,hit,224,,FRANCK CREMA MLJEVENA KAVA 9 g [relevant] | KAVA GOLDEN 200g [relevant] | ČOK.DELIC.KAVA 126 g [relevant]
+sinj,ulje,hit,168,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | Tena Ulje suncokretovo 1 l_OC [relevant]
+sinj,šećer,hit,53,,Dolcela Rum - šećer 10 g [relevant] | LIMUN ŠEĆER 10 g DOLCELA [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant]
+sinj,brašno,hit,37,,BRAŠNO T-850 25kg BELJE [relevant] | KOKOS 200 G KRESTO [unjudged] | BRAŠNO GLATKO 1KG T! [relevant]
+sinj,paprika mljevena,hit,28,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | Kotanyi paprika s aromom dima 25 g [unjudged]
+sinj,pelene,hit,87,,H.H. PELENE 54 KOM [relevant] | PELENE 50/1 NANNY'S BABY MIDI [relevant] | PELENE 50/1 NANNY'S BABY MAXI [relevant]
+sinj,deterdžent,hit,106,,"DET. OPAL PASTA 375 ml [unjudged] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+sinj,toaletni papir,hit,45,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | Paloma Toal.papir 3sl.Soft & Strong12/1 [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged]
+sinj,riža,hit,87,,ČOK.RIŽA 75 g ULTRA [relevant] | RIŽA DUGO ZRNO 1kg [relevant] | RIŽA DUGO ZRNO 800g T! [relevant]
+sinj,banane,hit,52,,CHOCO BANANA 17 g T! [relevant] | AROMA BANANA 15 ml AROMAR [relevant] | BANANA II.KL [relevant]
+sinj,voda,hit,274,,"KALA PRIRODNA IZVORSKA VODA 0,5L [relevant] | KALA PRIRODNA IZVORSKA VODA 1,5l [relevant] | Cetina Voda prir.miner.negaz.0,5 l PET [relevant]"
+sisak,mlijeko,hit,183,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO MILKLAND2,8%mm 1l [relevant]"
+sisak,kruh,hit,139,,SEOSKI KRUH 450g. [relevant] | CIABATTA KRUH 300g [relevant] | KRUH LUGARSKI 460g [relevant]
+sisak,jaja,hit,121,,JAJA M 10/1 [relevant] | JAJA M 30/1 [relevant] | JAJA U KOŠARI [relevant]
+sisak,kava,hit,294,,KAVA GOLDEN 200g [relevant] | BARCAFFE 100g [relevant] | KAVA KLASIK 250g [relevant]
+sisak,ulje,hit,251,,ULJE SUNCOKRET 1l*KOGO [relevant] | Zora Suncokretovo ulje [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+sisak,šećer,hit,75,,DOLCELA RUM-SECER 10 G [relevant] | LIMUN ŠEĆER 10 g PODRAVKA [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant]
+sisak,brašno,hit,59,,KOKOS 200 G KRESTO [unjudged] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | BRAŠNO T-550 GLATKO 1kg [relevant]
+sisak,paprika mljevena,hit,39,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA LJUTA 100g TOJETO [unjudged]
+sisak,pelene,hit,75,,Ninjamas Pelene gaćice Space jp S7 10/1 [relevant] | Ninjamas Pelene gaćice Heart jp S7 10/1 [relevant] | Ninjamas Pelene gaćice Space jp S8 9/1 [relevant]
+sisak,deterdžent,hit,154,,"DET. GREEN LINE 3 KG [unjudged] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+sisak,toaletni papir,unjudged,61,,PALOMA T.P.DINO 8 KOM 3 SL [unjudged] | PALOMA TP PRINT 12/1 3SL** [unjudged] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged]
+sisak,riža,hit,114,,RIZA RIO PAK DUGO ZRNO 1 KG PVC [relevant] | RIŽA DUGOZRNATA 1kg [relevant] | RISO SCOTTI RIŽA 800 g [relevant]
+sisak,banane,hit,65,,AROMA BANANA 15 ML [relevant] | BANANA KG. [relevant] | Banana baby kom [relevant]
+sisak,voda,hit,410,,"MIN VODA RADENSKA 1L GAZ POV AMB [relevant] | Leda Voda prirodna negazirana 0,5L [relevant] | JAMNICA 1 l [relevant]"
+slatina,mlijeko,hit,133,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+slatina,kruh,hit,77,,SAVICA*CRNI KRUH 500g [relevant] | KRUH GRAHAM 500g*HVAR [relevant] | KRUH BIJELI 600g*VIS [relevant]
+slatina,jaja,hit,68,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+slatina,kava,hit,208,,KAVA GOLDEN 200g [relevant] | KAVA BRAZIL 200g [relevant] | KAVA GOLDEN 500g [relevant]
+slatina,ulje,hit,123,,BIBO DJ.VL.MARAMICE MASLIN.ULJE 60/1 [relevant] | ULJE SUNCOKRET 1l*KOGO [relevant] | Zora Suncokretovo ulje [relevant]
+slatina,šećer,hit,46,,RUM ŠEĆER DOLCELA 10 g [relevant] | RUM SECER 10 G DR OETKER [relevant] | LIMUN SECER 10 G DR OETKER [relevant]
+slatina,brašno,hit,35,,BRAŠNO GLATKO T550 1kg*TENA [relevant] | BRASNO PSENICNO OSTRO T-400 1 KG BELJE [relevant] | BRAŠN NTL 1 kg T-400 OŠTRO [unjudged]
+slatina,paprika mljevena,hit,32,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEVENA S AROMOM DIMA 25 G KOTANYI [relevant] | PAPRIKA MLJ. SLATKA 100 g [relevant]
+slatina,pelene,hit,58,,"PAMPERS PELENE PREMIUM CARE.S2 23KOM [relevant] | PAMPERS PANTS 8, 32 KOM (19+ KG) [relevant] | OC VIOLETA PEL.AIR DRY MAXI4 JUMB 60KOM [unjudged]"
+slatina,deterdžent,hit,103,,"DET. OPAL PASTA 375 ml [unjudged] | GREEN LINE 3kg DETERDŽENT [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+slatina,toaletni papir,hit,38,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | PALOMA TP PRINT 12/1 3SL** [unjudged] | TOAL CEBA 10/1 2 SL.ECONOMY [relevant]
+slatina,riža,hit,82,,Konjak riža [relevant] | ČOKOL MIKAD 75 g RIŽA [relevant] | FRUTEK BRESKVA/RIŽA 190g [relevant]
+slatina,banane,hit,49,,CHOCO BANANA 18g*TREND [relevant] | Mini banana 250g [relevant] | BANANA SNIŽENJE [relevant]
+slatina,voda,hit,250,,"VODA LEDA 0,5 L PET [relevant] | SARA 1,5L PVC [unjudged] | MIN VODA RADENSKA 1L GAZ POV AMB [relevant]"
+slavonski-brod,mlijeko,hit,169,,"DUKAT JUNIOR MLIJEKO CLASSIC 0.2L [relevant] | Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+slavonski-brod,kruh,hit,111,,SEOSKI KRUH 450g. [relevant] | Kruh djedov 400 g [relevant] | Krumpirov kruh 400 g [relevant]
+slavonski-brod,jaja,hit,91,,Jaja [relevant] | EMOJI JAJA [relevant] | JAJA PLODINE M 6/1 [relevant]
+slavonski-brod,kava,hit,279,,KAVA BARCAFFE 100 g [relevant] | KAVA KLASIK 250g [relevant] | BARCAFFE CLASSIC 175 g [relevant]
+slavonski-brod,ulje,hit,217,,Zora Suncokretovo ulje [relevant] | Tena Ulje suncokretovo 1 l_OC [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant]
+slavonski-brod,šećer,hit,64,,ŠEĆER UGOST 5 g CBA [relevant] | ŠEĆER UGOST 4 g [relevant] | Dolcela Rum - šećer 10 g [relevant]
+slavonski-brod,brašno,hit,53,,KOKOS 200 G KRESTO [unjudged] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | KOKOS BRAŠNO 100g ZORELA [relevant]
+slavonski-brod,paprika mljevena,hit,38,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant]
+slavonski-brod,pelene,hit,80,,Ninjamas Pelene gaćice Space jp S7 10/1 [relevant] | Ninjamas Pelene gaćice Heart jp S7 10/1 [relevant] | Ninjamas Pelene gaćice Space jp S8 9/1 [relevant]
+slavonski-brod,deterdžent,hit,140,,"BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+slavonski-brod,toaletni papir,hit,57,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL. PAP. VIOLETA ECONOMY 2-SL 8 kom [relevant] | TOAL CEBA 10/1 2 SL.ECONOMY [relevant]
+slavonski-brod,riža,hit,99,,Konjak riža [relevant] | ČOKOL MIKAD 75 g RIŽA [relevant] | RIŽA DUGO Z. EURICO 1000g [relevant]
+slavonski-brod,banane,hit,67,,BANANA KG. [relevant] | AROMA AROM. 15 ml BANANA [relevant] | MINI BANANA 250G [relevant]
+slavonski-brod,voda,hit,382,,"Sara negazirana voda 1,5 l PET [relevant] | VODA PRIRODNA MINERALNA NEGAZIRANA ZALA 0,5L PET [relevant] | VODA PRIRODNA MINERALNA NEGAZIRANA ZALA 1,5L PET [relevant]"
+slavonski-samac,mlijeko,unjudged,105,,"MLIJE MIA M 1 l TRAJ.2.5% MM [unjudged] | MLIJE TOJETO 1 L 2,8% MM [unjudged] | MLIJE TOJETO 1 L TRAJ. 2,8% m.m. [unjudged]"
+slavonski-samac,kruh,hit,39,,KRUH PEKAR 400 g PŠEN.POLUBIJELI [relevant] | KRUH PEKAR 600 g PŠEN.MIH.REZ. [relevant] | KRUH PEKAR 700 g OBITELJSKI [relevant]
+slavonski-samac,jaja,hit,42,,TRAKA JAJE 5 mm METALIK MIX 6 BO [relevant] | KINDE JAJE 20 g IZNENAĐ.SURPR [relevant] | ČOKOL JAJE 20 g PAW PATROL [relevant]
+slavonski-samac,kava,hit,149,,KAVA FRANC 9 g COFF&GO ORIGINAL [relevant] | KAVA FRANC 18 g ICE COFFEE [relevant] | KAVA NTL 75 g INSTANT VREĆ. [relevant]
+slavonski-samac,ulje,hit,28,,SARDI GIANA 125 g BILJNO ULJE [relevant] | ULJE ZVIJE 1 L SUNCOKRETOVO [relevant] | ULJE ZOREL 1 l SUNCOKR.NTL [relevant]
+slavonski-samac,šećer,hit,27,,ŠEĆER UGOST 4 g [relevant] | AROMA DR.OE 10 g RUM ŠEĆER [relevant] | AROMA DR.OE 10 g LIMUN ŠEČER [relevant]
+slavonski-samac,brašno,hit,19,,KOKOS ZORELA 200 g BRAŠNO [relevant] | KOKOS ŠAFRA 200 g BRAŠNO [relevant] | SITO ZA BRAŠNO 10 cm INOX EDCO [relevant]
+slavonski-samac,paprika mljevena,unjudged,122,,PAPRIKA BABURA II KL [unjudged] | DELKO CEKIN 500 g PAPRIKA [unjudged] | KAVA FRANC 300 g JUB.MLJEVENA [unjudged]
+slavonski-samac,pelene,hit,40,,PELEN NTL 4-9 MIDI [relevant] | PELEN SMILEY 36/1(5-9 kg) MIDI 3 [relevant] | PELEN SMILEY 40/1 (7-16 kg)MAX.4 [relevant]
+slavonski-samac,deterdžent,hit,67,,DETER FAKS 220 g AQUAM.4 P. [relevant] | DETER ARIEL 500 g DIAMOND WHITE [relevant] | DETER FAKS 14 COLOR CAPS [relevant]
+slavonski-samac,toaletni papir,miss_irrelevant,24,,TOAL. CEBA 60/1 VLAŽNI PAPIR [irrelevant] | TOAL. BIBO 60/1 VLAŽNI PAPIR [irrelevant]
+slavonski-samac,riža,hit,68,,ČOKOL MIKAD 75 g RIŽA [relevant] | ČOKOL DORIN 26 g RIŽA [relevant] | ČOKOL DORIN 75 g S RIŽOM [unjudged]
+slavonski-samac,banane,hit,42,,PIĆE FRUTEK 125 ml NEKT.BANANA [relevant] | BANANA CAVENDISH II KL [relevant] | BANANA CHIPS 100 g II KL [relevant]
+slavonski-samac,voda,hit,26,,VODA LEDA 500 ml NEGAZIRANA [relevant] | VODA TICHE 500 ml NEGAZ. MIN. [relevant] | VODA JANA 330 ml PET S.Č. [relevant]
+solin,mlijeko,hit,130,,MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO K PLUS TRAJNO 2.8% 1L [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]
+solin,kruh,hit,82,,KRUH SELJAK M 600 g [relevant] | KRUH BAG.SELJ 230 g [relevant] | KRUH SRCE 400g TKZ [relevant]
+solin,jaja,hit,74,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+solin,kava,hit,203,,KAVA CREMA 9 g FRANCK [relevant] | KAVA GOLDEN 200g [relevant] | ČOK.DELIC.KAVA 126 g [relevant]
+solin,ulje,hit,113,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | ULJE SUNCOK.1L [relevant]
+solin,šećer,hit,53,,RUM ŠEĆER 10 g DOLCELA [relevant] | LIMUN ŠEĆER 10 g DOL CELA [relevant] | ŠEĆER CIMET 50 g KOTANYI [relevant]
+solin,brašno,hit,30,,BRAŠNO GLATKO 1KG T! [relevant] | BRAŠNO OŠTRO 1KG T! [relevant] | KOKOS BRAŠNO 200 g ULTRA [relevant]
+solin,paprika mljevena,hit,28,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | PAPRIKA MLJEV LJUTA 100 g SPICE CHEF [relevant]
+solin,pelene,hit,51,,H.H. PELENE 54 KOM [relevant] | PELENE 50/1 NANNY'S BABY MIDI [relevant] | PELENE 50/1 NANNY'S BABY MAXI [relevant]
+solin,deterdžent,hit,107,,DET. OPAL PASTA 375 ml [unjudged] | PET PROFESSIONAL DETERDŽENT 500 ml [relevant] | DET. FAKS GEL COLOR 18 W 900 ml [relevant]
+solin,toaletni papir,hit,52,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged]
+solin,riža,hit,75,,ČOK.RIŽA 75 g ULTRA [relevant] | RIŽA DUGO ZRNO 1kg [relevant] | RIŽA DUGO ZRNO 800g T! [relevant]
+solin,banane,hit,47,,CHOCO BANANA 17 g T! [relevant] | BANANA II.KL [relevant] | BANANA SNIŽENJE [relevant]
+solin,voda,hit,218,,"KALA PRIRODNA IZVORSKA VODA 0,5L [relevant] | KALA PRIRODNA IZVORSKA VODA 1,5l [relevant] | VODA CETINA 0,5 l [relevant]"
+stitar,mlijeko,unjudged,93,,"MLIJE TOJETO 1 L 2,8% MM [unjudged] | MLIJE TOJETO 1 L TRAJ. 2,8% m.m. [unjudged] | MLIJE DUKAT 1 l TRAJ.2,8%MM [unjudged]"
+stitar,kruh,hit,41,,KRUH PEKAR 400 g POLUBIJELI [relevant] | KRUH PEKAR 400 g PŠEN.POLUBIJELI [relevant] | KRUH PEKAR 600 g PŠEN.MIH.REZ. [relevant]
+stitar,jaja,hit,41,,KINDE JAJE 20 g IZNENAĐ.SURPR [relevant] | ČOKOL JAJE 20 g PAW PATROL [relevant] | JAJA KONZ. 10/1 S RAZ.PETRIČ [relevant]
+stitar,kava,hit,146,,KAVA FRANC 9 g COFF&GO ORIGINAL [relevant] | KAVA ROKI 100 g MLJEV. [relevant] | KAVA NTL 100 g INST.CLASSIC [relevant]
+stitar,ulje,hit,42,,SARDI GIANA 125 g BILJNO ULJE [relevant] | ULJE ZVIJE 1 L SUNCOKRETOVO [relevant] | ULJE ZOREL 1 l SUNCOKR.NTL [relevant]
+stitar,šećer,hit,27,,ŠEĆER PRAH 200 g FINETA [relevant] | ŠEĆER PRAH 200 g ŠAFRAM [relevant] | ŠEĆER KRIST 1 kg AGRAGOLD [relevant]
+stitar,brašno,hit,22,,KOKOS ZORELA 100 g BRAŠNO [relevant] | KOKOS ZORELA 200 g BRAŠNO [relevant] | KOKOS ŠAFRA 200 g BRAŠNO [relevant]
+stitar,paprika mljevena,unjudged,125,,PAPRIKA CRVENA II KL [unjudged] | PAPRIKA BABURA II KL [unjudged] | DELKO CEKIN 500 g PAPRIKA [unjudged]
+stitar,pelene,hit,41,,PELEN SMILEY 36/1(5-9 kg) MIDI 3 [relevant] | PELEN SMILEY 40/1 (7-16 kg)MAX.4 [relevant] | PELEN VIOLE JUN. 5 52/1 AIR DRY [relevant]
+stitar,deterdžent,hit,74,,DETER FAKS 220 g AQUAM.4 P. [relevant] | DETER ARIEL 500 g DIAMOND WHITE [relevant] | DETER FAKS 14 UNIVERSAL CAPS [relevant]
+stitar,toaletni papir,miss_irrelevant,25,,TOAL. CEBA 60/1 VLAŽNI PAPIR [irrelevant]
+stitar,riža,hit,44,,ČOKOL MIKAD 75 g RIŽA [relevant] | ČOKOL DORIN 75 g S RIŽOM [unjudged] | RIŽA NTL 1 kg BIJELA POLIRANA [relevant]
+stitar,banane,hit,33,,BANANA CAVENDISH II KL [relevant] | ČOKOL ROYAL 323 g KREM BANANA [relevant] | AROMA AROM. 15 ml BANANA [relevant]
+stitar,voda,hit,25,,"VODA LEDA 500 ml NEGAZIRANA [relevant] | VODA TILEA 500ml MINERALNA VODA [relevant] | VODA SARAJ 1,5 l KISELJAK PET [relevant]"
+sveta-marija,mlijeko,hit,99,,"MLIJEKO TRAJNO FARMER 2,8% mm 1 l [relevant] | MLIJEKO UHT 2,8% MM 1L TO JE TO VIND [relevant] | MLIJEKO TRAJNO 2,8 % m. m. 1L TOJETO [relevant]"
+sveta-marija,kruh,hit,48,,KRUH RAŽENI MIJEŠANI 450 g KLARA [relevant] | KRUH SENDVIČ POLUBIJELI 0.7 kg KLARA [relevant] | KRUH PARIŠKI 400G [relevant]
+sveta-marija,jaja,hit,49,,JAJA SVJEŽA A KL.RAZ.M PODNI UZGOJ 10/1 [relevant] | JAJA SVJEŽA A KL.RAZ.L MP PODNI UZGOJ 10/1 [relevant] | JAJA SVJ M RAZR 10/1 KL LUNETA [relevant]
+sveta-marija,kava,hit,159,,KAVA 200g NTL ANAMARIA [relevant] | KAVA INSTANT CREMA 75 g NTL [relevant] | KAVA ARABESCA MINAS 175 g ARABESCA [relevant]
+sveta-marija,ulje,hit,47,,ULJE SUNCOKRETOVO 1L ZORELA [relevant] | ULJE SUNCOKRETOVO 1L TENA [relevant] | ULJE SUNCOKRET 1L [relevant]
+sveta-marija,šećer,hit,34,,CIMET AROMA ŠEĆER [relevant] | RUM AROMA ŠEĆER 10 gr [relevant] | AROMA LIMUN ŠEĆER [relevant]
+sveta-marija,brašno,hit,30,,BRAŠNO T-550 1 kg NTL NTL [relevant] | BRAŠNO GL.T-550 1 kg ČAKOVEČKI MLINOVI [relevant] | BRAŠNO PŠENIČNO T-550 GLATKO 1 kg PODRAVKA [relevant]
+sveta-marija,paprika mljevena,hit,20,,PAPRIKA LJUTA 100 g TOJETO [unjudged] | PAPRIKA MLJ. SLATKA 100 g TO JE TO NTL [relevant] | PAPRIKA MLJ.LJUTA 100 g ŠAFRAM [relevant]
+sveta-marija,pelene,hit,43,,PELENE SMILEY MIDI(5-9) 3 36/1 [relevant] | PELENE SMILEY MAXI(8-19) 4 40/1 [relevant] | PELENE VIOLETA AIR DRY MAXI 4 60/1 JUMBO VIOL [relevant]
+sveta-marija,deterdžent,hit,83,,"DETERDŽENT TEKUĆI WOSH 3 l WOOSH COLOUR [relevant] | PERSIL GEL UNIVERSAL 0,99L 22WL LC1 [relevant] | DETERDŽENT COLOUR XXL 4 L MERI MERINO [relevant]"
+sveta-marija,toaletni papir,hit,32,,TOAL. CEBA ECONOMY 10/1 2-SLOJ. [relevant] | TOALETNI PAPIR 3-SL 10KOM CEBA [relevant] | TOAL. PAPIR CEBA ECONOMY 3SL. 10/1 DRENIK NTL [relevant]
+sveta-marija,riža,hit,55,,RIŽA 1 kg NTL (DUGO ZRNO) VREĆICA [relevant] | RIŽA 1 kg PARBOILED TOJETO [relevant] | RIŽA DUGO ZRNO TO JE TO 1kg (VREĆICA) NTL [relevant]
+sveta-marija,banane,hit,36,,BANANA [relevant] | BANANA [relevant] | ŠTAPIĆI BIG CORNY BANANA 50 g ATLAN [relevant]
+sveta-marija,voda,hit,102,,"JAMNICA VODA 1 L JAMNICA [relevant] | VODA CETINA 0,5 L NEGAZIRANA NATURALIS [relevant] | JANA IZVORSKA VODA 0,5 L JAMNICA [relevant]"
+sveti-djurdj,mlijeko,hit,100,,"MLIJEKO TRAJNO FARMER 2,8% mm 1 l [relevant] | MLIJEKO UHT 2,8% MM 1L TO JE TO VIND [relevant] | MLIJEKO TRAJNO 2,8 % m. m. 1L TOJETO [relevant]"
+sveti-djurdj,kruh,hit,56,,KRUH RAŽENI MIJEŠANI 450 g KLARA [relevant] | AMERIČKI TOST SANDWICH KRUH 375g GRISSITALIA [relevant] | KRUH POLUBIJELI 700 g DENI [relevant]
+sveti-djurdj,jaja,hit,51,,JAJA KL. A RAZ. M 10/1 GALA [relevant] | TJ. REZANCI VALJANI JAJA 400 g ZP [relevant] | JAJA SVJEŽA A KL.RAZ.L MP PODNI UZGOJ 10/1 [relevant]
+sveti-djurdj,kava,hit,159,,KAVA 200g NTL ANAMARIA [relevant] | KAVA ARABESCA MINAS 175 g ARABESCA [relevant] | KAVA INSTANT CLASSIC 100 g NTL [relevant]
+sveti-djurdj,ulje,hit,46,,ULJE SUNCOKRETOVO 1L ZORELA [relevant] | ULJE SUNCOKRETOVO 1L TENA [relevant] | ULJE SUNCOKRETOVO 1 L ZORELA [relevant]
+sveti-djurdj,šećer,hit,40,,CIMET AROMA ŠEĆER [relevant] | AROMA LIMUN ŠEĆER [relevant] | ŠEĆER MLJEVENI 200 gr FINETA [relevant]
+sveti-djurdj,brašno,hit,27,,BRAŠNO T-550 1 kg NTL NTL [relevant] | KOKOS BRAŠNO 100 g ZORELA NTL [relevant] | BRAŠNO GL.T-550 1 kg ČAKOVEČKI MLINOVI [relevant]
+sveti-djurdj,paprika mljevena,hit,21,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA LJUTA 100 g TOJETO [unjudged] | PAPRIKA MLJ. SLATKA 100 g TO JE TO NTL [relevant]
+sveti-djurdj,pelene,hit,41,,PELENE DJEČJE MIDI (4-9kg)3 36 kom SMILEY [relevant] | PELENE DJEČJE MAXI (7-16kg)4 40 kom SMILEY [relevant] | PELENE DJEČJE JUNIOR (11-25kg)5 36 kom SMILEY [relevant]
+sveti-djurdj,deterdžent,hit,84,,DETERDŽENT AQUAMARINE HYG. 220 g /4 PRANJA FAKS [relevant] | DETERDŽENT TEKUĆI WOSH 3 l WOOSH COLOUR [relevant] | DETERDŽENT COLOUR XXL 4 L MERI MERINO [relevant]
+sveti-djurdj,toaletni papir,hit,29,,TOAL. CEBA ECONOMY 10/1 2-SLOJ. [relevant] | TOAL. PAPIR CEBA 3SL 10/1 EURO ROSA [relevant] | TOAL. PAPIR VIOLETA 10/1 3SL. BRESKVA VIOL [relevant]
+sveti-djurdj,riža,hit,59,,RIŽA 1 kg NTL (DUGO ZRNO) VREĆICA [relevant] | RIŽA 1 kg PARBOILED TOJETO [relevant] | RIŽA DUGO ZRNO TO JE TO 1kg (VREĆICA) NTL [relevant]
+sveti-djurdj,banane,hit,53,,CORNY BIG-BANANA 50 g SCHWARTAU [relevant] | BANANA [relevant] | BANANA [relevant]
+sveti-djurdj,voda,hit,116,,"JAMNICA VODA 1 L JAMNICA [relevant] | VODA GAZIRANA RADENSKA KRALJEVI VRELEC 1,5 L [relevant] | VODA CETINA 1,5 l NEGAZIRANA [relevant]"
+sveti-petar-u-sumi,mlijeko,hit,109,,"MIA MILL UHT MLIJEKO 2,5% mm 1L [relevant] | MLIJEKO MOJE JUTRO 2,8% 1 l [relevant] | MLIJEKO 2,8% mm ZBREGOV 0,2 l [relevant]"
+sveti-petar-u-sumi,kruh,hit,53,,KRUH FR. INTEGRALNI IZO 350 g [relevant] | KRUH ŽMINJSKI IZO 500 g [relevant] | KRUH REZANI BRIOŠ 500 g [relevant]
+sveti-petar-u-sumi,jaja,hit,56,,"JAJA M 10/1 KAVEZ BALTICOVO [relevant] | SVJEŽA JAJA 10/1, RAZRED M [relevant] | JAJA RAZRED M 6/1 TOMAŽIN [relevant]"
+sveti-petar-u-sumi,kava,hit,170,,KAVA BARCAFFE BLACK&EASY 8 g [relevant] | KAVA MLJ. FRANCK CREMA 9 g [relevant] | KAVA MLJ. ARABESCA 175 g [relevant]
+sveti-petar-u-sumi,ulje,hit,41,,ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE BILJNO ZVIJEZDA 1 l [relevant] | ULJE SUNCOKRETOVO TENA 1 l [relevant]
+sveti-petar-u-sumi,šećer,hit,31,,ŠEĆER U PRAHU MOJ KOLAČIĆ 200 g [relevant] | ŠEĆER MOJ KOLAČIĆ 1 kg [relevant] | ŠEĆER VIRO 1 kg [relevant]
+sveti-petar-u-sumi,brašno,hit,28,,BRAŠNO GLATKO T550 PANONICA 1 kg [relevant] | BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T-550 ČAKOVEČKI M. 1 kg [relevant]
+sveti-petar-u-sumi,paprika mljevena,hit,19,,PAPRIKA MLJ. SLATKA 100 g [relevant]
+sveti-petar-u-sumi,pelene,hit,42,,MAR. PAMPERS FRESH CLEAN 52 kom [relevant] | MAR. PAMPERS SENSITIVE 52 kom [relevant]
+sveti-petar-u-sumi,deterdžent,hit,79,,"PERSIL GEL EXP. LAVA. 0,9L 20WL L [relevant] | PERSIL POWDER UNIVERSAL 20WL LC [relevant] | PERSIL GEL UNIVERSAL 0,99L 22WL LC1 [relevant]"
+sveti-petar-u-sumi,toaletni papir,hit,35,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALET PAP NUVOLETTE 10/1 3 sl D [relevant]
+sveti-petar-u-sumi,riža,hit,66,,ČOK. RIKI S RIŽOM 75 g [unjudged] | RIŽA RIZZA 1 kg [relevant] | RIŽA NATUREL S.ANDREA KUT. 500 g [relevant]
+sveti-petar-u-sumi,banane,hit,41,,BOM. PUC PUC 5 g BANANA [relevant] | BANANA SNIŽENA kg [relevant] | BANANA kg [relevant]
+sveti-petar-u-sumi,voda,hit,184,,"VODA STUDENA 1,5L PET [relevant] | VODA SARA 1,5 l [relevant] | VODA CETINA 0,5 l [relevant]"
+tisno,mlijeko,hit,111,,"MIA MILL UHT MLIJEKO 2,5% mm 1L [relevant] | MLIJEKO UHT SOLE 2,8% 1L [relevant] | MLIJEKO MOJE JUTRO 2,8% 1 l [relevant]"
+tisno,kruh,hit,60,,KRUH KRUMPIROV 400G [relevant] | KRUH GRAHAM 450G [relevant] | BRAČKI KRUH 300G [relevant]
+tisno,jaja,hit,58,,OBUCI JAJE 6/1 [relevant] | JAJA M 6x2 PODNI [relevant] | JAJA M 10/1 KAVEZ BALTICOVO [relevant]
+tisno,kava,hit,172,,"KAVA MLJ. FRANCK CREMA 9 g [relevant] | KAVA LEDENA 0,235L 'Z BREGOV [relevant] | KAVA BARCAFFE 175G [relevant]"
+tisno,ulje,hit,64,,ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE BILJNO 1L ZVIJEZDA [relevant] | ULJE SUNCOKRET 1L ZVIJEZDA [relevant]
+tisno,šećer,hit,40,,LIMUN ŠEĆER 10G PODRAVKA [relevant] | ŠEĆER MLJEVENI 200G ULTRA [relevant] | LIMUN AROMA ŠEĆER 10G [relevant]
+tisno,brašno,hit,34,,BRAŠNO GLATKO T-550 1KG ULTRA [relevant] | BRAŠNO OŠTRO T-400 1KG ULTRA [relevant] | BRAŠNO T400 ZLATNA DOLINA 25/1 [relevant]
+tisno,paprika mljevena,hit,23,,PAPRIKA MLJEVENA 100G FRANCK [relevant] | PAPRIKA MLJ. SLATKA 100 g [relevant] | PAPRIKA SLATKA MLJEVENA VEGETA MAESTRO 100G [relevant]
+tisno,pelene,hit,48,,PAMPERS PREMIUM CARE S2 23 SMP [relevant] | PELENE JUNIOR-5 (11-25KG) 48/1-GRATIS VL.MAR. VIOLETA [relevant] | PELENE JUNIOR PLUS-6 48/1 VIOLETA [relevant]
+tisno,deterdžent,hit,81,,FAKS AQUAMARINE HYG. 220G/4 PRANJA [relevant] | OPAL KREM DETERDŽENT 375ML [relevant] | PERSIL POWDER UNIVERSAL 20WL LC [relevant]
+tisno,toaletni papir,hit,38,,TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALETNI PAPIR SUPER SOFT 10/1 3SL ROSA [relevant] | TOAL. PAP. VIOLETA BRESKVA 3-SL 10 kom [relevant]
+tisno,riža,hit,64,,RIŽA SNACK SESAM ULTRA 100G [relevant] | KEKSI KAKAO RIŽA 120G MISURA [relevant] | SNACK RIŽA 100G NATUREL [relevant]
+tisno,banane,hit,47,,KREM BANANA 17GR [relevant] | BANANA SNIŽENA [relevant] | DORINA ČOKSA BANANA 68G [relevant]
+tisno,voda,hit,172,,"VODA VITEA 1,5L [relevant] | VODA LEDA 0,5L [relevant] | VODA CETINA 0,5 l [relevant]"
+topusko,mlijeko,hit,1430,,"MLIJEKO MILKLAND2,8%mm 1l [relevant] | MLIJEKO VINDIJA 2,8% 0,2L [relevant] | MLIJEKO UHT 3,2% mm 500ml*MEGGLE [relevant]"
+topusko,kruh,hit,69,,SAVICA*CRNI KRUH 500g [relevant] | KRUH GRAHAM 500g*HVAR [relevant] | KRUH KOPRIVA 500g*PARK [relevant]
+topusko,jaja,hit,64,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+topusko,kava,hit,185,,KAVA 18 g [relevant] | KAVA FRANCK CREMA MLJEVENA V. 9g [relevant] | KAVA FRANCK COFFEE&GO 9G [relevant]
+topusko,ulje,hit,73,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | ULJE BILJNO ZVIJEZDA 1 l [relevant]
+topusko,šećer,hit,56,,RUM ŠEĆER 10g PODRAVKA [relevant] | LIMUN ŠEĆER 10 g PODRAVKA [relevant] | ŠEĆER MLJEVENI 250 g SRP FRANCK [relevant]
+topusko,brašno,hit,32,,BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T550 1kg*TENA [relevant] | BRAŠNO GLATKO TIP-550 BELJE 1 kg KOM [relevant]
+topusko,paprika mljevena,hit,23,,PAPRIKA MLJ. SLATKA 100 g TO JE TO NTL [relevant] | PAPRIKA MLJ. LJUTA 100 g TO JE TO ŠAFRA [relevant] | PAPRIKA MLJ. SLATKA 100 g [relevant]
+topusko,pelene,hit,51,,"PAMPERS PREMIUM PELENE-GAĆICE S4 38 pcs (9-15 kg) [relevant] | PAMPERS PREMIUM PELENE-GAĆICE S6 31 pcs (15 + kg) [relevant] | PELENE DC AIR DRY JUMBO MAXI-4 (7-18kg, 60kom)*VIOLETA [relevant]"
+topusko,deterdžent,hit,91,,DETERGENT LIKVI 500ml ORIGINAL [relevant] | DETERGENT LIKVI 500ml FRESH [relevant] | DETERDŽENT TEKUĆI WOSH 3 l WOOSH COLOUR [relevant]
+topusko,toaletni papir,hit,41,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALETNI PAPIR ULTRA 2-SL 10/1 [relevant]
+topusko,riža,hit,70,,RIŽA DUGO ZRNO 1kg NTL RIOPAK [relevant] | RIŽA RIZZA 1 kg [relevant] | RIŽA GALLO CLASSICO 1000g [relevant]
+topusko,banane,hit,42,,CHOCO BANANA 18g*TREND [relevant] | CORNY BIG - BANANA 50g [relevant] | BANANA SNIŽENA kg [relevant]
+topusko,voda,hit,243,,"PRIRODNA VODA 1,5l*DANA [relevant] | VODA LEDA 0,25l STAKLENKA [relevant] | VODA LEDA 0,5l [relevant]"
+trogir,mlijeko,hit,176,,"MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | Dukat Mlijeko traj.Junior2,8% 0,2L TETRA [relevant]"
+trogir,kruh,hit,109,,KRUH BIJELI 600g*VIS [relevant] | KRUH SELJAK M 600 g [relevant] | KRUH BAG.SELJ 230 g [relevant]
+trogir,jaja,hit,101,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10/1 [relevant] | JAJA M 30/1 [relevant]
+trogir,kava,hit,234,,FRANCK CREMA MLJEVENA KAVA 9 g [relevant] | KAVA GOLDEN 200g [relevant] | ČOK.DELIC.KAVA 126 g [relevant]
+trogir,ulje,hit,209,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | Tena Ulje suncokretovo 1 l_OC [relevant]
+trogir,šećer,hit,89,,Dolcela Rum - šećer 10 g [relevant] | LIMUN ŠEĆER 10g DOLCELA [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant]
+trogir,brašno,hit,42,,KOKOS BRAŠNO 200 g ULTRA [relevant] | KOKOS BRAŠNO 200g KRESTO [relevant] | BRAŠNO T-550 GLATKO 1kg [relevant]
+trogir,paprika mljevena,hit,32,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | Kotanyi paprika s aromom dima 25 g [unjudged]
+trogir,pelene,hit,75,,"H.H. PELENE 54 KOM [relevant] | PAMPERS PANTS 8, 32 KOM (19+ KG) [relevant] | Pampers Pelene gaćice vp vel.4 25/1 [relevant]"
+trogir,deterdžent,hit,115,,"DET. OPAL PASTA 375 ml [unjudged] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+trogir,toaletni papir,hit,54,,Paloma Toal.papir 3sl.Soft & Strong12/1 [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged] | TOAL. PAPIR ZEWA DELUXE PURE W. 8/1 [relevant]
+trogir,riža,hit,92,,ČOK.RIŽA 75 g ULTRA [relevant] | RIŽA DUGO ZRNO 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant]
+trogir,banane,hit,59,,CHOCO BANANA 18g*TREND [relevant] | AROMA BANANA 15 ML [relevant] | BANANA II.KL [relevant]
+trogir,voda,hit,305,,"Sara Voda prirodna mineralna 6L PET [relevant] | KALA PRIRODNA IZVORSKA VODA 1,5l [relevant] | KALA PRIRODNA IZVORSKA VODA 0,5L [relevant]"
+velika-gorica,mlijeko,hit,186,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | Trajno mlijeko 2,8% m.m. [relevant]"
+velika-gorica,kruh,hit,114,,SEOSKI KRUH 450g. [relevant] | Kruh djedov 400 g [relevant] | Krumpirov kruh 400 g [relevant]
+velika-gorica,jaja,hit,118,,JAJA U KOŠARI [relevant] | JAJA PLODINE M 6/1 [relevant] | PREPELIČJA JAJA 12/1 [relevant]
+velika-gorica,kava,hit,301,,INST.KAVA JACOBS MONARCH 2 g [relevant] | KAVA BRAZIL 200G (20) [relevant] | ALPRO ICED COFFEE NUTTY BADEM 250ML [relevant]
+velika-gorica,ulje,hit,304,,Zora Suncokretovo ulje [relevant] | Tena Ulje suncokretovo 1 l_OC [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant]
+velika-gorica,šećer,hit,82,,Dolcela Rum - šećer 10 g [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant] | ŠEĆER MLJEVENI ŠAFRAM 200 g [relevant]
+velika-gorica,brašno,hit,60,,KOKOS BRAŠNO 100g NATURA [relevant] | KOKOS 200 G KRESTO [unjudged] | BRAŠNO T-400 OŠTRO 1 KG [relevant]
+velika-gorica,paprika mljevena,hit,44,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | Kotanyi paprika s aromom dima 25 g [unjudged]
+velika-gorica,pelene,hit,77,,PELENE GAĆICE NINJAMAS 10/1 [relevant] | PELENE GAĆICE NINJAMAS 10/1 [relevant] | PELENE GAĆICE NINJAMAS 9/1 [relevant]
+velika-gorica,deterdžent,hit,161,,"DET. GREEN LINE 3 KG [unjudged] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+velika-gorica,toaletni papir,hit,56,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | PERFEX TOAL.PAPIR M 10 kom 3 SLOJNI DRENIK (8) [relevant] | PALOMA TP PRINT 12/1 3SL** [unjudged]
+velika-gorica,riža,hit,119,,RIZA RIO PAK DUGO ZRNO 1 KG PVC [relevant] | RIŽA DUGOZRNATA 1kg [relevant] | RIŽA DUGO ZRNO PVC 1KG [relevant]
+velika-gorica,banane,hit,72,,AROMA BANANA 15 ML [relevant] | BANANA KG. [relevant] | BANANA SNIŽENA kg [relevant]
+velika-gorica,voda,hit,648,,BOCA VODA 0.25 [relevant] | BOCA VODA 0.5 (15) [relevant] | SARA 6L [unjudged]
+velika-mucna,mlijeko,hit,107,,"MIA MILL UHT MLIJEKO 2,5% mm 1L [relevant] | MLIJEKO UHT SOLE 2,8% 1L [relevant] | MLIJEKO MOJE JUTRO 2,8% 1 l [relevant]"
+velika-mucna,kruh,hit,63,,KRUH BJELOVARAC 650 g [relevant] | KRUH HRSKAVO ZLATO PAN PEK 420 g [relevant] | LOVAČKI KRUH 400G ŽITOPROIZVOD [relevant]
+velika-mucna,jaja,hit,61,,"JAJA M 10/1 KAVEZ BALTICOVO [relevant] | SVJEŽA JAJA 10/1, RAZRED M [relevant] | JAJA M KAVEZNI UZGOJ10/1 [relevant]"
+velika-mucna,kava,hit,585,,KAVA BARCAFFE BLACK&EASY 8 g [relevant] | KAVA MLJ. BARCAFFE CLASSIC 175 g [relevant] | KAVA MLJ. ARABESCA 175 g [relevant]
+velika-mucna,ulje,hit,80,,ULJE SUNC. SUNČANA POLJA 1 l [relevant] | ULJE BILJNO ZVIJEZDA 1 l [relevant] | ULJE SUNCOKRETOVO TENA 1 l [relevant]
+velika-mucna,šećer,hit,42,,ŠEĆER U PRAHU MOJ KOLAČIĆ 200 g [relevant] | ŠEĆER U PRAHU FRANCK 250 g [relevant] | ŠEĆER MOJ KOLAČIĆ 1 kg [relevant]
+velika-mucna,brašno,hit,44,,BRAŠNO GLATKO T550 PANONICA 1 kg [relevant] | BRAŠNO GLATKO T-550 PODRAVKA 1 kg [relevant] | BRAŠNO GLATKO T-550 ČAKOVEČKI M. 1 kg [relevant]
+velika-mucna,paprika mljevena,hit,21,,PAPRIKA MLJ. LJUTA 100 g [relevant] | PAPRIKA MLJ. SLATKA 100 g [relevant]
+velika-mucna,pelene,hit,52,,MAR. PAMPERS FRESH CLEAN 52 kom [relevant] | MAR. PAMPERS SENSITIVE 52 kom [relevant] | PAMPERS VL.MARAMICE FRESH CLEAN 4x80 [irrelevant]
+velika-mucna,deterdžent,hit,98,,"PERSIL GEL EXP. LAVA. 0,9L 20WL L [relevant] | PERSIL POWDER UNIVERSAL 20WL LC [relevant] | PERSIL GEL UNIVERSAL 0,99L 22WL LC1 [relevant]"
+velika-mucna,toaletni papir,hit,511,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOAL PAP PERFEX FAM. P PW 16/1 3 SL [relevant]
+velika-mucna,riža,hit,102,,ČOK. RIKI S RIŽOM 75 g [unjudged] | RIŽA RIZZA 1 kg [relevant] | ČOK. DORINA RIŽA 75 g [relevant]
+velika-mucna,banane,hit,513,,BANANA SNIŽENA kg [relevant] | BANANA SNIŽENA 2 [relevant] | BANANA CHIPS NATURA 100 g [relevant]
+velika-mucna,voda,hit,287,,"VODA SARA 1,5 l [relevant] | VODA CETINA 0,5 l [relevant] | VODA ZALA 0,5 l [relevant]"
+vinkovci,mlijeko,hit,760,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+vinkovci,kruh,hit,315,,SEOSKI KRUH 450g. [relevant] | Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant]
+vinkovci,jaja,hit,96,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+vinkovci,kava,hit,584,,KAVA GOLDEN 200g [relevant] | KAVA ROKI 100 g MLJEV. [relevant] | KAVA BARCAFFE 100 g [relevant]
+vinkovci,ulje,hit,314,,ULJE SUNCOKRET 1l*KOGO [relevant] | Zora Suncokretovo ulje [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+vinkovci,šećer,hit,209,,ŠEĆER UGOST 5 g CBA [relevant] | ŠEĆER UGOST 4 g [relevant] | DOLCELA RUM-SECER 10 G [relevant]
+vinkovci,brašno,hit,50,,KOKOS 200 G KRESTO [unjudged] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | BRAŠNO T-550 GLATKO 1kg [relevant]
+vinkovci,paprika mljevena,hit,28,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | Kotanyi paprika s aromom dima 25 g [unjudged]
+vinkovci,pelene,hit,96,,"PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PELENE MOLFIX 6 XL 34/1 [relevant] | PAMPERS PANTS 5, 48 KOM (12-17 KG) [relevant]"
+vinkovci,deterdžent,hit,316,,"DETER OPAL 375 ml METEOR [unjudged] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+vinkovci,toaletni papir,hit,54,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | PALOMA T.P.12 KOM LIMITED PRINT [unjudged] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged]
+vinkovci,riža,hit,299,,ČOKOL MIKAD 75 g RIŽA [relevant] | RIŽA DUGO Z. EURICO 1000g [relevant] | RIZA RIO PAK DUGO ZRNO 1 KG PVC [relevant]
+vinkovci,banane,hit,81,,BANANA KG. [relevant] | AROMA AROM. 15 ml BANANA [relevant] | Mini banana 250g [relevant]
+vinkovci,voda,hit,1159,,"Leda Voda prirodna negazirana 0,5L [relevant] | Leda Voda prirodna negazirana 1L [relevant] | Leda Voda prirodna negazirana 1,5L [relevant]"
+virje,mlijeko,hit,115,,"MLIJEKO MILKLAND2,8%mm 1l [relevant] | MLIJEKO UHT 3,2% mm 500ml*MEGGLE [relevant] | MLIJEKO TRAJNO 2,8% mm 1L*BELJE [relevant]"
+virje,kruh,hit,62,,SAVICA*CRNI KRUH 500g [relevant] | KRUH GRAHAM 500g*HVAR [relevant] | KRUH KOPRIVA 500g*PARK [relevant]
+virje,jaja,hit,383,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+virje,kava,hit,186,,INSTANT KAVA 3U1 CLASSIC 18 g ANAMARIJA [relevant] | KAVA CREMA MLJ. 9 g 10/1 FRANCK (6) [relevant] | KAVA BRAZIL 200G (20) [relevant]
+virje,ulje,hit,62,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET VITALLY 1L (15) [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+virje,šećer,hit,1027,,RUM ŠEĆER 10 g PODRAVKA (50) [relevant] | LIMUN ŠEĆER 10 g (50) PODRAVKA [relevant] | ŠEĆER U PRAHU 200 g FINETA [relevant]
+virje,brašno,hit,28,,KOKOSOVO BRAŠNO 200 g [relevant] | BRAŠNO GLATKO T-550 1kg*ČAKOVEČKI MLINOVI [relevant] | BRAŠNO GLATKO T550 1kg*TENA [relevant]
+virje,paprika mljevena,hit,23,,PAPRIKA MLJ. SLATKA 100 g [relevant] | PAPRIKA LJUTA 100g*ŠAFRAM [unjudged] | PAPRIKA MLJ.ZAČ.SL.200 g ŠAFRAM (16) [relevant]
+virje,pelene,hit,72,,PELENE TENERA MINI 3-6 KG 30 KOM (6) [relevant] | PAMPERS PREMIUM PELENE-GAĆICE S4 38 pcs (9-15 kg) [relevant] | PAMPERS PREMIUM PELENE-GAĆICE S6 31 pcs (15 + kg) [relevant]
+virje,deterdžent,hit,157,,ARIEL DETERDŽENT M.SPRING 6 PRANJA 330 g [relevant] | OPAL KREM DETERDŽENT 150 ml METEOR (12) [relevant] | DET. OPAL PASTA 375 ml [unjudged]
+virje,toaletni papir,hit,54,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant] | TOALETNI PAPIR ECONOMY 2-SL 10/1 CEBA [relevant]
+virje,riža,hit,139,,BAŠ RIŽA 150 G CONVOCO (8) [relevant] | RIŽA DUGO ZRNO 1/1 RIO-PAK VREĆ. (20) [relevant] | RIŽA 1 kg PARBOILED TOJETO [relevant]
+virje,banane,hit,58,,CHOCO BANANA 18g*TREND [relevant] | CORNY BIG - BANANA 50g [relevant] | BANANA SNIŽENA kg [relevant]
+virje,voda,hit,524,,"BOCA VODA 1/1 RADENSKA (6) [relevant] | PRIRODNA VODA 1,5l*DANA [relevant] | BOCA VODA 1/1 NOVA JAMNICA [relevant]"
+vladislavci,mlijeko,hit,170,,"MLIJEKO TRAJNO MEGAMILK 2,8 % m.m. 1L [relevant] | MLIJEKO TRAJNO 2,8 % m. m. 1L TOJETO [relevant] | MLIJEKO TRAJNO 2,8%MM 1L DUKAT BOCA [relevant]"
+vladislavci,kruh,hit,76,,KRUH RAŽENI MIX 400g PEKAR TOMO [relevant] | KRUH OBITELJSKI BIJELI 700g PEKAR TOMO [relevant] | KRUH PŠEN. POLUB. REZANI 500 g PEKAR [relevant]
+vladislavci,jaja,hit,72,,COK. JAJE 20 g [relevant] | JAJA KL. A RAZ. M NTL 10/1 [relevant] | JAJA KL. A RAZ. M 10/1 GALA [relevant]
+vladislavci,kava,hit,230,,KAVA MINAS 175 g ARABESCA [relevant] | KAVA INSTANT CLASSIC 100 g NTL [relevant] | KAVA MLJEVENA TO JE TO 200 g [relevant]
+vladislavci,ulje,hit,40,,ULJE SUNCOKRETOVO 1L ZORELA [relevant] | ULJE SUNCOKRETOVO 1L TENA [relevant] | ULJE SUNCOKRETOVO 1L ZVIJEZDA [relevant]
+vladislavci,šećer,hit,50,,ŠEĆER U PRAHU 200 g FINETA [relevant] | ŠEĆER U PRAHU 250 g FRANCK [relevant] | ŠEĆER 1 kg [relevant]
+vladislavci,brašno,hit,30,,BRAŠNO T-550 GLATKO 1 kg NTL [relevant] | BRAŠNO PŠENIČNO T-550 GLATKO 1 kg PODRAVKA [relevant] | BRAŠNO T-400 OŠTRO 1 kg NTL [relevant]
+vladislavci,paprika mljevena,hit,30,,PAPRIKA MLJ.25 g ČILI ŠAFRAM [relevant] | PAPRIKA MLJ.LJUTA 100 g ŠAFRAM [relevant] | PAPRIKA MLJ.100 g SLATKA ŠAFRAM [relevant]
+vladislavci,pelene,hit,59,,PELENE DJEČJE MIDI (4-9kg)3 36 kom SMILEY [relevant] | PELENE DJEČJE MAXI (7-16kg)4 40 kom SMILEY [relevant] | PELENE DJEČJE JUNIOR (11-25kg)5 36 kom SMILEY [relevant]
+vladislavci,deterdžent,hit,131,,DETERDŽENT APPLE 450 ml JAR [relevant] | DETERDŽENT AQUAMARINE HYG. 220 g /4 PRANJA FAKS [relevant] | DETERDŽENT LEMON 900ml JAR [relevant]
+vladislavci,toaletni papir,hit,41,,TOALETNI PAPIR ECONOMY 2-SL 10/1 CEBA [relevant] | TOALETNI PAPIR 3-SL 10KOM CEBA [relevant] | TOALETNI PAPIR ECONOMY 3-SL 10/1 CEBA [relevant]
+vladislavci,riža,hit,109,,RIŽA 1 kg NTL (DUGO ZRNO) VREĆICA [relevant] | ČOKO.S RIŽOM 75 g MIKADO [unjudged] | RIŽA 1 kg PARBOILED TOJETO [relevant]
+vladislavci,banane,hit,69,,CORNY BIG-BANANA 50 g SCHWARTAU [relevant] | BANANA [relevant] | HIPPIS BIO JABUKA/KRUŠKA/BANANA 100g [relevant]
+vladislavci,voda,hit,65,,"VODA GAZ. STUDENAC 1L N.P. [relevant] | VODA LEDA 0,5 L PET [relevant] | VODA GAZIRANA MINERALNA TILEA 0,5L PET [relevant]"
+vukovar,mlijeko,hit,272,,"Trajno mlijeko 2,8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant]"
+vukovar,kruh,hit,128,,SEOSKI KRUH 450g. [relevant] | Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant]
+vukovar,jaja,hit,133,,JAJA K PLUS M 10/1 GASTRO [relevant] | JAJA SPAR M RAZRED 6/1 [relevant] | JAJA PLODINE PODNI M 10/1 [relevant]
+vukovar,kava,hit,403,,KAVA ROKI 100 g MLJEV. [relevant] | KAVA BARCAFFE 100 g [relevant] | KAVA KLASIK 250g [relevant]
+vukovar,ulje,hit,277,,Giana Sardine u biljnom ulju 125/90 g_OC [unjudged] | Zora Suncokretovo ulje [relevant] | Tena Ulje suncokretovo 1 l_OC [relevant]
+vukovar,šećer,hit,94,,ŠEĆER UGOST 4 g [relevant] | Dolcela Rum - šećer 10 g [relevant] | AROMA DR.OE 10 g RUM ŠEĆER [relevant]
+vukovar,brašno,hit,64,,KOKOS 200 G KRESTO [unjudged] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | BRASNO PSENICNO T-550 1 KG OSTRO TENA [relevant]
+vukovar,paprika mljevena,hit,39,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | Kotanyi paprika s aromom dima 25 g [unjudged]
+vukovar,pelene,hit,107,,"PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PELENE PRETTY BABY MAXI 46/1 [relevant] | PAMPERS PANTS 5, 48 KOM (12-17 KG) [relevant]"
+vukovar,deterdžent,hit,168,,"DETER OPAL 375 ml METEOR [unjudged] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+vukovar,toaletni papir,hit,66,,"TOALETNI PAPIR MIRISNI 4S,150L,6R [relevant] | Toaletni papir, 2sl., parfumirani [relevant] | Toaletni papir 3-sloja [relevant]"
+vukovar,riža,hit,145,,Konjak riža [relevant] | ČOKOL MIKAD 75 g RIŽA [relevant] | RIŽA DUGO ZRNO 1kg [relevant]
+vukovar,banane,hit,99,,AROMA AROM. 15 ml BANANA [relevant] | Banana baby kom [relevant] | BANANA SNIŽENJE [relevant]
+vukovar,voda,hit,233,,"Studena neg.voda 0,25 l PET sport.čep [relevant] | Sara negazirana voda 1,5 l PET [relevant] | JANA PRIRODNA MINERALNA NEGAZIRANA VODA 0,5 L [relevant]"
+zadar,mlijeko,hit,221,,"Trajno mlijeko 2,8% [relevant] | 1L FARMER MLIJEKO 2,8% [relevant] | Dukat Mlijeko traj.Junior2,8% 0,2L TETRA [relevant]"
+zadar,kruh,hit,148,,SEOSKI KRUH 450g. [relevant] | BAKIN KRUH 405 G [relevant] | KRUH ZRNATI 350g [relevant]
+zadar,jaja,hit,124,,JAJA M 10/1 [relevant] | JAJA M 30/1 [relevant] | JAJA U KOŠARI [relevant]
+zadar,kava,hit,421,,KAVA ESPRESSO [relevant] | KAVA GOLDEN 200g [relevant] | KAVA KLASIK 250g [relevant]
+zadar,ulje,hit,359,,ULJE SUNCOKRET 1l*KOGO [relevant] | Zora Suncokretovo ulje [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant]
+zadar,šećer,hit,106,,DOLCELA RUM-SECER 10 G [relevant] | LIMUN SECER 10 G DOLCELA [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant]
+zadar,brašno,hit,85,,BRAŠNO T-850 25kg BELJE [relevant] | KOKOS 200 G KRESTO [unjudged] | BRAŠNO GLATKO 1KG T! [relevant]
+zadar,paprika mljevena,hit,71,,PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant] | 25G KOTANYI PAPRIKA S AROMOM D [unjudged]
+zadar,pelene,hit,114,,Ninjamas Pelene gaćice Space jp S7 10/1 [relevant] | Ninjamas Pelene gaćice Heart jp S7 10/1 [relevant] | Ninjamas Pelene gaćice Space jp S8 9/1 [relevant]
+zadar,deterdžent,hit,193,,"DET. OPAL PASTA 375 ml [unjudged] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant]"
+zadar,toaletni papir,hit,93,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | Paloma Toal.papir 3sl.Soft & Strong12/1 [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged]
+zadar,riža,hit,186,,Konjak riža [relevant] | RIŽA DUGO ZRNO 800g T! [relevant] | 1KG RIOPAK RIŽA DUGO ZRNO PVC [relevant]
+zadar,banane,hit,96,,CHOCO BANANA 17 g T! [relevant] | AROMA BANANA 15 ML [relevant] | BANANA KG. [relevant]
+zadar,voda,hit,411,,"Leda Voda prirodna negazirana 0,5L [relevant] | Leda Voda prirodna negazirana 1,5L [relevant] | Leda Voda prirodna negazirana 1L [relevant]"
+zagreb,mlijeko,hit,562,,"MLIJEKO MILKLAND2,8%mm 1l [relevant] | Trajno mlijeko 2,8% [relevant] | 1L FARMER MLIJEKO 2,8% [relevant]"
+zagreb,kruh,hit,550,,KRUH ŠNITA [relevant] | SEOSKI KRUH 450g. [relevant] | Krumpirov kruh 400 g [relevant]
+zagreb,jaja,hit,382,,JAJA M 10/1 [relevant] | JAJA M 30/1 [relevant] | Jaja [relevant]
+zagreb,kava,hit,776,,KAVA-CTG (1) [relevant] | KAVA BRAZIL 200G (20) [relevant] | KAVA ESPRESSO [relevant]
+zagreb,ulje,hit,655,,ULJE SUNCOKRET 1L UL TRA [relevant] | ULJE SUNCOKRET 1l*KOGO [relevant] | 1L TENA SUNCOKRETOVO ULJE [relevant]
+zagreb,šećer,hit,281,,DOLCELA RUM-SECER 10 G [relevant] | 1KG AGRAGOLD BIJ KRIST ŠEĆER [relevant] | ŠEĆER MLJEVENI 200g ŠAFRAM [relevant]
+zagreb,brašno,hit,219,,BRAŠNO OŠTRO 1/1 ULTRA [relevant] | BRAŠNO T-850 25kg BELJE [relevant] | 200G KRESTO KOKOS PREMIUM [unjudged]
+zagreb,paprika mljevena,hit,244,,PAPRIKA MLJ SL 50G ZAČINSKA ŠAFRAM [relevant] | CHILLI PAPRIKA LJUTA 25 g ŠAFRAM [unjudged] | PAPRIKA MLJEV SLATKA 100 G SPICE CHEF (20) [relevant]
+zagreb,pelene,hit,317,,Ninjamas Pelene gaćice Heart jp S7 10/1 [relevant] | PELENE PRETTY BABY XL 40/1 [relevant] | N-PELENE PAMPERS S5 48KOM JUMBO PACK [relevant]
+zagreb,deterdžent,hit,497,,"375ML OPAL KREM DETERDŽENT [relevant] | BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+zagreb,toaletni papir,hit,274,,PAPIR PERFEX 10/1 3-sloja [unjudged] | Paloma Papir toaletni Dino 3sl. 8/1 [relevant] | N-TOALET PAPIR VIOLETA 8/1 DVOSLOJNI ECONOMY [relevant]
+zagreb,riža,hit,344,,Konjak riža [relevant] | 1KG RIOPAK RIŽA DUGO ZRNO PVC [relevant] | RIŽA DUGO ZRNO 800g T! [relevant]
+zagreb,banane,hit,219,,BANANA kom [relevant] | Banana [relevant] | Banana baby kom [relevant]
+zagreb,voda,hit,2032,,BOCA VODA 0.25 [relevant] | *VODA LEDA 0.50L IZVORSKA -12/1- 114# [relevant] | SARA PRIR.MINERALNA VODA 0.5 l (6) [relevant]
+zapresic,mlijeko,hit,265,,"MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO UHT K PLUS 1L 2.8% [relevant] | MLIJEKO 2,8% mm ZBREGOV 0,2 l [relevant]"
+zapresic,kruh,hit,180,,SEOSKI KRUH 450g. [relevant] | Kruh djedov 400 g [relevant] | KRUH KRUMPIROV 420 g [relevant]
+zapresic,jaja,hit,174,,JAJA K PLUS M 10/1 GASTRO [relevant] | JAJA SPAR M RAZRED 6/1 [relevant] | JAJA PLODINE PODNI M 10/1 [relevant]
+zapresic,kava,hit,779,,KAVA JACOBS MONARCH 2G [relevant] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | KAVA TO GO MINUTE B KOM [relevant]
+zapresic,ulje,hit,513,,Tena Ulje suncokretovo 1 l_OC [relevant] | ULJE SUNCOKRET K PLUS 1L [relevant] | SUNCOKRETOVO ULJE 1 L OHO [relevant]
+zapresic,šećer,hit,84,,DOLCELA RUM-SECER 10 G [relevant] | LIMUN SECER 10 G DOLCELA [relevant] | Dr.Oetker Aroma Rum šećer 10 g [relevant]
+zapresic,brašno,hit,68,,KOKOS 200 G KRESTO [unjudged] | KREM JUHA OD BUNDEVE I MRKVE 620g [unjudged] | KOKOS BRAŠNO 100g ZORELA [relevant]
+zapresic,paprika mljevena,hit,45,,PAPRIKA LJUTA ČILI ŠAFRAM 25g [unjudged] | PAPRIKA MLJEV DIMLJENA 50 g SPICE CHEF [relevant] | PAPRIKA MLJEV SLATKA 100 g SPICE CHEF [relevant]
+zapresic,pelene,hit,1082,,"PELENE PRETTY BABY JUNIOR 44/1 [relevant] | PELENE MOLFIX 6 XL 34/1 [relevant] | PAMPERS PANTS 8, 32 KOM (19+ KG) [relevant]"
+zapresic,deterdžent,hit,211,,"BLINK QUICK SPORT DETERDŽENT 1 L [relevant] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+zapresic,toaletni papir,hit,67,,TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | OC VIOLETA 10/1 3-SL BRESKVA TP [unjudged] | TOAL. PAPIR CEBA ECONOMY 3SL. 10/1 DRENIK NTL [relevant]
+zapresic,riža,hit,127,,RIŽA DUGO ZRNO 1kg [relevant] | RIŽA DUGOZRNATA 1kg [relevant] | RIŽA BASMATI K PLUS 500g [relevant]
+zapresic,banane,hit,123,,BOM. PUC PUC 5 g BANANA [relevant] | AROMA BANANA 15 ml AROMA [relevant] | BANANA KG. [relevant]
+zapresic,voda,hit,2204,,BOCA VODA 0.25 [relevant] | BOCA VODA 0.5 (15) [relevant] | BOCA VODA 0.33 (20) [relevant]
+zminj,mlijeko,hit,246,,"MLIJEKO TRAJNO 2,8% 1L DOLINE [relevant] | MLIJEKO MILKLAND2,8%mm 1l [relevant] | MLIJEKO UHT 3,2% mm 500ml*MEGGLE [relevant]"
+zminj,kruh,hit,132,,SAVICA*CRNI KRUH 500g [relevant] | KRUH GRAHAM 500g*HVAR [relevant] | KRUH BIJELI 600g*VIS [relevant]
+zminj,jaja,hit,101,,JAJA M 10 KOM*PERFA [relevant] | JAJA M 10 komada*PIKO [relevant] | JAJA M 10/1 [relevant]
+zminj,kava,hit,3357,,KAVA 18 g [relevant] | KAVA CREMA 2GO STICK 9 G [relevant] | KAVA GOLDEN 200g [relevant]
+zminj,ulje,hit,101,,ULJE SUNCOKRET 1l*KOGO [relevant] | ULJE SUNCOKRET 1l*SOLE [relevant] | ULJE SU 1 L TENA CEPIN [relevant]
+zminj,šećer,hit,97,,SECER U PRAHU 200 G PLODINE [relevant] | ŠEĆER U PRAHU FRANCK 250 g [relevant] | SECER BIJELI 1 KG DIAMANT [relevant]
+zminj,brašno,hit,49,,BRASNO T-550 GLATKO 1 KG BELJE [relevant] | BRASNO T-550 1 KG GLATKO TENA [relevant] | BRAŠNO GLATKO T550 1kg*TENA [relevant]
+zminj,paprika mljevena,hit,37,,PAPRIKA MLJ. SLATKA 100 g [relevant] | PAPRIKA LJUTA 100g*ŠAFRAM [unjudged] | PAPRIKA SLATKA MLJEVENA 45 G VRECICA KOTANYI [relevant]
+zminj,pelene,hit,100,,"PAMPERS PREMIUM PELENE-GAĆICE S4 38 pcs (9-15 kg) [relevant] | PAMPERS PREMIUM PELENE-GAĆICE S6 31 pcs (15 + kg) [relevant] | PELENE DC AIR DRY JUMBO MAXI-4 (7-18kg, 60kom)*VIOLETA [relevant]"
+zminj,deterdžent,hit,156,,"DET. OPAL PASTA 375 ml [unjudged] | DIX 1,5 L UNIVERSAL GEL DETERDZENT [relevant] | DIX 1,5 L COLOR GEL DETERDZENT [relevant]"
+zminj,toaletni papir,hit,57,,TOALET PAP NUVOLETTE 10/1 2 sl D [relevant] | TOALETNI PAPIR PALOMA DINO 8/1 [relevant] | TOAL PAP PALOMA LIM FLOWER 3-SL 12 kom [relevant]
+zminj,riža,hit,108,,RIZA RIO PAK DUGO ZRNO 1 KG PVC [relevant] | RIŽA GALLO CLASSICO 1000g [relevant] | HIPP BIO TEL.POV.RIZA 220 G HIPP [relevant]
+zminj,banane,hit,82,,CHOCO BANANA 18g*TREND [relevant] | BOM. PUC PUC 5 g BANANA [relevant] | BOMBONI BANANA 100 G TROLLI [relevant]
+zminj,voda,hit,323,,"VODA SARA 1,5 L PET [relevant] | VODA CETINA 0,5 L PET [relevant] | JAMNICA 1 l [relevant]"

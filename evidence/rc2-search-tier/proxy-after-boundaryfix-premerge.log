@@ -1,0 +1,8 @@
+0/90 towns
+15/90 towns
+30/90 towns
+45/90 towns
+60/90 towns
+75/90 towns
+TOTAL 1260  hit 1231 (97.7%)  hit=1231  miss_empty=11  miss_irrelevant=7  unjudged=11
+misses by query: {'toaletni papir': 6, 'paprika mljevena': 5, 'pelene': 5, 'mlijeko': 4, 'kruh': 2, 'brašno': 2, 'riža': 2, 'ulje': 1, 'šećer': 1, 'deterdžent': 1}

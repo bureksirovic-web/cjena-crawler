@@ -1693,9 +1693,10 @@ def test_live_top3_keeps_staple_ahead_of_derived(
         await db.connect()
         try:
             monkeypatch.setattr(v2mod, "_v2db", lambda: db)
-            # Mirror the endpoint's call shape exactly: town store scope,
+            # Mirror the endpoint's call shape exactly: town offer scope,
             # relevance flowing into the payload tier key, priced-only.
-            store_ids = await v2mod._product_store_scope(town, None, {})
+            scope = await v2mod._product_store_scope(town, None, {})
+            store_ids = list(scope.stores)
             relevance: dict[int, int] = {}
             ids = await v2mod._search_matched_product_ids(
                 query,
@@ -1714,9 +1715,12 @@ def test_live_top3_keeps_staple_ahead_of_derived(
                 None,
                 False,
                 store_ids=store_ids,
+                scope=scope,
                 relevance=relevance,
             )
-            return v2mod._apply_town_relevance_tiering(products, query)
+            tiered = v2mod._apply_town_relevance_tiering(products, query)
+            tiered.sort(key=lambda p: p.get("_outside_town_scope", False))
+            return tiered
         finally:
             await db.close()
 
