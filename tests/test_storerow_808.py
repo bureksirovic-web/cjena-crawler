@@ -174,6 +174,22 @@ async def _seed(dsn: str) -> None:
             "('seed808chain:REVERSE-1', 'seed808chain', 'REVERSE-1', 'seed-808', "
             "'Skolska 1', 'Seedtown', NULL, 45.3971423, 14.7992593)"
         )
+        await conn.execute("""
+            INSERT INTO cjena.towns (id, slug, name, municipality, county) VALUES
+                (2, 'zagreb', 'Zagreb', 'Grad Zagreb', 'Grad Zagreb'),
+                (3, 'buzin', 'Buzin', 'Zagreb', 'Grad Zagreb'),
+                (4, 'lucko', 'Lučko', 'Zagreb', 'Grad Zagreb'),
+                (5, 'other-county', 'Other county', 'Zagreb', 'Zagrebačka županija'),
+                (6, 'other-municipality', 'Other town', 'Other town', 'Grad Zagreb');
+
+            INSERT INTO cjena.store_town
+                (store_key, chain_code, store_code, town_slug, city) VALUES
+                ('tisak:Z', 'tisak', 'Z', 'zagreb', 'Zagreb'),
+                ('tisak:B', 'tisak', 'B', 'buzin', 'Zagreb'),
+                ('inovine:L', 'inovine', 'L', 'lucko', 'Zagreb'),
+                ('tisak:C', 'tisak', 'C', 'other-county', 'Zagreb'),
+                ('tisak:M', 'tisak', 'M', 'other-municipality', 'Zagreb');
+        """)
     finally:
         await conn.close()
 
@@ -260,3 +276,36 @@ def test_reverse_direction_keeps_store_town_coords(client):
     assert s["lat"] == pytest.approx(45.3971423)
     assert s["lon"] == pytest.approx(14.7992593)
     assert s["address"] == "Skolska 1"
+
+
+def test_municipality_seat_lists_exact_and_settlement_stores(client):
+    response = client.get("/v2/towns/zagreb/stores/")
+    assert response.status_code == 200
+    stores = response.json()["stores"]
+    assert [row["store_code"] for row in stores] == ["Z", "L", "B"]
+    assert [(row["town_slug"], row["town_name"]) for row in stores] == [
+        ("zagreb", "Zagreb"),
+        ("lucko", "Lučko"),
+        ("buzin", "Buzin"),
+    ]
+    assert stores[-1]["city"] == "Zagreb"
+    assert stores[-1]["imported"] is False
+
+
+def test_settlement_selection_stays_local(client):
+    response = client.get("/v2/towns/buzin/stores/")
+    assert response.status_code == 200
+    assert [row["store_code"] for row in response.json()["stores"]] == ["B"]
+
+
+def test_municipality_pagination_counts_chain_filtered_settlements(client):
+    path = "/v2/towns/zagreb/stores/"
+    first = client.get(path, params={"chains": "tisak", "limit": 1})
+    second = client.get(path, params={"chains": "tisak", "limit": 1, "offset": 1})
+    assert first.status_code == second.status_code == 200
+    first_page, second_page = first.json(), second.json()
+    assert [row["store_code"] for row in first_page["stores"]] == ["Z"]
+    assert [row["store_code"] for row in second_page["stores"]] == ["B"]
+    assert first_page["total"] == second_page["total"] == 2
+    assert first_page["has_more"] is True
+    assert second_page["has_more"] is False

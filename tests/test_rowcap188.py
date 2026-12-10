@@ -355,13 +355,25 @@ def test_live_stores_pagination_covers_every_row(client, dbq):
 
 def test_live_towns_stores_pagination_covers_every_row(client, dbq):
     town = _largest_town(dbq)
-    # This endpoint counts/pages cjena.store_town rows directly (no join),
-    # so the expectation is the raw mapping multiset.
+    picked = dbq(
+        "SELECT name, municipality, county FROM cjena.towns WHERE slug = $1", town
+    )[0]
+    slugs = [town]
+    names = [picked["name"], f"Grad {picked['name']}"]
+    if picked["municipality"] in names and picked["county"]:
+        slugs = [
+            row["slug"]
+            for row in dbq(
+                "SELECT slug FROM cjena.towns WHERE municipality = ANY($1) AND county = $2",
+                names,
+                picked["county"],
+            )
+        ]
     expected = sorted(
         (r["chain_code"], r["store_code"])
         for r in dbq(
-            "SELECT chain_code, store_code FROM cjena.store_town WHERE town_slug = $1",
-            town,
+            "SELECT chain_code, store_code FROM cjena.store_town WHERE town_slug = ANY($1)",
+            slugs,
         )
     )
     assert expected, f"no mapping rows for {town}"
