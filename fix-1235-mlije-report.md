@@ -58,8 +58,9 @@ it breaks no existing test (0 unique failures vs baseline; all
 milk/dairy/whitelist tests green); red→green of the regression case is proven.
 Full local suite is not 100% green only because of pre-existing seed-DB
 environment failures that CI resolves by loading the seed. Branch
-`lane/fix-1235-mlije` → PR against remote `gh`. PR URL appended below once
-opened.
+`lane/fix-1235-mlije` → PR against remote `gh`:
+https://github.com/bureksirovic-web/cjena-crawler/pull/255 (NOT merged —
+merge is the orchestrator's call).
 
 ## Constraints honored
 
