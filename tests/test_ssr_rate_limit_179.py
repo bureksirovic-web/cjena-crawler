@@ -56,9 +56,14 @@ def test_179_shoppers_have_separate_v2_budgets(api, use_proof):
 
 
 def test_260_concurrent_signed_shoppers_have_separate_v2_budgets(api, monkeypatch):
-    monkeypatch.delenv("TRUST_CLIENT_IP_HEADER")
+    # Explicit default-off (Luna FIX #261): the `api` fixture set
+    # TRUST_CLIENT_IP_HEADER=1, so pin it back to "0" instead of relying on
+    # the variable being absent, and assert the effective setting is False
+    # before any request exercises the per-IP bucket.
+    monkeypatch.setenv("TRUST_CLIENT_IP_HEADER", "0")
     monkeypatch.delenv("V2_RATE_LIMIT_PER_MIN", raising=False)
     settings = Settings()
+    assert settings.trust_client_ip_header is False
     monkeypatch.setattr(v2, "settings", settings)
     monkeypatch.setattr(
         v2,
