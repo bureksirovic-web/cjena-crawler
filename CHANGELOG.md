@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Pivac eggs sold individually now use the single-egg price on v2 product cards and shopping lists even when the name contains a tray count. `JAJA M 10/1` costs €0.18 per egg and €1.80 for ten eggs (#245).
+
 ## [0.1.5] - 2026-12-10
 
 First rolled section (#1052 in cjena-hr): it holds every entry written since the project started, including what shipped in v0.1.0–v0.1.4. Rollback tag: v0.1.4.
