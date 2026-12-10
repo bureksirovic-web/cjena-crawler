@@ -23,7 +23,9 @@ def test_sugar_case_600x4g_reads_2_4kg() -> None:
     assert pack.family == QuantityFamily.MASS
     assert pack.size == Decimal("2.4")
     # unit price from a €6.00 case: 6.00 / 2.4 = 2.50 €/kg
-    assert Decimal("6.00") / pack.size == Decimal("2.5")
+    size = pack.size
+    assert size is not None
+    assert Decimal("6.00") / size == Decimal("2.5")
 
 
 def test_vrutak_case_600_sachets_reads_2_4kg() -> None:
