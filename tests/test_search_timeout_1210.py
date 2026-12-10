@@ -84,6 +84,8 @@ class InjectTimeoutDB:
     async def fetch(self, sql, *args, set_config=()):
         if TOWN_STORES_MARKER in sql and self.fail_town_stores:
             self.calls.append("town_stores")
+            if self.other_error is not None:
+                raise self.other_error
             await self._cancel(set_config)
         if LATEST_PRICES_MARKER in sql and self.fail_latest_prices:
             self.calls.append("latest_prices")
@@ -298,6 +300,28 @@ def test_genuine_error_on_town_lookup_still_raises_500(seeded_pg, monkeypatch):
         r = client.get("/v2/search/", params={"q": QUERY, "town": TOWN})
     assert r.status_code == 500, (r.status_code, r.text)
     assert calls == ["town_lookup"]
+
+
+def test_genuine_error_on_town_store_ids_still_raises_500(seeded_pg, monkeypatch):
+    """Luna review finding on PR #252: the injection wrapper only offered
+    ``other_error`` on the town-lookup and latest-price paths, while
+    ``_town_store_ids`` always ran the timeout injection — the genuine-error
+    specificity coverage missed that cancellation site. A genuine
+    ``PostgresError`` on the ``cjena.v_store_town`` fetch must still surface
+    as 500: the ``except QueryCanceledError`` guard around
+    ``_product_store_scope`` catches only cancellations, not genuine backend
+    failures."""
+    err = PostgresError("simulated backend failure")
+    with _search_client(
+        seeded_pg,
+        monkeypatch,
+        fail_town_stores=True,
+        other_error=err,
+        raise_server_exceptions=False,
+    ) as (client, calls):
+        r = client.get("/v2/search/", params={"q": QUERY, "town": TOWN})
+    assert r.status_code == 500, (r.status_code, r.text)
+    assert calls == ["town_stores"]
 
 
 def test_genuine_error_on_latest_prices_still_raises_500(seeded_pg, monkeypatch):
