@@ -38,6 +38,26 @@ TOWNS = ("djakovo", "zagreb")
 _UNAVAILABLE_EAN = "1690000000011"
 _NULL_EFFECTIVE_EAN = "1690000000012"
 
+# Fixture contract pinned by the PR #238 review (finding 2): every staple
+# resolves to exactly one payable product per town.  The EAN is
+# '16900000000' || product id in _SEED; product ids 11 (unavailable latest
+# row) and 12 (NULL effective price) are the exclusion cases and must never
+# appear in any result list.  Asserting the exact expected list — not merely
+# a nonempty one — makes a wrong fixture (missing product, wrong town scope,
+# or a query matching an unrelated product) fail instead of pass.
+_EXPECTED_EAN = {
+    "mlijeko": "169000000001",
+    "kruh": "169000000002",
+    "jaja": "169000000003",
+    "ulje": "169000000004",
+    "sol": "169000000005",
+    "secer": "169000000006",
+    "brasno": "169000000007",
+    "riza": "169000000008",
+    "tjestenina": "169000000009",
+    "kava": "1690000000010",
+}
+
 # Kept only to prove semantic parity during the migration from the old query
 # shape. It deliberately mirrors the pre-#169 SQL, including the
 # availability-insensitive newer-row check.
@@ -190,8 +210,21 @@ def test_169_lateral_scope_preserves_all_staple_town_result_ids_and_order(
     after = _snapshot(api)
 
     assert len(before) == 20
-    assert all(ids for ids in before.values())
+    # Pin the expected fixture contract before comparing query shapes: each
+    # (town, staple) must return exactly its own product's EAN, in order.
+    # A nonempty-list assertion alone would pass when the fixture is wrong
+    # (product missing) or when every query returns the same unrelated
+    # product (PR #238 review finding 2).
     for town in TOWNS:
+        for query in STAPLES:
+            expected = [_EXPECTED_EAN[query]]
+            assert before[(town, query)] == expected, (
+                f"{town}/{query}: expected {expected}, got {before[(town, query)]}"
+            )
+        # The two exclusion cases: the latest row is authoritative, so the
+        # product whose latest row is unavailable and the one whose latest
+        # row has no effective price must not appear, even though older
+        # payable rows exist in the fixture.
         assert _UNAVAILABLE_EAN not in before[(town, "mlijeko")]
         assert _NULL_EFFECTIVE_EAN not in before[(town, "kruh")]
     assert after == before
