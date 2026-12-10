@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "comment": "RC2 staple intent table (cjena-crawler#265). For each common-name staple query: folded query forms that trigger the intent, optional word stems that replace the query word's inflected patterns, and a DERIVED-PRODUCT denylist. deny_name/deny_category match lower(immutable_unaccent(name)) in SQL (\\b converted to \\y) and fold_name(name) in Python; patterns are word-START prefixes (\\bstem), mirroring the nightly-sweep SEARCH_ORACLE exc lists so a product is demoted exactly when the oracle calls it irrelevant (e.g. 'cokolad' does NOT match 'cok.', 'vlazn' does NOT match 'vlazani'). Derived/denied products drop to the last ranking tier and are never filtered out. word_stems widen/normalize matching the way the oracle's inc/all lists do (e.g. paprika mljevena accepts any 'mlj*' word; toaletni papir accepts the 'toal' abbreviation). Patterns are regex/keyword data only, not UI prose.",
+  "staples": {
+    "mlijeko": {
+      "forms": ["mlijeko", "mlijeka", "mlijeku", "mlijekom", "mlije", "mlij"],
+      "head": "mlij",
+      "deny_name": "\\b(?:cokolad|kakao|kav|tijel|losion|sampon|sapun|krem|kozmet|cist|sir|puding|sladoled|dojencad|kupk|ulje)",
+      "deny_category": "\\b(?:kozmetik|neprehram|ciscenj|parfumer|tusiranj|suncanj)"
+    },
+    "kruh": {
+      "forms": ["kruh", "kruha", "kruhu", "kruhom", "kruhovi"],
+      "head": "kruh",
+      "deny_name": "\\b(?:mrvic|prezl|vrec|kutij|noz|toster)",
+      "deny_category": null
+    },
+    "jaja": {
+      "forms": ["jaja", "jaje", "jajeta", "jajetu", "jajima", "jajem"],
+      "head": "jaj",
+      "deny_name": "\\b(?:majonez|tjesten|jajim|cokolad|kinder|rezac|ukras|boj|kenty|liker|kuhalo|posud)",
+      "deny_category": null
+    },
+    "kava": {
+      "forms": ["kava", "kave", "kavi", "kavu", "kavom", "kavama"],
+      "head": "kav",
+      "deny_name": "\\b(?:jogurt|miris|osvjez|sladoled|cokolad|bombon|keks|liker|salic|soljic|mlin|aparat|sonax)|\\bvrhnje\\s+za\\s+kavu",
+      "deny_category": null
+    },
+    "ulje": {
+      "forms": ["ulje", "ulja", "ulju", "uljem", "uljima"],
+      "head": "ulj",
+      "deny_name": "\\b(?:motor|suncanj|kozmet|tijel|masaz|beb|sapun|kos|lice|mot|lanc|kupk|aroma|eteric|olival)|\\bza\\s+sun",
+      "deny_category": "\\b(?:neprehram|kozmetik|goriv)"
+    },
+    "secer": {
+      "forms": ["secer", "secera", "seceru", "secerom"],
+      "head": "secer",
+      "deny_name": "\\b(?:sladil|bombon|sok|napit|keks|cokolad|vanil|sug)|\\bbez\\s+secer|\\bu\\s+prahu\\s+za",
+      "deny_category": null
+    },
+    "brasno": {
+      "forms": ["brasno", "brasna", "brasnu", "brasnom"],
+      "head": "brasno",
+      "deny_name": "\\b(?:smjes|mjesavin|kolac|palacink)",
+      "deny_category": null
+    },
+    "paprika mljevena": {
+      "forms": ["paprika mljevena", "mljevena paprika"],
+      "head": "paprik",
+      "word_stems": {"paprika": "paprik\\w*", "mljevena": "mlj\\w*"},
+      "deny_name": "\\b(?:svjez|punjen|pecen|pe[cz]en|ajvar|cips|chips|chip|kobas|kava|zelatin|krek|rizin)",
+      "deny_category": null
+    },
+    "pelene": {
+      "forms": ["pelene", "pelena", "pelenama", "pelenima"],
+      "head": "pelen",
+      "word_stems": {"pelene": "pelen\\w*|pampers|huggies|diaper\\w*"},
+      "deny_name": "\\b(?:krem|maram|vlazn|kupac|pene)",
+      "deny_category": null
+    },
+    "deterdzent": {
+      "forms": ["deterdzent", "detergent"],
+      "head": "deter[gd]",
+      "word_stems": {"deterdzent": "deter[gd]\\w*|ariel|faks|bonux|persil"},
+      "deny_name": "\\b(?:posud|suden|pod|wc|sudj|zica)",
+      "deny_category": null
+    },
+    "toaletni papir": {
+      "forms": ["toaletni papir", "toalet papir", "wc papir"],
+      "head": "toal",
+      "word_stems": {"toaletni": "toal\\w*", "papir": "pap\\w*"},
+      "deny_name": "\\b(?:vlazn|osvjez|cistac|kuhinj|maramic|drzac|sapun)",
+      "deny_category": null
+    },
+    "riza": {
+      "forms": ["riza", "rizu", "rizom", "rizi", "rize", "rizama"],
+      "head": "riz",
+      "word_stems": {"riza": "riz(?:a|e|i|u|om|ama)"},
+      "deny_name": "\\b(?:kreker|cips|mlijek|napit|kolac|pahulj|galet|krispi|cokolad)",
+      "deny_category": null
+    },
+    "banane": {
+      "forms": ["banana", "banane", "banani", "bananu", "bananom", "bananama"],
+      "head": "banan",
+      "deny_name": "\\b(?:cokolad|desert|kiflic|bananko|sok|napit|jogurt|cips|kasic|kasa|keks|smoothie|puding)",
+      "deny_category": null
+    },
+    "voda": {
+      "forms": ["voda", "vode", "vodom", "vodi"],
+      "head": "vod",
+      "deny_name": "\\b(?:toaletn|micelar|kolonj|osvjez|glacal|destil|termal|cvjet)|\\bza\\s+(?:lice|usta)",
+      "deny_category": null
+    }
+  }
+}

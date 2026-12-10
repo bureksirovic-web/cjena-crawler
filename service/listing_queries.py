@@ -156,3 +156,173 @@ def listing_rules(query: str, *, basket: bool = False) -> ListingRules:
             prefer_head=True,
         )
     return ListingRules()
+
+
+# --------------------------------------------------------------------------
+# RC2 (#265): versioned staple intent table. Common-name searches must rank
+# the STAPLE above derived and unrelated products ("COKOLADA RIZA" below
+# "RIŽA DUGOZRNATA"). The table is data (service/staple_intent.json), keyed
+# by the folded query, and generalises the hard-coded tomato/mlijeko
+# precedents in the v2 router into one data-driven ranking tier key:
+#   tier 0  derived product (deny_name / deny_category match) — LAST, never
+#           filtered out
+#   tier 4  head noun at the START of the name (or a category match)
+#   tier 3  query word(s) matched in the name
+#   tier 2  name or category mention without the head signal
+# The denylist mirrors the nightly-sweep SEARCH_ORACLE exc lists: patterns
+# are word-START prefixes ("\bstem"), so "cokolad" does NOT match "cok."
+# and "vlazn" does NOT match "vlazani". Patterns are regex/keyword data
+# only — never UI prose. The same patterns run in SQL (with \b converted
+# to \y) and in Python below, so the ranking tier and the fixtures agree.
+# --------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class StapleIntent:
+    """One staple query's intent: matching forms, head noun and denylist."""
+
+    term: str
+    forms: tuple[str, ...]
+    head: str
+    word_stems: dict[str, str]
+    deny_name: str | None
+    deny_category: str | None
+
+
+def _load_staple_intents() -> dict[str, StapleIntent]:
+    data = json.loads(
+        Path(__file__).with_name("staple_intent.json").read_text(encoding="utf-8")
+    )
+    intents: dict[str, StapleIntent] = {}
+    for term, entry in data["staples"].items():
+        stems = dict(entry.get("word_stems") or {})
+        words = term.split()
+        if len(words) > 1:
+            # Multi-word intents match per word; every word needs a stem
+            # override (abbreviations like "TOAL PAP" or glued "MLJ.").
+            missing = [word for word in words if word not in stems]
+            if missing:
+                raise ValueError(f"staple intent {term!r} lacks stems for {missing}")
+        intents[term] = StapleIntent(
+            term=term,
+            forms=tuple(entry["forms"]),
+            head=entry["head"],
+            word_stems=stems,
+            deny_name=entry.get("deny_name"),
+            deny_category=entry.get("deny_category"),
+        )
+    return intents
+
+
+_STAPLE_INTENTS = _load_staple_intents()
+_STAPLE_INTENT_BY_FORM = {
+    form: intent for intent in _STAPLE_INTENTS.values() for form in intent.forms
+}
+
+
+def staple_intent(query: str) -> StapleIntent | None:
+    """The intent entry for a common-name staple query, or None.
+
+    Lookup is on the folded query: the table key first, then any inflected
+    form listed under an entry ("secera" -> šećer intent).
+    """
+    term = " ".join(fold_name(query).split())
+    return _STAPLE_INTENTS.get(term) or _STAPLE_INTENT_BY_FORM.get(term)
+
+
+def intent_word_patterns(intent: StapleIntent) -> list[str]:
+    """One ``\\b``-anchored Python regex per query word of the intent.
+
+    A word_stems override wins (it may widen matching to label abbreviations
+    or brand names, e.g. "TOAL" for "toaletni"); otherwise the entry's
+    inflected forms are the alternatives. Both branches are anchored on
+    BOTH ends (``\\b ... \\b``), mirroring the ``\\mX\\M`` whole-word matching
+    of :func:`search_relevance.word_patterns`: a stem must never prefix-match
+    a longer word ("secer" must not match "ŠEĆERNA", "banana" must not match
+    "BANANELLA"), or the intent would silently widen the lexical match set
+    and reorder unrelated products.
+    """
+    words = intent.term.split()
+    patterns = []
+    for word in words:
+        stem = intent.word_stems.get(word)
+        if stem is not None:
+            patterns.append(rf"\b(?:{stem})\b")
+            continue
+        if len(words) == 1:
+            forms = "|".join(re.escape(form) for form in intent.forms)
+            patterns.append(rf"\b(?:{forms})\b")
+            continue
+        raise ValueError(f"staple intent {intent.term!r} lacks a stem for {word!r}")
+    return patterns
+
+
+def intent_denied(intent: StapleIntent, name: str, category: str | None = None) -> bool:
+    """True when the product is a DERIVED/related item, not the staple.
+
+    Mirrors the SQL deny branches: deny_name matches the folded product
+    name, deny_category the folded chain category. A denial demotes the
+    product to the last ranking tier; it never removes it from results.
+    """
+    if intent.deny_name and re.search(intent.deny_name, fold_name(name)):
+        return True
+    if intent.deny_category and category:
+        if re.search(intent.deny_category, fold_name(category)):
+            return True
+    return False
+
+
+def intent_head_pattern(intent: StapleIntent) -> str:
+    """The head-noun regex: a COMPLETE inflected word, never a stem prefix.
+
+    Bare stems prefix-match unrelated labels ("secer" would match
+    "ŠEĆERNA VUNA", "banan" -> "BANANELLA BOMBONI"), so the head is either
+    the entry's stem override for the first query word (inflection- and
+    brand-aware, e.g. "riz(?:a|e|i|u|om|ama)", "pelen\\w*|pampers|...") or
+    the alternation of the entry's own forms. Callers must anchor a word
+    boundary after the result (``\\y`` in SQL, ``\\b`` in Python) so a longer
+    word never satisfies the head signal.
+    """
+    words = intent.term.split()
+    stem = intent.word_stems.get(words[0])
+    if stem is not None:
+        return stem
+    if len(words) == 1:
+        return "|".join(re.escape(form) for form in intent.forms)
+    # Multi-word intents without a stem override: the first word of each form.
+    return "|".join(re.escape(form.split()[0]) for form in intent.forms)
+
+
+def intent_head(intent: StapleIntent, name: str) -> bool:
+    """True when the head noun starts the product name.
+
+    A leading pack-size token ("1KG RIŽA ...", "50G BIG ...") is allowed
+    before the head noun, mirroring the SQL head pattern.
+    """
+    folded = fold_name(name).lstrip()
+    pattern = intent_head_pattern(intent)
+    return re.match(rf"^(?:[0-9][^ ]* )?(?:{pattern})\b", folded) is not None
+
+
+def intent_tier(intent: StapleIntent, name: str, category: str | None = None) -> int:
+    """Pure relative-ordering mirror of the SQL tier CASE (4 > 3 > 2 > 1 > 0).
+
+    Fixture-facing only: it omits the marker/composite exclusions applied
+    in the router (those can only demote), so ``tier(staple) > tier(junk)``
+    assertions are exact while absolute values are indicative.
+    """
+    if intent_denied(intent, name, category):
+        return 0
+    patterns = intent_word_patterns(intent)
+    folded = fold_name(name)
+    name_match = any(re.search(pattern, folded) for pattern in patterns)
+    category_match = bool(category) and any(
+        re.search(pattern, fold_name(category)) for pattern in patterns
+    )
+    if name_match:
+        if category_match or intent_head(intent, name):
+            return 4
+        return 3
+    if category_match:
+        return 2
+    return 1

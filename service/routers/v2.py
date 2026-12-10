@@ -89,8 +89,11 @@ from service.db.psql import MATCH_EXPR_SQL
 from service.listing_queries import (
     ListingRules,
     fold_name,
+    intent_head_pattern,
+    intent_word_patterns,
     is_milk_query,
     listing_rules,
+    staple_intent,
 )
 from service.product_info import canonical_ean, fetch_product_info
 from service.search_relevance import (
@@ -1835,6 +1838,7 @@ def _search_match_sql(
     name_expr = "lower(immutable_unaccent(cp.name))"
     category_expr = "lower(immutable_unaccent(COALESCE(cp.category, '')))"
     tier = "0" if fuzzy else "1"
+    denial_expr: str | None = None
     score = f"1 - ({expr} <-> {folded_q})"
     query_folded = _fold_diacritics(q)
     group_order = "score DESC, cp.product_id"
@@ -1847,6 +1851,15 @@ def _search_match_sql(
         if needs_medicine_fuzzy_filter(q):
             args.append(PARACETAMOL_PATTERN)
             predicate += f" AND {name_expr} ~ ${len(args)}"
+        # RC2 (#265): derived products also sink to the bottom of fuzzy
+        # suggestions, which have no lexical tiers (e.g. "ČIPI ČIPS PAPRIKA"
+        # for q=paprika mljevena when the village stock has no ground
+        # paprika, "KRAŠ BANANKO" for q=banane). Same bool_or demotion as
+        # the tomato precedent: ranking, never a filter.
+        intent = staple_intent(q)
+        if intent is not None and intent.deny_name:
+            args.append(intent.deny_name.replace(r"\b", r"\y"))
+            group_order = f"bool_or({name_expr} ~ ${len(args)}), {group_order}"
     else:
         args.append(rules.anchor or _escape_like(q))
         predicate = (
@@ -1858,6 +1871,19 @@ def _search_match_sql(
                 args[0] = f"{rules.anchor} {fold_name(q.split()[0])}"
             tier = "3"
         elif ranked and (patterns := word_patterns(q)):
+            # RC2 (#265): common-name staple searches rank through the
+            # versioned intent table (service/staple_intent.json). The
+            # intent's stem overrides replace the raw inflection patterns
+            # (label abbreviations like "TOAL PAP", glued "MLJ.", brand
+            # names like "PAMPERS"), and its denylist demotes derived /
+            # related products below every staple tier — the data-driven
+            # generalisation of the tomato/mlijeko bool_or precedents.
+            intent = staple_intent(q)
+            if intent is not None:
+                patterns = [
+                    pattern.replace(r"\b", r"\y")
+                    for pattern in intent_word_patterns(intent)
+                ]
             name_matches = []
             category_matches = []
             indexed_matches = []
@@ -1894,22 +1920,42 @@ def _search_match_sql(
                 args.append(markers.pattern.replace(r"\b", r"\y"))
                 preferred += f" AND {name_expr} !~ ${len(args)}"
             preferred_tier = "3"
+            head = None
             staple_patterns = staple_name_patterns(q)
+            if intent is not None and staple_patterns is None:
+                # RC2 (#265) tier key for the intents without a #227/#254
+                # composite/qualifier entry (riža, šećer, paprika mljevena,
+                # pelene, deterdžent, banane, voda): the head noun at the
+                # START of the name (optionally after a pack-size token, or
+                # ending the label before pack details) is the strongest
+                # staple signal. The head is a COMPLETE inflected word
+                # (intent_head_pattern + \y), never a bare stem prefix —
+                # "secer" must not head-match "ŠEĆERNA VUNA". Staples WITH
+                # a composite entry keep the existing term-based head plus
+                # its qualifier untouched.
+                head_pattern = intent_head_pattern(intent).replace(r"\b", r"\y")
+                args.append(
+                    rf"(?:^(?:[0-9][^[:space:]]*[[:space:]]+)?(?:{head_pattern})\y|"
+                    rf"(?:{head_pattern})\y(?:[[:space:]]*[0-9]|[[:space:]]*$))"
+                )
+                head = f"{name_expr} ~ ${len(args)}"
             if staple_patterns is not None:
                 composite, qualifier = staple_patterns
                 args.append(composite)
                 preferred += f" AND {name_expr} !~ ${len(args)}"
-                term = patterns[0]
-                # A leading noun or a noun ending the label before pack details
-                # is a stronger signal than a mention elsewhere in the name.
-                args.append(
-                    rf"(?:^(?:[0-9][^[:space:]]*[[:space:]]+)?{term}|"
-                    rf"{term}(?:[[:space:]]*[0-9]|[[:space:]]*$))"
-                )
-                head = f"{name_expr} ~ ${len(args)}"
+                if head is None:
+                    term = patterns[0]
+                    # A leading noun or a noun ending the label before pack details
+                    # is a stronger signal than a mention elsewhere in the name.
+                    args.append(
+                        rf"(?:^(?:[0-9][^[:space:]]*[[:space:]]+)?{term}|"
+                        rf"{term}(?:[[:space:]]*[0-9]|[[:space:]]*$))"
+                    )
+                    head = f"{name_expr} ~ ${len(args)}"
                 if qualifier:
                     args.append(qualifier)
                     head = f"({head} AND {name_expr} ~ ${len(args)})"
+            if head is not None:
                 preferred_tier = (
                     f"CASE WHEN {head} OR {category_match} THEN 4 ELSE 3 END"
                 )
@@ -1917,6 +1963,27 @@ def _search_match_sql(
                 f"CASE WHEN {preferred} THEN {preferred_tier}"
                 f" WHEN {name_match} OR {category_match} THEN 2 ELSE 1 END"
             )
+            if intent is not None:
+                # Derived / related products (chocolate rice for q=riža,
+                # vanilin sugar for q=šećer, wet wipes for q=toaletni papir)
+                # drop to the LAST tier. They stay in the results — this is
+                # a ranking demotion, never a filter. The denial is
+                # PRODUCT-level (bool_or over the chain listings): the
+                # response shows the longest listing name, so a product
+                # whose display name is derived must not be rescued by
+                # MAX(tier) from a cleaner sibling listing (riža:
+                # "COKOLADA MIKADO RIZA" must not outrank plain rice via
+                # its "ČOKOL RIKI RIŽA" chain row). Same bool_or demotion
+                # as the fuzzy branch and the tomato precedent.
+                denials = []
+                if intent.deny_name:
+                    args.append(intent.deny_name.replace(r"\b", r"\y"))
+                    denials.append(f"{name_expr} ~ ${len(args)}")
+                if intent.deny_category:
+                    args.append(intent.deny_category.replace(r"\b", r"\y"))
+                    denials.append(f"{category_expr} ~ ${len(args)}")
+                if denials:
+                    denial_expr = " OR ".join(denials)
             if is_plain_butter_query(q):
                 args.append(PEANUT_BUTTER)
                 tier = f"CASE WHEN {name_expr} ~ ${len(args)} THEN 1 ELSE {tier} END"
@@ -2000,9 +2067,18 @@ def _search_match_sql(
     """
     if basket_patterns is None:
         with_scope = f"WITH {scope_cte}" if scope_cte else ""
+        # Product-level denial: bool_or over the chain listings, so a
+        # derived product (chocolate rice for q=riža) can never be rescued
+        # by MAX(tier) from a cleaner sibling chain row. Ranking demotion
+        # only — denied products stay in the results.
+        tier_expr = (
+            f"CASE WHEN bool_or({denial_expr}) THEN 0 ELSE MAX({tier}) END"
+            if denial_expr is not None
+            else f"MAX({tier})"
+        )
         sql = f"""
             {with_scope}
-            SELECT cp.product_id, MAX({score}) AS score, MAX({tier}) AS tier
+            SELECT cp.product_id, MAX({score}) AS score, {tier_expr} AS tier
             {eligible}
             GROUP BY cp.product_id
             ORDER BY {group_order}
