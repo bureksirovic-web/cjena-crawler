@@ -29,6 +29,7 @@ from service.pack_size import (
     _normalise_unit,
     _parse_quantity,
     canonicalise_pack,
+    is_missing_or_fallback_unit_price,
 )
 
 # ---------------------------------------------------------------------------
@@ -440,14 +441,32 @@ def _pack_count(line: QueryLine, candidate: _Candidate) -> int:
 
 
 @lru_cache(maxsize=4096)
-def _pack(name: str, quantity: str | None, unit: str | None):
-    return canonicalise_pack(name, quantity, unit)
+def _pack(
+    name: str,
+    quantity: str | None,
+    unit: str | None,
+    chain_code: str | None,
+    unit_price_missing_or_fallback: bool,
+):
+    return canonicalise_pack(
+        name,
+        quantity,
+        unit,
+        chain_code=chain_code,
+        unit_price_missing_or_fallback=unit_price_missing_or_fallback,
+    )
 
 
 def _offer_pack(
-    name: str, cp: dict[str, Any], row: dict[str, Any]
+    name: str, cp: dict[str, Any], row: dict[str, Any], chain_code: str | None
 ) -> tuple[QuantityFamily, Decimal] | None:
-    canonical = _pack(name, cp.get("quantity"), cp.get("unit"))
+    canonical = _pack(
+        name,
+        cp.get("quantity"),
+        cp.get("unit"),
+        chain_code,
+        chain_code == "pivac" and is_missing_or_fallback_unit_price(row),
+    )
     if canonical.family is not None and canonical.size is not None:
         return canonical.family, canonical.size
     from service.routers import v2 as v2mod
@@ -484,6 +503,7 @@ def _evaluate_candidate(
     cp_by_id: dict[int, dict[str, Any]],
     product_by_id: dict[int, dict[str, Any]],
     family_filter: QuantityFamily | None,
+    chain_code: str | None,
 ) -> _Candidate | None:
     """Price a matched retailer listing in its canonical pack dimension."""
     cp = cp_by_id.get(row["chain_product_id"])
@@ -499,7 +519,7 @@ def _evaluate_candidate(
     if price <= 0:
         return None
     name = cp["name"]
-    pack = _offer_pack(name, cp, row)
+    pack = _offer_pack(name, cp, row, chain_code)
     if pack is None:
         return None
     family, pack_base = pack
@@ -532,6 +552,7 @@ async def _query_line_candidates(
     store_ids: list[int],
     chain_ids: list[int],
     today: dt.date,
+    chain_by_store: dict[int, str],
 ) -> tuple[dict[int, _Candidate], list[dict[str, Any]]]:
     from service.routers import v2 as v2mod
 
@@ -618,7 +639,15 @@ async def _query_line_candidates(
     candidates = [
         cand
         for row in price_rows
-        if (cand := _evaluate_candidate(row, cp_by_id, product_by_id, family))
+        if (
+            cand := _evaluate_candidate(
+                row,
+                cp_by_id,
+                product_by_id,
+                family,
+                chain_by_store.get(row["store_id"]),
+            )
+        )
         is not None
     ]
     if not candidates:
@@ -687,6 +716,7 @@ async def _ean_line_prices(
     line: EanLine,
     store_ids: list[int],
     today: dt.date,
+    chain_by_store: dict[int, str],
 ) -> tuple[dict[int, dict[str, Any]], bool]:
     """Per-store price for one exact EAN line (bypasses the relevance guard).
 
@@ -736,7 +766,7 @@ async def _ean_line_prices(
             continue
         cp = next(r for r in cp_rows if r["id"] == row["chain_product_id"])
         name = cp.get("name") or display or ean
-        pack = _offer_pack(name, cp, row)
+        pack = _offer_pack(name, cp, row, chain_by_store.get(store_id))
         eff_price = Decimal(str(eff))
         price = (eff_price * line.qty).quantize(_PRICE_QUANT, rounding=ROUND_HALF_UP)
         out[store_id] = {
@@ -835,6 +865,7 @@ async def basket_lines_response(
 
     stores = await _resolve_stores(town, town_row, radius_km)
     store_ids = [s["store_id"] for s in stores]
+    chain_by_store = {s["store_id"]: s["chain_code"] for s in stores}
     chain_ids = sorted({s["chain_id"] for s in stores if "chain_id" in s})
     today = dt.date.today()
 
@@ -849,11 +880,13 @@ async def basket_lines_response(
 
     async def query_result(line: QueryLine):
         async with slots:
-            return await _query_line_candidates(line, store_ids, chain_ids, today)
+            return await _query_line_candidates(
+                line, store_ids, chain_ids, today, chain_by_store
+            )
 
     async def ean_result(line: EanLine):
         async with slots:
-            return await _ean_line_prices(line, store_ids, today)
+            return await _ean_line_prices(line, store_ids, today, chain_by_store)
 
     try:
         # TaskGroup cancels pending reads if one statement times out.

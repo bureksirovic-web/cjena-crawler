@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 import json
 import logging
 import os
+from datetime import date, datetime
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -413,15 +414,59 @@ async def health_check():
     return {"status": "healthy"}
 
 
+@app.get("/health/ready", tags=["Service status"])
+async def readiness_check() -> dict[str, str]:
+    """Report ready only when the read-only DB has imported price data.
+
+    ``chain_latest_price`` is the importer-maintained, one-row-per-chain
+    summary. Its scalar maximum verifies the pool and exposes the actual data
+    date without scanning the large ``prices`` table.
+    """
+    try:
+        data_date = await v2_db.fetchval(
+            "SELECT max(latest_price) FROM cjena.chain_latest_price"
+        )
+    except Exception as exc:
+        logging.warning("Readiness database probe failed", exc_info=True)
+        raise HTTPException(status_code=503, detail="database is not ready") from exc
+    # `latest_price` is a `date` column today (cjena_schema.sql), so asyncpg
+    # returns a `datetime.date`. If a future migration switches it to a
+    # timestamp, `max()` would return a `datetime` (a `date` subclass) and
+    # `.isoformat()` would then carry a spurious time component. Normalize to
+    # the pure calendar date so the response stays a date regardless (Luna FIX
+    # on PR #236). `datetime` is checked BEFORE the `date` guard because it is
+    # a subclass of `date`.
+    if isinstance(data_date, datetime):
+        data_date = data_date.date()
+    if not isinstance(data_date, date):
+        raise HTTPException(status_code=503, detail="no imported price data")
+    return {"status": "ready", "data_date": data_date.isoformat()}
+
+
 def main():
+    # Documented production launcher (README and the Dockerfile CMDs run
+    # `uv run -m service.main`, which executes this function). The bare
+    # `uvicorn service.main:app` CLI only imports this module and serves
+    # `app` WITHOUT running main(), so it ignores UVICORN_WORKERS and starts
+    # a single worker no matter what the setting says (Luna FIX, PR #236):
+    # the advertised worker default is real only through this launcher —
+    # start the service with `uv run -m service.main` (or pass `--workers`
+    # explicitly when using the uvicorn CLI directly). Regression test:
+    # tests/test_issue_181_runtime.py pins the uvicorn.run kwargs below.
     log_level = logging.DEBUG if settings.debug else logging.INFO
     logging.basicConfig(level=log_level)
     uvicorn.run(
+        # Import string, not the app object: uvicorn can only spawn multiple
+        # workers when the app is given as an import string.
         "service.main:app",
         host=settings.host,
         port=settings.port,
         log_level=log_level,
         reload=settings.debug,
+        # Uvicorn reload and workers are mutually exclusive. Development
+        # keeps its single reloader process; production defaults to one
+        # worker (safe default — >1 requires shared/edge rate limiting).
+        workers=1 if settings.debug else settings.uvicorn_workers,
         proxy_headers=False,  # Rate limiting must see the actual socket peer.
     )
 

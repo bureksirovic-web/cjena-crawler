@@ -109,6 +109,7 @@ PEANUT_BUTTER = (
 # Catalog terms describe product classes, preparations and common label
 # abbreviations. Keep these scoped to the corresponding single-noun intent.
 _STAPLE_COMPOSITES = {
+    "jaje": (r"\m(?:majonez\w*|majo|cokolad\w*|tijest\w*|tjestenin\w*|rezac|drzac)\M"),
     "kava": (
         r"\m(?:tort|kolac|liker|jogurt|bombon|cokol|keks|napit|mlijek|frappe|"
         r"cappuccino|kapucino|latte)\w*"
