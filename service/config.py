@@ -94,8 +94,8 @@ class Settings:
         per_worker_pool_size = max(
             1, self.v2_db_connection_budget // self.uvicorn_workers
         )
-        self.v2_db_max_connections: int = int(
-            os.getenv("V2_DB_MAX_CONNECTIONS", str(per_worker_pool_size))
+        self.v2_db_max_connections: int = self._positive_int(
+            "V2_DB_MAX_CONNECTIONS", str(per_worker_pool_size)
         )
         self.v2_db_min_connections: int = self._positive_int(
             "V2_DB_MIN_CONNECTIONS", str(per_worker_pool_size)

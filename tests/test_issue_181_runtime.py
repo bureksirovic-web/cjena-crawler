@@ -340,3 +340,25 @@ def test_main_launcher_debug_mode_uses_single_reloading_worker(monkeypatch):
     _args, kwargs = calls[0]
     assert kwargs["workers"] == 1
     assert kwargs["reload"] is True
+
+
+def test_v2_pool_max_connections_rejects_non_positive(monkeypatch):
+    """Luna FIX (PR #236, round 4): V2_DB_MAX_CONNECTIONS is parsed with
+    the same positivity guard as the minimum, so 0 or a negative value
+    fails fast at startup instead of breaking pool startup later."""
+    from service.config import Settings
+
+    for name in (
+        "UVICORN_WORKERS",
+        "V2_DB_CONNECTION_BUDGET",
+        "V2_DB_MIN_CONNECTIONS",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    monkeypatch.setenv("V2_DB_MAX_CONNECTIONS", "0")
+    with pytest.raises(ValueError, match="V2_DB_MAX_CONNECTIONS must be at least 1"):
+        Settings()
+
+    monkeypatch.setenv("V2_DB_MAX_CONNECTIONS", "-3")
+    with pytest.raises(ValueError, match="V2_DB_MAX_CONNECTIONS must be at least 1"):
+        Settings()
