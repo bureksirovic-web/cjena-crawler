@@ -79,6 +79,64 @@ def test_topology_cache_uses_fresh_data_after_pool_rebind(monkeypatch):
     asyncio.run(run())
 
 
+def test_topology_cache_is_bounded_and_evicts_least_recently_used(monkeypatch):
+    """Luna FIX (PR #236): the per-worker lookup cache must stay bounded —
+    an unauthenticated caller enumerating town ids cannot grow it without
+    limit. Past the cap the coldest entries are evicted; cached lookups
+    still serve from cache."""
+    import service.routers.v2 as v2
+
+    db = _LookupDb()
+    cache = v2._LookupCache(300, max_entries=4)
+    monkeypatch.setattr(v2, "_lookup_cache", cache)
+    monkeypatch.setattr(v2, "_v2db", lambda: db)
+
+    async def run():
+        # Enumerate ten distinct town ids: the cache holds at most four.
+        for town_id in range(10):
+            assert await v2._town_store_ids(town_id) == [11, 12]
+        assert len(cache._values) == 4
+        assert db.calls == 10  # every distinct id missed exactly once
+
+        # The coldest towns were evicted; a lookup for one reloads it.
+        assert await v2._town_store_ids(0) == [11, 12]
+        assert db.calls == 11
+        # A surviving hot town is still served from cache (no new fetch).
+        assert await v2._town_store_ids(9) == [11, 12]
+        assert db.calls == 11
+        # Re-hitting an existing key never grows the cache past the cap.
+        await v2._town_store_ids(9)
+        assert len(cache._values) == 4
+
+    asyncio.run(run())
+
+
+def test_topology_cache_sweeps_expired_entries_on_insert(monkeypatch):
+    """Luna FIX (PR #236): an insert past the cap sweeps expired entries
+    before evicting least-recently-used ones, so dead entries cannot keep
+    hot entries resident."""
+    import service.routers.v2 as v2
+
+    db = _LookupDb()
+    cache = v2._LookupCache(0.001, max_entries=4)
+    monkeypatch.setattr(v2, "_lookup_cache", cache)
+    monkeypatch.setattr(v2, "_v2db", lambda: db)
+
+    async def run():
+        for town_id in range(4):
+            await v2._town_store_ids(town_id)
+        await asyncio.sleep(0.01)  # all four entries expire, still resident
+        assert len(cache._values) == 4
+        # One insert past the cap sweeps all four expired entries first...
+        await v2._town_store_ids(4)
+        assert len(cache._values) == 1
+        # ...so the fresh entry survives and serves from cache.
+        assert await v2._town_store_ids(4) == [11, 12]
+        assert db.calls == 5
+
+    asyncio.run(run())
+
+
 def test_readiness_reports_database_data_date(monkeypatch):
     import service.main as main
 

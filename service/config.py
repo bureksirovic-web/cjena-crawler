@@ -88,6 +88,13 @@ class Settings:
         self.v2_lookup_cache_ttl_seconds: float = self._positive_float(
             "V2_LOOKUP_CACHE_TTL_SECONDS", "300"
         )
+        # Cap for the per-worker topology lookup cache (Luna FIX, PR #236):
+        # the public /v2 surface lets unauthenticated callers enumerate
+        # arbitrary town ids, so the cache must stay bounded (LRU eviction
+        # past the cap; expired entries are swept first).
+        self.v2_lookup_cache_max_entries: int = self._positive_int(
+            "V2_LOOKUP_CACHE_MAX_ENTRIES", "1024"
+        )
         # Server-side statement timeout for every v2 query (plan-v2 §11).
         self.v2_statement_timeout_ms: int = int(
             os.getenv("V2_STATEMENT_TIMEOUT_MS", "2000")
