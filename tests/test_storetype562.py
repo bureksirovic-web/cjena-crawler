@@ -153,7 +153,12 @@ def test_field_is_additive_and_ranking_unchanged(monkeypatch):
     body = r.json()
     s = body["stores"][0]
     assert PRE_562_KEYS <= set(s), "pre-#562 keys must survive"
-    assert set(s) == PRE_562_KEYS | {"store_type"}, "store_type is the only addition"
+    assert set(s) == PRE_562_KEYS | {
+        "store_type",
+        "offer_scope",
+        "distance_km",
+        "town_name",
+    }
     # Both EANs unknown → the single store is incomplete → no ranking.
     assert s["complete"] is False
     assert s["total"] is None

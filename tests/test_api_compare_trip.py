@@ -62,7 +62,7 @@ class FakePool:
         if "coord_lat_avg" in sql:
             # The candidate-town aggregate query.
             return [dict(r) for r in self.candidates]
-        if "WHERE st.town_slug = $1" in sql:
+        if "FROM cjena.store_town st" in sql:
             # A per-town store list (local town or a candidate town).
             slug = args[0]
             return [dict(r) for r in self.stores_by_town.get(slug, [])]
