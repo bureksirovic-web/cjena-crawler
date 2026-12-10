@@ -1,0 +1,275 @@
+"""In-repo unit metric and replay accounting (crawler#281, RC3-T4a).
+
+Inline fixtures: one clean row, one row per defect kind (zero_price,
+no_unit_price, unit_arith, name_vs_base_qty, multipack_count), one
+matched and one unmatched replay row, plus the unrounded gate and the
+coverage-drop gate. These tests fail while tools/unit_metric.py and
+tools/replay_sweep.py do not exist.
+"""
+
+import json
+
+import pytest
+
+from tools.replay_sweep import price_row_for
+from tools.unit_metric import (
+    COVERAGE_BASELINE_PCT,
+    main,
+    measure,
+    run_metric,
+)
+
+
+def _row(
+    ean: str,
+    *,
+    name: str,
+    unit: str | None,
+    min_price: float | None,
+    base_quantity: float | None,
+    unit_price_min: float | None,
+    chain: str = "konzum",
+) -> dict:
+    """One priced (ean, chain) row in the cached /v2/search response shape."""
+    return {
+        "ean": ean,
+        "name": name,
+        "unit": unit,
+        "chains": [
+            {
+                "chain": chain,
+                "code": f"C{ean}",
+                "name": name,
+                "unit": unit,
+                "min_price": min_price,
+                "base_quantity": base_quantity,
+                "unit_price_min": unit_price_min,
+            }
+        ],
+    }
+
+
+CLEAN = _row(
+    "1001",
+    name="MLIJEKO 1,00L",
+    unit="L",
+    min_price=1.02,
+    base_quantity=1.0,
+    unit_price_min=1.02,
+)
+ZERO_PRICE = _row(
+    "1002",
+    name="KAVA 250G",
+    unit="kg",
+    min_price=0.0,
+    base_quantity=None,
+    unit_price_min=None,
+)
+NO_UNIT_PRICE = _row(
+    "1003",
+    name="KRUH ŠNITA",
+    unit=None,
+    min_price=2.0,
+    base_quantity=1.0,
+    unit_price_min=None,
+)
+UNIT_ARITH = _row(
+    "1004",
+    name="MLIJEKO 1,00L",
+    unit="L",
+    min_price=2.0,
+    base_quantity=1.0,
+    unit_price_min=1.5,
+)
+NAME_VS_BASE_QTY = _row(
+    "1005",
+    name="MLIJEKO 2,00L",
+    unit="L",
+    min_price=1.0,
+    base_quantity=1.0,
+    unit_price_min=1.0,
+)
+MULTIPACK = _row(
+    "1006",
+    name="MLIJEKO 1,00L -12/1-",
+    unit="L",
+    min_price=1.02,
+    base_quantity=1.0,
+    unit_price_min=1.02,
+)
+SINGLE_ONE_OVER_ONE = _row(
+    "1007",
+    name="MLIJEKO 1/1 1,00L",
+    unit="L",
+    min_price=1.03,
+    base_quantity=1.0,
+    unit_price_min=1.03,
+)
+
+
+def _write(tmp_path, products):
+    (tmp_path / "replayed.json").write_text(
+        json.dumps({"data": {"products": products}}), encoding="utf-8"
+    )
+    return tmp_path
+
+
+def test_each_defect_kind_and_clean_row(tmp_path):
+    _write(
+        tmp_path,
+        [
+            CLEAN,
+            ZERO_PRICE,
+            NO_UNIT_PRICE,
+            UNIT_ARITH,
+            NAME_VS_BASE_QTY,
+            MULTIPACK,
+            SINGLE_ONE_OVER_ONE,
+        ],
+    )
+    result = run_metric(tmp_path, max_rate=100.0)
+    assert result["rows"] == 7
+    # Original kinds unchanged; multipack_count is an ADDITIONAL kind only.
+    assert result["original"]["by_kind"] == {
+        "zero_price": 1,
+        "no_unit_price": 1,
+        "unit_arith": 1,
+        "name_vs_base_qty": 1,
+    }
+    assert result["original"]["defects"] == 4
+    assert "multipack_count" not in result["original"]["by_kind"]
+    assert result["with_multipack_count"]["by_kind"] == {
+        "zero_price": 1,
+        "no_unit_price": 1,
+        "unit_arith": 1,
+        "name_vs_base_qty": 1,
+        "multipack_count": 1,
+    }
+    assert result["with_multipack_count"]["defects"] == 5
+
+
+def test_gate_uses_unrounded_rate_and_exits_on_threshold(tmp_path):
+    # 2 defects / 3 rows = 66.666... % — the rounded display would hide it.
+    _write(tmp_path, [CLEAN, NO_UNIT_PRICE, UNIT_ARITH])
+    result = run_metric(tmp_path, max_rate=1.0)
+    assert result["original"]["rate_pct"] == pytest.approx(100 * 2 / 3)
+    assert result["original"]["rate_pct"] != 66.7
+    assert result["gate"]["passed"] is False
+    assert main([str(tmp_path), "--max-rate", "1.0"]) == 1
+
+
+def test_rate_gate_passes_at_or_below_threshold(tmp_path):
+    _write(tmp_path, [CLEAN, SINGLE_ONE_OVER_ONE])
+    result = run_metric(tmp_path, max_rate=1.0)
+    assert result["gate"]["passed"] is True
+    assert result["gate"]["rate_pct"] == 0.0
+    assert main([str(tmp_path), "--max-rate", "1.0", "--coverage-baseline", "0"]) == 0
+
+
+def test_coverage_counts_judged_vs_skipped_rows(tmp_path):
+    no_unit = _row(
+        "1008",
+        name="SET JAJA",
+        unit=None,
+        min_price=6.99,
+        base_quantity=None,
+        unit_price_min=None,
+    )
+    _write(tmp_path, [CLEAN, MULTIPACK, no_unit])
+    result = run_metric(tmp_path, max_rate=100.0, coverage_baseline=100.0)
+    coverage = result["coverage"]
+    assert coverage["rows"] == 3
+    assert coverage["judged"] == 1
+    assert coverage["skipped"] == 2
+    assert coverage["skipped_multipack"] == 1
+    assert coverage["skipped_missing_unit"] == 1
+    assert coverage["pct"] == pytest.approx(100 / 3)
+
+
+def test_coverage_gate_fails_on_more_than_two_point_drop(tmp_path):
+    # 10 priced rows, 2 without a unit -> coverage 80 % < baseline - 2 pts.
+    no_unit = _row(
+        "1008",
+        name="SET JAJA",
+        unit=None,
+        min_price=6.99,
+        base_quantity=6.0,
+        unit_price_min=1.165,
+    )
+    # Distinct eans: rows are keyed by (ean, chain) like the cached feed.
+    clean_rows = [
+        _row(
+            f"20{i:02d}",
+            name=f"MLIJEKO 1,00L {i}",
+            unit="L",
+            min_price=1.02 + i / 1000,
+            base_quantity=1.0,
+            unit_price_min=1.02 + i / 1000,
+        )
+        for i in range(8)
+    ]
+    _write(
+        tmp_path,
+        clean_rows
+        + [
+            no_unit,
+            _row(
+                "1009",
+                name="KAVA 250G",
+                unit=None,
+                min_price=3.0,
+                base_quantity=0.25,
+                unit_price_min=12.0,
+            ),
+        ],
+    )
+    result = run_metric(tmp_path, max_rate=100.0)
+    assert result["coverage"]["pct"] == pytest.approx(80.0)
+    assert result["coverage"]["baseline_pct"] == COVERAGE_BASELINE_PCT
+    assert result["coverage_gate"]["passed"] is False
+    assert main([str(tmp_path), "--max-rate", "100.0"]) == 1
+
+
+def test_output_keeps_original_metric_as_separate_line(tmp_path, capsys):
+    _write(tmp_path, [CLEAN, MULTIPACK, NO_UNIT_PRICE])
+    assert main([str(tmp_path), "--max-rate", "100.0", "--coverage-baseline", "0"]) == 0
+    out = capsys.readouterr().out
+    assert "original" in out
+    assert "multipack_count" in out
+    assert "judged" in out
+    assert "skipped" in out
+    # The JSON payload still carries both metrics.
+    payload = json.loads(out[out.index("{") :])
+    assert payload["original"]["defects"] == 1
+    assert payload["with_multipack_count"]["defects"] == 2
+
+
+def test_measure_is_pure_over_row_map():
+    rows = {("1001", "konzum"): (CLEAN, CLEAN["chains"][0])}
+    result = measure(rows, max_rate=1.0)
+    assert result["rows"] == 1
+    assert result["original"]["defects"] == 0
+
+
+def test_price_row_for_matched_uses_the_single_raw_quote():
+    row, matched = price_row_for({("2.50", "2.00", "1.25")}, 2.5)
+    assert matched is True
+    assert row["eff_price"] == 2.5
+    assert row["regular_price"] == 2.5
+    assert row["special_price"] == 2.0
+    assert row["unit_price"] == 1.25
+
+
+def test_price_row_for_unmatched_is_never_filled():
+    # No archive quote at all: counted unmatched, every invented value None.
+    row, matched = price_row_for(set(), 2.5)
+    assert matched is False
+    assert row["eff_price"] == 2.5
+    assert row["regular_price"] is None
+    assert row["special_price"] is None
+    assert row["unit_price"] is None
+    # More than one candidate quote is ambiguous, also never filled.
+    row2, matched2 = price_row_for({("2.50", "", ""), ("2.50", "", "1.0")}, 2.5)
+    assert matched2 is False
+    assert row2["regular_price"] is None
+    assert row2["unit_price"] is None
