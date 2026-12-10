@@ -3413,6 +3413,95 @@ async def products_list(
     }
 
 
+PRODUCT_FALLBACK_MAX_KM = 20.0
+
+
+async def _product_price_fallback(
+    product_id: int,
+    town_slug: str,
+    date: dt.date,
+    chain_codes: list[str] | None,
+    radius_km: float,
+    include_unavailable: bool,
+) -> dict[str, Any]:
+    """Product-only fallback kept separate from local chain prices.
+
+    The nearby_offer fallback is limited to GEOCODED stores: a store with a
+    NULL earth_point can never satisfy the earth_box/earth_distance
+    predicates, so the query states that limit explicitly (Luna PR#262
+    finding on #1280). Coordinate-less stores are surfaced through the
+    town/store_town mappings on the town-scoped routes instead; they are
+    deliberately not matched here, where distance_m is the ranking key.
+    """
+    chain_ids = None
+    if chain_codes is not None:
+        chain_ids = [
+            cid
+            for cid, code in (await _chain_id_to_code()).items()
+            if code in chain_codes
+        ]
+    listings = await _chain_products_ids([product_id], chain_ids)
+    fallback: dict[str, Any] = {"nearby_offer": None, "national_price_range": None}
+    if not listings:
+        return fallback
+    town = await _resolve_town(town_slug)
+    if town is not None and town["lat"] is not None and town["lon"] is not None:
+        latest_row = _LATEST_LISTING_STORE_SQL.format(
+            listing_id="cp.id", store_id="s.id", date="$2"
+        )
+        price = _EFF.format(a="p")
+        nearby = await _v2db().fetchrow(
+            f"""
+            SELECT c.code AS chain, s.city, s.address, {price} AS price,
+                   p.price_date, earth_distance(s.earth_point, center.point) AS distance_m
+            FROM public.stores s
+            JOIN public.chains c ON c.id = s.chain_id
+            JOIN public.chain_products cp ON cp.chain_id = s.chain_id AND cp.id = ANY($1::int[])
+            CROSS JOIN LATERAL (SELECT ll_to_earth($3, $4) AS point) center
+            CROSS JOIN LATERAL ({latest_row}) p
+            WHERE s.earth_point IS NOT NULL
+              AND s.earth_point && earth_box(center.point, $5)
+              AND earth_distance(s.earth_point, center.point) <= $5
+              AND ($6::bool OR p.available IS DISTINCT FROM FALSE)
+              AND {price} > 0
+            ORDER BY distance_m, price, s.id, cp.id
+            LIMIT 1
+            """,
+            listings,
+            date,
+            town["lat"],
+            town["lon"],
+            radius_km * 1000,
+            include_unavailable,
+        )
+        if nearby is not None:
+            fallback["nearby_offer"] = {
+                **dict(nearby),
+                "price": _f(nearby["price"]),
+                "price_date": nearby["price_date"].isoformat(),
+            }
+    # Reuse the national product pricing rule (latest observation per
+    # listing/branch) while returning only the two bounds from PostgreSQL.
+    latest = _LATEST_PRICES_SQL.format(eff=_EFF.format(a="p"))
+    bounds = await _v2db().fetchrow(
+        f"""
+        SELECT min(eff_price) AS min, max(eff_price) AS max
+        FROM ({latest}) national
+        WHERE eff_price > 0
+        """,
+        listings,
+        date,
+        None,
+        include_unavailable,
+    )
+    if bounds is not None and bounds["min"] is not None:
+        fallback["national_price_range"] = {
+            "min": _f(bounds["min"]),
+            "max": _f(bounds["max"]),
+        }
+    return fallback
+
+
 @router.get(
     "/products/{ean}/",
     summary="Product detail with town-scoped per-chain prices (public)",
@@ -3424,6 +3513,12 @@ async def product_detail(
     chains: str | None = Query(None, description="Comma-separated chain codes"),
     date: dt.date | None = Query(None, description="Price date, defaults to today"),
     include_unavailable: bool = Query(False),
+    radius_km: Annotated[
+        float,
+        Query(
+            gt=0, le=PRODUCT_FALLBACK_MAX_KM, description="Nearby offer radius in km"
+        ),
+    ] = PRODUCT_FALLBACK_MAX_KM,
 ) -> dict[str, Any]:
     """Product by EAN (leading zeros stripped, `chain:code` pseudo-EANs as-is).
 
@@ -3431,6 +3526,12 @@ async def product_detail(
     stores when no town), newest price date, `unit`/`base_quantity` for €/kg
     and €/l rendering, and `reference_price`/`reference_price_date` — the
     bazna (sidrena) cijena required by NN 132/2026.
+
+    If that town's price scope has no priced offer, nearby_offer identifies
+    the closest published offer from a GEOCODED store (stores with a NULL
+    earth_point are excluded — the fallback is explicitly limited to
+    geocoded stores) within radius_km, and national_price_range
+    gives the national bounds when available. Both are separate from chains.
 
     Each chain row also carries `akcija` (cjena-hr #104): the fake-discount
     verdict for the chain's displayed special price, with every number that
@@ -3455,11 +3556,12 @@ async def product_detail(
     # cjena-hr#607: the fallback provenance keys ride on the payload when
     # a town is given (same additive keys as GET /v2/basket/).
     store_meta: dict[str, Any] = {}
+    chain_codes = _parse_chain_param(chains)
     products = await _build_products_response(
         [product["id"]],
         effective_date,
         town,
-        _parse_chain_param(chains),
+        chain_codes,
         include_unavailable,
         with_akcija=True,
         store_meta=store_meta,
@@ -3472,6 +3574,17 @@ async def product_detail(
     payload = products[0]
     if town is not None:
         payload.update(store_meta)
+        if not any((row["min_price"] or 0) > 0 for row in payload["chains"]):
+            payload.update(
+                await _product_price_fallback(
+                    product["id"],
+                    town,
+                    effective_date,
+                    chain_codes,
+                    radius_km,
+                    include_unavailable,
+                )
+            )
     # issue #178: additive label-facts field. None when the product has no
     # facts or the migration is not applied yet (fetch_product_info degrades
     # gracefully); keyed by the exact valid EAN, never by name.
@@ -4149,6 +4262,11 @@ async def basket(
                 "chain_name": chain_display_name(sr["chain_code"]),
                 "store_code": sr["store_code"],
                 "address": sr["address"],
+                **(
+                    {"town_name": sr["town_name"]}
+                    if sr.get("town_name") and sr["town_name"] != t["name"]
+                    else {}
+                ),
                 # Issue cjena-hr#562: the REAL store type from public.stores
                 # (same column the towns/stores endpoints expose as
                 # `store_type`), so clients can label petrol stations /
@@ -4364,12 +4482,13 @@ async def stores_by_town(
     # predating #863) is treated as grocery-covered, so the pre-#863
     # behaviour is preserved for them.
     town_row = await _v2db().fetchrow(
-        """
+        f"""
+        WITH town_scope AS ({_town_settlements_sql("SELECT * FROM cjena.towns WHERE slug = $2")})
         SELECT t.id, t.slug, t.name, t.municipality, t.county, t.lat, t.lon,
                EXISTS (
                    SELECT 1
                    FROM cjena.store_town st
-                   WHERE st.town_slug = t.slug
+                   WHERE st.town_slug IN (SELECT slug FROM town_scope)
                ) AS town_has_mapping,
                EXISTS (
                    SELECT 1
@@ -4377,7 +4496,7 @@ async def stores_by_town(
                    JOIN public.chains c2 ON c2.code::text = st2.chain_code
                    JOIN public.stores s2 ON s2.chain_id = c2.id
                         AND s2.code::text = st2.store_code
-                   WHERE st2.town_slug = t.slug
+                   WHERE st2.town_slug IN (SELECT slug FROM town_scope)
                      AND (s2.type IS NULL
                           OR lower(s2.type) <> ALL($1::text[]))
                ) AS town_has_grocery_mapping
@@ -4399,7 +4518,8 @@ async def stores_by_town(
     chain_filter = _parse_chain_param(chains)
     radius_m = radius_km * 1000.0 if radius_km is not None else None
     rows = await _v2db().fetch(
-        """
+        f"""
+        WITH town_scope AS ({_TOWN_SETTLEMENTS_BY_SLUG})
         SELECT s.id AS store_id,
                c.code AS chain_code,
                s.code AS store_code,
@@ -4443,7 +4563,7 @@ async def stores_by_town(
         JOIN cjena.towns t ON t.slug = st.town_slug
         JOIN public.chains c ON c.code::text = st.chain_code
         JOIN public.stores s ON s.chain_id = c.id AND s.code::text = st.store_code
-        WHERE st.town_slug = $1
+        WHERE st.town_slug IN (SELECT slug FROM town_scope)
           AND ($2::text[] IS NULL OR st.chain_code = ANY($2::text[]))
           AND ($3::double precision IS NULL OR (
                 s.earth_point IS NOT NULL
