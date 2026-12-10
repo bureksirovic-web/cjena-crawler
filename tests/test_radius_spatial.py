@@ -263,9 +263,9 @@ def test_mapping_query_radius_clause_is_spatial_and_param_bound(api):
     pool = RecordingPool(town=dict(TOWN_MAPPED), stores=[])
     r = api(pool).get("/v2/stores/?town=zagreb&radius_km=15&chains=spar")
     assert r.status_code == 200, r.text
-    # "JOIN cjena.towns" is unique to the mapping query — the town-lookup
-    # query also contains "FROM cjena.store_town" inside its EXISTS.
-    sql, args = _find(pool, contain=("JOIN cjena.towns",))
+    # #1280: the town-lookup CTE now also contains "JOIN cjena.towns member",
+    # so the mapping query is pinned by its own "JOIN cjena.towns t ON" text.
+    sql, args = _find(pool, contain=("JOIN cjena.towns t ON",))
     assert_spatial_shape(sql, box=MAPPING_BOX, dist=MAPPING_DIST)
     # ($1 town, $2 chain filter, $3 radius in metres, $4/$5 town centre,
     # $6/$7 page) — radius_km=15 is bound as 15000.0 metres.
@@ -279,7 +279,7 @@ def test_mapping_query_without_radius_keeps_clause_and_binds_null(api):
     pool = RecordingPool(town=dict(TOWN_MAPPED), stores=[])
     r = api(pool).get("/v2/stores/?town=zagreb")
     assert r.status_code == 200, r.text
-    sql, args = _find(pool, contain=("JOIN cjena.towns",))
+    sql, args = _find(pool, contain=("JOIN cjena.towns t ON",))
     assert_spatial_shape(sql, box=MAPPING_BOX, dist=MAPPING_DIST)
     assert "($3::double precision IS NULL OR" in sql
     assert args[2] is None
