@@ -310,7 +310,7 @@ async def enforce_rate_limit(request: Request) -> None:
 
 
 router = APIRouter(
-    tags=["Public v2 (Cjena.hr)"],
+    tags=["Public v2"],
     dependencies=[Depends(enforce_rate_limit)],
 )
 
