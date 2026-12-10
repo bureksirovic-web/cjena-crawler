@@ -190,16 +190,16 @@ Nakon što ste kreirali `.env` datoteku, pokrenite servis koristeći:
 uv run -m service.main
 ```
 
-Napomena o workerima: ova komanda pokreće modul `service.main` i jedina je
+Napomena o radnicima: ova komanda pokreće modul `service.main` i jedina je
 dokumentirana putanja pokretanja koja poštuje postavku `UVICORN_WORKERS`
-(zadano: 1 worker) — broj workerа prosljeđuje Uvicornu funkcija `main()`.
+(zadano: 1 radnik) — broj radnika prosljeđuje Uvicornu funkcija `main()`.
 Izravno pokretanje `uvicorn service.main:app` zaobilazi `main()`, ignorira
-`UVICORN_WORKERS` i pokreće jedan worker; ako se taj CLI već koristi, broj
-workerа treba zadati eksplicitno (`uvicorn service.main:app --workers <broj>`).
-Sigurnosni default je 1 worker: više workerа smije se uključiti tek nakon što
-je konfigurirano zajedničko (shared) ili edge ograničavanje stopa — ograničenje
-je po procesu, pa se bez zajedničkog limitera limiti množe između workerа i
-korisnici mogu premašiti namjeravani ukupni limit.
+`UVICORN_WORKERS` i pokreće jedan radnik; ako se taj CLI već koristi, broj
+radnika treba zadati eksplicitno (`uvicorn service.main:app --workers <broj>`).
+Sigurnosni default je 1 radnik: više radnika smije se uključiti tek nakon što
+je konfigurirano zajedničko ograničavanje broja zahtjeva — ograničenje je po
+procesu, pa se bez zajedničkog limitera limiti množe između radnika i korisnici
+mogu premašiti namjeravani ukupni limit.
 Produkcija (Dockerfile) koristi istu komandu kao iznad.
 
 Servis će biti dostupan na `http://localhost:8000` (ako niste mijenjali port), a na

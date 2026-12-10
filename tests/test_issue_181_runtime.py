@@ -152,6 +152,25 @@ def test_readiness_reports_database_data_date(monkeypatch):
     }
 
 
+def test_readiness_normalizes_datetime_to_date(monkeypatch):
+    # Luna FIX on PR #236: if `latest_price` ever becomes a timestamp, max()
+    # returns a datetime (a date subclass); the readiness check must report the
+    # pure calendar date, not a string carrying a spurious time component.
+    import service.main as main
+    from datetime import datetime as _dt
+
+    class TimestampDb:
+        async def fetchval(self, query: str):
+            assert "chain_latest_price" in query
+            return _dt(2026, 12, 10, 13, 45, 30)
+
+    monkeypatch.setattr(main, "v2_db", TimestampDb())
+    assert asyncio.run(main.readiness_check()) == {
+        "status": "ready",
+        "data_date": "2026-12-10",
+    }
+
+
 @pytest.mark.parametrize("result", [None, RuntimeError("database down")])
 def test_readiness_rejects_missing_data_or_database_failure(monkeypatch, result):
     import service.main as main

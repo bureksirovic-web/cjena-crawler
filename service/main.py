@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 import json
 import logging
 import os
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -429,6 +429,15 @@ async def readiness_check() -> dict[str, str]:
     except Exception as exc:
         logging.warning("Readiness database probe failed", exc_info=True)
         raise HTTPException(status_code=503, detail="database is not ready") from exc
+    # `latest_price` is a `date` column today (cjena_schema.sql), so asyncpg
+    # returns a `datetime.date`. If a future migration switches it to a
+    # timestamp, `max()` would return a `datetime` (a `date` subclass) and
+    # `.isoformat()` would then carry a spurious time component. Normalize to
+    # the pure calendar date so the response stays a date regardless (Luna FIX
+    # on PR #236). `datetime` is checked BEFORE the `date` guard because it is
+    # a subclass of `date`.
+    if isinstance(data_date, datetime):
+        data_date = data_date.date()
     if not isinstance(data_date, date):
         raise HTTPException(status_code=503, detail="no imported price data")
     return {"status": "ready", "data_date": data_date.isoformat()}
