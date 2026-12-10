@@ -345,6 +345,96 @@ def test_v0_list_scan_stays_bounded_with_junk(monkeypatch, tmp_path):
     assert stat_calls["zip"] <= v0_router.MAX_ARCHIVES_SCANNED
 
 
+def test_v0_list_huge_directory_bounded_memory(monkeypatch, tmp_path):
+    """Luna FIX round 2 on PR #231: the scan must never materialize the
+    full .zip name list.
+
+    The previous round sorted and stored EVERY suffix-filtered name
+    before the MAX_ARCHIVES_SCANNED ceiling applied, so a directory
+    holding a huge number of *.zip entries still made one request
+    allocate and sort all of them (unbounded memory and sort time).
+    The bounded scan streams the directory once into a min-heap of at
+    most MAX_ARCHIVES_SCANNED stems, so peak memory is O(cap), not
+    O(all names) — measured here with tracemalloc while the ENTIRE
+    directory (far beyond any cap) is streamed — and the response still
+    carries the newest MAX_ARCHIVES_LISTED valid files.
+    """
+    import pathlib
+    import tracemalloc
+
+    from service.routers import v0 as v0_router
+
+    n_valid = v0_router.MAX_ARCHIVES_LISTED + 100
+    valid_names = [
+        f"2026-{i // 28 + 1:02d}-{i % 28 + 1:02d}-{i:04d}.zip" for i in range(n_valid)
+    ]
+    for name in valid_names:
+        (tmp_path / name).write_bytes(b"PK\x03\x04fake")
+
+    # Far beyond any cap: the old sorted-list approach would
+    # materialize and sort this many stems in a single request.
+    n_junk = 150_000
+    streamed = {"n": 0}
+
+    class _JunkEntry:
+        """Minimal stand-in for a DirEntry: find_archives() only reads
+        .suffix and .stem in the scan phase. (Yielding real Path objects
+        would make the TEST itself allocate + sys.intern 150k path
+        strings, masking the measurement.)"""
+
+        __slots__ = ("name",)
+
+        def __init__(self, name):
+            self.name = name
+
+        @property
+        def suffix(self):
+            return ".zip"
+
+        @property
+        def stem(self):
+            return self.name[: -len(".zip")]
+
+    def huge_iterdir(self):
+        def gen():
+            for name in valid_names:
+                yield self / name
+            for i in range(n_junk):
+                streamed["n"] += 1
+                # Junk is OLDER than every valid archive and absent
+                # from disk: it must never displace or be listed.
+                yield _JunkEntry(f"2000-{i:06d}.zip")
+
+        return gen()
+
+    monkeypatch.setattr(pathlib.Path, "iterdir", huge_iterdir)
+    monkeypatch.setattr(settings, "archive_dir", str(tmp_path))
+
+    tracemalloc.start()
+    try:
+        result = v0_router.find_archives()
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    # (a) The ENTIRE directory was streamed (no early exit) ...
+    assert streamed["n"] == n_junk
+    # ... but memory stayed bounded: at most MAX_ARCHIVES_SCANNED stems
+    # are ever held. 150k stems in a materialized sorted list cost well
+    # over 10 MB; the bounded heap stays under 1 MB. 4 MB separates
+    # the two approaches with a wide margin.
+    assert peak < 4 * 1024 * 1024
+    # Correctness unchanged: newest MAX_ARCHIVES_LISTED valid files,
+    # newest-first; junk never appears.
+    assert len(result) == v0_router.MAX_ARCHIVES_LISTED
+    dates = [date for date, _size, _mtime in result]
+    assert dates == sorted(dates, reverse=True)
+    expected = sorted((name[: -len(".zip")] for name in valid_names), reverse=True)[
+        : v0_router.MAX_ARCHIVES_LISTED
+    ]
+    assert dates == expected
+
+
 def test_v0_list_scan_runs_off_event_loop(monkeypatch, tmp_path):
     """find_archives is awaited via run_in_threadpool, not called inline.
 

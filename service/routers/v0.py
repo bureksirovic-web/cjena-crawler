@@ -1,3 +1,4 @@
+import heapq
 import stat as stat_mod
 from datetime import datetime
 from pathlib import Path
@@ -36,7 +37,10 @@ MAX_ARCHIVES_LISTED = 500
 # once MAX_ARCHIVES_LISTED regular files are collected (the normal case:
 # exactly 500 stats); the ceiling only bites when the directory holds
 # many non-file entries named *.zip, which would otherwise make the
-# filter-before-select scan grow with the junk count.
+# filter-before-select scan grow with the junk count. It is ALSO the
+# size cap of the bounded candidate heap built while streaming the
+# directory (Luna FIX round 2), so candidate memory stays O(ceiling),
+# never O(all names in the directory).
 MAX_ARCHIVES_SCANNED = 5000
 
 _list_limiter = SlidingWindowRateLimiter(
@@ -77,26 +81,44 @@ def find_archives() -> list[tuple[str, int, datetime]]:
     if not archive_path.is_dir():
         return []
 
-    # Issue #614 / PR #231 (Luna): bound the SCAN, not just the output.
-    # Luna FIX on this PR: the regular-file filter must run BEFORE the
-    # newest-MAX_ARCHIVES_LISTED selection. Selecting the newest names
-    # first and skipping non-files afterwards let a directory (or any
-    # non-regular entry) named like a recent zip displace older valid
-    # archives from the response.
-    # Bound: the suffix-filtered date stems are sorted newest-first and
-    # stat()ed in that order, stopping as soon as MAX_ARCHIVES_LISTED
-    # REGULAR files are collected. In the all-valid case that is exactly
-    # MAX_ARCHIVES_LISTED stat() calls (same bound as the old heap
-    # approach). Junk non-file entries can no longer displace valid
-    # archives; they can only add stat() calls, hard-capped at
-    # MAX_ARCHIVES_SCANNED. iterdir() itself reads the directory once,
-    # as before.
+    # Issue #614 / PR #231 (Luna FIX): the scan must stay bounded in
+    # MEMORY as well as in stat() calls. The previous round sorted and
+    # stored EVERY suffix-filtered .zip name before the ceiling applied,
+    # so a directory holding a huge number of *.zip entries still made
+    # one request materialize and sort the full name list (unbounded
+    # memory and sort time). Instead, stream the directory ONCE into a
+    # min-heap that never grows past MAX_ARCHIVES_SCANNED stems: only
+    # the newest candidates are kept, so memory and comparison cost are
+    # O(MAX_ARCHIVES_SCANNED) regardless of directory size, and the
+    # full name list is never built.
+    # The regular-file filter still runs BEFORE selection (phase 2): a
+    # candidate is accepted only when it stats as a regular file, so
+    # junk entries (directories, vanished names) cannot displace older
+    # valid archives; they can only consume candidates, hard-capped at
+    # MAX_ARCHIVES_SCANNED stat() attempts. iterdir() reads the
+    # directory once, as before.
+    candidates: list[str] = []
+    for entry in archive_path.iterdir():
+        if entry.suffix != ".zip":
+            continue
+        stem = entry.stem
+        if len(candidates) < MAX_ARCHIVES_SCANNED:
+            heapq.heappush(candidates, stem)
+        elif stem > candidates[0]:
+            # Bounded top-N: the min-heap root is the smallest kept
+            # stem; a newer candidate replaces it. The heap never
+            # exceeds MAX_ARCHIVES_SCANNED entries.
+            heapq.heapreplace(candidates, stem)
+
+    # Phase 2: stat ONLY the bounded candidate set, newest name first,
+    # stopping as soon as MAX_ARCHIVES_LISTED REGULAR files are
+    # collected (the normal case: exactly MAX_ARCHIVES_LISTED stat()
+    # calls) or the MAX_ARCHIVES_SCANNED stat() ceiling is reached.
+    # The candidate set can never exceed the ceiling, so the scan
+    # semantics are unchanged from the sorted-list round.
     archives = []
     scanned = 0
-    for date in sorted(
-        (p.stem for p in archive_path.iterdir() if p.suffix == ".zip"),
-        reverse=True,
-    ):
+    for date in sorted(candidates, reverse=True):
         if scanned >= MAX_ARCHIVES_SCANNED:
             break
         scanned += 1
@@ -112,7 +134,7 @@ def find_archives() -> list[tuple[str, int, datetime]]:
             if len(archives) == MAX_ARCHIVES_LISTED:
                 break
 
-    # Scanned newest-first, so the result is reverse chronological
+    # Newest name first, so the result is reverse chronological
     # (same ordering as before).
     return archives
 
