@@ -7,7 +7,7 @@ import json
 import asyncpg
 import pytest
 
-from service.routers.v2 import _search_match_sql
+from service.routers.v2 import _LATEST_LISTING_STORE_SQL, _search_match_sql
 from tests._db_provision import _pg, deprovision, provision_scratch
 
 
@@ -68,3 +68,34 @@ def test_town_search_price_work_is_bounded(search_db, query, expected):
     # Count logical I/O so CI host load and filesystem caching do not affect
     # the budget. A latest-row probe per local listing fits comfortably.
     assert blocks < 20_000, f"{query} touched {blocks:,} shared blocks"
+
+
+def test_latest_listing_store_lookup_picks_row_on_or_before_date(search_db):
+    # Luna BLOCK on PR #249: the diff excerpt did not include the definition
+    # of _LATEST_LISTING_STORE_SQL, so the latest-row-per-(listing, store)
+    # semantics could not be verified from the excerpt alone. This pins the
+    # contract directly: for listing 1 / store 1 the fixture has a price on
+    # every day from 2026-10-27 through 2026-12-10, so
+    #   - a mid-history date resolves to that exact day's row,
+    #   - a future date clamps to the newest row on or before it,
+    #   - a date before any data returns nothing.
+    sql = _LATEST_LISTING_STORE_SQL.format(listing_id="1", store_id="1", date="{date}")
+
+    async def probe(requested: str):
+        conn = await asyncpg.connect(search_db, server_settings={"jit": "off"})
+        try:
+            # Production binds the date as an asyncpg parameter ($N::date);
+            # here we inline a quoted literal so the SQL is self-contained.
+            row = await conn.fetchrow(sql.format(date=f"'{requested}'"))
+            return None if row is None else row["price_date"]
+        finally:
+            await conn.close()
+
+    # Mid-history: the requested day's own row is the latest on or before it.
+    assert asyncio.run(probe("2026-11-15")) == dt.date(2026, 11, 15)
+    # Future date: clamps to the newest available row (2026-12-10), never a
+    # later-dated row that does not exist yet.
+    assert asyncio.run(probe("2026-12-25")) == dt.date(2026, 12, 10)
+    # Before any data: no row, so the lateral join yields nothing (the search
+    # treats that listing/store as having no price for that day).
+    assert asyncio.run(probe("2026-10-01")) is None

@@ -1108,6 +1108,14 @@ _LATEST_PRICES_SQL = """
 # Town comparisons already know the store IDs. Use the existing unique
 # (chain_product_id, store_id, price_date) index to stop at the newest row
 # for each pair instead of reading and sorting its price history.
+# Latest row per (listing, store) ON OR BEFORE the requested date:
+# `price_date <= {date}` filters out future-dated rows, `ORDER BY
+# price_date DESC LIMIT 1` picks the newest remaining one. The UNIQUE
+# (chain_product_id, store_id, price_date) constraint (service/db/psql.sql)
+# makes the ordering deterministic — at most one row per (listing, store,
+# day), so LIMIT 1 can never tie. Luna BLOCK on PR #249 asked for exactly
+# this verification; the semantics are pinned by
+# tests/test_search_work_247.py::test_latest_listing_store_lookup_picks_row_on_or_before_date.
 _LATEST_LISTING_STORE_SQL = """
     SELECT candidate.*
     FROM public.prices candidate
