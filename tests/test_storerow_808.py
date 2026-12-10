@@ -180,7 +180,22 @@ async def _seed(dsn: str) -> None:
                 (3, 'buzin', 'Buzin', 'Zagreb', 'Grad Zagreb'),
                 (4, 'lucko', 'Lučko', 'Zagreb', 'Grad Zagreb'),
                 (5, 'other-county', 'Other county', 'Zagreb', 'Zagrebačka županija'),
-                (6, 'other-municipality', 'Other town', 'Other town', 'Grad Zagreb');
+                (6, 'other-municipality', 'Other town', 'Other town', 'Grad Zagreb'),
+                -- cjena-hr#46 Luna FIX: seats whose registry label uses the
+                -- OTHER administrative prefixes the query strips (Općina /
+                -- Town of / Municipality of) must expand to their
+                -- settlements exactly like the Grad seat above. Separate
+                -- counties keep the Zagreb assertions untouched.
+                -- 'cross-county' shares opcina-seat's normalized
+                -- municipality name but a different county — the county
+                -- boundary must still exclude it.
+                (7, 'opcina-seat', 'Seatville', 'Općina Seatville', 'Prefix County'),
+                (8, 'opcina-member', 'Memberland', 'Seatville', 'Prefix County'),
+                (9, 'townof-seat', 'Othertown', 'Town of Othertown', 'Prefix County'),
+                (10, 'townof-member', 'Othermember', 'Othertown', 'Prefix County'),
+                (11, 'muni-seat', 'Thirdtown', 'Municipality of Thirdtown', 'Prefix County'),
+                (12, 'muni-member', 'Thirdmember', 'Thirdtown', 'Prefix County'),
+                (13, 'cross-county', 'Crossland', 'Seatville', 'Other Prefix County');
 
             INSERT INTO cjena.store_town
                 (store_key, chain_code, store_code, town_slug, city) VALUES
@@ -188,7 +203,14 @@ async def _seed(dsn: str) -> None:
                 ('tisak:B', 'tisak', 'B', 'buzin', 'Zagreb'),
                 ('inovine:L', 'inovine', 'L', 'lucko', 'Zagreb'),
                 ('tisak:C', 'tisak', 'C', 'other-county', 'Zagreb'),
-                ('tisak:M', 'tisak', 'M', 'other-municipality', 'Zagreb');
+                ('tisak:M', 'tisak', 'M', 'other-municipality', 'Zagreb'),
+                ('prefx:O1', 'prefxchain', 'O1', 'opcina-seat', 'Seatville'),
+                ('prefx:O2', 'prefxchain', 'O2', 'opcina-member', 'Memberland'),
+                ('prefx:T1', 'prefxchain', 'T1', 'townof-seat', 'Othertown'),
+                ('prefx:T2', 'prefxchain', 'T2', 'townof-member', 'Othermember'),
+                ('prefx:M1', 'prefxchain', 'M1', 'muni-seat', 'Thirdtown'),
+                ('prefx:M2', 'prefxchain', 'M2', 'muni-member', 'Thirdmember'),
+                ('prefx:X1', 'prefxchain', 'X1', 'cross-county', 'Crossland');
         """)
     finally:
         await conn.close()
@@ -309,3 +331,38 @@ def test_municipality_pagination_counts_chain_filtered_settlements(client):
     assert first_page["total"] == second_page["total"] == 2
     assert first_page["has_more"] is True
     assert second_page["has_more"] is False
+
+
+def test_opcina_prefix_seat_lists_settlement_stores(client):
+    # cjena-hr#46 Luna FIX: an "Općina <seat>" registry label is stripped
+    # by the query's normalization, so this seat lists its settlements
+    # exactly like the Grad seat above. 'cross-county' shares the
+    # normalized municipality name but sits in a different county — the
+    # county boundary must still exclude it (only O1 + O2 come back).
+    response = client.get("/v2/towns/opcina-seat/stores/")
+    assert response.status_code == 200
+    stores = response.json()["stores"]
+    assert [row["store_code"] for row in stores] == ["O1", "O2"]
+    assert [(row["town_slug"], row["town_name"]) for row in stores] == [
+        ("opcina-seat", "Seatville"),
+        ("opcina-member", "Memberland"),
+    ]
+    assert stores[-1]["imported"] is False
+
+
+def test_town_of_prefix_seat_lists_settlement_stores(client):
+    # Same normalization coverage for the "Town of " prefix.
+    response = client.get("/v2/towns/townof-seat/stores/")
+    assert response.status_code == 200
+    stores = response.json()["stores"]
+    assert [row["store_code"] for row in stores] == ["T1", "T2"]
+    assert [row["town_slug"] for row in stores] == ["townof-seat", "townof-member"]
+
+
+def test_municipality_of_prefix_seat_lists_settlement_stores(client):
+    # Same normalization coverage for the "Municipality of " prefix.
+    response = client.get("/v2/towns/muni-seat/stores/")
+    assert response.status_code == 200
+    stores = response.json()["stores"]
+    assert [row["store_code"] for row in stores] == ["M1", "M2"]
+    assert [row["town_slug"] for row in stores] == ["muni-seat", "muni-member"]

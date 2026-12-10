@@ -355,18 +355,44 @@ def test_live_stores_pagination_covers_every_row(client, dbq):
 
 def test_live_towns_stores_pagination_covers_every_row(client, dbq):
     town = _largest_town(dbq)
+    # cjena-hr#46 (Luna FIX): build the expected slug set with the SAME
+    # normalization and seat criteria as the endpoint query. The query
+    # strips the administrative prefixes ^(Grad |Općina |Town of |
+    # Municipality of ) case-insensitively from BOTH the picked town's
+    # municipality and every member's municipality, and expands only when
+    # the picked seat's normalized municipality equals its own name inside
+    # a non-empty county. Matching the raw municipality against
+    # [name, "Grad {name}"] under-counts seats whose registry label uses
+    # Općina / Town of / Municipality of: the endpoint lists their
+    # settlements, the expectation does not, and the pagination totals
+    # disagree.
+    prefix = r"^(Grad |Općina |Town of |Municipality of )"
     picked = dbq(
-        "SELECT name, municipality, county FROM cjena.towns WHERE slug = $1", town
+        """
+        SELECT name, county,
+               regexp_replace(municipality, $1, '', 'i') AS municipality_name
+        FROM cjena.towns
+        WHERE slug = $2
+        """,
+        prefix,
+        town,
     )[0]
     slugs = [town]
-    names = [picked["name"], f"Grad {picked['name']}"]
-    if picked["municipality"] in names and picked["county"]:
-        slugs = [
+    if picked["municipality_name"] == picked["name"] and picked["county"]:
+        slugs += [
             row["slug"]
             for row in dbq(
-                "SELECT slug FROM cjena.towns WHERE municipality = ANY($1) AND county = $2",
-                names,
+                """
+                SELECT member.slug
+                FROM cjena.towns member
+                WHERE member.county = $1
+                  AND regexp_replace(member.municipality, $2, '', 'i') = $3
+                  AND member.slug <> $4
+                """,
                 picked["county"],
+                prefix,
+                picked["municipality_name"],
+                town,
             )
         ]
     expected = sorted(
