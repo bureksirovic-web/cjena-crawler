@@ -522,9 +522,24 @@ def decisions_for(
     return out
 
 
+def trusted_items_for(decisions: Iterable[Mapping[str, Any]]) -> dict[str, set[str]]:
+    """The trusted packet's stratum→identity map for ``decisions``' OWN
+    identities — i.e. FULL coverage of the decisions at hand.
+
+    ``packet_items`` is MANDATORY for ``gate`` (Luna round-5 finding on
+    #394, head 192911b): tests that are not ABOUT coverage use this so
+    the exact-identity check does not block them; the coverage-specific
+    tests below pass explicit partial/foreign maps instead."""
+    out: dict[str, set[str]] = {}
+    for decision in decisions:
+        out.setdefault(decision["stratum"], set()).add(decision["identity"])
+    return out
+
+
 def test_gate_boundary_979_percent_does_not_publish() -> None:
     """979/1000 = 97.9 % < 98 % → the stratum must NOT publish."""
-    result = gate(decisions_for(979, 21, digest="d" * 64), packet_sha256="d" * 64)
+    dec = decisions_for(979, 21, digest="d" * 64)
+    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
     assert result == {}
     # The gate constant is exactly 98 % (rational, not binary float).
     assert GATE_THRESHOLD == Fraction(98, 100)
@@ -532,8 +547,11 @@ def test_gate_boundary_979_percent_does_not_publish() -> None:
 
 
 def test_gate_boundary_980_percent_publishes() -> None:
-    """98/100 = 98.0 % ≥ 98 % → the stratum MUST publish."""
-    result = gate(decisions_for(98, 2, digest="d" * 64), packet_sha256="d" * 64)
+    """98/100 = 98.0 % ≥ 98 % → the stratum MUST publish. Positive
+    control for the mandatory-``packet_items`` contract: with FULL
+    identity coverage the gate still publishes at the boundary."""
+    dec = decisions_for(98, 2, digest="d" * 64)
+    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
     assert list(result) == ["konzum|x"]
     assert len(result["konzum|x"]) == 98
 
@@ -542,7 +560,7 @@ def test_gate_rejected_items_never_publish() -> None:
     """A publishable stratum's output contains ONLY accepted decisions —
     the 2 rejected items are excluded."""
     dec = decisions_for(98, 2, digest="d" * 64)
-    result = gate(dec, packet_sha256="d" * 64)
+    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
     published = result["konzum|x"]
     assert len(published) == 98
     assert all(d["accepted"] for d in published)
@@ -570,7 +588,7 @@ def test_gate_keeps_publishable_and_nonpublishable_strata_apart() -> None:
             "bound_sha256": "d" * 64,
         },
     ]
-    result = gate(dec, packet_sha256="d" * 64)
+    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
     assert list(result) == ["konzum|x"]
 
 
@@ -605,7 +623,7 @@ def test_gate_voids_approval_when_artifact_bytes_changed() -> None:
     # 98 valid accepts + 1 voided + 1 unbound rejection: the two
     # never-validly-reviewed items void the stratum (Luna finding on
     # #394, head 33694d9) — no publish, even at the old 98/100 count.
-    result = gate(dec, packet_sha256="b" * 64)
+    result = gate(dec, packet_sha256="b" * 64, packet_items=trusted_items_for(dec))
     assert result == {}
 
 
@@ -650,14 +668,15 @@ def test_gate_voids_self_reported_digest_pair() -> None:
         }
     )
     # 97 valid + 1 voided self-report + 2 rejected = 97/100 < 98 % -> no publish.
-    assert gate(dec, packet_sha256="b" * 64) == {}
+    items = trusted_items_for(dec)
+    assert gate(dec, packet_sha256="b" * 64, packet_items=items) == {}
     # Positive control: the SAME bound decision with bound == trusted
     # digest stands (98/100 = 98 % -> publishes). Every decision must be
     # bound for the stratum to be counted (Luna finding on #394, head
     # 33694d9) — the two rejections above carry the trusted binding.
     dec[97]["bound_sha256"] = "b" * 64
     dec[97]["artifact_sha256"] = "b" * 64
-    result = gate(dec, packet_sha256="b" * 64)
+    result = gate(dec, packet_sha256="b" * 64, packet_items=items)
     assert list(result) == ["konzum|x"]
     assert len(result["konzum|x"]) == 98
 
@@ -679,7 +698,8 @@ def test_gate_bound_approval_without_trusted_digest_voids() -> None:
     )
     dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
     dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-2"})
-    assert gate(dec) == {}  # no packet_sha256 -> the bound approval voids
+    # no packet_sha256 -> the bound approval voids
+    assert gate(dec, packet_items=trusted_items_for(dec)) == {}
 
 
 def test_gate_voids_unbound_approvals() -> None:
@@ -699,7 +719,7 @@ def test_gate_voids_unbound_approvals() -> None:
     dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
     # Under the old contract this published (98/100 = 98 %). Under the
     # tightened contract every unbound decision voids -> 0/100 -> no.
-    assert gate(dec, packet_sha256="b" * 64) == {}
+    assert gate(dec, packet_sha256="b" * 64, packet_items=trusted_items_for(dec)) == {}
 
 
 def test_gate_publishes_when_every_decision_is_bound_to_trusted_digest() -> None:
@@ -725,7 +745,7 @@ def test_gate_publishes_when_every_decision_is_bound_to_trusted_digest() -> None
             # stratum (Luna finding on #394, head 33694d9).
         }
     )
-    result = gate(dec, packet_sha256="b" * 64)
+    result = gate(dec, packet_sha256="b" * 64, packet_items=trusted_items_for(dec))
     assert list(result) == ["s|x"]
     assert len(result["s|x"]) == 98
 
@@ -737,7 +757,7 @@ def test_gate_voids_unbound_approvals_even_without_trusted_digest() -> None:
         {"stratum": "s|x", "accepted": True, "identity": f"acc-{i}"} for i in range(98)
     ]
     dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
-    assert gate(dec) == {}
+    assert gate(dec, packet_items=trusted_items_for(dec)) == {}
 
 
 def test_gate_voided_decision_blocks_whole_stratum_publish() -> None:
@@ -772,7 +792,7 @@ def test_gate_voided_decision_blocks_whole_stratum_publish() -> None:
         }
     )
     dec.append({"stratum": "konzum|x", "accepted": False, "identity": "rej-1"})
-    assert gate(dec, packet_sha256="b" * 64) == {}
+    assert gate(dec, packet_sha256="b" * 64, packet_items=trusted_items_for(dec)) == {}
 
 
 def test_gate_invalid_binding_not_rescued_by_exclusion() -> None:
@@ -801,10 +821,11 @@ def test_gate_invalid_binding_not_rescued_by_exclusion() -> None:
             "bound_sha256": "a" * 64,  # old bytes — invalidly bound
         }
     )
-    assert gate(dec, packet_sha256="b" * 64) == {}
+    items = trusted_items_for(dec)
+    assert gate(dec, packet_sha256="b" * 64, packet_items=items) == {}
     # Positive control: re-bound to the trusted digest -> 100/100 publishes.
     dec[-1]["bound_sha256"] = "b" * 64
-    result = gate(dec, packet_sha256="b" * 64)
+    result = gate(dec, packet_sha256="b" * 64, packet_items=items)
     assert list(result) == ["s|x"]
     assert len(result["s|x"]) == 100
 
@@ -826,10 +847,11 @@ def test_gate_unbound_rejection_blocks_stratum_publish() -> None:
         for i in range(99)
     ]
     dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
-    assert gate(dec, packet_sha256="b" * 64) == {}
+    items = trusted_items_for(dec)
+    assert gate(dec, packet_sha256="b" * 64, packet_items=items) == {}
     # A bound rejection is a VALID negative review — it does not void.
     dec[-1]["bound_sha256"] = "b" * 64
-    result = gate(dec, packet_sha256="b" * 64)
+    result = gate(dec, packet_sha256="b" * 64, packet_items=items)
     assert list(result) == ["s|x"]
     assert len(result["s|x"]) == 99
 
@@ -859,7 +881,7 @@ def test_gate_strips_unapproved_fields_from_published_decisions() -> None:
         }
         for i in range(2)
     ]
-    result = gate(dec, packet_sha256="d" * 64)
+    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
     published = result["s|x"][0]
     assert set(published) == {"stratum", "identity", "accepted", "bound_sha256"}
     assert "odličan" not in json.dumps(published, ensure_ascii=False)
@@ -894,7 +916,7 @@ def test_gate_projects_a_decision_proposal_through_the_closed_allowlist() -> Non
         }
         for i in range(2)
     ]
-    result = gate(dec, packet_sha256="d" * 64)
+    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
     published = result["s|x"][0]
     assert set(published) == {
         "stratum",
@@ -916,11 +938,11 @@ def test_gate_rejects_malformed_decision_proposal() -> None:
     ValueError rather than silently bypassing the projection."""
     dec = [{"stratum": "s|x", "accepted": True, "identity": "a-1", "proposal": "tekst"}]
     with pytest.raises(ValueError):
-        gate(dec, packet_sha256="d" * 64)
+        gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
 
 
 def test_gate_empty_input_publishes_nothing() -> None:
-    assert gate([]) == {}
+    assert gate([], packet_items={}) == {}
 
 
 def test_gate_rejects_duplicate_item_identity() -> None:
@@ -940,16 +962,19 @@ def test_gate_rejects_duplicate_item_identity() -> None:
     # Naive count would be 49/50 = 98 % -> publish. With distinct-item
     # checking: ValueError (duplicate identity), never a publish.
     with pytest.raises(ValueError):
-        gate(dec)
+        gate(dec, packet_items=trusted_items_for(dec))
 
 
 def test_gate_requires_item_identity_on_every_decision() -> None:
     """A decision without an item identity cannot be checked for
     distinctness — fail-closed: ValueError, never a silent count."""
     with pytest.raises(ValueError):
-        gate([{"stratum": "s|x", "accepted": True}])
+        gate([{"stratum": "s|x", "accepted": True}], packet_items={"s|x": {"a-1"}})
     with pytest.raises(ValueError):
-        gate([{"stratum": "s|x", "accepted": True, "identity": "  "}])
+        gate(
+            [{"stratum": "s|x", "accepted": True, "identity": "  "}],
+            packet_items={"s|x": {"a-1"}},
+        )
 
 
 def test_gate_duplicate_across_strata_is_allowed() -> None:
@@ -970,7 +995,7 @@ def test_gate_duplicate_across_strata_is_allowed() -> None:
             "bound_sha256": "d" * 64,
         },
     ]
-    result = gate(dec, packet_sha256="d" * 64)
+    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
     assert list(result) == ["a|x", "b|y"]
     assert all(len(v) == 1 for v in result.values())
 
@@ -1080,3 +1105,40 @@ def test_gate_malformed_packet_items_fails_closed() -> None:
         )
     with pytest.raises(ValueError):
         gate(dec, packet_sha256=trusted, packet_items={"s|x": {"  "}})
+
+
+def test_gate_without_packet_items_fails_closed() -> None:
+    """Luna round-5 finding on #394 (head 192911b): ``packet_items`` was
+    OPTIONAL, so ``gate`` could still publish a stratum from a PARTIAL
+    set of decisions — even a SINGLE accepted decision published without
+    exact identity coverage of the trusted packet. ``packet_items`` is
+    now MANDATORY: a call that omits it must fail closed (the missing
+    required argument — never a publishable stratum), and an explicit
+    ``None`` must fail closed too (ValueError — nothing publishes)."""
+    trusted = "d" * 64
+    # A single bound acceptance: under the old contract this published.
+    dec = [
+        {
+            "stratum": "konzum|x",
+            "accepted": True,
+            "identity": "acc-0",
+            "bound_sha256": trusted,
+        }
+    ]
+    # Omitted entirely -> the call itself fails closed (TypeError: the
+    # mandatory argument is missing); a stratum can never publish
+    # without the trusted packet's identity coverage. The omission is
+    # deliberate — the type error IS the pinned contract — so the call
+    # is cast away from the type checker on purpose.
+    gate_untyped = cast(Any, gate)
+    with pytest.raises(TypeError):
+        gate_untyped(dec, packet_sha256=trusted)
+    # Explicitly None -> fail closed (ValueError), nothing publishes.
+    # The None is deliberate too (a caller may hold no map); it is cast
+    # away from the type checker on purpose.
+    with pytest.raises(ValueError):
+        gate(
+            dec,
+            packet_sha256=trusted,
+            packet_items=cast(Mapping[str, Iterable[str]], None),
+        )
