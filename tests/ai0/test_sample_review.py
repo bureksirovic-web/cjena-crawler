@@ -294,6 +294,18 @@ def test_packet_drops_nonfinite_numbers() -> None:
     json.loads(packet.jsonl, parse_constant=_reject_constant)
 
 
+@pytest.mark.parametrize("raw_name", [float("nan"), float("inf"), -float("inf")])
+def test_packet_rejects_non_string_raw_name(raw_name: object) -> None:
+    """Luna round-9 finding on #394 (head aba507c): raw review context
+    must be a string or null. A non-finite float would otherwise bypass
+    projection and make ``json.dumps`` emit non-standard JSON."""
+    entry = make_entry("konzum", "mliječni proizvodi", 0.95, "x-raw")
+    entry["raw_name"] = raw_name
+
+    with pytest.raises(ValueError, match="raw_name must be a string or null"):
+        make_packet([entry], rate=1.0, seed=5)
+
+
 def test_packet_drops_prose_in_allowed_nested_string_key() -> None:
     """A schema-valid TYPE can still be prose: ``unit`` is a string per
     schema, but a multi-word sentence is not a publishable token (the

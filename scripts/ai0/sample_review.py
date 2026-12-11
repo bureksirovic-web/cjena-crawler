@@ -147,7 +147,10 @@ __all__ = [
 #: JSON, so ``json.dumps`` would emit the bare tokens into the packet and
 #: publishable data; ``math.isfinite`` rejects them before retention
 #: (Luna round-8 finding on #394, head 819712b).
-SAMPLE_REVIEW_VERSION = "10"
+#: v11: ``raw_name`` review context is restricted to string/null and JSONL
+#: serialization rejects any non-standard numeric constant (Luna round-9
+#: finding on #394, head aba507c).
+SAMPLE_REVIEW_VERSION = "11"
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
@@ -328,13 +331,16 @@ def _parse_entry(entry: object, index: int) -> dict[str, Any]:
         raise ValueError(
             f"validated entry #{index}: proposal must be a mapping or null"
         )
+    raw_name = raw.get("raw_name")
+    if raw_name is not None and not isinstance(raw_name, str):
+        raise ValueError(f"validated entry #{index}: raw_name must be a string or null")
     return {
         "chain": chain,
         "category": category,
         "confidence": float(confidence),
         "identity": identity,
         "route": str(route),
-        "raw_name": raw.get("raw_name"),
+        "raw_name": raw_name,
         "proposal": proposal,
     }
 
@@ -660,7 +666,11 @@ def make_packet(
             }
             jsonl_lines.append(
                 json.dumps(
-                    record, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+                    record,
+                    sort_keys=True,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                    allow_nan=False,
                 )
             )
         stratum_summary.append(
