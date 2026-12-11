@@ -185,6 +185,83 @@ def test_packet_drops_nested_prose_in_allowed_fields() -> None:
     assert "divan" not in json.dumps(pub, ensure_ascii=False)
 
 
+def test_packet_drops_malformed_nested_values() -> None:
+    """Luna finding on #394 (head 052e906): nested ``pack``/``variant``
+    values must be validated against their schema TYPES and scalar
+    CONTENT — a malformed quantity or prose in an allowed key must be
+    dropped, not copied through."""
+    proposal = {
+        "pack": {
+            "qty": "odličan",  # string where the schema wants number|null
+            "unit": {"nested": "prose"},  # dict where the schema wants string|null
+            "multipack": 1.5,  # float where the schema wants integer|null
+        },
+        "variant": {
+            "washes": "tri",  # string where the schema wants integer|null
+            "uht": "yes",  # string where the schema wants boolean|null
+            "fat_pct": 2.8,  # valid number — keep
+            "size": "0,9L",  # valid string token — keep
+        },
+    }
+    entry = make_entry("konzum", "mliječni proizvodi", 0.95, "x-3", proposal=proposal)
+    packet = make_packet([entry], rate=1.0, seed=5)
+    record = json.loads(packet.jsonl)
+    pub = record["publishable"]
+    # Every nested value failed its schema type -> the whole keys drop.
+    assert pub["pack"] == {}
+    assert pub["variant"] == {"fat_pct": 2.8, "size": "0,9L"}
+    assert "odličan" not in json.dumps(pub, ensure_ascii=False)
+    assert "yes" not in json.dumps(pub, ensure_ascii=False)
+
+
+def test_packet_drops_prose_in_allowed_nested_string_key() -> None:
+    """A schema-valid TYPE can still be prose: ``unit`` is a string per
+    schema, but a multi-word sentence is not a publishable token (the
+    ≤3-word token rule of contract rule 9 / [B25]), and ``unit`` must be
+    one of the closed unit set {kg, l, kom} (validate.py rule 3). Prose
+    or non-unit strings in allowed nested keys are dropped."""
+    proposal = {
+        "pack": {
+            "qty": 1,
+            "unit": "odličan proizvod za cijelu obitelj",  # 5 words — prose
+            "multipack": None,
+        },
+        "variant": {"size": "savršena za cijelu obitelj", "count": 3},
+    }
+    entry = make_entry("konzum", "mliječni proizvodi", 0.95, "x-4", proposal=proposal)
+    # A single word that is NOT a closed-set unit ("ilitar") is also prose.
+    entry2 = make_entry(
+        "konzum",
+        "mliječni proizvodi",
+        0.95,
+        "x-6",
+        proposal={"pack": {"qty": 2, "unit": "ilitar", "multipack": None}},
+    )
+    packet = make_packet([entry, entry2], rate=1.0, seed=5)
+    records = [json.loads(line) for line in packet.jsonl.splitlines()]
+    pubs = {r["identity"]: r["publishable"] for r in records}
+    assert pubs["x-4"]["pack"] == {"qty": 1, "multipack": None}  # prose unit dropped
+    assert pubs["x-4"]["variant"] == {"count": 3}  # prose size dropped
+    assert pubs["x-6"]["pack"] == {"qty": 2, "multipack": None}  # non-unit dropped
+    assert "odličan" not in json.dumps(pubs, ensure_ascii=False)
+    assert "ilitar" not in json.dumps(pubs, ensure_ascii=False)
+
+
+def test_packet_keeps_well_typed_nested_values() -> None:
+    """Positive control: well-typed nested values survive the projection
+    (numbers, registry-consistent units, booleans, integer counts)."""
+    proposal = {
+        "pack": {"qty": 1.5, "unit": "kg", "multipack": 6},
+        "variant": {"uht": True, "washes": 3, "fat_pct": None},
+    }
+    entry = make_entry("konzum", "mliječni proizvodi", 0.95, "x-5", proposal=proposal)
+    packet = make_packet([entry], rate=1.0, seed=5)
+    record = json.loads(packet.jsonl)
+    pub = record["publishable"]
+    assert pub["pack"] == {"qty": 1.5, "unit": "kg", "multipack": 6}
+    assert pub["variant"] == {"uht": True, "washes": 3, "fat_pct": None}
+
+
 def test_packet_malformed_entry_fails_closed() -> None:
     """An entry without a stratum or confidence is a ValueError, never a
     silently dropped item."""

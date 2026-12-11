@@ -76,7 +76,7 @@ from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
-from scripts.ai0.validate import batch_sha256
+from scripts.ai0.validate import VALID_UNITS, batch_sha256
 
 __all__ = [
     "DEFAULT_RATE",
@@ -243,18 +243,61 @@ _SCALAR_FIELDS: frozenset[str] = frozenset(
     {"normalised_name", "brand", "category", "staple_bucket_tag", "product_kind"}
 )
 
+#: Luna finding on #394 (head 052e906): nested values must satisfy their
+#: schema TYPE and scalar CONTENT. A JSON-Schema type name maps to the
+#: Python check(s) below; ``bool`` is excluded from ``number``/``integer``
+#: (JSON Schema treats booleans as their own type, Python does not).
+_JSON_TYPE_CHECKS: dict[str, tuple[type, ...]] = {
+    "number": (int, float),
+    "integer": (int,),
+    "string": (str,),
+    "boolean": (bool,),
+}
+
+
+def _nested_value_ok(sub_key: str, sub_value: Any, types: list[str]) -> bool:
+    """True only when ``sub_value`` satisfies EVERY schema type of the
+    nested field AND its scalar content:
+
+    - type: the value is an instance of at least one listed JSON type
+      (``null`` is its own type; booleans never count as numbers);
+    - content (strings): a single token (≤3 words, the contract rule 9
+      token rule — a sentence is not publishable) and, for ``unit``, a
+      member of the closed unit set {kg, l, kom} (validate.py rule 3).
+    """
+    if sub_value is None:
+        return "null" in types
+    for json_type in types:
+        py_types = _JSON_TYPE_CHECKS.get(json_type)
+        if py_types is None:
+            continue  # "null" handled above; unknown types fail-closed
+        if isinstance(sub_value, py_types) and not (
+            json_type in ("number", "integer") and isinstance(sub_value, bool)
+        ):
+            if json_type == "string":
+                words = sub_value.split()
+                if not words or len(words) > 3:
+                    return False
+                if sub_key == "unit" and sub_value not in VALID_UNITS:
+                    return False
+            return True
+    return False
+
 
 def _project_publishable(proposal: Mapping[str, Any] | None) -> dict[str, Any]:
     """[B25]: project a proposal onto the CLOSED allowlist — at BOTH the
     top level and inside nested structures (Luna finding 2 on #394).
 
     Top level: only :data:`PUBLISHABLE_FIELDS` keys survive. Nested:
-    ``pack``/``variant`` keep only their schema.json keys; list fields
-    keep only string entries; scalar fields keep only strings or null.
-    Free-text notes or Croatian prose nested INSIDE an allowed field are
-    dropped — a self-consistent ``pack`` cannot smuggle a ``notes`` key
-    through. A field whose value has the wrong shape entirely is dropped
-    too (fail-closed): the projection never carries unapproved content.
+    ``pack``/``variant`` keep only their schema.json keys WHOSE VALUES
+    satisfy the schema type AND the scalar content rules (Luna finding
+    on #394, head 052e906 — a malformed quantity or prose in an allowed
+    key is dropped, not copied through); list fields keep only string
+    entries; scalar fields keep only strings or null. Free-text notes or
+    Croatian prose nested INSIDE an allowed field are dropped — a
+    self-consistent ``pack`` cannot smuggle a ``notes`` key through. A
+    field whose value has the wrong shape entirely is dropped too
+    (fail-closed): the projection never carries unapproved content.
     """
     if proposal is None:
         return {}
@@ -266,10 +309,18 @@ def _project_publishable(proposal: Mapping[str, Any] | None) -> dict[str, Any]:
         if key in _NESTED_DICT_FIELDS:
             if not isinstance(value, Mapping):
                 continue  # wrong shape entirely — drop, fail-closed
-            allowed = set(schema["properties"][key]["properties"])
-            projected[key] = {
-                sub: sub_value for sub, sub_value in value.items() if sub in allowed
-            }
+            properties = schema["properties"][key]["properties"]
+            kept: dict[str, Any] = {}
+            for sub, sub_value in value.items():
+                sub_schema = properties.get(sub)
+                if sub_schema is None:
+                    continue  # unapproved nested key
+                types = sub_schema.get("type")
+                if not isinstance(types, list):
+                    types = [types] if isinstance(types, str) else []
+                if _nested_value_ok(sub, sub_value, types):
+                    kept[sub] = sub_value
+            projected[key] = kept
         elif key in _LIST_FIELDS:
             if not isinstance(value, list):
                 continue
