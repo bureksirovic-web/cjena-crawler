@@ -262,6 +262,68 @@ def test_packet_keeps_well_typed_nested_values() -> None:
     assert pub["variant"] == {"uht": True, "washes": 3, "fat_pct": None}
 
 
+def test_packet_drops_prose_or_markup_in_scalar_fields() -> None:
+    """Luna finding 1 on #394 (head 301bb6e): normalised_name, brand,
+    category and product_kind are copied without content checks — prose,
+    markup or out-of-vocabulary values must be dropped, not published."""
+    proposal = {
+        "normalised_name": "<b>mlijeko</b> je超 odličan",  # markup + prose
+        "brand": "Dalekovo d.o.o. za distribuciju i prodaju",  # 7 words
+        "category": "mliječni proizvodi",  # 2 words — valid
+        "product_kind": "mlijeko",  # not in the closed enum
+        "staple_bucket_tag": "syrup",  # not in the bucket registry
+    }
+    entry = make_entry("konzum", "mliječni proizvodi", 0.95, "x-7", proposal=proposal)
+    packet = make_packet([entry], rate=1.0, seed=5)
+    record = json.loads(packet.jsonl)
+    pub = record["publishable"]
+    assert "normalised_name" not in pub  # markup/prose dropped
+    assert "brand" not in pub  # too many words — prose
+    assert pub["category"] == "mliječni proizvodi"  # valid — kept
+    assert "product_kind" not in pub  # not in the closed enum
+    assert "staple_bucket_tag" not in pub  # not in the registry
+    assert "odličan" not in json.dumps(pub, ensure_ascii=False)
+    assert "<b>" not in json.dumps(pub, ensure_ascii=False)
+
+
+def test_packet_drops_ambiguous_product_kind() -> None:
+    """validate.py rule 8: ``ambiguous`` => quarantine, never publish —
+    the projection must not carry it."""
+    entry = make_entry(
+        "konzum",
+        "mliječni proizvodi",
+        0.95,
+        "x-8",
+        proposal={"product_kind": "ambiguous", "staple_bucket_tag": "milk"},
+    )
+    packet = make_packet([entry], rate=1.0, seed=5)
+    pub = json.loads(packet.jsonl)["publishable"]
+    assert "product_kind" not in pub
+    assert pub["staple_bucket_tag"] == "milk"  # registry value — kept
+
+
+def test_packet_keeps_valid_scalar_fields() -> None:
+    """Positive control: clean in-vocabulary values survive."""
+    entry = make_entry(
+        "konzum",
+        "mliječni proizvodi",
+        0.95,
+        "x-9",
+        proposal={
+            "normalised_name": "mlijeko cijelo 2,8 % 1L",
+            "brand": "Dalekovo",
+            "product_kind": "dairy",
+            "staple_bucket_tag": "milk",
+        },
+    )
+    packet = make_packet([entry], rate=1.0, seed=5)
+    pub = json.loads(packet.jsonl)["publishable"]
+    assert pub["normalised_name"] == "mlijeko cijelo 2,8 % 1L"
+    assert pub["brand"] == "Dalekovo"
+    assert pub["product_kind"] == "dairy"
+    assert pub["staple_bucket_tag"] == "milk"
+
+
 def test_packet_malformed_entry_fails_closed() -> None:
     """An entry without a stratum or confidence is a ValueError, never a
     silently dropped item."""
@@ -491,6 +553,91 @@ def test_gate_voids_unbound_approvals_even_without_trusted_digest() -> None:
     ]
     dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
     assert gate(dec) == {}
+
+
+def test_gate_strips_unapproved_fields_from_published_decisions() -> None:
+    """Luna finding 2 on #394 (head 301bb6e): gate returned each accepted
+    decision AS-IS, so extra fields (free-text notes, an unapproved
+    proposal) bypassed the packet's projection. The published record must
+    carry ONLY the explicitly approved fields."""
+    dec = [
+        {
+            "stratum": "s|x",
+            "accepted": True,
+            "identity": f"a-{i}",
+            "bound_sha256": "d" * 64,
+            "notes": "odličan proizvod, preporučamo",  # free text — banned
+            "reviewer": "luna",  # unapproved extra field
+        }
+        for i in range(98)
+    ]
+    dec += [
+        {
+            "stratum": "s|x",
+            "accepted": False,
+            "identity": f"r-{i}",
+            "bound_sha256": "d" * 64,
+        }
+        for i in range(2)
+    ]
+    result = gate(dec, packet_sha256="d" * 64)
+    published = result["s|x"][0]
+    assert set(published) == {"stratum", "identity", "accepted", "bound_sha256"}
+    assert "odličan" not in json.dumps(published, ensure_ascii=False)
+    assert "luna" not in json.dumps(published, ensure_ascii=False)
+
+
+def test_gate_projects_a_decision_proposal_through_the_closed_allowlist() -> None:
+    """Luna finding 2 on #394: when a decision carries a ``proposal``,
+    gate applies the SAME closed projection make_packet uses — approved
+    fields survive as ``publishable``, prose nested inside is dropped."""
+    dec = [
+        {
+            "stratum": "s|x",
+            "accepted": True,
+            "identity": f"a-{i}",
+            "bound_sha256": "d" * 64,
+            "proposal": {
+                "product_kind": "dairy",
+                "staple_bucket_tag": "milk",
+                "notes": "sve u jednom",  # unapproved — dropped
+                "pack": {"qty": 1, "unit": "l", "multipack": None, "notes": "proba"},
+            },
+        }
+        for i in range(98)
+    ]
+    dec += [
+        {
+            "stratum": "s|x",
+            "accepted": False,
+            "identity": f"r-{i}",
+            "bound_sha256": "d" * 64,
+        }
+        for i in range(2)
+    ]
+    result = gate(dec, packet_sha256="d" * 64)
+    published = result["s|x"][0]
+    assert set(published) == {
+        "stratum",
+        "identity",
+        "accepted",
+        "bound_sha256",
+        "publishable",
+    }
+    pub = published["publishable"]
+    assert pub["product_kind"] == "dairy"
+    assert pub["staple_bucket_tag"] == "milk"
+    assert pub["pack"] == {"qty": 1, "unit": "l", "multipack": None}
+    assert "sve u jednom" not in json.dumps(published, ensure_ascii=False)
+    assert "proba" not in json.dumps(published, ensure_ascii=False)
+
+
+def test_gate_rejects_malformed_decision_proposal() -> None:
+    """Fail-closed: a decision whose ``proposal`` is not a mapping raises
+    ValueError rather than silently bypassing the projection."""
+    dec = [{"stratum": "s|x", "accepted": True, "identity": "a-1", "proposal": "tekst"}]
+    with pytest.raises(ValueError):
+        gate(dec, packet_sha256="d" * 64)
 
 
 def test_gate_empty_input_publishes_nothing() -> None:

@@ -285,6 +285,57 @@ def _nested_value_ok(sub_key: str, sub_value: Any, types: list[str]) -> bool:
     return False
 
 
+#: Luna finding 1 on #394 (head 301bb6e): scalar fields are validated
+#: against their allowed vocabulary/token rules before copying.
+#: Markup characters (HTML/markdown/URL syntax) never belong in a
+#: publishable name, brand or category.
+_MARKUP_CHARS: frozenset[str] = frozenset("<>*_[]{}|`")
+#: Word-count caps per scalar field: product names may run a little long,
+#: brands and categories are short tokens (the contract rule 9 spirit: a
+#: sentence is not publishable).
+_SCALAR_WORD_MAX: dict[str, int] = {
+    "normalised_name": 8,
+    "brand": 3,
+    "category": 3,
+}
+
+
+def _scalar_value_ok(key: str, value: object, schema: dict[str, Any]) -> bool:
+    """True only when a scalar publishable field passes its content
+    rules (Luna finding 1 on #394):
+
+    - ``product_kind``: in the schema's closed enum, and NOT
+      ``ambiguous`` (validate.py rule 8: ambiguous => quarantine, never
+      publish);
+    - ``staple_bucket_tag``: in the fixed bucket registry (or null);
+    - ``normalised_name``/``brand``/``category``: a non-empty string
+      with no markup characters (``<``/``>``/``*``/``_``/backtick/braces/
+      ``|``/URL ``://``) and within the field's word cap — prose and
+      markup are not publishable.
+    """
+    if value is None:
+        # Null is publishable only where the schema allows it (the
+        # registry tag and the optional name/brand/category fields).
+        types = schema["properties"][key].get("type")
+        if not isinstance(types, list):
+            types = [types] if isinstance(types, str) else []
+        return "null" in types
+    if not isinstance(value, str) or not value.strip():
+        return False
+    if key == "product_kind":
+        kinds = schema["properties"]["product_kind"]["enum"]
+        return value in kinds and value != "ambiguous"
+    if key == "staple_bucket_tag":
+        tags = schema["properties"]["staple_bucket_tag"]["enum"]
+        return value in tags
+    cap = _SCALAR_WORD_MAX.get(key)
+    if cap is None:
+        return False  # an unknown scalar field fails closed
+    if any(ch in value for ch in _MARKUP_CHARS) or "://" in value:
+        return False
+    return len(value.split()) <= cap
+
+
 def _project_publishable(proposal: Mapping[str, Any] | None) -> dict[str, Any]:
     """[B25]: project a proposal onto the CLOSED allowlist — at BOTH the
     top level and inside nested structures (Luna finding 2 on #394).
@@ -329,7 +380,7 @@ def _project_publishable(proposal: Mapping[str, Any] | None) -> dict[str, Any]:
             if entries:
                 projected[key] = entries
         elif key in _SCALAR_FIELDS:
-            if isinstance(value, str) or value is None:
+            if _scalar_value_ok(key, value, schema):
                 projected[key] = value
         # A PUBLISHABLE_FIELDS key with an unrecognised shape is dropped.
     return projected
@@ -461,6 +512,30 @@ def _decision_binding_ok(
     )
 
 
+#: Luna finding 2 on #394 (head 301bb6e): the gate's published record
+#: carries ONLY these explicitly approved fields (plus ``publishable``
+#: when the decision carries a proposal, projected through the same
+#: closed allowlist make_packet uses). Free-text notes, reviewer extras
+#: and unapproved proposals never ride along AS-IS.
+_APPROVED_DECISION_FIELDS: tuple[str, ...] = (
+    "stratum",
+    "identity",
+    "accepted",
+    "bound_sha256",
+)
+
+
+def _published_decision(item: Mapping[str, Any]) -> dict[str, Any]:
+    """Project one accepted, binding-valid decision onto the approved
+    fields (Luna finding 2 on #394). ``bound_sha256`` is present by
+    construction (the binding check requires it); a ``proposal`` is
+    projected through the closed allowlist into ``publishable``."""
+    record = {key: item[key] for key in _APPROVED_DECISION_FIELDS if key in item}
+    if "proposal" in item:
+        record["publishable"] = _project_publishable(item["proposal"])
+    return record
+
+
 def gate(
     decisions: Iterable[Mapping[str, Any]],
     packet_sha256: str | None = None,
@@ -492,7 +567,13 @@ def gate(
     Returns ``publishable_strata``: a mapping (sorted by stratum key) of
     the strata that pass the gate to the list of their ACCEPTED, binding-
     valid decisions — rejected items never publish, and voided approvals
-    never publish either. The comparison is exact rational arithmetic:
+    never publish either (Luna findings on #394). Each published record
+    carries ONLY the explicitly approved fields (``stratum``,
+    ``identity``, ``accepted``, ``bound_sha256``); a decision's
+    ``proposal`` is projected through the SAME closed allowlist
+    ``make_packet`` uses into ``publishable`` — free-text notes, reviewer
+    extras and unapproved proposals never ride along as-is. The
+    comparison is exact rational arithmetic:
     a stratum publishes only when ``accepted / total >= 98/100`` — at
     the boundary 97.9 % does NOT publish and 98.0 % MUST. A stratum with
     no reviewed items cannot publish (fail-closed). Malformed decisions
@@ -523,6 +604,11 @@ def gate(
             raise ValueError(
                 f"decision #{index}: accepted must be a boolean, got {accepted!r}"
             )
+        if "proposal" in decision and not isinstance(decision["proposal"], Mapping):
+            raise ValueError(
+                f"decision #{index}: proposal must be a mapping — it is "
+                "projected through the closed allowlist before publishing"
+            )
         identities = seen.setdefault(stratum, set())
         if identity in identities:
             raise ValueError(
@@ -543,5 +629,5 @@ def gate(
             if item["accepted"] is True and _decision_binding_ok(item, packet_sha256)
         ]
         if total > 0 and Fraction(len(valid), total) >= GATE_THRESHOLD:
-            publishable[stratum] = valid
+            publishable[stratum] = [_published_decision(item) for item in valid]
     return publishable
