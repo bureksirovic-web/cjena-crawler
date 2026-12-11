@@ -68,6 +68,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, BeforeValidator, Field
 
 from common.barcodes import global_ean_key, normalize_barcode
+from service import osm_municipality
 from service.basket_lines import BasketLinesRequest, basket_lines_response
 from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
@@ -2526,6 +2527,131 @@ class _TownOfferScope:
         return self.nearby
 
 
+def _municipality_key(name: Any) -> str | None:
+    """Normalized municipality name for the artifact lookup (#313 part 2).
+
+    Delegates to the reader's canonical normalizer
+    (``osm_municipality.normalize_municipality_name``), which strips the
+    administrative prefixes ("Grad ", "Općina ", "Town of ", "Municipality
+    of", case-insensitive — the same set _town_settlements_sql strips in SQL),
+    trims whitespace and casefolds, so a registry name matches the OSM polygon
+    name the artifact stores. None for an empty/absent name — the caller then
+    skips the widening (fail-open).
+    """
+    return osm_municipality.normalize_municipality_name(name)
+
+
+async def _municipality_widened_candidates(
+    scope: _TownOfferScope,
+) -> list[dict[str, Any]]:
+    """cjena-crawler#313 part 2: candidate stores in polygon-adjacent
+    municipalities, for the nearby lookup's give-up path.
+
+    The nearby radius scan (NEARBY_OFFER_RADIUS_M) is purely distance-based:
+    when it resolves nothing, the product page goes empty even though stores
+    in an ADJACENT municipality sell the EAN (the sweep's
+    ``empty_sold_nearby`` class, 38.79 % of pairs on the 20261210 run). This
+    widens the candidate set to the stores the OSM municipality artifact
+    assigns to municipalities polygon-adjacent to the town's own — the
+    root-cause fix for "empty product page despite sales nearby".
+
+    ADDITIVE and FAIL-OPEN: returns [] — today's behaviour exactly — when
+    the artifact is absent, unreadable or malformed (logged as a warning,
+    never raised), when the town's municipality is unknown to the artifact
+    (the reader's adjacency resolves to the empty set), or when the town has
+    no centroid coordinates (a widened distance is unknowable). No response
+    shape changes: widened rows carry the same keys as the radius rows
+    (``nearby``/``outside_town_scope`` TRUE, distance_m, town_name, …).
+
+    Store-key contract: the artifact's assignment keys are
+    ``chain_code:store_code`` — the generator's production input is a
+    ``public.stores`` export keyed that way (the same shape as the nightly
+    sweep's stores.csv). The mapping query below matches ``c.code || ':' ||
+    s.code``; a key with no matching store is silently skipped.
+
+    Widened stores are geocoded-only (``s.earth_point IS NOT NULL``), the
+    same rule the #1280 product-detail nearby fallback states explicitly:
+    coordinate-less stores stay covered by the town/store_town mappings on
+    the town-scoped routes. Candidates exclude the town's own scope stores
+    and honour the request's chain filter — applied IN SQL before ordering
+    and the cap (Luna FIX PR #371), so adjacent stores of other chains
+    cannot fill NEARBY_STORE_CEILING and push the requested chain's stores
+    out; the Python chain check is kept as a belt-and-braces guard. The
+    list is distance-ordered and capped at NEARBY_STORE_CEILING, exactly
+    like the radius candidates.
+    """
+    muni = _municipality_key(scope.town.get("municipality"))
+    if muni is None:
+        return []
+    try:
+        store_keys = osm_municipality.adjacent_store_keys(muni)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        # FileNotFoundError (absent artifact) is an OSError; JSONDecodeError
+        # (malformed) a ValueError. Fail-open: log and keep today's behaviour.
+        _log.warning(
+            "OSM municipality artifact unusable (%s); #313 nearby widening "
+            "skipped for municipality %r",
+            exc,
+            muni,
+        )
+        return []
+    if not store_keys:
+        return []
+    lat = scope.town.get("lat")
+    lon = scope.town.get("lon")
+    if lat is None or lon is None:
+        return []
+    rows = await _v2db().fetch(
+        """
+        SELECT s.id AS store_id,
+               earth_distance(s.earth_point, ll_to_earth($2, $3)) AS distance_m,
+               COALESCE(NULLIF(s.city, ''), mapped.name) AS town_name,
+               c.code AS chain_code,
+               s.code AS store_code,
+               s.address,
+               s.type AS store_type,
+               TRUE AS nearby,
+               TRUE AS outside_town_scope
+        FROM public.stores s
+        JOIN public.chains c ON c.id = s.chain_id
+        LEFT JOIN LATERAL (
+            SELECT t.name
+            FROM cjena."store_town" st
+            JOIN cjena.towns t ON t.slug = st.town_slug
+            WHERE st.chain_code = c.code
+              AND st.store_code = s.code
+              AND NULLIF(s.city, '') IS NULL
+            ORDER BY st.store_key
+            LIMIT 1
+        ) mapped ON TRUE
+        WHERE c.code || ':' || s.code = ANY($1::text[])
+          AND s.earth_point IS NOT NULL
+          -- Luna FIX (PR #371): the chain filter is applied IN SQL, before
+          -- ORDER BY and the NEARBY_STORE_CEILING cap, so adjacent stores
+          -- of OTHER chains cannot fill the ceiling and push the requested
+          -- chain's stores out before any filtering (same optional-filter
+          -- form as _radius_widen_stores, #607).
+          AND ($4::text[] IS NULL OR c.code = ANY($4::text[]))
+        ORDER BY distance_m, s.id
+        """,
+        sorted(store_keys),
+        _f(lat),
+        _f(lon),
+        scope.chain_codes,
+    )
+    # Belt-and-braces guard: the SQL above filters by chain too (Luna FIX
+    # PR #371); this stays so the contract holds even if that filter is
+    # ever dropped, and it also excludes the town's own scope stores.
+    out = [
+        dict(row)
+        for row in rows
+        if row["store_id"] not in scope.stores
+        and (scope.chain_codes is None or row["chain_code"] in scope.chain_codes)
+    ]
+    out.sort(key=lambda row: (row["distance_m"], row["store_id"]))
+    return out[:NEARBY_STORE_CEILING]
+
+
 async def _nearby_offer_stores(
     town: dict[str, Any], chain_codes: list[str] | None
 ) -> list[dict[str, Any]]:
@@ -2629,47 +2755,71 @@ async def _product_store_scope(
     return _TownOfferScope(town, {row["store_id"]: row for row in rows}, chain_codes)
 
 
-async def _nearby_prices_for_missing(
-    scope: _TownOfferScope,
+def _nearby_row_rank(
+    stores: dict[int, dict[str, Any]], row: dict[str, Any]
+) -> tuple[Any, ...]:
+    """The #272 price-selection rule: distance first, then price, then ids.
+
+    Shared by the batched scan (:func:`_scan_missing_price_batches`) and the
+    radius/widened merge (Luna FIX, PR #371 round 5), so the merged candidate
+    sets are ranked under the SAME existing rule — no ranking semantics
+    change.
+    """
+    return (
+        stores[row["store_id"]]["distance_m"],
+        row["eff_price"],
+        row["store_id"],
+        row["chain_product_id"],
+    )
+
+
+def _nearby_merge_rank(
+    stores: dict[int, dict[str, Any]], row: dict[str, Any]
+) -> tuple[Any, ...]:
+    """The endpoint's price-selection rule for the radius/widened MERGE.
+
+    Luna FIX (PR #371, round 6, finding 1): the merge of the radius and the
+    municipality-widened hits must select the CHEAPER price — the endpoint's
+    price-selection rule (cjena-crawler#36 ``_cheapest_price_rows`` ranks by
+    ``eff_price``) — NOT the #272 distance-first scan order that
+    :func:`_nearby_row_rank` uses. A farther adjacent store with a lower
+    price must win over a nearer radius store with a higher price. Ties on
+    price fall back to the existing #272 order (distance, then ids) so the
+    result stays deterministic. ``_nearby_row_rank`` is left as-is (it still
+    drives the per-batch scan); this rule is only used for the merge.
+    """
+    return (
+        row["eff_price"],
+        stores[row["store_id"]]["distance_m"],
+        row["store_id"],
+        row["chain_product_id"],
+    )
+
+
+async def _scan_missing_price_batches(
+    candidates: list[dict[str, Any]],
+    pending: list[Any],
     key_by_listing: dict[int, Any],
-    latest: list[dict[str, Any]],
     date: dt.date,
     include_unavailable: bool,
+    stores: dict[int, dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    priced = {
-        key_by_listing.get(row["chain_product_id"])
-        for row in latest
-        if row["eff_price"] is not None
-    }
-    missing = [cid for cid, key in key_by_listing.items() if key not in priced]
-    if not missing:
-        return []
-    stores = await scope.nearby_stores()
-    # Distance-ordered candidate branches outside the town's own scope, hard-
-    # capped at NEARBY_STORE_CEILING (cjena-crawler#272). The cap is applied
-    # HERE — after the chain filter and same-town scope exclusion — so it counts
-    # the candidate stores actually scanned for prices, not the raw nearby set.
-    # The sort is a defensive guarantee that batching is distance-ordered
-    # regardless of the row order _nearby_offer_stores returned.
-    candidates = sorted(
-        (row for row in stores.values() if row["store_id"] not in scope.stores),
-        key=lambda row: (row["distance_m"], row["store_id"]),
-    )[:NEARBY_STORE_CEILING]
-    if not candidates:
-        return []
+    """The nearest-first batching price scan (cjena-crawler#272).
 
+    Extracted verbatim from ``_nearby_prices_for_missing`` so the #313
+    municipality widening can run the SAME scan on a second candidate set.
+    Batches are walked in order and a listing stops being queried once its
+    EAN has an offer somewhere (stop-when-resolved). ``stores`` maps every
+    candidate store_id to its row — ``rank`` reads ``distance_m`` from it,
+    so callers must register any candidate they pass in here.
+    """
     latest_row = _LATEST_LISTING_STORE_SQL.format(
         listing_id="listing.id", store_id="store.id", date="$2"
     )
     eff = _EFF.format(a="p")
 
     def rank(row: dict[str, Any]) -> tuple[Any, ...]:
-        return (
-            stores[row["store_id"]]["distance_m"],
-            row["eff_price"],
-            row["store_id"],
-            row["chain_product_id"],
-        )
+        return _nearby_row_rank(stores, row)
 
     # Pick a concrete branch per item. Within that branch the cheapest listing
     # wins, with stable IDs breaking ties. Batches are walked nearest-first and
@@ -2678,7 +2828,6 @@ async def _nearby_prices_for_missing(
     # (cjena-crawler#272: stop-when-resolved, hard ceiling NEARBY_STORE_CEILING).
     nearest: dict[Any, dict[str, Any]] = {}
     resolved: set[Any] = set()
-    pending = list(missing)
     for start in range(0, len(candidates), NEARBY_STORE_BATCH_SIZE):
         if not pending:
             break
@@ -2709,6 +2858,103 @@ async def _nearby_prices_for_missing(
             resolved.add(key)
         pending = [cid for cid in pending if key_by_listing[cid] not in resolved]
     return list(nearest.values())
+
+
+async def _nearby_prices_for_missing(
+    scope: _TownOfferScope,
+    key_by_listing: dict[int, Any],
+    latest: list[dict[str, Any]],
+    date: dt.date,
+    include_unavailable: bool,
+) -> list[dict[str, Any]]:
+    priced = {
+        key_by_listing.get(row["chain_product_id"])
+        for row in latest
+        if row["eff_price"] is not None
+    }
+    missing = [cid for cid, key in key_by_listing.items() if key not in priced]
+    if not missing:
+        return []
+    stores = await scope.nearby_stores()
+    # Distance-ordered candidate branches outside the town's own scope, hard-
+    # capped at NEARBY_STORE_CEILING (cjena-crawler#272). The cap is applied
+    # HERE — after the chain filter and same-town scope exclusion — so it counts
+    # the candidate stores actually scanned for prices, not the raw nearby set.
+    # The sort is a defensive guarantee that batching is distance-ordered
+    # regardless of the row order _nearby_offer_stores returned.
+    candidates = sorted(
+        (row for row in stores.values() if row["store_id"] not in scope.stores),
+        key=lambda row: (row["distance_m"], row["store_id"]),
+    )[:NEARBY_STORE_CEILING]
+    nearest = await _scan_missing_price_batches(
+        candidates, list(missing), key_by_listing, date, include_unavailable, stores
+    )
+    # cjena-crawler#313 part 2 (Luna FIX, PR #371): ALSO consider stores in
+    # polygon-adjacent municipalities. Additive and fail-open. The widened
+    # candidates are scanned for the SAME requested listings as the radius
+    # scan (Luna FIX round 5: a product that already carries a radius offer
+    # must still be compared against adjacent-municipality prices, so a
+    # better nearby price is not missed). The two result sets are merged
+    # under the endpoint's price-selection rule (:func:`_nearby_merge_rank`,
+    # cheapest price wins — Luna FIX round 6, finding 1), so a farther
+    # adjacent store with a lower price is not kept behind a nearer, more
+    # expensive radius offer. Widened stores already in the radius cache are
+    # dropped before registration/scanning (Luna FIX round 6, finding 2) so
+    # no store is scanned twice. When the artifact is absent/unreadable/
+    # malformed the widened list is empty and this is today's behaviour
+    # exactly (no regression — pinned by tests/test_osm_wiring_313.py).
+    widened = await _municipality_widened_candidates(scope)
+    # Luna FIX (PR #371, second verdict): filter the widened rows by the
+    # town's own scope stores and the request's chain codes BEFORE they
+    # are registered in the nearby cache or handed to the price scan.
+    # The nearby-cache registration must not admit rows the price scan
+    # would use: if the DB returns other-chain rows (the in-SQL chain
+    # filter ignored, or the candidate guard regressed), an other-chain
+    # (or town-scope) row could otherwise supply a wrong chain's price.
+    # Same filter the radius path applies to its candidates. Luna FIX round
+    # 6, finding 2: ALSO drop rows whose store_id is already in the radius
+    # cache (`stores`) — otherwise such a store is registered twice and
+    # scanned twice, duplicating/distorting the candidate set.
+    widened = [
+        row
+        for row in widened
+        if row["store_id"] not in scope.stores
+        and row["store_id"] not in stores
+        and (scope.chain_codes is None or row["chain_code"] in scope.chain_codes)
+    ]
+    if widened:
+        # Register the widened stores in the scope's nearby cache (the
+        # same dict object `stores` references) so callers reading
+        # scope.nearby — _build_products_response's locations, GET
+        # /basket/'s store_rows.extend, basket_lines._nearby_line_prices
+        # — resolve them exactly like radius-nearby stores.
+        for row in widened:
+            stores[row["store_id"]] = row
+        widened_hits = await _scan_missing_price_batches(
+            widened,
+            list(missing),
+            key_by_listing,
+            date,
+            include_unavailable,
+            stores,
+        )
+        if widened_hits:
+            # Merge under the endpoint's price-selection rule
+            # (:func:`_nearby_merge_rank`): per EAN key the CHEAPER row wins
+            # (Luna FIX round 6, finding 1 — distance is only a tie-break),
+            # so a farther adjacent store with a lower price replaces a
+            # nearer, more expensive radius offer.
+            best: dict[Any, dict[str, Any]] = {}
+            for row in nearest + widened_hits:
+                key = key_by_listing[row["chain_product_id"]]
+                current = best.get(key)
+                if current is None or (
+                    _nearby_merge_rank(stores, row)
+                    < _nearby_merge_rank(stores, current)
+                ):
+                    best[key] = row
+            nearest = list(best.values())
+    return nearest
 
 
 async def _build_products_response(
