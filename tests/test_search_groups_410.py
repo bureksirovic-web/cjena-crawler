@@ -330,6 +330,54 @@ def test_unassigned_products_group_by_brand_variant_never_dropped():
     assert groups[0]["members"] == ["a", "b"]
 
 
+def test_shared_ean_does_not_leak_sizes_across_groups():
+    # Regression (Luna FIX on PR #426): two product rows SHARE an EAN but fall
+    # into DIFFERENT groups — one kava.mljevena, one kava.napitak, both brand
+    # GLORIA. If sizes are recovered by re-scanning ALL products for rows whose
+    # EAN is a member EAN, the foreign group's quantity leaks in (1.0 into the
+    # ground group, 0.25 into the RTD group). Each group's sizes must contain
+    # only its OWN member quantities.
+    rows = [
+        _row(
+            "dup1",
+            "Gloria kava mljevena 250 g",
+            base_quantity=0.25,
+            chain_brands=(("kauf", "GLORIA"),),
+        ),
+        _row(
+            "g500",
+            "Gloria kava mljevena 500 g",
+            base_quantity=0.5,
+            chain_brands=(("kauf", "GLORIA"),),
+        ),
+        _row(
+            "dup1",
+            "KAVA GLORIA &GO 1KG",
+            base_quantity=1.0,
+            chain_brands=(("plod", "GLORIA"),),
+        ),
+        _row(
+            "go2",
+            "KAVA GLORIA &GO 250ML",
+            base_quantity=0.3,
+            chain_brands=(("plod", "GLORIA"),),
+        ),
+    ]
+    groups = group_search_cards(rows)
+    mljevena = _find(groups, leaf="kava.mljevena", brand="gloria")
+    napitak = _find(groups, leaf="kava.napitak", brand="gloria")
+    assert len(mljevena) == 1
+    assert len(napitak) == 1
+    # own quantities only: the &go row's 1.0 must NOT leak into the ground card
+    assert mljevena[0]["sizes"] == [0.25, 0.5]
+    # own quantities only: the ground row's 0.25 must NOT leak into the RTD card
+    assert napitak[0]["sizes"] == [0.3, 1.0]
+    assert sorted(mljevena[0]["members"]) == ["dup1", "g500"]
+    assert sorted(napitak[0]["members"]) == ["dup1", "go2"]
+    assert mljevena[0]["count"] == 2
+    assert napitak[0]["count"] == 2
+
+
 def test_grouping_is_read_only_and_deterministic():
     rows = _fixture_products()
     before = copy.deepcopy(rows)

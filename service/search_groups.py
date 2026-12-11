@@ -290,8 +290,11 @@ def group_search_cards(products: list[dict[str, Any]]) -> list[dict[str, Any]]:
     Read-only presentation view: ``products`` is never mutated. Only groups with
     at least two members are returned (a single row is already a card). Group
     order follows the first member's rank in ``products``; ``sizes`` are the
-    distinct, ascending ``base_quantity`` values of the member rows. Every group
-    carries rule-5 visibility: ``brand_conflict`` and ``brand_candidates``.
+    distinct, ascending ``base_quantity`` values of the member rows, collected
+    per member while building each bucket (never re-derived by matching EANs
+    against all of ``products``, which would leak sizes across groups when rows
+    share an EAN). Every group carries rule-5 visibility: ``brand_conflict``
+    and ``brand_candidates``.
     """
     if not products:
         return []
@@ -314,26 +317,27 @@ def group_search_cards(products: list[dict[str, Any]]) -> list[dict[str, Any]]:
             key,
             {
                 "members": [],
+                "quantities": [],
                 "candidates": set(candidates),
                 "first_index": index,
             },
         )
         bucket["members"].append(product.get("ean"))
         bucket["candidates"].update(candidates)
+        # Collect each member's OWN quantity while building the bucket. Do NOT
+        # recover sizes later by re-scanning ``products`` for rows whose EAN is
+        # a member EAN: rows can SHARE an EAN across different groups (Luna FIX
+        # on PR #426), and such a re-scan leaks the foreign group's quantities
+        # into this group's ``sizes``.
+        quantity = product.get("base_quantity")
+        if quantity is not None:
+            bucket["quantities"].append(quantity)
     result: list[dict[str, Any]] = []
     for key, bucket in buckets.items():
         if len(bucket["members"]) < 2:
             continue
         leaf, brand, variant, unit_family, wholesale = key
-        member_eans = set(bucket["members"])
-        sizes = sorted(
-            {
-                product["base_quantity"]
-                for product in products
-                if product.get("ean") in member_eans
-                and product.get("base_quantity") is not None
-            }
-        )
+        sizes = sorted(set(bucket["quantities"]))
         candidates = sorted(bucket["candidates"])
         result.append(
             {
