@@ -226,7 +226,7 @@ def load_tables(data_dir: Path | None = None) -> NameTables:
     hit returns the SAME :class:`NameTables` object. Treat the returned
     mappings as read-only.
     """
-    directory = DEFAULT_DATA_DIR if data_dir is None else Path(data_dir)
+    directory = DEFAULT_DATA_DIR if data_dir is None else Path(data_dir).resolve()
     key = (directory, tuple(_file_stamp(directory, stem) for stem in TABLE_FILES))
     cached = _cache.get(key)
     if cached is not None:

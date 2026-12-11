@@ -255,3 +255,50 @@ def test_indented_comment_line_is_skipped(tmp_path):
     )
     tables = ntt.load_tables(data)
     assert tables.keep_case == frozenset({"UHT", "PET"})
+
+
+# ---------------------------------------------------------------------------
+# Luna VERDICT FIX on PR #361 (head cd33a06): relative data_dir cache key
+# ---------------------------------------------------------------------------
+
+
+def test_relative_data_dir_cache_key_survives_cwd_change(tmp_path):
+    """A relative ``data_dir`` must not serve a stale parse after a CWD change.
+
+    Luna finding: ``load_tables`` used the caller-supplied ``data_dir``
+    verbatim inside the cache key. Two different directories reachable
+    through the SAME relative string, whose files share byte size and
+    mtime, produce identical cache keys — so changing the working
+    directory between two calls returned the stale object parsed from
+    the first directory. The directory is now resolved to an absolute
+    path before it keys the cache (and before any file read), making
+    the key stable against CWD changes.
+
+    Red-pin: against cd33a06 the second load returns the FIRST
+    directory's object (identical key); after the fix it is a cache
+    miss that parses the second directory.
+    """
+    base_a = tmp_path / "baseA"
+    base_b = tmp_path / "baseB"
+    for base, expansion in ((base_a, "VALUE"), (base_b, "OTHER")):
+        subdir = base / "dirA"
+        subdir.mkdir(parents=True)
+        abbrev = subdir / "abbrev_hr.tsv"
+        # Same byte length in both dirs (VALUE/OTHER are both 5 chars)
+        # and the same mtime — only the parsed content differs.
+        abbrev.write_text(f"kiki.\t{expansion}\tx\n", encoding="utf-8")
+        os.utime(abbrev, ns=(1000, 1000))
+
+    ntt.reset_cache()
+    original_cwd = os.getcwd()
+    try:
+        os.chdir(base_a)
+        first = ntt.load_tables(Path("dirA"))
+        assert first.abbrev["kiki."] == "VALUE"
+
+        os.chdir(base_b)
+        second = ntt.load_tables(Path("dirA"))
+        assert second.abbrev["kiki."] == "OTHER"
+        assert second is not first
+    finally:
+        os.chdir(original_cwd)
