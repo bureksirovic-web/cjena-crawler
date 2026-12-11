@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+
+- docs: pack-size/unit-price contract (`docs/contracts/pack-unit-price.md`), owner team F (RC3); process review 2026-12-11.
 - Konzum adapter fix (#386, S1): since 2026-12-09 the chain's price-list CSV is `;`-delimited (was `,`), carries `BAZNA CIJENA` where the dated `SIDRENA CIJENA NA 2.5.2025` column was, and adds an `EAN BARKOD` column next to `BARKOD`; every crawl since parsed 0 rows and the chain was silently discarded. The adapter now sniffs the delimiter from the header row, and maps `EAN BARKOD` in preference to `BARKOD` (either satisfies the barcode requirement). `BAZNA CIJENA` was already accepted as the anchor price (since 2026-11-17, undated) and is now pinned by tests. Regression tests `tests/crawler/store/test_konzum_386.py` use inline fixtures built from the header quoted in the issue; the pre-2026-12-09 `,`-delimited format still parses. (Fixes #386.)
 - RC3-T2 product-title measured size (issue #284, part of epic #266): when a chain name carries no measured size and the feed quantity is valid, the canonical product title may supply the measured size (same family, within 10 %); disagreement=True, evidence="product-name" (fill-quantity drift, e.g. spar "Mlijeko trajno" 1,03 L vs title 1 L).
 - RC3-T4b pack property test (issue #282, part of epic #266): `tests/test_pack_property_266.py` compares `canonicalise_pack` against a 63-row hand-labelled fixture (`tests/fixtures/pack_labels_266.csv`, labels from product semantics, not from the code); beer N/1 rows labelled per the post-#283 retail N/1 multiplier (pack_count 6).
