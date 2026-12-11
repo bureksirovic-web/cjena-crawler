@@ -57,6 +57,7 @@ from collections import OrderedDict
 from ipaddress import IPv4Address, IPv6Address, ip_address
 import unicodedata
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from asyncpg import (
@@ -64,10 +65,12 @@ from asyncpg import (
     QueryCanceledError,
     UndefinedTableError,
 )
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, BeforeValidator, Field
 
 from common.barcodes import global_ean_key, normalize_barcode
+from crawler.store.photo_store import find_stored_photo, thumb_path
 from service.basket_lines import BasketLinesRequest, basket_lines_response
 from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
@@ -3650,6 +3653,56 @@ async def _product_price_fallback(
             "max": _f(bounds["max"]),
         }
     return fallback
+
+
+#: Media types for the photo route (issue #388). Keys are lowercased file
+#: suffixes; anything else streams as application/octet-stream.
+_PHOTO_MEDIA_TYPES = {
+    ".webp": "image/webp",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+}
+
+
+@router.get(
+    "/products/{ean}/photo",
+    summary="Product photo for an EAN (public)",
+)
+async def product_photo(
+    ean: str,
+    size: Literal["thumb", "full"] = Query(
+        "thumb",
+        description="'thumb' = 320 px WebP thumbnail; 'full' = stored original",
+    ),
+) -> Response:
+    """Stream the stored product photo for an EAN (issue #388, epic #306).
+
+    Thin route: the files under PHOTO_ROOT are the source of truth —
+    ``thumb/<ean>.webp`` for size=thumb, and the stored original
+    (OFF preferred over chain sources, crawler.store.photo_store.
+    find_stored_photo) for size=full. 404 when no photo is stored for the
+    EAN. Photos are fetched and indexed by the shared helper
+    (crawler/store/photo_store.py) into the product_photo table; the web
+    display on cards/search rows is hr#1392.
+    """
+    key = normalize_barcode(ean) or ean
+    root = Path(settings.photo_root)
+    if size == "thumb":
+        path: Path | None = thumb_path(root, key)
+        if not path.is_file():
+            path = None
+    else:
+        path = find_stored_photo(root, key)
+    if path is None:
+        raise HTTPException(status_code=404, detail=f"No photo stored for EAN {ean}")
+    media_type = _PHOTO_MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
+    return FileResponse(
+        path,
+        media_type=media_type,
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @router.get(

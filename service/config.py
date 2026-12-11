@@ -22,6 +22,13 @@ class Settings:
     def __init__(self):
         self.version: str = os.getenv("VERSION", "0.1.0")
         self.archive_dir: str = os.getenv("ARCHIVE_DIR", "data")
+        # Product photo store root (issue #388, epic #306 item 1). Files
+        # live OUTSIDE the repo and outside /tmp:
+        #   <PHOTO_ROOT>/<source>/<ean>.<ext>   stored originals
+        #   <PHOTO_ROOT>/thumb/<ean>.webp       320 px q75 WebP thumbs
+        # The /v2/products/{ean}/photo route streams from here; the fetch
+        # helper (crawler/store/photo_store.py) writes here.
+        self.photo_root: str = os.getenv("PHOTO_ROOT", "/mnt/e/cjena/photos")
         # Hard budget on the number of directory entries ONE /v0/list
         # request may examine while scanning the archive directory
         # (issue #614 / PR #231, Luna FIX round 4). The bounded heap and

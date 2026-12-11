@@ -1,0 +1,634 @@
+"""Tests for the photo-store foundation (issue #388, epic #306 items 1–5).
+
+Coverage map (ticket acceptance criterion 1):
+
+* robots refusal skips the host          -> test_robots_disallow_skips_host
+* rate limiter <= 1 req/s per host       -> test_rate_limiter_at_most_one_req_per_second
+* same sha256 not rewritten              -> test_same_sha256_not_rewritten /
+                                            test_changed_bytes_are_rewritten
+* OFF wins over chain                    -> test_off_wins_over_chain /
+                                            test_off_blocked_falls_back_to_chain
+* store layout / thumbnails / progress   -> test_original_and_thumb_paths /
+                                            test_thumb_constraints /
+                                            test_progress_jsonl_records_fetches /
+                                            test_store_is_resumable_across_instances
+* product_photo table                    -> test_product_photo_migration_applies /
+                                            test_ddl_in_psql_module_and_migration_agree
+* photo API (thin route)                 -> test_photo_api_* (TestClient)
+
+No test touches the live network (httpx.MockTransport) or the repository
+working tree (tmp_path roots). The DB-backed tests provision a scratch
+database via tests/_db_provision.py (scratch naming cjena_scratchdb_<pid>_
+<rand>; never DB ``cjena``, never the rig's 5432 cluster) and SKIP with a
+visible count when no local postgres is reachable.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from crawler.store.locator import LocatorBlocked, LocatorHttp
+from crawler.store.photo_store import (
+    OFF_IMAGE_LICENSE,
+    OFF_SOURCE,
+    PhotoStore,
+    PhotoStoreError,
+)
+
+EAN = "9008700124195"
+OTHER_EAN = "9008700145268"
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+MIGRATION_FILE = (
+    REPO_ROOT / "service" / "db" / "migrations" / "2026-12-11_product_photo.sql"
+)
+PSQL_FILE = REPO_ROOT / "service" / "db" / "psql.sql"
+
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+
+
+def _png_bytes(width: int = 80, height: int = 60) -> bytes:
+    """Runtime-generated image bytes (never a committed fixture — AC3)."""
+    import io
+
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), (200, 30, 30)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _jpeg_bytes(width: int = 80, height: int = 60) -> bytes:
+    import io
+
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), (30, 30, 200)).save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+def _mock_transport(
+    routes: dict[str, bytes | str], *, robots: dict[str, str] | None = None
+):
+    """Build an httpx.MockTransport serving ``routes`` (path -> bytes/text).
+
+    ``robots`` maps host -> robots.txt body; a host without an entry serves
+    an allow-all robots.txt. Every served response is 200; unknown paths 404.
+    """
+    import httpx
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        host = request.url.host
+        if request.url.path == "/robots.txt":
+            body = (robots or {}).get(host, "User-agent: *\nDisallow:\n")
+            return httpx.Response(200, text=body)
+        payload = routes.get(url)
+        if payload is None:
+            return httpx.Response(404, text="not found")
+        if isinstance(payload, str):
+            return httpx.Response(200, text=payload)
+        return httpx.Response(200, content=payload)
+
+    return httpx.MockTransport(handler)
+
+
+def _store(tmp_path: Path, transport, **kwargs) -> PhotoStore:
+    http = LocatorHttp(log_path=None, transport=transport, **kwargs)
+    return PhotoStore(root=tmp_path, http=http)
+
+
+# ---------------------------------------------------------------------------
+# AC1: robots refusal skips the host
+# ---------------------------------------------------------------------------
+
+
+def test_robots_disallow_skips_host(tmp_path):
+    """A host whose robots.txt disallows everything is never fetched for
+    content: the image URL is registered in the transport but must not be
+    requested, and the fetch raises LocatorBlocked."""
+    image_url = "https://blocked.example/img/photo.jpg"
+    seen: list[str] = []
+
+    import httpx
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\n")
+        return httpx.Response(200, content=_png_bytes())
+
+    store = _store(tmp_path, httpx.MockTransport(handler))
+    with pytest.raises(LocatorBlocked):
+        store.fetch(EAN, OFF_SOURCE, image_url)
+    # Only robots.txt was requested; the image itself was skipped.
+    assert seen == ["https://blocked.example/robots.txt"], seen
+    assert not (tmp_path / OFF_SOURCE / f"{EAN}.jpg").exists()
+
+
+def test_robots_fetch_failure_fails_closed(tmp_path):
+    """Per RFC 9309 (locator convention): a 5xx robots.txt disallows all
+    for that host — the photo fetch fails instead of scraping."""
+    import httpx
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(503, text="unavailable")
+        return httpx.Response(200, content=_png_bytes())
+
+    store = _store(tmp_path, httpx.MockTransport(handler), retry_backoff=0)
+    with pytest.raises(LocatorBlocked):
+        store.fetch(EAN, OFF_SOURCE, "https://flaky.example/img/photo.jpg")
+    assert not (tmp_path / OFF_SOURCE / f"{EAN}.jpg").exists()
+
+
+# ---------------------------------------------------------------------------
+# AC1: rate limiter <= 1 req/s per host
+# ---------------------------------------------------------------------------
+
+
+def test_rate_limiter_at_most_one_req_per_second(tmp_path):
+    """Two content fetches to the SAME host are spaced by at least
+    LocatorHttp.MIN_INTERVAL (1 s) of real time — measured, not assumed."""
+    routes = {
+        f"https://slow.example/img/{EAN}.jpg": _png_bytes(),
+        f"https://slow.example/img/{OTHER_EAN}.jpg": _jpeg_bytes(),
+    }
+    stamps: list[float] = []
+
+    import httpx
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        stamps.append(time.monotonic())
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        payload = routes.get(str(request.url))
+        if payload is None:
+            return httpx.Response(404, text="no")
+        return httpx.Response(200, content=payload)
+
+    store = _store(tmp_path, httpx.MockTransport(handler))
+    assert LocatorHttp.MIN_INTERVAL == 1.0
+    store.fetch(EAN, OFF_SOURCE, f"https://slow.example/img/{EAN}.jpg")
+    store.fetch(OTHER_EAN, OFF_SOURCE, f"https://slow.example/img/{OTHER_EAN}.jpg")
+    # stamps: [robots, img1, img2]; the two content requests must be >= 1 s
+    # apart. The throttle guarantees >= MIN_INTERVAL between its own release
+    # instants; the handler timestamp is taken AFTER dispatch, so under load
+    # dispatch jitter can make the observed gap a few ms short of 1.0 (the
+    # first request's dispatch latency is subtracted from the wait). 10 ms
+    # slack covers that measurement noise without weakening the invariant.
+    content_stamps = stamps[1:]
+    assert len(content_stamps) == 2
+    assert content_stamps[1] - content_stamps[0] >= 1.0 - 0.01, content_stamps
+
+
+# ---------------------------------------------------------------------------
+# AC1: same sha256 not rewritten
+# ---------------------------------------------------------------------------
+
+
+def test_same_sha256_not_rewritten(tmp_path):
+    """First fetch stores the bytes; a second fetch for the same EAN is a
+    cache hit: no download, file untouched (mtime unchanged), record flags
+    the cached state. A forced re-fetch that yields the SAME bytes also does
+    not rewrite the file."""
+    data = _png_bytes()
+    routes = {f"https://cache.example/img/{EAN}.jpg": data}
+    store = _store(tmp_path, _mock_transport(routes))
+
+    rec1 = store.fetch(EAN, OFF_SOURCE, f"https://cache.example/img/{EAN}.jpg")
+    assert rec1.sha256 == hashlib.sha256(data).hexdigest()
+    assert not rec1.cached
+    original = tmp_path / OFF_SOURCE / f"{EAN}.jpg"
+    assert original.read_bytes() == data
+    mtime_after_first = original.stat().st_mtime_ns
+
+    # Second fetch: cache hit — download skipped, file untouched.
+    rec2 = store.fetch(EAN, OFF_SOURCE, f"https://cache.example/img/{EAN}.jpg")
+    assert rec2.cached
+    assert rec2.sha256 == rec1.sha256
+    assert original.stat().st_mtime_ns == mtime_after_first
+
+    # Forced re-fetch with identical bytes: downloaded again but NOT rewritten.
+    rec3 = store.fetch(
+        EAN, OFF_SOURCE, f"https://cache.example/img/{EAN}.jpg", force=True
+    )
+    assert rec3.cached
+    assert rec3.sha256 == rec1.sha256
+    assert original.stat().st_mtime_ns == mtime_after_first
+
+
+def test_changed_bytes_are_rewritten(tmp_path):
+    """A forced re-fetch whose sha256 DIFFERS replaces the stored file."""
+    import httpx
+
+    state = {"data": _png_bytes()}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        return httpx.Response(200, content=state["data"])
+
+    store = _store(tmp_path, httpx.MockTransport(handler))
+    url = f"https://change.example/img/{EAN}.jpg"
+    rec1 = store.fetch(EAN, OFF_SOURCE, url)
+    original = tmp_path / OFF_SOURCE / f"{EAN}.jpg"
+    inode_before = original.stat().st_ino
+
+    state["data"] = _jpeg_bytes(100, 100)
+    rec2 = store.fetch(EAN, OFF_SOURCE, url, force=True)
+    assert rec2.sha256 != rec1.sha256
+    assert not rec2.cached
+    # Rewritten: the atomic replace swaps in a new file (new inode).
+    assert original.stat().st_ino != inode_before
+    assert rec2.width == 100 and rec2.height == 100
+
+
+# ---------------------------------------------------------------------------
+# AC1: OFF wins over chain
+# ---------------------------------------------------------------------------
+
+
+def test_off_wins_over_chain(tmp_path):
+    """When an EAN has candidates from several sources, the stored photo is
+    the OFF one (CC-BY-SA, attribution kept) regardless of candidate order."""
+    routes = {
+        "https://chain.example/img/photo.jpg": _jpeg_bytes(),
+        "https://off.example/img/photo.jpg": _png_bytes(),
+    }
+    store = _store(tmp_path, _mock_transport(routes))
+    rec = store.fetch_best(
+        EAN,
+        {  # chain listed FIRST on purpose: priority must not be insertion order
+            "konzum": "https://chain.example/img/photo.jpg",
+            OFF_SOURCE: "https://off.example/img/photo.jpg",
+        },
+    )
+    assert rec is not None
+    assert rec.source == OFF_SOURCE
+    assert rec.licence == OFF_IMAGE_LICENSE
+    assert (tmp_path / OFF_SOURCE / f"{EAN}.jpg").is_file()
+    assert not (tmp_path / "konzum" / f"{EAN}.jpg").exists()
+
+
+def test_off_blocked_falls_back_to_chain(tmp_path):
+    """OFF refused (robots disallow) -> the chain candidate is used instead."""
+    import httpx
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        host = request.url.host
+        if request.url.path == "/robots.txt":
+            if host == "off.example":
+                return httpx.Response(200, text="User-agent: *\nDisallow: /\n")
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        return httpx.Response(200, content=_jpeg_bytes())
+
+    store = _store(tmp_path, httpx.MockTransport(handler))
+    rec = store.fetch_best(
+        EAN,
+        {
+            "konzum": "https://chain.example/img/photo.jpg",
+            OFF_SOURCE: "https://off.example/img/photo.jpg",
+        },
+    )
+    assert rec is not None
+    assert rec.source == "konzum"
+    assert (tmp_path / "konzum" / f"{EAN}.jpg").is_file()
+
+
+def test_fetch_best_returns_none_without_candidates(tmp_path):
+    store = _store(tmp_path, _mock_transport({}))
+    assert store.fetch_best(EAN, {}) is None
+
+
+# ---------------------------------------------------------------------------
+# store layout, thumbnails, progress (AC items 1 + 3)
+# ---------------------------------------------------------------------------
+
+
+def test_original_and_thumb_paths(tmp_path):
+    """Layout: /<root>/<source>/<ean>.<ext> and /<root>/thumb/<ean>.webp."""
+    store = _store(tmp_path, _mock_transport({}))
+    assert (
+        store.original_path("konzum", EAN, ".jpg") == tmp_path / "konzum" / f"{EAN}.jpg"
+    )
+    assert store.thumb_path(EAN) == tmp_path / "thumb" / f"{EAN}.webp"
+
+
+def test_extension_from_url(tmp_path):
+    routes = {
+        "https://ext.example/a.png": _png_bytes(),
+        "https://ext.example/b.jpeg": _png_bytes(),
+        "https://ext.example/noext": _png_bytes(),
+    }
+    store = _store(tmp_path, _mock_transport(routes))
+    r1 = store.fetch(EAN, OFF_SOURCE, "https://ext.example/a.png")
+    assert r1.path.name == f"{EAN}.png"
+    r2 = store.fetch(OTHER_EAN, OFF_SOURCE, "https://ext.example/b.jpeg")
+    assert r2.path.name == f"{OTHER_EAN}.jpeg"
+    r3 = store.fetch("3859571190220", OFF_SOURCE, "https://ext.example/noext")
+    assert r3.path.name == "3859571190220.jpg"  # default extension
+
+
+def test_thumb_constraints(tmp_path):
+    """Thumb is WebP, max dimension <= 320 px, aspect ratio preserved."""
+    routes = {"https://thumb.example/big.png": _png_bytes(800, 600)}
+    store = _store(tmp_path, _mock_transport(routes))
+    rec = store.fetch(EAN, OFF_SOURCE, "https://thumb.example/big.png")
+    assert rec.width == 800 and rec.height == 600
+    thumb = Image.open(rec.thumb_path)
+    assert thumb.format == "WEBP"
+    assert max(thumb.size) <= 320
+    # aspect ratio 4:3 preserved
+    assert abs(thumb.size[0] / thumb.size[1] - 4 / 3) < 0.02
+    # non-square worst case: tall image is capped at 320 px height
+    routes2 = {"https://thumb.example/tall.png": _png_bytes(100, 2000)}
+    store2 = _store(tmp_path, _mock_transport(routes2))
+    rec2 = store2.fetch(OTHER_EAN, OFF_SOURCE, "https://thumb.example/tall.png")
+    thumb2 = Image.open(rec2.thumb_path)
+    assert max(thumb2.size) <= 320
+
+
+def test_progress_jsonl_records_fetches(tmp_path):
+    routes = {f"https://prog.example/{EAN}.jpg": _png_bytes()}
+    store = _store(tmp_path, _mock_transport(routes))
+    store.fetch(EAN, OFF_SOURCE, f"https://prog.example/{EAN}.jpg")
+    progress = tmp_path / "progress.jsonl"
+    assert progress.is_file()
+    lines = [
+        json.loads(line) for line in progress.read_text().splitlines() if line.strip()
+    ]
+    assert len(lines) == 1
+    rec = lines[0]
+    for key in ("ean", "source", "url", "sha256", "path", "thumb", "ts"):
+        assert key in rec, rec
+    assert rec["ean"] == EAN
+    assert rec["source"] == OFF_SOURCE
+
+
+def test_store_is_resumable_across_instances(tmp_path):
+    """A NEW PhotoStore instance over the same root does not re-download a
+    photo the previous instance stored (progress survives on disk)."""
+    routes = {f"https://resume.example/{EAN}.jpg": _png_bytes()}
+    transport = _mock_transport(routes)
+    store1 = _store(tmp_path, transport)
+    store1.fetch(EAN, OFF_SOURCE, f"https://resume.example/{EAN}.jpg")
+    store2 = _store(tmp_path, transport)
+    rec = store2.fetch(EAN, OFF_SOURCE, f"https://resume.example/{EAN}.jpg")
+    assert rec.cached  # skipped: already on disk
+
+
+def test_ean_shape_validated(tmp_path):
+    store = _store(tmp_path, _mock_transport({}))
+    for bad in ("", "123", "abcdefgh", "900870012419500000"):  # 8..14 digits only
+        with pytest.raises(PhotoStoreError):
+            store.fetch(bad, OFF_SOURCE, "https://x.example/a.jpg")
+
+
+def test_unparsable_image_raises(tmp_path):
+    """Bytes that are not an image are a PhotoStoreError, not a silent write."""
+    routes = {"https://bad.example/notimage.jpg": b"definitely not an image"}
+    store = _store(tmp_path, _mock_transport(routes))
+    with pytest.raises(PhotoStoreError):
+        store.fetch(EAN, OFF_SOURCE, "https://bad.example/notimage.jpg")
+
+
+# ---------------------------------------------------------------------------
+# AC item 2: product_photo table (scratch DB only; migration file applies)
+# ---------------------------------------------------------------------------
+
+
+def _require_scratch_db():
+    from tests._db_provision import local_postgres_available
+
+    if not local_postgres_available():
+        pytest.skip("no local postgres reachable (CJENA_CI_DSN unset / rig sudo)")
+
+
+def _admin_psql(sql: str, database: str) -> str:
+    """Run SQL as the scratch server's admin (CI mode: TCP psql; rig mode:
+    sudo -u postgres). Mirrors tests/_db_provision's mode detection."""
+    from tests._db_provision import ci_admin_dsn
+
+    admin = ci_admin_dsn()
+    if admin is not None:
+        cmd = ["psql", admin, "-v", "ON_ERROR_STOP=1", "-tAc", sql]
+    else:
+        cmd = [
+            "sudo",
+            "-n",
+            "-u",
+            "postgres",
+            "psql",
+            "-v",
+            "ON_ERROR_STOP=1",
+            "-tAc",
+            sql,
+        ]
+    r = subprocess.run(cmd + [database], capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        raise RuntimeError(f"psql failed: {r.stderr.strip()}")
+    return r.stdout.strip()
+
+
+def test_product_photo_migration_applies(tmp_path):
+    """The migration file applies to a bare scratch database, creates the
+    table with the ticket's columns, is idempotent, and upserts on
+    (ean, source). Scratch naming comes from tests/_db_provision.py — never
+    DB cjena, never the 5432 cluster."""
+    _require_scratch_db()
+    from tests._db_provision import deprovision, provision_scratch
+
+    prov = provision_scratch(with_schema=False)
+    try:
+        migration = MIGRATION_FILE.read_text()
+        _admin_psql(migration, prov.database)
+        # Idempotent re-apply.
+        _admin_psql(migration, prov.database)
+        cols = _admin_psql(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_schema='public' AND table_name='product_photo' ORDER BY column_name",
+            prov.database,
+        )
+        assert set(cols.split()) == {
+            "ean",
+            "source",
+            "source_url",
+            "fetched_at",
+            "sha256",
+            "width",
+            "height",
+            "licence",
+        }, cols
+        # Upsert on conflict (ean, source): same key twice -> one row, updated.
+        upsert = (
+            "INSERT INTO product_photo (ean, source, source_url, sha256, width, height, licence) "
+            f"VALUES ('{EAN}', 'off', 'https://x/a.jpg', 'aaa', 1, 2, 'CC-BY-SA') "
+            "ON CONFLICT (ean, source) DO UPDATE SET sha256 = EXCLUDED.sha256, width = 3;"
+        )
+        _admin_psql(upsert, prov.database)
+        _admin_psql(upsert, prov.database)
+        row = _admin_psql(
+            "SELECT sha256 || '/' || width || '/' || count(*) OVER () "
+            f"FROM product_photo WHERE ean = '{EAN}'",
+            prov.database,
+        )
+        assert row == "aaa/3/1", row
+    finally:
+        deprovision(prov)
+
+
+def test_ddl_in_psql_module_and_migration_agree():
+    """The product_photo DDL exists in all three places a fresh/prod/staging
+    database can get it from, with the same column set (drift guard):
+    service/db/psql.sql (fresh bootstrap), the migration file (normal
+    release), and the module constant the staging writer uses."""
+    from crawler.store import photo_store
+
+    def columns_in(sql: str) -> set[str]:
+        m = re.search(
+            r"CREATE TABLE IF NOT EXISTS product_photo\s*\((.*?)\);",
+            sql,
+            re.DOTALL,
+        )
+        assert m, "product_photo CREATE TABLE not found"
+        cols = set()
+        for line in m.group(1).splitlines():
+            line = line.strip().rstrip(",")
+            if not line or line.startswith("--"):
+                continue
+            first = line.split()[0].upper()
+            if first in {"CONSTRAINT", "PRIMARY", "UNIQUE", "FOREIGN", "CHECK"}:
+                continue
+            cols.add(line.split()[0].lower())
+        return cols
+
+    psql_cols = columns_in(PSQL_FILE.read_text())
+    migration_cols = columns_in(MIGRATION_FILE.read_text())
+    module_cols = columns_in(photo_store.PRODUCT_PHOTO_DDL)
+    expected = {
+        "ean",
+        "source",
+        "source_url",
+        "fetched_at",
+        "sha256",
+        "width",
+        "height",
+        "licence",
+    }
+    assert psql_cols == expected, psql_cols
+    assert migration_cols == expected, migration_cols
+    assert module_cols == expected, module_cols
+
+
+# ---------------------------------------------------------------------------
+# AC item 5: photo API (thin route)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def api_client(monkeypatch, tmp_path):
+    """TestClient for the v2 router with PHOTO_ROOT pointed at tmp_path.
+
+    Follows tests/test_api_basket_plan.py: the limiter is patched for
+    headroom and settings are patched before the router is mounted. The
+    photo route is filesystem-only — no DB pool needed.
+    """
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    import service.routers.v2 as v2mod
+    from service.config import settings
+    from service.ratelimit import SlidingWindowRateLimiter
+
+    monkeypatch.setattr(v2mod, "_limiter", SlidingWindowRateLimiter(1_000_000))
+    monkeypatch.setattr(settings, "photo_root", str(tmp_path))
+    app = FastAPI()
+    app.include_router(v2mod.router, prefix="/v2")
+    return TestClient(app)
+
+
+def _seed_thumb(tmp_path: Path, ean: str = EAN, data: bytes = _png_bytes()) -> Path:
+    thumb_dir = tmp_path / "thumb"
+    thumb_dir.mkdir(parents=True, exist_ok=True)
+    p = thumb_dir / f"{ean}.webp"
+    p.write_bytes(data)
+    return p
+
+
+def test_photo_api_streams_thumb(api_client, tmp_path):
+    data = _png_bytes()
+    _seed_thumb(tmp_path, EAN, data)
+    r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "thumb"})
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "image/webp"
+    assert r.content == data
+
+
+def test_photo_api_404_when_no_photo(api_client):
+    r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "thumb"})
+    assert r.status_code == 404
+
+
+def test_photo_api_default_size_is_thumb(api_client, tmp_path):
+    _seed_thumb(tmp_path, EAN)
+    r = api_client.get(f"/v2/products/{EAN}/photo")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "image/webp"
+
+
+def test_photo_api_rejects_bad_size(api_client):
+    r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "huge"})
+    assert r.status_code == 422
+
+
+def test_photo_api_full_streams_original(api_client, tmp_path):
+    data = _jpeg_bytes()
+    src_dir = tmp_path / OFF_SOURCE
+    src_dir.mkdir(parents=True, exist_ok=True)
+    (src_dir / f"{EAN}.jpg").write_bytes(data)
+    r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "full"})
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "image/jpeg"
+    assert r.content == data
+
+
+def test_photo_api_full_prefers_off(api_client, tmp_path):
+    """With several source dirs holding a file for the EAN, OFF wins."""
+    (tmp_path / "konzum").mkdir(parents=True)
+    (tmp_path / OFF_SOURCE).mkdir(parents=True)
+    (tmp_path / "konzum" / f"{EAN}.jpg").write_bytes(_jpeg_bytes())
+    (tmp_path / OFF_SOURCE / f"{EAN}.png").write_bytes(_png_bytes())
+    r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "full"})
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "image/png"
+
+
+def test_photo_api_normalizes_leading_zero(api_client, tmp_path):
+    """GET with a leading-zero EAN finds the normalized file (same rule as
+    /v2/products/{ean}/)."""
+    _seed_thumb(tmp_path, "9008700124195")
+    r = api_client.get("/v2/products/09008700124195/photo", params={"size": "thumb"})
+    assert r.status_code == 200
+
+
+def test_photo_route_is_get_only(api_client):
+    """The new route is non-mutating (the write-route guards in
+    test_v2_public / test_threat_controls introspect main.app.routes)."""
+    import service.routers.v2 as v2mod
+
+    routes = [
+        r
+        for r in v2mod.router.routes
+        if getattr(r, "path", None) == "/products/{ean}/photo"
+    ]
+    assert routes, "photo route not registered"
+    assert routes[0].methods == {"GET"}

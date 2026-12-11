@@ -1,0 +1,428 @@
+"""Shared product-photo fetch helper (issue #388, epic #306 items 1–5).
+
+The source tickets #307 (Konzum), #308 (Tommy), #310 (Zoocity/dm/Spar/
+Kaufland) and #312 (Open Food Facts) all say "download via the shared
+helper" — this module IS that helper, so the etiquette rules are enforced
+in exactly one place:
+
+* every request goes through :class:`~crawler.store.locator.LocatorHttp`,
+  which enforces robots.txt per host (fail closed on robots outage, RFC
+  9309), at most one request per second per host, a generic User-Agent,
+  one retry on transient failures and manual per-hop redirect handling;
+* images are stored under ``<root>/<source>/<ean>.<ext>`` — never in the
+  repository, never in /tmp (issue #388 item 1);
+* a WebP thumbnail (max 320 px, quality 75) is stored under
+  ``<root>/thumb/<ean>.webp``;
+* every fetch appends one line to ``<root>/progress.jsonl`` so a run is
+  resumable: a photo already on disk with the same content is never
+  re-downloaded and never rewritten;
+* when an EAN has candidates from several sources the priority is
+  Open Food Facts (CC-BY-SA, attribution kept via the ``licence`` column)
+  over chain page photos (issue #388 item 4).
+
+The ``product_photo`` table (issue #388 item 2) is documented by
+:data:`PRODUCT_PHOTO_DDL`, which is kept in sync with
+``service/db/psql.sql`` and ``service/db/migrations/`` (a test asserts
+the agreement). Lanes never apply DDL to prod: the migration ships with
+the normal release; staging writes go to the operator's staging DB only.
+
+Unit tests inject ``httpx.MockTransport`` and a temp root, so the suite
+never touches a live site (same pattern as ``crawler.store.locator``).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from io import BytesIO
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from PIL import Image, UnidentifiedImageError
+
+from crawler.store.locator import LocatorError, LocatorHttp
+
+logger = logging.getLogger(__name__)
+
+#: Source label for Open Food Facts photos (the ``source`` column value).
+OFF_SOURCE = "off"
+
+#: License string for OFF photos. Product images on Open Food Facts are
+#: CC-BY-SA; attribution must travel with the file (issue #388 item 4).
+#: Same wording as scripts/off_import.py IMAGE_LICENSE.
+OFF_IMAGE_LICENSE = (
+    "CC-BY-SA 3.0 (Open Food Facts); see https://world.openfoodfacts.org/data"
+)
+
+#: License string for chain page photos. Chain imagery stays the chain's
+#: property; we store it for display inside the family-gated app only
+#: (epic #306; owner ruling #178 is overridden for this gated scope).
+CHAIN_IMAGE_LICENSE = "proprietary (chain website; display only)"
+
+#: Source priority when an EAN has several candidates (issue #388 item 4):
+#: OFF first, then any other source in the caller's order.
+SOURCE_PRIORITY: tuple[str, ...] = (OFF_SOURCE,)
+
+#: Thumbnail constraints (issue #388 item 1): max 320 px on the longest
+#: side, WebP, quality 75.
+THUMB_MAX_PX = 320
+THUMB_QUALITY = 75
+THUMB_FORMAT = "WEBP"
+
+#: Resumability log (issue #388 item 3): one JSON line per fetch attempt,
+#: appended under the store root.
+PROGRESS_FILENAME = "progress.jsonl"
+
+#: Extensions accepted for stored originals.
+_VALID_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
+
+#: EAN shape guard, same rule as product_info (8–14 digits).
+_EAN_RE = re.compile(r"^[0-9]{8,14}$")
+
+
+def is_valid_ean(ean: str | None) -> bool:
+    """True when ``ean`` is a real EAN (8–14 digits), the same shape guard
+    product_info / product_photo enforce. Callers filter their input lists
+    with this before fetching."""
+    return bool(ean) and bool(_EAN_RE.match(ean))
+
+
+class PhotoStoreError(Exception):
+    """A photo fetch or parse failed in a way the caller should report."""
+
+
+def license_for(source: str) -> str:
+    """License string that must travel with a photo from ``source``."""
+    return OFF_IMAGE_LICENSE if source == OFF_SOURCE else CHAIN_IMAGE_LICENSE
+
+
+# -- layout ------------------------------------------------------------------
+
+
+def original_path(root: Path, source: str, ean: str, ext: str) -> Path:
+    """``<root>/<source>/<ean>.<ext>`` — never in a repo, never /tmp."""
+    return Path(root) / source / f"{ean}{ext}"
+
+
+def thumb_path(root: Path, ean: str) -> Path:
+    """``<root>/thumb/<ean>.webp``."""
+    return Path(root) / "thumb" / f"{ean}.webp"
+
+
+def find_stored_photo(root: Path, ean: str) -> Path | None:
+    """Full-size original for ``ean``, OFF preferred (issue #388 item 4).
+
+    Scans ``<root>/<source>/<ean>.*`` excluding the thumb directory and
+    non-image files; returns the OFF file when present, else any stored
+    original, else None. The API route (service/routers/v2.py) and the
+    source tickets share this one lookup.
+    """
+    root = Path(root)
+    candidates = [
+        p
+        for p in root.glob(f"*/{ean}.*")
+        if p.is_file()
+        and p.parent.name != "thumb"
+        and p.suffix.lower() in _VALID_EXTENSIONS
+    ]
+    for p in candidates:
+        if p.parent.name == OFF_SOURCE:
+            return p
+    return candidates[0] if candidates else None
+
+
+# -- schema ------------------------------------------------------------------
+
+#: Canonical DDL for the ``product_photo`` table (issue #388 item 2). Kept
+#: byte-identical in column set with service/db/psql.sql and
+#: service/db/migrations/2026-12-11_product_photo.sql (test asserts).
+PRODUCT_PHOTO_DDL = """
+CREATE TABLE IF NOT EXISTS product_photo (
+    ean        TEXT NOT NULL,
+    source     TEXT NOT NULL,
+    source_url TEXT,
+    fetched_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    sha256     TEXT NOT NULL,
+    width      INTEGER,
+    height     INTEGER,
+    licence    TEXT,
+    CONSTRAINT product_photo_pk PRIMARY KEY (ean, source),
+    CONSTRAINT product_photo_ean_shape CHECK (ean ~ '^[0-9]{8,14}$')
+);
+"""
+
+#: Upsert for one photo row (asyncpg placeholders). Re-storing the same
+#: (ean, source) refreshes the metadata; it never duplicates.
+PHOTO_UPSERT_SQL = """
+INSERT INTO product_photo
+    (ean, source, source_url, fetched_at, sha256, width, height, licence)
+VALUES ($1, $2, $3, CURRENT_TIMESTAMP, $4, $5, $6, $7)
+ON CONFLICT (ean, source) DO UPDATE SET
+    source_url = EXCLUDED.source_url,
+    fetched_at = CURRENT_TIMESTAMP,
+    sha256     = EXCLUDED.sha256,
+    width      = EXCLUDED.width,
+    height     = EXCLUDED.height,
+    licence    = EXCLUDED.licence
+"""
+
+
+# -- record ------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PhotoRecord:
+    """One stored photo and its provenance (mirrors the product_photo row).
+
+    ``cached`` is True when no bytes were written on this call: either the
+    download was skipped (the store already had this photo) or the fetched
+    bytes had the same sha256 as the stored file (issue #388 item 3:
+    "skip if sha256 unchanged" — identical bytes never rewrite the file).
+    """
+
+    ean: str
+    source: str
+    source_url: str
+    sha256: str
+    width: int
+    height: int
+    licence: str
+    path: Path
+    thumb_path: Path
+    fetched_at: datetime
+    cached: bool
+
+
+# -- store -------------------------------------------------------------------
+
+
+class PhotoStore:
+    """Fetches product photos into the store layout and tracks progress.
+
+    Etiquette (robots.txt, <= 1 req/s per host, generic UA, retries) is
+    enforced by the injected :class:`LocatorHttp`; by default one is
+    created for this store and closed with it. Pass ``http`` to share a
+    client (the caller then owns it). ``root`` must be outside the repo
+    and outside /tmp (issue #388 item 1); /mnt/e/cjena/photos in prod.
+    """
+
+    def __init__(self, root: str | Path, http: LocatorHttp | None = None):
+        self.root = Path(root)
+        self._owns_http = http is None
+        self._http = http if http is not None else LocatorHttp(log_path=None)
+
+    def close(self) -> None:
+        if self._owns_http:
+            self._http.close()
+
+    def __enter__(self) -> PhotoStore:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
+
+    # -- paths ---------------------------------------------------------------
+
+    def original_path(self, source: str, ean: str, ext: str) -> Path:
+        return original_path(self.root, source, ean, ext)
+
+    def thumb_path(self, ean: str) -> Path:
+        return thumb_path(self.root, ean)
+
+    # -- fetching ------------------------------------------------------------
+
+    def fetch(
+        self,
+        ean: str,
+        source: str,
+        url: str,
+        *,
+        force: bool = False,
+    ) -> PhotoRecord:
+        """Store the photo at ``url`` for ``ean`` from ``source``.
+
+        Raises:
+            PhotoStoreError: bad EAN/source, unparsable image bytes, or a
+                write failure.
+            LocatorBlocked: robots.txt disallows the host (including a
+                fail-closed host) or upstream returned 403 — the caller
+                should skip this host.
+            LocatorError: any other fetch failure (HTTP status, network).
+        """
+        if not _EAN_RE.match(ean or ""):
+            raise PhotoStoreError(f"invalid EAN {ean!r}: expected 8-14 digits")
+        if not source or not source.strip():
+            raise PhotoStoreError("source must be a non-empty string")
+        source = source.strip()
+
+        ext = _extension_for(url)
+        path = self.original_path(source, ean, ext)
+        thumb = self.thumb_path(ean)
+        existing_sha = _file_sha256(path) if path.is_file() else None
+
+        if existing_sha is not None and not force:
+            # Cache hit: never re-download a photo already on disk.
+            self._append_progress(
+                ean, source, url, existing_sha, path, thumb, cached=True
+            )
+            return self._record_from_file(ean, source, url, path, thumb, cached=True)
+
+        resp = self._http.get(url)  # robots + throttle + retry; raises above
+        data = resp.content
+        sha = hashlib.sha256(data).hexdigest()
+
+        if existing_sha == sha:
+            # Same bytes: do NOT rewrite the original (issue #388 item 3);
+            # regenerate the thumb only if it is missing.
+            if not thumb.is_file():
+                self._write_thumb_from_file(path, thumb)
+            self._append_progress(ean, source, url, sha, path, thumb, cached=True)
+            return self._record_from_file(ean, source, url, path, thumb, cached=True)
+
+        self._write_original(path, data)
+        width, height = self._write_thumb(data, thumb)
+        self._append_progress(ean, source, url, sha, path, thumb, cached=False)
+        return PhotoRecord(
+            ean=ean,
+            source=source,
+            source_url=url,
+            sha256=sha,
+            width=width,
+            height=height,
+            licence=license_for(source),
+            path=path,
+            thumb_path=thumb,
+            fetched_at=datetime.now().astimezone(),
+            cached=False,
+        )
+
+    def fetch_best(self, ean: str, candidates: dict[str, str]) -> PhotoRecord | None:
+        """Store the best available photo for ``ean`` (issue #388 item 4).
+
+        ``candidates`` maps source -> image URL. Sources are tried in
+        :data:`SOURCE_PRIORITY` order (OFF first), then in the caller's
+        order; the first source that yields a photo wins. A source that is
+        robots-blocked, 404s or serves unparsable bytes falls through to
+        the next candidate. Returns None when no candidate yields a photo.
+        """
+        ordered = [s for s in SOURCE_PRIORITY if s in candidates]
+        ordered += [s for s in candidates if s not in SOURCE_PRIORITY]
+        for source in ordered:
+            url = candidates[source]
+            try:
+                return self.fetch(ean, source, url)
+            except (LocatorError, PhotoStoreError) as exc:
+                logger.info(
+                    "photo: %s source %s unavailable (%s); trying next candidate",
+                    ean,
+                    source,
+                    exc,
+                )
+                continue
+        return None
+
+    # -- internals -----------------------------------------------------------
+
+    def _write_original(self, path: Path, data: bytes) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_bytes(data)
+        tmp.replace(path)  # atomic: no partial file under a concurrent read
+
+    def _write_thumb(self, data: bytes, thumb: Path) -> tuple[int, int]:
+        try:
+            img = Image.open(BytesIO(data))
+            img.load()
+        except (UnidentifiedImageError, OSError) as exc:
+            raise PhotoStoreError(f"not a valid image: {exc}") from exc
+        width, height = img.size
+        if img.mode not in ("RGB", "RGBA", "L"):
+            img = img.convert("RGB")
+        img.thumbnail((THUMB_MAX_PX, THUMB_MAX_PX))
+        thumb.parent.mkdir(parents=True, exist_ok=True)
+        img.save(thumb, format=THUMB_FORMAT, quality=THUMB_QUALITY)
+        return width, height
+
+    def _write_thumb_from_file(self, path: Path, thumb: Path) -> None:
+        self._write_thumb(path.read_bytes(), thumb)
+
+    def _record_from_file(
+        self,
+        ean: str,
+        source: str,
+        url: str,
+        path: Path,
+        thumb: Path,
+        *,
+        cached: bool,
+    ) -> PhotoRecord:
+        sha = _file_sha256(path)
+        assert sha is not None
+        try:
+            with Image.open(path) as img:
+                width, height = img.size
+        except (UnidentifiedImageError, OSError) as exc:
+            raise PhotoStoreError(f"stored file is not a valid image: {path}") from exc
+        return PhotoRecord(
+            ean=ean,
+            source=source,
+            source_url=url,
+            sha256=sha,
+            width=width,
+            height=height,
+            licence=license_for(source),
+            path=path,
+            thumb_path=thumb,
+            fetched_at=datetime.now().astimezone(),
+            cached=cached,
+        )
+
+    def _append_progress(
+        self,
+        ean: str,
+        source: str,
+        url: str,
+        sha: str,
+        path: Path,
+        thumb: Path,
+        *,
+        cached: bool,
+    ) -> None:
+        record = {
+            "ean": ean,
+            "source": source,
+            "url": url,
+            "sha256": sha,
+            "path": str(path),
+            "thumb": str(thumb),
+            "cached": cached,
+            "ts": datetime.now().astimezone().isoformat(timespec="seconds"),
+        }
+        line = json.dumps(record, ensure_ascii=False)
+        try:
+            self.root.mkdir(parents=True, exist_ok=True)
+            with open(self.root / PROGRESS_FILENAME, "a", encoding="utf-8") as fh:
+                fh.write(line + "\n")
+        except OSError as exc:  # progress logging must never break a fetch
+            logger.warning("photo: could not append progress log: %s", exc)
+
+
+def _file_sha256(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    digest = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _extension_for(url: str) -> str:
+    """File extension for the stored original; .jpg when the URL has none
+    or an unknown one."""
+    ext = Path(urlsplit(url).path).suffix.lower()
+    return ext if ext in _VALID_EXTENSIONS else ".jpg"
