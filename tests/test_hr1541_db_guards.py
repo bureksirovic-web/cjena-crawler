@@ -37,6 +37,28 @@ contract pinned here:
     cannot redirect its connection (``ro_dsn`` always builds the DSN for the
     gated DB from the decrypted credential).
 
+Hardening pass (Luna FIX round on PR #412, head 54d792d), all three findings
+VERIFIED REAL by measurement against libpq 18 (``PQconninfoParse``) and
+asyncpg 0.30 (``_parse_connect_dsn_and_args``), offline:
+
+14. a ``CJENA_RO_DSN`` URI carrying a NON-EMPTY query string -> SystemExit 2
+    (fail closed): libpq lets ``?dbname=`` override the path and ``?options=``
+    pass server GUCs, while asyncpg ignores ``?dbname`` and treats leftover
+    keys as server settings — the consumers DISAGREE, so the query makes the
+    target unprovable;
+15. a percent-encoded URI path is decoded before the plain-name check (both
+    libpq and asyncpg percent-decode the path), so ``cj%65na`` still proves
+    ``cjena``;
+16. a conninfo ``CJENA_RO_DSN`` with a DUPLICATE ``dbname=`` -> SystemExit 2
+    (libpq uses the LAST value, so a duplicate is ambiguous);
+17. a conninfo ``CJENA_RO_DSN`` with a quoting anomaly (e.g. ``dbname='a''b'``,
+    which libpq rejects) or a malformed token (e.g. a trailing bare word) ->
+    SystemExit 2; a single, well-formed, plain ``dbname`` still proceeds;
+18. the decrypted password is PERCENT-ENCODED into the built URI: reserved
+    characters (``@ / ? #``) in a password would otherwise break asyncpg's URI
+    parse (measured: ``ValueError`` / wrong host), and the encoded form
+    round-trips to the exact password.
+
 All tests are offline: the credential decryption and the connection are
 monkeypatched, so the suite never touches the live ``cjena`` database.
 """
@@ -363,3 +385,181 @@ def test_verify_live_reads_no_env_dsn(monkeypatch):
     monkeypatch.setenv("CJENA_RO_DSN", LIVE_ENV_DSN)
     dsn = verify_live.ro_dsn([SCRATCH])
     assert dsn == f"postgresql://cjena_ro:pw@127.0.0.1:5432/{SCRATCH}"
+
+
+# ---------------------------------------------------------------------------
+# Hardening (Luna FIX round on PR #412, head 54d792d): the env DSN's database
+# target must be UNAMBIGUOUS. All three findings below were VERIFIED REAL by
+# measurement (libpq 18 PQconninfoParse, asyncpg 0.30 _parse_connect_dsn_and_
+# args, offline) before these tests were written; each is RED-FIRST on the
+# unmodified scripts at 54d792d.
+# ---------------------------------------------------------------------------
+
+RESERVED_PW = "p@ss/w?d#x"  # reserved URI characters a password may carry
+RESERVED_PW_ENC = "p%40ss%2Fw%3Fd%23x"  # its percent-encoded form
+
+
+def _no_decrypt(*args, **kwargs):
+    raise AssertionError("cred decrypt ran before the env-DSN check")
+
+
+def _fake_run_reserved(*args, **kwargs):
+    # Credential 'decrypt' stub yielding a password with reserved URI chars.
+    # Mirrors _fake_run_ok: live_demo captures bytes (no text=True), while
+    # verify_live captures text, so honour the text kwarg.
+    text = kwargs.get("text") is True
+    stdout = f"{RESERVED_PW}\n" if text else f"{RESERVED_PW}\n".encode()
+    return subprocess.CompletedProcess(
+        args=args[0] if args else [], returncode=0, stdout=stdout, stderr=""
+    )
+
+
+# -- Finding 1: a URI query string makes the target unprovable --------------
+
+
+def test_live_demo_env_dsn_uri_query_dbname_exits_2(monkeypatch, capsys):
+    # libpq 18 lets `?dbname=` OVERRIDE the path (measured:
+    # `postgresql://h/scratch?dbname=cjena` -> cjena); asyncpg 0.30 IGNORES it
+    # (path wins). The consumers disagree, so the query is unprovable: fail
+    # closed. RED-FIRST on 54d792d: the pre-fix gate dropped the query and
+    # accepted the DSN as targeting the path's DB (no SystemExit).
+    monkeypatch.setattr(live_demo.subprocess, "run", _no_decrypt)
+    monkeypatch.setenv(
+        "CJENA_RO_DSN",
+        f"postgresql://u:s3cret@127.0.0.1:5432/{SCRATCH}?dbname=cjena",
+    )
+    with pytest.raises(SystemExit) as exc:
+        live_demo.resolve_ro_dsn([SCRATCH])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "FATAL" in err
+    assert "s3cret" not in err  # password still redacted
+
+
+def test_live_demo_env_dsn_uri_options_query_exits_2(monkeypatch, capsys):
+    # `?options=` passes server GUCs through (measured on libpq 18), which can
+    # change session behaviour; any non-empty query is unprovable. RED-FIRST on
+    # 54d792d: the pre-fix gate accepted it.
+    monkeypatch.setattr(live_demo.subprocess, "run", _no_decrypt)
+    monkeypatch.setenv(
+        "CJENA_RO_DSN",
+        f"postgresql://u:s3cret@127.0.0.1:5432/{SCRATCH}"
+        "?options=-c%20search_path%3Dpublic",
+    )
+    with pytest.raises(SystemExit) as exc:
+        live_demo.resolve_ro_dsn([SCRATCH])
+    assert exc.value.code == 2
+    assert "FATAL" in capsys.readouterr().err
+
+
+def test_live_demo_env_dsn_uri_percent_decoded_path_proceeds(monkeypatch):
+    # Both libpq and asyncpg percent-DECODE the URI path (measured:
+    # `cjen%61` -> cjena), so an encoded plain name still proves the gated DB.
+    # RED-FIRST on 54d792d: the pre-fix gate matched the encoded form against
+    # the plain-name regex and refused it as unprovable (SystemExit 2).
+    monkeypatch.setattr(live_demo.subprocess, "run", _no_decrypt)
+    monkeypatch.setenv("CJENA_RO_DSN", "postgresql://u:s3cret@127.0.0.1:5432/cj%65na")
+    dsn = live_demo.resolve_ro_dsn(["cjena", "--allow-live"])
+    assert dsn == "postgresql://u:s3cret@127.0.0.1:5432/cj%65na"
+
+
+# -- Finding 2: conninfo duplicates / quoting anomalies / malformed ---------
+
+
+def test_live_demo_env_dsn_conninfo_duplicate_dbname_exits_2(monkeypatch, capsys):
+    # libpq uses the LAST `dbname=` on duplicates (measured:
+    # `dbname=scratch dbname=cjena` -> cjena); the pre-fix gate read the FIRST,
+    # so the gate proved 'scratch' while libpq would connect to 'cjena'. Fail
+    # closed on duplicates. RED-FIRST on 54d792d: the pre-fix gate accepted it.
+    monkeypatch.setattr(live_demo.subprocess, "run", _no_decrypt)
+    monkeypatch.setenv("CJENA_RO_DSN", f"dbname={SCRATCH} dbname=cjena")
+    with pytest.raises(SystemExit) as exc:
+        live_demo.resolve_ro_dsn([SCRATCH])
+    assert exc.value.code == 2
+    assert "FATAL" in capsys.readouterr().err
+
+
+def test_live_demo_env_dsn_conninfo_escaped_quote_exits_2(monkeypatch, capsys):
+    # libpq 18 REJECTS a doubled quote inside a quoted value (measured:
+    # `dbname='a''b'` -> ERROR 'missing "=" after ...'); the pre-fix regex read
+    # 'a' and passed the gate. Fail closed. RED-FIRST on 54d792d: the pre-fix
+    # gate read 'a', which matches the gated 'a', and proceeded (no exit).
+    monkeypatch.setattr(live_demo.subprocess, "run", _no_decrypt)
+    monkeypatch.setenv("CJENA_RO_DSN", "dbname='a''b'")
+    with pytest.raises(SystemExit) as exc:
+        live_demo.resolve_ro_dsn(["a"])
+    assert exc.value.code == 2
+    assert "FATAL" in capsys.readouterr().err
+
+
+def test_live_demo_env_dsn_conninfo_malformed_token_exits_2(monkeypatch, capsys):
+    # A bare trailing word is a libpq ERROR (measured: `dbname=x junk` ->
+    # ERROR 'missing "=" after junk'); the pre-fix regex still found dbname=x
+    # and passed the gate. Fail closed on malformed conninfo. RED-FIRST on
+    # 54d792d: the pre-fix gate accepted it.
+    monkeypatch.setattr(live_demo.subprocess, "run", _no_decrypt)
+    monkeypatch.setenv("CJENA_RO_DSN", f"dbname={SCRATCH} junk")
+    with pytest.raises(SystemExit) as exc:
+        live_demo.resolve_ro_dsn([SCRATCH])
+    assert exc.value.code == 2
+    assert "FATAL" in capsys.readouterr().err
+
+
+def test_live_demo_env_dsn_conninfo_quoted_valid_proceeds(monkeypatch):
+    # Green control: a single, well-formed, quoted dbname still proves the
+    # gated DB and proceeds (the hardening must not reject valid conninfo).
+    monkeypatch.setattr(live_demo.subprocess, "run", _no_decrypt)
+    monkeypatch.setenv("CJENA_RO_DSN", f"dbname='{SCRATCH}'")
+    dsn = live_demo.resolve_ro_dsn([SCRATCH])
+    assert dsn == f"dbname='{SCRATCH}'"
+
+
+# -- Finding 3: the decrypted password is percent-encoded into the URI ------
+
+
+def test_live_demo_password_reserved_chars_percent_encoded(monkeypatch):
+    # asyncpg parses the built URI with urlparse: a raw reserved character in
+    # the password breaks it (measured: `p@ss/w?d#x` -> ValueError 'bad query
+    # field', or a wrong host for a bare '@'). The password must be
+    # percent-encoded. RED-FIRST on 54d792d: the pre-fix code interpolated the
+    # password raw, so the DSN below would NOT parse.
+    monkeypatch.setattr(live_demo.subprocess, "run", _fake_run_reserved)
+    monkeypatch.delenv("CJENA_RO_DSN", raising=False)
+    dsn = live_demo.resolve_ro_dsn([SCRATCH])
+    assert dsn == (f"postgresql://cjena_ro:{RESERVED_PW_ENC}@127.0.0.1:5432/{SCRATCH}")
+
+
+def test_verify_live_password_reserved_chars_percent_encoded(monkeypatch):
+    # Same contract on verify_live.py's ro_dsn (it builds the URI itself).
+    # RED-FIRST on 54d792d: the pre-fix code interpolated the password raw.
+    monkeypatch.setattr(verify_live.subprocess, "run", _fake_run_reserved)
+    monkeypatch.delenv("CJENA_RO_DSN", raising=False)
+    dsn = verify_live.ro_dsn([SCRATCH])
+    assert dsn == (f"postgresql://cjena_ro:{RESERVED_PW_ENC}@127.0.0.1:5432/{SCRATCH}")
+
+
+def test_encoded_password_round_trips_through_asyncpg():
+    # Proof the encoding is CORRECT, not merely different: asyncpg's own URI
+    # parser recovers the exact reserved-character password and the database.
+    # (Offline; uses asyncpg's parse helper, never a connection.)
+    from asyncpg import connect_utils
+
+    dsn = f"postgresql://cjena_ro:{RESERVED_PW_ENC}@127.0.0.1:5432/{SCRATCH}"
+    _, params = connect_utils._parse_connect_dsn_and_args(
+        dsn=dsn,
+        host=None,
+        port=None,
+        user=None,
+        password=None,
+        passfile=None,
+        database=None,
+        ssl=None,
+        direct_tls=None,
+        server_settings=None,
+        target_session_attrs=None,
+        krbsrvname=None,
+        gsslib=None,
+    )
+    assert params.password == RESERVED_PW
+    assert params.database == SCRATCH
+    assert params.user == "cjena_ro"

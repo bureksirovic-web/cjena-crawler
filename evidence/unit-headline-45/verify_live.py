@@ -31,6 +31,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
@@ -133,7 +134,10 @@ def ro_dsn(argv: list[str]) -> str:
         text=True,
         check=True,
     ).stdout.strip()
-    return f"postgresql://cjena_ro:{pw}@127.0.0.1:5432/{db}"
+    # Percent-encode the password: reserved URI characters (@ / ? #) would
+    # otherwise break asyncpg's URI parse (measured), and the encoded form
+    # round-trips to the exact password (Luna FIX on PR #412).
+    return f"postgresql://cjena_ro:{quote(pw, safe='')}@127.0.0.1:5432/{db}"
 
 
 async def main(argv: list[str]) -> None:

@@ -42,6 +42,7 @@ import os
 import re
 import subprocess
 import sys
+from urllib.parse import quote, unquote
 
 import asyncpg
 
@@ -137,6 +138,70 @@ def _redact_dsn(dsn: str) -> str:
     return re.sub(r"password=(?:'[^']*'|[^ ]+)", "password=<redacted>", dsn)
 
 
+def _conninfo_dbname(dsn: str) -> str | None:
+    """Extract an unambiguous dbname from a libpq conninfo string, or None.
+
+    Fail-closed scanner, validated against libpq 18's ``PQconninfoParse``
+    (measured offline). A conninfo is a sequence of ``keyword=value`` tokens
+    separated by whitespace; a value is either single-quoted (a doubled quote
+    inside is an ERROR, so quoting is exact and ``''`` is refused) or unquoted
+    (runs to whitespace). On duplicate ``dbname=`` keys libpq uses the LAST
+    value, so any duplicate is ambiguous and is refused. A token that is not
+    ``keyword=value`` (e.g. a trailing bare word) is a libpq ERROR, so any
+    malformed token is refused. An empty ``dbname`` value names no database,
+    so it is refused too. Only a single, non-empty, plain ``dbname`` yields a
+    provable target; everything else is None (the caller fails closed).
+    """
+    key_chars = frozenset(
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+    )
+    i, n = 0, len(dsn)
+    dbname: str | None = None
+    seen = False
+    while True:
+        while i < n and dsn[i].isspace():
+            i += 1
+        if i >= n:
+            break
+        start = i
+        while i < n and dsn[i] in key_chars:
+            i += 1
+        if i == start:
+            return None  # token does not begin with a keyword char: malformed
+        key = dsn[start:i]
+        while i < n and dsn[i].isspace():
+            i += 1
+        if i >= n or dsn[i] != "=":
+            return None  # missing '=': malformed (libpq errors)
+        i += 1
+        while i < n and dsn[i].isspace():
+            i += 1
+        if i < n and dsn[i] == "'":
+            i += 1
+            vstart = i
+            while i < n and dsn[i] != "'":
+                i += 1
+            if i >= n:
+                return None  # unterminated quote: malformed
+            val = dsn[vstart:i]
+            i += 1  # consume the closing quote
+            if i < n and not dsn[i].isspace():
+                return None  # trailing junk after a quoted value: malformed
+        else:
+            vstart = i
+            while i < n and not dsn[i].isspace():
+                i += 1
+            val = dsn[vstart:i]
+        if key == "dbname":
+            if seen:
+                return None  # duplicate dbname: ambiguous (fail closed)
+            seen = True
+            dbname = val
+    if not seen or not dbname:
+        return None  # no dbname, or an empty one: unprovable
+    return dbname if _PLAIN_DB_RE.fullmatch(dbname) else None
+
+
 def _dsn_database(dsn: str) -> str | None:
     """Return the database name a CJENA_RO_DSN targets, or None if unprovable.
 
@@ -145,24 +210,36 @@ def _dsn_database(dsn: str) -> str | None:
     conninfo carrying ``dbname=``. Everything else yields None: the caller
     fails closed, because an unprovable target could hide any database, live
     included (same doctrine as the plain-name rule for the argv target).
+
+    Hardened per Luna FIX on PR #412 (measured against libpq 18 and asyncpg
+    0.30, offline): a URI query string is refused because the consumers
+    DISAGREE on what it does — libpq lets ``?dbname=`` override the path and
+    ``?options=`` pass server GUCs, while asyncpg ignores ``?dbname`` and
+    treats leftover keys as server settings — so a query makes the target
+    unprovable. The URI path is percent-decoded (both consumers decode it)
+    before the plain-identifier check. Conninfo duplicates, quoting anomalies
+    and malformed tokens are refused by ``_conninfo_dbname``.
     """
     for scheme in ("postgresql://", "postgres://"):
         if dsn.startswith(scheme):
             rest = dsn[len(scheme) :]
-            # The password may contain '@': split on the LAST '@' so the host
-            # part is never polluted by userinfo.
-            hostpart = rest.rsplit("@", 1)[1] if "@" in rest else rest
-            _, sep, tail = hostpart.partition("/")
-            if not sep:
+            # A non-empty URI query is unprovable: libpq and asyncpg disagree
+            # on its meaning (measured), so refuse it (fail closed). An empty
+            # query ('db?') is harmless and allowed.
+            pathpart, qsep, query = rest.partition("?")
+            if qsep and query:
+                return None
+            # The database is the path segment: everything after the FIRST '/'.
+            # Userinfo sits before it, so a '@' in the password never pollutes
+            # the path (no last-'@' splitting is needed here).
+            slash = pathpart.find("/")
+            if slash < 0:
                 # No path: the target defaults to the user's name, i.e. hidden.
                 return None
-            db = tail.split("?", 1)[0]
+            # Both libpq and asyncpg percent-decode the URI path.
+            db = unquote(pathpart[slash + 1 :])
             return db if _PLAIN_DB_RE.fullmatch(db) else None
-    m = re.search(r"(?:^|\s)dbname=('([^']*)'|[^ ]+)", dsn)
-    if m:
-        db = m.group(2) if m.group(2) is not None else m.group(3)
-        return db if _PLAIN_DB_RE.fullmatch(db) else None
-    return None
+    return _conninfo_dbname(dsn)
 
 
 def _validate_env_dsn(env: str, db: str, allow_live: bool) -> None:
@@ -238,7 +315,10 @@ def resolve_ro_dsn(argv: list[str]) -> str:
             "set CJENA_RO_DSN instead"
         )
     password = proc.stdout.decode().strip()
-    return f"postgresql://cjena_ro:{password}@127.0.0.1:5432/{db}"
+    # Percent-encode the password: reserved URI characters (@ / ? #) would
+    # otherwise break asyncpg's URI parse (measured), and the encoded form
+    # round-trips to the exact password (Luna FIX on PR #412).
+    return f"postgresql://cjena_ro:{quote(password, safe='')}@127.0.0.1:5432/{db}"
 
 
 async def measure_depth(conn: asyncpg.Connection) -> None:
