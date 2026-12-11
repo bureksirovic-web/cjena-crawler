@@ -137,7 +137,12 @@ __all__ = [
 #: and the gate input (decision ``stratum`` and ``packet_items`` keys
 #: are compared against the packet's keys — the operator copies them
 #: verbatim, so both sides share one encoding).
-SAMPLE_REVIEW_VERSION = "8"
+#: v9: the stratum key preserves the ``category=None`` vs ``category=""``
+#: distinction — the former ``category or ""`` coercion merged two
+#: DISTINCT strata into one key, mixing their items and review decisions
+#: (Luna round-7 finding on #394, head 8db62d7b). JSON encoding naturally
+#: keeps ``null`` distinct from ``""``, so the category is encoded as-is.
+SAMPLE_REVIEW_VERSION = "9"
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
@@ -228,10 +233,15 @@ def _stratum_key(chain: str, category: str | None) -> str:
     packet output (JSONL ``stratum`` field, ``Packet.strata``, markdown
     summary) and the gate input (decision ``stratum`` and ``packet_items``
     keys are compared against these keys). ``ensure_ascii=False`` and the
-    compact separators match the JSONL record serialization."""
-    return json.dumps(
-        [chain, category or ""], ensure_ascii=False, separators=(",", ":")
-    )
+    compact separators match the JSONL record serialization. Luna
+    round-7 finding on #394 (head 8db62d7b): the category was coerced
+    with ``category or ""``, so ``category=None`` and ``category=""``
+    produced the SAME key and their items/review decisions merged across
+    two DISTINCT strata. JSON encoding naturally keeps ``null`` distinct
+    from ``""``, so the category is encoded as-is and the distinction is
+    preserved (a blank ``""`` category is valid per the schema — it is a
+    string, not "unknown" — so it is kept, not rejected)."""
+    return json.dumps([chain, category], ensure_ascii=False, separators=(",", ":"))
 
 
 def _markdown_escape(text: str) -> str:

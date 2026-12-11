@@ -46,7 +46,7 @@ from scripts.ai0.validate import batch_sha256
 
 def make_entry(
     chain: str,
-    category: str,
+    category: str | None,
     confidence: float,
     key: str,
     proposal: dict[str, Any] | None = None,
@@ -156,6 +156,25 @@ def test_packet_strata_do_not_collide_when_chain_or_category_contains_pipe() -> 
     assert len(packet.strata) == 2
     records = {record["identity"]: record for record in _jsonl_records(packet)}
     assert records["k-1"]["stratum"] != records["s-1"]["stratum"]
+
+
+def test_packet_strata_keep_null_and_empty_category_distinct() -> None:
+    """Luna round-7 finding on #394 (head 8db62d7b): ``_stratum_key``
+    coerced the category with ``category or ""``, so ``category=None``
+    and ``category=""`` produced the SAME stratum key — items of two
+    DISTINCT strata merged into one and their review decisions mixed.
+    JSON encoding naturally keeps ``null`` distinct from ``""``, so the
+    key must preserve the distinction."""
+    entries = [
+        make_entry("konzum", None, 0.95, "n-1"),  # category=None
+        make_entry("konzum", "", 0.95, "e-1"),  # category=""
+    ]
+    packet = make_packet(entries, rate=1.0, seed=1)
+    # RED on head 8db62d7b: both coerce to "" -> ONE merged stratum key,
+    # so len(packet.strata) == 1 and the two records share a stratum.
+    assert len(packet.strata) == 2
+    records = {record["identity"]: record for record in _jsonl_records(packet)}
+    assert records["n-1"]["stratum"] != records["e-1"]["stratum"]
 
 
 def test_packet_projection_drops_free_text() -> None:
