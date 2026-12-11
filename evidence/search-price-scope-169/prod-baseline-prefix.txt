@@ -1,0 +1,25 @@
+# Pre-fix production baseline — issue #169 (PR #238)
+# Measured 2026-12-10 ~09:07 CET against the LIVE production API
+# http://127.0.0.1:8126/v2/search/ (GET only, read-only; prod-v0.1.4, pre-fix code).
+# Each line: <town>/<query> <curl time_total seconds>. limit=24, no date param (server today).
+# Overall: n=20 p50=0.698s max=7.737s; djakovo p50=0.153s; zagreb p50=1.818s.
+djakovo/mlijeko 0.223298
+djakovo/kruh 0.135084
+djakovo/jaja 0.103994
+djakovo/ulje 0.812339
+djakovo/sol 0.138685
+djakovo/secer 0.073755
+djakovo/brasno 0.053429
+djakovo/riza 0.166790
+djakovo/tjestenina 0.517404
+djakovo/kava 0.249227
+zagreb/mlijeko 1.818257
+zagreb/kruh 1.818110
+zagreb/jaja 1.127896
+zagreb/ulje 3.940404
+zagreb/sol 1.788115
+zagreb/secer 0.997100
+zagreb/brasno 0.584386
+zagreb/riza 6.949737
+zagreb/tjestenina 1.838478
+zagreb/kava 7.737377

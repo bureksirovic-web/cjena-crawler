@@ -77,6 +77,7 @@ class FarmaciaCrawler(BaseCrawler):
     """
 
     CHAIN = "farmacia"
+    USE_CHAIN_ID_FOR_INVALID_GTIN = True
     BASE_URL = "https://farmacia.hr"
     INDEX_URL = f"{BASE_URL}/cjenik"
 
