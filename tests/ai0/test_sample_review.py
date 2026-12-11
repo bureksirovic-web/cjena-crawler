@@ -28,8 +28,9 @@ Pure data in, pure data out — no DB, no network, no clock.
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable, Mapping
 from fractions import Fraction
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -972,3 +973,110 @@ def test_gate_duplicate_across_strata_is_allowed() -> None:
     result = gate(dec, packet_sha256="d" * 64)
     assert list(result) == ["a|x", "b|y"]
     assert all(len(v) == 1 for v in result.values())
+
+
+def test_gate_partial_decisions_do_not_publish() -> None:
+    """Luna finding on #394 (head 5d8e62c): ``gate`` could publish a
+    stratum from a PARTIAL set of decisions — it checked the supplied
+    decisions' digests and acceptance rate, but never that every item in
+    the trusted packet has a decision. A single bound acceptance could
+    publish even if the packet contains many unreviewed items. With the
+    trusted packet's stratum→identity map passed in, a stratum whose
+    decisions do not cover EVERY packet item must NOT publish
+    (fail-closed), whatever the rate of the partial set is."""
+    trusted = "d" * 64
+    packet_items = {"konzum|mliječni proizvodi": {f"key-{i:04d}" for i in range(100)}}
+    decisions = [
+        {
+            "stratum": "konzum|mliječni proizvodi",
+            "accepted": True,
+            "identity": "key-0000",
+            "bound_sha256": trusted,
+        }
+    ]
+    result = gate(decisions, packet_sha256=trusted, packet_items=packet_items)
+    assert result == {}
+
+
+def test_gate_publishes_when_decisions_cover_every_packet_item() -> None:
+    """Positive control: when the decisions cover EXACTLY the trusted
+    packet's items and ≥98 % are accepted, the stratum publishes (the
+    coverage check must not blanket-block)."""
+    trusted = "d" * 64
+    packet_items = {"konzum|x": {f"item-{i}" for i in range(100)}}
+    decisions = [
+        {"stratum": "konzum|x", "accepted": True, "identity": f"item-{i}"}
+        for i in range(98)
+    ]
+    decisions += [
+        {"stratum": "konzum|x", "accepted": False, "identity": f"item-{i}"}
+        for i in range(98, 100)
+    ]
+    for decision in decisions:
+        decision["bound_sha256"] = trusted
+    result = gate(decisions, packet_sha256=trusted, packet_items=packet_items)
+    assert list(result) == ["konzum|x"]
+    assert len(result["konzum|x"]) == 98
+
+
+def test_gate_stratum_with_identity_outside_packet_does_not_publish() -> None:
+    """The match is EXACT: a decision for an identity the trusted packet
+    does not carry (or a stratum missing from the map) fails closed —
+    the stratum does not publish."""
+    trusted = "d" * 64
+    packet_items = {"konzum|x": {f"item-{i}" for i in range(100)}}
+    decisions = [
+        {"stratum": "konzum|x", "accepted": True, "identity": f"item-{i}"}
+        for i in range(99)
+    ]
+    # One extra identity the packet does not carry.
+    decisions.append(
+        {"stratum": "konzum|x", "accepted": True, "identity": "ghost-item"}
+    )
+    for decision in decisions:
+        decision["bound_sha256"] = trusted
+    result = gate(decisions, packet_sha256=trusted, packet_items=packet_items)
+    assert result == {}
+    # And a stratum absent from the trusted map never publishes.
+    dec2 = [
+        {
+            "stratum": "other|y",
+            "accepted": True,
+            "identity": "item-0",
+            "bound_sha256": trusted,
+        }
+    ]
+    assert gate(dec2, packet_sha256=trusted, packet_items=packet_items) == {}
+
+
+def test_gate_malformed_packet_items_fails_closed() -> None:
+    """The trusted stratum→identity map itself is validated fail-closed:
+    a non-mapping, a non-string stratum key, a non-iterable identity
+    collection or a non-string/blank identity raises ValueError."""
+    trusted = "d" * 64
+    dec = [
+        {
+            "stratum": "s|x",
+            "accepted": True,
+            "identity": "item-0",
+            "bound_sha256": trusted,
+        }
+    ]
+    with pytest.raises(ValueError):
+        gate(
+            dec,
+            packet_sha256=trusted,
+            packet_items=cast(Mapping[str, Iterable[str]], ["s|x"]),
+        )
+    with pytest.raises(ValueError):
+        gate(dec, packet_sha256=trusted, packet_items={"": {"item-0"}})
+    with pytest.raises(ValueError):
+        gate(dec, packet_sha256=trusted, packet_items={"s|x": "item-0"})
+    with pytest.raises(ValueError):
+        gate(
+            dec,
+            packet_sha256=trusted,
+            packet_items=cast(Mapping[str, Iterable[str]], {"s|x": {"item-0", 42}}),
+        )
+    with pytest.raises(ValueError):
+        gate(dec, packet_sha256=trusted, packet_items={"s|x": {"  "}})

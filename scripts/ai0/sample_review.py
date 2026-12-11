@@ -16,7 +16,11 @@ the HUMAN-REVIEW layer on top of it:
   digest: rejected items never publish, and a decision voided by a
   changed (or missing) artifact digest voids its WHOLE stratum's
   publication (Luna finding on #394, head 33694d9) — a stratum can
-  never publish without every item validly reviewed.
+  never publish without every item validly reviewed. When the trusted
+  packet's stratum→identity map is supplied (``packet_items``), the
+  decisions must cover EXACTLY those items before the threshold is
+  applied (Luna finding on #394, head 5d8e62c) — a partial set of
+  decisions never publishes a stratum.
 
 Amendment [B25] (overrides the spec where they differ)
 ------------------------------------------------------
@@ -115,7 +119,10 @@ __all__ = [
 #: v5: ``branch_names`` entries must be members of the approved branch
 #: registry :data:`APPROVED_BRANCHES`, not just valid slugs (Luna
 #: finding on #394, head d8e48c8).
-SAMPLE_REVIEW_VERSION = "5"
+#: v6: ``gate`` requires the decisions to cover EXACTLY the trusted
+#: packet's items (``packet_items`` stratum→identity map) before the
+#: threshold is applied (Luna finding on #394, head 5d8e62c).
+SAMPLE_REVIEW_VERSION = "6"
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
@@ -690,6 +697,7 @@ def _published_decision(item: Mapping[str, Any]) -> dict[str, Any]:
 def gate(
     decisions: Iterable[Mapping[str, Any]],
     packet_sha256: str | None = None,
+    packet_items: Mapping[str, Iterable[str]] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """The ≥98 % stratum publish gate.
 
@@ -721,6 +729,19 @@ def gate(
     the denominator would publish a stratum at 98 % even though the
     remaining items were never validly reviewed).
 
+    ``packet_items`` is the TRUSTED packet's stratum→identity map (Luna
+    finding on #394, head 5d8e62c): without it the gate could publish a
+    stratum from a PARTIAL set of decisions — a single bound acceptance
+    would publish even if the packet carried many unreviewed items.
+    When supplied, a stratum publishes only when its decision identities
+    match the trusted map's identities for that stratum EXACTLY (no
+    packet item without a decision, no decision for an item the packet
+    does not carry, no stratum missing from the map) — the exact match
+    is required BEFORE the ≥98 % threshold is applied (fail-closed).
+    The map itself is validated fail-closed: a non-mapping, a non-string
+    or blank stratum key, a non-iterable identity collection (strings
+    included) or a non-string/blank identity raises ``ValueError``.
+
     Returns ``publishable_strata``: a mapping (sorted by stratum key) of
     the strata that pass the gate to the list of their ACCEPTED, binding-
     valid decisions — rejected items never publish, and a stratum
@@ -743,6 +764,37 @@ def gate(
         raise ValueError(
             f"packet_sha256 must be a non-empty string or null, got {packet_sha256!r}"
         )
+    # Luna finding on #394 (head 5d8e62c): validate the trusted
+    # stratum→identity map fail-closed BEFORE any decision is counted.
+    expected: dict[str, frozenset[str]] | None = None
+    if packet_items is not None:
+        if not isinstance(packet_items, Mapping):
+            raise ValueError(
+                f"packet_items must be a mapping stratum -> identities, "
+                f"got {packet_items!r}"
+            )
+        expected = {}
+        for stratum, identities in packet_items.items():
+            if not isinstance(stratum, str) or not stratum.strip():
+                raise ValueError(
+                    f"packet_items: stratum key must be a non-empty string, "
+                    f"got {stratum!r}"
+                )
+            if isinstance(identities, (str, bytes)) or not isinstance(
+                identities, Iterable
+            ):
+                raise ValueError(
+                    f"packet_items[{stratum!r}]: identities must be an "
+                    f"iterable of strings, got {identities!r}"
+                )
+            checked = frozenset(identities)
+            for identity in checked:
+                if not isinstance(identity, str) or not identity.strip():
+                    raise ValueError(
+                        f"packet_items[{stratum!r}]: identity must be a "
+                        f"non-empty string, got {identity!r}"
+                    )
+            expected[stratum] = checked
     grouped: dict[str, list[dict[str, Any]]] = {}
     seen: dict[str, set[str]] = {}
     for index, decision in enumerate(decisions):
@@ -791,6 +843,19 @@ def gate(
         # cannot publish without reviewing all items".
         if not all(_decision_binding_ok(item, packet_sha256) for item in items):
             continue
+        # Luna finding on #394 (head 5d8e62c): the decisions must cover
+        # EXACTLY the trusted packet's items for this stratum BEFORE the
+        # threshold is applied — a partial set (packet items without a
+        # decision, a decision for an item the packet does not carry, or
+        # a stratum missing from the trusted map) cannot publish: one
+        # bound acceptance must never publish a stratum whose other
+        # items were never reviewed (fail-closed).
+        if expected is not None:
+            packet_identities = expected.get(stratum)
+            if packet_identities is None:
+                continue  # stratum not in the trusted packet — fail closed
+            if {item["identity"] for item in items} != packet_identities:
+                continue  # not an exact identity match — fail closed
         valid = [item for item in items if item["accepted"] is True]
         if total > 0 and Fraction(len(valid), total) >= GATE_THRESHOLD:
             publishable[stratum] = [_published_decision(item) for item in valid]
