@@ -1,0 +1,65 @@
+-- endpoint: GET /v2/search/ q=mlijeko town=djakovo date=2026-12-10 limit=24
+-- form: optimized
+-- captured SQL:
+
+            SELECT cp.product_id, MAX(1 - (lower(immutable_unaccent(cp.name || ' ' || CASE WHEN lower(immutable_unaccent(COALESCE(cp.brand, ''))) IN ('no brand', 'nema brend') THEN '' ELSE COALESCE(cp.brand, '') END)) <-> lower(immutable_unaccent($1)))) AS score, MAX(CASE WHEN (lower(immutable_unaccent(cp.name)) ~ $5) AND lower(immutable_unaccent(cp.name)) !~ $6 AND lower(immutable_unaccent(cp.name)) !~ $7 THEN CASE WHEN (lower(immutable_unaccent(cp.name)) ~ $8 AND lower(immutable_unaccent(cp.name)) ~ $9) OR (lower(immutable_unaccent(COALESCE(cp.category, ''))) ~ $5) THEN 4 ELSE 3 END WHEN (lower(immutable_unaccent(cp.name)) ~ $5) OR (lower(immutable_unaccent(COALESCE(cp.category, ''))) ~ $5) THEN 2 ELSE 1 END) AS tier
+            
+        FROM public.chain_products cp
+        WHERE cp.product_id IS NOT NULL
+          AND (lower(immutable_unaccent(cp.name || ' ' || CASE WHEN lower(immutable_unaccent(COALESCE(cp.brand, ''))) IN ('no brand', 'nema brend') THEN '' ELSE COALESCE(cp.brand, '') END)) LIKE '%' || lower(immutable_unaccent($4)) || '%' ESCAPE '\' OR (lower(immutable_unaccent(cp.name || ' ' || CASE WHEN lower(immutable_unaccent(COALESCE(cp.brand, ''))) IN ('no brand', 'nema brend') THEN '' ELSE COALESCE(cp.brand, '') END)) ~ $5) OR (lower(immutable_unaccent(COALESCE(cp.category, ''))) ~ $5)) AND lower(immutable_unaccent(cp.name)) !~ $10 AND lower(immutable_unaccent(cp.name)) !~ $11 AND lower(immutable_unaccent(COALESCE(cp.category, ''))) !~ $12
+          AND ($2::int[] IS NULL OR cp.chain_id = ANY($2::int[]))
+          AND EXISTS (SELECT 1 
+        FROM unnest($13::int[]) AS scoped_store(id)
+        CROSS JOIN LATERAL (
+            SELECT candidate.*
+            FROM public.prices candidate
+            WHERE candidate.chain_product_id = cp.id
+              AND candidate.store_id = scoped_store.id
+              AND candidate.price_date <= $14::date
+            ORDER BY candidate.price_date DESC
+            LIMIT 1
+        ) p
+        WHERE ($15::bool OR p.available IS DISTINCT FROM FALSE)
+          AND LEAST(COALESCE(p.regular_price, p.special_price), COALESCE(p.special_price, p.regular_price)) IS NOT NULL
+ OFFSET 0)
+    
+            GROUP BY cp.product_id
+            ORDER BY tier DESC, score DESC, cp.product_id
+            LIMIT $3
+        
+-- EXPLAIN (ANALYZE, BUFFERS) with SET jit = off (as the endpoint runs it):
+Limit  (cost=324.30..324.30 rows=1 width=16) (actual time=1.494..1.496 rows=1.00 loops=1)
+  Buffers: shared hit=10
+  ->  Sort  (cost=324.30..324.30 rows=1 width=16) (actual time=1.493..1.495 rows=1.00 loops=1)
+        Sort Key: (max(CASE WHEN ((lower(immutable_unaccent((cp.name)::text)) ~ '(?:\mmlijeko\M|\mmlijeka\M|\mmlijeku\M|\mmlijekom\M|\mmlije\M|\mmlij\M)'::text) AND (lower(immutable_unaccent((cp.name)::text)) !~ '\yza\s+(?:\ymlijeko\y|\ymlijeka\y|\ymlijeku\y|\ymlijekom\y|\ymlije\y|\ymlij\y)|\y(vrc|pokrov|filter|dekor|boja|noz|kosara|korpa|kutija|set)\y'::text) AND (lower(immutable_unaccent((cp.name)::text)) !~ '(?:\m(?:u|s|sa|od|bez)\M[[:space:].-]+(?:[[:alpha:]]+[[:space:].-]+){0,2}(?:\mmlijeko\M|\mmlijeka\M|\mmlijeku\M|\mmlijekom\M|\mmlije\M|\mmlij\M)|\m(?:des\.|desert\w*|cokol\w*|kav[aeiou]\w*|puding\w*|namaz\w*|kasica\w*|vafel\w*|body|maska|krema|u[[:space:]]+prahu))'::text)) THEN CASE WHEN (((lower(immutable_unaccent((cp.name)::text)) ~ '(?:^(?:[0-9][^[:space:]]*[[:space:]]+)?(?:\mmlijeko\M|\mmlijeka\M|\mmlijeku\M|\mmlijekom\M|\mmlije\M|\mmlij\M)|(?:\mmlijeko\M|\mmlijeka\M|\mmlijeku\M|\mmlijekom\M|\mmlije\M|\mmlij\M)(?:[[:space:]]*[0-9]|[[:space:]]*$))'::text) AND (lower(immutable_unaccent((cp.name)::text)) ~ '\m(?:uht|trajno|svjeze|punomasno|za[[:space:]]+djecu)\M|[0-9][[:space:]]*%'::text)) OR (lower(immutable_unaccent((COALESCE(cp.category, ''::character varying))::text)) ~ '(?:\mmlijeko\M|\mmlijeka\M|\mmlijeku\M|\mmlijekom\M|\mmlije\M|\mmlij\M)'::text)) THEN 4 ELSE 3 END WHEN ((lower(immutable_unaccent((cp.name)::text)) ~ '(?:\mmlijeko\M|\mmlijeka\M|\mmlijeku\M|\mmlijekom\M|\mmlije\M|\mmlij\M)'::text) OR (lower(immutable_unaccent((COALESCE(cp.category, ''::character varying))::text)) ~ '(?:\mmlijeko\M|\mmlijeka\M|\mmlijeku\M|\mmlijekom\M|\mmlije\M|\mmlij\M)'::text)) THEN 2 ELSE 1 END)) DESC, (max(('1'::double precision - (lower(immutable_unaccent((((cp.name)::text || ' '::text) || (CASE WHEN (lower(immutable_unaccent((COALESCE(cp.brand, ''::character varying))::text)) = ANY ('{"no brand","nema brend"}'::text[])) THEN ''::character varying ELSE COALESCE(cp.brand, ''::character varying) END)::text))) <-> 'mlijeko'::text)))) DESC, cp.product_id
+        Sort Method: quicksort  Memory: 25kB
+        Buffers: shared hit=10
+        ->  GroupAggregate  (cost=321.71..324.29 rows=1 width=16) (actual time=1.479..1.480 rows=1.00 loops=1)
+              Group Key: cp.product_id
+              Buffers: shared hit=7
+              ->  Sort  (cost=321.71..321.71 rows=1 width=1552) (actual time=0.304..0.306 rows=1.00 loops=1)
+                    Sort Key: cp.product_id
+                    Sort Method: quicksort  Memory: 25kB
+                    Buffers: shared hit=7
+                    ->  Seq Scan on chain_products cp  (cost=0.00..321.70 rows=1 width=1552) (actual time=0.115..0.303 rows=1.00 loops=1)
+                          Filter: ((product_id IS NOT NULL) AND (lower(immutable_unaccent((name)::text)) !~ '\m(gel|sapun|losion|spf|sampon|kupk|tus|balzam|body|maska|krema)|\m(?:cokol\w*|cok|coksa|vafel\w*|bombon\w*|keks\w*|praline)\M'::text) AND (lower(immutable_unaccent((name)::text)) !~ '\y(?:zob\w*|soj\w*|badem\w*|riz(?:a|e|i|u|om|in\w*)|kokos\w*|biljn\w*|napit(?:ak|ka|ci)|vegansk\w*|abraziv\w*|kozmetic\w*|ciscenj\w*|tusiranj\w*|suncanj\w*|tijel\w*|skidanje sminke|tekuci sapun)\y'::text) AND (lower(immutable_unaccent((COALESCE(category, ''::character varying))::text)) !~ '\y(?:ne\s*hrana|neprehramben\w*|non[ -]?food|kemija|higijen\w*|kozmetik\w*|deterdzent\w*|ciscenj\w*|drogerij\w*)\y'::text) AND ((lower(immutable_unaccent((((name)::text || ' '::text) || (CASE WHEN (lower(immutable_unaccent((COALESCE(brand, ''::character varying))::text)) = ANY ('{"no brand","nema brend"}'::text[])) THEN ''::character varying ELSE COALESCE(brand, ''::character varying) END)::text))) ~~ '%mlijeko%'::text) OR (lower(immutable_unaccent((((name)::text || ' '::text) || (CASE WHEN (lower(immutable_unaccent((COALESCE(brand, ''::character varying))::text)) = ANY ('{"no brand","nema brend"}'::text[])) THEN ''::character varying ELSE COALESCE(brand, ''::character varying) END)::text))) ~ '(?:\mmlijeko\M|\mmlijeka\M|\mmlijeku\M|\mmlijekom\M|\mmlije\M|\mmlij\M)'::text) OR (lower(immutable_unaccent((COALESCE(category, ''::character varying))::text)) ~ '(?:\mmlijeko\M|\mmlijeka\M|\mmlijeku\M|\mmlijekom\M|\mmlije\M|\mmlij\M)'::text)) AND EXISTS(SubPlan 1))
+                          Rows Removed by Filter: 11
+                          Buffers: shared hit=7
+                          SubPlan 1
+                            ->  Nested Loop  (cost=0.27..8.33 rows=1 width=4) (actual time=0.024..0.024 rows=0.50 loops=2)
+                                  Buffers: shared hit=6
+                                  ->  Function Scan on unnest scoped_store  (cost=0.00..0.01 rows=1 width=4) (actual time=0.002..0.002 rows=1.00 loops=2)
+                                  ->  Subquery Scan on p  (cost=0.27..8.31 rows=1 width=0) (actual time=0.021..0.021 rows=0.50 loops=2)
+                                        Filter: ((p.available IS DISTINCT FROM false) AND (LEAST(COALESCE(p.regular_price, p.special_price), COALESCE(p.special_price, p.regular_price)) IS NOT NULL))
+                                        Rows Removed by Filter: 0
+                                        Buffers: shared hit=6
+                                        ->  Limit  (cost=0.27..8.29 rows=1 width=721) (actual time=0.020..0.020 rows=1.00 loops=2)
+                                              Buffers: shared hit=6
+                                              ->  Index Scan Backward using prices_chain_product_id_store_id_price_date_key on prices candidate  (cost=0.27..8.29 rows=1 width=721) (actual time=0.019..0.019 rows=1.00 loops=2)
+                                                    Index Cond: ((chain_product_id = cp.id) AND (store_id = scoped_store.id) AND (price_date <= '2026-12-10'::date))
+                                                    Index Searches: 2
+                                                    Buffers: shared hit=6
+Planning:
+  Buffers: shared hit=234
+Planning Time: 3.446 ms
+Execution Time: 1.815 ms
