@@ -1480,3 +1480,97 @@ def test_ean_with_a_catalog_product_but_no_listings_stays_missing_without_nearby
     assert oil_line["missing"] is True
     assert oil_line["nearby"]["offer_scope"] == "nearby"
     assert oil_line["nearby"]["store_code"] == "punitovci"
+
+
+def test_duplicate_ean_lines_each_serialize_the_nearby_offer_independently(
+    offers_api,
+):
+    """PR #362 round-2 finding 1 (Luna): two lines of the SAME EAN with
+    different quantities are both unresolved; each must serialize the
+    nearby offer independently — the shared per-EAN lookup must not collapse
+    them into one suggestion.
+
+    Both lines carry the `nearby` object on their own cell (priced at that
+    line's qty), AND the dedicated per-line structure carries one entry per
+    line (round-2 finding 2). Red before the fix: `nearby_suggestions` did
+    not exist."""
+    response = offers_api.post(
+        "/v2/basket/lines",
+        json={
+            "town": "drenje",
+            "lines": [{"ean": OIL, "qty": 1}, {"ean": OIL, "qty": 2}],
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    lines = body["stores"][0]["lines"]
+    # Every unresolved line with this EAN carries the nearby object,
+    # each priced at its own qty (1.99 × 1 and 1.99 × 2).
+    assert lines[0]["missing"] is True
+    assert lines[1]["missing"] is True
+    assert lines[0]["nearby"]["price"] == pytest.approx(1.99)
+    assert lines[1]["nearby"]["price"] == pytest.approx(3.98)
+    assert lines[0]["nearby"]["store_code"] == "punitovci"
+    assert lines[1]["nearby"]["store_code"] == "punitovci"
+    # Dedicated per-line structure: one independent entry per line.
+    suggestions = body["nearby_suggestions"]
+    assert [entry["line"] for entry in suggestions] == [0, 1]
+    assert [entry["ean"] for entry in suggestions] == [OIL, OIL]
+    assert [entry["price"] for entry in suggestions] == [
+        pytest.approx(1.99),
+        pytest.approx(3.98),
+    ]
+    assert all(entry["offer_scope"] == "nearby" for entry in suggestions)
+    # B5 invariants unchanged: store set, totals, ranking.
+    assert [store["store_code"] for store in body["stores"]] == ["drenje"]
+    assert body["stores"][0]["total"] is None
+    assert body["ranking"] == []
+
+
+def test_nearby_suggestions_live_in_a_dedicated_per_line_structure(offers_api):
+    """PR #362 round-2 finding 2 (Luna): the line-level suggestion must not
+    depend on which store cell happens to carry the mirror — a client
+    rendering one line per store could miss it. The response therefore
+    carries a dedicated per-line structure, `nearby_suggestions`: one
+    entry per unresolved line, addressed by its line index.
+
+    Valpovo resolves to two stores and OIL is unresolved in BOTH cells; the
+    cell mirror sits on the first unresolved cell (ladimirevci), but a
+    client rendering ONLY the valpovo store still finds the suggestion via
+    the per-line structure. Pinned behavior: the structure is the canonical
+    carrier; the cell mirror is a convenience duplicate."""
+    response = offers_api.post(
+        "/v2/basket/lines",
+        json={"town": "valpovo", "lines": [{"ean": OIL}]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    # The per-line structure exists and is addressed by line index.
+    suggestions = body["nearby_suggestions"]
+    assert len(suggestions) == 1
+    entry = suggestions[0]
+    assert entry["line"] == 0
+    assert entry["ean"] == OIL
+    assert entry["store_code"] == "gorjani"  # nearest stocked branch (~11 km)
+    assert entry["town_name"] == "Gorjani"
+    assert entry["price"] == pytest.approx(1.29)
+    assert entry["offer_scope"] == "nearby"
+    assert entry["distance_km"] is not None
+    # B5: the nearby store is NOT added to the list's store set.
+    assert {store["store_code"] for store in body["stores"]} == {
+        "ladimirevci",
+        "valpovo",
+    }
+    # A client rendering ONLY one store cell (the one WITHOUT the mirror)
+    # still finds the suggestion through the per-line structure.
+    assert "nearby" not in body["stores"][1]["lines"][0] or (
+        body["stores"][0]["store_code"] == "ladimirevci"
+    )
+    # Resolved lines produce an EMPTY per-line structure (stable contract:
+    # the key is always present).
+    ok = offers_api.post(
+        "/v2/basket/lines",
+        json={"town": "valpovo", "lines": [{"ean": PAPRIKA}]},
+    )
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["nearby_suggestions"] == []

@@ -1014,6 +1014,12 @@ async def basket_lines_response(
     # `nearby` suggestion (Astra B5: the nearby store is NOT added to the
     # list's store set; store set, totals and ranking stay unchanged).
     unresolved_listings: dict[str, list[int]] = {}
+    # Per-LINE membership of the fallback input (PR #362 round-2 finding 1):
+    # the lookup is keyed by EAN and shared by duplicate lines, but EVERY
+    # unresolved line index is recorded so each one serializes the offer
+    # independently below — a shared lookup must never collapse duplicate
+    # lines into a single suggestion.
+    unresolved_line_indexes: set[int] = set()
     for line, key in zip(ean_lines, ean_keys):
         result, found, listings = ean_tasks[key].result()
         ean_by_line[line.index] = result
@@ -1024,12 +1030,45 @@ async def basket_lines_response(
             # known product with no catalog listings, whose empty id list is
             # the honest "nothing to scan" answer (PR #362 finding 1; the
             # requirement is documented at the ``not cp_rows`` branch above).
+            unresolved_line_indexes.add(line.index)
             unresolved_listings.setdefault(line.ean, listings.get(line.ean, []))
 
     nearby_offers: dict[str, dict[str, Any]] = {}
     if unresolved_listings:
         nearby_offers = await _nearby_line_prices(
             town, stores, unresolved_listings, today
+        )
+
+    # Dedicated per-line response structure (PR #362 round-2 finding 2;
+    # Astra B5: a separate `nearby` object per unresolved line). One entry
+    # per unresolved EAN line, addressed by its line index — including
+    # duplicate lines of the same EAN, each serialized independently and
+    # priced at its own qty (round-2 finding 1). This list is the canonical
+    # carrier, so a client rendering one line per store can never miss a
+    # suggestion; the per-cell `nearby` mirror below is a convenience
+    # duplicate for inline rendering.
+    nearby_suggestions: list[dict[str, Any]] = []
+    for line in ean_lines:
+        if line.index not in unresolved_line_indexes:
+            continue
+        offer = nearby_offers.get(line.ean)
+        if offer is None:
+            continue
+        nearby_suggestions.append(
+            {
+                "line": line.index,
+                "ean": line.ean,
+                "chain": offer["chain"],
+                "store_code": offer["store_code"],
+                "town_name": offer["town_name"],
+                "distance_km": offer["distance_km"],
+                "price": float(
+                    (Decimal(str(offer["eff_price"])) * line.qty).quantize(
+                        _PRICE_QUANT, rounding=ROUND_HALF_UP
+                    )
+                ),
+                "offer_scope": "nearby",
+            }
         )
 
     # Per-store line payloads + totals (F7: incomplete stores never rank).
@@ -1095,7 +1134,11 @@ async def basket_lines_response(
                     # separate `nearby` suggestion (Astra B5). It never
                     # enters `price`/`missing`/totals — the store set is
                     # unchanged. Once per line (PR #362 finding 2): only the
-                    # first unresolved cell in store order carries it.
+                    # first unresolved cell in store order carries it. This
+                    # is the cell MIRROR of the canonical per-line structure
+                    # ``nearby_suggestions`` (PR #362 round-2 finding 2);
+                    # duplicate lines of the same EAN each keep their own
+                    # mirror, priced at their own qty (round-2 finding 1).
                     offer = nearby_offers.get(line.ean)
                     if offer is not None and line.index not in nearby_attached:
                         nearby_attached.add(line.index)
@@ -1185,6 +1228,7 @@ async def basket_lines_response(
         "ranking": ranking,
         "split": split,
         "ambiguous": ambiguous,
+        "nearby_suggestions": nearby_suggestions,
         "unknown_eans": unknown_eans,
         "rule": (
             "Per store per line: the cheapest product matching the query under "
@@ -1198,9 +1242,12 @@ async def basket_lines_response(
             "when it saves >= max(€2.00, 5 % of the best single total), else "
             "null. Ambiguous and unknown queries carry up to three "
             "suggestions. Exact EAN lines with no in-scope price carry one "
-            "separate 'nearby' suggestion per line, serialized once on the "
-            "line's first unresolved store cell (nearest offer within 20 km, "
-            "priced at pack price × qty); the store set, totals and "
-            "ranking are unchanged by it (#275)."
+            "separate 'nearby' suggestion per line in the top-level "
+            "nearby_suggestions list (addressed by line index; duplicate "
+            "lines of the same EAN each get their own entry, priced at pack "
+            "price × that line's qty — nearest offer within 20 km); the same "
+            "object is mirrored on the line's first unresolved store cell "
+            "for inline rendering. The store set, totals and ranking are "
+            "unchanged by it (#275)."
         ),
     }
