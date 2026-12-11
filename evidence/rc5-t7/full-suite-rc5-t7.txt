@@ -1,0 +1,246 @@
+........................................................................ [  2%]
+........................................................................ [  5%]
+........................................................................ [  7%]
+........................................................................ [ 10%]
+........................................................................ [ 13%]
+........................................................................ [ 15%]
+........................................................................ [ 18%]
+........................................................................ [ 21%]
+........................................................................ [ 23%]
+........................................................................ [ 26%]
+........................................................................ [ 29%]
+........................................................................ [ 31%]
+.s...................................................................... [ 34%]
+........................................................................ [ 37%]
+........................................................................ [ 39%]
+........................................................................ [ 42%]
+........................................................................ [ 44%]
+........................................................................ [ 47%]
+.......FFFFF...F........................................................ [ 50%]
+......................................s................................. [ 52%]
+........................................................................ [ 55%]
+........................................................................ [ 58%]
+........................................................................ [ 60%]
+........................................................................ [ 63%]
+........................................................................ [ 66%]
+........................................................................ [ 68%]
+........................................................................ [ 71%]
+........................................................................ [ 74%]
+..................................ss.................................... [ 76%]
+........................................................................ [ 79%]
+........................................................................ [ 81%]
+........................................................................ [ 84%]
+........................................................................ [ 87%]
+........................................................................ [ 89%]
+........................................................................ [ 92%]
+........................................................F.s............. [ 95%]
+........................................................................ [ 97%]
+............................................................             [100%]
+=================================== FAILURES ===================================
+__________________ test_consent_true_persists_with_timestamp ___________________
+
+reg_client = <starlette.testclient.TestClient object at 0x7f14c64fc7c0>
+reg_dsn = 'postgresql://cjena_reg:09a6636a1ef24c32383c37b4162dfbc55b4b7f83eda79669@127.0.0.1:5432/cjena_register_test'
+
+    def test_consent_true_persists_with_timestamp(reg_client, reg_dsn):
+        """consent=true → 201; the stored row carries consent=true AND a
+        non-NULL consent_at (GDPR Art. 7: the consent must be provable —
+        a bare boolean without a time proves nothing about WHEN)."""
+        before = datetime.now(timezone.utc)
+        r = reg_client.post(
+            "/v2/users/", json={"name": "Pristan Korisnik", "consent": True}
+        )
+>       assert r.status_code == 201, r.text
+E       AssertionError: {"detail":"Registration is temporarily unavailable."}
+E       assert 503 == 201
+E        +  where 503 = <Response [503 Service Unavailable]>.status_code
+
+tests/test_consent_634.py:192: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  root:main.py:331 Search index idx_chain_products_category_trgm is missing or invalid; category searches may be slow. See service/db/migrations/889_search_category_trgm.sql.
+------------------------------ Captured log call -------------------------------
+ERROR    service.register:users.py:306 Registration database failure: UniqueViolationError (SQLSTATE 23505): duplicate key value violates unique constraint "idx_users_name"
+DETAIL:  Key (name)=(Pristan Korisnik) already exists.
+_____________________ test_consent_true_alongside_contacts _____________________
+
+reg_client = <starlette.testclient.TestClient object at 0x7f14c64fc7c0>
+reg_dsn = 'postgresql://cjena_reg:09a6636a1ef24c32383c37b4162dfbc55b4b7f83eda79669@127.0.0.1:5432/cjena_register_test'
+
+    def test_consent_true_alongside_contacts(reg_client, reg_dsn):
+        """Consent and contact details are orthogonal: both persist together."""
+        r = reg_client.post(
+            "/v2/users/",
+            json={"name": "Kombinacija", "email": "a@b.hr", "consent": True},
+        )
+>       assert r.status_code == 201, r.text
+E       AssertionError: {"detail":"Registration is temporarily unavailable."}
+E       assert 503 == 201
+E        +  where 503 = <Response [503 Service Unavailable]>.status_code
+
+tests/test_consent_634.py:212: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    service.register:users.py:306 Registration database failure: UniqueViolationError (SQLSTATE 23505): duplicate key value violates unique constraint "idx_users_name"
+DETAIL:  Key (name)=(Kombinacija) already exists.
+_____________________ test_consent_false_persists_as_null ______________________
+
+reg_client = <starlette.testclient.TestClient object at 0x7f14c64fc7c0>
+reg_dsn = 'postgresql://cjena_reg:09a6636a1ef24c32383c37b4162dfbc55b4b7f83eda79669@127.0.0.1:5432/cjena_register_test'
+
+    def test_consent_false_persists_as_null(reg_client, reg_dsn):
+        """consent=false → the row stores NULL/NULL ("not recorded"), NOT
+        fabricated true. The response echoes None (as stored), not False."""
+        r = reg_client.post(
+            "/v2/users/", json={"name": "Odbijen Pristan", "consent": False}
+        )
+>       assert r.status_code == 201, r.text
+E       AssertionError: {"detail":"Registration is temporarily unavailable."}
+E       assert 503 == 201
+E        +  where 503 = <Response [503 Service Unavailable]>.status_code
+
+tests/test_consent_634.py:243: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    service.register:users.py:306 Registration database failure: UniqueViolationError (SQLSTATE 23505): duplicate key value violates unique constraint "idx_users_name"
+DETAIL:  Key (name)=(Odbijen Pristan) already exists.
+_____________________ test_consent_absent_persists_as_null _____________________
+
+reg_client = <starlette.testclient.TestClient object at 0x7f14c64fc7c0>
+reg_dsn = 'postgresql://cjena_reg:09a6636a1ef24c32383c37b4162dfbc55b4b7f83eda79669@127.0.0.1:5432/cjena_register_test'
+
+    def test_consent_absent_persists_as_null(reg_client, reg_dsn):
+        """Old clients that post only name (no consent key) → NULL/NULL."""
+        r = reg_client.post("/v2/users/", json={"name": "Stari Klijent Bez Pristanka"})
+>       assert r.status_code == 201, r.text
+E       AssertionError: {"detail":"Registration is temporarily unavailable."}
+E       assert 503 == 201
+E        +  where 503 = <Response [503 Service Unavailable]>.status_code
+
+tests/test_consent_634.py:254: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    service.register:users.py:306 Registration database failure: UniqueViolationError (SQLSTATE 23505): duplicate key value violates unique constraint "idx_users_name"
+DETAIL:  Key (name)=(Stari Klijent Bez Pristanka) already exists.
+_________________ test_consent_null_explicit_persists_as_null __________________
+
+reg_client = <starlette.testclient.TestClient object at 0x7f14c64fc7c0>
+reg_dsn = 'postgresql://cjena_reg:09a6636a1ef24c32383c37b4162dfbc55b4b7f83eda79669@127.0.0.1:5432/cjena_register_test'
+
+    def test_consent_null_explicit_persists_as_null(reg_client, reg_dsn):
+        """An explicit consent=null means the same as absent: NULL/NULL."""
+        r = reg_client.post(
+            "/v2/users/", json={"name": "Eksplicitno Null", "consent": None}
+        )
+>       assert r.status_code == 201, r.text
+E       AssertionError: {"detail":"Registration is temporarily unavailable."}
+E       assert 503 == 201
+E        +  where 503 = <Response [503 Service Unavailable]>.status_code
+
+tests/test_consent_634.py:268: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    service.register:users.py:306 Registration database failure: UniqueViolationError (SQLSTATE 23505): duplicate key value violates unique constraint "idx_users_name"
+DETAIL:  Key (name)=(Eksplicitno Null) already exists.
+____________________ test_consent_not_logged_pii_discipline ____________________
+
+reg_client = <starlette.testclient.TestClient object at 0x7f14c64fc7c0>
+caplog = <_pytest.logging.LogCaptureFixture object at 0x7f14bfc50910>
+
+    def test_consent_not_logged_pii_discipline(reg_client, caplog):
+        """#66/#67 discipline: logs carry the consent boolean flag, never the
+        name or the api_key."""
+        name = "Tihi Pristanak"
+        with caplog.at_level(logging.INFO, logger="service.register"):
+            r = reg_client.post("/v2/users/", json={"name": name, "consent": True})
+>       assert r.status_code == 201, r.text
+E       AssertionError: {"detail":"Registration is temporarily unavailable."}
+E       assert 503 == 201
+E        +  where 503 = <Response [503 Service Unavailable]>.status_code
+
+tests/test_consent_634.py:383: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    service.register:users.py:306 Registration database failure: UniqueViolationError (SQLSTATE 23505): duplicate key value violates unique constraint "idx_users_name"
+DETAIL:  Key (name)=(Tihi Pristanak) already exists.
+_______________ test_fixed_csv_is_a_pure_reorder_of_the_original _______________
+
+    def test_fixed_csv_is_a_pure_reorder_of_the_original():
+        """Fixed CSV must be a pure row reorder of the original register.
+    
+        Issue #223: the live register (cjena-hr data/towns.csv) legitimately
+        gained an ADDITIVE column after the towns-117 snapshot was taken —
+        'non_spatial' (cjena-hr ce32b538, towns-47 / cjena-hr#747, 2026-12-09:
+        marks the 397 coord-less towns). The fix script (towns-117-fix.py) is a
+        reorder-only patch and can neither know about nor reproduce later schema
+        evolution, so an exact header equality check is stale by design.
+    
+        The invariant is kept at full strength for the data that existed at fix
+        time: the fixed header must be a PREFIX of the original header, the only
+        tolerated extra columns are the known additive 'non_spatial', and
+        projecting the original rows onto the fixed columns must yield the exact
+        same row multiset (same rows, same counts — only order changed). Any
+        other extra column, removed row, or altered value still fails.
+        """
+        if not ORIGINAL_CSV.is_file():
+            pytest.skip(
+                f"cjena-hr register absent at {ORIGINAL_CSV} (this test only "
+                "runs where the job checkout exists)"
+            )
+        header_o, rows_o = _read(ORIGINAL_CSV)
+        header_f, rows_f = _read(FIXED_CSV)
+        n = len(header_f)
+        assert header_o[:n] == header_f, (
+            f"fixed header must be a prefix of the original header: "
+            f"orig {header_o!r} vs fixed {header_f!r}"
+        )
+        extra = header_o[n:]
+>       assert set(extra) <= {"non_spatial"}, (
+            f"live register gained unexpected columns {extra!r} beyond the known "
+            "additive 'non_spatial' (cjena-hr#747 / ce32b538); re-evaluate the "
+            "towns-117 snapshot instead of silently tolerating them"
+        )
+E       AssertionError: live register gained unexpected columns ['non_spatial', 'status'] beyond the known additive 'non_spatial' (cjena-hr#747 / ce32b538); re-evaluate the towns-117 snapshot instead of silently tolerating them
+E       assert {'non_spatial', 'status'} <= {'non_spatial'}
+E         
+E         Extra items in the left set:
+E         'status'
+
+tests/test_towns_117_fix.py:142: AssertionError
+=============================== warnings summary ===============================
+.venv/lib/python3.13/site-packages/fastapi/testclient.py:1
+  /home/tomi/worktrees/necesrazbojnice-crawler/rc5-t7/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/test_register_contacts.py::test_validate_email_accepts_shapes_and_rejects_garbage
+  /home/tomi/worktrees/necesrazbojnice-crawler/rc5-t7/tests/test_register_contacts.py:201: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    _validate_email(bad)
+
+tests/test_register_contacts.py::test_validate_email_error_never_quotes_the_input
+  /home/tomi/worktrees/necesrazbojnice-crawler/rc5-t7/tests/test_register_contacts.py:213: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    _validate_email(probe_email.replace("example", "exam#ple"))
+
+tests/test_register_contacts.py::test_validate_phone_counts_digits_not_separators
+  /home/tomi/worktrees/necesrazbojnice-crawler/rc5-t7/tests/test_register_contacts.py:226: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    _validate_phone(bad)
+
+tests/test_register_contacts.py::test_validate_phone_error_never_quotes_the_input
+  /home/tomi/worktrees/necesrazbojnice-crawler/rc5-t7/tests/test_register_contacts.py:236: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    _validate_phone("call-me-maybe")
+
+tests/test_register_contacts.py: 10 warnings
+  /home/tomi/worktrees/necesrazbojnice-crawler/rc5-t7/service/routers/users.py:259: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    email = _validate_email(_normalize_optional(payload.email))
+
+tests/test_register_contacts.py::test_invalid_phone_rejected_422
+  /home/tomi/worktrees/necesrazbojnice-crawler/rc5-t7/service/routers/users.py:260: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    phone = _validate_phone(_normalize_optional(payload.phone))
+
+tests/test_users_register.py::test_blank_name_rejected
+  /home/tomi/worktrees/necesrazbojnice-crawler/rc5-t7/.venv/lib/python3.13/site-packages/fastapi/routing.py:328: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    return await dependant.call(**values)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_consent_634.py::test_consent_true_persists_with_timestamp
+FAILED tests/test_consent_634.py::test_consent_true_alongside_contacts - Asse...
+FAILED tests/test_consent_634.py::test_consent_false_persists_as_null - Asser...
+FAILED tests/test_consent_634.py::test_consent_absent_persists_as_null - Asse...
+FAILED tests/test_consent_634.py::test_consent_null_explicit_persists_as_null
+FAILED tests/test_consent_634.py::test_consent_not_logged_pii_discipline - As...
+FAILED tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original
+7 failed, 2712 passed, 5 skipped, 17 warnings in 1224.24s (0:20:24)

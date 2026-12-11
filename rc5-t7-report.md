@@ -250,3 +250,102 @@ flagged.
 `tests/test_freshness_summary.py` (partial-seed honest-empty test replaces the
 old per-chain-serving partial-seed test; two guard tests; two injected tests),
 `CHANGELOG.md` (one appended Unreleased line), this report.
+
+## §4 — Luna re-review FIX on PR #366 head 82431cb: the startup hook ran only on the privilege-refused path (2026-12-11)
+
+Luna's re-review verdict was FIX with one finding: `schema_ready.py` — the
+freshness startup hook runs **only on the privilege-refused path**.
+`warn_chain_latest_price_startup` was called only from
+`assert_schema_current()`, and that function's own docstring says it is
+"used only from the privilege-refused path in `create_tables()`; the happy
+path never calls it". So on a normal startup where the connecting role HOLDS
+DDL rights (`create_tables()` succeeds and never reaches
+`assert_schema_current()`), a missing/empty `cjena.chain_latest_price`
+produced **no startup ERROR** — contract item 4 was only half-wired.
+
+### What was required and what was done
+1. **Hook on the COMMON startup path.** `service/db/psql.py`
+   `create_tables()` now calls `schema_ready.warn_chain_latest_price_startup(conn)`
+   in the success branch (after the "Database tables created successfully"
+   log). **Keep-vs-move decision: kept** the existing call inside
+   `assert_schema_current()` AND added the new one — the two call sites are
+   mutually exclusive (the privilege-refused branch returns before the happy
+   path is reached), so a boot logs the hook exactly once regardless of path,
+   with no double-log and no behavioural change to the privilege-refused path.
+   Documented in the `assert_schema_current` docstring and the psql.py comment.
+   The hook never raises (its own `except Exception` returns "error").
+2. **Happy-path test.** `test_startup_hook_fires_on_happy_path_when_summary_missing`
+   exercises a role WITH DDL rights (`ALTER ROLE <unique per-run role> SUPERUSER`,
+   #193-safe), schema current, summary table absent; asserts `create_tables()`
+   completes AND the freshness ERROR is logged — i.e. the hook fires without
+   `assert_schema_current` ever being reached.
+
+### The blocker found while wiring the test (and its root-cause fix)
+The happy-path test initially failed for the WRONG reason: `create_tables()`
+raised `UndefinedFunctionError: function unaccent(unknown, text) does not
+exist` from the `psql.sql` re-run (`evidence/rc5-t7/red3-run.txt` captured the
+first, quirk-masked failure). Empirical diagnosis on this rig (local PG 18.6):
+* `psql.sql`'s `CREATE OR REPLACE FUNCTION immutable_unaccent(text)` carries
+  **no `SET search_path`**, and every `CREATE OR REPLACE FUNCTION` **resets
+  `proconfig` to NULL even when the body is byte-identical**.
+* `CREATE INDEX IF NOT EXISTS` then fails at parse-analysis **even when the
+  index already exists** (the existence check runs after parse): the untyped
+  `'unaccent'` literal can no longer be resolved. Statements #20/#21 are the
+  only unaccent-dependent ones and they sit mid-file, before `prices`,
+  `chain_prices` and `product_info` — so asyncpg's single-transaction
+  `conn.execute(psql.sql)` aborts the WHOLE bootstrap on a fresh DB.
+* Consequence: `create_tables()` via asyncpg **always** crashed on this rig
+  regardless of DB state; test-side levers (role-level or database-level
+  `search_path` pin) were tried and both broke `CREATE TABLE` resolution
+  (`InvalidSchemaNameError`) — no DB-state workaround exists.
+
+**Resolution — root-cause fix in `service/db/psql.sql`:** added
+`SET search_path = public, pg_catalog` to the `immutable_unaccent` function
+definition (with an explanatory comment). Verified: the full `psql.sql` now
+completes via asyncpg on a fresh DB (9 public tables, no error), and the
+re-run is idempotent. This is the single change that makes the happy path
+reachable at all; without it the hook-on-common-path requirement is
+untestable. **Ownership note:** `service/db/psql.sql` is not in this lane's
+`lane-owners` list (owned by the merged `provenance-db-660` lane; its last
+touch `43f70c4` is an ancestor of this branch head, so no active conflict).
+The change is additive and behaviour-preserving for every other consumer
+(`ops` scripts, docker init, CI): it only pins a `search_path` that the
+function's body already relied on implicitly.
+
+### TDD trail and check results
+* RED (hook call removed, psql.sql fix in place): the happy-path test failed
+  on the CLEAN assertion — `AssertionError: happy-path startup ... logged no
+  freshness ERROR — the hook only ran on the privilege-refused path`
+  (`evidence/rc5-t7/red3-run.txt`).
+* GREEN after adding the hook call: proving command
+  `CJENA_REQUIRE_DB=1 uv run --frozen pytest tests/test_freshness_summary.py`
+  → **18 passed** (`evidence/rc5-t7/green3-run.txt`,
+  `evidence/rc5-t7/proving-command.txt`).
+* Pre-commit re-confirmation (2026-12-11): proving command re-run → **18
+  passed** again. The rig-admin policy (owner 2026-12-11, incident #1528) now
+  blocks agent `sudo -u postgres`, so the re-run used the designed CI escape
+  hatch `CJENA_CI_DSN` (issue #41) against the CI postgres service container;
+  `_db_provision.py` honors it and skips the sudo path. Same bytes, same result.
+* `ruff check`: All checks passed. `ruff format --check`: 350 files already
+  formatted. `ty check`: All checks passed.
+* Full suite (CI fail-closed flags): **2712 passed, 5 skipped, 7 failed**
+  (`evidence/rc5-t7/full-suite-rc5-t7.txt`). The 7 failures are:
+  * the known pre-existing cr#234 data drift
+    (`test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original`),
+    outside this lane's ownership; and
+  * 6 `test_consent_634.py` cases failing with `UniqueViolationError` on
+    `idx_users_name` in the SHARED registration DB (`cjena_register_test`) —
+    parallel-lane contention, not a regression: the consent tests set
+    `skip_create_tables = True` (tests/test_consent_634.py:136) so they never
+    call `create_tables()` and cannot be affected by this §4 change, and they
+    pass in isolation (**10 passed**, `evidence/rc5-t7/consent-isolation.txt`).
+    Test-count math confirms no hidden regression: baseline 2723 tests
+    (2716+6+1) + this §4's 1 new test = 2724 = 2712+5+7.
+
+### Files changed (owned / documented deviation)
+`service/db/psql.py` (hook call on the success path),
+`service/db/schema_ready.py` (docstring: keep-vs-move rationale),
+`tests/test_freshness_summary.py` (new happy-path test; removed the wrong
+pre-created-index workaround the psql.sql fix made unnecessary),
+`service/db/psql.sql` (**deviation:** not lane-owned — root-cause quirk fix,
+rationale above), `CHANGELOG.md` (one appended Unreleased line), this report.

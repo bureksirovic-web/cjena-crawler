@@ -322,11 +322,15 @@ async def assert_schema_current(
     connecting role does hold DDL rights. ``cause`` is chained so the original
     ``InsufficientPrivilegeError`` stays visible in the traceback.
 
-    RC5-T7 (issue #291): this is also the app-startup point where the
-    freshness summary hook runs — ``warn_chain_latest_price_startup`` logs
-    ERROR when cjena.chain_latest_price is missing or empty, BEFORE the
-    completeness check, so the ERROR is emitted even when this function
-    goes on to raise SchemaNotCurrent. The hook never raises itself.
+    RC5-T7 (issue #291): the freshness summary hook runs here on the
+    PRIVILEGE-REFUSED path — ``warn_chain_latest_price_startup`` logs ERROR
+    when cjena.chain_latest_price is missing or empty, BEFORE the
+    completeness check, so the ERROR is emitted even when this function goes
+    on to raise SchemaNotCurrent. The hook never raises itself. The hook is
+    deliberately kept here (not moved) AND also called from the happy-path
+    branch of ``create_tables()``: the two call sites are mutually exclusive
+    (the privilege-refused branch returns before the happy path is reached),
+    so a boot logs the hook exactly once regardless of which path it takes.
     """
     await warn_chain_latest_price_startup(conn)
     missing: list[str] = await missing_schema_items(conn)

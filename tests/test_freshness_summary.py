@@ -52,6 +52,7 @@ from tests._db_provision import (
 from tests.test_provenance_db import _su
 
 import service.routers.v2 as v2
+from service.db import psql
 from service.db import schema_ready
 
 # Minimal fold_runs mirror (endpoint-read columns only), same as
@@ -536,6 +537,50 @@ def test_startup_hook_runs_from_assert_schema_current(current_schema_db, caplog)
         if r.levelno >= logging.ERROR and "chain_latest_price" in r.getMessage()
     ]
     assert errors, "assert_schema_current did not run the freshness startup hook"
+
+
+def test_startup_hook_fires_on_happy_path_when_summary_missing(
+    current_schema_db, caplog
+):
+    """Luna FIX on PR #366 (full diff, head 82431cb): the freshness startup
+    hook must ALSO fire on the COMMON startup path — a normal boot where the
+    connecting role HOLDS DDL rights, so ``create_tables()`` succeeds and
+    never reaches ``assert_schema_current()``. Before the fix,
+    ``warn_chain_latest_price_startup`` ran only from
+    ``assert_schema_current()``, so on a healthy boot a missing/empty
+    ``cjena.chain_latest_price`` produced NO startup ERROR (contract item 4
+    was only half-wired).
+
+    Setup: ``current_schema_db``'s private role is a UNIQUE per-run role
+    (#193), so ``ALTER ROLE ... SUPERUSER`` touches nothing shared and gives
+    it exactly the DDL rights ``create_tables()`` needs (CREATE EXTENSION and
+    the trigram indexes). The schema is current and the summary table is
+    absent (fixture guarantee), so ``create_tables()`` completes on the happy
+    path — the ``psql.sql`` re-run is a clean no-op now that
+    ``immutable_unaccent`` carries its own pinned ``search_path`` (the RC5-T7
+    psql.sql fix) — and the hook, wired into that path, must log the ERROR."""
+    _su(f"ALTER ROLE {current_schema_db.role} SUPERUSER", current_schema_db.database)
+
+    async def _go():
+        db = psql.PostgresDatabase(dsn=current_schema_db.dsn, min_size=1, max_size=2)
+        await db.connect()
+        try:
+            await db.create_tables()
+        finally:
+            await db.close()
+
+    with caplog.at_level(logging.ERROR, logger="service.db.schema_ready"):
+        asyncio.run(_go())  # must not raise: the happy path succeeded
+    errors = [
+        r.getMessage()
+        for r in caplog.records
+        if r.levelno >= logging.ERROR and "chain_latest_price" in r.getMessage()
+    ]
+    assert errors, (
+        "happy-path startup (DDL-capable role, schema current, summary table "
+        "missing) logged no freshness ERROR — the hook only ran on the "
+        "privilege-refused path"
+    )
 
 
 # ---------------------------------------------------------------------------
