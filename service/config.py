@@ -145,6 +145,7 @@ class Settings:
         self.v2_statement_timeout_ms: int = int(
             os.getenv("V2_STATEMENT_TIMEOUT_MS", "2000")
         )
+        self.search_category_intent: bool = os.getenv("SEARCH_CATEGORY_INTENT") == "1"
         # Per-IP sliding-window budget for /v2 (plan-v2 §11 "rate limits").
         self.v2_rate_limit_per_min: int = int(os.getenv("V2_RATE_LIMIT_PER_MIN", "120"))
         # Dedicated per-IP sliding-window budget for SIGNED SSR loopback calls
