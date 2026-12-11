@@ -42,7 +42,7 @@ from io import BytesIO
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 
 from crawler.store.locator import LocatorError, LocatorHttp
 
@@ -72,6 +72,13 @@ SOURCE_PRIORITY: tuple[str, ...] = (OFF_SOURCE,)
 THUMB_MAX_PX = 320
 THUMB_QUALITY = 75
 THUMB_FORMAT = "WEBP"
+
+#: Hard cap on decoded image size (Luna FIX round 3, PR #395 finding 2):
+#: 100 megapixels. Stricter than Pillow's own default (178_956_970) and
+#: enforced EVEN when Pillow's global limit is disabled; oversized images
+#: raise PhotoStoreError (including Pillow's DecompressionBombError, which
+#: is not an OSError subclass and used to crash fetch_best).
+MAX_DECODE_PIXELS = 100_000_000
 
 #: Resumability log (issue #388 item 3): one JSON line per fetch attempt,
 #: appended under the store root.
@@ -108,9 +115,56 @@ def original_path(root: Path, source: str, ean: str, ext: str) -> Path:
     return Path(root) / source / f"{ean}{ext}"
 
 
-def thumb_path(root: Path, ean: str) -> Path:
-    """``<root>/thumb/<ean>.webp``."""
-    return Path(root) / "thumb" / f"{ean}.webp"
+def thumb_path(root: Path, ean: str, source: str) -> Path:
+    """``<root>/thumb/<source>/<ean>.webp`` — per source (Luna FIX round 3,
+    PR #395 finding 1). Every source used to write the SAME
+    ``thumb/<ean>.webp``, so a later chain fetch REPLACED the OFF thumbnail
+    while the full-size lookup still preferred OFF — users saw different
+    product photos depending on size. Per-source thumbs keep each source's
+    thumbnail intact; :func:`find_stored_thumb` selects the OFF one when
+    present, matching the full-size lookup's preference."""
+    return Path(root) / "thumb" / source / f"{ean}.webp"
+
+
+def _is_valid_image(path: Path) -> bool:
+    """True iff ``path`` exists and Pillow can fully decode it.
+
+    Broad ``except Exception`` on purpose: Pillow raises many error types
+    for unreadable files — UnidentifiedImageError, OSError AND
+    DecompressionBombError (which subclasses Exception directly, not
+    OSError; Luna FIX round 3, PR #395 finding 2)."""
+    if not path.is_file():
+        return False
+    try:
+        with Image.open(path) as img:
+            img.load()
+        return True
+    except Exception:
+        return False
+
+
+def find_stored_thumb(root: Path, ean: str) -> Path | None:
+    """Thumbnail for ``ean``, OFF preferred (Luna FIX round 3, PR #395
+    finding 1) — mirrors :func:`find_stored_photo`'s preference so
+    ``size=thumb`` and ``size=full`` never show different product photos.
+
+    Returns the OFF thumb when present and valid, else any stored VALID
+    thumb, else None. The EAN is validated before any glob (wildcards are
+    no match, never a crash — same contract as :func:`find_stored_photo`).
+    """
+    if not is_valid_ean(ean):
+        return None
+    root = Path(root)
+    off = root / "thumb" / OFF_SOURCE / f"{ean}.webp"
+    if _is_valid_image(off):
+        return off
+    thumb_root = root / "thumb"
+    if not thumb_root.is_dir():
+        return None
+    for p in sorted(thumb_root.glob(f"*/{ean}.webp")):
+        if _is_valid_image(p):
+            return p
+    return None
 
 
 def find_stored_photo(root: Path, ean: str) -> Path | None:
@@ -238,8 +292,8 @@ class PhotoStore:
     def original_path(self, source: str, ean: str, ext: str) -> Path:
         return original_path(self.root, source, ean, ext)
 
-    def thumb_path(self, ean: str) -> Path:
-        return thumb_path(self.root, ean)
+    def thumb_path(self, ean: str, source: str) -> Path:
+        return thumb_path(self.root, ean, source)
 
     # -- fetching ------------------------------------------------------------
 
@@ -269,7 +323,7 @@ class PhotoStore:
 
         ext = _extension_for(url)
         path = self.original_path(source, ean, ext)
-        thumb = self.thumb_path(ean)
+        thumb = self.thumb_path(ean, source)
         existing_sha = _file_sha256(path) if path.is_file() else None
 
         if existing_sha is not None and not force:
@@ -353,12 +407,27 @@ class PhotoStore:
         tmp.replace(path)  # atomic: no partial file under a concurrent read
 
     def _write_thumb(self, data: bytes, thumb: Path) -> tuple[int, int]:
+        # Broad except on purpose (Luna FIX round 3, PR #395 finding 2):
+        # Pillow raises DecompressionBombError for oversized images, which
+        # subclasses Exception DIRECTLY (not OSError/UnidentifiedImageError)
+        # and used to crash fetch instead of falling through. Every decode
+        # failure must become a PhotoStoreError.
         try:
             img = Image.open(BytesIO(data))
-            img.load()
-        except (UnidentifiedImageError, OSError) as exc:
+        except Exception as exc:
             raise PhotoStoreError(f"not a valid image: {exc}") from exc
         width, height = img.size
+        # Explicit cap enforced even when Pillow's own global limit is
+        # disabled (Image.MAX_IMAGE_PIXELS = None).
+        if width * height > MAX_DECODE_PIXELS:
+            raise PhotoStoreError(
+                f"image too large: {width}x{height} = {width * height} px "
+                f"> {MAX_DECODE_PIXELS} px"
+            )
+        try:
+            img.load()
+        except Exception as exc:
+            raise PhotoStoreError(f"not a valid image: {exc}") from exc
         if img.mode not in ("RGB", "RGBA", "L"):
             img = img.convert("RGB")
         img.thumbnail((THUMB_MAX_PX, THUMB_MAX_PX))
@@ -375,16 +444,10 @@ class PhotoStore:
         Covers both the missing case (Luna FIX round 1) and the CORRUPT
         case (present but unreadable — an interrupted or partial write):
         a corrupt thumb must be regenerated from the cached original, not
-        served as-is (Luna FIX, PR #395 round 2).
-        """
-        if not thumb.is_file():
-            return False
-        try:
-            with Image.open(thumb) as img:
-                img.load()
-            return True
-        except (UnidentifiedImageError, OSError):
-            return False
+        served as-is (Luna FIX, PR #395 round 2). Delegates to the shared
+        :func:`_is_valid_image`, which also treats Pillow's
+        DecompressionBombError as "invalid" (round 3)."""
+        return _is_valid_image(thumb)
 
     def _record_from_file(
         self,
@@ -401,7 +464,7 @@ class PhotoStore:
         try:
             with Image.open(path) as img:
                 width, height = img.size
-        except (UnidentifiedImageError, OSError) as exc:
+        except Exception as exc:  # incl. DecompressionBombError (round 3)
             raise PhotoStoreError(f"stored file is not a valid image: {path}") from exc
         return PhotoRecord(
             ean=ean,

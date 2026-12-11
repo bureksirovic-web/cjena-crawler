@@ -317,12 +317,20 @@ def test_fetch_best_returns_none_without_candidates(tmp_path):
 
 
 def test_original_and_thumb_paths(tmp_path):
-    """Layout: /<root>/<source>/<ean>.<ext> and /<root>/thumb/<ean>.webp."""
+    """Layout: /<root>/<source>/<ean>.<ext> and /<root>/thumb/<source>/<ean>.webp.
+
+    Thumbs are PER SOURCE (Luna FIX round 3, PR #395 finding 1) so a later
+    chain fetch cannot replace the OFF thumbnail."""
     store = _store(tmp_path, _mock_transport({}))
     assert (
         store.original_path("konzum", EAN, ".jpg") == tmp_path / "konzum" / f"{EAN}.jpg"
     )
-    assert store.thumb_path(EAN) == tmp_path / "thumb" / f"{EAN}.webp"
+    assert store.thumb_path(EAN, OFF_SOURCE) == (
+        tmp_path / "thumb" / OFF_SOURCE / f"{EAN}.webp"
+    )
+    assert store.thumb_path(EAN, "konzum") == (
+        tmp_path / "thumb" / "konzum" / f"{EAN}.webp"
+    )
 
 
 def test_extension_from_url(tmp_path):
@@ -559,7 +567,9 @@ def api_client(monkeypatch, tmp_path):
 
 
 def _seed_thumb(tmp_path: Path, ean: str = EAN, data: bytes = _png_bytes()) -> Path:
-    thumb_dir = tmp_path / "thumb"
+    # Per-source layout (Luna FIX round 3): seed the OFF thumb dir, which
+    # find_stored_thumb prefers.
+    thumb_dir = tmp_path / "thumb" / OFF_SOURCE
     thumb_dir.mkdir(parents=True, exist_ok=True)
     p = thumb_dir / f"{ean}.webp"
     p.write_bytes(data)
@@ -705,7 +715,7 @@ def test_cache_hit_regenerates_missing_thumb(tmp_path):
     downloads_after_first = len(content_requests)
 
     # Simulate an interrupted write: the thumb is gone, the original remains.
-    thumb = tmp_path / "thumb" / f"{EAN}.webp"
+    thumb = rec1.thumb_path  # per-source path (Luna FIX round 3)
     assert thumb.is_file()
     thumb.unlink()
 
@@ -780,11 +790,11 @@ def test_corrupt_thumb_is_regenerated_on_cache_hit(tmp_path):
 
     store = _store(tmp_path, httpx.MockTransport(handler))
     url = f"https://corruptthumb.example/img/{EAN}.jpg"
-    store.fetch(EAN, OFF_SOURCE, url)
+    rec1 = store.fetch(EAN, OFF_SOURCE, url)
     downloads_after_first = len(content_requests)
 
     # Corrupt the thumb: present, but not a valid image.
-    thumb = tmp_path / "thumb" / f"{EAN}.webp"
+    thumb = rec1.thumb_path  # per-source path (Luna FIX round 3)
     thumb.write_bytes(b"not-an-image")
 
     # Cache hit: no re-download, corrupt thumb regenerated and valid.
@@ -797,3 +807,100 @@ def test_corrupt_thumb_is_regenerated_on_cache_hit(tmp_path):
         img.load()  # raises if still corrupt
         assert img.format == "WEBP"
         assert max(img.size) <= 320
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX round 3 (PR #395) — finding 1: per-source thumbnails (a later
+# chain fetch must not replace the OFF thumb); finding 2: Pillow decode
+# errors (incl. DecompressionBombError) become PhotoStoreError and an
+# explicit pixel cap is enforced.
+# ---------------------------------------------------------------------------
+
+
+def test_photo_api_thumb_stays_off_after_later_chain_fetch(api_client, tmp_path):
+    """Luna round-3 finding 1: every source wrote to the SAME
+    ``thumb/<ean>.webp``, so a later chain fetch REPLACED the OFF thumbnail
+    while ``size=full`` still preferred OFF — users saw different product
+    photos depending on size. The thumb lookup must keep serving the OFF
+    thumbnail (per-source thumbs, OFF preferred — matching the full-size
+    lookup)."""
+    routes = {
+        "https://off388.example/a.png": _png_bytes(640, 480),
+        "https://chain388.example/b.png": _png_bytes(300, 300),
+    }
+    store = _store(tmp_path, _mock_transport(routes))
+    rec_off = store.fetch(EAN, OFF_SOURCE, "https://off388.example/a.png")
+    off_thumb = rec_off.thumb_path.read_bytes()  # captured BEFORE chain fetch
+
+    rec_chain = store.fetch(EAN, "konzum", "https://chain388.example/b.png")
+    assert rec_chain is not None  # chain photo stored
+
+    r_full = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "full"})
+    assert r_full.status_code == 200
+    r_thumb = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "thumb"})
+    assert r_thumb.status_code == 200
+    # size=thumb must serve the SAME (OFF) photo as size=full prefers.
+    assert r_thumb.content == off_thumb
+
+
+def test_find_stored_thumb_prefers_off_source(tmp_path):
+    """Luna round-3 finding 1 at the unit level: ``find_stored_thumb`` must
+    prefer the OFF thumbnail when several sources have one, and validate
+    the EAN before globbing (wildcards -> None)."""
+    from crawler.store.photo_store import find_stored_thumb
+
+    off_thumb = tmp_path / "thumb" / OFF_SOURCE / f"{EAN}.webp"
+    chain_thumb = tmp_path / "thumb" / "konzum" / f"{EAN}.webp"
+    off_thumb.parent.mkdir(parents=True)
+    chain_thumb.parent.mkdir(parents=True)
+    off_thumb.write_bytes(_png_bytes(640, 480))
+    chain_thumb.write_bytes(_png_bytes(300, 300))
+
+    assert find_stored_thumb(tmp_path, EAN) == off_thumb
+    # Wildcard EANs must not glob-match (same contract as find_stored_photo).
+    assert find_stored_thumb(tmp_path, "*") is None
+    assert find_stored_thumb(tmp_path, "12?4") is None
+
+
+def test_decompression_bomb_raises_photo_store_error(tmp_path, monkeypatch):
+    """Luna round-3 finding 2: Pillow raises ``Image.DecompressionBombError``
+    for oversized upstream images. It is not an OSError/UnidentifiedImageError
+    subclass, so it escaped as a raw crash instead of PhotoStoreError."""
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1000)
+    routes = {"https://bomb388.example/x.png": _png_bytes()}
+    store = _store(tmp_path, _mock_transport(routes))
+    with pytest.raises(PhotoStoreError):
+        store.fetch(EAN, OFF_SOURCE, "https://bomb388.example/x.png")
+
+
+def test_fetch_best_falls_past_decompression_bomb_candidate(tmp_path, monkeypatch):
+    """Luna round-3 finding 2: ``fetch_best`` must fall through to the next
+    candidate when one raises a decompression bomb, not crash."""
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1000)
+    routes = {
+        "https://bomb388.example/x.png": _png_bytes(),
+        "https://good388.example/y.png": _png_bytes(20, 20),
+    }
+    store = _store(tmp_path, _mock_transport(routes))
+    rec = store.fetch_best(
+        EAN,
+        {
+            OFF_SOURCE: "https://bomb388.example/x.png",
+            "konzum": "https://good388.example/y.png",
+        },
+    )
+    assert rec is not None
+    assert rec.source == "konzum"
+
+
+def test_explicit_pixel_limit_enforced_even_when_pillow_allows(tmp_path, monkeypatch):
+    """Luna round-3 finding 2: the store enforces its OWN pixel cap even when
+    Pillow's global limit is disabled."""
+    import crawler.store.photo_store as photo_store_mod
+
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", None)  # Pillow: unlimited
+    monkeypatch.setattr(photo_store_mod, "MAX_DECODE_PIXELS", 1000)
+    routes = {"https://big388.example/x.png": _png_bytes()}
+    store = _store(tmp_path, _mock_transport(routes))
+    with pytest.raises(PhotoStoreError):
+        store.fetch(EAN, OFF_SOURCE, "https://big388.example/x.png")

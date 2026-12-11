@@ -70,7 +70,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, BeforeValidator, Field
 
 from common.barcodes import global_ean_key, normalize_barcode
-from crawler.store.photo_store import find_stored_photo, is_valid_ean, thumb_path
+from crawler.store.photo_store import find_stored_photo, find_stored_thumb, is_valid_ean
 from service.basket_lines import BasketLinesRequest, basket_lines_response
 from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
@@ -3723,13 +3723,14 @@ async def product_photo(
 ) -> Response:
     """Stream the stored product photo for an EAN (issue #388, epic #306).
 
-    Thin route: the files under PHOTO_ROOT are the source of truth —
-    ``thumb/<ean>.webp`` for size=thumb, and the stored original
-    (OFF preferred over chain sources, crawler.store.photo_store.
-    find_stored_photo) for size=full. 404 when no photo is stored for the
-    EAN. Photos are fetched and indexed by the shared helper
-    (crawler/store/photo_store.py) into the product_photo table; the web
-    display on cards/search rows is hr#1392.
+    Thin route: the files under PHOTO_ROOT are the source of truth. Both
+    sizes prefer the OFF source and never show different product photos by
+    size (Luna FIX round 3, PR #395 finding 1): size=thumb uses
+    crawler.store.photo_store.find_stored_thumb (per-source thumbs, OFF
+    preferred) and size=full uses find_stored_photo (OFF preferred). 404
+    when no photo is stored for the EAN. Photos are fetched and indexed by
+    the shared helper (crawler/store/photo_store.py) into the product_photo
+    table; the web display on cards/search rows is hr#1392.
     """
     key = normalize_barcode(ean) or ean
     # Validate the EAN before touching the filesystem (Luna FIX, PR #395
@@ -3739,9 +3740,7 @@ async def product_photo(
         raise HTTPException(status_code=404, detail=f"No photo stored for EAN {ean}")
     root = Path(settings.photo_root)
     if size == "thumb":
-        path: Path | None = thumb_path(root, key)
-        if not path.is_file():
-            path = None
+        path: Path | None = find_stored_thumb(root, key)
     else:
         path = find_stored_photo(root, key)
     if path is None:

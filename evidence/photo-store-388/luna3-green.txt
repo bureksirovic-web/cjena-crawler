@@ -1,0 +1,4 @@
+GREEN (Luna FIX round 3) — proving command:
+CJENA_CI_DSN="postgresql://postgres:postgres@127.0.0.1:55432/postgres" uv run pytest tests/test_photo_store.py -q
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+35 passed, 1 warning in 33.56s
