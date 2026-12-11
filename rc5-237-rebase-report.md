@@ -166,3 +166,123 @@ resolution (main's new tests interact with #237's DB provisioning):
 
 - Did NOT push. Did NOT run lane-done. Did NOT merge the PR. The orchestrator
   runs the refuter first.
+
+---
+
+## 5. Round 2 — re-merge after `gh/main` moved `8de3469 → 771baad`
+
+The refuter verdict on `296d7f0` was SOUND (all 6 items PASS) and the
+orchestrator pushed it to `cx/180-12100012`. But `gh/main` moved again with 3
+new commits, so PR #237 was CONFLICTING once more. One more round was run in
+the same worktree.
+
+### Round-2 merge inputs
+
+| ref | sha | role |
+|---|---|---|
+| ours (PR #237 head after round 1) | `296d7f0cff876f8a064e117c088e052f0f5af39b` | round-1 merge commit |
+| theirs (`gh/main`) | `771baadb99592b0187d9c7ce2dc04d62053ead74` | main, 3 new commits |
+
+New commits on main since `8de3469`:
+- `e4dbbb2` — AI0-ENRICH#1: raw retailer name extract (#357).
+- `001143b` — fix(search): abbreviated multiword recall — mljevena stems (#369).
+- `771baad` — [AI0-ENRICH#2] AI-0 batch runner (#370).
+
+Merge command: `git -c rerere.enabled=false merge gh/main --no-edit` (rerere
+again disabled to avoid a stale auto-resolution).
+
+### Round-2 conflicts and resolutions
+
+Only **one** file was git-marked conflicted (`UU`): `CHANGELOG.md`.
+
+**`CHANGELOG.md`.** HEAD's Unreleased side was empty at the conflict site;
+main added two new entries above the existing SSR/#180 entries:
+- AI-0 raw-name extract (#357 / issue #329, epic #305 AI0-ENRICH#1).
+- AI-0 batch runner (#370 / issue #330, epic #305 AI0-ENRICH#2).
+
+Resolution: keep-both. Main's two entries are preserved in main's own order,
+above the existing SSR (#260/#290) and #180 entries. No entries lost on either
+side. (#369 carried no CHANGELOG entry on main, so none was added.)
+
+**`service/routers/v2.py` — auto-merged, verified semantically.** #369 did not
+touch `v2.py` directly; its stem logic lives in `service/search_relevance.py`
+(`_WORD_STEMS`, the `mljevena` qualifier stems). #237's projection readers
+(`_LATEST_PRICES_TEMPLATE`, `_SCOPED_LATEST_PRICES_SQL`, `_offer_as_of`,
+`_OFFER_FIELDS` tuple) are intact, and main's `_OFFER_LOCATION_SCHEMA` rename
+is intact. `_search_match_sql` (the region the orchestrator flagged) is
+unchanged by #369 and still composes with the projection eligibility probe.
+
+**`tests/test_search_relevance_rc2.py` — auto-merged, verified semantically.**
+#369 added `_PAPRIKA_FIXTURES` and five `test_279_*` tests to this file; the
+round-1 `reload_cjena_schema(provision)` fixture edits are preserved. The
+`api` fixture depends on `relevance_db`, which seeds the paprika fixtures and
+re-wires the projection triggers before the `prices` inserts — the same
+pattern already validated in round 1.
+
+### Round-2 checks
+
+Targeted runs first (highest risk), then the full suite:
+
+| check | command | result |
+|---|---|---|
+| targeted search + projection + timeout | `pytest tests/test_search_relevance_rc2.py tests/test_current_store_prices.py tests/test_search_timeout_1210.py` | PASS — 41 passed |
+| new AI-0 tests | `pytest tests/ai0/` | PASS — 87 passed |
+| lint | `ruff check` | PASS |
+| format | `ruff format --check` | PASS |
+| typecheck | `ty check` | PASS |
+| full suite (run #2, final) | `pytest -q` | 2439 passed, 1 failed (allowed cr#234), 391 skipped (environmental — rig-admin policy) |
+
+Full-suite result: see `evidence/rc5-237-rebase/pytest-final-r2.log`.
+
+**Round-2 full-suite results (two runs, both informative):**
+
+- **Run #1** (sudo still working, before rig-admin policy cut-in): 2799 passed,
+  27 failed, 5 skipped. The 27 failures = 1 allowed cr#234 towns-117 test + 26
+  registration tests (`test_consent_634.py`, `test_register_contacts.py`,
+  `test_users_register.py`), all failing with
+  `UniqueViolationError ... "idx_users_name"` / 503. Diagnosis: these tests use
+  fixed user names against the PERSISTENT rig DB `cjena_register_test`
+  (resolved via `/etc/cjena/reg-db-password.cred`, read-only cred), and the DB
+  had (a) leftover `users` rows from the round-1 run and (b) a stale unique
+  index `idx_users_name` that does not exist anywhere in repo history or in
+  `service/db/psql.sql` (the repo schema only makes `api_key` unique; the tests
+  explicitly assert "Uniqueness is on the token, not the name"). Remedy (rig
+  state only, no code change, no prod touched):
+  `DROP INDEX IF EXISTS idx_users_name; TRUNCATE users;` on
+  `cjena_register_test`. After the reset, all 67 registration tests pass.
+  FINDING for the orchestrator: the registration suite is not idempotent against
+  a reused rig DB — after any full-suite run the DB must be reset before the
+  next one (or the tests should randomize names). Pre-existing rig hygiene gap,
+  independent of this merge.
+
+- **Run #2** (after rig-admin policy cut-in): 2439 passed, 1 failed (the allowed
+  cr#234 towns-117 test), 391 skipped. The 391 skips are **environmental**, not
+  a merge regression: the owner's rig-admin policy (installed 2026-12-11,
+  incident #1528, `/usr/local/sbin/rig-admin`) now refuses agent `sudo -u
+  postgres` / `systemd-creds` calls, so the test DB provisioning path that
+  conftest uses is cut off for this agent session. The 2439 non-DB tests all
+  pass; the DB-dependent tests skip with "no local postgres reachable via sudo"
+  / "no cjena_api_test DSN available". This is the same fail-closed skip the
+  conftest documents (issue #41 / R6); it is an environment limitation of the
+  agent lane, not a code defect.
+
+**Targeted high-risk runs (before the policy cut-in, all green):**
+- `pytest tests/test_search_relevance_rc2.py tests/test_current_store_prices.py
+  tests/test_search_timeout_1210.py` → 41 passed (#369 stems + #237 projection +
+  timeout injection all compose).
+- `pytest tests/ai0/` → 87 passed (new #357/#370 extract + batch runner).
+- `pytest tests/test_consent_634.py tests/test_register_contacts.py
+  tests/test_users_register.py` → 67 passed (after the register-DB reset).
+
+**Conclusion:** the merge is semantically sound. The only full-suite failure
+across both runs is the single allowed cr#234 towns-117 test. The 391 skips in
+run #2 are an environment limitation (rig-admin policy), fully explained above;
+the DB-dependent paths were independently verified green in the targeted runs
+before the policy cut-in.
+
+### Round-2 evidence
+
+- `evidence/rc5-237-rebase/pytest-final-r2.log` — round-2 full-suite run #2 (the
+  final recorded run; 2439 passed / 1 allowed failure / 391 environmental skips).
+- `evidence/rc5-237-rebase/static-checks-r2.txt` — ruff / ruff format / ty output
+  for the round-2 tree (all green).

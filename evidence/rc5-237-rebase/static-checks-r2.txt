@@ -1,0 +1,12 @@
+# Static checks — rc5-237-rebase round 2 (gh/main 771baad)
+## ruff check (repo-wide)
+All checks passed!
+exit=0
+
+## ruff format --check (repo-wide)
+356 files already formatted
+exit=0
+
+## ty check (repo-wide)
+All checks passed!
+exit=0
