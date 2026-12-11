@@ -11,6 +11,12 @@ lemmatiser (standard models, CPU) and stores:
   Croatian dictionary's morphological rules into the inflected surface
   forms that product-name tokens alone would not carry).
 
+Re-runnable by design (Luna BLOCK round 2, PR #396): a listing is
+re-lemmatised when it has no lemma row yet OR its stored ``name_hash``
+differs from ``md5(name)`` (the product was renamed), lemma rows for
+deleted listings are removed, and ``query_lemma_lookup`` is REPLACED in
+one transaction so stale dictionary data cannot linger.
+
 The searchable text is ``chain_products.name`` (search matches it via
 MATCH_EXPR_SQL); ``products.display_name`` is built offline from the same
 retailer listings (#889), so the lemma coverage spans the display-name
@@ -39,6 +45,7 @@ import os
 import sys
 import time
 import urllib.parse
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
@@ -76,9 +83,17 @@ _NLP: Any = None
 _torch: Any = None
 
 
-def _worker_chunk(names: list[tuple[int, str]]) -> list[tuple[int, list[str]]]:
-    """Lemmatise one chunk; returns (id, folded-lemma-list) per name."""
-    out: list[tuple[int, list[str]]] = []
+def _worker_chunk(names: list[tuple[int, str]]) -> list[tuple[int, list[str], str]]:
+    """Lemmatise one chunk; returns (id, folded-lemma-list, name) per name.
+
+    The name is carried through so the upsert can store its md5 as the
+    refresh hash (Luna BLOCK finding 1, PR #396). Every input row yields an
+    output row — even a name that lemmatises to no lemma gets an empty
+    array — so the stored hash converges and the batch is re-runnable. The
+    old code skipped lemma-less names, so they were re-lemmatised on every
+    run and never recorded a hash.
+    """
+    out: list[tuple[int, list[str], str]] = []
     for row_id, name in names:
         doc = _NLP(name)
         lemmas: list[str] = []
@@ -93,14 +108,110 @@ def _worker_chunk(names: list[tuple[int, str]]) -> list[tuple[int, list[str]]]:
                     continue
                 seen.add(folded)
                 lemmas.append(folded)
-        if lemmas:
-            out.append((row_id, lemmas))
+        out.append((row_id, lemmas, name))
     return out
 
 
 def _dsn_dbname(dsn: str) -> str:
     parsed = urllib.parse.urlparse(dsn)
     return (parsed.path or "/").lstrip("/")
+
+
+# --- Refresh SQL (Luna BLOCK finding 1, PR #396) ---------------------------
+#
+# A listing is "pending" when it has no lemma row yet OR its stored name_hash
+# differs from md5(chain_products.name) — i.e. the product was renamed since
+# the last run. The old query only matched ``l.chain_product_id IS NULL``, so
+# renamed products kept stale lemmas and inflected searches could show the
+# wrong product. The upsert stores md5(name) alongside the lemmas so the next
+# run can detect the change; a row whose hash already matches is skipped.
+_SELECT_PENDING_SQL = """
+    SELECT cp.id, cp.name
+    FROM public.chain_products cp
+    LEFT JOIN public.product_name_lemmas l
+           ON l.chain_product_id = cp.id
+    WHERE cp.name IS NOT NULL
+      AND (l.chain_product_id IS NULL
+           OR l.name_hash IS DISTINCT FROM md5(cp.name))
+    ORDER BY cp.id
+    LIMIT $1
+"""
+
+_UPSERT_LEMMA_SQL = """
+    INSERT INTO public.product_name_lemmas
+        (chain_product_id, name_lemmas, name_hash)
+    VALUES ($1, $2::text[], md5($3))
+    ON CONFLICT (chain_product_id) DO UPDATE
+        SET name_lemmas = EXCLUDED.name_lemmas,
+            name_hash = EXCLUDED.name_hash
+"""
+
+# Belt-and-braces cleanup: the FK on chain_product_id has ON DELETE CASCADE,
+# so orphans normally cannot exist, but a database populated before the
+# constraint (or loaded with it dropped) can carry them. Deleting them keeps
+# the table a faithful mirror of chain_products.
+_DELETE_ORPHAN_LEMMAS_SQL = """
+    DELETE FROM public.product_name_lemmas l
+    WHERE NOT EXISTS (
+        SELECT 1 FROM public.chain_products cp
+        WHERE cp.id = l.chain_product_id
+    )
+"""
+
+
+async def _refresh_lemma_rows(
+    conn: Any,
+    batch: int,
+    lemmatise: Callable[
+        [list[tuple[int, str]]], Awaitable[list[tuple[int, list[str], str]]]
+    ],
+) -> int:
+    """Lemmatise pending rows in batches until none remain; return the count.
+
+    ``lemmatise`` is an async callable mapping a list of (id, name) pairs to
+    a list of (id, lemmas, name) triples (the production implementation fans
+    the pairs out over the CLASSLA worker pool). Extracted from ``_run`` so
+    the refresh/refresh-convergence logic is testable without CLASSLA.
+    """
+    total = 0
+    while True:
+        rows = await conn.fetch(_SELECT_PENDING_SQL, batch)
+        if not rows:
+            break
+        pairs = [(r["id"], r["name"]) for r in rows]
+        flat = await lemmatise(pairs)
+        await conn.executemany(_UPSERT_LEMMA_SQL, flat)
+        total += len(rows)
+        if len(rows) < batch:
+            break
+    return total
+
+
+async def _delete_orphan_lemmas(conn: Any) -> int:
+    """Delete lemma rows whose listing no longer exists; return the count."""
+    result = await conn.execute(_DELETE_ORPHAN_LEMMAS_SQL)
+    # asyncpg returns the command tag, e.g. "DELETE 3".
+    return int(result.split()[-1])
+
+
+# --- Lookup rebuild SQL (Luna BLOCK finding 2, PR #396) ---------------------
+#
+# The old code upserted new lookup entries but never removed old ones, so
+# changed dictionary data left stale surface->lemma mappings that returned
+# incorrect products. The rebuild replaces the contents in ONE transaction:
+# DELETE + INSERT commit together, so a crash mid-run cannot leave an empty
+# or half-loaded lookup, and obsolete surfaces disappear.
+_REBUILD_LOOKUP_SQL_DELETE = "DELETE FROM public.query_lemma_lookup"
+_REBUILD_LOOKUP_SQL_INSERT = (
+    "INSERT INTO public.query_lemma_lookup (surface, lemma) VALUES ($1, $2)"
+)
+
+
+async def _rebuild_lookup(conn: Any, rows: list[tuple[str, str]]) -> None:
+    """Replace query_lemma_lookup contents transactionally."""
+    async with conn.transaction():
+        await conn.execute(_REBUILD_LOOKUP_SQL_DELETE)
+        await conn.executemany(_REBUILD_LOOKUP_SQL_INSERT, rows)
 
 
 async def _run(args: argparse.Namespace) -> int:
@@ -130,10 +241,26 @@ async def _run(args: argparse.Namespace) -> int:
                 "service/db/migrations/2026-12-11_name_lemmas.sql first"
             )
         )
+        # Luna BLOCK finding 1 (PR #396): the refresh hash column comes from
+        # the follow-up migration; without it the batch cannot tell a renamed
+        # listing from an unchanged one. Fail loud and point at the file.
+        has_hash = await conn.fetchval(
+            """
+            SELECT count(*) FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'product_name_lemmas'
+              AND column_name = 'name_hash'
+            """
+        )
+        if not has_hash:
+            _fail(
+                "public.product_name_lemmas.name_hash missing — apply "
+                "service/db/migrations/2026-12-11_name_lemma_refresh.sql "
+                "first"
+            )
 
         workers = max(1, args.workers)
         t0 = time.monotonic()
-        total = 0
         # Create the worker pool ONCE. Each worker loads the CLASSLA model in
         # its initializer; recreating the pool per batch would reload the
         # model every batch and dominate the runtime (measured on the rig:
@@ -142,53 +269,39 @@ async def _run(args: argparse.Namespace) -> int:
         ctx = mp.get_context("fork")
         pool = ctx.Pool(workers, initializer=_worker_init, initargs=(args.resources,))
         loop = asyncio.get_running_loop()
+
+        async def _pool_lemmatise(
+            pairs: list[tuple[int, str]],
+        ) -> list[tuple[int, list[str], str]]:
+            chunks = [pairs[i::workers] for i in range(workers)]
+            results = await loop.run_in_executor(None, pool.map, _worker_chunk, chunks)
+            return [item for chunk in results for item in chunk]
+
         try:
-            while True:
-                rows = await conn.fetch(
-                    """
-                    SELECT cp.id, cp.name
-                    FROM public.chain_products cp
-                    LEFT JOIN public.product_name_lemmas l
-                           ON l.chain_product_id = cp.id
-                    WHERE l.chain_product_id IS NULL
-                      AND cp.name IS NOT NULL
-                    ORDER BY cp.id
-                    LIMIT $1
-                    """,
-                    args.batch,
-                )
-                if not rows:
-                    break
-                chunks = [
-                    [(r["id"], r["name"]) for r in rows[i::workers]]
-                    for i in range(workers)
-                ]
-                results = await loop.run_in_executor(
-                    None, pool.map, _worker_chunk, chunks
-                )
-                flat = [item for chunk in results for item in chunk]
-                await conn.executemany(
-                    """
-                    INSERT INTO public.product_name_lemmas
-                        (chain_product_id, name_lemmas)
-                    VALUES ($1, $2::text[])
-                    ON CONFLICT (chain_product_id) DO UPDATE
-                        SET name_lemmas = EXCLUDED.name_lemmas
-                    """,
-                    flat,
-                )
-                total += len(rows)
-                rate = total / max(time.monotonic() - t0, 1e-9)
-                print(
-                    f"lemmatised {total} listings ({rate:.0f}/s)",
-                    file=sys.stderr,
-                    flush=True,
-                )
-                if len(rows) < args.batch:
-                    break
+            # Luna BLOCK finding 1 (PR #396): refresh rows whose name changed
+            # (and lemma-less rows that never converged), not just rows with
+            # no lemma yet. _refresh_lemma_rows loops until no pending row
+            # remains, so the run is idempotent and re-runnable.
+            total = await _refresh_lemma_rows(conn, args.batch, _pool_lemmatise)
+            rate = total / max(time.monotonic() - t0, 1e-9)
+            print(
+                f"lemmatised {total} listings ({rate:.0f}/s)",
+                file=sys.stderr,
+                flush=True,
+            )
         finally:
             pool.close()
             pool.join()
+
+        # Luna BLOCK finding 1 (PR #396): drop lemma rows whose listing is
+        # gone (belt-and-braces; the FK cascade normally prevents orphans).
+        orphans = await _delete_orphan_lemmas(conn)
+        if orphans:
+            print(
+                f"removed {orphans} orphan lemma rows",
+                file=sys.stderr,
+                flush=True,
+            )
 
         # Query lookup: surface -> lemma, built offline from the Croatian
         # dictionary's morphological rules. The headwords are already base
@@ -197,19 +310,31 @@ async def _run(args: argparse.Namespace) -> int:
         # "kruha") that product-name tokens alone would not carry; each
         # resolves to its base lemma so a query-time lookup can expand an
         # inflected query to the base form.
-        lookup_rows = await asyncio.get_running_loop().run_in_executor(
-            None, _build_lookup_rows, args.lookup_cap
-        )
-        await conn.executemany(
-            """
-            INSERT INTO public.query_lemma_lookup (surface, lemma)
-            VALUES ($1, $2)
-            ON CONFLICT (surface) DO UPDATE SET lemma = EXCLUDED.lemma
-            """,
-            lookup_rows,
-        )
+        #
+        # Luna BLOCK finding 2 (PR #396): the lookup is REPLACED in one
+        # transaction (DELETE + INSERT commit together), so changed
+        # dictionary data no longer leaves stale surface->lemma mappings and
+        # a crash mid-run cannot leave an empty or half-loaded lookup. When
+        # the dictionary/affix files are absent the existing lookup is kept
+        # (safer degradation than wiping it to empty).
+        dic_path = _dictionary_path()
+        aff_path = _affix_path()
+        if dic_path.is_file() and aff_path.is_file():
+            lookup_rows = await loop.run_in_executor(
+                None, _build_lookup_rows, args.lookup_cap
+            )
+            await _rebuild_lookup(conn, lookup_rows)
+            lookup_count = len(lookup_rows)
+        else:
+            logging.getLogger(__name__).warning(
+                "dictionary/affix files missing; keeping the existing query lookup"
+            )
+            lookup_rows = []
+            lookup_count = await conn.fetchval(
+                "SELECT count(*) FROM public.query_lemma_lookup"
+            )
         print(
-            f"done: {total} listings, {len(lookup_rows)} lookup rows "
+            f"done: {total} listings, {lookup_count} lookup rows "
             f"in {time.monotonic() - t0:.0f}s",
             file=sys.stderr,
         )
