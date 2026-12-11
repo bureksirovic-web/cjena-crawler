@@ -203,6 +203,43 @@ def test_coverage_counts_judged_vs_skipped_rows(tmp_path):
     assert coverage["pct"] == pytest.approx(100 / 3)
 
 
+def test_n_over_one_retail_markers_are_skipped_as_multipacks(tmp_path):
+    # crawler#302 regression pin: the retail "N/1" convention (e.g. "12/1",
+    # "1/1", "6/1") is a multipack marker and must be skipped from coverage.
+    # The MULTI character class [x×*/] already includes "/", so every N/1
+    # form below is counted as skipped_multipack, never judged.
+    six_over_one = _row(
+        "2001",
+        name="PIVO 6/1",
+        unit="L",
+        min_price=6.99,
+        base_quantity=3.0,
+        unit_price_min=2.33,
+    )
+    one_over_one = _row(
+        "2002",
+        name="MLIJEKO 1/1 1,00L",
+        unit="L",
+        min_price=1.03,
+        base_quantity=1.0,
+        unit_price_min=1.03,
+    )
+    twelve_over_one = _row(
+        "2003",
+        name="MLIJEKO 1,00L -12/1-",
+        unit="L",
+        min_price=1.02,
+        base_quantity=1.0,
+        unit_price_min=1.02,
+    )
+    _write(tmp_path, [six_over_one, one_over_one, twelve_over_one])
+    result = run_metric(tmp_path, max_rate=100.0, coverage_baseline=100.0)
+    coverage = result["coverage"]
+    assert coverage["rows"] == 3
+    assert coverage["judged"] == 0
+    assert coverage["skipped_multipack"] == 3
+
+
 def test_coverage_gate_fails_on_more_than_two_point_drop(tmp_path):
     # 10 priced rows, 2 without a unit -> coverage 80 % < baseline - 2 pts.
     no_unit = _row(
