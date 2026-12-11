@@ -28,7 +28,11 @@ decryption or connection (mirrors ops/check_fn_resolution.sh in cjena-hr).
 DSN resolution (never written to any file): env ``CJENA_RO_DSN``, else
 ``/etc/cjena/ro-db-password.cred`` decrypted in-memory via
 ``sudo -n systemd-creds`` (same pattern as tests/conftest.py). The DSN is
-never printed.
+never printed; when an env DSN appears in a FATAL message its password is
+redacted. The env DSN's database target must equal the gated DB (Luna FIX
+on PR #412): a mismatch, a live ``cjena`` target without ``--allow-live``,
+or an unprovable target fails closed with exit 2 — the env bypass can no
+longer connect to a different database than the one the gate validated.
 """
 
 from __future__ import annotations
@@ -115,15 +119,113 @@ def _require_db(argv: list[str]) -> str:
     return db
 
 
+def _redact_dsn(dsn: str) -> str:
+    """Hide the password so a DSN is safe to put in a FATAL message.
+
+    Mirrors the redaction approach in evidence/adapter-emmezeta/scratch-import.py
+    (userinfo -> ``user:<redacted>@host``), hardened two ways: the host part
+    is split on the LAST ``@`` (the password itself may contain one), and a
+    conninfo ``password=`` token is redacted too.
+    """
+    if "://" in dsn:
+        scheme, rest = dsn.split("://", 1)
+        if "@" in rest:
+            creds, host = rest.rsplit("@", 1)
+            user = creds.split(":", 1)[0]
+            return f"{scheme}://{user}:<redacted>@{host}"
+        return dsn
+    return re.sub(r"password=(?:'[^']*'|[^ ]+)", "password=<redacted>", dsn)
+
+
+def _dsn_database(dsn: str) -> str | None:
+    """Return the database name a CJENA_RO_DSN targets, or None if unprovable.
+
+    Understands the two DSN shapes this repo documents: a ``postgresql://``
+    (or ``postgres://``) URI — the database is its path segment — and a libpq
+    conninfo carrying ``dbname=``. Everything else yields None: the caller
+    fails closed, because an unprovable target could hide any database, live
+    included (same doctrine as the plain-name rule for the argv target).
+    """
+    for scheme in ("postgresql://", "postgres://"):
+        if dsn.startswith(scheme):
+            rest = dsn[len(scheme) :]
+            # The password may contain '@': split on the LAST '@' so the host
+            # part is never polluted by userinfo.
+            hostpart = rest.rsplit("@", 1)[1] if "@" in rest else rest
+            _, sep, tail = hostpart.partition("/")
+            if not sep:
+                # No path: the target defaults to the user's name, i.e. hidden.
+                return None
+            db = tail.split("?", 1)[0]
+            return db if _PLAIN_DB_RE.fullmatch(db) else None
+    m = re.search(r"(?:^|\s)dbname=('([^']*)'|[^ ]+)", dsn)
+    if m:
+        db = m.group(2) if m.group(2) is not None else m.group(3)
+        return db if _PLAIN_DB_RE.fullmatch(db) else None
+    return None
+
+
+def _validate_env_dsn(env: str, db: str, allow_live: bool) -> None:
+    """Fail closed unless CJENA_RO_DSN targets exactly the gated DB (hr#1541).
+
+    Luna FIX on PR #412: the env bypass used to return ANY DSN, so
+    ``CJENA_RO_DSN=.../cjena`` plus a scratch argv target would connect to
+    the live database without ``--allow-live``. The env DSN's target is now
+    proven to equal the gated DB; a live target keeps the ``--allow-live``
+    opt-in contract, and an unprovable target is refused.
+    """
+    target = _dsn_database(env)
+    if target is None:
+        print(
+            f"FATAL: CJENA_RO_DSN ({_redact_dsn(env)}) names no database "
+            f"target the gate can validate — expected a postgresql:// URI "
+            f"whose path is '{db}', or a conninfo with dbname={db}. Refused "
+            f"(fail closed, hr#1541).\n{USAGE}",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    if target != db:
+        hint = ""
+        if target == "cjena":
+            hint = (
+                " The env DSN targets the LIVE database, which additionally "
+                "requires --allow-live (fleet rule, incident hr#1528)."
+            )
+        print(
+            f"FATAL: CJENA_RO_DSN targets database '{target}', but the gated "
+            f"target is '{db}' — the env DSN would bypass the fail-closed "
+            f"gate (hr#1541). Unset CJENA_RO_DSN, or re-run with a DSN "
+            f"targeting '{db}' (redacted: {_redact_dsn(env)}).{hint}\n{USAGE}",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    if target == "cjena" and not allow_live:
+        # Defensive: _require_db already refuses 'cjena' without the opt-in,
+        # so this is unreachable today — but the env path states the live
+        # contract too, so a future refactor of the argv guard cannot quietly
+        # drop the opt-in requirement.
+        print(
+            f"FATAL: CJENA_RO_DSN targets the live database 'cjena' without "
+            f"--allow-live — live access is opt-in per the fleet rule "
+            f"(incident hr#1528). Re-run with --allow-live, or unset "
+            f"CJENA_RO_DSN.\n{USAGE}",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+
+
 def resolve_ro_dsn(argv: list[str]) -> str:
     """Return a cjena_ro DSN for the gated DB, from env or the credential.
 
     ``argv`` must carry the explicit target database (fail-closed gate,
     hr#1541); the guard fires before the env bypass or any credential I/O.
+    The env DSN, when set, is validated against the gated DB (Luna FIX on
+    PR #412): its target must equal the gated DB, or the run fails closed.
     """
     db = _require_db(argv)
     env = os.environ.get("CJENA_RO_DSN")
     if env:
+        _validate_env_dsn(env, db, "--allow-live" in argv)
         return env
     proc = subprocess.run(  # noqa: S603
         ["sudo", "-n", "systemd-creds", "decrypt", CRED_FILE],

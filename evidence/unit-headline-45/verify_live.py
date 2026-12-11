@@ -14,6 +14,13 @@ incident hr#1528, issue hr#1541): pass a plain database name explicitly; the
 live ``cjena`` additionally requires the explicit ``--allow-live`` opt-in.
 Any guard failure exits 2 with a FATAL message BEFORE any credential
 decryption or connection (mirrors ops/check_fn_resolution.sh in cjena-hr).
+
+Unlike evidence/price-flags/live_demo.py, this script does NOT read a
+``CJENA_RO_DSN`` env bypass (Luna FIX on PR #412, verified): ``ro_dsn``
+always builds the DSN from the decrypted credential for the gated DB, so a
+stray ``CJENA_RO_DSN`` cannot redirect the connection. If an env bypass is
+ever added here, validate its target against the gated DB first (see
+``_validate_env_dsn`` in live_demo.py for the pattern).
 """
 
 from __future__ import annotations

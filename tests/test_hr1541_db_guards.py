@@ -23,7 +23,19 @@ contract pinned here:
    same rule as hr#1541's check_accuracy.py);
 6. unknown option            -> SystemExit 2;
 7. non-plain identifier (conninfo/URI could hide the target) -> SystemExit 2;
-8. the guard fires BEFORE any credential decryption or connection.
+8. the guard fires BEFORE any credential decryption or connection;
+9. ``CJENA_RO_DSN`` whose target MATCHES the gated DB -> proceeds (the env
+   DSN is returned as-is; no credential decryption) — Luna FIX on PR #412;
+10. ``CJENA_RO_DSN`` whose target MISMATCHES the gated DB -> SystemExit 2,
+    FATAL naming the gated DB and the env DSN's actual target with the
+    password redacted (the env bypass Luna flagged on PR #412);
+11. ``CJENA_RO_DSN`` targeting live ``cjena`` without ``--allow-live`` ->
+    SystemExit 2 (the live opt-in is required on the env path too);
+12. unparseable ``CJENA_RO_DSN`` (no provable database target) -> SystemExit
+    2 (fail closed: an unprovable target could hide any database);
+13. ``verify_live.py`` reads NO env DSN at all: a stray ``CJENA_RO_DSN``
+    cannot redirect its connection (``ro_dsn`` always builds the DSN for the
+    gated DB from the decrypted credential).
 
 All tests are offline: the credential decryption and the connection are
 monkeypatched, so the suite never touches the live ``cjena`` database.
@@ -243,3 +255,111 @@ def test_verify_live_main_without_db_exits_2_before_connecting(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         asyncio.run(verify_live.main(sys.argv[1:]))
     assert exc.value.code == 2
+
+
+# ---------------------------------------------------------------------------
+# CJENA_RO_DSN must not bypass the gate (Luna FIX on PR #412, hr#1541):
+# the env DSN's database target is validated against the argv-gated DB.
+# ---------------------------------------------------------------------------
+
+LIVE_ENV_DSN = "postgresql://u:s3cret@127.0.0.1:5432/cjena"
+
+
+def test_live_demo_env_dsn_target_matching_gated_db_proceeds(monkeypatch):
+    # Green case: the env DSN points at the SAME database the gate validated;
+    # it is returned as-is and no credential decryption happens.
+    monkeypatch.setattr(
+        live_demo.subprocess,
+        "run",
+        lambda *a, **k: pytest.fail("cred decrypt ran despite a matching env DSN"),
+    )
+    monkeypatch.setenv(
+        "CJENA_RO_DSN", f"postgresql://u:s3cret@127.0.0.1:5432/{SCRATCH}"
+    )
+    dsn = live_demo.resolve_ro_dsn([SCRATCH])
+    assert dsn == f"postgresql://u:s3cret@127.0.0.1:5432/{SCRATCH}"
+
+
+def test_live_demo_env_dsn_target_mismatch_exits_2(monkeypatch, capsys):
+    # The Luna bypass (PR #412): the env DSN targets live `cjena` while the
+    # argv gates a scratch DB. Pre-fix this returned the env DSN and would
+    # connect to the WRONG database without --allow-live; it must fail closed.
+    # RED-FIRST on head 9fd888f: this test fails before the fix (DID NOT
+    # RAISE SystemExit).
+    monkeypatch.setattr(
+        live_demo.subprocess,
+        "run",
+        lambda *a, **k: pytest.fail("cred decrypt ran before the env-DSN check"),
+    )
+    monkeypatch.setenv("CJENA_RO_DSN", LIVE_ENV_DSN)
+    with pytest.raises(SystemExit) as exc:
+        live_demo.resolve_ro_dsn([SCRATCH])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "FATAL" in err
+    assert f"'{SCRATCH}'" in err  # the gated DB is named
+    assert "'cjena'" in err  # the env DSN's actual target is named
+    assert "--allow-live" in err  # a live target requires the opt-in
+    assert "s3cret" not in err  # the password is redacted from the message
+    assert "<redacted>" in err
+
+
+def test_live_demo_env_dsn_live_without_optin_exits_2(monkeypatch, capsys):
+    # Env DSN targeting live `cjena` with no --allow-live anywhere: the run
+    # fails closed and the message demands the opt-in (the live contract also
+    # holds on the env path).
+    monkeypatch.setattr(
+        live_demo.subprocess,
+        "run",
+        lambda *a, **k: pytest.fail("cred decrypt ran before the env-DSN check"),
+    )
+    monkeypatch.setenv("CJENA_RO_DSN", LIVE_ENV_DSN)
+    with pytest.raises(SystemExit) as exc:
+        live_demo.resolve_ro_dsn(["cjena"])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "FATAL" in err
+    assert "--allow-live" in err
+
+
+def test_live_demo_env_dsn_live_with_optin_proceeds(monkeypatch):
+    # Env DSN targeting live `cjena` WITH --allow-live: the opt-in is honored
+    # and the env DSN is returned as-is.
+    monkeypatch.setattr(
+        live_demo.subprocess,
+        "run",
+        lambda *a, **k: pytest.fail("cred decrypt ran despite a matching env DSN"),
+    )
+    monkeypatch.setenv("CJENA_RO_DSN", LIVE_ENV_DSN)
+    dsn = live_demo.resolve_ro_dsn(["cjena", "--allow-live"])
+    assert dsn == LIVE_ENV_DSN
+
+
+def test_live_demo_env_dsn_unparseable_exits_2(monkeypatch, capsys):
+    # A DSN whose database target cannot be proven is refused (fail closed):
+    # an unprovable target could hide any database, live included.
+    # RED-FIRST on head 9fd888f: this test fails before the fix.
+    monkeypatch.setattr(
+        live_demo.subprocess,
+        "run",
+        lambda *a, **k: pytest.fail("cred decrypt ran before the env-DSN check"),
+    )
+    monkeypatch.setenv("CJENA_RO_DSN", "not-a-dsn")
+    with pytest.raises(SystemExit) as exc:
+        live_demo.resolve_ro_dsn([SCRATCH])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "FATAL" in err
+    assert "CJENA_RO_DSN" in err
+
+
+def test_verify_live_reads_no_env_dsn(monkeypatch):
+    # Finding half (consistency, PR #412): verify_live.py deliberately does
+    # NOT read CJENA_RO_DSN — ro_dsn always builds the DSN from the decrypted
+    # credential for the gated DB, so a stray env DSN cannot redirect its
+    # connection (no env bypass exists there). Pinned so a future env read
+    # there must validate its target too.
+    monkeypatch.setattr(verify_live.subprocess, "run", _fake_run_ok)
+    monkeypatch.setenv("CJENA_RO_DSN", LIVE_ENV_DSN)
+    dsn = verify_live.ro_dsn([SCRATCH])
+    assert dsn == f"postgresql://cjena_ro:pw@127.0.0.1:5432/{SCRATCH}"
