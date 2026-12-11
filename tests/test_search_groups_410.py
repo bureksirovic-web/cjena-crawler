@@ -35,11 +35,19 @@ from service.search_groups import brand_key, classify_kava_leaf, group_search_ca
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "kava_djakovo_410.json"
 
-# The basket route must be untouched by #410: this is the sha256 of the
-# /v2/basket JSON (sorted keys, ensure_ascii=False) for all 30 fixture EANs
-# driven through the FakeDB below, with the single clock-derived ``as_of``
-# field normalised to "PINNED" (every other byte pinned). Measured identical
-# at 33eaa9a (pre-#410) and aa99210 (post-#410) — basket picks byte-identical.
+# Immutable pre-change baseline for the basket route (issue #410 proving pin).
+# This is the full /v2/basket JSON response for all 30 fixture EANs driven
+# through the FakeDB below, with the single clock-derived ``as_of`` field
+# normalised to "PINNED". It was generated at gh/main 5127d8fee3cdbd6f0bf6b3a0
+# da2f7b5e3e658e27 (the pre-#410 main) and is byte-identical to the response at
+# this branch head: ``git diff gh/main HEAD -- service/routers/v2.py`` shows the
+# basket route is untouched (only the ``search_products`` groups wiring changed).
+# Regenerate / verify with tests/gen_basket_baseline_410.py.
+BASKET_BASELINE_PATH = Path(__file__).parent / "fixtures" / "basket_baseline_410.json"
+
+# The sha256 of the normalised basket response (sorted keys, ensure_ascii=False)
+# above. Kept as an integrity check on the committed baseline: if the baseline
+# file is edited, this digest stops matching. Identical pre- and post-#410.
 BASKET_PIN_SHA256 = "a0d23cb900ac606656dd512c2096dbe12df76582f74b2ba2cfa7103963331f6e"
 
 
@@ -747,10 +755,13 @@ def test_basket_picks_are_byte_identical(monkeypatch):
     from service.config import settings
 
     # monkeypatch.setattr restores the setting after the test (no shared-state
-    # leak). Provenance of the pin below: measured identical at 33eaa9a
-    # (pre-#410, no grouping module) and aa99210 (post-#410) by running this
-    # same probe on both revisions — see the test module docstring and
-    # evidence/impl-410-cat8/ (untracked).
+    # leak). Provenance of the pin: the committed baseline
+    # ``tests/fixtures/basket_baseline_410.json`` was generated at gh/main
+    # 5127d8fee3cdbd6f0bf6b3a0da2f7b5e3e658e27 (the pre-#410 main) and is
+    # byte-identical to the response at this branch head — the basket route is
+    # untouched by #410 (``git diff gh/main HEAD -- service/routers/v2.py``
+    # shows only the ``search_products`` groups wiring). This test compares the
+    # live basket response against that committed baseline, not a bare constant.
     monkeypatch.setattr(settings, "v2_rate_limit_per_min", 100_000, raising=False)
     data = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     monkeypatch.setattr(v2, "_v2db", lambda: _basket_db(data))
@@ -764,9 +775,17 @@ def test_basket_picks_are_byte_identical(monkeypatch):
     assert out["items_requested"] == 30
     assert out["unknown_eans"] == []
     # The single clock-derived field (as_of) is normalised; every other byte
-    # of the basket response is pinned. Identical pre- and post-#410.
+    # of the basket response is pinned against the committed pre-change
+    # baseline. Identical pre- and post-#410.
     out["as_of"] = "PINNED"
     digest = hashlib.sha256(
         json.dumps(out, ensure_ascii=False, sort_keys=True).encode()
     ).hexdigest()
+    # Integrity check on the committed baseline itself, then the live response
+    # against that baseline.
+    baseline = json.loads(BASKET_BASELINE_PATH.read_text(encoding="utf-8"))
+    baseline_digest = hashlib.sha256(
+        json.dumps(baseline, ensure_ascii=False, sort_keys=True).encode()
+    ).hexdigest()
+    assert baseline_digest == BASKET_PIN_SHA256
     assert digest == BASKET_PIN_SHA256
