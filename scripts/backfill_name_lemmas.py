@@ -264,13 +264,21 @@ def _parse_affix(aff_path: Path) -> tuple[dict[str, list[Any]], dict[str, str]]:
                     name, num = rest.split("#", 1)
                     af_tag_map[num.strip()] = name.strip()
                 continue
-            parts = line.split()
+            # Luna BLOCK finding 3 on PR #396: a rule line is
+            # ``kind flag strip add condition [morph...]`` and may carry a
+            # trailing ``# comment`` — the LAST field is then the comment
+            # text, not the condition. The bundled hr_HR.aff proves it:
+            # ``SFX SX ci aca vci<TAB># Križevaca`` parsed the condition as
+            # "Križevaca" instead of "vci", so the rule never fired. Read
+            # the condition from the FIXED field position (index 4) after
+            # stripping everything from the first ``#`` onward.
+            code, _, _comment = line.partition("#")
+            parts = code.split()
             if parts and parts[0] in ("SFX", "PFX") and len(parts) >= 5:
                 # A class header is 4 fields (kind flag cross-product count);
                 # a rule is kind flag strip add condition [morph...] — the
-                # condition is the last field (a rule line may carry a
-                # trailing space).
-                cond = _parse_condition(parts[-1])
+                # condition is field index 4 regardless of any morph tail.
+                cond = _parse_condition(parts[4])
                 rules.setdefault(parts[1], []).append(
                     (parts[0], parts[2], parts[3], cond)
                 )
