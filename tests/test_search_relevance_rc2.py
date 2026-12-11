@@ -391,6 +391,8 @@ def test_278_product_tier_applies_before_candidate_truncation(t2b_api):
     # derived product the pre-fix MAX(tier) lift would return.
     rows = _search(t2b_api, "kava", limit=1)["products"]
     assert [row["ean"] for row in rows] == [_T2B_PLAIN_EAN], rows
+
+
 # --- Issue #279 (RC2-T3a): abbreviated multiword recall -------------------
 
 # The ACTUAL miss names from the 20261210 sweep: 23 "paprika mljevena"
