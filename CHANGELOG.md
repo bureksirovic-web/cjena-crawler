@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- RC3-T1 retail N/1 multiplier (issue #283, part of epic #266): a retail "N/1" name (e.g. "PIVO 0,5 L 6/1") now multiplies the measured name size for mass/volume goods instead of only wholesale channels; a feed quantity that is present but unreadable flags the pack disagreement instead of being silently dropped, and the slash convention never contradicts an unreadable quantity (±2 % conflict tolerance, Astra amendment).
 - RC3 metric tooling (issue #281, part of epic #266): `tools/unit_metric.py` recomputes the unit-price defect rate from the nightly replay with the unrounded ≤1 % gate and coverage accounting (COVERAGE_BASELINE_PCT is not a CLI knob), and `tools/replay_sweep.py` drives the replay; regression tests in `tests/test_unit_metric_tools.py`.
 - RC3 (#266): search and product detail derive the chain's unit price, base quantity, and unit from the same price-bearing listing. The API exposes its canonical pack, including evidence, quantity conflicts, and a wholesale-case flag. Declared single-piece sales and measured case totals use their respective denominators. Zero placeholders are excluded from price aggregates.
 
