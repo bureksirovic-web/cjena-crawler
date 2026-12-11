@@ -358,11 +358,12 @@ def _build_lookup_rows(cap: int) -> list[tuple[str, str]]:
     Dictionary headwords are already base forms, so lemmatising them yields
     only identity mappings (the bug this replaces). Instead each headword's
     morphological tag is expanded through the .aff rules into its inflected
-    surface forms. A generated surface is kept only when the dictionary
-    itself recognises it (``spell``), then folded onto the same diacritic
-    space the listing lemmas use. Identity, non-alphabetic and duplicate
-    surfaces are dropped; the result is capped so the query-time load stays
-    bounded. Pure Python + hunspell — no CLASSLA model needed.
+    surface forms. A generated surface is kept when the dictionary recognises
+    it in EITHER its raw or its ``fold_name`` form (``spell``), and is stored
+    under its ``fold_name`` key — the same diacritic space the listing lemmas
+    and the query side use. Identity, non-alphabetic and duplicate surfaces
+    are dropped; the result is capped so the query-time load stays bounded.
+    Pure Python + hunspell — no CLASSLA model needed.
     """
     dic_path = _dictionary_path()
     aff_path = _affix_path()
@@ -400,9 +401,26 @@ def _build_lookup_rows(cap: int) -> list[tuple[str, str]]:
                 continue
             for flag in _flag_chunks(tag, af_tag_map):
                 for surface in _expand_headword(head.lower(), flag, rules):
-                    if checker is not None and not checker.spell(surface):
-                        continue
                     folded = fold_name(surface)
+                    # Luna BLOCK on PR #396: validate in the SAME
+                    # normalization space the surface is stored and queried
+                    # in. hunspell's ICONV folds accented vowels but not the
+                    # Croatian diacritics (č ć š ž đ), so spell(raw) rejected
+                    # surfaces whose folded key is a dictionary word (e.g.
+                    # "babića" fails spell while its fold "babica" is a
+                    # dictionary word) and the row never reached the lookup.
+                    # Accept when the dictionary recognises the surface in
+                    # EITHER space: never rejects a valid de-accented lookup,
+                    # never accepts garbage (both branches require a
+                    # dictionary hit). The stored key stays fold_name(surface)
+                    # — the space service/lemma_lookup.py folds query tokens
+                    # into. Fold-only validation would instead lose the
+                    # ~323k raw-valid surfaces whose fold is not a dictionary
+                    # word (e.g. "abače" -> "abace"), so raw is checked too.
+                    if checker is not None and not (
+                        checker.spell(surface) or checker.spell(folded)
+                    ):
+                        continue
                     if (
                         not folded.isalpha()
                         or len(folded) < 2
