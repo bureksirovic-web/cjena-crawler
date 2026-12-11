@@ -142,8 +142,13 @@ leaves:
   - {id: pice.energetska, name: Energetska i sportska pića, parent: pica, unit: l, inc: [energetsko pice, red bull, monster, burn, powerade, isostar, izotonik], exc: []}
   - {id: pice.sirup, name: Sirupi, parent: pica, unit: l, inc: [sirup, sirup za razrjedivanje, bazga sirup], exc: [za kasalj, ljekovit, kasalj]}
   # --- Alkohol
-  - {id: alk.pivo, name: Pivo, parent: alkohol, unit: l, inc: [pivo, lager, ozujsko, karlovacko, pan pivo, radler, svijetlo pivo, tamno pivo, craft beer], exc: [bezalkoholno pivo, sampon]}
-  - {id: alk.pivo_bez, name: Bezalkoholno pivo, parent: alkohol, unit: l, inc: [bezalkoholno pivo, pivo 0.0, alcohol free], exc: []}
+  # Luna review (PR #414 finding 3): real catalog zero-alc beer names carry
+  # "BEZALKOHOLNO" trailing, "0,0%"/"0.0%" (never adjacent to "pivo"), so
+  # the veto uses the bare markers; alk.pivo_bez claims them via its own
+  # inc, with wine/rakija/liker/cider vetoes so "bezalkoholno vino" stays
+  # alk.vino. Measured rows: top10k 11266, 24022, 25733, 37823, 47745, 56264.
+  - {id: alk.pivo, name: Pivo, parent: alkohol, unit: l, inc: [pivo, lager, ozujsko, karlovacko, pan pivo, radler, svijetlo pivo, tamno pivo, craft beer], exc: [bezalkoholno pivo, bezalkoholno, "pivo 0,0", pivo 0.0, "0,0%", 0.0%, sampon]}
+  - {id: alk.pivo_bez, name: Bezalkoholno pivo, parent: alkohol, unit: l, inc: [bezalkoholno pivo, "pivo 0,0", pivo 0.0, alcohol free, bezalkoholno, "0,0%", 0.0%], exc: [vino, rakija, liker, pice]}
   - {id: alk.vino, name: Vino, parent: alkohol, unit: l, inc: [vino, grasevina, malvazija, plavac, merlot, cabernet, frankovka, pjenusac, prosek, rose vino, crno vino, bijelo vino], exc: [ocat, sapun, vinski ocat]}
   - {id: alk.zestoko, name: Žestoka pića i likeri, parent: alkohol, unit: l, inc: [rakija, travarica, sljivovica, viljamovka, vodka, votka, gin, rum, whisky, viski, liker, pelinkovac, jägermeister, jagermeister, konjak, brandy], exc: [bombon, cokolad, aroma]}
   # --- Smrznuto

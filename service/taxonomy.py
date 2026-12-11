@@ -30,6 +30,8 @@ direct declaration is a deliberate follow-up, not this ticket.
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -220,6 +222,19 @@ def validate_taxonomy(data: object) -> None:
         unknown = set(flags_raw) - ALLOWED_FLAGS
         if unknown:
             raise TaxonomyError(f"leaf {lid!r}: unknown flags {sorted(unknown)}")
+        # Catch-all contract (Luna review, PR #414 finding 1): the leaf
+        # `ostalo` is self-parented and non_food by design; any other
+        # parent/flag combination is a contract violation.
+        if lid == CATCH_ALL_LEAF_ID:
+            if parent_id != CATCH_ALL_LEAF_ID:
+                raise TaxonomyError(
+                    f"leaf {lid!r}: catch-all parent must be {CATCH_ALL_LEAF_ID!r}, "
+                    f"got {parent_id!r}"
+                )
+            if "non_food" not in flags_raw:
+                raise TaxonomyError(
+                    f"leaf {lid!r}: catch-all must carry the non_food flag"
+                )
         leaves[lid] = Leaf(
             id=lid,
             name=_require_str(row.get("name"), f"{where}.name"),
@@ -284,3 +299,68 @@ def all_leaves() -> tuple[Leaf, ...]:
 def leaves_for_parent(parent_id: str) -> tuple[Leaf, ...]:
     """Module-level lookup: every leaf under this parent, in file order."""
     return get_taxonomy().leaves_for_parent(parent_id)
+
+
+# ---------------------------------------------------------------------------
+# Phrase-aware matching (Luna review, PR #414 finding 2). The generic inc
+# phrase "sok" on pice.sok would otherwise claim cosmetic names like
+# "SOK ZA KOSU"; the exc veto plus word-boundary matching prevents that.
+# Semantics mirror the measured prototype (scripts-cat/classify.py):
+# lowercase, NFKD diacritic-fold (combining marks stripped, đ→d), and
+# collapse every run of characters outside [a-z0-9&%.,] to a single space.
+# A phrase matches when it occurs at a word boundary (start of string or
+# after a space); exc phrases are vetoes.
+# ---------------------------------------------------------------------------
+
+_FOLD_KEEP = re.compile(r"[^a-z0-9&%.,]+")
+
+
+def fold_name(text: str) -> str:
+    """Fold a product name or phrase to the matching alphabet."""
+    s = unicodedata.normalize("NFKD", (text or "").lower())
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    s = s.replace("đ", "d")
+    return _FOLD_KEEP.sub(" ", s).strip()
+
+
+def _phrase_at_word_boundary(phrase: str, folded_name: str) -> bool:
+    """True when the folded phrase occurs in the folded name at a word
+    boundary (string start or after a space). Croatian morphology is
+    tolerant: a phrase may be a prefix of a word ("sok" in "sokovi")."""
+    folded_phrase = fold_name(phrase)
+    if not folded_phrase:
+        return False
+    return re.search(r"(?:^| )" + re.escape(folded_phrase), folded_name) is not None
+
+
+def matches_leaf(leaf: Leaf, name: str) -> bool:
+    """True when `name` matches `leaf`: at least one inc phrase at a word
+    boundary AND no exc phrase at a word boundary (exc = veto)."""
+    folded = fold_name(name)
+    if not any(_phrase_at_word_boundary(p, folded) for p in leaf.inc):
+        return False
+    return not any(_phrase_at_word_boundary(p, folded) for p in leaf.exc)
+
+
+def classify_name(name: str) -> str | None:
+    """Best leaf for a product name: the longest matched inc phrase wins
+    (taxonomy header: "longer match wins"); ties break to file order.
+    Returns the leaf id, or None when nothing matches — the consumer then
+    falls back to the catch-all `ostalo`. No retailer-category gate here:
+    the hard food/non-food gate is the consumer's job (contract)."""
+    folded = fold_name(name)
+    best: tuple[int, int] | None = None
+    best_id: str | None = None
+    for order, leaf in enumerate(get_taxonomy().all_leaves()):
+        # exc = veto: any exc phrase at a word boundary rejects the leaf.
+        if any(_phrase_at_word_boundary(p, folded) for p in leaf.exc):
+            continue
+        hits = [
+            len(fold_name(p)) for p in leaf.inc if _phrase_at_word_boundary(p, folded)
+        ]
+        if not hits:
+            continue
+        key = (-max(hits), order)
+        if best is None or key < best:
+            best, best_id = key, leaf.id
+    return best_id

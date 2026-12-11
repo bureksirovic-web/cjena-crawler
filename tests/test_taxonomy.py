@@ -24,11 +24,13 @@ Prove: ``uv run pytest tests/test_taxonomy.py -q``
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 
 import pytest
 import yaml
 
+import service.taxonomy as tx
 from service.taxonomy import (
     ALLOWED_UNITS,
     TaxonomyError,
@@ -212,3 +214,92 @@ def test_loader_rejects_bad_documents(tmp_path: Path) -> None:
     write_and_load(dangling_parent)
     write_and_load(bad_unit)
     write_and_load(empty_inc)
+
+
+# ---------------------------------------------------------------------------
+# Luna review round on PR #414 (head f5312de) — findings 1-3, red-pin
+# discipline: each failing test was written FIRST against the pre-fix head.
+# ---------------------------------------------------------------------------
+
+# Measured zero-alcohol beer names (top10k.csv rows 11266, 24022, 25733,
+# 37823, 47745, 56264): the markers are "0,0%", "0.0%" and a trailing
+# "BEZALKOHOLNO" — never adjacent to "pivo", so adjacency-only phrases
+# cannot veto them.
+ZERO_ALC_BEER_NAMES = [
+    "N-PIVO OŽUJSKO 0.50L BEZALKOHOLNO -20/1- COOL ( POVRATNA AMBALAŽA )",
+    "PIVO HEINEKEN 0,0% 0,33L SLEEK PLOČEVINKA",
+    "PIVO KARLOVAČKO 0,0% 0,50 L POV. AMB. HEIN",
+    "PIVO STAROPRAMEN 0.0% LIMENKA 0.50 (24)",
+    "N-*PIVO CORONA CERO 0.33L -24/1- 0.0%ALC BOCA",
+]
+
+
+# --- Finding 1: the catch-all leaf must be self-parented and non_food ------
+
+
+def test_catch_all_with_wrong_parent_is_rejected(doc: dict) -> None:
+    mutated = copy.deepcopy(doc)
+    for leaf in mutated["leaves"]:
+        if leaf["id"] == "ostalo":
+            # "osnovne" is a real declared parent, so the ONLY rule that can
+            # reject this mutation is the catch-all self-parent rule.
+            leaf["parent"] = "osnovne"
+    with pytest.raises(TaxonomyError):
+        tx.validate_taxonomy(mutated)
+
+
+def test_catch_all_without_non_food_flag_is_rejected(doc: dict) -> None:
+    mutated = copy.deepcopy(doc)
+    for leaf in mutated["leaves"]:
+        if leaf["id"] == "ostalo":
+            leaf["flags"] = []
+    with pytest.raises(TaxonomyError):
+        tx.validate_taxonomy(mutated)
+
+
+def test_committed_catch_all_satisfies_self_parent_and_non_food() -> None:
+    leaf = get_leaf("ostalo")
+    assert leaf is not None
+    assert leaf.parent == "ostalo"
+    assert "non_food" in leaf.flags
+
+
+# --- Finding 2: "SOK ZA KOSU" must not match pice.sok ----------------------
+
+
+def test_sok_za_kosu_does_not_match_pice_sok() -> None:
+    leaf = get_leaf("pice.sok")
+    assert leaf is not None
+    assert tx.matches_leaf(leaf, "SOK ZA KOSU") is False
+    assert tx.classify_name("SOK ZA KOSU") != "pice.sok"
+
+
+def test_sok_od_naranca_still_matches_pice_sok() -> None:
+    # Positive control: the generic "sok" inc must still claim real juice.
+    assert tx.classify_name("SOK OD NARANČE") == "pice.sok"
+    assert tx.classify_name("SOK") == "pice.sok"
+
+
+# --- Finding 3: zero-alcohol beer must not match alk.pivo ------------------
+
+
+@pytest.mark.parametrize("name", ZERO_ALC_BEER_NAMES)
+def test_zero_alcohol_beer_is_not_plain_pivo(name: str) -> None:
+    leaf = get_leaf("alk.pivo")
+    assert leaf is not None
+    assert tx.matches_leaf(leaf, name) is False, f"{name!r} must not match alk.pivo"
+    assert tx.classify_name(name) == "alk.pivo_bez", (
+        f"{name!r} must classify as alk.pivo_bez"
+    )
+
+
+def test_bezalkoholno_pivo_precedence_pinned() -> None:
+    # Both alk.pivo ("pivo") and alk.pivo_bez ("bezalkoholno pivo") match;
+    # the longer phrase must win (taxonomy header: "longer match wins").
+    assert tx.classify_name("BEZALKOHOLNO PIVO") == "alk.pivo_bez"
+
+
+def test_plain_beer_still_matches_alk_pivo() -> None:
+    # Positive control: the veto must not swallow regular beer.
+    assert tx.classify_name("PIVO OŽUJSKO 0,5 L") == "alk.pivo"
+    assert tx.classify_name("KARLOVAČKO PIVO 0,33L") == "alk.pivo"

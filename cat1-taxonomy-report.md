@@ -96,3 +96,63 @@ orchestrator can re-pop whenever it needs those WIP changes.
   filed, no open PR fixing it yet). Until #413 is resolved, `lane-done` cannot print DONE on this
   rig even with a green PR. This lane's own checks and the PR's CI are green.
 - No other blockers.
+---
+
+# Luna review round — PR #414 (2026-12-11)
+
+Luna reviewed head `f5312de` and posted **VERDICT: FIX** with 3 findings. All three fixed
+with red-pin discipline (failing test written FIRST, confirmed RED against the pre-fix head,
+then fixed to GREEN). No new PR; same branch `lane/cat1-taxonomy`, same PR #414.
+
+## Finding 1 — catch-all `ostalo` must be self-parented AND non_food
+`validate_taxonomy()` accepted a leaf named `ostalo` with ANY parent, while `load_taxonomy()`
+and `leaves_for_parent("ostalo")` treat it as a child of the `ostalo` parent.
+- **RED:** `test_catch_all_with_wrong_parent_is_rejected` (mutates `ostalo.parent` to a real
+  declared parent `osnovne`, so the ONLY rule that can reject is the self-parent rule) and
+  `test_catch_all_without_non_food_flag_is_rejected` (drops the `non_food` flag). Both failed
+  against the pre-fix head.
+- **FIX:** `validate_taxonomy()` now requires `leaf.id == "ostalo"` ⇒ `parent == "ostalo"` AND
+  `"non_food" in flags`; any other combination raises `TaxonomyError`.
+- **GREEN:** both rejection tests pass; `test_committed_catch_all_satisfies_self_parent_and_non_food`
+  pins the committed data.
+
+## Finding 2 — "SOK ZA KOSU" must not match `pice.sok`
+The generic `sok` inc on `pice.sok` would claim cosmetic names like "sok za kosu" (hair juice).
+- **RED:** `test_sok_za_kosu_does_not_match_pice_sok` failed against the pre-fix head (no matcher
+  existed; `classify_name` was absent ⇒ AttributeError, i.e. RED for the right reason: the
+  protection did not exist).
+- **FIX:** added a phrase-aware matcher to `service/taxonomy.py` — `fold_name` (NFKD, diacritic
+  strip, `đ`→`d`, collapse non-`[a-z0-9&%.,]` runs to a single space), `matches_leaf` (≥1 inc at a
+  word boundary AND 0 exc at a word boundary; exc = veto), and `classify_name` (longest matched inc
+  phrase wins, ties to file order, returns leaf id or None → consumer falls back to `ostalo`).
+  Semantics mirror the measured prototype `scripts-cat/classify.py`. The existing `sok za kosu` exc
+  phrase on `pice.sok` now actually vetoes.
+- **GREEN:** "SOK ZA KOSU" → None (catch-all), positive controls "SOK OD NARANČE"/"SOK" → `pice.sok`.
+
+## Finding 3 — zero-alcohol beer must not match `alk.pivo`; `alk.pivo_bez` wins
+Measured leak: top10k row 37823 "N-PIVO OŽUJSKO 0.50L BEZALKOHOLNO" (retailer_cat PIVO). The real
+catalog markers are a TRAILING "BEZALKOHOLNO", "0,0%" and "0.0%" — never adjacent to "pivo" — so an
+adjacency-only phrase cannot veto them.
+- **RED:** the 5 `test_zero_alcohol_beer_is_not_plain_pivo` params (the 6 measured zero-alc beer
+  names, verbatim) + `test_bezalkoholno_pivo_precedence_pinned` failed against the pre-fix head.
+- **FIX (`data/taxonomy.yaml`):** `alk.pivo` exc gains the bare markers `bezalkoholno`, `"pivo 0,0"`,
+  `pivo 0.0`, `"0,0%"`, `0.0%` (kept `bezalkoholno pivo`, `sampon`); `alk.pivo_bez` inc claims them
+  (`bezalkoholno`, `"0,0%"`, `0.0%`, plus the original `bezalkoholno pivo`/`pivo 0,0`/`pivo 0.0`/
+  `alcohol free`) with exc vetoes `vino`/`rakija`/`liker`/`pice` so "bezalkoholno vino" stays
+  `alk.vino` and "BEZALKOHOLNO PIĆE" (juice, e.g. the COOL line) is not claimed as beer. Precedence:
+  `alk.pivo_bez`'s longer phrase wins over `alk.pivo` for zero-alc names.
+- **GREEN:** all 6 measured zero-alc beer names → `alk.pivo_bez`; "BEZALKOHOLNO PIVO" → `alk.pivo_bez`;
+  regular beer ("PIVO OŽUJSKO 0,5 L", "KARLOVAČKO PIVO") → `alk.pivo`. No new Croatian labels added.
+
+## Checks (this round)
+| check | command | result |
+|---|---|---|
+| taxonomy tests | `uv run pytest tests/test_taxonomy.py -q` | **25 passed** (RED evidence: `evidence/cat1-taxonomy/pytest-red-luna.txt`, 11 failed / 14 passed pre-fix) |
+| ruff check | `uv run --frozen ruff check service/taxonomy.py tests/test_taxonomy.py` | All checks passed |
+| ruff format | `uv run --frozen ruff format --check …` | clean (after `ruff format`) |
+| ty | `uv run --frozen ty check service/taxonomy.py tests/test_taxonomy.py` | All checks passed |
+
+Owned globs touched: `data/taxonomy.yaml`, `service/taxonomy.py`, `tests/test_taxonomy.py`,
+`CHANGELOG.md`, `cat1-taxonomy-report.md`, `evidence/cat1-taxonomy/pytest-red-luna.txt`.
+`docs/contracts/categories.md` unchanged this round (no contract-point change; the matcher and the
+catch-all rule are already covered by the contract's consumer list and quarantine rule).
