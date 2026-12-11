@@ -157,6 +157,9 @@ def _scripted_basket_db(price_rows):
                     {"id": 202, "chain_id": 1, "product_id": 501},
                 ],
             ),
+            # cjena-crawler#285: the basket's chain-minimum parity fetch
+            # resolves listing chain_ids to chain codes via this query.
+            ("SELECT id, code FROM public.chains", [{"id": 1, "code": "stu"}]),
             ("FROM public.prices", price_rows),
         ]
     )
@@ -239,10 +242,23 @@ class TestBasketEndpointShapeUnchanged:
                 "regular_price",
                 "special_price",
                 "price_date",
+                # Additive keys sanctioned by cjena-crawler#285 (RC3-T3a):
+                # the canonical pack fields, computed from the listing's
+                # name/quantity/unit. This fixture's listings carry no pack
+                # inputs, so they honestly project as null (no invented
+                # value) — the search path does the same for untrusted packs.
+                "unit_price_min",
+                "unit",
+                "base_quantity",
+                "canonical_pack",
                 "offer_scope",
                 "distance_km",
                 "town_name",
             }
+            assert item["unit_price_min"] is None
+            assert item["unit"] is None
+            assert item["base_quantity"] is None
+            assert item["canonical_pack"] is None
             assert item["price"] == 3.5
             assert item["special_price"] == 3.5
             assert item["price_date"] == "2026-12-07"
