@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
@@ -47,6 +48,8 @@ __all__ = [
     "store_municipality",
     "adjacent_municipalities",
     "stores_in_municipality",
+    "adjacent_store_keys",
+    "normalize_municipality_name",
 ]
 
 #: Environment variable naming the artifact path (deployments set this to the
@@ -56,6 +59,33 @@ ARTIFACT_ENV_VAR = "CJENA_OSM_MUNICIPALITY_JSON"
 _DEFAULT_ARTIFACT = (
     Path(__file__).resolve().parent.parent / "data" / "osm_municipality.json"
 )
+
+#: Administrative prefixes a municipality name may carry, from either the
+#: town registry's ``municipality`` column ("Grad Zagreb", "Općina ...") or the
+#: OSM admin_level=7 polygon names ("Grad Zagreb", "Općina ..."). Stripped by
+#: :func:`normalize_municipality_name` so the two name spaces can be matched.
+#: Same prefix set the SQL-side settlement scope strips (v2._town_settlements_sql).
+_MUNI_PREFIX_RE = re.compile(
+    r"^(Grad |Općina |Town of |Municipality of )", re.IGNORECASE
+)
+
+
+def normalize_municipality_name(name: Any) -> str | None:
+    """Canonical MATCHING key for a municipality name (#313 part 2).
+
+    The town registry's ``municipality`` column and the OSM admin_level=7
+    polygon names live in different name spaces: the registry mostly stores
+    the bare name ("Zagreb", "Bakar") while OSM carries the administrative
+    prefix ("Grad Zagreb", "Grad Bakar"). This strips the prefix
+    (case-insensitive), trims whitespace and casefolds, giving the shared
+    lowercase key the nearby widening matches on. Verified safe on the OSM
+    extract: no two distinct admin_level=7 names casefold to the same key
+    (0 collisions over 556 polygons), so casefolding only ever adds matches.
+    ``None`` for an empty/absent/non-string name.
+    """
+    if not isinstance(name, str) or not name.strip():
+        return None
+    return _MUNI_PREFIX_RE.sub("", name.strip()).strip().casefold() or None
 
 
 def resolve_artifact_path(path: str | Path | None = None) -> Path:
@@ -146,6 +176,54 @@ def stores_in_municipality(
     out = set()
     for key, row in art.get("assignment", {}).items():
         if row.get("municipality") == municipality:
+            out.add(key)
+    return out
+
+
+def adjacent_store_keys(
+    municipality: str, artifact: dict[str, Any] | None = None
+) -> set[str]:
+    """Store keys assigned to municipalities polygon-adjacent to ``municipality``.
+
+    The nearby lookup's widening input (cjena-crawler#313 part 2): the union
+    of the stores in every municipality whose boundary is polygon-adjacent to
+    ``municipality``. The town's OWN municipality is excluded (the town scope
+    and the 20 km radius already cover those). Empty set for an unknown
+    municipality: the caller then keeps the unchanged ring behaviour
+    (fail-open).
+
+    Matching is NORMALIZATION-AWARE (:func:`normalize_municipality_name`):
+    the query name and every artifact municipality name are reduced to the
+    shared canonical key before comparing, so a registry name ("Zagreb")
+    matches the OSM polygon name the artifact stores ("Grad Zagreb") and
+    vice versa. Measured on the 20261210 sweep + the OSM extract: 6,339 of
+    6,789 towns with a municipality value (93.4 %) resolve to an OSM name
+    after normalization; the rest resolve to the empty set and fail open.
+    """
+    art = artifact if artifact is not None else load_artifact()
+    target = normalize_municipality_name(municipality)
+    if target is None:
+        return set()
+    # Symmetric closure over the adjacency list, on normalized names.
+    adj_norm: set[str] = set()
+    for pair in art.get("adjacency", []):
+        if len(pair) != 2:
+            continue
+        a = normalize_municipality_name(pair[0])
+        b = normalize_municipality_name(pair[1])
+        if a is None or b is None:
+            continue
+        if a == target:
+            adj_norm.add(b)
+        elif b == target:
+            adj_norm.add(a)
+    if not adj_norm:
+        return set()
+    # Union of the stores whose municipality normalizes into the adjacent set.
+    out: set[str] = set()
+    for key, row in art.get("assignment", {}).items():
+        muni = row.get("municipality")
+        if isinstance(muni, str) and normalize_municipality_name(muni) in adj_norm:
             out.add(key)
     return out
 
