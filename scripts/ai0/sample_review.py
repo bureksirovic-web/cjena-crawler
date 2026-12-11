@@ -142,7 +142,12 @@ __all__ = [
 #: DISTINCT strata into one key, mixing their items and review decisions
 #: (Luna round-7 finding on #394, head 8db62d7b). JSON encoding naturally
 #: keeps ``null`` distinct from ``""``, so the category is encoded as-is.
-SAMPLE_REVIEW_VERSION = "9"
+#: v10: nested numeric schema fields reject non-finite floats — ``NaN`` /
+#: ``Infinity`` satisfy the ``number``/``integer`` TYPE but are not valid
+#: JSON, so ``json.dumps`` would emit the bare tokens into the packet and
+#: publishable data; ``math.isfinite`` rejects them before retention
+#: (Luna round-8 finding on #394, head 819712b).
+SAMPLE_REVIEW_VERSION = "10"
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
@@ -377,6 +382,9 @@ def _nested_value_ok(sub_key: str, sub_value: Any, types: list[str]) -> bool:
 
     - type: the value is an instance of at least one listed JSON type
       (``null`` is its own type; booleans never count as numbers);
+    - content (numbers): a FINITE number — ``NaN``/``Infinity`` satisfy
+      the type but are not valid JSON, so they are rejected before being
+      retained (Luna round-8 finding on #394);
     - content (strings): a single token (≤3 words, the contract rule 9
       token rule — a sentence is not publishable) and, for ``unit``, a
       member of the closed unit set {kg, l, kom} (validate.py rule 3).
@@ -390,6 +398,13 @@ def _nested_value_ok(sub_key: str, sub_value: Any, types: list[str]) -> bool:
         if isinstance(sub_value, py_types) and not (
             json_type in ("number", "integer") and isinstance(sub_value, bool)
         ):
+            # Luna round-8 finding on #394 (head 819712b): a non-finite
+            # float (NaN / Infinity) satisfies the number/integer TYPE but
+            # is not valid JSON — json.dumps emits the bare tokens NaN /
+            # Infinity, which no strict parser accepts. Reject it here so it
+            # is never retained in the packet / publishable data.
+            if json_type in ("number", "integer") and not math.isfinite(sub_value):
+                return False
             if json_type == "string":
                 # The shared token rule (contract rule 9), then the
                 # closed unit set (validate.py rule 3).

@@ -260,6 +260,40 @@ def test_packet_drops_malformed_nested_values() -> None:
     assert "yes" not in json.dumps(pub, ensure_ascii=False)
 
 
+def test_packet_drops_nonfinite_numbers() -> None:
+    """Luna round-8 finding on #394 (head 819712b): a numeric schema
+    field carrying a non-finite float (``NaN`` / ``Infinity``) must be
+    REJECTED, not retained. ``_nested_value_ok`` accepted them because
+    they satisfy the ``number`` TYPE, but ``json.dumps`` then emits the
+    non-standard bare tokens ``NaN`` / ``Infinity`` into the packet and
+    the publishable data — which no strict JSON parser accepts. A
+    non-finite number is rejected with ``math.isfinite`` before it is
+    retained; finite numbers and integers are kept."""
+    proposal = {
+        "pack": {
+            "qty": float("nan"),  # non-finite number — must drop
+            "unit": "l",
+            "multipack": None,
+        },
+        "variant": {
+            "fat_pct": float("inf"),  # non-finite number — must drop
+            "washes": 3,  # finite integer — keep
+        },
+    }
+    entry = make_entry("konzum", "mliječni proizvodi", 0.95, "x-nf", proposal=proposal)
+    packet = make_packet([entry], rate=1.0, seed=5)
+    pub = json.loads(packet.jsonl)["publishable"]
+    assert "qty" not in pub["pack"]  # NaN dropped, not retained
+    assert "fat_pct" not in pub["variant"]  # Infinity dropped, not retained
+    assert pub["variant"] == {"washes": 3}  # finite value kept
+
+    # The emitted packet must be strict JSON: no bare NaN/Infinity tokens.
+    def _reject_constant(name: str) -> None:
+        raise ValueError(f"non-standard JSON constant in packet: {name}")
+
+    json.loads(packet.jsonl, parse_constant=_reject_constant)
+
+
 def test_packet_drops_prose_in_allowed_nested_string_key() -> None:
     """A schema-valid TYPE can still be prose: ``unit`` is a string per
     schema, but a multi-word sentence is not a publishable token (the
