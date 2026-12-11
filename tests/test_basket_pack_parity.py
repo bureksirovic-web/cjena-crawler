@@ -282,6 +282,47 @@ def _dag_db() -> BasketDB:
 
 
 # ---------------------------------------------------------------------------
+# Luna FIX on PR #383 (head 0d40ff4): the basket divides by the row's OWN
+# effective price (store scope), NOT by the chain minimum. This is deliberate:
+# the design keeps the basket item's ``price`` meaning (the store's price), so
+# ``unit_price_min`` must stay consistent with that same ``price`` — the
+# invariant ``unit_price_min * base_quantity == price`` holds for the item.
+# Search shows the chain MINIMUM (the cheapest offer); the two agree for the
+# cheapest store and differ (by design) for a pricier one. Pinned here so the
+# store-scope choice cannot silently flip to the chain minimum.
+# ---------------------------------------------------------------------------
+
+
+def test_basket_unit_price_follows_the_rows_own_eff_price_not_chain_min():
+    # eff_price 3.00 is deliberately NOT the listing's chain minimum (the egg
+    # listing's measured min is 0.14). The basket must divide by the row's own
+    # eff_price — the store's price — not by some chain-minimum.
+    v2 = _load_v2()
+    cp = {"name": NAME, "quantity": "1.00 ko", "unit": "ko"}
+    row = {
+        "eff_price": Decimal("3.00"),
+        "special_price": None,
+        "price": Decimal("3.00"),
+    }
+    fields = v2._pack_parity_fields(
+        cp, chain_code="konzum", price_row=row, product_name=None
+    )
+    # base_quantity is 1 for this per-piece listing, so unit_price_min == eff.
+    assert fields["base_quantity"] == pytest.approx(1)
+    assert fields["unit_price_min"] == pytest.approx(3.00)
+    # The invariant: unit_price_min * base_quantity == the row's own eff_price.
+    assert fields["unit_price_min"] * fields["base_quantity"] == pytest.approx(
+        float(row["eff_price"])
+    )
+    # A NULL eff_price yields a NULL unit_price_min (no invented division).
+    row_null = {"eff_price": None, "special_price": None, "price": None}
+    fields_null = v2._pack_parity_fields(
+        cp, chain_code="konzum", price_row=row_null, product_name=None
+    )
+    assert fields_null["unit_price_min"] is None
+
+
+# ---------------------------------------------------------------------------
 # Shape guards: additive keys must not disturb the existing basket shape.
 # ---------------------------------------------------------------------------
 
