@@ -263,6 +263,11 @@ class PrimapharmeCrawler(BaseCrawler):
         )
         return store
 
+    @staticmethod
+    def _normalize_time(time: str) -> str:
+        """Normalize a zero-padded HHMM or HHMMSS time to HHMMSS."""
+        return time.ljust(6, "0") if len(time) == 4 else time
+
     def parse_index(self, html: str, date: datetime.date) -> list[str]:
         """
         Find the day's file for each branch on the index page.
@@ -315,9 +320,13 @@ class PrimapharmeCrawler(BaseCrawler):
 
             number = m["number"]
             previous = best.get(number)
-            # Times are zero-padded HHMM (old form: HHMMSS); compare on the
-            # leading HHMM so the two forms sort correctly against each other.
-            if previous is None or m["time"][:4] > previous[0][:4]:
+            # Times are zero-padded HHMM (old form: HHMMSS); normalize to a
+            # full HHMMSS timestamp (four digits = HHMM00) so the two forms
+            # sort correctly against each other AND a same-minute pair with
+            # different seconds does not keep the earlier-published link.
+            if previous is None or self._normalize_time(
+                m["time"]
+            ) > self._normalize_time(previous[0]):
                 best[number] = (m["time"], self.INDEX_URL + quote(decoded, safe="-._"))
 
         if not best:

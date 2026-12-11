@@ -148,6 +148,37 @@ def test_parse_index_no_files_for_date(crawler):
         crawler.parse_index(INDEX_MULTI, datetime.date(2026, 12, 12))
 
 
+def test_parse_index_same_minute_later_timestamp_wins(crawler):
+    # Luna review round 1 on PR #457: two files of the same branch in the
+    # same minute must be ordered by the full timestamp, not by HHMM alone.
+    # The later-published link wins whether the times are six digits
+    # (061502 vs 061545) or mixed (a four-digit 0615 normalizes to 061500
+    # and loses to 061502).
+    html = """
+    <html><body>
+    <a href="?prikazi=333_Ljekarna_D-4_04_001_20261211_061545.xml">later</a>
+    <a href="?prikazi=333_Ljekarna_D-4_04_001_20261211_061502.xml">earlier</a>
+    </body></html>
+    """
+    urls = crawler.parse_index(html, datetime.date(2026, 12, 11))
+    assert urls == [
+        "https://primapharme.hr/sidrene_cijene/"
+        "333_Ljekarna_D-4_04_001_20261211_061545.xml"
+    ]
+
+    html_mixed = """
+    <html><body>
+    <a href="?prikazi=444_Ljekarna_E-5_05_Roba_001_20261211_0615.xml">four-digit</a>
+    <a href="?prikazi=444_Ljekarna_E-5_05_Roba_001_20261211_061502.xml">six-digit</a>
+    </body></html>
+    """
+    urls_mixed = crawler.parse_index(html_mixed, datetime.date(2026, 12, 11))
+    assert urls_mixed == [
+        "https://primapharme.hr/sidrene_cijene/"
+        "444_Ljekarna_E-5_05_Roba_001_20261211_061502.xml"
+    ]
+
+
 def test_barcode_precedence_and_chain_fallback(crawler):
     # A row with a valid EanBarkod keeps it even though Barkod carries a
     # leading zero; a row with only an invalid Barkod gets the chain SKU
