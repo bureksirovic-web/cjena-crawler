@@ -105,7 +105,9 @@ __all__ = [
 #: v2: the tightened gate contract — every decision must be bound to the
 #: trusted digest before the stratum is counted (Luna finding on #394,
 #: head 33694d9); an invalidly bound decision voids the stratum.
-SAMPLE_REVIEW_VERSION = "2"
+#: v3: make_packet rejects duplicate item identities within a stratum
+#: before sampling (Luna finding on #394, head c9110ef).
+SAMPLE_REVIEW_VERSION = "3"
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
@@ -464,6 +466,13 @@ def make_packet(
     ``seed`` set the selection (and therefore the packet bytes) is
     deterministic: same seed → same bytes. Returns a :class:`Packet`
     whose ``sha256`` fingerprints the JSONL bytes.
+
+    Item identities must be UNIQUE within a stratum (Luna finding on
+    #394, head c9110ef): a duplicate identity inside one stratum raises
+    ``ValueError`` BEFORE sampling — sampling by identity would collapse
+    duplicates and the packet could carry duplicate review items. The
+    same identity in two DIFFERENT strata is allowed (two distinct
+    reviews; mirrors the gate's per-stratum uniqueness contract).
     """
     if isinstance(rate, bool) or not isinstance(rate, (int, float)):
         raise ValueError(f"rate must be a number, got {rate!r}")
@@ -476,10 +485,26 @@ def make_packet(
     rng = random.Random(seed)
 
     strata: dict[str, list[dict[str, Any]]] = {}
+    seen_identities: dict[str, set[str]] = {}
     for entry in entries:
-        strata.setdefault(_stratum_key(entry["chain"], entry["category"]), []).append(
-            entry
-        )
+        key = _stratum_key(entry["chain"], entry["category"])
+        # Luna finding on #394 (head c9110ef): identity uniqueness is
+        # validated WITHIN each stratum BEFORE sampling — sampling by
+        # identity collapses duplicates in ``selected_ids`` (keyed by
+        # identity), so one sampled identity could include multiple rows
+        # and the packet would carry duplicate review items. Fail-closed:
+        # a duplicate inside one stratum raises ValueError. The SAME
+        # identity in two DIFFERENT strata is two distinct reviews (the
+        # gate's per-stratum uniqueness contract applies here too).
+        identities = seen_identities.setdefault(key, set())
+        if entry["identity"] in identities:
+            raise ValueError(
+                f"validated entry: duplicate identity {entry['identity']!r} in "
+                f"stratum {key!r} — items must be DISTINCT within a stratum; "
+                "duplicates are rejected before sampling"
+            )
+        identities.add(entry["identity"])
+        strata.setdefault(key, []).append(entry)
 
     jsonl_lines: list[str] = []
     stratum_summary: list[str] = []

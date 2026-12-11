@@ -382,6 +382,37 @@ def test_packet_malformed_entry_fails_closed() -> None:
         make_packet([{"confidence": 0.9}], rate=0.02, seed=1)
 
 
+def test_packet_rejects_duplicate_identity_within_stratum() -> None:
+    """Luna finding on #394 (head c9110ef): ``make_packet`` must reject
+    duplicate item identities WITHIN a stratum. Sampling by identity then
+    collapses duplicates in ``selected_ids`` (the dict is keyed by
+    identity), so one sampled identity can include multiple rows and
+    produce a packet with duplicate review items — a reviewer would see
+    the same item twice, and the packet's own gate would then count
+    duplicates. Identity uniqueness is validated BEFORE sampling: a
+    duplicate inside one stratum raises ValueError (fail-closed, same
+    contract as the gate's duplicate check)."""
+    entries = stratum(3)
+    entries[1]["work_key"] = entries[0]["work_key"]  # duplicate in ONE stratum
+    with pytest.raises(ValueError, match="duplicate"):
+        make_packet(entries, rate=0.02, seed=1)
+
+
+def test_packet_allows_duplicate_identity_across_strata() -> None:
+    """Positive control (mirrors the gate's per-stratum uniqueness): the
+    SAME identity in two DIFFERENT strata is two distinct reviews and
+    must not raise — the packet builds normally."""
+    first = make_entry("konzum", "mliječni proizvodi", 0.95, "shared-key")
+    second = make_entry("spar", "mliječni proizvodi", 0.95, "shared-key")
+    packet = make_packet([first, second], rate=1.0, seed=2)
+    assert len(packet.jsonl.strip().splitlines()) == 2
+    assert {d["identity"] for d in _jsonl_records(packet)} == {"shared-key"}
+
+
+def _jsonl_records(packet: Any) -> list[dict[str, Any]]:
+    return [json.loads(line) for line in packet.jsonl.strip().splitlines()]
+
+
 def test_packet_has_version_stamp() -> None:
     """The packet stamps its own version (approval binds to the artifact)."""
     packet = make_packet(stratum(3), rate=1.0, seed=9)
