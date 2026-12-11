@@ -11,11 +11,15 @@ Queues
    ``category`` when present, the two keys (below) and the provenance
    stamps (``source_row_hash``, ``prompt_version``, ``validator_version``,
    ``model_id``).
-2. Store queue (``<out stem>.stores.jsonl``): one row per distinct store —
+2. Store queue (``<out stem>.stores.jsonl``): one row per DISTINCT store —
    ``chain``, ``store``, ``address``, ``city`` — for the later clean-branch
-   work. Stores whose ``code`` is NULL/empty carry no name to clean: they
-   are skipped and counted in the return value (``stores_skipped_no_code``),
-   never dropped silently.
+   work. The queue is deduplicated by ``(chain, store)`` so a source
+   duplicate (e.g. an absent/inconsistent ``UNIQUE(chain_id, code)``) can
+   never emit two rows for one store; the deterministic winner is the first
+   row in the query's total order (a non-NULL address/city is preferred,
+   then lexicographic). Stores whose ``code`` is NULL/empty carry no name
+   to clean: they are skipped and counted in the return value
+   (``stores_skipped_no_code``), never dropped silently.
 
 CAVEAT (verified read-only on the live DB): ``public.stores`` has NO name
 column. The raw store identifier is therefore ``stores.code``, with
@@ -108,11 +112,14 @@ LEFT JOIN public.products p ON p.id = cp.product_id
 # public.stores has NO name column: the raw store identifier is stores.code
 # (see module docstring). All SELECT-only. Stores whose code is NULL/empty
 # carry no name to clean, so they are skipped and counted (never silent).
+# The ORDER BY is a TOTAL order on the projected columns so that keeping the
+# first row per (chain, store) in extract() is deterministic: within a store,
+# a non-NULL address/city is preferred (most complete), then lexicographic.
 _STORE_QUERY = """
 SELECT c.code AS chain, s.code AS store, s.address, s.city
 FROM public.stores s
 JOIN public.chains c ON c.id = s.chain_id
-ORDER BY chain, store
+ORDER BY c.code, s.code, s.address NULLS LAST, s.city NULLS LAST
 """
 
 
@@ -268,12 +275,22 @@ async def extract(conn: asyncpg.Connection, out_path: Path) -> dict[str, Any]:
             _add_row(group, row)
         stores: list[dict[str, Any]] = []
         stores_skipped = 0
+        # Luna FIX (#357): guarantee ONE row per distinct (chain, store) even
+        # if the source has duplicates (e.g. the UNIQUE(chain_id, code)
+        # constraint is absent/inconsistent). _STORE_QUERY is ordered so the
+        # FIRST row per (chain, store) is the deterministic winner (most
+        # complete address/city, then lexicographic); we keep only that one.
+        seen_stores: set[tuple[str, str]] = set()
         async for row in conn.cursor(_STORE_QUERY):
             store = _clean(row["store"])
             if store is None:
                 # No code -> no raw store name to clean; counted, not silent.
                 stores_skipped += 1
                 continue
+            pair = (row["chain"], store)
+            if pair in seen_stores:
+                continue
+            seen_stores.add(pair)
             stores.append(
                 {
                     "chain": row["chain"],

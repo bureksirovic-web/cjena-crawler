@@ -163,6 +163,42 @@ def scratch_db_no_chains_category():
         deprovision(prov)
 
 
+@pytest.fixture
+def scratch_db_duplicate_stores():
+    """Scratch DB whose ``stores`` table can hold DUPLICATE (chain, code).
+
+    The repo schema enforces ``UNIQUE(chain_id, code)``, but the store queue
+    must guarantee one row per distinct (chain, store) even if that constraint
+    is absent/inconsistent (Luna FIX on #357). We drop the constraint and seed
+    two rows for the same store code with DIFFERENT address/city, so a naive
+    query would emit two rows. extract() must collapse them deterministically.
+    """
+    require_local_postgres()
+    prov = provision_scratch(with_schema=True)
+    try:
+        _pg(SEED_SQL, database=prov.database)
+        # Allow duplicate (chain_id, code) to reproduce the risk.
+        _pg(
+            "ALTER TABLE public.stores DROP CONSTRAINT stores_chain_id_code_key",
+            database=prov.database,
+        )
+        _pg(
+            """
+            INSERT INTO stores (chain_id, code, address, city) VALUES
+                ((SELECT id FROM chains WHERE code = 'konzum'), 'K01', 'Ilica 1', 'Zagreb'),
+                ((SELECT id FROM chains WHERE code = 'konzum'), 'K01', 'Ilica 99', NULL);
+            """,
+            database=prov.database,
+        )
+        _pg(
+            f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {prov.role}",
+            database=prov.database,
+        )
+        yield prov
+    finally:
+        deprovision(prov)
+
+
 def run_extract(dsn: str, out_path: Path) -> dict[str, Any]:
     async def go() -> dict[str, Any]:
         conn = await asyncpg.connect(dsn)
@@ -329,6 +365,31 @@ def test_store_rows_match_expected_jsonl(scratch_db, tmp_path: Path) -> None:
             "key": expected_row_key("spar", "S03"),
         },
     ]
+
+
+def test_store_queue_dedups_duplicate_store_rows(
+    scratch_db_duplicate_stores, tmp_path: Path
+) -> None:
+    # Luna FIX (#357): the store queue must emit ONE row per distinct
+    # (chain, store) even when the source has duplicates (the fixture drops
+    # UNIQUE(chain_id, code) and seeds three rows for konzum/K01). The
+    # deterministic winner is the first row in the query's total order: a
+    # non-NULL address/city is preferred, then lexicographic — here that is
+    # "Ilica 1"/"Zagreb", NOT the "Ilica 99" duplicate.
+    out_path = tmp_path / "queue.jsonl"
+    result = run_extract(scratch_db_duplicate_stores.dsn, out_path)
+    rows = read_jsonl(Path(result["store_path"]))
+
+    # Distinct stores only: K01, L02, S03 (the empty-code row is skipped).
+    assert result["stores"] == 3
+    assert result["stores_skipped_no_code"] == 1
+    # Exactly one row per (chain, store): no duplicate keys in the output.
+    store_pairs = [(r["chain"], r["store"]) for r in rows]
+    assert len(store_pairs) == len(set(store_pairs)), "store queue must dedup"
+    k01 = [r for r in rows if r["store"] == "K01"]
+    assert len(k01) == 1, "the three K01 source rows must collapse to one"
+    assert k01[0]["address"] == "Ilica 1"
+    assert k01[0]["city"] == "Zagreb"
 
 
 def test_idempotent_same_bytes_on_rerun(scratch_db, tmp_path: Path) -> None:
