@@ -5,6 +5,13 @@ sok banana) are priced LOWER than the plain staples, so a plain price
 ordering would promote them. They must be demoted below the plain staples,
 never filtered: junk stays present at limit=20, and a deliberate
 "vanilin šećer" query still returns vanilin šećer first.
+
+Issue #354 (RC2-T2d): multi-word queries drop the head noun. "skyr
+borovnica" matched on the cheaper secondary word (borovnica) and returned
+fruit/cleaner/nectar/tea above skyr. The junk rows below are seeded BEFORE
+the skyr rows so the pre-fix EAN ordering promotes them, and priced below
+plain skyr so a price ordering would too. The head noun must keep the top
+tiers; junk stays present (demote, never filter).
 """
 
 from contextlib import asynccontextmanager
@@ -47,6 +54,34 @@ _FIXTURES = [
     ("SOK BANANA 125 ML", None, 0.45),
 ]
 
+# Issue #354 (RC2-T2d): "skyr borovnica". The junk rows match the query
+# ONLY through the secondary word "borovnica" (fruit, blueberry cleaner,
+# nectar, tea) and are seeded BEFORE the skyr rows so the pre-fix EAN
+# ordering promotes them; every price is BELOW plain skyr so a price
+# ordering would promote them too.
+_SKYR_FIXTURES = [
+    # junk first: lower EAN than any skyr row
+    ("BOROVNICA SMRZNUTA 450 G", "Smrznuta hrana", 1.99),
+    ("SREDSTVO ZA CISCENJE BOROVNICA 750 ML", None, 1.49),
+    ("NEKTAR BOROVNICA 1 L", None, 0.99),
+    ("CAJ BOROVNICA 20 VRECICA", None, 0.79),
+    # plain skyr: priced above all junk
+    ("SKYR PRIRODNI 150 G", "Mlijecni proizvodi", 2.49),
+    ("SKYR SVJEZI 200 G", "Mlijecni proizvodi", 2.29),
+    # flavoured skyr: the ideal match for "skyr borovnica"
+    ("SKYR BOROVNICA 150 G", "Mlijecni proizvodi", 1.99),
+    ("SKYR OKUS BOROVNICE 150 G", "Mlijecni proizvodi", 1.89),
+]
+
+_SKYR_PLAIN = {"SKYR PRIRODNI 150 G", "SKYR SVJEZI 200 G"}
+_SKYR_FLAVOURED = {"SKYR BOROVNICA 150 G", "SKYR OKUS BOROVNICE 150 G"}
+_SKYR_JUNK = {
+    "BOROVNICA SMRZNUTA 450 G",
+    "SREDSTVO ZA CISCENJE BOROVNICA 750 ML",
+    "NEKTAR BOROVNICA 1 L",
+    "CAJ BOROVNICA 20 VRECICA",
+}
+
 _PLAIN = {
     "šećer": {"ŠEĆER KRIST 1 kg", "SECER BIJELI 1 KG VIRO", "Šećer u prahu"},
     "riža": {"RIŽA DUGO ZRNO 800g", "RIZA RIO PAK 1 KG", "RIŽA JASMIN MC 1kg"},
@@ -76,7 +111,7 @@ def relevance_db():
             f"({idx}, '{name}', "
             + (f"'{category}'" if category else "NULL")
             + f", {price})"
-            for idx, (name, category, price) in enumerate(_FIXTURES, 1)
+            for idx, (name, category, price) in enumerate(_FIXTURES + _SKYR_FIXTURES, 1)
         )
         _pg(
             f"""
@@ -200,3 +235,42 @@ def test_277_riza_inflections_join_the_staple_group():
     assert r"\mriza\M" in word_patterns("riža")[0]
     # An inflected form resolves to the same group, not a bare stem.
     assert r"\mriza\M" in word_patterns("rižom")[0]
+
+
+# --- Issue #354 (RC2-T2d): skyr head-noun protection ----------------------
+
+
+def test_354_skyr_borovnica_keeps_head_noun_above_fruit(api):
+    names = [
+        row["name"] for row in _search(api, "skyr borovnica", limit=20)["products"]
+    ]
+    skyr = _SKYR_PLAIN | _SKYR_FLAVOURED
+    # Deliberate two-word queries are not filtered: junk survives at
+    # limit=20, it is only demoted.
+    assert set(names) == skyr | _SKYR_JUNK, names
+    # The head noun wins: top-3 is free of fruit/cleaner/nectar/tea, and a
+    # flavoured skyr (the ideal match) is among the top results.
+    assert not set(names[:3]) & _SKYR_JUNK, names
+    assert _SKYR_FLAVOURED & set(names[:3]), names
+    # Every skyr product ranks above every junk product.
+    assert max(names.index(name) for name in skyr) < min(
+        names.index(name) for name in _SKYR_JUNK
+    ), names
+
+
+def test_354_plain_skyr_query_still_returns_skyr(api):
+    names = [row["name"] for row in _search(api, "skyr", limit=20)["products"]]
+    assert names, "a plain skyr query must not regress"
+    assert set(names[:3]) <= _SKYR_PLAIN | _SKYR_FLAVOURED, names
+    assert _SKYR_PLAIN & set(names[:3]), names
+
+
+def test_354_staple_patterns_exist_for_skyr():
+    patterns = staple_name_patterns("skyr")
+    assert patterns is not None, "skyr needs a staple intent, not just a token"
+    composite, _qualifier = patterns
+    assert composite
+    # The derived classes from the bug report must demote: fruit, cleaner,
+    # nectar and tea.
+    for marker in ("borovnic", "cistac", "nektar", "caj"):
+        assert marker in composite, composite

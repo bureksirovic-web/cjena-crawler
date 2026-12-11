@@ -23,6 +23,9 @@ _FORMS = (
     "banana banane banani bananu bananom bananama",
     "piletina piletine piletini piletinu piletinom",
     "kecap kecapa kecapu kecapom",
+    # Issue #354: skyr is an invariant loanword; the group exists so the
+    # word resolves as a staple intent in the staple tables below.
+    "skyr",
     "kava kave kavi kavu kavom kavama",
     "kikiriki kikirikija kikirikiju kikirikijem",
     "maslac maslaca maslacu maslacem",
@@ -159,6 +162,13 @@ _STAPLE_COMPOSITES = {
         r"\m(?:cokolad\w*|desert\w*|banank\w*|kiflic\w*|sok\w*|napit\w*|"
         r"jogurt\w*|cips\w*|kasic\w*|keks\w*|smoothie\w*|puding\w*)\M"
     ),
+    # Issue #354 (RC2-T2d): the #354 sweep returned fruit (borovnica),
+    # blueberry cleaner, nectar and tea for skyr-adjacent queries. These
+    # derived classes demote below plain skyr; demote only, never filter.
+    "skyr": (
+        r"\m(?:borovnic\w*|blueberr\w*|voce|sredstv\w*|cistac\w*|nektar\w*|"
+        r"sok\w*|caj\w*)\M"
+    ),
 }
 _STAPLE_QUALIFIERS = {
     "ulje": (
@@ -171,6 +181,31 @@ _STAPLE_QUALIFIERS = {
     "secer": r"\m(?:bijel\w*|crven\w*|trsk\w*|smedi\w*|krist\w*|prahu)\M",
     "riza": r"\m(?:basmati|dugo|zrno|jasmin|rio|integral\w*)\M",
 }
+
+
+def staple_head_intent(query: str) -> bool:
+    """True when a MULTI-WORD query leads with a staple noun plus a
+    secondary CONTENT word.
+
+    Issue #354: "skyr borovnica" folds to a two-word query that never hits
+    the single-noun staple gate (staple_name_patterns), so the head noun
+    gets no protection: the cheaper secondary word's products (borovnica)
+    outrank plain skyr. The v2 tier logic uses this flag to keep the head
+    word's own listings as candidates and above secondary-word-only
+    matches. Demote-only design: the flag never filters, it only re-tiers.
+
+    Pack-size/quantity modifiers ("mlijeko 1 l") do NOT qualify: plain
+    staple names already contain the full phrase, so the LIKE substring
+    path matches them without widening, and widening there let derived
+    milk products (DES.MLIJEKO) in as candidates.
+    """
+    words = fold_name(query).split()
+    if len(words) < 2:
+        return False
+    staple = _INFLECTIONS.get(words[0], [words[0]])[0]
+    if staple not in _STAPLE_COMPOSITES:
+        return False
+    return any(word.isalpha() and len(word) >= 3 for word in words[1:])
 
 
 def staple_name_patterns(query: str) -> tuple[str, str | None] | None:
