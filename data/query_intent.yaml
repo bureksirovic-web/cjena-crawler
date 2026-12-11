@@ -3,6 +3,14 @@
 # This is data only. CAT-7 owns applying an intent to search results. Query
 # keys and taxonomy phrases are lower-case and diacritic-folded so consumers
 # can use the same lookup after normalising user input.
+#
+# SCOPE CAVEAT — PARTIAL fixture contract. This table maps only the queries
+# available in the checked-in sweep/golden fixtures (the
+# available_query_sources list below), NOT the full top-500 query corpus.
+# Queries outside these fixtures have no intent mapping until the
+# authoritative top-500 export is versioned, tracked in issue #415
+# ("CAT-6: version the authoritative top-500 query corpus"). Do not read this
+# file as top-500 coverage; see provenance.top_500_status.
 version: 1
 provenance:
   taxonomy:
