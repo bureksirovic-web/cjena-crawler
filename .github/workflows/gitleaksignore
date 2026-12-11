@@ -21,3 +21,22 @@
 # credential): they cannot read data, only submit telemetry. The generic-api-key
 # rule matches the InstrumentationKey=<guid> pattern regardless.
 eaf93bed19afccdfdd269161c692b5343743e0c0:evidence/adapter-hocu-knjigu/cjenici_index_20261208.html:generic-api-key:66
+
+# Verified false positive (2026-12-11, PR #373 / drain-trip-model lane): the
+# generic-api-key rule matches a documentation line in the lane report that
+# names the generated TypeScript schema file (web/lib/api-schema.ts) followed
+# by a colon and the FastAPI operation id for the compare-trip endpoint. The
+# rule reads the file token as an "api…" key and the operation id as its
+# value, but this is a file path plus endpoint operation_id in report prose,
+# not a credential: there is no secret and nothing to rotate. Fingerprint is
+# pinned to the commit that introduced the report line (61f543c); if that
+# report line is reworded or the history is rewritten, regenerate it (header).
+61f543c2ce8428513b790f9b4386571641683c1f:drain-trip-model-report.md:generic-api-key:9
+
+# Verified false positive (2026-12-11, same PR #373): an INTERMEDIATE version
+# of this very ignore file (commit 33226c99) quoted the trigger pattern inside
+# its own explanatory comment, and gitleaks scans that historical blob as part
+# of the full-history walk. The comment was later reworded (commit 57ecef8),
+# but the historical blob is immutable. Same reasoning as the entry above:
+# file path + endpoint operation_id in prose, not a credential.
+33226c99ac4d258bb3b0035479c03d6cd08d2778:.github/workflows/gitleaksignore:generic-api-key:28

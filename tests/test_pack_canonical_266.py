@@ -362,6 +362,75 @@ def test_case_title_and_conflict_keep_the_original_name_for_audit():
     assert row["wholesale_case"]
 
 
+def test_product_title_size_wins_within_ten_percent_of_the_feed():
+    # RC3-T2 (#284): the chain name carries no size; the EAN-level
+    # product title's measured size in the same family within 10 %
+    # resolves the fill-quantity drift (spar "1.03 L" vs "Mlijeko 1 L").
+    row = _aggregate_chains(
+        [_listing("Mlijeko trajno", "1.03 L", "L")],
+        [_price("0.99")],
+        {1: "spar"},
+        product_name="Mlijeko 1 L",
+    )["spar"][0]
+
+    assert row["base_quantity"] == pytest.approx(1)
+    assert row["unit_price_min"] == pytest.approx(0.99)
+    assert row["canonical_pack"]["evidence"] == "product-name"
+    assert row["canonical_pack"]["unit_base"] == "l"
+    assert row["pack_quantity_conflict"] is True
+
+
+def test_product_title_outside_ten_percent_keeps_the_feed():
+    # Outside 10 % the feed stands unchanged (no title override).
+    row = _aggregate_chains(
+        [_listing("Mlijeko trajno", "1.5 L", "L")],
+        [_price("1.20")],
+        {1: "spar"},
+        product_name="Mlijeko 1 L",
+    )["spar"][0]
+
+    assert row["base_quantity"] == pytest.approx(1.5)
+    assert row["canonical_pack"]["evidence"] == "quantity"
+    assert row["pack_quantity_conflict"] is False
+
+
+def test_product_title_resolves_mass_fill_drift():
+    row = _aggregate_chains(
+        [_listing("Brašno tip 400", "1.05 kg", "kg")],
+        [_price("2.10")],
+        {1: "spar"},
+        product_name="Brašno 1 kg",
+    )["spar"][0]
+
+    assert row["base_quantity"] == pytest.approx(1)
+    assert row["canonical_pack"]["evidence"] == "product-name"
+    assert row["pack_quantity_conflict"] is True
+
+
+def test_product_title_in_another_family_keeps_the_feed():
+    row = _aggregate_chains(
+        [_listing("Kava barcaffe", "0.25 kg", "kg")],
+        [_price("3.00")],
+        {1: "spar"},
+        product_name="Kava 1 L",
+    )["spar"][0]
+
+    assert row["base_quantity"] == pytest.approx(0.25)
+    assert row["canonical_pack"]["evidence"] == "quantity"
+
+
+def test_product_title_without_a_size_keeps_the_feed():
+    row = _aggregate_chains(
+        [_listing("Mlijeko trajno", "1.03 L", "L")],
+        [_price("0.99")],
+        {1: "spar"},
+        product_name="Mlijeko punomasno",
+    )["spar"][0]
+
+    assert row["base_quantity"] == pytest.approx(1.03)
+    assert row["canonical_pack"]["evidence"] == "quantity"
+
+
 def test_promotion_uses_the_price_of_its_own_canonical_pack():
     promoted = {**_price("3.00", "6.00"), "eff_price": Decimal("2.50")}
     row = _aggregate_chains(
