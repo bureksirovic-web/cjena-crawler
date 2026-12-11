@@ -14,9 +14,12 @@ into ``canonicalise_pack``; basket items gain ``unit_price_min``, ``unit``,
 meaning (the web uses them per item); the legacy field names are the search
 path's names.
 
-Parity rule (issue #285 body): for the same listing, store and price date,
-``/v2/basket`` and ``/v2/search`` return IDENTICAL ``unit_price_min`` and
-``base_quantity``.
+Parity rule (issue #285 body): ``/v2/basket`` and ``/v2/search`` return
+IDENTICAL ``unit_price_min`` and ``base_quantity``. ``/v2/search`` publishes
+the chain's minimum price per base unit (``_aggregate_chains``), so the
+basket quotes the SAME chain-minimum price row for every store of the chain
+— a pricier store's ``price`` keeps its own value, its parity fields do not
+diverge from search.
 
 Fixture: the ``tests/test_eggunit_253.py`` FakeDB rows (Konzum egg EAN
 ``konzum:02000043``, "JAJA K PLUS M 10/1 GASTRO", quantity "1.00 ko",
@@ -69,19 +72,26 @@ class BasketDB(FakeDB):
     those are the pack inputs the basket endpoint must pass into
     canonicalise_pack (#285). The bare-row shape the old basket code needed
     no longer describes what the endpoint reads.
+
+    ``store_rows`` is settable after construction (default: the single
+    store 903) so a test can script a multi-store town.
     """
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.store_rows = [
+            {
+                "store_id": 903,
+                "chain_code": "konzum",
+                "store_code": "0903",
+                "address": None,
+                "store_type": None,
+            }
+        ]
 
     async def fetch(self, sql, *args):
         if "cjena.store_town st" in sql:
-            return [
-                {
-                    "store_id": 903,
-                    "chain_code": "konzum",
-                    "store_code": "0903",
-                    "address": None,
-                    "store_type": None,
-                }
-            ]
+            return self.store_rows
         if "FROM public.products" in sql:
             return [dict(self.product)]
         if "FROM public.chain_products" in sql:
@@ -282,21 +292,93 @@ def _dag_db() -> BasketDB:
 
 
 # ---------------------------------------------------------------------------
-# Luna FIX on PR #383 (head 0d40ff4): the basket divides by the row's OWN
-# effective price (store scope), NOT by the chain minimum. This is deliberate:
-# the design keeps the basket item's ``price`` meaning (the store's price), so
-# ``unit_price_min`` must stay consistent with that same ``price`` — the
-# invariant ``unit_price_min * base_quantity == price`` holds for the item.
-# Search shows the chain MINIMUM (the cheapest offer); the two agree for the
-# cheapest store and differ (by design) for a pricier one. Pinned here so the
-# store-scope choice cannot silently flip to the chain minimum.
+# THE multi-store case (Luna FIX on PR #383, head cfd8feb): the basket's
+# parity fields quote the SAME chain-minimum price row /v2/search exposes —
+# for EVERY store of the chain, including a pricier one. The item's own
+# ``price``/``unit_price`` keep this store's values (the design's
+# do-not-change list); the additive parity fields are the search path's
+# projection, computed from the chain-minimum listing.
 # ---------------------------------------------------------------------------
 
 
-def test_basket_unit_price_follows_the_rows_own_eff_price_not_chain_min():
-    # eff_price 3.00 is deliberately NOT the listing's chain minimum (the egg
-    # listing's measured min is 0.14). The basket must divide by the row's own
-    # eff_price — the store's price — not by some chain-minimum.
+def _multi_store_db() -> BasketDB:
+    """One chain listing, two stores: 903 at 0.14, 904 at 0.99.
+
+    The chain minimum is 0.14 (store 903). Search exposes 0.14; the basket
+    must expose 0.14 for BOTH stores' parity fields.
+    """
+    db = _egg_db()
+    db.store_rows = [
+        {
+            "store_id": 903,
+            "chain_code": "konzum",
+            "store_code": "0903",
+            "address": None,
+            "store_type": None,
+        },
+        {
+            "store_id": 904,
+            "chain_code": "konzum",
+            "store_code": "0904",
+            "address": None,
+            "store_type": None,
+        },
+    ]
+    db.latest_rows = [
+        _latest_row(
+            105777,
+            unit_price=RAW_PRICE,
+            regular=RAW_PRICE,
+            eff=RAW_PRICE,
+            store_id=903,
+        ),
+        _latest_row(
+            105777,
+            unit_price=Decimal("0.99"),
+            regular=Decimal("0.99"),
+            eff=Decimal("0.99"),
+            store_id=904,
+        ),
+    ]
+    return db
+
+
+def test_parity_holds_for_a_pricier_store_in_the_same_chain(monkeypatch):
+    db = _multi_store_db()
+    v2 = _load_v2()
+    monkeypatch.setattr(v2, "_v2db", lambda: db)
+    out = asyncio.run(v2.basket(town="osijek", eans=EAN, chains=None))
+    search_row = _search_row(db)
+    by_code = {s["store_code"]: s for s in out["stores"]}
+    cheap = by_code["0903"]["items"][0]
+    dear = by_code["0904"]["items"][0]
+    # The per-store price keeps its meaning: 0.99 at store 904, 0.14 at 903.
+    assert dear["price"] == pytest.approx(0.99)
+    assert cheap["price"] == pytest.approx(0.14)
+    # The parity fields are IDENTICAL to the search row for BOTH stores —
+    # the pricier store does not diverge from search anymore.
+    assert dear["unit_price_min"] == pytest.approx(search_row["unit_price_min"])
+    assert dear["base_quantity"] == pytest.approx(search_row["base_quantity"])
+    assert dear["unit"] == search_row["unit"]
+    assert cheap["unit_price_min"] == pytest.approx(search_row["unit_price_min"])
+    assert cheap["base_quantity"] == pytest.approx(search_row["base_quantity"])
+    # Absolute pins from the fixture (guard against both sides moving
+    # together by mistake): the chain minimum is 0.14 (store 903's eff),
+    # base_quantity 1 for this per-piece listing.
+    assert search_row["unit_price_min"] == pytest.approx(0.14)
+    assert dear["unit_price_min"] == pytest.approx(0.14)
+    assert dear["base_quantity"] == pytest.approx(1)
+
+
+# ---------------------------------------------------------------------------
+# The pure projection contract: ``_pack_parity_fields`` divides the QUOTED
+# row's effective price by ``base_quantity``. The endpoint quotes the
+# chain-minimum row (same selection as ``_aggregate_chains``) — pinned
+# end-to-end by test_parity_holds_for_a_pricier_store_in_the_same_chain.
+# ---------------------------------------------------------------------------
+
+
+def test_pack_parity_fields_divide_the_quoted_rows_own_eff_price():
     v2 = _load_v2()
     cp = {"name": NAME, "quantity": "1.00 ko", "unit": "ko"}
     row = {
@@ -310,7 +392,9 @@ def test_basket_unit_price_follows_the_rows_own_eff_price_not_chain_min():
     # base_quantity is 1 for this per-piece listing, so unit_price_min == eff.
     assert fields["base_quantity"] == pytest.approx(1)
     assert fields["unit_price_min"] == pytest.approx(3.00)
-    # The invariant: unit_price_min * base_quantity == the row's own eff_price.
+    # The invariant: unit_price_min * base_quantity == the quoted row's
+    # eff_price (the search row computes min_price / base_quantity the same
+    # way — see the design's property test T4).
     assert fields["unit_price_min"] * fields["base_quantity"] == pytest.approx(
         float(row["eff_price"])
     )

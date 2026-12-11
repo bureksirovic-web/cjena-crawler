@@ -1553,17 +1553,29 @@ def _pack_parity_fields(
     published the row's raw ``unit_price`` while ``/v2/search`` published the
     canonical ``unit_price_min``/``base_quantity`` — the hr#1254 parity gap.
 
-    Parity rule (issue #285): for the same listing, store and price date,
-    ``/v2/basket`` and ``/v2/search`` return IDENTICAL ``unit_price_min``
-    and ``base_quantity``. Both paths therefore feed the SAME
-    ``canonicalise_pack`` call: the listing's own ``name``/``quantity``/
-    ``unit`` (the row ``_aggregate_chains`` canonicalises), the chain code,
-    the price row (for the #45 fallback signature) and the product title.
-    ``unit_price_min`` divides the item's own effective price by
-    ``base_quantity``, exactly the search row's ``min_price / base_quantity``
+    Parity rule (issue #285): ``/v2/basket`` and ``/v2/search`` return
+    IDENTICAL ``unit_price_min`` and ``base_quantity`` for the same listing
+    and price date. ``/v2/search`` publishes the chain's minimum price per
+    base unit — ``_aggregate_chains`` picks the cheapest priced row of the
+    chain and canonicalises THAT row's listing. The basket therefore quotes
+    the same chain-minimum price row (selected with the identical rule in
+    ``basket()``): both paths feed the SAME ``canonicalise_pack`` inputs —
+    the quoted row's listing ``name``/``quantity``/``unit``, the chain code,
+    the quoted price row (for the #45 fallback signature) and the product
+    title. ``unit_price_min`` divides the quoted row's effective price by
+    ``base_quantity`` — the search row's ``min_price / base_quantity``
     computation. The legacy field names (``unit``, ``base_quantity``,
     ``unit_price_min``) are the search path's names; ``price``/``unit_price``
     keep their per-item meaning untouched.
+
+    Scope caveat (measured, refuter on this PR): the basket quotes the
+    CHAIN-WIDE minimum (the unscoped search value). A town-scoped search
+    quotes the town-scope minimum, so when the chain's cheapest store lies
+    outside the requested scope the two views can differ (measured: town
+    with one store at 0.99, chain-min store outside at 0.14 — basket 0.14,
+    town search 0.99). The scopes differ by construction (basket: town
+    stores + gap-fill; search: the caller's scope), so identity holds
+    against the search view that covers the same stores.
     """
     name = cp.get("name") if cp else None
     raw_unit = cp.get("unit") if cp else None
@@ -1583,14 +1595,18 @@ def _pack_parity_fields(
         unit = (
             "kom" if is_piece_goods(name) else parse_base_unit(raw_unit)[0] or raw_unit
         )
-    # base_quantity is ``canonical.size`` — the SAME value the search path's
-    # ``_aggregate_chains`` uses as ``base_quantity`` (both call the identical
-    # ``canonicalise_pack`` on the same listing inputs), so a divided pack
-    # divides by the same denominator on both sides. Measured for the 10/1 egg
-    # 10-pack: basket base_quantity 10.0 / unit_price_min 0.14, search
-    # canonical.size 10 / min_price÷size 0.14 — identical. Pinned by
-    # ``test_parity_holds_for_a_divided_pack_too``. Luna FIX on head ead661f
-    # claimed a multi-count disagreement; measurement refutes it.
+    # ``price_row`` is the chain-minimum row the basket endpoint selected
+    # with the SAME rule ``_aggregate_chains`` uses (cheapest eff_price > 0,
+    # ties by chain_product_id then store_id), and ``canonical.size`` is the
+    # SAME value the search path's ``_aggregate_chains`` uses as
+    # ``base_quantity`` (both call the identical ``canonicalise_pack`` on
+    # the same listing inputs) — so ``base_quantity`` and ``unit_price_min``
+    # equal the search row's for EVERY store of the chain, including a
+    # pricier one, whose ``price`` still keeps its own value. Measured for
+    # the 10/1 egg 10-pack: base_quantity 10.0 / unit_price_min 0.14 on both
+    # paths. Pinned by
+    # ``test_parity_holds_for_a_pricier_store_in_the_same_chain`` (the
+    # multi-store end-to-end case Luna FIX asked for).
     eff = price_row["eff_price"]
     unit_price_min = (
         eff / base_quantity if base_quantity is not None and eff is not None else None
@@ -4510,6 +4526,38 @@ async def basket(
         price_rows, ean_by_cp
     )
 
+    # cjena-crawler#285 (RC3-T3a): the basket's parity fields quote the SAME
+    # chain-minimum price row /v2/search exposes (Luna FIX on PR #383). One
+    # batched unscoped fetch (store_ids=None -> every store); the selection
+    # mirrors _aggregate_chains: priced rows only (eff_price > 0), the
+    # cheapest eff_price wins, ties by chain_product_id then store_id.
+    chain_min_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    if ean_by_cp:
+        code_by_chain_id = await _chain_id_to_code()
+        global_price_rows = await _latest_prices(
+            list(ean_by_cp.keys()), today, None, include_unavailable
+        )
+        for grow in global_price_rows:
+            eff = grow["eff_price"]
+            if eff is None or eff <= 0:
+                continue
+            ean = ean_by_cp.get(grow["chain_product_id"])
+            cp = cp_by_id.get(grow["chain_product_id"])
+            if not ean or cp is None:
+                continue
+            key = (code_by_chain_id.get(cp["chain_id"], "unknown"), ean)
+            current = chain_min_by_key.get(key)
+            if current is None or (
+                eff,
+                grow["chain_product_id"],
+                grow["store_id"],
+            ) < (
+                current["eff_price"],
+                current["chain_product_id"],
+                current["store_id"],
+            ):
+                chain_min_by_key[key] = grow
+
     stores_out = []
     for sr in store_rows:
         items = []
@@ -4532,6 +4580,16 @@ async def basket(
             else:
                 eff = row["eff_price"]
                 total += eff
+                # cjena-crawler#285 (RC3-T3a): the parity fields quote the
+                # chain-minimum price row — the SAME selection /v2/search's
+                # _aggregate_chains makes — so basket and search return
+                # identical unit_price_min/base_quantity for every store of
+                # the chain. The item's own price/unit_price keep this
+                # store's values untouched. If the unscoped fetch carries
+                # no priced row for this chain/EAN, the item's own row is
+                # the quote: the fields stay non-null, but they then mirror
+                # search only if search itself quoted this store's row.
+                quote_row = chain_min_by_key.get((sr["chain_code"], ean), row)
                 items.append(
                     {
                         "ean": ean,
@@ -4540,13 +4598,10 @@ async def basket(
                         "regular_price": _f(row["regular_price"]),
                         "special_price": _f(row["special_price"]),
                         "price_date": row["price_date"].isoformat(),
-                        # cjena-crawler#285 (RC3-T3a): the canonical pack
-                        # fields, computed from the SAME listing inputs the
-                        # search path canonicalises — basket/search parity.
                         **_pack_parity_fields(
-                            cp_by_id.get(row["chain_product_id"]),
+                            cp_by_id.get(quote_row["chain_product_id"]),
                             chain_code=sr["chain_code"],
-                            price_row=row,
+                            price_row=quote_row,
                             product_name=product_name_by_ean.get(ean),
                         ),
                         **_offer_location(
