@@ -12,6 +12,9 @@ No test touches the live network (httpx.MockTransport).
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import httpx
 
 from crawler.store.locator import LocatorHttp
@@ -153,3 +156,42 @@ def test_resolve_off_metadata_returns_image_and_licence():
     image_url, licence_url = result
     assert image_url == "https://images.openfoodfacts.org/a.jpg"
     assert licence_url == "https://creativecommons.org/licenses/by-sa/4.0/"
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX round 6 (PR #395): the --root guard must reject ANY root inside
+# /tmp (resolved prefix), not just /tmp itself (string equality). The old
+# guard let ``--root /tmp/photos`` through and wrote images under /tmp.
+# ---------------------------------------------------------------------------
+
+
+def _main_rc(monkeypatch, tmp_path: Path, root: str) -> int:
+    """Run the dry-run CLI against an empty CSV with --dry-db so no
+    network, DB or photo bytes are involved; return its exit code."""
+    from scripts import photo_store_dryrun as dryrun
+
+    empty_csv = tmp_path / "empty.csv"
+    empty_csv.write_text("barcode\n")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["photo_store_dryrun.py", "--root", root, "--csv", str(empty_csv), "--dry-db"],
+    )
+    return dryrun.main()
+
+
+def test_dryrun_main_rejects_root_inside_tmp(monkeypatch, tmp_path):
+    """--root /tmp/photos must be rejected (Luna round 6): the old guard
+    compared strings and only rejected /tmp itself."""
+    assert _main_rc(monkeypatch, tmp_path, "/tmp/photos") == 2
+
+
+def test_dryrun_main_rejects_tmp_root_itself(monkeypatch, tmp_path):
+    """/tmp itself stays rejected (keep covered)."""
+    assert _main_rc(monkeypatch, tmp_path, "/tmp") == 2
+
+
+def test_dryrun_main_rejects_repo_root(monkeypatch, tmp_path):
+    """A root inside the repository stays rejected (issue #388 item 1)."""
+    repo_root = str(Path(__file__).resolve().parents[1])
+    assert _main_rc(monkeypatch, tmp_path, repo_root) == 2

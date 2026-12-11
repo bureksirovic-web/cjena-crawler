@@ -152,6 +152,39 @@ class PhotoStoreError(Exception):
     """A photo fetch or parse failed in a way the caller should report."""
 
 
+_TMP_ROOT = Path("/tmp")
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+def validate_photo_root(root: str | Path, *, allow_tmp_root: bool = False) -> Path:
+    """Return ``root`` resolved, rejecting roots inside the repo or /tmp.
+
+    Single source of truth for the issue #388 item-1 location rule: photo
+    files may only be written under a root that is OUTSIDE the repository
+    and OUTSIDE /tmp. The check compares RESOLVED paths (symlinks followed,
+    relative paths anchored at cwd), so ``/tmp/photos``, ``/tmp`` itself
+    and symlinked aliases are all rejected — not just the literal string
+    ``/tmp`` (Luna FIX round 6, PR #395: the old dry-run guard used string
+    equality and let ``--root /tmp/photos`` through).
+
+    ``allow_tmp_root`` is an explicit opt-in for test suites whose tmp_path
+    fixture lives under /tmp on CI; production callers (the dry run, the
+    service) must not set it.
+    """
+    resolved = Path(root).resolve()
+    if resolved.is_relative_to(_REPO_ROOT):
+        raise PhotoStoreError(
+            f"photo root {root} resolves inside the repository ({_REPO_ROOT}); "
+            "images must live outside the repo (issue #388 item 1)"
+        )
+    if not allow_tmp_root and resolved.is_relative_to(_TMP_ROOT):
+        raise PhotoStoreError(
+            f"photo root {root} resolves inside {_TMP_ROOT}; "
+            "images must live outside /tmp (issue #388 item 1)"
+        )
+    return resolved
+
+
 def license_for(source: str) -> str:
     """License string that must travel with a photo from ``source``."""
     return OFF_IMAGE_LICENSE if source == OFF_SOURCE else CHAIN_IMAGE_LICENSE
@@ -318,12 +351,23 @@ class PhotoStore:
     Etiquette (robots.txt, <= 1 req/s per host, generic UA, retries) is
     enforced by the injected :class:`LocatorHttp`; by default one is
     created for this store and closed with it. Pass ``http`` to share a
-    client (the caller then owns it). ``root`` must be outside the repo
-    and outside /tmp (issue #388 item 1); /mnt/e/cjena/photos in prod.
+    client (the caller then owns it). ``root`` must be outside the
+    repo and outside /tmp (issue #388 item 1; enforced by
+    :func:`validate_photo_root`, so a caller cannot bypass the rule by
+    constructing the store directly); /mnt/e/cjena/photos in prod.
+    ``allow_tmp_root=True`` is an explicit opt-in for test suites whose
+    tmp_path fixture lives under /tmp on CI — production callers keep the
+    default (Luna FIX round 6, PR #395).
     """
 
-    def __init__(self, root: str | Path, http: LocatorHttp | None = None):
-        self.root = Path(root)
+    def __init__(
+        self,
+        root: str | Path,
+        http: LocatorHttp | None = None,
+        *,
+        allow_tmp_root: bool = False,
+    ):
+        self.root = validate_photo_root(root, allow_tmp_root=allow_tmp_root)
         self._owns_http = http is None
         self._http = http if http is not None else LocatorHttp(log_path=None)
 

@@ -105,7 +105,9 @@ def _mock_transport(
 
 def _store(tmp_path: Path, transport, **kwargs) -> PhotoStore:
     http = LocatorHttp(log_path=None, transport=transport, **kwargs)
-    return PhotoStore(root=tmp_path, http=http)
+    # tmp_path lives under /tmp on CI (no TMPDIR there), so the test suites
+    # opt in explicitly; production roots stay outside /tmp (Luna round 6).
+    return PhotoStore(root=tmp_path, http=http, allow_tmp_root=True)
 
 
 # ---------------------------------------------------------------------------
@@ -774,7 +776,7 @@ def test_thumb_failure_does_not_commit_unusable_original(tmp_path):
             raise PhotoStoreError("simulated thumb failure")
 
     broken_http = LocatorHttp(log_path=None, transport=httpx.MockTransport(handler))
-    store = BrokenThumbStore(root=tmp_path, http=broken_http)
+    store = BrokenThumbStore(root=tmp_path, http=broken_http, allow_tmp_root=True)
     with pytest.raises(PhotoStoreError):
         store.fetch(EAN, OFF_SOURCE, url)
     assert not original.exists(), "original committed despite thumb failure"
@@ -1065,3 +1067,32 @@ def test_photo_api_licence_header_falls_back_without_db_row(api_client, tmp_path
     assert r.status_code == 200, r.text
     assert r.headers.get("x-photo-licence") == OFF_IMAGE_LICENSE
     assert "3.0" not in r.headers.get("x-photo-licence", "")
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX round 6 (PR #395): the root guard must reject ANY root inside
+# /tmp, not just /tmp itself, and PhotoStore must enforce the rule so
+# callers cannot bypass it by constructing the store directly.
+# ---------------------------------------------------------------------------
+
+
+def test_store_rejects_tmp_root_itself():
+    """/tmp itself is rejected — the old dryrun guard did this by string
+    equality; PhotoStore must enforce it too (keep covered)."""
+    with pytest.raises(PhotoStoreError):
+        PhotoStore(root="/tmp")
+
+
+def test_store_rejects_root_inside_tmp():
+    """Any root INSIDE /tmp is rejected, not just /tmp itself (Luna round
+    6: ``--root /tmp/photos`` used to slip through the string-equality
+    guard and wrote images under /tmp)."""
+    with pytest.raises(PhotoStoreError):
+        PhotoStore(root="/tmp/photos")
+
+
+def test_store_rejects_repo_root():
+    """Roots inside the repository are rejected (issue #388 item 1)."""
+    repo_root = Path(__file__).resolve().parents[1]
+    with pytest.raises(PhotoStoreError):
+        PhotoStore(root=repo_root)

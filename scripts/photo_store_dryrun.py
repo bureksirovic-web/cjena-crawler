@@ -52,8 +52,10 @@ from crawler.store.photo_store import (  # noqa: E402
     PRODUCT_PHOTO_DDL,
     PHOTO_UPSERT_SQL,
     PhotoStore,
+    PhotoStoreError,
     is_valid_ean,
     off_licence_from_metadata,
+    validate_photo_root,
 )
 
 OFF_PRODUCT_URL = "https://world.openfoodfacts.org/product/{ean}"
@@ -187,7 +189,7 @@ def main() -> int:
     ap.add_argument(
         "--root",
         default="/mnt/e/cjena/photos",
-        help="photo store root (never the repo, never /tmp)",
+        help="photo store root (never the repo, never inside /tmp)",
     )
     ap.add_argument(
         "--staging-dsn",
@@ -201,12 +203,15 @@ def main() -> int:
     )
     args = ap.parse_args()
 
-    root = Path(args.root)
-    if root.is_relative_to(_REPO_ROOT) or str(root) == "/tmp":
-        print(
-            f"ERROR: photo root {root} must be outside the repo and /tmp",
-            file=sys.stderr,
-        )
+    # The shared guard (Luna FIX round 6, PR #395): reject the repo root
+    # AND any root inside /tmp (resolved prefix, not string equality), so
+    # --root /tmp/photos can no longer slip through and write images under
+    # /tmp. PhotoStore enforces the same rule, so this cannot be bypassed
+    # by constructing the store directly.
+    try:
+        root = validate_photo_root(args.root)
+    except PhotoStoreError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
     # Scan EANs until we have `limit` stored photos (or hit max-scan).

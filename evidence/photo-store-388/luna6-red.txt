@@ -1,0 +1,62 @@
+FFFF..                                                                   [100%]
+=================================== FAILURES ===================================
+______________________ test_store_rejects_tmp_root_itself ______________________
+
+    def test_store_rejects_tmp_root_itself():
+        """/tmp itself is rejected — the old dryrun guard did this by string
+        equality; PhotoStore must enforce it too (keep covered)."""
+>       with pytest.raises(PhotoStoreError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE PhotoStoreError
+
+tests/test_photo_store.py:1080: Failed
+______________________ test_store_rejects_root_inside_tmp ______________________
+
+    def test_store_rejects_root_inside_tmp():
+        """Any root INSIDE /tmp is rejected, not just /tmp itself (Luna round
+        6: ``--root /tmp/photos`` used to slip through the string-equality
+        guard and wrote images under /tmp)."""
+>       with pytest.raises(PhotoStoreError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE PhotoStoreError
+
+tests/test_photo_store.py:1088: Failed
+_________________________ test_store_rejects_repo_root _________________________
+
+    def test_store_rejects_repo_root():
+        """Roots inside the repository are rejected (issue #388 item 1)."""
+        repo_root = Path(__file__).resolve().parents[1]
+>       with pytest.raises(PhotoStoreError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE PhotoStoreError
+
+tests/test_photo_store.py:1095: Failed
+___________________ test_dryrun_main_rejects_root_inside_tmp ___________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fed43cfc640>
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-8pvevcjq/test_dryrun_main_rejects_root_0')
+
+    def test_dryrun_main_rejects_root_inside_tmp(monkeypatch, tmp_path):
+        """--root /tmp/photos must be rejected (Luna round 6): the old guard
+        compared strings and only rejected /tmp itself."""
+>       assert _main_rc(monkeypatch, tmp_path, "/tmp/photos") == 2
+E       AssertionError: assert 0 == 2
+E        +  where 0 = _main_rc(<_pytest.monkeypatch.MonkeyPatch object at 0x7fed43cfc640>, PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-8pvevcjq/test_dryrun_main_rejects_root_0'), '/tmp/photos')
+
+tests/test_photo_store_dryrun.py:186: AssertionError
+----------------------------- Captured stdout call -----------------------------
+
+Scanned 0 EANs; 0 had no OFF image; 0 photos stored.
+Per-source counts:
+Photos root: /tmp/photos
+  originals: 0
+  thumbs:    0
+  progress log: /tmp/photos/progress.jsonl
+
+--dry-db: skipped staging DB write.
+=========================== short test summary info ============================
+FAILED tests/test_photo_store.py::test_store_rejects_tmp_root_itself - Failed...
+FAILED tests/test_photo_store.py::test_store_rejects_root_inside_tmp - Failed...
+FAILED tests/test_photo_store.py::test_store_rejects_repo_root - Failed: DID ...
+FAILED tests/test_photo_store_dryrun.py::test_dryrun_main_rejects_root_inside_tmp
+4 failed, 2 passed in 0.32s
