@@ -28,6 +28,7 @@ batch output; the batch itself is exercised by the sweep rerun, not here
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -39,7 +40,14 @@ from service.ratelimit import SlidingWindowRateLimiter
 from service.routers import v2
 from service.search_relevance import word_patterns
 from service.spelling_suggestions import suggestions
-from tests._db_provision import _pg, deprovision, provision_scratch
+from tests._db_provision import (
+    _pg,
+    deprovision,
+    provision_scratch,
+    reload_cjena_schema,
+)
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
 
 # (inflected query, base product name that must be found). The first ten
 # are the issue's own list plus close variants; the last six are forms
@@ -103,12 +111,13 @@ def lemma_db():
     """Scratch DB with schema + #314 migration + seeded lemma tables."""
     provision = provision_scratch(with_schema=True)
     try:
-        from pathlib import Path
-
-        root = Path(__file__).resolve().parents[1]
-        schema_sql = root / "service/db/cjena_schema.sql"
-        _pg(schema_sql.read_text(), database=provision.database)
-        migration_sql = root / "service/db/migrations/2026-12-11_name_lemmas.sql"
+        # reload_cjena_schema applies cjena_schema.sql AND restores the #180
+        # current_store_prices projection + role grants that the schema's
+        # DROP SCHEMA cjena CASCADE would otherwise wipe (the search path
+        # reads cjena.current_store_prices since #180). The #314 migration
+        # lives in the public schema, so it is unaffected by that drop.
+        reload_cjena_schema(provision)
+        migration_sql = _REPO_ROOT / "service/db/migrations/2026-12-11_name_lemmas.sql"
         _pg(migration_sql.read_text(), database=provision.database)
         listings = ", ".join(
             f"({i}, {_q(name)})"
@@ -206,13 +215,11 @@ def test_314_lemma_path_is_the_cause(monkeypatch):
     """
     provision = provision_scratch(with_schema=True)
     try:
-        from pathlib import Path
-
-        root = Path(__file__).resolve().parents[1]
-        _pg(
-            (root / "service/db/cjena_schema.sql").read_text(),
-            database=provision.database,
-        )
+        # Pre-#314 state: schema + the #180 projection restored, but NO
+        # lemma tables (reload_cjena_schema never creates them). The search
+        # path reads cjena.current_store_prices, so the projection must be
+        # present for the query to answer at all.
+        reload_cjena_schema(provision)
         # Seed the SAME listings but NO lemma tables (pre-#314 state).
         listings = ", ".join(
             f"({i}, {_q(name)})" for i, (name, _l) in enumerate(_NAME_LEMMA_SEED, 1)

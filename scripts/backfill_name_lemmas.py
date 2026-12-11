@@ -60,11 +60,11 @@ def _worker_init(resources_dir: str | None) -> None:
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     os.environ.setdefault("CLASSLA_RESOURCES_DIR", resources_dir or "")
     global _NLP, _torch
-    import torch
+    import torch  # type: ignore
 
     torch.set_num_threads(1)
     _torch = torch
-    import classla  # noqa: PLC0415 — heavy import, worker-side only
+    import classla  # type: ignore  # noqa: PLC0415 — heavy import, worker-side only
 
     kwargs: dict[str, Any] = {"use_gpu": False, "logging_level": "ERROR"}
     if resources_dir:
@@ -277,10 +277,10 @@ def _build_lookup_rows(resources: str | None, cap: int) -> list[tuple[str, str]]
     os.environ["CUDA_VISIBLE_DEVICES"] = ""
     os.environ.setdefault("OMP_NUM_THREADS", "1")
     os.environ.setdefault("CLASSLA_RESOURCES_DIR", resources or "")
-    import torch
+    import torch  # type: ignore
 
     torch.set_num_threads(1)
-    import classla
+    import classla  # type: ignore
 
     kwargs: dict[str, Any] = {"use_gpu": False, "logging_level": "ERROR"}
     if resources:
@@ -368,7 +368,7 @@ def main() -> int:
     if not args.dsn:
         _fail("no DSN: pass --dsn or set CJENA_NAME_LEMMAS_DSN")
     try:
-        import classla  # noqa: F401, PLC0415
+        import classla  # type: ignore  # noqa: F401, PLC0415
     except ImportError:
         _fail(
             "classla not installed — run: uv sync --extra lemmas "
