@@ -415,17 +415,20 @@ def test_product_rows(scratch_db, tmp_path: Path) -> None:
     rows = read_jsonl(out_path)
     assert result["products"] == 3
 
+    # Luna FIX (#357): chain_category is part of the hashed source fields
+    # (the emitted category comes from chains.category), so it must appear
+    # in every expected raw source row.
     konzum_srh = expected_source_row_hash(
         [
-            ["k1", None, None, "L", "1", "111", "Podravka"],
-            ["k2", "Dali+", None, "kom", "2", "222", "Dali+"],
+            ["k1", None, None, "L", "1", "111", "Podravka", "grocery"],
+            ["k2", "Dali+", None, "kom", "2", "222", "Dali+", "grocery"],
         ]
     )
     lidl_srh = expected_source_row_hash(
-        [["l1", "no brand", None, None, None, None, None]]
+        [["l1", "no brand", None, None, None, None, None, "grocery"]]
     )
     spar_srh = expected_source_row_hash(
-        [["s1", None, None, "L", "1", "111", "Podravka"]]
+        [["s1", None, None, "L", "1", "111", "Podravka", None]]
     )
 
     assert rows == [
@@ -514,6 +517,29 @@ def test_product_rows(scratch_db, tmp_path: Path) -> None:
             "model_id": MODEL_ID,
         },
     ]
+
+
+def test_chain_category_change_invalidates_work_key(scratch_db, tmp_path: Path) -> None:
+    # Luna FIX (#357): the emitted category comes from chains.category, so a
+    # change to it must change work_key (via source_row_hash) — otherwise a
+    # stale cached proposal would survive the change. The scratch role stays
+    # SELECT-only for extract(); the category change is applied as superuser
+    # on the scratch DB only.
+    out_path = tmp_path / "queue.jsonl"
+    run_extract(scratch_db.dsn, out_path)
+    before = {r["key"]: r["work_key"] for r in read_jsonl(out_path)}
+
+    _pg(
+        "UPDATE chains SET category = 'retail-v2' WHERE code = 'konzum'",
+        database=scratch_db.database,
+    )
+    out_path2 = tmp_path / "queue2.jsonl"
+    run_extract(scratch_db.dsn, out_path2)
+    after = {r["key"]: r["work_key"] for r in read_jsonl(out_path2)}
+
+    assert before != after
+    changed = sorted(k for k in before if before[k] != after[k])
+    assert changed == [expected_row_key("konzum", "Mlijeko")]
 
 
 def test_whitespace_source_quantity_falls_back_to_master(

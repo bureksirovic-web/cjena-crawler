@@ -64,8 +64,9 @@ product-master brand (placeholder brands "no brand"/"nema brend"/""/"-"
 count as absent), so a master brand is never discarded just because a
 source brand is present; ``category`` is the chain's ``chains.category``.
 ``source_row_hash`` fingerprints the RAW source rows (code, brand,
-category, unit, quantity, ean, product brand) so any source change
-invalidates the group even when the aggregates happen to stay equal.
+category, unit, quantity, ean, product brand, chain category) so any
+source change invalidates the group even when the aggregates happen to
+stay equal.
 
 Run (from the repository root) with a READ-ONLY DSN::
 
@@ -240,6 +241,13 @@ def _add_row(group: _ProductGroup, row: Any) -> None:
             row["source_quantity"],
             row["ean"],
             row["product_brand"],
+            # Luna FIX (#357): the emitted ``category`` comes from
+            # chains.category (``chain_category``), so the RAW
+            # chain_category must be part of the hashed source fields too.
+            # Otherwise a chains.category change could change the queued
+            # category without changing work_key, leaving a stale cached
+            # proposal.
+            row["chain_category"],
         ]
     )
     ean = _clean(row["ean"])
