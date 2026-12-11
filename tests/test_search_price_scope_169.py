@@ -1,10 +1,10 @@
-"""Regression coverage for issue #169's town-search price-scope probe.
+"""Regression coverage for issue #169's town-search price-scope replacement.
 
-The old correlated anti-join visited a listing/store's complete price history
-to discover its latest row.  This fixture keeps the same 20 town/staple
-requests on both query forms and asserts that the lateral newest-row probe is
-result-identical.  It uses a real PostgreSQL scratch database; a mocked query
-would not exercise the unique prices access path or latest-availability rule.
+The old correlated anti-join visited a listing/store's complete price history.
+The current-offers projection keeps one latest row per listing/store, avoiding
+the lateral probe's per-town-store fan-out while retaining the historical
+fallback for an as-of search. This fixture compares both forms on real
+PostgreSQL data and pins their public result IDs and order.
 """
 
 from __future__ import annotations
@@ -19,7 +19,12 @@ from fastapi.testclient import TestClient
 from service.db.ro import ReadOnlyDatabase
 from service.ratelimit import SlidingWindowRateLimiter
 from service.routers import v2
-from tests._db_provision import _pg, deprovision, provision_scratch
+from tests._db_provision import (
+    _pg,
+    deprovision,
+    load_current_store_prices,
+    provision_scratch,
+)
 
 DATE = "2026-12-10"
 STAPLES = (
@@ -108,8 +113,9 @@ SELECT c.id, p.id, 'speed169-' || p.id, p.name
 FROM chains c CROSS JOIN products p
 WHERE c.code = 'speed169' AND p.ean LIKE '16900000000%';
 
--- Ninety daily rows make the pre-fix anti-join inspect history while the
--- optimized form performs one reverse index probe per scoped store.
+-- Ninety daily rows make the pre-fix anti-join inspect history. The projection
+-- maintains one current row per listing/store and uses its bounded historical
+-- fallback only for as-of requests before that current row.
 INSERT INTO prices(chain_product_id, store_id, price_date, regular_price, available)
 SELECT cp.id, s.id, day::date, 1.00 + cp.id / 100.0, TRUE
 FROM chain_products cp
@@ -129,6 +135,7 @@ WHERE cp.id = p.chain_product_id
 -- Production regular_price is NOT NULL. Dropping that check only in this
 -- scratch fixture lets us exercise the defensive effective-price predicate.
 ALTER TABLE prices ALTER COLUMN regular_price DROP NOT NULL;
+ALTER TABLE cjena.current_store_prices ALTER COLUMN regular_price DROP NOT NULL;
 UPDATE prices p
 SET regular_price = NULL, special_price = NULL
 FROM chain_products cp
@@ -144,6 +151,9 @@ def speed_db():
     try:
         schema = Path(__file__).parents[1] / "service/db/cjena_schema.sql"
         _pg(schema.read_text(), database=provision.database)
+        # cjena_schema.sql recreates the cjena schema, so restore the
+        # current-offers table and its maintenance triggers before seeding.
+        load_current_store_prices(provision.database)
         _pg(_SEED, database=provision.database)
         _pg(
             f"GRANT USAGE ON SCHEMA public, cjena TO {provision.role};"
@@ -190,16 +200,17 @@ def _snapshot(client: TestClient) -> dict[tuple[str, str], list[str]]:
     return results
 
 
-def test_169_scope_uses_latest_row_lateral_probe():
+def test_169_scope_uses_current_offers_projection():
     """Always-run guard; the result-matrix test below needs PostgreSQL."""
     optimized_scope = v2._SEARCH_PRICE_SCOPE_SQL
-    assert "CROSS JOIN LATERAL" in optimized_scope
-    assert "ORDER BY candidate.price_date DESC" in optimized_scope
-    assert "LIMIT 1" in optimized_scope
+    assert "FROM cjena.current_store_prices p" in optimized_scope
+    assert "{offer}" in optimized_scope
+    assert "p.store_id = ANY({stores}::int[])" in optimized_scope
+    assert "public.prices" not in optimized_scope
     assert "NOT EXISTS" not in optimized_scope
 
 
-def test_169_lateral_scope_preserves_all_staple_town_result_ids_and_order(
+def test_169_projection_scope_preserves_all_staple_town_result_ids_and_order(
     api, monkeypatch
 ):
     optimized_scope = v2._SEARCH_PRICE_SCOPE_SQL

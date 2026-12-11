@@ -22,9 +22,13 @@ class SparCrawler(BaseCrawler):
 
     CHAIN = "spar"
     BASE_URL = "https://www.spar.hr"
-    # type_city_address_id_brand_..., matched lazily so that the first store ID
-    # ends the address: newer file names repeat the ID after the brand.
-    ADDRESS_PATTERN = re.compile(r"^([a-z]+)_(.+?)_(\d{4,5})_([a-z]+)_", re.IGNORECASE)
+    # [company_id_]type_city_address_id_brand_..., matched lazily so that the
+    # first store ID ends the address: newer file names repeat the ID after the
+    # brand. Since 2026-12-10 the chain prefixes every file name with an
+    # 11-digit company ID (#387); the prefix is optional so old names parse.
+    ADDRESS_PATTERN = re.compile(
+        r"^(\d{11}_)?([a-z]+)_(.+?)_(\d{4,5})_([a-z]+)_", re.IGNORECASE
+    )
     CITIES = [
         "varazdin",
         "valpovo",
@@ -181,6 +185,9 @@ class SparCrawler(BaseCrawler):
         Supported filename patterns:
             `hipermarket_zadar_bleiburskih_zrtava_18_8701_interspar_8701_zd_bleib._0564_20261116_0330.csv`
             `hipermarket_zadar_bleiburskih_zrtava_18_8701_interspar_zadar_0017_20250518_0330.csv`
+            `46108893754_supermarket_rijeka_ul.viktora_cara_emina_10c_87184_spar_87184_ri_v.c.emina_roba_0589_20261211_0330.csv`
+        (the last one carries the 11-digit company-ID prefix added 2026-12-10,
+        see #387)
 
         Args:
             filename: Name of the CSV file with store information
@@ -196,7 +203,8 @@ class SparCrawler(BaseCrawler):
             logger.warning(f"Failed to match filename pattern: {filename}")
             return None
 
-        store_type, city_and_address, store_id, brand = match.groups()
+        # First group is the optional company-ID prefix (#387); unused.
+        _, store_type, city_and_address, store_id, brand = match.groups()
 
         for city in self.CITIES:
             if city_and_address.lower().startswith(city):

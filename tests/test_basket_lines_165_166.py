@@ -10,7 +10,12 @@ from fastapi.testclient import TestClient
 from service.db.ro import ReadOnlyDatabase
 from service.ratelimit import SlidingWindowRateLimiter
 from service.routers import v2
-from tests._db_provision import _pg, deprovision, provision_scratch
+from tests._db_provision import (
+    _pg,
+    deprovision,
+    load_current_store_prices,
+    provision_scratch,
+)
 
 OAT_DRINKS = (
     ("konzum", "NAPITAK OD ZOBI 1 L", 2),
@@ -63,6 +68,7 @@ def matching_database():
     try:
         schema = Path(v2.__file__).resolve().parents[1] / "db" / "cjena_schema.sql"
         _pg(schema.read_text(), database=db.database)
+        load_current_store_prices(db.database)
         _pg(
             f"""
             INSERT INTO cjena.towns (slug, name) VALUES ('djakovo', 'Đakovo');

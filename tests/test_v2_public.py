@@ -12,7 +12,10 @@ Run (from fork/):
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
+import os
+import subprocess
 
 import pytest
 
@@ -243,12 +246,22 @@ def test_town_stores_come_from_real_mapping(client, dbq):
     # The `imported` flag must EXACTLY match which mapped stores exist in
     # public.stores after the import (a mapped store the crawler never saw is
     # legitimately imported=false — mapping is a superset of the crawl).
+    # The seeded Zagreb municipality is bounded by the Grad Zagreb county.
+    slugs = [
+        row["slug"]
+        for row in dbq(
+            "SELECT slug FROM cjena.towns WHERE municipality = ANY($1) AND county = $2",
+            ["Zagreb", "Grad Zagreb"],
+            "Grad Zagreb",
+        )
+    ]
+    assert TOWN in slugs
     db_rows = dbq(
         """
         SELECT store_code FROM cjena.store_town
-        WHERE town_slug = $1 AND chain_code = 'lidl'
+        WHERE town_slug = ANY($1) AND chain_code = 'lidl'
         """,
-        TOWN,
+        slugs,
     )
     assert {s["store_code"] for s in stores} == {r["store_code"] for r in db_rows}
     db_imported = {
@@ -259,9 +272,9 @@ def test_town_stores_come_from_real_mapping(client, dbq):
             FROM cjena.store_town st
             JOIN public.chains c ON c.code = st.chain_code
             JOIN public.stores s ON s.chain_id = c.id AND s.code = st.store_code
-            WHERE st.town_slug = $1 AND st.chain_code = 'lidl'
+            WHERE st.town_slug = ANY($1) AND st.chain_code = 'lidl'
             """,
-            TOWN,
+            slugs,
         )
     }
     assert {s["store_code"] for s in stores if s["imported"]} == db_imported
@@ -514,7 +527,80 @@ def test_products_list_limit_capped(client):
 # --------------------------------------------------------------------------
 
 
-def test_freshness_from_fold_runs(client, dbq):
+def _resolve_rw_dsn() -> str | None:
+    """cjena_rw DSN for the SHARED test DB; password decrypted at runtime,
+    never written to a file (same cred pattern as conftest._resolve_ro_dsn
+    and tests/test_fold_visibility.py). None when CJENA_V2_TEST_DSN points
+    the reads at another DB — the write and read DBs must match."""
+    if os.environ.get("CJENA_V2_TEST_DSN"):
+        return None
+    try:
+        pw = subprocess.run(
+            [
+                "sudo",
+                "-n",
+                "systemd-creds",
+                "decrypt",
+                "/etc/cjena/importer-db-password.cred",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, TimeoutError):
+        return None
+    if pw.returncode == 0 and pw.stdout.strip():
+        db = os.environ.get("TEST_DB", "cjena_api_test")
+        return f"postgresql://cjena_rw:{pw.stdout.strip()}@127.0.0.1:5432/{db}"
+    return None
+
+
+# Idempotent, monotone seed of cjena.chain_latest_price in the shared test
+# DB — the migration 2026-12-08_chain_latest_price.sql's own upsert shape.
+# RC5-T7 (issue #291): GET /v2/freshness/ reads that table ONLY (the legacy
+# grouped-scan fallback is gone); cjena_api_test was migrated but never
+# seeded, so without this seed the endpoint answers the honest empty shape
+# and this test would KeyError on 'boso'.
+_SHARED_SUMMARY_SEED_SQL = """
+INSERT INTO cjena.chain_latest_price (chain_id, latest_price)
+SELECT cp.chain_id, MAX(p.price_date)
+FROM public.prices p
+JOIN public.chain_products cp ON cp.id = p.chain_product_id
+GROUP BY cp.chain_id
+ON CONFLICT (chain_id) DO UPDATE
+SET latest_price = GREATEST(
+    cjena.chain_latest_price.latest_price, EXCLUDED.latest_price)
+"""
+
+
+@pytest.fixture
+def shared_summary_seeded():
+    """Ensure cjena_api_test's summary table is seeded before a test reads
+    /v2/freshness/ through the shared client (RC5-T7, issue #291)."""
+    dsn = _resolve_rw_dsn()
+    if dsn is None:
+        if os.environ.get("CJENA_REQUIRE_V2_DB") == "1":
+            pytest.fail(
+                "cjena_rw credential could not be decrypted (or "
+                "CJENA_V2_TEST_DSN points at another DB) — refusing to pass "
+                "by skipping"
+            )
+        pytest.skip("no cjena_rw DSN available for the shared-DB summary seed")
+
+    async def _seed():
+        import asyncpg
+
+        conn = await asyncpg.connect(dsn)
+        try:
+            await conn.execute(_SHARED_SUMMARY_SEED_SQL)
+        finally:
+            await conn.close()
+
+    asyncio.run(_seed())
+
+
+def test_freshness_from_fold_runs(client, dbq, shared_summary_seeded):
     body = client.get("/v2/freshness/").json()
     by_chain = {c["chain"]: c for c in body["chains"]}
     folded = dbq(

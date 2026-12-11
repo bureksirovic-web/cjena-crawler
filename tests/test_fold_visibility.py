@@ -59,6 +59,52 @@ UNGATED_CHAIN = "foldvis-ungated-demo"
 # lidl's stale_days — every api-v2 assertion stays true (inert residue).
 TEST_DAY = dt.date(2026, 12, 5)
 
+# Idempotent, monotone seed of cjena.chain_latest_price in the shared test
+# DB — the migration 2026-12-08_chain_latest_price.sql's own upsert shape.
+# RC5-T7 (issue #291): GET /v2/freshness/ reads that table ONLY (the legacy
+# grouped-scan fallback is gone); cjena_api_test was migrated but never
+# seeded, so without this seed the endpoint answers the honest empty shape
+# and these #61 tests would see no chains at all.
+_SHARED_SUMMARY_SEED_SQL = """
+INSERT INTO cjena.chain_latest_price (chain_id, latest_price)
+SELECT cp.chain_id, MAX(p.price_date)
+FROM public.prices p
+JOIN public.chain_products cp ON cp.id = p.chain_product_id
+GROUP BY cp.chain_id
+ON CONFLICT (chain_id) DO UPDATE
+SET latest_price = GREATEST(
+    cjena.chain_latest_price.latest_price, EXCLUDED.latest_price)
+"""
+
+
+@pytest.fixture(scope="module", autouse=True)
+def seeded_summary_table():
+    """Seed the shared test DB's summary table before ANY test in this module
+    reads /v2/freshness/ (RC5-T7, issue #291). The two demo chains need no
+    summary rows of their own: their served date comes from their fold_runs
+    rows (GREATEST with a NULL summary side), and the global
+    present-but-empty check passes on the real chains' seeded rows."""
+    dsn = _resolve_rw_dsn()
+    if dsn is None:
+        if os.environ.get("CJENA_REQUIRE_V2_DB") == "1":
+            pytest.fail(
+                "cjena_rw credential could not be decrypted (or "
+                "CJENA_V2_TEST_DSN points at another DB) — refusing to pass "
+                "by skipping"
+            )
+        pytest.skip("no cjena_rw DSN available for the shared-DB summary seed")
+
+    async def _seed():
+        import asyncpg
+
+        conn = await asyncpg.connect(dsn)
+        try:
+            await conn.execute(_SHARED_SUMMARY_SEED_SQL)
+        finally:
+            await conn.close()
+
+    asyncio.run(_seed())
+
 
 def _resolve_rw_dsn() -> str | None:
     """cjena_rw DSN for the test DB; password decrypted at runtime, never

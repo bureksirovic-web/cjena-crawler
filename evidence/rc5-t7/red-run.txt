@@ -1,0 +1,398 @@
+FF.FFFFFFFFF..                                                           [100%]
+=================================== FAILURES ===================================
+_____________ test_summary_read_timeout_is_503_with_retry_after_60 _____________
+
+scratch_db = ScratchProvision(role='cjena_scratch_925456_8edd832d', database='cjena_scratchdb_925456_fc9d04b7', dsn=<redacted-password>)
+
+    def test_summary_read_timeout_is_503_with_retry_after_60(scratch_db):
+        """A canceled summary read (GENUINE QueryCanceledError via pg_sleep
+        under a 50 ms timeout) must surface as 503 with Retry-After: 60 — and
+        NO second query may run: the legacy grouped scan is gone."""
+        outcome, db = _call_endpoint(scratch_db.dsn, db_factory=_TimeoutInjectingDB)
+>       assert isinstance(outcome, HTTPException), (
+            f"expected HTTPException(503), got {outcome!r}"
+        )
+E       AssertionError: expected HTTPException(503), got QueryCanceledError('canceling statement due to statement timeout')
+E       assert False
+E        +  where False = isinstance(QueryCanceledError('canceling statement due to statement timeout'), HTTPException)
+
+tests/test_freshness_summary.py:320: AssertionError
+_______________ test_injected_cancellation_alone_drives_the_503 ________________
+
+    def test_injected_cancellation_alone_drives_the_503():
+        """No-DB proof of the same contract: a QueryCanceledError from the
+        summary fetch yields 503 + Retry-After: 60 and exactly one fetch
+        attempt (no legacy scan), under a ~1 s statement_timeout override."""
+    
+        class _CancelDB:
+            def __init__(self):
+                self.calls: list[tuple[str, tuple]] = []
+    
+            async def fetch(self, sql, *args, set_config=()):
+                self.calls.append((sql, tuple(set_config)))
+                raise asyncpg.exceptions.QueryCanceledError(
+                    "canceling statement due to statement timeout"
+                )
+    
+        stub = _CancelDB()
+        with mock.patch.object(v2, "_v2db", lambda: stub):
+            with pytest.raises(HTTPException) as excinfo:
+>               asyncio.run(v2.freshness())
+
+tests/test_freshness_summary.py:349: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+service/routers/v2.py:4135: in freshness
+    rows = await db.fetch(_FRESHNESS_SUMMARY_SQL)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_freshness_summary.test_injected_cancellation_alone_drives_the_503.<locals>._CancelDB object at 0x7fbb00f03cb0>
+sql = '\nSELECT c.code,\n       GREATEST(lr.price_date, clp.latest_price) AS latest_date,\n       clp.latest_price AS summar...date DESC\n    LIMIT 1\n) lr ON true\nLEFT JOIN cjena.chain_latest_price clp ON clp.chain_id = c.id\nORDER BY c.code\n'
+set_config = (), args = ()
+
+    async def fetch(self, sql, *args, set_config=()):
+        self.calls.append((sql, tuple(set_config)))
+>       raise asyncpg.exceptions.QueryCanceledError(
+            "canceling statement due to statement timeout"
+        )
+E       asyncpg.exceptions.QueryCanceledError: canceling statement due to statement timeout
+
+tests/test_freshness_summary.py:342: QueryCanceledError
+___________ test_missing_summary_table_is_honest_empty_200_injected ____________
+
+    def test_missing_summary_table_is_honest_empty_200_injected():
+        """UndefinedTableError and InsufficientPrivilegeError from the summary
+        read must both yield the honest empty shape (200), never a fallback."""
+        for exc in (
+            asyncpg.exceptions.UndefinedTableError('relation "cjena.chain_latest_price" '
+                                            "does not exist"),
+            asyncpg.exceptions.InsufficientPrivilegeError("permission denied"),
+        ):
+    
+            class _MissingDB:
+                def __init__(self):
+                    self.calls = 0
+    
+                async def fetch(self, sql, *args, set_config=()):
+                    self.calls += 1
+                    raise exc
+    
+            stub = _MissingDB()
+            with mock.patch.object(v2, "_v2db", lambda: stub):
+>               result = asyncio.run(v2.freshness())
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_freshness_summary.py:400: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+service/routers/v2.py:4148: in freshness
+    rows = await db.fetch(
+tests/test_freshness_summary.py:396: in fetch
+    raise exc
+service/routers/v2.py:4135: in freshness
+    rows = await db.fetch(_FRESHNESS_SUMMARY_SQL)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <test_freshness_summary.test_missing_summary_table_is_honest_empty_200_injected.<locals>._MissingDB object at 0x7fbaffa5dd30>
+sql = '\nSELECT c.code,\n       GREATEST(lr.price_date, clp.latest_price) AS latest_date,\n       clp.latest_price AS summar...date DESC\n    LIMIT 1\n) lr ON true\nLEFT JOIN cjena.chain_latest_price clp ON clp.chain_id = c.id\nORDER BY c.code\n'
+set_config = (), args = ()
+
+    async def fetch(self, sql, *args, set_config=()):
+        self.calls += 1
+>       raise exc
+E       asyncpg.exceptions.UndefinedTableError: relation "cjena.chain_latest_price" does not exist
+
+tests/test_freshness_summary.py:396: UndefinedTableError
+____________ test_empty_summary_table_is_honest_empty_200_injected _____________
+
+    def test_empty_summary_table_is_honest_empty_200_injected():
+        """Present-but-unseeded summary (every summary_price NULL): the
+        endpoint must return the honest empty shape, NOT fall back."""
+        rows = [
+            {
+                "code": code,
+                "latest_date": None,
+                "summary_price": None,
+                "gate_verified": None,
+            }
+            for code in _SEED
+        ]
+    
+        class _EmptyDB:
+            def __init__(self):
+                self.calls = 0
+    
+            async def fetch(self, sql, *args, set_config=()):
+                self.calls += 1
+                return rows
+    
+        stub = _EmptyDB()
+        with mock.patch.object(v2, "_v2db", lambda: stub):
+            result = asyncio.run(v2.freshness())
+>       assert result == _empty_shape()
+E       AssertionError: assert {'generated_a...: None, ...}]} == {'generated_a... 'chains': []}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Differing items:
+E         {'chains': [{'chain': 'sum291a', 'chain_name': 'sum291a', 'latest_price_date': None, 'stale_days': None, ...}, {'chain..._days': None, ...}, {'chain': 'sum291d', 'chain_name': 'sum291d', 'latest_price_date': None, 'stale_days': None, ...}]} != {'chains': []}
+E         Use -v to get more diff
+
+tests/test_freshness_summary.py:429: AssertionError
+__________ test_missing_summary_table_on_real_db_is_honest_empty_200 ___________
+
+scratch_db = ScratchProvision(role='cjena_scratch_925456_c4858269', database='cjena_scratchdb_925456_6d2af924', dsn=<redacted-password>)
+
+    def test_missing_summary_table_on_real_db_is_honest_empty_200(scratch_db):
+        """Pre-migration shape on a real DB: cjena.chain_latest_price does not
+        exist. The endpoint must serve the honest empty shape (200), not a
+        legacy fallback."""
+        _su("DROP TABLE cjena.chain_latest_price", scratch_db.database)
+        outcome, db = _call_endpoint(scratch_db.dsn)
+>       assert outcome == _empty_shape(), f"expected the honest empty shape, got {outcome!r}"
+E       AssertionError: expected the honest empty shape, got {'generated_at': '2026-12-11', 'latest_price_date': '2026-12-02', 'chains': [{'chain': 'sum291a', 'chain_name': 'sum291a', 'latest_price_date': '2026-12-01', 'stale_days': 10, 'gate_verified': False}, {'chain': 'sum291b', 'chain_name': 'sum291b', 'latest_price_date': '2026-11-18', 'stale_days': 23, 'gate_verified': True}, {'chain': 'sum291c', 'chain_name': 'sum291c', 'latest_price_date': '2026-12-02', 'stale_days': 9, 'gate_verified': False}, {'chain': 'sum291d', 'chain_name': 'sum291d', 'latest_price_date': None, 'stale_days': None, 'gate_verified': None}]}
+E       assert {'generated_a...: None, ...}]} == {'generated_a... 'chains': []}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'chains': [{'chain': 'sum291a', 'chain_name': 'sum291a', 'latest_price_date': '2026-12-01', 'stale_days': 10, ...}, {...ale_days': 9, ...}, {'chain': 'sum291d', 'chain_name': 'sum291d', 'latest_price_date': None, 'stale_days': None, ...}]} != {'chains': []}
+E         {'latest_price_date': '2026-12-02'} != {'latest_price_date': None}
+E         Use -v to get more diff
+
+tests/test_freshness_summary.py:439: AssertionError
+___________ test_empty_summary_table_on_real_db_is_honest_empty_200 ____________
+
+scratch_db = ScratchProvision(role='cjena_scratch_925456_94e312dc', database='cjena_scratchdb_925456_c76c1e8e', dsn=<redacted-password>)
+
+    def test_empty_summary_table_on_real_db_is_honest_empty_200(scratch_db):
+        """The summary table EXISTS but is empty on a real DB: the honest empty
+        shape (200), no fallback."""
+        _su("DELETE FROM cjena.chain_latest_price", scratch_db.database)
+        outcome, db = _call_endpoint(scratch_db.dsn)
+>       assert outcome == _empty_shape(), f"expected the honest empty shape, got {outcome!r}"
+E       AssertionError: expected the honest empty shape, got {'generated_at': '2026-12-11', 'latest_price_date': '2026-12-02', 'chains': [{'chain': 'sum291a', 'chain_name': 'sum291a', 'latest_price_date': '2026-12-01', 'stale_days': 10, 'gate_verified': False}, {'chain': 'sum291b', 'chain_name': 'sum291b', 'latest_price_date': '2026-11-18', 'stale_days': 23, 'gate_verified': True}, {'chain': 'sum291c', 'chain_name': 'sum291c', 'latest_price_date': '2026-12-02', 'stale_days': 9, 'gate_verified': False}, {'chain': 'sum291d', 'chain_name': 'sum291d', 'latest_price_date': None, 'stale_days': None, 'gate_verified': None}]}
+E       assert {'generated_a...: None, ...}]} == {'generated_a... 'chains': []}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'chains': [{'chain': 'sum291a', 'chain_name': 'sum291a', 'latest_price_date': '2026-12-01', 'stale_days': 10, ...}, {...ale_days': 9, ...}, {'chain': 'sum291d', 'chain_name': 'sum291d', 'latest_price_date': None, 'stale_days': None, ...}]} != {'chains': []}
+E         {'latest_price_date': '2026-12-02'} != {'latest_price_date': None}
+E         Use -v to get more diff
+
+tests/test_freshness_summary.py:451: AssertionError
+___________ test_startup_hook_logs_error_when_summary_table_missing ____________
+
+current_schema_db = ScratchProvision(role='cjena_scratch_925456_c2c2bfc7', database='cjena_scratchdb_925456_f68cca4f', dsn=<redacted-password>)
+caplog = <_pytest.logging.LogCaptureFixture object at 0x7fbb00de8050>
+
+    def test_startup_hook_logs_error_when_summary_table_missing(
+        current_schema_db, caplog
+    ):
+>       status, errors = _run_startup_hook(current_schema_db.dsn, caplog)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_freshness_summary.py:482: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_freshness_summary.py:470: in _run_startup_hook
+    status = asyncio.run(_go())
+             ^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def _go():
+        conn = await asyncpg.connect(dsn)
+        try:
+>           return await schema_ready.warn_chain_latest_price_startup(conn)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AttributeError: module 'service.db.schema_ready' has no attribute 'warn_chain_latest_price_startup'
+
+tests/test_freshness_summary.py:465: AttributeError
+____________ test_startup_hook_logs_error_when_summary_table_empty _____________
+
+scratch_db = ScratchProvision(role='cjena_scratch_925456_4f16327d', database='cjena_scratchdb_925456_714b015c', dsn=<redacted-password>)
+caplog = <_pytest.logging.LogCaptureFixture object at 0x7fbaffab1bd0>
+
+    def test_startup_hook_logs_error_when_summary_table_empty(scratch_db, caplog):
+        _su("DELETE FROM cjena.chain_latest_price", scratch_db.database)
+>       status, errors = _run_startup_hook(scratch_db.dsn, caplog)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_freshness_summary.py:489: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_freshness_summary.py:470: in _run_startup_hook
+    status = asyncio.run(_go())
+             ^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def _go():
+        conn = await asyncpg.connect(dsn)
+        try:
+>           return await schema_ready.warn_chain_latest_price_startup(conn)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AttributeError: module 'service.db.schema_ready' has no attribute 'warn_chain_latest_price_startup'
+
+tests/test_freshness_summary.py:465: AttributeError
+____________ test_startup_hook_is_silent_when_summary_table_seeded _____________
+
+scratch_db = ScratchProvision(role='cjena_scratch_925456_870b5ec8', database='cjena_scratchdb_925456_2c34dc21', dsn=<redacted-password>)
+caplog = <_pytest.logging.LogCaptureFixture object at 0x7fbaffab1950>
+
+    def test_startup_hook_is_silent_when_summary_table_seeded(scratch_db, caplog):
+>       status, errors = _run_startup_hook(scratch_db.dsn, caplog)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_freshness_summary.py:495: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_freshness_summary.py:470: in _run_startup_hook
+    status = asyncio.run(_go())
+             ^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+    async def _go():
+        conn = await asyncpg.connect(dsn)
+        try:
+>           return await schema_ready.warn_chain_latest_price_startup(conn)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           AttributeError: module 'service.db.schema_ready' has no attribute 'warn_chain_latest_price_startup'
+
+tests/test_freshness_summary.py:465: AttributeError
+______________ test_startup_hook_runs_from_assert_schema_current _______________
+
+current_schema_db = ScratchProvision(role='cjena_scratch_925456_2abc5a51', database='cjena_scratchdb_925456_9663710e', dsn=<redacted-password>)
+caplog = <_pytest.logging.LogCaptureFixture object at 0x7fbaff57ce90>
+
+    def test_startup_hook_runs_from_assert_schema_current(current_schema_db, caplog):
+        """Wiring proof: schema_ready's startup entry point
+        (assert_schema_current — the function create_tables() invokes at app
+        startup) runs the freshness hook: with the summary table missing, the
+        ERROR is logged even though the rest of the schema is current."""
+        async def _go():
+            conn = await asyncpg.connect(current_schema_db.dsn)
+            try:
+                # The schema is current (fixture), so this must NOT raise;
+                # the hook must still log the missing summary table.
+                await schema_ready.assert_schema_current(conn)
+            finally:
+                await conn.close()
+    
+        with caplog.at_level(logging.ERROR, logger="service.db.schema_ready"):
+>           asyncio.run(_go())  # must not raise SchemaNotCurrent
+            ^^^^^^^^^^^^^^^^^^
+
+tests/test_freshness_summary.py:515: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:196: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/runners.py:119: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/asyncio/base_events.py:726: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/test_freshness_summary.py:510: in _go
+    await schema_ready.assert_schema_current(conn)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+conn = <asyncpg.connection.Connection object at 0x7fbaff985f40>, cause = None
+
+    async def assert_schema_current(
+        conn: asyncpg.Connection, cause: BaseException | None = None
+    ) -> None:
+        """Raise :class:`SchemaNotCurrent` unless the schema is complete.
+    
+        Used only from the privilege-refused path in ``create_tables()``; the
+        happy path never calls it, so upstream behaviour is unchanged whenever the
+        connecting role does hold DDL rights. ``cause`` is chained so the original
+        ``InsufficientPrivilegeError`` stays visible in the traceback.
+        """
+        missing: list[str] = await missing_schema_items(conn)
+        unstamped = await missing_function_proconfig(conn)
+        if not missing and not unstamped:
+            return
+        parts = []
+        if missing:
+            parts.append("missing objects: " + ", ".join(missing))
+        if unstamped:
+            parts.append(
+                "function(s) without a pinned search_path: " + ", ".join(unstamped)
+            )
+>       raise SchemaNotCurrent(
+            "PostgreSQL refused the schema DDL for privilege reasons (the connecting "
+            "role is not the schema owner), and the existing schema is not complete "
+            "— " + "; ".join(parts) + ". Apply the schema as a role that owns it, "
+            "e.g. `sudo -u postgres ops/apply_schema.sh <database>` (superuser), "
+            "then re-run the import. Refusing to skip a bootstrap that did not "
+            "happen is deliberate: a silently absent schema fails later, far from "
+            "its cause."
+        ) from cause
+E       service.db.schema_ready.SchemaNotCurrent: PostgreSQL refused the schema DDL for privilege reasons (the connecting role is not the schema owner), and the existing schema is not complete — missing objects: index:idx_chain_products_name_trgm. Apply the schema as a role that owns it, e.g. `sudo -u postgres ops/apply_schema.sh <database>` (superuser), then re-run the import. Refusing to skip a bootstrap that did not happen is deliberate: a silently absent schema fails later, far from its cause.
+
+service/db/schema_ready.py:258: SchemaNotCurrent
+________________ test_legacy_grouped_scan_is_removed_dead_code _________________
+
+    def test_legacy_grouped_scan_is_removed_dead_code():
+>       assert not hasattr(v2, "_FRESHNESS_LEGACY_SQL"), (
+            "the legacy grouped scan is still present as a module constant"
+        )
+E       AssertionError: the legacy grouped scan is still present as a module constant
+E       assert not True
+E        +  where True = hasattr(v2, '_FRESHNESS_LEGACY_SQL')
+
+tests/test_freshness_summary.py:530: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_freshness_summary.py::test_summary_read_timeout_is_503_with_retry_after_60
+FAILED tests/test_freshness_summary.py::test_injected_cancellation_alone_drives_the_503
+FAILED tests/test_freshness_summary.py::test_missing_summary_table_is_honest_empty_200_injected
+FAILED tests/test_freshness_summary.py::test_empty_summary_table_is_honest_empty_200_injected
+FAILED tests/test_freshness_summary.py::test_missing_summary_table_on_real_db_is_honest_empty_200
+FAILED tests/test_freshness_summary.py::test_empty_summary_table_on_real_db_is_honest_empty_200
+FAILED tests/test_freshness_summary.py::test_startup_hook_logs_error_when_summary_table_missing
+FAILED tests/test_freshness_summary.py::test_startup_hook_logs_error_when_summary_table_empty
+FAILED tests/test_freshness_summary.py::test_startup_hook_is_silent_when_summary_table_seeded
+FAILED tests/test_freshness_summary.py::test_startup_hook_runs_from_assert_schema_current
+FAILED tests/test_freshness_summary.py::test_legacy_grouped_scan_is_removed_dead_code
+11 failed, 3 passed in 67.12s (0:01:07)

@@ -134,6 +134,81 @@ def test_demoted_priced_sinks_below_unpriced_real_product():
     ]
 
 
+def test_1150_priced_egg_decoration_sinks_below_unpriced_real_eggs():
+    """#1150 (S1): the season-decoration vocabulary the #803 whole-word
+    markers miss ("JAJA U KUTIJI PLAVA", "JAJA U JAJU", "JAJA NA ŠTAPIĆU
+    KARO") is now demoted for egg queries by the query-scoped prefix stems
+    in _payload_accessory_demoted. The tiering sort key reaches that branch,
+    so the offender family — priced, as in the issue evidence — sinks below
+    unpriced real table eggs for q="jaja" (the #803 F3 proof case applied
+    to the measured decoration family, corpus 2026-12-06)."""
+    from service.routers.v2 import _apply_town_relevance_tiering
+
+    rows = [
+        # real table eggs, unpriced (as in the Pazin evidence)
+        _payload("JAJA A 10/1 NADALINA", None),
+        _payload("JAJA BIO 6/1 VITA-E", None),
+        # the offender family, priced (0,01 €/pack in the evidence)
+        _payload("JAJA U KUTIJI PLAVA 12/1", 0.01),
+        _payload("JAJA U JAJU MINT 12/1", 0.01),
+        _payload("JAJA NA ŠTAPIĆU KARO 6/1", 0.01),
+        _payload("JAJA STAKLENA 6/1", 0.01),
+    ]
+    out = _apply_town_relevance_tiering(rows, "jaja")
+    assert [p["name"] for p in out] == [
+        "JAJA A 10/1 NADALINA",
+        "JAJA BIO 6/1 VITA-E",
+        "JAJA U KUTIJI PLAVA 12/1",
+        "JAJA U JAJU MINT 12/1",
+        "JAJA NA ŠTAPIĆU KARO 6/1",
+        "JAJA STAKLENA 6/1",
+    ]
+
+
+def test_1150_decoration_seeking_query_keeps_decorations_undemoted():
+    """A query that names the decoration class itself (q="boja za jaja",
+    q="uskrsnja jaja") stays undemoted — the guard is query-scoped so a
+    deliberate decoration search is not emptied."""
+    from service.routers.v2 import _apply_town_relevance_tiering
+
+    rows = [
+        _payload("BOJA ZA JAJA", 0.25),
+        _payload("USKRŠNJA JAJA MIX 140 G ROVELLI", 1.5),
+    ]
+    out = _apply_town_relevance_tiering(rows, "boja za jaja")
+    # both rows are priced in the same tier -> both stay ranked, neither
+    # sinks to the bottom by the egg-decoration demotion.
+    assert [p["name"] for p in out] == [
+        "BOJA ZA JAJA",
+        "USKRŠNJA JAJA MIX 140 G ROVELLI",
+    ]
+
+
+def test_1150_egg_query_with_trailing_decoration_word_still_demotes():
+    """PR #254 round-2 regression (Luna finding 1/2): the decoration-class
+    exemption only fires when the decoration word HEADS the query
+    (q="boja za jaja"). A stray decoration word appended to an egg query
+    (q="jaja boja") must NOT disable the demotion — the offender carton
+    still sinks below real table eggs, exactly as for plain q="jaja"."""
+    from service.routers.v2 import _apply_town_relevance_tiering
+
+    rows = [
+        # real table eggs, unpriced (as in the Pazin evidence)
+        _payload("JAJA A 10/1 NADALINA", None),
+        _payload("JAJA BIO 6/1 VITA-E", None),
+        # the offender family, priced (0,01 €/pack in the evidence)
+        _payload("JAJA U KUTIJI PLAVA 12/1", 0.01),
+        _payload("JAJA U JAJU MINT 12/1", 0.01),
+    ]
+    out = _apply_town_relevance_tiering(rows, "jaja boja")
+    assert [p["name"] for p in out] == [
+        "JAJA A 10/1 NADALINA",
+        "JAJA BIO 6/1 VITA-E",
+        "JAJA U KUTIJI PLAVA 12/1",
+        "JAJA U JAJU MINT 12/1",
+    ]
+
+
 def test_diacritic_folding_and_word_boundaries():
     from service.routers.v2 import _payload_accessory_demoted
 
@@ -358,8 +433,8 @@ def test_town_candidate_sql_has_a_price_scope_before_limiting(client_factory):
 
     [town_sql] = sqls("virovitica")
     [national_sql] = sqls(None)
-    assert "FROM public.prices" not in national_sql
-    assert town_sql.index("FROM public.prices") < town_sql.index(
+    assert "FROM cjena.current_store_prices" not in national_sql
+    assert town_sql.index("FROM cjena.current_store_prices") < town_sql.index(
         "GROUP BY cp.product_id"
     )
 

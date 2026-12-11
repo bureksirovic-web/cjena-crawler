@@ -8,11 +8,8 @@ complete.
 
 Three layers of proof, the first two needing NO database:
 
-1. SQL-structure tests capture the exact query string ``_latest_prices``
-   builds (via a recording fake DB and the module constant) and assert the
-   availability predicate now sits OUTSIDE the DISTINCT ON subquery, bound
-   to the same ``$4`` flag parameter as before, with the ordering and the
-   row shape untouched.
+1. SQL-structure tests verify that the availability predicate applies to the
+   resolved offer and that the flag still binds at $4.
 2. Plain-dict scenario tests run a reference model of the fixed semantics
    (latest row per group wins; the row is dropped only if THAT latest row
    says available is FALSE, unless include_unavailable=True) against the
@@ -33,7 +30,6 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
-import re
 from decimal import Decimal
 
 import pytest
@@ -45,7 +41,7 @@ def _built_sql() -> str:
     """The exact SQL string _latest_prices sends (same .format call)."""
     import service.routers.v2 as v2
 
-    return v2._LATEST_PRICES_SQL.format(eff=v2._EFF.format(a="p"))
+    return v2._LATEST_PRICES_SQL
 
 
 # --------------------------------------------------------------------------
@@ -53,43 +49,10 @@ def _built_sql() -> str:
 # --------------------------------------------------------------------------
 
 
-def test_availability_predicate_is_outside_the_distinct_on_subquery():
+def test_availability_predicate_filters_the_resolved_offer():
     sql = _built_sql()
-    # Exactly one availability predicate in the whole query ...
     assert sql.count("available IS DISTINCT FROM FALSE") == 1
-    # ... and it filters the DERIVED table (the latest-row selection), not
-    # the raw prices scan: `) latest WHERE ($4::bool OR latest.available ...)`.
-    m = re.search(
-        r"\)\s*latest\s+WHERE\s+\(\$4::bool OR latest\.available "
-        r"IS DISTINCT FROM FALSE\)",
-        sql,
-    )
-    assert m is not None, f"availability not applied after DISTINCT ON:\n{sql}"
-    # The predicate must come AFTER the inner ORDER BY (i.e. after the
-    # latest row per group has been picked).
-    order_by = "ORDER BY p.chain_product_id, p.store_id, p.price_date DESC"
-    assert order_by in sql
-    assert sql.index("latest.available") > sql.index(order_by)
-    # The inner WHERE (between FROM public.prices and ORDER BY) must carry
-    # NO availability filter any more — that was the bug.
-    inner = sql[sql.index("FROM public.prices") : sql.index(order_by)]
-    assert "available" not in inner, f"inner query still filters availability:\n{inner}"
-
-
-def test_distinct_on_and_ordering_unchanged():
-    sql = _built_sql()
-    assert "DISTINCT ON (p.chain_product_id, p.store_id)" in sql
-    assert "ORDER BY p.chain_product_id, p.store_id, p.price_date DESC" in sql
-    # The latest row per group is still what the subquery selects.
-    assert "SELECT DISTINCT ON" in sql
-
-
-def test_flag_still_binds_at_placeholder_4_and_other_params_unchanged():
-    sql = _built_sql()
-    assert "p.chain_product_id = ANY($1::int[])" in sql
-    assert "p.price_date <= $2::date" in sql
-    assert "($3::int[] IS NULL OR p.store_id = ANY($3::int[]))" in sql
-    assert "($4::bool OR latest.available IS DISTINCT FROM FALSE)" in sql
+    assert "($4::bool OR offer.available IS DISTINCT FROM FALSE)" in sql
 
 
 def test_latest_prices_passes_flag_as_fourth_argument(monkeypatch):
@@ -299,12 +262,7 @@ def test_db_latest_row_wins_equivalence(patched_v2_settings, dbq):
 
 
 def test_db_real_sql_string_on_synthetic_multi_day_rows(patched_v2_settings, dbq):
-    """The EXACT SQL string _latest_prices builds, run against synthetic
-    multi-day rows injected as a read-only CTE (the seed slice holds a
-    single price_date, so the issue #34 revival scenario cannot exist in
-    it). Only the table reference is swapped (public.prices -> synth);
-    the DISTINCT ON selection and the outer availability filter are the
-    bytes the code sends.
+    """Run the serving SQL against synthetic history and its projected offers.
 
     Scenario: (cp 1, store 10) has 12-05 available @2.99 and 12-06
     unavailable @3.49 — the old query revived 2.99; the fixed query must
@@ -326,7 +284,20 @@ def test_db_real_sql_string_on_synthetic_multi_day_rows(patched_v2_settings, dbq
                    anchor_price_date, special_sale_type, best_price_30)
         )
     """
-    sql = synth + _built_sql().replace("public.prices", "synth")
+    sql = (
+        synth
+        + """
+        , projection AS (
+            SELECT DISTINCT ON (chain_product_id, store_id) *,
+                   LEAST(regular_price, special_price) AS eff_price
+            FROM synth
+            ORDER BY chain_product_id, store_id, price_date DESC
+        )
+        """
+        + _built_sql()
+        .replace("public.prices", "synth")
+        .replace("cjena.current_store_prices", "projection")
+    )
     as_of = dt.date(2026, 12, 6)
 
     default_rows = dbq(sql, [1], as_of, None, False)

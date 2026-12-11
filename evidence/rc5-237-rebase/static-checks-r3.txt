@@ -1,0 +1,20 @@
+# Static checks — rc5-237-rebase round 3 (gh/main e6bf8cb)
+## ruff check (repo-wide)
+All checks passed!
+exit=0
+
+## ruff format --check (repo-wide)
+359 files already formatted
+exit=0
+
+## ty check (repo-wide)
+All checks passed!
+exit=0
+
+## pytest --collect-only (whole suite)
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2879 tests collected in 0.98s
+
+## pytest edited file (DB-gated skip under rig-admin)
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+13 passed, 20 skipped, 1 warning in 0.37s

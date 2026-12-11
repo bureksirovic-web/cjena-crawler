@@ -360,10 +360,9 @@ def test_inconsistent_rows_are_not_relabeled(client_factory):
     assert row["unit"] == "kom"
 
 
-def test_mixed_rows_are_not_relabeled(client_factory):
-    # (c) One row's unit_price is per-base (2.25 != 0.45, implied 0.2 L
-    # plausible); another row's unit_price equals its price (per-piece
-    # fallback). Mixed semantics — fail closed, keep "kom".
+def test_cheapest_listings_own_unit_price_supplies_scale(client_factory):
+    # The cheapest listing supplies its own scale, even when another
+    # listing for this product has a different sales basis.
     cps = [
         dict(CP_ROWS[0], id=100),
         dict(CP_ROWS[0], id=101, name="MLIJEKO ZBREGOV 2.8% 1/5 VINDIJA Z"),
@@ -383,4 +382,6 @@ def test_mixed_rows_are_not_relabeled(client_factory):
         chain_rows=CHAIN_ROWS,
     )
     row = _chain_row(client_factory(db))
-    assert row["unit"] == "kom"
+    assert row["unit"] == "L"
+    assert row["base_quantity"] == pytest.approx(0.2)
+    assert row["unit_price_min"] == pytest.approx(2.25)

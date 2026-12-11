@@ -19,12 +19,17 @@ ENV PYTHONUNBUFFERED=1 \
     LC_ALL=C.UTF-8
 
 # Install system dependencies
+# libhunspell-dev (#314): the hunspell C extension builds against it and the
+# runtime needs libhunspell.so. build-essential is already present for the
+# extension's compile step.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     curl \
     unzip \
     ca-certificates \
     tzdata \
+    libhunspell-dev \
+    libhunspell-1.7-0 \
     && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime \
     && echo $TZ > /etc/timezone \
     && rm -rf /var/lib/apt/lists/* \
@@ -69,6 +74,13 @@ COPY --chown=appuser:appuser service/ ./service/
 COPY --chown=appuser:appuser common/ ./common/
 COPY --chown=appuser:appuser enrichment/ ./enrichment/
 COPY --chown=appuser:appuser scripts/abbrev_hr.tsv ./scripts/abbrev_hr.tsv
+# RC7-T1a (#294): the name tables the loader reads ship explicitly
+# (service/data/hr/; also covered by the service/ copy above — pinned
+# here so the image never loses them by a future service/ filter).
+COPY --chown=appuser:appuser service/data/hr/ ./service/data/hr/
+# Module launch (not `uvicorn service.main:app`) so main() applies
+# UVICORN_WORKERS (safe default 1; >1 requires shared/edge rate limiting
+# first); the bare uvicorn CLI would ignore it.
 CMD ["uv", "run", "-m", "service.main"]
 
 FROM common AS production-crawler

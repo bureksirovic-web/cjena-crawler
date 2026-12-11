@@ -90,10 +90,19 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE EXTENSION IF NOT EXISTS unaccent;
 
 -- Create immutable wrapper for unaccent function (needed for indexes)
+-- RC5-T7 (issue #291): the SET search_path clause is load-bearing. Every
+-- successful CREATE OR REPLACE FUNCTION resets proconfig, so without it the
+-- very next statements (idx_chain_products_name_trgm / _category_trgm below)
+-- fail on PG 17+/18 with "function unaccent(unknown, text) does not exist"
+-- even when those indexes already exist (parse analysis runs before the
+-- IF NOT EXISTS existence check). Pinning here makes the whole file
+-- re-runnable and lets create_tables() complete on the DDL-capable happy
+-- path; see service/db/schema_ready.py for the mechanism.
 CREATE OR REPLACE FUNCTION immutable_unaccent(text)
 RETURNS text
 LANGUAGE sql
 IMMUTABLE PARALLEL SAFE STRICT
+SET search_path = public, pg_catalog
 AS $function$
     SELECT unaccent('unaccent', $1)
 $function$;
