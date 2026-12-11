@@ -18,12 +18,13 @@ The three required proofs (per the finding):
   (c) malformed artifact -> logged, no crash
       (test_malformed_artifact_is_logged_and_does_not_crash).
 
-Plus contract pins: the widening only runs when the radius scan resolved
-nothing, an unknown town municipality keeps the ring behaviour, and the
-municipality-key prefix strip matches the SQL-side rule. The Luna FIX
-(PR #371) chain-filter tests pin that the widening query applies the
-chain filter IN SQL before ORDER BY/ceiling, with the Python filter kept
-as a guard.
+Plus contract pins: the widening runs only for the products the radius scan
+left unresolved (a partially-resolved scan still widens for the remainder
+and merges the hits, keeping the radius results), an unknown town
+municipality keeps the ring behaviour, and the municipality-key prefix strip
+matches the SQL-side rule. The Luna FIX (PR #371) chain-filter tests pin
+that the widening query applies the chain filter IN SQL before
+ORDER BY/ceiling, with the Python filter kept as a guard.
 """
 
 from __future__ import annotations
@@ -246,6 +247,66 @@ def test_widening_skipped_when_radius_scan_resolved(tmp_path, monkeypatch):
     )
     assert [r["store_id"] for r in rows] == [303]
     assert not [q for q in db.queries if "ANY($1::text[])" in q[0]]
+
+
+def test_partial_radius_resolution_widens_unresolved_and_merges(tmp_path, monkeypatch):
+    """Luna FIX (PR #371, partial widening): the radius scan resolves SOME of
+    the requested products but leaves others unpriced. The widening must run
+    for the STILL-unresolved listing ids — it is not skipped just because the
+    radius scan found something — and its hits are MERGED with the radius
+    hits: the radius result is kept, the unresolved product is filled by the
+    adjacent-municipality store.
+    """
+    artifact_path = tmp_path / "osm_municipality.json"
+    artifact_path.write_text(json.dumps(ARTIFACT))
+    monkeypatch.setattr(osm_municipality, "_DEFAULT_ARTIFACT", artifact_path)
+    monkeypatch.delenv(osm_municipality.ARTIFACT_ENV_VAR, raising=False)
+
+    radius_store = {
+        "store_id": 303,
+        "distance_m": 4_000.0,
+        "town_name": "Near",
+        "chain_code": "spar",
+        "store_code": "9",
+        "nearby": True,
+        "outside_town_scope": True,
+    }
+    # The radius store sells listing 101 ONLY; listing 102 is unpriced there.
+    # The adjacent-municipality store (bipB:2) sells listing 102.
+    db = FakeDb(
+        store_rows=[_store_row(202, "bipB:2", 9_500.0)],
+        prices=[_price(101, 303, 1.5), _price(102, 202, 2.39)],
+    )
+    monkeypatch.setattr(v2mod, "_v2db", lambda: db)
+
+    scope = v2mod._TownOfferScope(TOWN, {}, None, nearby={303: radius_store})
+    rows = _run(
+        v2mod._nearby_prices_for_missing(
+            scope, {101: "ean-a", 102: "ean-b"}, [], TODAY, False
+        )
+    )
+
+    # BOTH products are priced in the merged result ...
+    assert {r["chain_product_id"] for r in rows} == {101, 102}
+    # ... the radius hit is KEPT (listing 101 at radius store 303) ...
+    assert any(r["chain_product_id"] == 101 and r["store_id"] == 303 for r in rows)
+    # ... and the unresolved product is filled by the adjacent-municipality
+    # store (listing 102 at widened store 202).
+    assert any(r["chain_product_id"] == 102 and r["store_id"] == 202 for r in rows)
+    # The widening query ran even though the radius scan resolved a product
+    # (the pre-fix code skipped it whenever `nearest` was non-empty).
+    widened = [q for q in db.queries if "ANY($1::text[])" in q[0]]
+    assert widened, "the widening must run for the still-unresolved product"
+    # The in-SQL chain filter is retained on the widened query.
+    assert SQL_CHAIN_FILTER in widened[0][0]
+    # The widened PRICE scan targeted only the unresolved listing id (102),
+    # not the already-resolved 101: the price-scan batch that queried the
+    # widened store must carry 102 — and only 102 — as its pending listings.
+    widened_price_scans = [
+        q for q in db.queries if "chain_products listing" in q[0] and 202 in q[1][2]
+    ]
+    assert widened_price_scans, "the widened price scan must run"
+    assert list(widened_price_scans[0][1][0]) == [102]
 
 
 # ---------------------------------------------------------------------------

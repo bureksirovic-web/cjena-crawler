@@ -2636,14 +2636,18 @@ async def _nearby_prices_for_missing(
     nearest = await _scan_missing_price_batches(
         candidates, list(missing), key_by_listing, date, include_unavailable, stores
     )
-    # cjena-crawler#313 part 2 (Luna FIX, PR #371): before giving up on an
-    # empty page, ALSO consider stores in polygon-adjacent municipalities.
-    # Additive and fail-open: when the radius scan resolved nothing and the
-    # artifact knows the town's municipality, the widened candidates run the
-    # SAME stop-when-resolved scan; when the artifact is absent/unreadable/
-    # malformed the widened list is empty and this is today's behaviour
-    # exactly (no regression — pinned by tests/test_osm_wiring_313.py).
-    if not nearest:
+    # cjena-crawler#313 part 2 (Luna FIX, PR #371): ALSO consider stores in
+    # polygon-adjacent municipalities. Additive and fail-open. The radius
+    # scan can resolve SOME of the requested products while leaving others
+    # unpriced, so the widening runs for the STILL-unresolved listing ids
+    # (not only when the radius scan resolved nothing at all), and its hits
+    # are MERGED with the radius hits — the radius results are kept. When
+    # the artifact is absent/unreadable/malformed the widened list is empty
+    # and this is today's behaviour exactly (no regression — pinned by
+    # tests/test_osm_wiring_313.py).
+    resolved_keys = {key_by_listing[row["chain_product_id"]] for row in nearest}
+    still_missing = [cid for cid in missing if key_by_listing[cid] not in resolved_keys]
+    if still_missing:
         widened = await _municipality_widened_candidates(scope)
         if widened:
             # Register the widened stores in the scope's nearby cache (the
@@ -2653,14 +2657,22 @@ async def _nearby_prices_for_missing(
             # — resolve them exactly like radius-nearby stores.
             for row in widened:
                 stores[row["store_id"]] = row
-            nearest = await _scan_missing_price_batches(
+            widened_hits = await _scan_missing_price_batches(
                 widened,
-                list(missing),
+                still_missing,
                 key_by_listing,
                 date,
                 include_unavailable,
                 stores,
             )
+            # Merge: keep the radius hits; the widened scan ran only for the
+            # still-unresolved keys, so its hits fill the remaining gaps (the
+            # guard makes "radius hits win" explicit and robust).
+            nearest = nearest + [
+                row
+                for row in widened_hits
+                if key_by_listing[row["chain_product_id"]] not in resolved_keys
+            ]
     return nearest
 
 
