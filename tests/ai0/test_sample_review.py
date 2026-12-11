@@ -4,8 +4,10 @@ AI0-ENRICH#4 builds the cross-family REVIEW packet on top of the
 deterministic validator (#331): per chain×category stratum a 2 % random
 sample PLUS every item with confidence in the 0.8–0.9 band, written as
 markdown + JSONL; and the publish gate — a stratum publishes only if
-≥98 % of its reviewed items are accepted, and rejected items never
-publish.
+≥98 % of its reviewed items are accepted AND every decision is bound to
+the trusted digest: rejected items never publish, and a decision voided
+by a changed (or missing) artifact digest voids its whole stratum's
+publication (Luna finding on #394, head 33694d9).
 
 Amendment [B25] (overrides the spec where they differ): publishable
 fields are a CLOSED allowlist (pack/unit/multipack/count numbers, bucket
@@ -467,9 +469,13 @@ def test_gate_keeps_publishable_and_nonpublishable_strata_apart() -> None:
 def test_gate_voids_approval_when_artifact_bytes_changed() -> None:
     """[B25]: approval binds to the exact artifact sha256. A decision
     whose bound digest no longer matches the trusted packet digest is
-    VOID — it counts as not accepted (98 accepted but 1 voided approval
-    in a 100-item stratum = 98 % → publishes; the voided item is not in
-    the publishable output)."""
+    VOID. Luna finding on #394 (head 33694d9) tightened this: a VOID
+    decision is rejected from the gate input and voids its WHOLE
+    stratum's publication — 98 accepted but 1 voided approval plus 1
+    unbound rejection in a 100-item stratum no longer publish at 98 %:
+    the two items were never validly reviewed, so the stratum's review
+    coverage is incomplete (the voided item is not in the publishable
+    output either way)."""
     dec = [
         {
             "stratum": "konzum|x",
@@ -488,12 +494,11 @@ def test_gate_voids_approval_when_artifact_bytes_changed() -> None:
         }
     )
     dec.append({"stratum": "konzum|x", "accepted": False, "identity": "rej-1"})
-    # 98 valid accepts + 1 voided + 1 rejected = 98/100 reviewed with a
-    # VALID approval -> exactly 98 % -> publishes, and the voided item is
-    # not in the publishable output.
+    # 98 valid accepts + 1 voided + 1 unbound rejection: the two
+    # never-validly-reviewed items void the stratum (Luna finding on
+    # #394, head 33694d9) — no publish, even at the old 98/100 count.
     result = gate(dec, packet_sha256="b" * 64)
-    assert list(result) == ["konzum|x"]
-    assert len(result["konzum|x"]) == 98
+    assert result == {}
 
 
 def test_gate_voids_self_reported_digest_pair() -> None:
@@ -520,12 +525,28 @@ def test_gate_voids_self_reported_digest_pair() -> None:
             "artifact_sha256": "a" * 64,  # but NOT the trusted packet digest
         }
     )
-    dec.append({"stratum": "konzum|x", "accepted": False, "identity": "rej-1"})
-    dec.append({"stratum": "konzum|x", "accepted": False, "identity": "rej-2"})
+    dec.append(
+        {
+            "stratum": "konzum|x",
+            "accepted": False,
+            "identity": "rej-1",
+            "bound_sha256": "b" * 64,
+        }
+    )
+    dec.append(
+        {
+            "stratum": "konzum|x",
+            "accepted": False,
+            "identity": "rej-2",
+            "bound_sha256": "b" * 64,
+        }
+    )
     # 97 valid + 1 voided self-report + 2 rejected = 97/100 < 98 % -> no publish.
     assert gate(dec, packet_sha256="b" * 64) == {}
     # Positive control: the SAME bound decision with bound == trusted
-    # digest stands (98/100 = 98 % -> publishes).
+    # digest stands (98/100 = 98 % -> publishes). Every decision must be
+    # bound for the stratum to be counted (Luna finding on #394, head
+    # 33694d9) — the two rejections above carry the trusted binding.
     dec[97]["bound_sha256"] = "b" * 64
     dec[97]["artifact_sha256"] = "b" * 64
     result = gate(dec, packet_sha256="b" * 64)
@@ -586,7 +607,16 @@ def test_gate_publishes_when_every_decision_is_bound_to_trusted_digest() -> None
         }
         for i in range(98)
     ]
-    dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
+    dec.append(
+        {
+            "stratum": "s|x",
+            "accepted": False,
+            "identity": "rej-1",
+            "bound_sha256": "b" * 64,  # every decision bound — per this
+            # test's contract: an unbound rejection would void the
+            # stratum (Luna finding on #394, head 33694d9).
+        }
+    )
     result = gate(dec, packet_sha256="b" * 64)
     assert list(result) == ["s|x"]
     assert len(result["s|x"]) == 98
@@ -600,6 +630,100 @@ def test_gate_voids_unbound_approvals_even_without_trusted_digest() -> None:
     ]
     dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
     assert gate(dec) == {}
+
+
+def test_gate_voided_decision_blocks_whole_stratum_publish() -> None:
+    """Luna finding on #394 (head 33694d9): a rejected or artifact-voided
+    decision still counted in the DENOMINATOR, so 98 valid accepts among
+    100 decisions published 98 % even though the remaining two were never
+    validly reviewed — contradicting the gate's claim that voided approvals
+    never publish and that a stratum cannot publish without reviewing ALL
+    items.
+
+    New contract: EVERY decision must be bound to the trusted digest BEFORE
+    the stratum is counted. An invalidly bound decision is rejected from
+    the gate input and voids its whole stratum: 98 valid accepts + 1
+    approval voided by a changed artifact + 1 unbound rejection must NOT
+    publish (the old 98/100 = 98 % count treated the two never-validly-
+    reviewed items as if they were)."""
+    dec = [
+        {
+            "stratum": "konzum|x",
+            "accepted": True,
+            "identity": f"acc-{i}",
+            "bound_sha256": "b" * 64,  # bound to the trusted digest
+        }
+        for i in range(98)
+    ]
+    dec.append(
+        {
+            "stratum": "konzum|x",
+            "accepted": True,
+            "identity": "voided-1",
+            "bound_sha256": "a" * 64,  # approved against old bytes — void
+        }
+    )
+    dec.append({"stratum": "konzum|x", "accepted": False, "identity": "rej-1"})
+    assert gate(dec, packet_sha256="b" * 64) == {}
+
+
+def test_gate_invalid_binding_not_rescued_by_exclusion() -> None:
+    """The invalidly bound decision is rejected from the gate input — but
+    exclusion alone must NOT rescue the stratum: 99 valid accepts + 1
+    approval voided by a changed artifact must not publish even though the
+    remaining 99 are 100 % valid accepts (the voided item was never
+    validly reviewed, so the stratum's review coverage is incomplete).
+    Positive control: once the voided decision is re-bound to the trusted
+    digest (re-reviewed against the current artifact), the stratum
+    publishes."""
+    dec = [
+        {
+            "stratum": "s|x",
+            "accepted": True,
+            "identity": f"acc-{i}",
+            "bound_sha256": "b" * 64,
+        }
+        for i in range(99)
+    ]
+    dec.append(
+        {
+            "stratum": "s|x",
+            "accepted": True,
+            "identity": "voided-1",
+            "bound_sha256": "a" * 64,  # old bytes — invalidly bound
+        }
+    )
+    assert gate(dec, packet_sha256="b" * 64) == {}
+    # Positive control: re-bound to the trusted digest -> 100/100 publishes.
+    dec[-1]["bound_sha256"] = "b" * 64
+    result = gate(dec, packet_sha256="b" * 64)
+    assert list(result) == ["s|x"]
+    assert len(result["s|x"]) == 100
+
+
+def test_gate_unbound_rejection_blocks_stratum_publish() -> None:
+    """An UNBOUND (or empty-binding) rejection was never validly reviewed
+    — no binding to the trusted artifact — so it voids its stratum: 99
+    valid accepts + 1 unbound rejection must NOT publish (the old count
+    published at 99/100 = 99 %). A BOUND rejection is a valid negative
+    review and does NOT void the stratum: 99 accepts + 1 bound rejection
+    = 99 % -> publishes."""
+    dec = [
+        {
+            "stratum": "s|x",
+            "accepted": True,
+            "identity": f"acc-{i}",
+            "bound_sha256": "b" * 64,
+        }
+        for i in range(99)
+    ]
+    dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
+    assert gate(dec, packet_sha256="b" * 64) == {}
+    # A bound rejection is a VALID negative review — it does not void.
+    dec[-1]["bound_sha256"] = "b" * 64
+    result = gate(dec, packet_sha256="b" * 64)
+    assert list(result) == ["s|x"]
+    assert len(result["s|x"]) == 99
 
 
 def test_gate_strips_unapproved_fields_from_published_decisions() -> None:

@@ -12,8 +12,11 @@ the HUMAN-REVIEW layer on top of it:
   exact artifact (amendment [B25]): a changed byte voids approval.
 - :func:`gate` publishes a stratum only if ≥98 % of its reviewed items
   are accepted (exact rational arithmetic at the boundary: 97.9 % does
-  NOT publish, 98.0 % MUST). Rejected items — and approvals voided by a
-  changed artifact digest — never publish.
+  NOT publish, 98.0 % MUST) AND every decision is bound to the trusted
+  digest: rejected items never publish, and a decision voided by a
+  changed (or missing) artifact digest voids its WHOLE stratum's
+  publication (Luna finding on #394, head 33694d9) — a stratum can
+  never publish without every item validly reviewed.
 
 Amendment [B25] (overrides the spec where they differ)
 ------------------------------------------------------
@@ -37,7 +40,11 @@ decision against it. A decision whose bound digest differs from the
 trusted digest — or a bound decision when no trusted digest was
 supplied — is VOID (fail-closed). A changed byte voids approval, and an
 approval cannot survive a changed artifact by supplying the new digest
-in its own fields.
+in its own fields. A VOID decision is rejected from the gate input and
+voids its WHOLE stratum's publication (Luna finding on #394, head
+33694d9): every decision must be bound to the trusted digest before the
+stratum is counted, so a stratum can never publish without every item
+validly reviewed.
 
 Determinism: ``make_packet(..., seed=s)`` is a pure function of its
 inputs — same seed → same packet bytes (JSONL, markdown, sha256). With
@@ -63,8 +70,10 @@ digest of the packet artifact the approval was granted against. Amendment
 decision must be bound — :func:`gate` takes the TRUSTED packet digest
 (``packet_sha256``) and voids any decision whose ``bound_sha256``
 differs from it, or that carries no binding at all (fail-closed; the
-earlier "unbound legacy decisions stand" contract is retired). The
-decision's own fields are never trusted as the binding target.
+earlier "unbound legacy decisions stand" contract is retired). An
+invalidly bound decision voids its WHOLE stratum's publication (Luna
+finding on #394, head 33694d9). The decision's own fields are never
+trusted as the binding target.
 """
 
 from __future__ import annotations
@@ -93,7 +102,10 @@ __all__ = [
 ]
 
 #: Stamp recorded on every review packet (approval binds to the artifact).
-SAMPLE_REVIEW_VERSION = "1"
+#: v2: the tightened gate contract — every decision must be bound to the
+#: trusted digest before the stratum is counted (Luna finding on #394,
+#: head 33694d9); an invalidly bound decision voids the stratum.
+SAMPLE_REVIEW_VERSION = "2"
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
@@ -106,7 +118,9 @@ DEFAULT_RATE = 0.02
 LOW_CONFIDENCE_BAND: tuple[float, float] = (0.8, 0.9)
 
 #: The publish gate: a stratum publishes only when ≥98 % of its reviewed
-#: items are accepted. Exact rational arithmetic — at the boundary
+#: items are accepted AND every decision is bound to the trusted digest
+#: (an invalidly bound decision voids the stratum — Luna finding on
+#: #394, head 33694d9). Exact rational arithmetic — at the boundary
 #: 97.9 % does NOT publish, 98.0 % MUST.
 GATE_THRESHOLD = Fraction(98, 100)
 
@@ -520,7 +534,9 @@ def make_packet(
             f"- seed: {seed if seed is not None else 'none (random run)'}",
             f"- strata: {len(strata)}; items selected: {len(jsonl_lines)}",
             f"- artifact sha256 (JSONL bytes): {digest}",
-            f"- publish gate: a stratum publishes only at ≥{float(GATE_THRESHOLD):.0%} accepted",
+            f"- publish gate: a stratum publishes only at ≥{float(GATE_THRESHOLD):.0%} "
+            "accepted AND every decision bound to this digest — an "
+            "invalidly bound (or unbound) decision voids the stratum",
             "- [B25]: approval binds to the exact artifact — a changed byte voids it",
             "",
             *stratum_summary,
@@ -547,7 +563,10 @@ def _decision_binding_ok(
     changed packet; the earlier round's "unbound legacy decisions stand"
     contract is tightened here. A bound decision that differs from the
     trusted digest, or that arrives with no trusted digest to check
-    against, voids as before (fail-closed)."""
+    against, voids as before (fail-closed) — and, per Luna finding on
+    #394 (head 33694d9), an invalidly bound decision is rejected from
+    the gate input: it voids its WHOLE stratum's publication, so a
+    stratum can never publish without every item validly reviewed."""
     bound = decision.get("bound_sha256")
     return (
         isinstance(bound, str)
@@ -608,12 +627,19 @@ def gate(
     tightened: an approval never bound to an artifact can survive a
     changed packet). A decision whose bound digest differs from the
     trusted digest, or that arrives with no trusted digest at all, is
-    VOID and counts as not accepted.
+    VOID — and, per Luna finding on #394 (head 33694d9), a VOID decision
+    is rejected from the gate input and voids its WHOLE stratum's
+    publication: every decision must be bound to the trusted digest
+    before the stratum is counted, so a stratum can never publish without
+    every item validly reviewed (counting an invalidly bound decision in
+    the denominator would publish a stratum at 98 % even though the
+    remaining items were never validly reviewed).
 
     Returns ``publishable_strata``: a mapping (sorted by stratum key) of
     the strata that pass the gate to the list of their ACCEPTED, binding-
-    valid decisions — rejected items never publish, and voided approvals
-    never publish either (Luna findings on #394). Each published record
+    valid decisions — rejected items never publish, and a stratum
+    containing ANY voided approval never publishes either (Luna findings
+    on #394). Each published record
     carries ONLY the explicitly approved fields (``stratum``,
     ``identity``, ``accepted``, ``bound_sha256``); a decision's
     ``proposal`` is projected through the SAME closed allowlist
@@ -669,11 +695,17 @@ def gate(
     for stratum in sorted(grouped):
         items = grouped[stratum]
         total = len(items)
-        valid = [
-            item
-            for item in items
-            if item["accepted"] is True and _decision_binding_ok(item, packet_sha256)
-        ]
+        # Luna finding on #394 (head 33694d9): EVERY decision must be
+        # bound to the trusted digest BEFORE the stratum is counted. An
+        # invalidly bound decision is rejected from the gate input and
+        # voids the stratum's publication (fail-closed): counting it in
+        # the denominator would let a stratum publish at 98 % even though
+        # the invalidly bound items were never validly reviewed —
+        # contradicting "voided approvals never publish" and "a stratum
+        # cannot publish without reviewing all items".
+        if not all(_decision_binding_ok(item, packet_sha256) for item in items):
+            continue
+        valid = [item for item in items if item["accepted"] is True]
         if total > 0 and Fraction(len(valid), total) >= GATE_THRESHOLD:
             publishable[stratum] = [_published_decision(item) for item in valid]
     return publishable
