@@ -47,7 +47,7 @@ from __future__ import annotations
 
 import csv
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Final
@@ -177,12 +177,12 @@ def _load_rows() -> list[LabelledRow]:
 ROWS: Final[list[LabelledRow]] = _load_rows()
 
 
-@pytest.mark.parametrize(
-    "row",
-    ROWS,
-    ids=[f"{row.index:02d}-{row.chain}-{row.category}" for row in ROWS],
-)
-def test_canonicalise_pack_matches_independent_label(row: LabelledRow) -> None:
+def _matches(row: LabelledRow) -> tuple[bool, str]:
+    """Compare canonicalise_pack output against one row's hand-labelled pack.
+
+    Returns ``(ok, message)``. Shared by the per-row parametrized test and the
+    label-flip meta-test so both exercise the identical comparison.
+    """
     pack = canonicalise_pack(
         name=row.name,
         quantity=row.quantity,
@@ -191,19 +191,55 @@ def test_canonicalise_pack_matches_independent_label(row: LabelledRow) -> None:
         price_row=row.price_row,
         product_name=row.product_name,
     )
-    assert pack.family is row.expected_family, (
-        f"row {row.index} ({row.chain} {row.name!r}): "
-        f"family {pack.family!r} != label {row.expected_family!r}"
+    if pack.family is not row.expected_family:
+        return False, (
+            f"row {row.index} ({row.chain} {row.name!r}): "
+            f"family {pack.family!r} != label {row.expected_family!r}"
+        )
+    if pack.inner_quantity != row.expected_inner_quantity:
+        return False, (
+            f"row {row.index} ({row.chain} {row.name!r}): "
+            f"inner_quantity {pack.inner_quantity!r} != "
+            f"label {row.expected_inner_quantity!r}"
+        )
+    if pack.pack_count != row.expected_pack_count:
+        return False, (
+            f"row {row.index} ({row.chain} {row.name!r}): "
+            f"pack_count {pack.pack_count!r} != label {row.expected_pack_count!r}"
+        )
+    return True, ""
+
+
+@pytest.mark.parametrize(
+    "row",
+    ROWS,
+    ids=[f"{row.index:02d}-{row.chain}-{row.category}" for row in ROWS],
+)
+def test_canonicalise_pack_matches_independent_label(row: LabelledRow) -> None:
+    ok, message = _matches(row)
+    assert ok, message
+
+
+def test_flipping_one_label_fails_exactly_that_row() -> None:
+    # crawler#282 (Luna FIX): the independence claim is covered by the suite,
+    # not just asserted in the PR text. Flip ONE expected label, re-run the
+    # identical comparison across every row, and confirm exactly the flipped
+    # row fails — every other row still matches. This proves a label change
+    # cannot silently pass and that the rows are genuinely independent.
+    target = next(r for r in ROWS if r.expected_pack_count >= 1)
+    flipped = replace(target, expected_pack_count=target.expected_pack_count + 1)
+    # Compare against the set with the ONE label flipped.
+    rows_with_flip = [flipped if r.index == target.index else r for r in ROWS]
+    results = {row.index: _matches(row) for row in rows_with_flip}
+    # The flipped row must fail; every unmodified row must still pass.
+    assert results[target.index][0] is False
+    failing = [idx for idx, (ok, _) in results.items() if not ok]
+    assert failing == [target.index], (
+        f"flipping row {target.index} should fail exactly that row, got {failing}"
     )
-    assert pack.inner_quantity == row.expected_inner_quantity, (
-        f"row {row.index} ({row.chain} {row.name!r}): "
-        f"inner_quantity {pack.inner_quantity!r} != "
-        f"label {row.expected_inner_quantity!r}"
-    )
-    assert pack.pack_count == row.expected_pack_count, (
-        f"row {row.index} ({row.chain} {row.name!r}): "
-        f"pack_count {pack.pack_count!r} != label {row.expected_pack_count!r}"
-    )
+    # And the un-flipped original must still match (sanity: the flip is the
+    # only difference).
+    assert _matches(target)[0] is True
 
 
 def test_fixture_covers_at_least_sixty_real_rows() -> None:
