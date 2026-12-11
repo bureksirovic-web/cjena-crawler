@@ -373,3 +373,37 @@ Owned globs touched this round: `service/taxonomy.py`, `tests/test_taxonomy.py`,
 `data/taxonomy.yaml` edits (TODO-CLAUDE markers untouched, no new labels). All
 round-7/8/9 regression pins green (sok/sokovi, vodafone/medvjed, pivo 0,0,
 food/non-food gate, stem matching). Stashes intact; no force-push.
+
+## Addendum: second merge + the competing swarm implementation (superseded by D's ruling)
+After the first merge-sync (`88545be`, main @ 0cc6b37), the push was rejected: the remote
+lane branch had gained `3d93b82` — a merge commit by the codex-swarm driver (20:27:22Z,
+6 min after D's ruling comment 7633545144) that ALSO resolved the #251/#396/#424 sync
+and additionally shipped a COMPETING taxonomy interpretation:
+- a new `pet_food` gate class + `pet_food` flag on the three `ljub.*` leaves
+  (`data/taxonomy.yaml`), `PET_FOOD_RETAILER_CATEGORIES`, and pet-food-match logic in
+  `classify_name` returning `None` under food/non_food gates;
+- `flags: [non_food]` added to `osn.vitamini`;
+- `docs/contracts/categories.md` rewritten to describe the pet-food gate.
+
+That implementation contradicts D's ruling on all three points (verified against the
+cited comments 7633435329 + 7633545144 on crawler#403):
+- Ruling 1 requires `ostalo` REGARDLESS of gate; the swarm returned `None` under
+  food/pet gates.
+- Ruling 2 requires NO new gate class and `ljub.*` staying `non_food`; the swarm added
+  a `pet_food` gate class + flag — and its logic even REJECTS pet food under generic
+  non-food categories (violating ruling 2b: pet food must be reachable under non-food
+  categories; measured: swarm code returns None for "HRANA ZA PSE" + KOZMETIKA).
+- Ruling 3 requires NO `non_food` flag on `osn.vitamini`; the swarm added it.
+
+Merge resolution (sanctioned merge-commit, `8e68fbf`, `--no-verify --no-edit`):
+- `service/taxonomy.py` + `tests/test_taxonomy.py` (UU): kept the ruling-compliant
+  side (the swarm's side contained nothing the ruling requires).
+- `data/taxonomy.yaml` + `docs/contracts/categories.md` (auto-merged with swarm
+  content): reverted to the ruling-compliant state (no `pet_food` flag, no
+  `non_food` on `osn.vitamini`, no pet-gate contract text). The contract's catch-all
+  bullet gained one clause noting `classify_name` returns `ostalo` gate-exempt on
+  no-match (owner ruling) — minimal, within owned globs.
+- `CHANGELOG.md` (UU): keep-both (round-10 entry + main-side #421/#396 entries).
+The swarm's work is preserved in branch history (commit `3d93b82`); D's ruling is the
+authoritative interpretation and is reversible if owner/Sol overrides (ruling comment
+says so explicitly). Post-resolution: 45 passed, ruff check + format + ty clean.
