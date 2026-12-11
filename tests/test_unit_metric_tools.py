@@ -406,3 +406,88 @@ def test_replay_creates_a_missing_quote_cache_parent_dir(tmp_path):
     assert stats["rows"] == 1
     assert quote_cache.exists()
     assert quote_cache.parent.is_dir()
+
+
+def test_replay_price_disagreement_is_impossible_by_construction(tmp_path):
+    # crawler#302 (Luna BLOCK finding 1, dropped with measurement): archive
+    # quotes are keyed by their effective price (special_price or price) and
+    # the cached-row lookup key includes the cached min_price, so a match can
+    # only occur when the cached price EQUALS the archive effective price.
+    # The eff_price handed to price_row_for is exactly that value, so the
+    # replayed price can never disagree with the matched quote; a row whose
+    # min_price has no archive quote at that price is counted unmatched and
+    # keeps its cached price (never filled from a different-priced quote).
+    import csv
+    import io
+    import zipfile
+
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    cache.joinpath("x.json").write_text(
+        json.dumps(
+            {
+                "data": {
+                    "products": [
+                        {
+                            "ean": "A",
+                            "name": "MLIJEKO 1,00L",
+                            "unit": "L",
+                            "chains": [
+                                {
+                                    "chain": "konzum",
+                                    "code": "C1",
+                                    "name": "MLIJEKO 1,00L",
+                                    "quantity": None,
+                                    "raw_unit": None,
+                                    "brand": None,
+                                    "category": None,
+                                    "min_price": 1.02,
+                                    "price_date": "2026-12-08",
+                                }
+                            ],
+                        },
+                        {
+                            "ean": "B",
+                            "name": "KAVA 250G",
+                            "unit": "g",
+                            "chains": [
+                                {
+                                    "chain": "konzum",
+                                    "code": "C2",
+                                    "name": "KAVA 250G",
+                                    "quantity": None,
+                                    "raw_unit": None,
+                                    "brand": None,
+                                    "category": None,
+                                    "min_price": 2.5,
+                                    "price_date": "2026-12-08",
+                                }
+                            ],
+                        },
+                    ]
+                }
+            }
+        )
+    )
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["product_id", "price", "special_price", "unit_price"])
+    w.writerow(["C1", "1.20", "1.02", "0.90"])  # effective 1.02 == A's min_price
+    w.writerow(["C2", "1.02", "", "0.80"])  # effective 1.02 != B's min_price
+    with zipfile.ZipFile(archive / "2026-12-08.zip", "w") as zf:
+        zf.writestr("konzum/prices.csv", buf.getvalue())
+
+    stats = replay(cache, tmp_path / "out", archive, tmp_path / "qc" / "quotes.pkl")
+
+    assert stats == {"rows": 2, "matched": 1, "unmatched": 1}
+    products = json.loads((tmp_path / "out" / "replayed.json").read_text())["data"][
+        "products"
+    ]
+    by_ean = {p["ean"]: p for p in products}
+    # The matched row's replayed price equals the archive effective price.
+    assert by_ean["A"]["chains"][0]["min_price"] == 1.02
+    # The unmatched row keeps its cached price; it is never filled from the
+    # archive quote at a different effective price.
+    assert by_ean["B"]["chains"][0]["min_price"] == 2.5
