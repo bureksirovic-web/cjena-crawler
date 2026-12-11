@@ -20,6 +20,7 @@ no crawl.
 """
 
 import logging
+import os
 from pathlib import Path
 
 import pytest
@@ -207,3 +208,49 @@ def test_cache_returns_the_same_object(tmp_path):
     first = ntt.load_tables(data)
     second = ntt.load_tables(data)
     assert first is second
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX on PR #361 (findings 2 and 3)
+# ---------------------------------------------------------------------------
+
+
+def test_cache_key_includes_size_not_only_mtime(tmp_path):
+    """A file rewritten with its mtime restored must NOT serve stale rows.
+
+    Luna finding 2: the cache stamp used only ``st_mtime_ns``, so a file
+    changed while retaining its timestamp returned the stale parse. The
+    key now includes the file size, so the rewritten (differently sized)
+    file is a cache miss and re-parsed.
+    """
+    data = tmp_path / "hr"
+    data.mkdir()
+    keep = data / "keep_case.tsv"
+    keep.write_text("UHT\nPET\n", encoding="utf-8")
+    stat = keep.stat()
+    assert ntt.load_tables(data).keep_case == frozenset({"UHT", "PET"})
+    # Rewrite with DIFFERENT content, then restore the original mtime.
+    keep.write_text("UHT\nPET\nBIO\n", encoding="utf-8")
+    os.utime(keep, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    tables = ntt.load_tables(data)
+    assert tables.keep_case == frozenset({"UHT", "PET", "BIO"})
+
+
+def test_indented_comment_line_is_skipped(tmp_path):
+    """A comment line with leading whitespace is a comment, not data.
+
+    Luna finding 3: ``line.startswith("#")`` let "  # note" through as a
+    data row (it leaked into keep_case as the token "# note"). Leading
+    whitespace is stripped before the '#' check.
+    """
+    data = tmp_path / "hr"
+    data.mkdir()
+    _write(
+        data / "keep_case.tsv",
+        "  # indented comment — skipped\n"
+        "UHT\n"
+        "\t# tab-indented comment — skipped\n"
+        "PET\n",
+    )
+    tables = ntt.load_tables(data)
+    assert tables.keep_case == frozenset({"UHT", "PET"})
