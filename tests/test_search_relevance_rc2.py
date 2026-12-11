@@ -12,6 +12,14 @@ fruit/cleaner/nectar/tea above skyr. The junk rows below are seeded BEFORE
 the skyr rows so the pre-fix EAN ordering promotes them, and priced below
 plain skyr so a price ordering would too. The head noun must keep the top
 tiers; junk stays present (demote, never filter).
+
+Issue #278 (RC2-T2b): the SQL took MAX(tier) across retailer listings, so
+one ambiguous listing name could lift a product another chain names as
+yoghurt/chocolate; the web demotes on ANY alternative name
+(web/lib/search-relevance.ts:~960). The product's tier must be computed
+over ALL its listing names — any derived/composite name demotes the
+product below the plain staple — BEFORE candidate truncation. Demote only,
+never filter.
 """
 
 from contextlib import asynccontextmanager
@@ -274,3 +282,106 @@ def test_354_staple_patterns_exist_for_skyr():
     # nectar and tea.
     for marker in ("borovnic", "cistac", "nektar", "caj"):
         assert marker in composite, composite
+
+
+# --- Issue #278 (RC2-T2b): product-level tier across chains ----------------
+#
+# One EAN, two chains, divergent names (the ticket fixture): the same EAN
+# reads "KAVA JOGURT 150 g" in konzum and "KAVA 150g" in spar. The SQL took
+# MAX(tier) across retailer listings, so the plain spar name lifted the
+# product to the plain tier and its lower price ranked it above a plain
+# coffee. The web demotes on ANY alternative name for the same product
+# (web/lib/search-relevance.ts relevanceTier altNames, #1128): the product's
+# tier must be computed over ALL its listing names — any derived/composite
+# name demotes the product below the plain staple — BEFORE candidate
+# truncation. Demote only, never filter.
+
+_T2B_PLAIN_EAN = "8888888880101"
+_T2B_DERIVED_EAN = "8888888880102"
+
+
+@pytest.fixture(scope="module")
+def t2b_db():
+    provision = provision_scratch(with_schema=True)
+    try:
+        from pathlib import Path
+
+        schema_sql = Path(__file__).parents[1] / "service/db/cjena_schema.sql"
+        _pg(schema_sql.read_text(), database=provision.database)
+        _pg(
+            f"""
+            INSERT INTO cjena.towns(slug, name) VALUES ('djakovo', 'Đakovo');
+            INSERT INTO chains(code) VALUES ('spar'), ('konzum');
+            INSERT INTO stores(chain_id, code) SELECT id, 'DJAKOVO' FROM chains;
+            INSERT INTO cjena.store_town
+                (store_key, chain_code, store_code, town_slug, method, confidence)
+            VALUES ('spar:DJAKOVO', 'spar', 'DJAKOVO', 'djakovo', 'manual', 1),
+                   ('konzum:DJAKOVO', 'konzum', 'DJAKOVO', 'djakovo', 'manual', 1);
+            INSERT INTO products(ean) VALUES ('{_T2B_PLAIN_EAN}'), ('{_T2B_DERIVED_EAN}');
+            -- Plain coffee: every chain names it plainly.
+            INSERT INTO chain_products(chain_id, product_id, code, name, category)
+            SELECT c.id, p.id, 'KF-150', 'KAVA 150g', 'Namirnice'
+            FROM chains c JOIN products p ON p.ean = '{_T2B_PLAIN_EAN}';
+            -- The ticket fixture: ONE EAN, two chains, divergent names. The
+            -- derived class marker ("JOGURT") lives on the konzum name only.
+            INSERT INTO chain_products(chain_id, product_id, code, name, category)
+            SELECT c.id, p.id, 'KJ-150', v.name, 'Namirnice'
+            FROM (VALUES ('spar', 'KAVA 150g'), ('konzum', 'KAVA JOGURT 150 g'))
+                 AS v(chain_code, name)
+            JOIN chains c ON c.code = v.chain_code
+            JOIN products p ON p.ean = '{_T2B_DERIVED_EAN}';
+            -- The derived product is deliberately CHEAPER, so a plain price
+            -- ordering promotes it above the plain coffee.
+            INSERT INTO prices(chain_product_id, store_id, price_date, regular_price)
+            SELECT cp.id, s.id, DATE '2026-12-06',
+                   CASE WHEN p.ean = '{_T2B_DERIVED_EAN}' THEN 0.99 ELSE 2.50 END
+            FROM chain_products cp
+            JOIN products p ON p.id = cp.product_id
+            CROSS JOIN stores s;
+            GRANT USAGE ON SCHEMA public, cjena TO {provision.role};
+            GRANT SELECT ON ALL TABLES IN SCHEMA public, cjena TO {provision.role};
+            """,
+            database=provision.database,
+        )
+        yield provision.dsn
+    finally:
+        deprovision(provision)
+
+
+@pytest.fixture
+def t2b_api(t2b_db, monkeypatch):
+    db = ReadOnlyDatabase(t2b_db, min_size=1, max_size=1)
+    monkeypatch.setattr(v2, "_v2db", lambda: db)
+    monkeypatch.setattr(v2, "_limiter", SlidingWindowRateLimiter(1000))
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        await db.connect()
+        try:
+            yield
+        finally:
+            await db.close()
+
+    app = FastAPI(lifespan=lifespan)
+    app.include_router(v2.router)
+    with TestClient(app) as client:
+        yield client
+
+
+def test_278_any_derived_listing_name_demotes_the_product(t2b_api):
+    eans = [row["ean"] for row in _search(t2b_api, "kava", limit=20)["products"]]
+    # Demote, never filter: the multi-chain product survives at limit=20.
+    assert _T2B_PLAIN_EAN in eans, eans
+    assert _T2B_DERIVED_EAN in eans, eans
+    # ANY alternative name demotes: the konzum listing "KAVA JOGURT 150 g"
+    # puts the product in the derived tier even though the spar listing of
+    # the same EAN reads "KAVA 150g", so it ranks below the plain coffee.
+    assert eans.index(_T2B_PLAIN_EAN) < eans.index(_T2B_DERIVED_EAN), eans
+
+
+def test_278_product_tier_applies_before_candidate_truncation(t2b_api):
+    # The demotion happens in the candidate query itself, before LIMIT: at
+    # limit=1 the single slot goes to the plain coffee, not to the cheaper
+    # derived product the pre-fix MAX(tier) lift would return.
+    rows = _search(t2b_api, "kava", limit=1)["products"]
+    assert [row["ean"] for row in rows] == [_T2B_PLAIN_EAN], rows
