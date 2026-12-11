@@ -24,10 +24,7 @@ from service.leaf_units import (
 )
 
 DATA_FILE = (
-    Path(__file__).resolve().parents[1]
-    / "service"
-    / "data"
-    / "taxonomy_v1_leaves.json"
+    Path(__file__).resolve().parents[1] / "service" / "data" / "taxonomy_v1_leaves.json"
 )
 
 # Fixture names measured against the taxonomy v1 prototype (2026-12-11).

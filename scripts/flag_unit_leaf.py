@@ -42,9 +42,7 @@ from service.leaf_units import check_unit_vs_leaf, normalize_unit  # noqa: E402
 # refused before connecting (exit 2).
 _SCRATCH_DB_RE = re.compile(r"^cjena_scratchdb_\d+_[0-9a-z]+$")
 
-_QTY_UNIT_RE = re.compile(
-    r"\b(kg|g|ml|cl|dl|l|ko|kom|pranje|list|m)\b", re.IGNORECASE
-)
+_QTY_UNIT_RE = re.compile(r"\b(kg|g|ml|cl|dl|l|ko|kom|pranje|list|m)\b", re.IGNORECASE)
 
 _TABLE_DDL = """
 CREATE TABLE IF NOT EXISTS unit_leaf_flags (
