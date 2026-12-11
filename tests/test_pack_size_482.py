@@ -376,7 +376,11 @@ def test_boso_case_label_is_per_kg(client_factory):
 
 def test_count_products_label_per_kom(client_factory):
     # "JAJA M 10/1": a 10-piece pack. The label is €/kom (count only, per
-    # the issue) and unit_price_min = price / 10 pieces.
+    # the issue) and unit_price_min = price / 10 pieces. This fixture's
+    # chain is kaufland (retail): the #482/#173 name-first doctrine trusts
+    # the name token, so the division stands and unit_price_min publishes.
+    # (#801's placeholder fail-closed is scoped to the pivac supplier feed —
+    # see _scale_unproven and tests/test_fix_801_scale.py — not retail.)
     cp_rows = [
         {
             "id": 1,
@@ -405,25 +409,52 @@ def test_count_products_label_per_kom(client_factory):
 
 
 @pytest.mark.parametrize(
-    "product_id,chain,overrides,expected_count",
+    "product_id,chain,overrides,expected_count,publishes_unit_price",
     [
-        ("60071", "pivac", {}, 1),  # JAJA M 10/1, €0.18
-        ("60074", "pivac", {}, 1),  # JAJA M 30/1, €0.25
-        ("60079", "pivac", {}, 1),  # JAJA M 10 komada*PIKO
-        ("60012", "pivac", {}, 1),  # JAJA M 10 KOM*PERFA
-        ("60090", "pivac", {}, 10),  # real PIKO pack, €2.45
-        ("60062", "pivac", {}, 20),  # real PIVAC pack, €2.64
-        ("60071", "pivac", {"unit_price": None}, 1),
-        ("60071", "pivac", {"unit_price": Decimal("0.17")}, 10),
-        ("60071", "pivac", {"quantity": "0,01"}, 1),
-        ("60071", "pivac", {"quantity": "1 kg"}, 10),
-        ("60071", "pivac", {"unit": "PAK"}, 10),
-        ("60071", "kaufland", {}, 1),
-        ("61898", "pivac", {"quantity": "1"}, 10),  # ZEWA 10-roll pack
+        # cjena-hr #801 round 2 (PR #251): the pivac EGG family fails closed
+        # whenever the scale is unproven. The #229 adapter normalizes the
+        # per-piece egg rows to quantity "1" — the normalized marker states
+        # no pack size, so price / 1 (or price / 10 off the name token) is
+        # an unproven division: unit_price_min = null. A row proves its
+        # scale only when the supplier row itself carries an independent
+        # unit price agreeing with the division (the 60090 row below).
+        ("60071", "pivac", {}, 1, False),  # JAJA M 10/1, €0.18 (normalized)
+        ("60074", "pivac", {}, 1, False),  # JAJA M 30/1, €0.25 (normalized)
+        ("60079", "pivac", {}, 1, False),  # JAJA M 10 komada*PIKO (normalized)
+        ("60012", "pivac", {}, 1, False),  # JAJA M 10 KOM*PERFA (normalized)
+        # real PIKO pack, €2.45: its own unit price 0.25 ≈ 2.45/10 proves
+        # the scale, so the division stands.
+        ("60090", "pivac", {}, 10, True),
+        # real PIVAC pack, €2.64 — #801 (PR #251): the count/100 encoding
+        # with no published unit price leaves the per-egg vs per-pack scale
+        # unproven, so unit_price_min fails closed to null.
+        ("60062", "pivac", {}, 20, False),
+        # Bypass shapes from Luna's round-2 finding: a positive quantity
+        # (or a fallback-tolerance unit price, junk quantity, pack unit)
+        # must not slip past the fail-closed gate on a pivac egg row.
+        ("60071", "pivac", {"unit_price": None}, 1, False),
+        ("60071", "pivac", {"unit_price": Decimal("0.17")}, 10, False),
+        ("60071", "pivac", {"quantity": "0,01"}, 1, False),
+        ("60071", "pivac", {"quantity": "1 kg"}, 10, False),
+        ("60071", "pivac", {"unit": "PAK"}, 10, False),
+        # cjena-hr #801 round 3 (PR #251, Luna finding): a quantity ABOVE 1
+        # states a tray count, not the price scale — the feed's price column
+        # is the per-egg price, so price / 10 is the same unproven division.
+        ("60071", "pivac", {"quantity": "10"}, 10, False),
+        # Retail rows keep the #482/#173 name-first doctrine: the gate is
+        # scoped to the pivac supplier feed's egg family only.
+        ("60071", "kaufland", {}, 1, True),
+        ("61898", "pivac", {"quantity": "1"}, 10, True),  # ZEWA 10-roll pack (non-egg)
     ],
 )
 def test_pivac_egg_card_245(
-    client_factory, pivac_products, product_id, chain, overrides, expected_count
+    client_factory,
+    pivac_products,
+    product_id,
+    chain,
+    overrides,
+    expected_count,
+    publishes_unit_price,
 ):
     item = pivac_products[product_id]
     product = {**PRODUCT, "ean": item.barcode}
@@ -461,7 +492,58 @@ def test_pivac_egg_card_245(
     assert row["unit"] == "kom"
     assert row["min_price"] == float(item.price)
     assert row["base_quantity"] == body["base_quantity"] == expected_count
-    assert row["unit_price_min"] == pytest.approx(float(item.price) / expected_count)
+    if publishes_unit_price:
+        assert row["unit_price_min"] == pytest.approx(
+            float(item.price) / expected_count
+        )
+    else:
+        assert row["unit_price_min"] is None
+
+
+def test_issue_801_ean_3859890611158_fails_closed_when_scale_unproven(
+    client_factory, pivac_products
+):
+    # cjena-hr #801 round 2 (PR #251, Luna finding 2): the ACTUAL
+    # post-crawler row for EAN 3859890611158 — pivac "JAJA M 10/1" after
+    # the #229 adapter normalization: quantity "1", unit KOM, and no
+    # published unit price (unit_price falls back to the price, 0.18 €).
+    # The name says 10/1 but nothing proves whether 0.18 € is per-egg or
+    # per-pack, so the headline publishes with unit_price_min = null —
+    # never price / 1 (the misleading per-unit figure the old fixture
+    # preserved) and never price / 10 (the fabricated per-egg division).
+    item = pivac_products["60071"]
+    assert item.barcode == "3859890611158"
+    assert item.quantity == "1"  # the adapter's normalized per-piece marker
+    assert item.unit == "KOM"
+    assert item.unit_price == item.price  # the #45 per-piece fallback
+    product = {**PRODUCT, "ean": item.barcode}
+    cp = {
+        "id": 1,
+        "chain_id": 28,
+        "product_id": product["id"],
+        "code": item.product_id,
+        "name": item.product,
+        "brand": None,
+        "category": None,
+        "unit": item.unit,
+        "quantity": item.quantity,
+    }
+    db = FakeDB(
+        product=product,
+        cp_rows=[cp],
+        latest_rows=[
+            _latest_row(unit_price=item.unit_price, regular=item.price, cp_id=cp["id"])
+        ],
+        chain_rows=[{"id": 28, "code": "pivac"}],
+    )
+    response = client_factory(db).get(
+        f"/v2/products/{item.barcode}/",
+        params={"town": "zagreb", "date": CLAIM_DATE.isoformat()},
+    )
+    assert response.status_code == 200, response.text
+    row = response.json()["chains"][0]
+    assert row["min_price"] == pytest.approx(0.18)
+    assert row["unit_price_min"] is None
 
 
 def test_explicit_piece_sales_unit_supplies_missing_pack_size(client_factory):
