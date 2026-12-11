@@ -49,6 +49,7 @@ import asyncio
 import dataclasses
 import datetime as dt
 import hmac
+import logging
 import math
 import re
 import time
@@ -215,6 +216,43 @@ _lookup_cache = _LookupCache(
 # --------------------------------------------------------------------------
 
 _limiter = SlidingWindowRateLimiter(settings.v2_rate_limit_per_min)
+# Dedicated per-IP bucket for SIGNED SSR loopback calls (RC5-T1, issue #290).
+# The Next.js SSR proxy multiplexes many shoppers through one loopback peer,
+# so a verified signed-SSR call must NOT share the public per-IP budget with
+# the shopper's direct calls. Built at import from settings (like ``_limiter``);
+# tests monkeypatch it. ``enforce_rate_limit`` only routes here when the client
+# key came from a verified signed-SSR proof, so unsigned loopback and public
+# callers keep ``_limiter`` exactly as before.
+_ssr_limiter = SlidingWindowRateLimiter(settings.v2_ssr_rate_limit_per_min)
+
+_log = logging.getLogger(__name__)
+_ssr_secret_warning_emitted = False
+
+
+def _warn_ssr_secret_unset() -> None:
+    """Emit at most ONE startup warning when the SSR client-IP secret is unset.
+
+    Without ``CJENA_SSR_CLIENT_IP_SECRET`` the signed-SSR proof can never
+    validate, so the dedicated SSR bucket stays inert and every loopback SSR
+    call falls back to the shared public per-IP budget — byte-for-byte the
+    pre-#290 behaviour. This only tells the operator that the dedicated bucket
+    is unused; it changes no request behaviour. The module-level guard makes it
+    fire exactly once per process (not per request, not per Settings build).
+    """
+    global _ssr_secret_warning_emitted
+    if _ssr_secret_warning_emitted:
+        return
+    _ssr_secret_warning_emitted = True
+    if not settings.ssr_client_ip_secret.strip():
+        _log.warning(
+            "CJENA_SSR_CLIENT_IP_SECRET is not set: signed SSR client-IP proofs "
+            "are disabled, so loopback SSR calls share the public per-IP budget "
+            "(V2_RATE_LIMIT_PER_MIN) instead of the dedicated SSR bucket "
+            "(V2_SSR_RATE_LIMIT_PER_MIN). Set the secret to enable it."
+        )
+
+
+_warn_ssr_secret_unset()
 
 
 def _ip_address(value: str) -> IPv4Address | IPv6Address | None:
@@ -269,17 +307,28 @@ def _signed_ssr_ip(request: Request) -> IPv4Address | IPv6Address | None:
     )
 
 
-def _client_key(request: Request, *, trust_signed_ssr: bool = False) -> str:
+def _client_key(
+    request: Request, *, trust_signed_ssr: bool = False
+) -> tuple[str, bool]:
+    """Resolve the rate-limit key for a request.
+
+    Returns ``(key, is_signed_ssr)``. ``is_signed_ssr`` is True only when the
+    key came from a VERIFIED signed-SSR client-IP proof (issue #290) — the
+    signal ``enforce_rate_limit`` uses to route the call to the dedicated SSR
+    bucket instead of the shared public per-IP budget. Every other key source
+    (cf-connecting-ip, x-cjena-client-ip, x-forwarded-for, peer) returns
+    ``False`` and keeps the public bucket.
+    """
     host = request.client.host if request.client else "unknown"
     peer = _ip_address(host)
     loopback_peer = peer is not None and peer.is_loopback
     local_proxy = loopback_peer and settings.trust_client_ip_header
     if local_proxy or (loopback_peer and trust_signed_ssr):
         if address := _signed_ssr_ip(request):
-            return _rate_limit_key(address)
+            return _rate_limit_key(address), True
     if settings.trust_cf_ip:
         if address := _header_ip(request, "cf-connecting-ip"):
-            return _rate_limit_key(address)
+            return _rate_limit_key(address), False
     # X-Cjena-Client-IP is trusted from a loopback peer ONLY when the
     # operator opts in with TRUST_CLIENT_IP_HEADER=1 (PR #83 review,
     # Hydrogen BLOCK — default off): the header is browser-spoofable, so
@@ -288,22 +337,15 @@ def _client_key(request: Request, *, trust_signed_ssr: bool = False) -> str:
     # from its trusted edge input and discards any browser-supplied value.
     if local_proxy:
         if address := _header_ip(request, "x-cjena-client-ip"):
-            return _rate_limit_key(address)
+            return _rate_limit_key(address), False
     if settings.trust_x_forwarded_for:
         if address := _header_ip(request, "x-forwarded-for", last_hop=True):
-            return _rate_limit_key(address)
-    return _rate_limit_key(peer) if peer is not None else host
+            return _rate_limit_key(address), False
+    return (_rate_limit_key(peer) if peer is not None else host), False
 
 
-def check_rate_limit(
-    request: Request,
-    limiter: SlidingWindowRateLimiter,
-    *,
-    trust_signed_ssr: bool = False,
-) -> None:
-    allowed, retry_after = limiter.allow(
-        _client_key(request, trust_signed_ssr=trust_signed_ssr)
-    )
+def _enforce_key(limiter: SlidingWindowRateLimiter, key: str) -> None:
+    allowed, retry_after = limiter.allow(key)
     if not allowed:
         raise HTTPException(
             status_code=429,
@@ -312,8 +354,25 @@ def check_rate_limit(
         )
 
 
+def check_rate_limit(
+    request: Request,
+    limiter: SlidingWindowRateLimiter,
+    *,
+    trust_signed_ssr: bool = False,
+) -> None:
+    key, _ = _client_key(request, trust_signed_ssr=trust_signed_ssr)
+    _enforce_key(limiter, key)
+
+
 async def enforce_rate_limit(request: Request) -> None:
-    check_rate_limit(request, _limiter, trust_signed_ssr=True)
+    # RC5-T1 (issue #290): a VERIFIED signed-SSR proof gets the dedicated SSR
+    # bucket; everything else (unsigned loopback, public, direct shoppers) keeps
+    # the shared public per-IP budget. The two budgets are independent, so a
+    # shopper's SSR traffic can never exhaust their direct-call budget or vice
+    # versa. When the SSR secret is unset, is_signed_ssr is always False and
+    # this collapses to the pre-#290 single-bucket behaviour.
+    key, signed_ssr = _client_key(request, trust_signed_ssr=True)
+    _enforce_key(_ssr_limiter if signed_ssr else _limiter, key)
 
 
 router = APIRouter(

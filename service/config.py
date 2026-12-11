@@ -140,6 +140,15 @@ class Settings:
         )
         # Per-IP sliding-window budget for /v2 (plan-v2 §11 "rate limits").
         self.v2_rate_limit_per_min: int = int(os.getenv("V2_RATE_LIMIT_PER_MIN", "120"))
+        # Dedicated per-IP sliding-window budget for SIGNED SSR loopback calls
+        # (RC5-T1, issue #290). The Next.js SSR proxy multiplexes many shoppers
+        # through one loopback peer, so a signed SSR call gets its own, larger
+        # bucket instead of sharing the public per-IP budget with the shopper's
+        # direct calls. Unsigned loopback and public callers keep
+        # `v2_rate_limit_per_min`. Only consulted when the SSR secret is set.
+        self.v2_ssr_rate_limit_per_min: int = int(
+            os.getenv("V2_SSR_RATE_LIMIT_PER_MIN", "1200")
+        )
         self.public_mode: bool = os.getenv("PUBLIC_MODE", "0").lower() in ("1", "true")
         # Enable only behind an edge that controls the corresponding header.
         self.trust_cf_ip: bool = os.getenv("TRUST_CF_IP", "0").lower() in ("1", "true")
