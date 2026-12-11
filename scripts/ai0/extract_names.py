@@ -15,11 +15,15 @@ Queues
    ``chain``, ``store``, ``address``, ``city`` — for the later clean-branch
    work. The queue is deduplicated by ``(chain, store)`` so a source
    duplicate (e.g. an absent/inconsistent ``UNIQUE(chain_id, code)``) can
-   never emit two rows for one store; the deterministic winner is the first
-   row in the query's total order (a non-NULL address/city is preferred,
-   then lexicographic). Stores whose ``code`` is NULL/empty carry no name
-   to clean: they are skipped and counted in the return value
-   (``stores_skipped_no_code``), never dropped silently.
+   never emit two rows for one store; the deterministic winner is ONE WHOLE
+   source row — the most complete one (more non-empty ``address``/``city``
+   fields wins; empty string counts as missing), ties broken by ``address``
+   then ``city`` — so ``address`` and ``city`` are never mixed across
+   duplicate records. Stores whose ``code`` is NULL/empty carry no name to
+   clean: they are skipped and counted in the return value
+   (``stores_skipped_no_code``), never dropped silently. That counter is a
+   PER-SOURCE-ROW count (duplicate blank-code records each count), not a
+   distinct-store count: blank codes carry no store identity to dedup by.
 
 CAVEAT (verified read-only on the live DB): ``public.stores`` has NO name
 column. The raw store identifier is therefore ``stores.code``, with
@@ -113,13 +117,19 @@ LEFT JOIN public.products p ON p.id = cp.product_id
 # (see module docstring). All SELECT-only. Stores whose code is NULL/empty
 # carry no name to clean, so they are skipped and counted (never silent).
 # The ORDER BY is a TOTAL order on the projected columns so that keeping the
-# first row per (chain, store) in extract() is deterministic: within a store,
-# a non-NULL address/city is preferred (most complete), then lexicographic.
+# first row per (chain, store) in extract() is deterministic AND picks ONE
+# WHOLE source row as the winner: completeness first (more non-empty
+# address/city wins — empty string counts as missing), then address, then
+# city. Ranking the fields independently (the old sort) could combine an
+# address from one duplicate record with a city from another (Luna FIX).
 _STORE_QUERY = """
 SELECT c.code AS chain, s.code AS store, s.address, s.city
 FROM public.stores s
 JOIN public.chains c ON c.id = s.chain_id
-ORDER BY c.code, s.code, s.address NULLS LAST, s.city NULLS LAST
+ORDER BY c.code, s.code,
+         (CASE WHEN NULLIF(s.address, '') IS NOT NULL THEN 1 ELSE 0 END
+          + CASE WHEN NULLIF(s.city, '') IS NOT NULL THEN 1 ELSE 0 END) DESC,
+         NULLIF(s.address, '') NULLS LAST, NULLIF(s.city, '') NULLS LAST
 """
 
 
@@ -278,13 +288,17 @@ async def extract(conn: asyncpg.Connection, out_path: Path) -> dict[str, Any]:
         # Luna FIX (#357): guarantee ONE row per distinct (chain, store) even
         # if the source has duplicates (e.g. the UNIQUE(chain_id, code)
         # constraint is absent/inconsistent). _STORE_QUERY is ordered so the
-        # FIRST row per (chain, store) is the deterministic winner (most
-        # complete address/city, then lexicographic); we keep only that one.
+        # FIRST row per (chain, store) is ONE WHOLE source row — the most
+        # complete (non-empty address/city first), ties by address then city —
+        # so address/city are never mixed across duplicate records; we keep
+        # only that one row.
         seen_stores: set[tuple[str, str]] = set()
         async for row in conn.cursor(_STORE_QUERY):
             store = _clean(row["store"])
             if store is None:
                 # No code -> no raw store name to clean; counted, not silent.
+                # Per-SOURCE-ROW count (Luna FIX #357): blank codes carry no
+                # store identity, so duplicates are each counted, not deduped.
                 stores_skipped += 1
                 continue
             pair = (row["chain"], store)

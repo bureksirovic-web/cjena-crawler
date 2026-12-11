@@ -199,6 +199,75 @@ def scratch_db_duplicate_stores():
         deprovision(prov)
 
 
+@pytest.fixture
+def scratch_db_conflicting_stores():
+    """Scratch DB with CONFLICTING duplicate rows for one store code.
+
+    Three rows for (konzum, 'X99'): one city-only, one address-only, one
+    complete. A field-wise merge (or an order that ranks address and city
+    independently) would stitch an address from one record onto a city from
+    another. The queue must emit exactly ONE WHOLE source row — the most
+    complete one ('Ilica 9'/'Split') — and never a stitched combination.
+    """
+    require_local_postgres()
+    prov = provision_scratch(with_schema=True)
+    try:
+        _pg(SEED_SQL, database=prov.database)
+        _pg(
+            "ALTER TABLE public.stores DROP CONSTRAINT stores_chain_id_code_key",
+            database=prov.database,
+        )
+        _pg(
+            """
+            INSERT INTO stores (chain_id, code, address, city) VALUES
+                ((SELECT id FROM chains WHERE code = 'konzum'), 'X99', NULL, 'Zagreb'),
+                ((SELECT id FROM chains WHERE code = 'konzum'), 'X99', 'Ilica 1', NULL),
+                ((SELECT id FROM chains WHERE code = 'konzum'), 'X99', 'Ilica 9', 'Split');
+            """,
+            database=prov.database,
+        )
+        _pg(
+            f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {prov.role}",
+            database=prov.database,
+        )
+        yield prov
+    finally:
+        deprovision(prov)
+
+
+@pytest.fixture
+def scratch_db_duplicate_blank_stores():
+    """Scratch DB with DUPLICATE blank-code store rows.
+
+    Blank codes carry no store identity, so the skip counter is a
+    PER-SOURCE-ROW count (Luna FIX #357): the seed's one blank-code row plus
+    two more duplicates must report 3 skipped rows, not 1 distinct store.
+    """
+    require_local_postgres()
+    prov = provision_scratch(with_schema=True)
+    try:
+        _pg(SEED_SQL, database=prov.database)
+        _pg(
+            "ALTER TABLE public.stores DROP CONSTRAINT stores_chain_id_code_key",
+            database=prov.database,
+        )
+        _pg(
+            """
+            INSERT INTO stores (chain_id, code, address, city) VALUES
+                ((SELECT id FROM chains WHERE code = 'spar'), '', 'Put 1', 'Split'),
+                ((SELECT id FROM chains WHERE code = 'spar'), '', 'Put 2', 'Split');
+            """,
+            database=prov.database,
+        )
+        _pg(
+            f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {prov.role}",
+            database=prov.database,
+        )
+        yield prov
+    finally:
+        deprovision(prov)
+
+
 def run_extract(dsn: str, out_path: Path) -> dict[str, Any]:
     async def go() -> dict[str, Any]:
         conn = await asyncpg.connect(dsn)
@@ -390,6 +459,39 @@ def test_store_queue_dedups_duplicate_store_rows(
     assert len(k01) == 1, "the three K01 source rows must collapse to one"
     assert k01[0]["address"] == "Ilica 1"
     assert k01[0]["city"] == "Zagreb"
+
+
+def test_store_queue_picks_one_whole_row_for_conflicting_duplicates(
+    scratch_db_conflicting_stores, tmp_path: Path
+) -> None:
+    # Luna FIX (#357) finding 1: the winner must be ONE WHOLE source row —
+    # the most complete one ('Ilica 9'/'Split') — never an address stitched
+    # from one duplicate record onto a city from another (the stitched
+    # combination 'Ilica 1'/'Zagreb' must NOT appear).
+    out_path = tmp_path / "queue.jsonl"
+    result = run_extract(scratch_db_conflicting_stores.dsn, out_path)
+    rows = read_jsonl(Path(result["store_path"]))
+    x99 = [r for r in rows if r["store"] == "X99"]
+    assert len(x99) == 1, "the three X99 source rows must collapse to one"
+    assert x99[0]["address"] == "Ilica 9"
+    assert x99[0]["city"] == "Split"
+    assert (x99[0]["address"], x99[0]["city"]) != ("Ilica 1", "Zagreb")
+
+
+def test_stores_skipped_no_code_counts_source_rows(
+    scratch_db_duplicate_blank_stores, tmp_path: Path
+) -> None:
+    # Luna FIX (#357) finding 2: blank codes carry no store identity, so the
+    # skip counter is a PER-SOURCE-ROW count: the seed's one blank-code row
+    # plus two duplicates report 3, not 1 distinct store.
+    out_path = tmp_path / "queue.jsonl"
+    result = run_extract(scratch_db_duplicate_blank_stores.dsn, out_path)
+    assert result["stores_skipped_no_code"] == 3
+    # Named stores are unaffected by the blank-code duplicates.
+    rows = read_jsonl(Path(result["store_path"]))
+    assert result["stores"] == 3
+    pairs = sorted((r["chain"], r["store"]) for r in rows)
+    assert pairs == [("konzum", "K01"), ("lidl", "L02"), ("spar", "S03")]
 
 
 def test_idempotent_same_bytes_on_rerun(scratch_db, tmp_path: Path) -> None:
