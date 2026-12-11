@@ -197,6 +197,12 @@ class KonzumCrawler(BaseCrawler):
         logger.debug(f"Decoded title: {title}")
 
         parts = [part.strip() for part in title.split(",")]
+        # Since 2026-12-11 (#398) some file names carry an 11-digit store ID
+        # right after the date prefix (analogous to the Spar prefix fix,
+        # #387); the old format has no such field. Drop the ID so the store
+        # type is read from the correct field.
+        if parts and parts[0].isdigit():
+            parts = parts[1:]
         if len(parts) < 6:  # Ensure we have the expected number of parts
             raise ValueError(f"Invalid CSV title format: {title}")
 
@@ -210,6 +216,9 @@ class KonzumCrawler(BaseCrawler):
         # Format:
         # SUPERMARKET,REPUBLIKE 1 31300 BELI MANASTIR,0904,1629,21.05.2025, 05-22.CSV
         # SUPERMARKET,CARLOTTA GRISI 5, SVETI ANTON 52466 NOVIGRAD,3274,1332,19.05.2025, 05-52.CSV
+        # Since 2026-12-11 (#398) some names carry a leading store-ID field
+        # (dropped above), and split the address into street + city/zip:
+        # 62226620908,SUPERMARKET,PUŠKARIĆEVA 15,LUČKO 10250 ZAGREB,MALI-1271,ROBA,122131,20261211_0523.CSV
         m = self.ADDRESS_PATTERN.match(
             parts[1] if len(parts) == 6 else f"{parts[1]} {parts[2]}"
         )

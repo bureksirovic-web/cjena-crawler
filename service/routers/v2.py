@@ -71,6 +71,7 @@ from pydantic import BaseModel, BeforeValidator, Field
 
 from common.barcodes import global_ean_key, normalize_barcode
 from crawler.store.photo_store import find_stored_photo, find_stored_thumb, is_valid_ean
+from service import osm_municipality
 from service.basket_lines import BasketLinesRequest, basket_lines_response
 from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
@@ -1571,6 +1572,94 @@ def _cheapest_price_rows(
     return index
 
 
+def _pack_parity_fields(
+    cp: dict[str, Any] | None,
+    *,
+    chain_code: str,
+    price_row: dict[str, Any],
+    product_name: str | None,
+) -> dict[str, Any]:
+    """Canonical pack projection for one priced basket item (#285, RC3-T3a).
+
+    Astra finding D: the basket queries lacked pack inputs, so a basket item
+    published the row's raw ``unit_price`` while ``/v2/search`` published the
+    canonical ``unit_price_min``/``base_quantity`` — the hr#1254 parity gap.
+
+    Parity rule (issue #285): ``/v2/basket`` and ``/v2/search`` return
+    IDENTICAL ``unit_price_min`` and ``base_quantity`` for the same listing
+    and price date. ``/v2/search`` publishes the chain's minimum price per
+    base unit — ``_aggregate_chains`` picks the cheapest priced row of the
+    chain and canonicalises THAT row's listing. The basket therefore quotes
+    the same chain-minimum price row (selected with the identical rule in
+    ``basket()``): both paths feed the SAME ``canonicalise_pack`` inputs —
+    the quoted row's listing ``name``/``quantity``/``unit``, the chain code,
+    the quoted price row (for the #45 fallback signature) and the product
+    title. ``unit_price_min`` divides the quoted row's effective price by
+    ``base_quantity`` — the search row's ``min_price / base_quantity``
+    computation. The legacy field names (``unit``, ``base_quantity``,
+    ``unit_price_min``) are the search path's names; ``price``/``unit_price``
+    keep their per-item meaning untouched.
+
+    Scope caveat (measured, refuter on this PR): the basket quotes the
+    CHAIN-WIDE minimum (the unscoped search value). A town-scoped search
+    quotes the town-scope minimum, so when the chain's cheapest store lies
+    outside the requested scope the two views can differ (measured: town
+    with one store at 0.99, chain-min store outside at 0.14 — basket 0.14,
+    town search 0.99). The scopes differ by construction (basket: town
+    stores + gap-fill; search: the caller's scope), so identity holds
+    against the search view that covers the same stores.
+    """
+    name = cp.get("name") if cp else None
+    raw_unit = cp.get("unit") if cp else None
+    canonical = canonicalise_pack(
+        name=name,
+        quantity=cp.get("quantity") if cp else None,
+        unit=raw_unit,
+        chain_code=chain_code,
+        price_row=price_row,
+        product_name=product_name,
+    )
+    base_quantity = canonical.size
+    unit = canonical.unit_base
+    if unit == "l":
+        unit = "L"  # Legacy API spelling (same projection as _aggregate_chains)
+    if unit is None:
+        unit = (
+            "kom" if is_piece_goods(name) else parse_base_unit(raw_unit)[0] or raw_unit
+        )
+    # ``price_row`` is the chain-minimum row the basket endpoint selected
+    # with the SAME rule ``_aggregate_chains`` uses (cheapest eff_price > 0,
+    # ties by chain_product_id then store_id), and ``canonical.size`` is the
+    # SAME value the search path's ``_aggregate_chains`` uses as
+    # ``base_quantity`` (both call the identical ``canonicalise_pack`` on
+    # the same listing inputs) — so ``base_quantity`` and ``unit_price_min``
+    # equal the search row's for EVERY store of the chain, including a
+    # pricier one, whose ``price`` still keeps its own value. Measured for
+    # the 10/1 egg 10-pack: base_quantity 10.0 / unit_price_min 0.14 on both
+    # paths. Pinned by
+    # ``test_parity_holds_for_a_pricier_store_in_the_same_chain`` (the
+    # multi-store end-to-end case Luna FIX asked for).
+    eff = price_row["eff_price"]
+    unit_price_min = (
+        eff / base_quantity if base_quantity is not None and eff is not None else None
+    )
+    return {
+        "unit_price_min": _f(unit_price_min),
+        "unit": unit,
+        "base_quantity": _f(base_quantity),
+        "canonical_pack": (
+            {
+                "pack_count": canonical.pack_count,
+                "inner_quantity": _f(canonical.inner_quantity),
+                "unit_base": canonical.unit_base,
+                "evidence": canonical.source,
+            }
+            if canonical.trusted
+            else None
+        ),
+    }
+
+
 def _product_payload(
     product: dict[str, Any], chains_rows: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -2281,8 +2370,121 @@ _OFFER_LOCATION_SCHEMA = {
     "properties": OfferLocation.model_json_schema()["properties"],
 }
 _PRODUCT_OFFERS = {"type": "array", "items": _OFFER_LOCATION_SCHEMA}
+
+# cjena-crawler#399 (RC3): the canonical pack / unit-price fields the
+# responses ALREADY carry (#270 RC3-T2 chain rows, #285 RC3-T3a basket
+# parity) were runtime-only — app.openapi() declared zero of them, so the
+# contract regeneration (docs/openapi.json -> web/lib/api-schema.ts) could
+# not see them and the web could not feature-detect canonical_pack.
+# Declared here, additive only. Types follow the runtime expressions in
+# _aggregate_chains / _pack_parity_fields and docs/contracts/pack-unit-price.md
+# rule 1: canonical_pack is null exactly when CanonicalPack.trusted is
+# false (no measurable size); pack_quantity_conflict = CanonicalPack.
+# disagreement; wholesale_case = CanonicalPack.wholesale_case; raw_name =
+# the listing's raw name (chain_products.name, NOT NULL).
+_CANONICAL_PACK_PROPERTIES = {
+    "canonical_pack": {
+        "anyOf": [
+            {
+                "type": "object",
+                "description": (
+                    "The canonical sellable pack (CanonicalPack) — null when "
+                    "the pack is untrusted (no measurable size)."
+                ),
+                "properties": {
+                    "pack_count": {
+                        "type": "integer",
+                        "description": (
+                            "Number of inner packs in the sellable pack "
+                            "(1 = single retail pack)."
+                        ),
+                    },
+                    "inner_quantity": {
+                        "anyOf": [{"type": "number"}, {"type": "null"}],
+                        "description": (
+                            "Size of one inner pack in unit_base; present "
+                            "when the pack is trusted."
+                        ),
+                    },
+                    "unit_base": {
+                        "anyOf": [{"type": "string"}, {"type": "null"}],
+                        "description": "Base unit family: kg, l or kom.",
+                    },
+                    "evidence": {
+                        "anyOf": [{"type": "string"}, {"type": "null"}],
+                        "description": (
+                            "Which input established the pack: name, "
+                            "quantity, name-slash, case-marker, "
+                            "product-name, published-unit-price or "
+                            "sales-unit."
+                        ),
+                    },
+                },
+            },
+            {"type": "null"},
+        ],
+        "description": (
+            "Canonical pack record (docs/contracts/pack-unit-price.md rule 1)."
+        ),
+    },
+    "pack_quantity_conflict": {
+        "type": "boolean",
+        "description": (
+            "True when the feed quantity contradicts the name, or is "
+            "unreadable or implausible (CanonicalPack.disagreement)."
+        ),
+    },
+    "wholesale_case": {
+        "type": "boolean",
+        "description": "True when the listing is a wholesale case.",
+    },
+    "raw_name": {
+        "type": "string",
+        "description": (
+            "The listing's raw product name, before any case-annotation suffix."
+        ),
+    },
+    "unit_price_min": {
+        "anyOf": [{"type": "number"}, {"type": "null"}],
+        "description": (
+            "Minimum price per base unit (min_price / base_quantity); "
+            "null when no measurable size exists."
+        ),
+    },
+    "unit": {
+        "anyOf": [{"type": "string"}, {"type": "null"}],
+        "description": (
+            'Base unit of the offer (kg, l, kom; legacy "L" spelling for litres).'
+        ),
+    },
+    "base_quantity": {
+        "anyOf": [{"type": "number"}, {"type": "null"}],
+        "description": (
+            "Pack size in base units (pack_count x inner_quantity); "
+            "null when untrusted."
+        ),
+    },
+}
+
+# Chain rows (/v2/search/, /v2/products/{ean}/) and basket items
+# (/v2/basket/) are ONE object type across the three routes — pinned by
+# tests/test_town_offers_264.py::test_openapi_documents_offer_locations —
+# so the shared item object carries the offer-location fields plus the
+# canonical pack fields. The canonical fields are optional properties: a
+# basket item simply omits the chain-only ones (pack_quantity_conflict,
+# wholesale_case, raw_name). The basket `ranking` array keeps the plain
+# offer-location rows (store-level rows, no pack fields).
+_PRODUCT_OFFER_ITEM_SCHEMA = {
+    "type": "object",
+    "properties": {
+        **_OFFER_LOCATION_SCHEMA["properties"],
+        **_CANONICAL_PACK_PROPERTIES,
+    },
+}
+_CHAIN_ROW_OFFERS = {"type": "array", "items": _PRODUCT_OFFER_ITEM_SCHEMA}
+
 _PRODUCT_OFFER_PROPERTIES = {
-    "chains": _PRODUCT_OFFERS,
+    "chains": _CHAIN_ROW_OFFERS,
     "has_town_offer": {
         "type": "boolean",
         "description": "At least one priced store in the selected settlement itself.",
@@ -2295,7 +2497,7 @@ _BASKET_STORES = {
         "type": "object",
         "properties": {
             **_OFFER_LOCATION_SCHEMA["properties"],
-            "items": _PRODUCT_OFFERS,
+            "items": _CHAIN_ROW_OFFERS,
         },
     },
 }
@@ -2326,6 +2528,131 @@ class _TownOfferScope:
             )
             self.nearby = {row["store_id"]: row for row in rows}
         return self.nearby
+
+
+def _municipality_key(name: Any) -> str | None:
+    """Normalized municipality name for the artifact lookup (#313 part 2).
+
+    Delegates to the reader's canonical normalizer
+    (``osm_municipality.normalize_municipality_name``), which strips the
+    administrative prefixes ("Grad ", "Općina ", "Town of ", "Municipality
+    of", case-insensitive — the same set _town_settlements_sql strips in SQL),
+    trims whitespace and casefolds, so a registry name matches the OSM polygon
+    name the artifact stores. None for an empty/absent name — the caller then
+    skips the widening (fail-open).
+    """
+    return osm_municipality.normalize_municipality_name(name)
+
+
+async def _municipality_widened_candidates(
+    scope: _TownOfferScope,
+) -> list[dict[str, Any]]:
+    """cjena-crawler#313 part 2: candidate stores in polygon-adjacent
+    municipalities, for the nearby lookup's give-up path.
+
+    The nearby radius scan (NEARBY_OFFER_RADIUS_M) is purely distance-based:
+    when it resolves nothing, the product page goes empty even though stores
+    in an ADJACENT municipality sell the EAN (the sweep's
+    ``empty_sold_nearby`` class, 38.79 % of pairs on the 20261210 run). This
+    widens the candidate set to the stores the OSM municipality artifact
+    assigns to municipalities polygon-adjacent to the town's own — the
+    root-cause fix for "empty product page despite sales nearby".
+
+    ADDITIVE and FAIL-OPEN: returns [] — today's behaviour exactly — when
+    the artifact is absent, unreadable or malformed (logged as a warning,
+    never raised), when the town's municipality is unknown to the artifact
+    (the reader's adjacency resolves to the empty set), or when the town has
+    no centroid coordinates (a widened distance is unknowable). No response
+    shape changes: widened rows carry the same keys as the radius rows
+    (``nearby``/``outside_town_scope`` TRUE, distance_m, town_name, …).
+
+    Store-key contract: the artifact's assignment keys are
+    ``chain_code:store_code`` — the generator's production input is a
+    ``public.stores`` export keyed that way (the same shape as the nightly
+    sweep's stores.csv). The mapping query below matches ``c.code || ':' ||
+    s.code``; a key with no matching store is silently skipped.
+
+    Widened stores are geocoded-only (``s.earth_point IS NOT NULL``), the
+    same rule the #1280 product-detail nearby fallback states explicitly:
+    coordinate-less stores stay covered by the town/store_town mappings on
+    the town-scoped routes. Candidates exclude the town's own scope stores
+    and honour the request's chain filter — applied IN SQL before ordering
+    and the cap (Luna FIX PR #371), so adjacent stores of other chains
+    cannot fill NEARBY_STORE_CEILING and push the requested chain's stores
+    out; the Python chain check is kept as a belt-and-braces guard. The
+    list is distance-ordered and capped at NEARBY_STORE_CEILING, exactly
+    like the radius candidates.
+    """
+    muni = _municipality_key(scope.town.get("municipality"))
+    if muni is None:
+        return []
+    try:
+        store_keys = osm_municipality.adjacent_store_keys(muni)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        # FileNotFoundError (absent artifact) is an OSError; JSONDecodeError
+        # (malformed) a ValueError. Fail-open: log and keep today's behaviour.
+        _log.warning(
+            "OSM municipality artifact unusable (%s); #313 nearby widening "
+            "skipped for municipality %r",
+            exc,
+            muni,
+        )
+        return []
+    if not store_keys:
+        return []
+    lat = scope.town.get("lat")
+    lon = scope.town.get("lon")
+    if lat is None or lon is None:
+        return []
+    rows = await _v2db().fetch(
+        """
+        SELECT s.id AS store_id,
+               earth_distance(s.earth_point, ll_to_earth($2, $3)) AS distance_m,
+               COALESCE(NULLIF(s.city, ''), mapped.name) AS town_name,
+               c.code AS chain_code,
+               s.code AS store_code,
+               s.address,
+               s.type AS store_type,
+               TRUE AS nearby,
+               TRUE AS outside_town_scope
+        FROM public.stores s
+        JOIN public.chains c ON c.id = s.chain_id
+        LEFT JOIN LATERAL (
+            SELECT t.name
+            FROM cjena."store_town" st
+            JOIN cjena.towns t ON t.slug = st.town_slug
+            WHERE st.chain_code = c.code
+              AND st.store_code = s.code
+              AND NULLIF(s.city, '') IS NULL
+            ORDER BY st.store_key
+            LIMIT 1
+        ) mapped ON TRUE
+        WHERE c.code || ':' || s.code = ANY($1::text[])
+          AND s.earth_point IS NOT NULL
+          -- Luna FIX (PR #371): the chain filter is applied IN SQL, before
+          -- ORDER BY and the NEARBY_STORE_CEILING cap, so adjacent stores
+          -- of OTHER chains cannot fill the ceiling and push the requested
+          -- chain's stores out before any filtering (same optional-filter
+          -- form as _radius_widen_stores, #607).
+          AND ($4::text[] IS NULL OR c.code = ANY($4::text[]))
+        ORDER BY distance_m, s.id
+        """,
+        sorted(store_keys),
+        _f(lat),
+        _f(lon),
+        scope.chain_codes,
+    )
+    # Belt-and-braces guard: the SQL above filters by chain too (Luna FIX
+    # PR #371); this stays so the contract holds even if that filter is
+    # ever dropped, and it also excludes the town's own scope stores.
+    out = [
+        dict(row)
+        for row in rows
+        if row["store_id"] not in scope.stores
+        and (scope.chain_codes is None or row["chain_code"] in scope.chain_codes)
+    ]
+    out.sort(key=lambda row: (row["distance_m"], row["store_id"]))
+    return out[:NEARBY_STORE_CEILING]
 
 
 async def _nearby_offer_stores(
@@ -2431,47 +2758,71 @@ async def _product_store_scope(
     return _TownOfferScope(town, {row["store_id"]: row for row in rows}, chain_codes)
 
 
-async def _nearby_prices_for_missing(
-    scope: _TownOfferScope,
+def _nearby_row_rank(
+    stores: dict[int, dict[str, Any]], row: dict[str, Any]
+) -> tuple[Any, ...]:
+    """The #272 price-selection rule: distance first, then price, then ids.
+
+    Shared by the batched scan (:func:`_scan_missing_price_batches`) and the
+    radius/widened merge (Luna FIX, PR #371 round 5), so the merged candidate
+    sets are ranked under the SAME existing rule — no ranking semantics
+    change.
+    """
+    return (
+        stores[row["store_id"]]["distance_m"],
+        row["eff_price"],
+        row["store_id"],
+        row["chain_product_id"],
+    )
+
+
+def _nearby_merge_rank(
+    stores: dict[int, dict[str, Any]], row: dict[str, Any]
+) -> tuple[Any, ...]:
+    """The endpoint's price-selection rule for the radius/widened MERGE.
+
+    Luna FIX (PR #371, round 6, finding 1): the merge of the radius and the
+    municipality-widened hits must select the CHEAPER price — the endpoint's
+    price-selection rule (cjena-crawler#36 ``_cheapest_price_rows`` ranks by
+    ``eff_price``) — NOT the #272 distance-first scan order that
+    :func:`_nearby_row_rank` uses. A farther adjacent store with a lower
+    price must win over a nearer radius store with a higher price. Ties on
+    price fall back to the existing #272 order (distance, then ids) so the
+    result stays deterministic. ``_nearby_row_rank`` is left as-is (it still
+    drives the per-batch scan); this rule is only used for the merge.
+    """
+    return (
+        row["eff_price"],
+        stores[row["store_id"]]["distance_m"],
+        row["store_id"],
+        row["chain_product_id"],
+    )
+
+
+async def _scan_missing_price_batches(
+    candidates: list[dict[str, Any]],
+    pending: list[Any],
     key_by_listing: dict[int, Any],
-    latest: list[dict[str, Any]],
     date: dt.date,
     include_unavailable: bool,
+    stores: dict[int, dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    priced = {
-        key_by_listing.get(row["chain_product_id"])
-        for row in latest
-        if row["eff_price"] is not None
-    }
-    missing = [cid for cid, key in key_by_listing.items() if key not in priced]
-    if not missing:
-        return []
-    stores = await scope.nearby_stores()
-    # Distance-ordered candidate branches outside the town's own scope, hard-
-    # capped at NEARBY_STORE_CEILING (cjena-crawler#272). The cap is applied
-    # HERE — after the chain filter and same-town scope exclusion — so it counts
-    # the candidate stores actually scanned for prices, not the raw nearby set.
-    # The sort is a defensive guarantee that batching is distance-ordered
-    # regardless of the row order _nearby_offer_stores returned.
-    candidates = sorted(
-        (row for row in stores.values() if row["store_id"] not in scope.stores),
-        key=lambda row: (row["distance_m"], row["store_id"]),
-    )[:NEARBY_STORE_CEILING]
-    if not candidates:
-        return []
+    """The nearest-first batching price scan (cjena-crawler#272).
 
+    Extracted verbatim from ``_nearby_prices_for_missing`` so the #313
+    municipality widening can run the SAME scan on a second candidate set.
+    Batches are walked in order and a listing stops being queried once its
+    EAN has an offer somewhere (stop-when-resolved). ``stores`` maps every
+    candidate store_id to its row — ``rank`` reads ``distance_m`` from it,
+    so callers must register any candidate they pass in here.
+    """
     latest_row = _LATEST_LISTING_STORE_SQL.format(
         listing_id="listing.id", store_id="store.id", date="$2"
     )
     eff = _EFF.format(a="p")
 
     def rank(row: dict[str, Any]) -> tuple[Any, ...]:
-        return (
-            stores[row["store_id"]]["distance_m"],
-            row["eff_price"],
-            row["store_id"],
-            row["chain_product_id"],
-        )
+        return _nearby_row_rank(stores, row)
 
     # Pick a concrete branch per item. Within that branch the cheapest listing
     # wins, with stable IDs breaking ties. Batches are walked nearest-first and
@@ -2480,7 +2831,6 @@ async def _nearby_prices_for_missing(
     # (cjena-crawler#272: stop-when-resolved, hard ceiling NEARBY_STORE_CEILING).
     nearest: dict[Any, dict[str, Any]] = {}
     resolved: set[Any] = set()
-    pending = list(missing)
     for start in range(0, len(candidates), NEARBY_STORE_BATCH_SIZE):
         if not pending:
             break
@@ -2511,6 +2861,103 @@ async def _nearby_prices_for_missing(
             resolved.add(key)
         pending = [cid for cid in pending if key_by_listing[cid] not in resolved]
     return list(nearest.values())
+
+
+async def _nearby_prices_for_missing(
+    scope: _TownOfferScope,
+    key_by_listing: dict[int, Any],
+    latest: list[dict[str, Any]],
+    date: dt.date,
+    include_unavailable: bool,
+) -> list[dict[str, Any]]:
+    priced = {
+        key_by_listing.get(row["chain_product_id"])
+        for row in latest
+        if row["eff_price"] is not None
+    }
+    missing = [cid for cid, key in key_by_listing.items() if key not in priced]
+    if not missing:
+        return []
+    stores = await scope.nearby_stores()
+    # Distance-ordered candidate branches outside the town's own scope, hard-
+    # capped at NEARBY_STORE_CEILING (cjena-crawler#272). The cap is applied
+    # HERE — after the chain filter and same-town scope exclusion — so it counts
+    # the candidate stores actually scanned for prices, not the raw nearby set.
+    # The sort is a defensive guarantee that batching is distance-ordered
+    # regardless of the row order _nearby_offer_stores returned.
+    candidates = sorted(
+        (row for row in stores.values() if row["store_id"] not in scope.stores),
+        key=lambda row: (row["distance_m"], row["store_id"]),
+    )[:NEARBY_STORE_CEILING]
+    nearest = await _scan_missing_price_batches(
+        candidates, list(missing), key_by_listing, date, include_unavailable, stores
+    )
+    # cjena-crawler#313 part 2 (Luna FIX, PR #371): ALSO consider stores in
+    # polygon-adjacent municipalities. Additive and fail-open. The widened
+    # candidates are scanned for the SAME requested listings as the radius
+    # scan (Luna FIX round 5: a product that already carries a radius offer
+    # must still be compared against adjacent-municipality prices, so a
+    # better nearby price is not missed). The two result sets are merged
+    # under the endpoint's price-selection rule (:func:`_nearby_merge_rank`,
+    # cheapest price wins — Luna FIX round 6, finding 1), so a farther
+    # adjacent store with a lower price is not kept behind a nearer, more
+    # expensive radius offer. Widened stores already in the radius cache are
+    # dropped before registration/scanning (Luna FIX round 6, finding 2) so
+    # no store is scanned twice. When the artifact is absent/unreadable/
+    # malformed the widened list is empty and this is today's behaviour
+    # exactly (no regression — pinned by tests/test_osm_wiring_313.py).
+    widened = await _municipality_widened_candidates(scope)
+    # Luna FIX (PR #371, second verdict): filter the widened rows by the
+    # town's own scope stores and the request's chain codes BEFORE they
+    # are registered in the nearby cache or handed to the price scan.
+    # The nearby-cache registration must not admit rows the price scan
+    # would use: if the DB returns other-chain rows (the in-SQL chain
+    # filter ignored, or the candidate guard regressed), an other-chain
+    # (or town-scope) row could otherwise supply a wrong chain's price.
+    # Same filter the radius path applies to its candidates. Luna FIX round
+    # 6, finding 2: ALSO drop rows whose store_id is already in the radius
+    # cache (`stores`) — otherwise such a store is registered twice and
+    # scanned twice, duplicating/distorting the candidate set.
+    widened = [
+        row
+        for row in widened
+        if row["store_id"] not in scope.stores
+        and row["store_id"] not in stores
+        and (scope.chain_codes is None or row["chain_code"] in scope.chain_codes)
+    ]
+    if widened:
+        # Register the widened stores in the scope's nearby cache (the
+        # same dict object `stores` references) so callers reading
+        # scope.nearby — _build_products_response's locations, GET
+        # /basket/'s store_rows.extend, basket_lines._nearby_line_prices
+        # — resolve them exactly like radius-nearby stores.
+        for row in widened:
+            stores[row["store_id"]] = row
+        widened_hits = await _scan_missing_price_batches(
+            widened,
+            list(missing),
+            key_by_listing,
+            date,
+            include_unavailable,
+            stores,
+        )
+        if widened_hits:
+            # Merge under the endpoint's price-selection rule
+            # (:func:`_nearby_merge_rank`): per EAN key the CHEAPER row wins
+            # (Luna FIX round 6, finding 1 — distance is only a tie-break),
+            # so a farther adjacent store with a lower price replaces a
+            # nearer, more expensive radius offer.
+            best: dict[Any, dict[str, Any]] = {}
+            for row in nearest + widened_hits:
+                key = key_by_listing[row["chain_product_id"]]
+                current = best.get(key)
+                if current is None or (
+                    _nearby_merge_rank(stores, row)
+                    < _nearby_merge_rank(stores, current)
+                ):
+                    best[key] = row
+            nearest = list(best.values())
+    return nearest
 
 
 async def _build_products_response(
@@ -4465,21 +4912,29 @@ async def basket(
     )
 
     # Resolve EANs → product ids; report unknown EANs instead of failing.
+    # cjena-crawler#285 (RC3-T3a): the product NAME and the listing's
+    # name/quantity/unit are the pack inputs canonicalise_pack needs, so the
+    # basket quotes the same canonical pack as /v2/search for the same
+    # listing (parity rule, issue #285).
     prod_rows = await _v2db().fetch(
-        "SELECT id, ean FROM public.products WHERE ean = ANY($1::text[])", ean_list
+        "SELECT id, ean, name FROM public.products WHERE ean = ANY($1::text[])",
+        ean_list,
     )
     ean_by_product = {r["id"]: r["ean"] for r in prod_rows}
     found_eans = {r["ean"] for r in prod_rows}
     unknown_eans = [e for e in ean_list if e not in found_eans]
+    product_name_by_ean = {r["ean"]: r.get("name") for r in prod_rows}
 
     cp_rows = await _v2db().fetch(
         """
-        SELECT id, chain_id, product_id FROM public.chain_products
+        SELECT id, chain_id, product_id, name, quantity, unit
+        FROM public.chain_products
         WHERE product_id = ANY($1::int[])
         """,
         list(ean_by_product.keys()),
     )
     ean_by_cp = {r["id"]: ean_by_product.get(r["product_id"]) for r in cp_rows}
+    cp_by_id = {r["id"]: r for r in cp_rows}
 
     today = dt.date.today()
     store_ids = [r["store_id"] for r in store_rows]
@@ -4492,6 +4947,17 @@ async def basket(
     nearby_prices = await _nearby_prices_for_missing(
         scope, ean_by_cp, price_rows, today, include_unavailable
     )
+    # cjena-crawler#285 (RC3-T3a) + Luna FIX #7 (PR #383): the parity pool
+    # is the SAME row set a town-scoped /v2/search aggregates for this town
+    # — the town-scope latest prices plus the nearby gap-scan rows for EANs
+    # the town scope does not price. /v2/basket requires a town, so its
+    # parity fields must agree with /v2/search?town=X (and with
+    # /v2/products/{ean}/?town=X), never with the global-minimum variant:
+    # a chain minimum outside the town scope must not leak into the basket.
+    # Captured BEFORE the nearby-join replacement below rewrites price_rows
+    # (that replacement fetches ALL EANs at joined nearby stores, a superset
+    # of the gap scan, which would let out-of-town rows leak in).
+    parity_pool = list(price_rows) + nearby_prices
     nearby = scope.nearby or {}
     nearby_ids = dict.fromkeys(row["store_id"] for row in nearby_prices)
     if nearby_ids:
@@ -4531,6 +4997,36 @@ async def basket(
         price_rows, ean_by_cp
     )
 
+    # cjena-crawler#285 (RC3-T3a) + Luna FIX #7 (PR #383): the basket's
+    # parity fields quote the SAME price row a town-scoped /v2/search
+    # exposes for this town — the parity_pool above (town-scope rows +
+    # nearby gap rows), no unscoped fetch. The selection mirrors
+    # _aggregate_chains: priced rows only (eff_price > 0), the cheapest
+    # eff_price wins, ties by chain_product_id then store_id.
+    chain_min_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+    if ean_by_cp:
+        code_by_chain_id = await _chain_id_to_code()
+        for grow in parity_pool:
+            eff = grow["eff_price"]
+            if eff is None or eff <= 0:
+                continue
+            ean = ean_by_cp.get(grow["chain_product_id"])
+            cp = cp_by_id.get(grow["chain_product_id"])
+            if not ean or cp is None:
+                continue
+            key = (code_by_chain_id.get(cp["chain_id"], "unknown"), ean)
+            current = chain_min_by_key.get(key)
+            if current is None or (
+                eff,
+                grow["chain_product_id"],
+                grow["store_id"],
+            ) < (
+                current["eff_price"],
+                current["chain_product_id"],
+                current["store_id"],
+            ):
+                chain_min_by_key[key] = grow
+
     stores_out = []
     for sr in store_rows:
         items = []
@@ -4553,6 +5049,17 @@ async def basket(
             else:
                 eff = row["eff_price"]
                 total += eff
+                # cjena-crawler#285 (RC3-T3a) + Luna FIX #7 (PR #383): the
+                # parity fields quote the town-scoped minimum price row —
+                # the SAME selection a town-scoped /v2/search makes — so
+                # basket and search return identical unit_price_min/
+                # base_quantity for the same town and listing. The item's
+                # own price/unit_price keep this store's values untouched.
+                # If the town scope (plus nearby gap rows) carries no
+                # priced row for this chain/EAN, the item's own row is the
+                # quote: the fields stay non-null, but they then mirror
+                # search only if search itself quoted this store's row.
+                quote_row = chain_min_by_key.get((sr["chain_code"], ean), row)
                 items.append(
                     {
                         "ean": ean,
@@ -4561,6 +5068,12 @@ async def basket(
                         "regular_price": _f(row["regular_price"]),
                         "special_price": _f(row["special_price"]),
                         "price_date": row["price_date"].isoformat(),
+                        **_pack_parity_fields(
+                            cp_by_id.get(quote_row["chain_product_id"]),
+                            chain_code=sr["chain_code"],
+                            price_row=quote_row,
+                            product_name=product_name_by_ean.get(ean),
+                        ),
                         **_offer_location(
                             locations.get(sr["store_id"], {"town_name": t["name"]})
                         ),
