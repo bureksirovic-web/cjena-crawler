@@ -1,0 +1,21 @@
+uv run pytest -q  (full suite, with lane change applied)
+16 failed, 2648 passed, 9 skipped, 17 warnings in 1409.75s (0:23:29)
+
+All 16 failures are PRE-EXISTING on pristine main (verified by stash + re-run:
+the same tests fail identically without the lane change; the subset re-run on
+pristine main produced 27 failed / 29 passed including these same names):
+  test_rowcap188.py::test_live_stores_pagination_covers_every_row
+    -> "total 53 != independent count 46" (live-DB seed drift)
+  test_search_recall_226.py (5 tests) -> "'sabun' returned no products" etc.
+    -> WARNING root:main.py:331 Search index idx_chain_products_category_trgm
+       is missing or invalid; category searches may be slow.
+       See service/db/migrations/889_search_category_trgm.sql.
+  test_search_trgm.py (2 tests) -> same missing-trgm-index environment
+  test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original
+  test_v2_nobrand_785.py::test_placeholder_brand_rows_stay_out
+  test_v2_public.py (4 tests) -> "assert 12 == 11" / KeyError: 'scope'
+       (live-DB seed drift / fold-run state)
+  test_v2_staples.py (2 tests) -> staples home-grid mismatch (live-DB seed)
+
+None of these touch GET /basket/; the lane change is confined to the basket
+handler's nearby-store pricing and the town-offers test module.

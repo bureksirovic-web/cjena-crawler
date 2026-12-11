@@ -333,3 +333,23 @@ def test_promotion_uses_the_price_of_its_own_canonical_pack():
     assert row["min_price"] == 2.50
     assert row["base_quantity"] == 0.5
     assert row["unit_price_min"] == 5.00
+
+
+def test_wholesale_case_marker_pins_the_dataclasses_replace_branch():
+    """Regression pin for the pack_size.py wholesale N/1 branch (#266).
+
+    The case-marker branch returns ``replace(named, pack_count=count,
+    source="case-marker", wholesale_case=True)``. Asserting the evidence
+    string pins that this branch executes and the ``dataclasses.replace``
+    import resolves; a missing import would raise NameError here instead of
+    shipping silently.
+    """
+    row = _aggregate_chains(
+        [_listing("Sol 2 g 1000/1 (15)", "2 G", "g")],
+        [_price("9.78", "4890")],
+        {1: "roto"},
+    )["roto"][0]
+
+    assert row["wholesale_case"] is True
+    assert row["canonical_pack"]["evidence"] == "case-marker"
+    assert row["canonical_pack"]["pack_count"] == 1000

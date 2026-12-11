@@ -156,8 +156,8 @@ class LocatorHttp:
     """
 
     USER_AGENT = (
-        "cjena-crawler/1.0 (store-locator; "
-        "+https://github.com/bureksirovic-web/cjena-crawler)"
+        "razbojnice-crawler/1.0 (store-locator; "
+        "+https://github.com/bureksirovic-web/necesrazbojnice-crawler)"
     )
     TIMEOUT = 30.0
     MIN_INTERVAL = 1.0

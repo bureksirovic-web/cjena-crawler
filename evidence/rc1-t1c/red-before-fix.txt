@@ -1,0 +1,8 @@
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_town_offers_264.py::test_nearest_priced_branch_represents_nearby_offer
+FAILED tests/test_town_offers_264.py::test_nearest_ties_break_by_cheaper_then_store_code
+FAILED tests/test_town_offers_264.py::test_unknown_distance_is_null_never_zero
+3 failed, 1 passed, 11 deselected, 1 warning in 10.27s

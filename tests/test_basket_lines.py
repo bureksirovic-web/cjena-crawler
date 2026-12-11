@@ -23,7 +23,9 @@ Covered (contract comment 7493017093, FROZEN):
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 import pytest
 from fastapi import FastAPI
@@ -31,7 +33,18 @@ from fastapi.testclient import TestClient
 
 import service.basket_lines as bl
 import service.routers.v2 as v2mod
+from service.config import settings
+from service.db.ro import ReadOnlyDatabase
+from service.ratelimit import SlidingWindowRateLimiter
+from tests._db_provision import _pg
 from tests.crawler.store import test_pivac
+from tests.test_town_offers_264 import (
+    FAR_ONLY,
+    LOCAL_OIL,
+    OIL,
+    PAPRIKA,
+    offers_db,  # noqa: F401  (fixture reuse, cjena-crawler#275)
+)
 
 pivac_products = test_pivac.products
 
@@ -1237,3 +1250,327 @@ def test_issue_980_prices_and_ranks_whole_checkout_packs(monkeypatch, route):
     assert data["stores"][1]["total"] is None
     assert data["stores"][1]["lines"][1]["pack_count"] == 1
     assert data["stores"][1]["lines"][1]["price"] == 1.20
+
+
+# ---------------------------------------------------------------------------
+# Per-EAN nearby fallback (cjena-crawler#275, RC1-T7; Astra B5)
+# ---------------------------------------------------------------------------
+# Real-DB regressions on the offers_db fixture imported from
+# tests/test_town_offers_264.py (ticket: "reuse offers_db ... via import").
+# B5 overrides the Fable text: nearby stores are NOT added to the list's
+# store set; each unresolved EAN line instead carries a separate `nearby`
+# suggestion object. Store set, totals, ranking and unknown_eans are
+# unchanged by the fallback.
+
+
+@pytest.fixture
+def offers_api(offers_db, monkeypatch):  # noqa: F811
+    db = ReadOnlyDatabase(offers_db, min_size=1, max_size=2)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        await db.connect()
+        try:
+            yield
+        finally:
+            await db.close()
+
+    monkeypatch.setattr(settings, "get_v2_db", lambda: db)
+    monkeypatch.setattr(v2mod, "_limiter", SlidingWindowRateLimiter(10_000))
+    app = FastAPI(lifespan=lifespan)
+    app.include_router(v2mod.router, prefix="/v2")
+    with TestClient(app) as client:
+        yield client
+
+
+def test_drenje_oil_line_carries_separate_nearby_object(offers_api):
+    """Drenje OIL → Punitovci 1.99 nearby (ticket fixture assertion).
+
+    Drenje's own Spar store carries OIL only as an unavailable row, so the
+    line is unresolved in scope: before #275 every cell was null. After
+    #275 the line carries the separate `nearby` object; the store set,
+    totals and ranking stay exactly as before (Astra B5).
+    """
+    response = offers_api.post(
+        "/v2/basket/lines", json={"town": "drenje", "lines": [{"ean": OIL}]}
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    # B5: no stores added to the list's store set — Drenje's own store only.
+    assert [store["store_code"] for store in body["stores"]] == ["drenje"]
+    store = body["stores"][0]
+    line = store["lines"][0]
+    assert line["missing"] is True
+    assert line["chosen"] is None
+    assert line["price"] is None
+    nearby = line["nearby"]
+    assert nearby == {
+        "chain": "boso",
+        "store_code": "punitovci",
+        "town_name": "Punitovci",
+        "distance_km": pytest.approx(4.45, abs=0.15),
+        "price": 1.99,
+        "offer_scope": "nearby",
+    }
+    # Store set and totals unchanged: incomplete stores never rank (F7).
+    assert store["total"] is None
+    assert store["missing"] == [0]
+    assert body["ranking"] == []
+    assert body["split"] is None
+    assert body["unknown_eans"] == []
+
+
+def test_nearby_price_scales_with_the_line_qty(offers_api):
+    """The nearby suggestion prices the LINE (pack price × qty), matching
+    the `price` semantics of every priced cell in the response."""
+    response = offers_api.post(
+        "/v2/basket/lines",
+        json={"town": "drenje", "lines": [{"ean": OIL, "qty": 2}]},
+    )
+    assert response.status_code == 200, response.text
+    line = response.json()["stores"][0]["lines"][0]
+    assert line["nearby"]["price"] == pytest.approx(3.98)
+
+
+def test_valpovo_paprika_line_is_resolved_in_scope_and_gets_no_nearby(
+    offers_api,
+):
+    """Valpovo list with PAPRIKA → Ladimirevci 7.99 (already asserted in
+    tests/test_town_offers_264.py::test_valpovo_shopping_list_uses_same_scope).
+    Ladimirevci is a settlement of Grad Valpovo, so the line IS priced in
+    scope: a resolved line never carries a `nearby` object."""
+    response = offers_api.post(
+        "/v2/basket/lines", json={"town": "valpovo", "lines": [{"ean": PAPRIKA}]}
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    rows = {store["store_code"]: store for store in body["stores"]}
+    assert rows["ladimirevci"]["total"] == 7.99
+    assert rows["valpovo"]["total"] is None
+    for store in body["stores"]:
+        assert "nearby" not in store["lines"][0]
+    assert "distant" not in rows
+
+
+def test_unresolved_ean_without_nearby_offer_stays_null(offers_api):
+    """FAR_ONLY is priced only ~38 km away (outside the 20 km ring): the
+    line stays missing with no `nearby` object — honest no-offer state."""
+    response = offers_api.post(
+        "/v2/basket/lines",
+        json={"town": "drenje", "lines": [{"ean": FAR_ONLY}]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    line = body["stores"][0]["lines"][0]
+    assert line["missing"] is True
+    assert "nearby" not in line
+
+
+def test_resolved_and_unknown_ean_lines_never_get_nearby(offers_api):
+    """LOCAL_OIL is priced in scope (Drenje 2.49) → no nearby. An unknown
+    EAN is reported in unknown_eans, not given a nearby suggestion. Query
+    lines never carry nearby (the fallback is per-EAN)."""
+    response = offers_api.post(
+        "/v2/basket/lines",
+        json={
+            "town": "drenje",
+            "lines": [
+                {"query": "ulje"},
+                {"ean": LOCAL_OIL},
+                {"ean": "0000000000000"},
+            ],
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    lines = body["stores"][0]["lines"]
+    assert "nearby" not in lines[0]  # query line
+    assert lines[1]["missing"] is False
+    assert lines[1]["price"] == 2.49
+    assert "nearby" not in lines[1]  # resolved in scope
+    assert lines[2]["missing"] is True
+    assert "nearby" not in lines[2]
+    assert body["unknown_eans"] == ["0000000000000"]
+
+
+def test_nearby_is_serialized_once_per_line_not_per_store_cell(offers_api):
+    """PR #362 finding 2 (Luna): ``nearby`` belongs to the LINE — Astra B5
+    gives each unresolved line ONE separate suggestion — so it must not be
+    duplicated into every unresolved store cell.
+
+    Valpovo resolves to two stores (Ladimirevci + Valpovo) and OIL has no
+    price in either, so both cells start unresolved. Before the fix the same
+    nearby object was attached to BOTH cells; after it, the suggestion is
+    serialized exactly once — on the first unresolved cell in store order —
+    and the store set, totals and ranking stay unchanged."""
+    response = offers_api.post(
+        "/v2/basket/lines",
+        json={"town": "valpovo", "lines": [{"ean": OIL}]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    codes = [store["store_code"] for store in body["stores"]]
+    assert sorted(codes) == ["ladimirevci", "valpovo"]  # two-store town
+    cells = [
+        (store["store_code"], line)
+        for store in body["stores"]
+        for line in store["lines"]
+    ]
+    assert len(cells) == 2
+    unresolved = [code for code, line in cells if line["missing"] is True]
+    assert len(unresolved) == 2  # OIL is priced in neither store
+    with_nearby = [(code, line) for code, line in cells if "nearby" in line]
+    assert len(with_nearby) == 1  # once per LINE, not per cell
+    assert with_nearby[0][0] == unresolved[0]  # first unresolved cell, in order
+    nearby = with_nearby[0][1]["nearby"]
+    assert nearby["offer_scope"] == "nearby"
+    assert nearby["store_code"] == "gorjani"  # nearest stocked branch (~11 km)
+    assert nearby["town_name"] == "Gorjani"
+    assert nearby["price"] == pytest.approx(1.29)
+    assert nearby["distance_km"] is not None
+    # B5 invariants: incomplete stores never rank; totals unchanged.
+    assert all(store["total"] is None for store in body["stores"])
+    assert body["ranking"] == []
+    assert body["unknown_eans"] == []
+
+
+def test_ean_with_a_catalog_product_but_no_listings_stays_missing_without_nearby(
+    offers_api,
+    offers_db,  # noqa: F811
+):
+    """PR #362 finding 1 (Luna), resolved via the verdict's second option:
+    a LISTING IS REQUIRED for the nearby lookup.
+
+    The nearby scan keys on chain_product listing ids
+    (``v2._nearby_prices_for_missing``: ``listing.id = ANY($1)``) and prices
+    hang off listings via ``chain_product_id``, so a catalog product with
+    zero chain_products rows has zero offers anywhere — nearby included.
+    The EAN still enters the fallback input (as an empty id list) and stays
+    missing with no ``nearby``; it is NOT an unknown EAN (the product WAS
+    found), and it must not poison the fallback for the listed-but-unpriced
+    OIL line in the same request.
+
+    This is a PIN, not a behavior change: green before the fix by design —
+    the fix documents the requirement in the code (``_ean_line_prices``)
+    and this test keeps it from drifting silently."""
+    unlisted_ean = "3859890104999"  # no leading zeros: normalize_barcode no-op
+    _pg(
+        "INSERT INTO public.products (ean, name) "
+        f"VALUES ('{unlisted_ean}', 'Unlisted product') "
+        "ON CONFLICT (ean) DO NOTHING;",
+        database=urlsplit(offers_db).path.lstrip("/"),
+    )
+    response = offers_api.post(
+        "/v2/basket/lines",
+        json={"town": "drenje", "lines": [{"ean": unlisted_ean}, {"ean": OIL}]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    line = body["stores"][0]["lines"][0]
+    assert line["missing"] is True
+    assert line["chosen"] is None
+    assert line["price"] is None
+    # No listings → no offers anywhere, nearby included.
+    assert "nearby" not in line
+    # The product WAS found: not reported as unknown.
+    assert body["unknown_eans"] == []
+    # The listed-but-unpriced OIL line still gets its nearby suggestion —
+    # the unlisted EAN's empty id list must not poison the fallback.
+    oil_line = body["stores"][0]["lines"][1]
+    assert oil_line["missing"] is True
+    assert oil_line["nearby"]["offer_scope"] == "nearby"
+    assert oil_line["nearby"]["store_code"] == "punitovci"
+
+
+def test_duplicate_ean_lines_each_serialize_the_nearby_offer_independently(
+    offers_api,
+):
+    """PR #362 round-2 finding 1 (Luna): two lines of the SAME EAN with
+    different quantities are both unresolved; each must serialize the
+    nearby offer independently — the shared per-EAN lookup must not collapse
+    them into one suggestion.
+
+    Both lines carry the `nearby` object on their own cell (priced at that
+    line's qty), AND the dedicated per-line structure carries one entry per
+    line (round-2 finding 2). Red before the fix: `nearby_suggestions` did
+    not exist."""
+    response = offers_api.post(
+        "/v2/basket/lines",
+        json={
+            "town": "drenje",
+            "lines": [{"ean": OIL, "qty": 1}, {"ean": OIL, "qty": 2}],
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    lines = body["stores"][0]["lines"]
+    # Every unresolved line with this EAN carries the nearby object,
+    # each priced at its own qty (1.99 × 1 and 1.99 × 2).
+    assert lines[0]["missing"] is True
+    assert lines[1]["missing"] is True
+    assert lines[0]["nearby"]["price"] == pytest.approx(1.99)
+    assert lines[1]["nearby"]["price"] == pytest.approx(3.98)
+    assert lines[0]["nearby"]["store_code"] == "punitovci"
+    assert lines[1]["nearby"]["store_code"] == "punitovci"
+    # Dedicated per-line structure: one independent entry per line.
+    suggestions = body["nearby_suggestions"]
+    assert [entry["line"] for entry in suggestions] == [0, 1]
+    assert [entry["ean"] for entry in suggestions] == [OIL, OIL]
+    assert [entry["price"] for entry in suggestions] == [
+        pytest.approx(1.99),
+        pytest.approx(3.98),
+    ]
+    assert all(entry["offer_scope"] == "nearby" for entry in suggestions)
+    # B5 invariants unchanged: store set, totals, ranking.
+    assert [store["store_code"] for store in body["stores"]] == ["drenje"]
+    assert body["stores"][0]["total"] is None
+    assert body["ranking"] == []
+
+
+def test_nearby_suggestions_live_in_a_dedicated_per_line_structure(offers_api):
+    """PR #362 round-2 finding 2 (Luna): the line-level suggestion must not
+    depend on which store cell happens to carry the mirror — a client
+    rendering one line per store could miss it. The response therefore
+    carries a dedicated per-line structure, `nearby_suggestions`: one
+    entry per unresolved line, addressed by its line index.
+
+    Valpovo resolves to two stores and OIL is unresolved in BOTH cells; the
+    cell mirror sits on the first unresolved cell (ladimirevci), but a
+    client rendering ONLY the valpovo store still finds the suggestion via
+    the per-line structure. Pinned behavior: the structure is the canonical
+    carrier; the cell mirror is a convenience duplicate."""
+    response = offers_api.post(
+        "/v2/basket/lines",
+        json={"town": "valpovo", "lines": [{"ean": OIL}]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    # The per-line structure exists and is addressed by line index.
+    suggestions = body["nearby_suggestions"]
+    assert len(suggestions) == 1
+    entry = suggestions[0]
+    assert entry["line"] == 0
+    assert entry["ean"] == OIL
+    assert entry["store_code"] == "gorjani"  # nearest stocked branch (~11 km)
+    assert entry["town_name"] == "Gorjani"
+    assert entry["price"] == pytest.approx(1.29)
+    assert entry["offer_scope"] == "nearby"
+    assert entry["distance_km"] is not None
+    # B5: the nearby store is NOT added to the list's store set.
+    assert {store["store_code"] for store in body["stores"]} == {
+        "ladimirevci",
+        "valpovo",
+    }
+    # A client rendering ONLY one store cell (the one WITHOUT the mirror)
+    # still finds the suggestion through the per-line structure.
+    assert "nearby" not in body["stores"][1]["lines"][0] or (
+        body["stores"][0]["store_code"] == "ladimirevci"
+    )
+    # Resolved lines produce an EMPTY per-line structure (stable contract:
+    # the key is always present).
+    ok = offers_api.post(
+        "/v2/basket/lines",
+        json={"town": "valpovo", "lines": [{"ean": PAPRIKA}]},
+    )
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["nearby_suggestions"] == []
