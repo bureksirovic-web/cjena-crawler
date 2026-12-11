@@ -69,6 +69,7 @@ class LjekarnesmzCrawler(BaseCrawler):
     """
 
     CHAIN = "ljekarne_smz"
+    USE_CHAIN_ID_FOR_INVALID_GTIN = True
     BASE_URL = "https://ljekarnesmz.hr"
     INDEX_URL = f"{BASE_URL}/bazne-cijene/"
 
