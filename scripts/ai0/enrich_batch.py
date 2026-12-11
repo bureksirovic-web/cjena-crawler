@@ -304,12 +304,33 @@ def _validate_product(proposal: Any) -> str | None:
     extra = [key for key in proposal if key not in _SCHEMA["properties"]]
     if extra:
         return f"unexpected fields: {extra}"
+    # Luna FIX round 2 (#330): brand and category must be string|null per
+    # the schema — an int brand or a dict category used to pass as proposed
+    # (bool is not a string, so it fails here too).
+    for field in ("brand", "category"):
+        value = proposal[field]
+        if value is not None and not isinstance(value, str):
+            return (
+                f"{field} must be a string or null, got "
+                f"{type(value).__name__}: {value!r}"
+            )
+    # Luna FIX round 2 (#330): check types BEFORE the frozenset membership
+    # tests — a list/dict product_kind or staple_bucket_tag raised
+    # TypeError ("unhashable type") inside `in`, which aborted the whole
+    # batch without a terminal record. Quarantine instead.
     kind = proposal["product_kind"]
+    if not isinstance(kind, str):
+        return f"product_kind must be a string, got {type(kind).__name__}: {kind!r}"
     if kind not in PRODUCT_KINDS:
         return f"unknown product_kind: {kind!r}"
     if kind == "ambiguous":
         return "ambiguous product kind — quarantine, do not publish"
     tag = proposal["staple_bucket_tag"]
+    if tag is not None and not isinstance(tag, str):
+        return (
+            f"staple_bucket_tag must be a string or null, got "
+            f"{type(tag).__name__}: {tag!r}"
+        )
     if tag is not None and tag not in BUCKET_TAGS:
         return f"unknown staple_bucket_tag: {tag!r}"
     confidence = proposal["confidence"]

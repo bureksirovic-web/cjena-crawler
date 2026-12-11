@@ -112,7 +112,9 @@ class FakeEngine:
     """Fake OpenAI-compatible :8001 server on an ephemeral loopback port."""
 
     def __init__(self) -> None:
-        self.content: str = json.dumps(VALID_PROPOSAL, ensure_ascii=False)
+        # ``content`` may be a string (same reply for every request) or a
+        # callable taking the request body (per-row replies).
+        self.content: str | Any = json.dumps(VALID_PROPOSAL, ensure_ascii=False)
         self.delay: float = 0.0
         self.requests: list[dict[str, Any]] = []
         self.max_concurrent = 0
@@ -138,9 +140,14 @@ class FakeEngine:
                 try:
                     if outer.delay:
                         time.sleep(outer.delay)
+                    content = (
+                        outer.content(body)
+                        if callable(outer.content)
+                        else outer.content
+                    )
                     payload = {
                         "choices": [
-                            {"message": {"role": "assistant", "content": outer.content}}
+                            {"message": {"role": "assistant", "content": content}}
                         ]
                     }
                     data = json.dumps(payload).encode("utf-8")
@@ -624,6 +631,57 @@ def test_invalid_pack_or_variant_is_quarantined(
     assert rec["status"] == "quarantined"
     assert rec["review_status"] == "quarantined"
     assert reason_part in rec["reason"]
+
+
+# Luna FIX round 2 (#330 follow-up on head 8a9e4bb): brand/category were
+# never type-checked, and a list/dict product_kind or staple_bucket_tag
+# raised TypeError inside the frozenset membership test, aborting the whole
+# batch without a terminal record. Both must quarantine, never abort.
+@pytest.mark.parametrize(
+    ("over", "reason_part"),
+    [
+        # brand must be string|null per schema — an int is invalid.
+        ({"brand": 123}, "brand"),
+        # category must be string|null per schema — a dict is invalid.
+        ({"category": {"a": 1}}, "category"),
+        # product_kind as a list must quarantine, not raise TypeError.
+        ({"product_kind": ["dairy"]}, "product_kind"),
+        # staple_bucket_tag as a dict must quarantine, not raise TypeError.
+        ({"staple_bucket_tag": {"id": "milk"}}, "staple_bucket_tag"),
+    ],
+)
+def test_invalid_field_types_quarantine_and_never_abort(
+    engine: FakeEngine,
+    tmp_path: Path,
+    open_gate: None,
+    over: dict[str, Any],
+    reason_part: str,
+) -> None:
+    proposal = dict(VALID_PROPOSAL, **over)
+    broken_content = json.dumps(proposal, ensure_ascii=False)
+
+    def content_for(body: dict[str, Any]) -> str:
+        # The runner embeds the queue row in the user message; reply with the
+        # invalid proposal only for the BROKEN row, valid for the rest.
+        user = body["messages"][1]["content"]
+        if "BROKEN" in user:
+            return broken_content
+        return json.dumps(VALID_PROPOSAL, ensure_ascii=False)
+
+    engine.content = content_for
+    cache = tmp_path / "cache"
+    rows = [make_row(raw_name="BROKEN"), make_row(raw_name="FINE")]
+    summary = asyncio.run(enrich_batch.run(rows, cache, 4, base_url=engine.base_url))
+    # The broken row quarantined; the batch completed with a terminal record.
+    assert summary["quarantined"] == 1
+    assert summary["processed"] == 2
+    recs = {rec["raw_name"]: rec for rec in read_cache(cache)}
+    broken = recs["BROKEN"]
+    assert broken["status"] == "quarantined"
+    assert broken["review_status"] == "quarantined"
+    assert reason_part in broken["reason"]
+    # No TypeError escaped: the record exists and the other row proposed.
+    assert recs["FINE"]["status"] == "proposed"
 
 
 def test_search_exclusions_preserved_on_valid_proposal(
