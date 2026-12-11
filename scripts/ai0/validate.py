@@ -184,6 +184,24 @@ def _fold(text: str) -> str:
     return stripped.replace("đ", "d")
 
 
+def _folded_tokens(text: str) -> list[str]:
+    """The word tokens of ``text``, folded (Luna finding 2 on #389: brand
+    matching works on token SEQUENCES, not one folded string)."""
+    return [_fold(token) for token in _WORD_RE.findall(text)]
+
+
+def _sequence_in(haystack: list[str], needle: list[str]) -> bool:
+    """True when ``needle`` occurs as a contiguous ordered subsequence of
+    ``haystack`` (an empty needle never matches — fail-closed)."""
+    length = len(needle)
+    if length == 0 or length > len(haystack):
+        return False
+    return any(
+        haystack[index : index + length] == needle
+        for index in range(len(haystack) - length + 1)
+    )
+
+
 def ean_checksum_ok(ean: object) -> bool:
     """True only for a valid GTIN check digit (standard mod-10).
 
@@ -283,10 +301,16 @@ def batch_sha256(data: bytes | str) -> str:
 
 
 def _check_allowlist(proposal: dict[str, Any]) -> list[tuple[str, str]]:
-    """[B25]: publishable fields are a CLOSED allowlist — the schema fields
-    plus ``provenance``. Free-text notes / Croatian prose are not
-    publishable."""
-    allowed = set(_schema()["required"]) | {"provenance"}
+    """[B25]: publishable fields are a CLOSED allowlist — the schema's
+    fields plus ``provenance``. Free-text notes / Croatian prose are not
+    publishable.
+
+    Luna finding 1 on #389: the allowlist is built from ALL schema
+    property names (not only ``required``), so a valid OPTIONAL schema
+    field added by a future schema revision is not rejected; anything
+    outside the schema + provenance still is.
+    """
+    allowed = set(_schema()["properties"]) | {"provenance"}
     extra = sorted(key for key in proposal if key not in allowed)
     if extra:
         return [
@@ -449,12 +473,31 @@ def _check_name(proposal: dict[str, Any], row: dict[str, Any]) -> list[tuple[str
     return []
 
 
+def _row_brand_parts(row: dict[str, Any]) -> list[str]:
+    """The chain brand field's raw parts (#329 aggregates brands with
+    ','), whitespace-stripped; empty entries dropped."""
+    raw = row.get("brand")
+    if raw is None:
+        return []
+    if not isinstance(raw, str):
+        return [str(raw)]
+    return [part.strip() for part in raw.split(",") if part.strip()]
+
+
 def _check_brand(
     proposal: dict[str, Any], row: dict[str, Any]
 ) -> list[tuple[str, str]]:
-    """Rule 5: brand appears in the raw name or the chain brand field."""
+    """Rule 5: brand appears in the raw name or the chain brand field.
+
+    Luna finding 2 on #389: the brand is compared as a token SEQUENCE
+    (contiguous, ordered, folded) against the raw name's tokens and
+    against each part of the chain brand field — a valid MULTIWORD brand
+    present in the source is not rejected, while a hallucinated brand
+    still is. Reordered tokens do not match (a brand name is a fixed
+    phrase — the conservative reading).
+    """
     brand = proposal.get("brand")
-    row_brands = _row_brands(row)
+    row_brands = _row_brand_parts(row)
     if brand is None:
         if row_brands:
             return [
@@ -467,11 +510,17 @@ def _check_brand(
         return []
     if not isinstance(brand, str) or not brand.strip():
         return [("brand_not_in_source", f"brand {brand!r} is not a usable name")]
-    folded = _fold(brand.strip())
-    raw_tokens = {
-        _fold(token) for token in _WORD_RE.findall(str(row.get("raw_name") or ""))
-    }
-    if folded in raw_tokens or folded in row_brands:
+    brand_tokens = _folded_tokens(brand)
+    if not brand_tokens:
+        return [
+            (
+                "brand_not_in_source",
+                f"brand {brand!r} carries no word tokens",
+            )
+        ]
+    if _sequence_in(_folded_tokens(str(row.get("raw_name") or "")), brand_tokens):
+        return []
+    if any(_sequence_in(_folded_tokens(part), brand_tokens) for part in row_brands):
         return []
     return [
         (
@@ -550,13 +599,15 @@ def _check_kind_and_tag(proposal: dict[str, Any]) -> list[tuple[str, str]]:
     findings: list[tuple[str, str]] = []
     tags = {tag for tag in schema["properties"]["staple_bucket_tag"]["enum"] if tag}
     tag = proposal.get("staple_bucket_tag")
-    if tag is not None and tag not in tags:
+    # Luna finding 4 on #389: guard the field type before the membership
+    # test — an unhashable value must quarantine, never raise.
+    if tag is not None and (not isinstance(tag, str) or tag not in tags):
         findings.append(
             ("unknown_bucket_tag", f"staple_bucket_tag {tag!r} not in the registry")
         )
     kinds = set(schema["properties"]["product_kind"]["enum"])
     kind = proposal.get("product_kind")
-    if kind not in kinds:
+    if not isinstance(kind, str) or kind not in kinds:
         findings.append(
             ("unknown_product_kind", f"product_kind {kind!r} not in the fixed list")
         )
@@ -648,12 +699,36 @@ def _check_tokens(
     return findings
 
 
-def _check_search_exclusions(proposal: dict[str, Any]) -> list[tuple[str, str]]:
+def _check_search_exclusions(
+    proposal: dict[str, Any], row: dict[str, Any]
+) -> list[tuple[str, str]]:
     """Owner final review: search_exclusions is data only — single tokens,
-    never prose."""
+    never prose.
+
+    Luna finding 3 on #389: a single token is not enough — an invented
+    product claim must not slip through. Every token must be traceable to
+    one of: the source names (raw name tokens, folded), the reviewed
+    dictionary (abbreviation keys/expansions, diacritics table,
+    keep_case), or the product-kind class list (the fixed ``product_kind``
+    enum — the schema describes exclusions as product-kind
+    CLASSES/tokens). The schema's illustrative tokens (juice/flavoured/
+    scented) are not traceable under the current tables and are
+    rejected until a reviewed dictionary addition makes them so (the
+    conservative reading).
+    """
     values = proposal.get("search_exclusions")
     if not isinstance(values, list):
         return [("search_exclusions_invalid", "search_exclusions must be a list")]
+    kinds = {
+        _fold(kind)
+        for kind in _schema()["properties"]["product_kind"]["enum"]
+        if isinstance(kind, str)
+    }
+    dictionary = _dictionary_tokens()
+    source = {
+        token for token in _folded_tokens(str(row.get("raw_name") or "")) if token
+    }
+    source.update(_row_brands(row))
     findings: list[tuple[str, str]] = []
     for value in values:
         if not isinstance(value, str) or not value.strip() or len(value.split()) != 1:
@@ -662,6 +737,18 @@ def _check_search_exclusions(proposal: dict[str, Any]) -> list[tuple[str, str]]:
                     "search_exclusions_invalid",
                     f"search_exclusions entry {value!r} must be a single "
                     "non-empty token",
+                )
+            )
+            continue
+        folded = _fold(value.strip(".,%"))
+        if folded not in source and folded not in dictionary and folded not in kinds:
+            findings.append(
+                (
+                    "search_exclusions_invalid",
+                    f"search_exclusions entry {value!r} is not traceable to "
+                    "the source names, the reviewed dictionary or the "
+                    "product-kind class list — an invented claim is not "
+                    "publishable",
                 )
             )
     return findings
@@ -685,7 +772,9 @@ def _check_provenance(proposal: dict[str, Any]) -> list[tuple[str, str]]:
         findings.append(("provenance_invalid", f"provenance missing fields: {missing}"))
         return findings
     source = provenance["source"]
-    if source not in PROVENANCE_SOURCES:
+    # Luna finding 4 on #389: isinstance guard before the set membership
+    # test (unhashable values must quarantine, never raise).
+    if not isinstance(source, str) or source not in PROVENANCE_SOURCES:
         findings.append(
             (
                 "provenance_invalid",
@@ -693,7 +782,7 @@ def _check_provenance(proposal: dict[str, Any]) -> list[tuple[str, str]]:
             )
         )
     status = provenance["review_status"]
-    if status not in REVIEW_STATUSES:
+    if not isinstance(status, str) or status not in REVIEW_STATUSES:
         findings.append(
             (
                 "provenance_invalid",
@@ -790,7 +879,7 @@ def _check_product(
     findings.extend(_check_kind_and_tag(proposal))
     findings.extend(_check_tokens("synonym", proposal.get("synonyms"), row, 3))
     findings.extend(_check_tokens("brand_alias", proposal.get("brand_aliases"), row, 3))
-    findings.extend(_check_search_exclusions(proposal))
+    findings.extend(_check_search_exclusions(proposal, row))
     findings.extend(_check_provenance(proposal))
     return findings
 
@@ -825,10 +914,24 @@ def validate(proposal: object, row: object) -> Verdict:
             (f"row is not a JSON object: {type(row).__name__}",),
             ROUTE_QUARANTINE,
         )
-    if "branch_names" in proposal:
-        findings = _check_branch(proposal, row)
-    else:
-        findings = _check_product(proposal, row)
+    # Luna finding 4 on #389: malformed proposal VALUES must never raise —
+    # any exception from a checker becomes a quarantined invalid-input
+    # verdict (fail-closed, a human decides).
+    try:
+        if "branch_names" in proposal:
+            findings = _check_branch(proposal, row)
+        else:
+            findings = _check_product(proposal, row)
+    except Exception as exc:  # fail-closed: quarantine, never propagate
+        return Verdict(
+            False,
+            ("proposal_invalid",),
+            (
+                f"a validator check raised {type(exc).__name__}: {exc} — "
+                "malformed proposal input, quarantined for review",
+            ),
+            ROUTE_QUARANTINE,
+        )
     reasons = tuple(code for code, _ in findings)
     details = tuple(detail for _, detail in findings)
     if not findings:

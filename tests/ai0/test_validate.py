@@ -20,7 +20,11 @@ SGLang. The required ticket fixtures are covered here:
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
+
+import pytest
 
 from scripts.ai0.validate import (
     ROUTE_PUBLISH_CANDIDATE,
@@ -384,6 +388,69 @@ def test_brand_ok_via_chain_brand_field() -> None:
     assert validate(make_proposal(), make_row()).ok
 
 
+def test_multiword_brand_in_raw_name_passes() -> None:
+    """Luna finding 2 on #389: a MULTIWORD brand present in the source
+    must not be rejected — the brand's token SEQUENCE is compared
+    against the raw name / chain-brand text, not as one folded string."""
+    row = make_row(raw_name="STUDENI CAJ LIMUN 1L", brand=None)
+    proposal = make_proposal(
+        normalised_name="studeni caj limun 1 l",
+        brand="Studeni Caj",
+        synonyms=[],
+        brand_aliases=[],
+        variant={
+            "fat_pct": None,
+            "uht": None,
+            "size": None,
+            "count": None,
+            "washes": None,
+            "sheets": None,
+            "pieces": None,
+        },
+        staple_bucket_tag=None,
+        product_kind="drinks",
+    )
+    assert validate(proposal, row).ok
+
+
+def test_multiword_brand_in_chain_brand_field_passes() -> None:
+    """Luna finding 2 on #389: a multiword brand carried by the chain
+    brand field passes even when the raw name does not repeat it."""
+    row = make_row(raw_name="CAJ LIMUN 1L", brand="Studeni Caj")
+    proposal = make_proposal(
+        normalised_name="caj limun 1 l",
+        brand="Studeni Caj",
+        synonyms=[],
+        brand_aliases=[],
+        variant={
+            "fat_pct": None,
+            "uht": None,
+            "size": None,
+            "count": None,
+            "washes": None,
+            "sheets": None,
+            "pieces": None,
+        },
+        staple_bucket_tag=None,
+        product_kind="drinks",
+    )
+    assert validate(proposal, row).ok
+
+
+def test_multiword_brand_not_in_source_rejected() -> None:
+    """Luna finding 2 on #389: the sequence check must still reject a
+    brand whose tokens do NOT all appear (in order) in the source."""
+    row = make_row(raw_name="STUDENI CAJ LIMUN 1L", brand=None)
+    proposal = make_proposal(
+        normalised_name="studeni caj limun 1 l",
+        brand="Caj Studeni",  # tokens present but reordered — conservative
+    )
+    verdict = validate(proposal, row)
+    # "Caj Studeni" as an ordered sequence is not in the raw name; the
+    # conservative reading rejects it (a brand name is a fixed phrase).
+    assert_rejected(verdict, "brand_not_in_source")
+
+
 # ---------------------------------------------------------------------------
 # Rule 6: confidence >= 0.8
 # ---------------------------------------------------------------------------
@@ -582,13 +649,50 @@ def test_search_exclusions_multiword_rejected() -> None:
     assert_rejected(verdict, "search_exclusions_invalid")
 
 
-def test_search_exclusions_single_token_passes() -> None:
-    assert validate(make_proposal(search_exclusions=["juice"]), make_row()).ok
+def test_search_exclusions_english_illustration_rejected() -> None:
+    """Luna finding 3 on #389: the schema's illustrative tokens
+    (juice/flavoured/scented) are not traceable to source, dictionary or
+    the product-kind class list — the conservative reading rejects them
+    (they become publishable only via a reviewed dictionary addition)."""
+    verdict = validate(make_proposal(search_exclusions=["juice"]), make_row())
+    assert_rejected(verdict, "search_exclusions_invalid")
 
 
 def test_search_exclusions_empty_token_rejected() -> None:
     verdict = validate(make_proposal(search_exclusions=[""]), make_row())
     assert_rejected(verdict, "search_exclusions_invalid")
+
+
+def test_search_exclusions_invented_claim_rejected() -> None:
+    """Luna finding 3 on #389: an invented product claim is not a valid
+    exclusion token — each token must be traceable to the source names,
+    the reviewed dictionary, or the product-kind class list."""
+    verdict = validate(make_proposal(search_exclusions=["bezlekova"]), make_row())
+    assert_rejected(verdict, "search_exclusions_invalid")
+
+
+def test_search_exclusions_product_kind_class_passes() -> None:
+    """The schema describes search_exclusions as product-kind
+    CLASSES/tokens — a product_kind enum value is a reviewed class."""
+    assert validate(make_proposal(search_exclusions=["drinks"]), make_row()).ok
+
+
+def test_search_exclusions_source_token_passes() -> None:
+    """A token present in the raw name is traceable to the source."""
+    row = make_row(raw_name="CAJ LIMUN 1L")
+    proposal = make_proposal(
+        normalised_name="caj limun 1 l",
+        synonyms=[],
+        staple_bucket_tag=None,
+        product_kind="drinks",
+        search_exclusions=["limun"],
+    )
+    assert validate(proposal, row).ok
+
+
+def test_search_exclusions_dictionary_token_passes() -> None:
+    """A token from the reviewed #294 dictionary is traceable."""
+    assert validate(make_proposal(search_exclusions=["mlijeko"]), make_row()).ok
 
 
 # ---------------------------------------------------------------------------
@@ -606,6 +710,25 @@ def test_croatian_prose_description_rejected() -> None:
     proposal = make_proposal()
     proposal["description"] = "savršena kombinacija okusa"
     assert_rejected(validate(proposal, make_row()), "field_not_in_allowlist")
+
+
+def test_optional_schema_field_allowed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Luna finding 1 on #389: the allowlist is built from ALL schema
+    property names (+ provenance), not only the required ones — a valid
+    OPTIONAL schema field must not be rejected."""
+    from scripts.ai0 import validate as validate_mod
+
+    schema = json.loads(
+        (Path(validate_mod.__file__).parent / "schema.json").read_text(encoding="utf-8")
+    )
+    # Simulate a schema evolution: an optional field added to properties
+    # but not to required (the current schema has every property required,
+    # so the bug is latent today — pinned here against schema drift).
+    schema["properties"]["allergen_note"] = {"type": ["string", "null"]}
+    monkeypatch.setattr(validate_mod, "_SCHEMA_CACHE", schema)
+    proposal = make_proposal()
+    proposal["allergen_note"] = "Sadrzi mlijeko"
+    assert validate(proposal, make_row()).ok
 
 
 def test_branch_extra_field_not_in_allowlist() -> None:
@@ -682,6 +805,48 @@ def test_non_dict_proposal_rejected() -> None:
 
 def test_non_dict_row_rejected() -> None:
     assert_rejected(validate(make_proposal(), "MLIJEKO 1L"), "row_invalid")
+
+
+def test_unhashable_product_kind_does_not_raise() -> None:
+    """Luna finding 4 on #389: malformed proposal values must never
+    raise — an unhashable product_kind quarantines, it does not crash."""
+    verdict = validate(make_proposal(product_kind=["dairy"]), make_row())
+    assert not verdict.ok
+    assert verdict.route == ROUTE_QUARANTINE
+    assert "unknown_product_kind" in verdict.reasons
+
+
+def test_unhashable_bucket_tag_does_not_raise() -> None:
+    verdict = validate(make_proposal(staple_bucket_tag=["milk"]), make_row())
+    assert_rejected(verdict, "unknown_bucket_tag")
+
+
+def test_unhashable_review_status_does_not_raise() -> None:
+    prov = dict(GOOD_PROVENANCE, review_status=["reviewed"])
+    verdict = validate(make_proposal(provenance=prov), make_row())
+    assert_rejected(verdict, "provenance_invalid")
+
+
+def test_unhashable_provenance_source_does_not_raise() -> None:
+    prov = dict(GOOD_PROVENANCE, source={"ai_proposal"})
+    verdict = validate(make_proposal(provenance=prov), make_row())
+    assert_rejected(verdict, "provenance_invalid")
+
+
+def test_checker_exception_becomes_quarantined(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Luna finding 4 on #389: ANY exception raised inside a checker is
+    converted into a quarantined invalid-input verdict, never propagated."""
+    from scripts.ai0 import validate as validate_mod
+
+    def boom(proposal: dict[str, Any]) -> list[tuple[str, str]]:
+        raise RuntimeError("simulated checker crash")
+
+    monkeypatch.setattr(validate_mod, "_check_confidence", boom)
+    verdict = validate(make_proposal(), make_row())
+    assert not verdict.ok
+    assert verdict.route == ROUTE_QUARANTINE
+    assert verdict.reasons == ("proposal_invalid",)
+    assert "simulated checker crash" in verdict.details[0]
 
 
 def test_route_rc3_wins_over_other_reasons() -> None:
