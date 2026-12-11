@@ -2649,6 +2649,20 @@ async def _nearby_prices_for_missing(
     still_missing = [cid for cid in missing if key_by_listing[cid] not in resolved_keys]
     if still_missing:
         widened = await _municipality_widened_candidates(scope)
+        # Luna FIX (PR #371, second verdict): filter the widened rows by the
+        # town's own scope stores and the request's chain codes BEFORE they
+        # are registered in the nearby cache or handed to the price scan.
+        # The nearby-cache registration must not admit rows the price scan
+        # would use: if the DB returns other-chain rows (the in-SQL chain
+        # filter ignored, or the candidate guard regressed), an other-chain
+        # (or town-scope) row could otherwise supply a wrong chain's price.
+        # Same filter the radius path applies to its candidates.
+        widened = [
+            row
+            for row in widened
+            if row["store_id"] not in scope.stores
+            and (scope.chain_codes is None or row["chain_code"] in scope.chain_codes)
+        ]
         if widened:
             # Register the widened stores in the scope's nearby cache (the
             # same dict object `stores` references) so callers reading

@@ -24,7 +24,10 @@ and merges the hits, keeping the radius results), an unknown town
 municipality keeps the ring behaviour, and the municipality-key prefix strip
 matches the SQL-side rule. The Luna FIX (PR #371) chain-filter tests pin
 that the widening query applies the chain filter IN SQL before
-ORDER BY/ceiling, with the Python filter kept as a guard.
+ORDER BY/ceiling, with the Python filter kept as a guard. A second Luna FIX
+(PR #371) pins that the widened rows are filtered by scope.stores and
+scope.chain_codes BEFORE they are registered in the nearby cache or handed
+to the price scan.
 """
 
 from __future__ import annotations
@@ -307,6 +310,56 @@ def test_partial_radius_resolution_widens_unresolved_and_merges(tmp_path, monkey
     ]
     assert widened_price_scans, "the widened price scan must run"
     assert list(widened_price_scans[0][1][0]) == [102]
+
+
+def test_widened_rows_are_filtered_before_registration_and_scan(tmp_path, monkeypatch):
+    """Luna FIX (PR #371, second verdict): the widened rows must be filtered
+    by scope.stores AND scope.chain_codes BEFORE they are registered in the
+    nearby cache or handed to _scan_missing_price_batches.
+
+    Simulates the finding's leak: the widened candidate list carries an
+    OTHER-chain row (cheapest — it would win the price rank) and a
+    TOWN-SCOPE row. Neither may be registered in scope.nearby, and neither
+    may supply a price; only the requested chain's eligible store does.
+    """
+
+    # The candidate function leaks: other-chain store 404 (closest and
+    # cheapest), town-scope store 101, and the eligible bipB store 202.
+    async def leaky_widened(scope):
+        return [
+            _store_row(404, "spar:4", 100.0),  # other chain, closest
+            _store_row(101, "bipA:1", 200.0),  # town's own scope store
+            _store_row(202, "bipB:2", 300.0),  # eligible requested chain
+        ]
+
+    monkeypatch.setattr(v2mod, "_municipality_widened_candidates", leaky_widened)
+    db = FakeDb(
+        prices=[
+            _price(102, 404, 0.99),  # other-chain price, would win the rank
+            _price(102, 101, 0.50),  # town-scope store price, cheapest
+            _price(102, 202, 2.39),  # eligible chain price — the only one
+        ]
+    )
+    monkeypatch.setattr(v2mod, "_v2db", lambda: db)
+
+    scope = v2mod._TownOfferScope(
+        TOWN, {101: {"store_id": 101, "distance_m": 0.0}}, ["bipB"], nearby={}
+    )
+    rows = _run(
+        v2mod._nearby_prices_for_missing(
+            scope, {101: "ean-a", 102: "ean-b"}, [], TODAY, False
+        )
+    )
+
+    # The other-chain / town-scope rows never supply a price: the only
+    # widened hit is the eligible requested-chain store.
+    assert [(r["chain_product_id"], r["store_id"]) for r in rows] == [(102, 202)]
+    assert rows[0]["eff_price"] == 2.39
+    # ... and they were never registered in the nearby cache either.
+    nearby = scope.nearby
+    assert nearby is not None
+    assert set(nearby) == {202}
+    assert nearby[202]["chain_code"] == "bipB"
 
 
 # ---------------------------------------------------------------------------

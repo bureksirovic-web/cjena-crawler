@@ -3,6 +3,40 @@
 Branch `lane/rc1-osm-313`, worktree `~/worktrees/cjena-crawler/fix-371-partial`
 (detached at base `6790b7db`, pushed to remote `gh` only).
 
+## Luna VERDICT FIX #2 at head `2310ed6` (PR #371)
+
+> service/routers/v2.py:2635 — Widened rows are added to `stores` before the
+> SQL result is filtered in Python. If the DB returns other-chain rows,
+> those rows reach `_scan_missing_price_batches` and can supply another
+> chain's price; the nearby-cache guard does not protect the price scan.
+> Filter widened rows by `scope.stores` and `scope.chain_codes` before
+> registering or scanning them.
+
+### Fix #2 — `service/routers/v2.py` (`_nearby_prices_for_missing`)
+
+The widened rows returned by `_municipality_widened_candidates` are now
+filtered AGAIN at the call site, by `scope.stores` (town's own scope stores)
+AND `scope.chain_codes`, BEFORE the nearby-cache registration loop and
+BEFORE `_scan_missing_price_batches` — the same filter form the radius path
+applies to its candidates. A row leaking from the candidate query (DB
+ignoring the in-SQL chain filter, or the candidate-side guard regressing)
+can no longer be registered in `scope.nearby` or supply another chain's
+price. The in-SQL chain filter added by the first Luna FIX is untouched and
+still applies to the widened query.
+
+### Test #2 — `test_widened_rows_are_filtered_before_registration_and_scan`
+
+Simulates the finding's leak: the widened candidate list carries an
+OTHER-chain row (closest, would win the distance-first price rank) and a
+TOWN-SCOPE row, alongside the eligible requested-chain row. Asserts the
+only widened hit is the eligible store (102@202), that the leaked rows
+supply no price, and that they are never registered in `scope.nearby`.
+
+Pin proof (stash-compare): with only the test file applied and the code fix
+stashed, the test FAILS at base `2310ed6` with
+`AssertionError: assert [(102, 404)] == [(102, 202)]` — the other-chain
+store supplies the price. With the fix applied: 14 passed.
+
 ## Luna VERDICT FIX at head `6790b7db` (PR #371)
 
 > service/routers/v2.py:2629 — Municipality widening runs only when the
@@ -62,9 +96,9 @@ keeping the radius results".
 
 ## Verification
 
-* `pytest tests/test_osm_wiring_313.py` → `13 passed in 0.45s`.
-* Full suite `pytest` → `1 failed, 2400 passed, 386 skipped, 5 warnings in
-  99.69s (0:01:39)`. The single failure is the KNOWN PRE-EXISTING
+* `pytest tests/test_osm_wiring_313.py` → `14 passed in 0.30s` (after fix #2).
+* Full suite `pytest` → `1 failed, 2401 passed, 386 skipped, 5 warnings in
+  87.11s (0:01:27)` (after fix #2). The single failure is the KNOWN PRE-EXISTING
   `tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original`:
   `AssertionError: live register gained unexpected columns ['non_spatial',
   'status'] beyond the known additive 'non_spatial' (cjena-hr#747 /
