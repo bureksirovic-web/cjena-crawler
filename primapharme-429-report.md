@@ -141,7 +141,7 @@ Pre-existing failure `tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reor
 
 ## 7. Tests
 
-`tests/test_primapharme.py` — 8 tests, all offline against
+`tests/test_primapharme.py` — 9 tests, all offline against
 `tests/fixtures/primapharme/brodarice.xml` (the first complete `<Artikl>` of
 the real Put Brodarice 6 file, wrapped in the original root element):
 
@@ -155,6 +155,10 @@ the real Put Brodarice 6 file, wrapped in the original root element):
 - `test_parse_index_picks_latest_per_branch`: latest per branch, other
   dates/_Usluge/traversal/foreign-host links excluded.
 - `test_parse_index_no_files_for_date`: ValueError.
+- `test_parse_index_same_minute_later_timestamp_wins`: added in review round
+  1 on PR #457 (commit `d64db23`) — two files of one branch in the same
+  minute must order by the full timestamp (`_normalize_time` pads HHMM to
+  HHMMSS), not by HHMM alone.
 - `test_barcode_precedence_and_chain_fallback`: EanBarkod wins; invalid
   Barkod → `primapharme:<product_id>` fallback.
 - `test_blocked_propagates`: CrawlerBlocked re-raised.
@@ -193,9 +197,9 @@ snapshot of the live register).
   removed and registrations restored to base, `uv run pytest
   tests/test_primapharme.py -v` → collection fails with
   `ModuleNotFoundError: No module named 'crawler.store.primapharme'`.
-- `evidence/primapharme-429/green.log` — verified commit `0a93473` at top;
-  `tests/test_primapharme.py` 8 passed; cross-chain command
-  (istarske + cakovec + chain_categories + primapharme) 76 passed;
+- `evidence/primapharme-429/green.log` — verified commit `d64db23` at top;
+  `tests/test_primapharme.py` 9 passed; cross-chain command
+  (istarske + cakovec + chain_categories + primapharme) 77 passed;
   `ruff check`, `ruff format --check` (407 files formatted) and `ty check`
   all green.
 
