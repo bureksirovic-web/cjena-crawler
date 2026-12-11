@@ -268,6 +268,57 @@ def scratch_db_duplicate_blank_stores():
         deprovision(prov)
 
 
+@pytest.fixture
+def scratch_db_product_fallbacks():
+    """Scratch DB exercising the product-master fallbacks (Luna FIX #357).
+
+    Adds chain ``aggco`` whose listings point at a master product carrying a
+    real brand and a quantity, to pin two behaviors on isolated groups:
+    - finding 1: a whitespace-only SOURCE quantity must fall back to the
+      CLEANED master quantity (group ``QtyTest``);
+    - finding 2: the master brand must be aggregated alongside differing
+      source brands, never discarded (group ``BrandTest`` has two rows with
+      different source brands and one shared master brand).
+    """
+    require_local_postgres()
+    prov = provision_scratch(with_schema=True)
+    try:
+        _pg(SEED_SQL, database=prov.database)
+        _pg(
+            """
+            INSERT INTO chains (code, category) VALUES ('aggco', 'grocery');
+            INSERT INTO products (ean, brand, name, quantity, unit) VALUES
+                ('999', 'MasterBrand', 'AggProduct', 5.000, 'kg');
+            -- Finding 1: whitespace-only source quantity -> master fallback.
+            INSERT INTO chain_products
+                (chain_id, product_id, code, name, brand, category, unit, quantity)
+            VALUES
+                ((SELECT id FROM chains WHERE code = 'aggco'),
+                 (SELECT id FROM products WHERE ean = '999'),
+                 'q1', 'QtyTest', NULL, NULL, NULL, '   ');
+            -- Finding 2: differing source brands + a master brand that must
+            -- survive aggregation (two rows, same (chain, raw_name)).
+            INSERT INTO chain_products
+                (chain_id, product_id, code, name, brand, category, unit, quantity)
+            VALUES
+                ((SELECT id FROM chains WHERE code = 'aggco'),
+                 (SELECT id FROM products WHERE ean = '999'),
+                 'b1', 'BrandTest', 'SourceA', NULL, NULL, NULL),
+                ((SELECT id FROM chains WHERE code = 'aggco'),
+                 (SELECT id FROM products WHERE ean = '999'),
+                 'b2', 'BrandTest', 'SourceB', NULL, NULL, NULL);
+            """,
+            database=prov.database,
+        )
+        _pg(
+            f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {prov.role}",
+            database=prov.database,
+        )
+        yield prov
+    finally:
+        deprovision(prov)
+
+
 def run_extract(dsn: str, out_path: Path) -> dict[str, Any]:
     async def go() -> dict[str, Any]:
         conn = await asyncpg.connect(dsn)
@@ -316,9 +367,10 @@ def test_product_rows(scratch_db, tmp_path: Path) -> None:
             "ean": "111,222",
             "unit": "L,kom",
             "quantity": "1,2",
-            # brand: COALESCE(chain_products.brand, products.brand),
-            # placeholder brands ("no brand"/"nema brend"/""/"-") treated
-            # as absent; sorted distinct values joined.
+            # brand: union of the chain listing's brand and the product-
+            # master brand (Luna FIX #357); placeholder brands ("no brand"/
+            # "nema brend"/""/"-") treated as absent; sorted distinct values
+            # joined. Here k1 contributes master "Podravka" and k2 "Dali+".
             "brand": "Dali+,Podravka",
             "category": "grocery",
             "key": expected_row_key("konzum", "Mlijeko"),
@@ -383,6 +435,38 @@ def test_product_rows(scratch_db, tmp_path: Path) -> None:
             "model_id": MODEL_ID,
         },
     ]
+
+
+def test_whitespace_source_quantity_falls_back_to_master(
+    scratch_db_product_fallbacks, tmp_path: Path
+) -> None:
+    # Luna FIX (#357) finding 1: a whitespace-only SOURCE quantity must fall
+    # back to the CLEANED product-master value, not emit nothing. The QtyTest
+    # group's only source row has quantity '   ' and points at a master with
+    # quantity 5.000, so the group must report the master value.
+    out_path = tmp_path / "queue.jsonl"
+    run_extract(scratch_db_product_fallbacks.dsn, out_path)
+    rows = read_jsonl(out_path)
+    qty_test = [r for r in rows if r["raw_name"] == "QtyTest"]
+    assert len(qty_test) == 1
+    assert qty_test[0]["quantity"] == "5.000"
+
+
+def test_master_brand_aggregated_with_differing_source_brands(
+    scratch_db_product_fallbacks, tmp_path: Path
+) -> None:
+    # Luna FIX (#357) finding 2: the product-master brand must be aggregated
+    # alongside the source brands, never discarded. BrandTest has two rows
+    # with DIFFERENT source brands (SourceA, SourceB) and one shared master
+    # brand (MasterBrand); all three must appear, sorted distinct. (The old
+    # COALESCE-style pick would emit only "SourceA,SourceB", dropping the
+    # master brand.)
+    out_path = tmp_path / "queue.jsonl"
+    run_extract(scratch_db_product_fallbacks.dsn, out_path)
+    rows = read_jsonl(out_path)
+    brand_test = [r for r in rows if r["raw_name"] == "BrandTest"]
+    assert len(brand_test) == 1
+    assert brand_test[0]["brand"] == "MasterBrand,SourceA,SourceB"
 
 
 def test_extract_tolerates_missing_chains_category_column(

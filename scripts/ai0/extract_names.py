@@ -53,8 +53,12 @@ Per (chain, raw_name) group the output fields are deterministic aggregates
 of the group's source rows: ``ean``/``unit``/``quantity``/``brand`` are the
 sorted distinct non-empty values joined with ","; ``unit``/``quantity``
 fall back from the chain listing (``chain_products``) to the product master
-(``products``); placeholder brands ("no brand"/"nema brend"/""/"-") count
-as absent; ``category`` is the chain's ``chains.category``.
+(``products``) — the source value is cleaned first and the master value is
+used only when the cleaned source is absent; ``brand`` aggregates BOTH the
+chain listing's brand and the product-master brand (placeholder brands
+"no brand"/"nema brend"/""/"-" count as absent), so a master brand is never
+discarded just because a source brand is present; ``category`` is the
+chain's ``chains.category``.
 ``source_row_hash`` fingerprints the RAW source rows (code, brand,
 category, unit, quantity, ean, product brand) so any source change
 invalidates the group even when the aggregates happen to stay equal.
@@ -235,14 +239,26 @@ def _add_row(group: _ProductGroup, row: Any) -> None:
     unit = _clean(row["source_unit"]) or _clean(row["product_unit"])
     if unit is not None:
         group.units.add(unit)
-    quantity = _clean(row["source_quantity"])
-    if quantity is None and row["product_quantity"] is not None:
-        quantity = _clean(row["product_quantity"])
+    # Luna FIX (#357): clean the SOURCE value first, then fall back to the
+    # CLEANED product-master value — symmetric with the unit line above. The
+    # old guard tested the RAW product value's nullness, so a whitespace-only
+    # source quantity could be treated as "present" and skip a valid master
+    # fallback, emitting no quantity despite a valid master value.
+    quantity = _clean(row["source_quantity"]) or _clean(row["product_quantity"])
     if quantity is not None:
         group.quantities.add(quantity)
-    brand = _real_brand(row["source_brand"]) or _real_brand(row["product_brand"])
-    if brand is not None:
-        group.brands.add(brand)
+    # Luna FIX (#357): aggregate BOTH valid brand sources per row (the chain
+    # listing's brand AND the product-master brand) before deduplicating. The
+    # old COALESCE-style pick discarded the product-master brand whenever a
+    # non-placeholder source brand was present, so duplicate rows of the same
+    # (chain, raw_name) with different source brands also lost the master
+    # brand that other rows' sources would have surfaced.
+    source_brand = _real_brand(row["source_brand"])
+    if source_brand is not None:
+        group.brands.add(source_brand)
+    product_brand = _real_brand(row["product_brand"])
+    if product_brand is not None:
+        group.brands.add(product_brand)
     if group.category is None:
         group.category = _clean(row["chain_category"])
 
