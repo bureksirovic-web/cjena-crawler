@@ -1,4 +1,4 @@
-"""Property test: canonicalise_pack vs independently labelled packs (#282).
+"""Property test: canonicalise_pack vs hand-labelled packs (#282).
 
 RC3-T4b of epic #266. Astra's critique of the T4 split: checking
 ``unit_price_min == min_price / base_quantity`` is tautological — it
@@ -9,6 +9,12 @@ re-runs #270's own division against itself. This test instead compares
 labelled from the product/package semantics — what the listing actually
 is — NOT by running the code under test, so a regression in
 ``service/pack_size.py`` fails here instead of agreeing with itself.
+Scope note (Luna FIX on head 917d538): the labelling independence is a
+provenance fact about the fixture (hand-recorded from product semantics,
+ticket #282); what the SUITE mechanically proves is that the comparison
+consumes the labels and is non-vacuous — pinned by
+``test_flipping_one_label_fails_exactly_that_row`` (a fixture-regression
+guard), not by re-deriving how the labels were written.
 
 Fixture columns:
 
@@ -215,17 +221,22 @@ def _matches(row: LabelledRow) -> tuple[bool, str]:
     ROWS,
     ids=[f"{row.index:02d}-{row.chain}-{row.category}" for row in ROWS],
 )
-def test_canonicalise_pack_matches_independent_label(row: LabelledRow) -> None:
+def test_canonicalise_pack_matches_fixture_label(row: LabelledRow) -> None:
     ok, message = _matches(row)
     assert ok, message
 
 
 def test_flipping_one_label_fails_exactly_that_row() -> None:
-    # crawler#282 (Luna FIX): the independence claim is covered by the suite,
-    # not just asserted in the PR text. Flip ONE expected label, re-run the
+    # crawler#282 (Luna FIX on head 917d538): this is a fixture-REGRESSION
+    # guard, not an independence proof. Flip ONE expected label, re-run the
     # identical comparison across every row, and confirm exactly the flipped
-    # row fails — every other row still matches. This proves a label change
-    # cannot silently pass and that the rows are genuinely independent.
+    # row fails — every other row still matches. What it proves: the
+    # comparison actually consumes the labels and is non-vacuous, so a label
+    # (or a code regression that moves one row's pack_count) cannot silently
+    # pass. Label independence is an authoring fact about the fixture (the
+    # expected values were hand-recorded from product semantics before the
+    # comparison existed, per the module docstring and ticket #282); no test
+    # can re-derive that, so the claim is scoped here and not overclaimed.
     target = next(r for r in ROWS if r.expected_pack_count >= 1)
     flipped = replace(target, expected_pack_count=target.expected_pack_count + 1)
     # Compare against the set with the ONE label flipped.
