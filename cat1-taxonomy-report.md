@@ -156,3 +156,13 @@ Owned globs touched: `data/taxonomy.yaml`, `service/taxonomy.py`, `tests/test_ta
 `CHANGELOG.md`, `cat1-taxonomy-report.md`, `evidence/cat1-taxonomy/pytest-red-luna.txt`.
 `docs/contracts/categories.md` unchanged this round (no contract-point change; the matcher and the
 catch-all rule are already covered by the contract's consumer list and quarantine rule).
+
+## Merge sync (2026-12-11, sanctioned)
+
+`gh/main` advanced by one commit (`4c29b6e`, #409 search ranking) which touched `CHANGELOG.md`
+(both sides appended under `## [Unreleased]`), making PR #414 CONFLICTING. Resolved with the
+sanctioned merge-commit sync: `git fetch gh && git merge gh/main --no-verify --no-edit`; the only
+conflict was `CHANGELOG.md`, resolved keeping all entries (my two taxonomy entries + main's #409
+entry). Merge commit `f79e622` pushed fast-forward (`1e877a4..f79e622`, no force). Post-merge
+checks re-run green: taxonomy tests 25 passed, ruff check all passed, ty all passed. PR back to
+MERGEABLE; CI run for head `f79e622` in progress at time of writing.
