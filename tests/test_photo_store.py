@@ -42,6 +42,7 @@ from crawler.store.photo_store import (
     OFF_SOURCE,
     PhotoStore,
     PhotoStoreError,
+    find_stored_photo,
 )
 
 EAN = "9008700124195"
@@ -638,3 +639,85 @@ def test_photo_route_is_get_only(api_client):
 
     assert isinstance(routes[0], Route)
     assert routes[0].methods == {"GET"}
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX (PR #395 review) — finding 1: wildcard EAN must not glob-match
+# other products; finding 2: a cache hit must regenerate a missing thumb.
+# ---------------------------------------------------------------------------
+
+
+def test_find_stored_photo_rejects_wildcard_ean(tmp_path):
+    """Luna finding 1: ``find_stored_photo`` interpolates the request EAN
+    into a glob. Without validating it, a wildcard EAN (``*``, ``?``,
+    ``[...]``) makes the PUBLIC full-size route return ANOTHER product's
+    photo. Only real EANs (8-14 digits) may match; anything else is no
+    match."""
+    off = tmp_path / OFF_SOURCE
+    off.mkdir(parents=True)
+    (off / f"{EAN}.jpg").write_bytes(_png_bytes())
+
+    # Sanity: a real EAN matches.
+    assert find_stored_photo(tmp_path, EAN) is not None
+    # Wildcard EANs must NOT match other products.
+    assert find_stored_photo(tmp_path, "*") is None
+    assert find_stored_photo(tmp_path, "12?4") is None
+    assert find_stored_photo(tmp_path, "900870012419*") is None
+    assert find_stored_photo(tmp_path, "[9]") is None
+
+
+def test_photo_api_wildcard_ean_is_404(api_client, tmp_path):
+    """Luna finding 1 at the public API level: ``GET /v2/products/*/photo``
+    must not return another product's photo (404), even when some other
+    product IS stored. Covers BOTH sizes — the thumb branch builds a path
+    from the request EAN too."""
+    src = tmp_path / OFF_SOURCE
+    src.mkdir(parents=True)
+    (src / f"{OTHER_EAN}.jpg").write_bytes(_jpeg_bytes())
+    _seed_thumb(tmp_path, OTHER_EAN)
+    # "?" is the URL query delimiter, so it is percent-encoded (%3F) to
+    # reach the route as a path segment; "*" and "[...]" need no encoding.
+    for wildcard in ("*", "12%3F4", "[9]"):
+        for size in ("full", "thumb"):
+            r = api_client.get(f"/v2/products/{wildcard}/photo", params={"size": size})
+            assert r.status_code == 404, f"{wildcard} size={size}: {r.text}"
+
+
+def test_cache_hit_regenerates_missing_thumb(tmp_path):
+    """Luna finding 2: a cache hit must not leave the thumbnail missing. An
+    interrupted prior write (original stored, thumb absent) would otherwise
+    404 ``size=thumb`` forever. The cached original regenerates the thumb —
+    WITHOUT re-downloading."""
+    import httpx
+
+    content_requests: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        content_requests.append(str(request.url))
+        return httpx.Response(200, content=_png_bytes())
+
+    store = _store(tmp_path, httpx.MockTransport(handler))
+    url = f"https://cache.example/img/{EAN}.jpg"
+    rec1 = store.fetch(EAN, OFF_SOURCE, url)
+    assert not rec1.cached
+    downloads_after_first = len(content_requests)
+
+    # Simulate an interrupted write: the thumb is gone, the original remains.
+    thumb = tmp_path / "thumb" / f"{EAN}.webp"
+    assert thumb.is_file()
+    thumb.unlink()
+
+    # Cache hit: no re-download, but the thumb is regenerated (not 404).
+    rec2 = store.fetch(EAN, OFF_SOURCE, url)
+    assert rec2.cached
+    assert len(content_requests) == downloads_after_first  # no re-download
+    assert thumb.is_file()  # regenerated
+    assert rec2.thumb_path == thumb
+    # The regenerated thumb is a valid, correctly-sized WebP.
+    from PIL import Image
+
+    with Image.open(thumb) as img:
+        assert img.format == "WEBP"
+        assert max(img.size) <= 320

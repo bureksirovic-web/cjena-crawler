@@ -70,7 +70,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, BeforeValidator, Field
 
 from common.barcodes import global_ean_key, normalize_barcode
-from crawler.store.photo_store import find_stored_photo, thumb_path
+from crawler.store.photo_store import find_stored_photo, is_valid_ean, thumb_path
 from service.basket_lines import BasketLinesRequest, basket_lines_response
 from service.basket_opt import StorePrices, optimize_basket
 from service.chain_names import chain_display_name
@@ -3732,6 +3732,11 @@ async def product_photo(
     display on cards/search rows is hr#1392.
     """
     key = normalize_barcode(ean) or ean
+    # Validate the EAN before touching the filesystem (Luna FIX, PR #395
+    # finding 1): a wildcard/invalid EAN must never glob- or path-match
+    # another product's photo. Both branches reject it identically (404).
+    if not is_valid_ean(key):
+        raise HTTPException(status_code=404, detail=f"No photo stored for EAN {ean}")
     root = Path(settings.photo_root)
     if size == "thumb":
         path: Path | None = thumb_path(root, key)

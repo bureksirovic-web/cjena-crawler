@@ -120,7 +120,15 @@ def find_stored_photo(root: Path, ean: str) -> Path | None:
     non-image files; returns the OFF file when present, else any stored
     original, else None. The API route (service/routers/v2.py) and the
     source tickets share this one lookup.
+
+    The EAN is validated BEFORE the glob: ``ean`` is interpolated into the
+    pattern, so a wildcard (``*``, ``?``, ``[...]``) would otherwise match
+    OTHER products' files and the public full-size route could return a
+    different product's photo (Luna FIX, PR #395 finding 1). Invalid input
+    is no match, never a crash.
     """
+    if not is_valid_ean(ean):
+        return None
     root = Path(root)
     candidates = [
         p
@@ -265,7 +273,13 @@ class PhotoStore:
         existing_sha = _file_sha256(path) if path.is_file() else None
 
         if existing_sha is not None and not force:
-            # Cache hit: never re-download a photo already on disk.
+            # Cache hit: never re-download a photo already on disk. But an
+            # interrupted prior write can leave the ORIGINAL stored and the
+            # THUMB missing — regenerate the thumb from the cached original
+            # so the API never 404s size=thumb forever (Luna FIX, PR #395
+            # finding 2). Still no network request.
+            if not thumb.is_file():
+                self._write_thumb_from_file(path, thumb)
             self._append_progress(
                 ean, source, url, existing_sha, path, thumb, cached=True
             )
