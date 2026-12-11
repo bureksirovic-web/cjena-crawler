@@ -69,11 +69,14 @@ def test_go_row_is_flagged_and_source_csv_is_untouched(tmp_path):
     recs = [json.loads(line) for line in out.read_text(encoding="utf-8").splitlines()]
     assert len(recs) == 1
     rec = recs[0]
-    # The flag fires: leaf kava.napitak (unit l) vs parsed unit kom.
+    # The flag fires: leaf kava.napitak (unit l) vs the REAL parsed unit. The
+    # unit column "ko" is a placeholder; the quantity "1.00 kg" carries the mass,
+    # so the comparison unit is kg (Luna finding on PR #424: quantity mass/volume
+    # wins over the unit column — kg vs l, not kom vs l).
     assert rec["unit_ne_leaf"] is True
     assert rec["leaf_id"] == "kava.napitak"
     assert rec["leaf_unit"] == "l"
-    assert rec["parsed_unit"] == "kom"
+    assert rec["parsed_unit"] == "kg"
     assert rec["status"] == "flagged"
     # Source facts are copied verbatim, never rewritten.
     assert rec["ean"] == "3838471026543"
@@ -180,3 +183,21 @@ def test_db_write_is_insert_only_and_scratch_gated(tmp_path):
         assert units[0]["name"] == "KAVA BARCAFFE &GO 1KG"
     finally:
         deprovision(provision)
+
+
+def test_parsed_unit_quantity_mass_volume_wins_over_unit_column():
+    # Luna finding on PR #424: a placeholder unit column ("ko") must not win
+    # over a quantity that states a mass/volume unit ("1.00 kg") — the real
+    # signal is the quantity. Regression for the &go row.
+    from scripts.flag_unit_leaf import _parsed_unit
+
+    # &go row: unit "ko" (placeholder), quantity "1.00 kg" (the mass) -> kg.
+    assert _parsed_unit({"unit": "ko", "quantity": "1.00 kg"}) == "kg"
+    # A count quantity does NOT override the unit column.
+    assert _parsed_unit({"unit": "ko", "quantity": "10 kom"}) == "kom"
+    # Empty unit column falls back to a mass/volume quantity.
+    assert _parsed_unit({"unit": "", "quantity": "0,5 l"}) == "l"
+    # No quantity signal falls back to the unit column.
+    assert _parsed_unit({"unit": "l", "quantity": ""}) == "l"
+    # Neither gives a unit -> skipped, never guessed.
+    assert _parsed_unit({"unit": "", "quantity": ""}) is None

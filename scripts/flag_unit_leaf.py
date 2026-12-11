@@ -42,7 +42,10 @@ from service.leaf_units import check_unit_vs_leaf, normalize_unit  # noqa: E402
 # refused before connecting (exit 2).
 _SCRATCH_DB_RE = re.compile(r"^cjena_scratchdb_\d+_[0-9a-z]+$")
 
-_QTY_UNIT_RE = re.compile(r"\b(kg|g|ml|cl|dl|l|ko|kom|pranje|list|m)\b", re.IGNORECASE)
+# Mass/volume tokens only — lets the quantity override a placeholder unit column
+# (Luna finding on PR #424: "1.00 kg" must flag kg-vs-l, not kom-vs-l).
+_QTY_MASS_VOLUME_RE = re.compile(r"\b(kg|g|ml|cl|dl|l)\b", re.IGNORECASE)
+_MASS_VOLUME_UNITS = {"kg", "l"}  # normalised mass/volume comparison tokens
 
 _TABLE_DDL = """
 CREATE TABLE IF NOT EXISTS unit_leaf_flags (
@@ -104,14 +107,20 @@ def _chain_for(path: Path, override: str | None) -> str:
 
 
 def _parsed_unit(row: dict[str, str]) -> str | None:
-    """Unit column first; fall back to a unit token inside the quantity
-    (e.g. "1.00 kg"); None when neither gives a known unit — skipped,
-    never guessed."""
-    unit = normalize_unit(row.get("unit"))
-    if unit is not None:
-        return unit
-    m = _QTY_UNIT_RE.search(row.get("quantity") or "")
-    return normalize_unit(m.group(1)) if m else None
+    """The parsed comparison unit for the unit-vs-leaf check.
+
+    When the quantity specifies a MASS or VOLUME unit (e.g. "1.00 kg"), that is
+    the real signal and wins over the unit column — the unit column is often a
+    placeholder ("ko") while the quantity carries the true mass/volume (Luna
+    finding on PR #424: the &go row must flag kg-vs-l, not kom-vs-l). Otherwise
+    fall back to the unit column. None when neither gives a known unit —
+    skipped, never guessed.
+    """
+    m = _QTY_MASS_VOLUME_RE.search(row.get("quantity") or "")
+    qty_unit = normalize_unit(m.group(1)) if m else None
+    if qty_unit in _MASS_VOLUME_UNITS:
+        return qty_unit
+    return normalize_unit(row.get("unit"))
 
 
 def _flag_records(csv_files: list[Path], chain_override: str | None) -> list[dict]:
