@@ -1,4 +1,4 @@
-# Croatian abbreviation expansions for display names (#889). Reviewed by the operator (Claude) 2026-12-08; add rows only after a Croatian review. 'hr.' = hrskavi only in snack/spread names (watch for hrvatski in other categories).
+# Croatian abbreviation expansions for display names (RC7-C1, cjena-crawler#293). Rows originated in #889 (operator-reviewed 2026-12-08) and the 2026-12-10 RC7 sweep; add rows only after a Croatian review. 'hr.' = hrskavi only in snack/spread names (watch for hrvatski in other categories).
 # Grocery rows added 2026-12-10 for RC7 (cjena-crawler#268): each is traceable to a real 2026-12-10 nightly-sweep top-3 title (example column); shared with RC2 (#265), whose search loader reads this same file.
 abbrev	expansion	example
 kikir.	kikiriki	KIKIR.MASL.CREA.350g
@@ -34,6 +34,5 @@ bom.	bomboni	BOM. PUC PUC 5 g BANANA
 toal.	toaletni	TOAL. PAP. VIOLETA VLAŽNI DJEČJI 60 kom
 mlij.	mlijeko	MLIJ. UHT 2,8% JUNIOR DU.0,2 L
 traj.	trajno	MLIJE TOJETO 1 L TRAJ. 2,8% m.m.
-maslin.	maslinovo	BIBO DJ.VL.MARAMICE MASLIN.ULJE 60/1
 vreć.	vrećica	KAVA GLORI 400 g MLJEV.VREĆ.
 šeć.	šećer	VANILIN ŠEĆ. 8 g DOLCELA
