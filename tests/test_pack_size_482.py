@@ -170,19 +170,18 @@ def test_disagreement_is_logged(caplog):
     assert "using the name" in warnings[0].getMessage()
 
 
-def test_quantity_alone_is_never_trusted():
-    # The quantity string / unit field alone is NOT trusted evidence —
-    # that is the router's #45 evidence gate's job. Only the name (or the
-    # name's own annotation) makes a pack canonical-trusted.
-    from service.pack_size import canonicalise_pack
+def test_quantity_with_declared_unit_establishes_a_pack():
+    from service.pack_size import QuantityFamily, canonicalise_pack
 
-    p = canonicalise_pack(name="TEST PROIZVOD", quantity="0,5", unit="kg")
-    assert p.trusted is False
-    assert p.family is None
-    assert p.size is None
+    mass = canonicalise_pack(name="TEST PROIZVOD", quantity="0,5", unit="kg")
+    assert (mass.family, mass.size, mass.source) == (
+        QuantityFamily.MASS,
+        Decimal("0.5"),
+        "quantity",
+    )
 
-    p = canonicalise_pack(name=None, quantity="2", unit="kom")
-    assert p.trusted is False
+    pieces = canonicalise_pack(name=None, quantity="2", unit="kom")
+    assert (pieces.family, pieces.size) == (QuantityFamily.PIECE, Decimal(2))
 
 
 def test_name_annotation_makes_a_bare_quantity_trusted():
@@ -416,10 +415,10 @@ def test_count_products_label_per_kom(client_factory):
         ("60062", "pivac", {}, 20),  # real PIVAC pack, €2.64
         ("60071", "pivac", {"unit_price": None}, 1),
         ("60071", "pivac", {"unit_price": Decimal("0.17")}, 10),
-        ("60071", "pivac", {"quantity": "0,01"}, 10),
+        ("60071", "pivac", {"quantity": "0,01"}, 1),
         ("60071", "pivac", {"quantity": "1 kg"}, 10),
         ("60071", "pivac", {"unit": "PAK"}, 10),
-        ("60071", "kaufland", {}, 10),
+        ("60071", "kaufland", {}, 1),
         ("61898", "pivac", {"quantity": "1"}, 10),  # ZEWA 10-roll pack
     ],
 )
@@ -465,11 +464,7 @@ def test_pivac_egg_card_245(
     assert row["unit_price_min"] == pytest.approx(float(item.price) / expected_count)
 
 
-def test_untrusted_size_publishes_no_unit_price(client_factory):
-    # Neither the name ("TEST PROIZVOD") nor the #45 evidence gate (the
-    # unit_price equals the price — the crawler's per-piece fallback) can
-    # prove the pack: unit_price_min is null, never a wrong label. The
-    # sales unit itself still publishes.
+def test_explicit_piece_sales_unit_supplies_missing_pack_size(client_factory):
     cp_rows = [
         {
             "id": 1,
@@ -493,7 +488,8 @@ def test_untrusted_size_publishes_no_unit_price(client_factory):
     )
     row = _detail(client_factory(db))["chains"][0]
     assert row["unit"] == "kom"
-    assert row["unit_price_min"] is None
+    assert row["base_quantity"] == 1
+    assert row["unit_price_min"] == 1.85
 
 
 def test_untrusted_name_falls_back_to_45_gate(client_factory):

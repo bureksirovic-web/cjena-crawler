@@ -72,30 +72,12 @@ def _chain_rows(name: str, unit: str, quantity: str, rows):
 # ---------------------------------------------------------------------------
 
 
-def test_size_less_name_is_untrusted():
+def test_size_less_name_uses_explicit_quantity():
     from service.pack_size import canonicalise_pack
 
-    # "BANANA" with a per-kg quantity: the NAME carries no size token, so
-    # the canonical pack is untrusted (pack_size.py step 5 — the quantity
-    # string alone is never trusted evidence).
-    assert canonicalise_pack(name="BANANA", quantity="1 KG", unit="kg").trusted is False
-    assert (
-        canonicalise_pack(name="JABUKA", quantity="0,5 KG", unit="kg").trusted is False
-    )
-    assert (
-        canonicalise_pack(name="KRUH BIJELI", quantity="1 L", unit="kom").trusted
-        is False
-    )
-    # A name WITH a size token is still trusted (unchanged #482 behaviour).
-    assert (
-        canonicalise_pack(name="BANANA 1 KG", quantity="1 KG", unit="kg").trusted
-        is True
-    )
-
-
-# ---------------------------------------------------------------------------
-# The fix: right family -> the valid unit_price_min survives
-# ---------------------------------------------------------------------------
+    pack = canonicalise_pack(name="BANANA", quantity="1 KG", unit="kg")
+    assert pack.size == Decimal(1)
+    assert pack.source == "quantity"
 
 
 def test_size_less_produce_in_mass_family_keeps_unit_price_min():
