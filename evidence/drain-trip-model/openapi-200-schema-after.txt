@@ -1,0 +1,678 @@
+{
+  "response_200": {
+    "description": "Successful Response",
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/CompareTripResponse"
+        }
+      }
+    }
+  },
+  "components": {
+    "CompareTripExcludedTown": {
+      "properties": {
+        "slug": {
+          "type": "string",
+          "title": "Slug",
+          "description": "Town slug."
+        },
+        "name": {
+          "type": "string",
+          "title": "Name",
+          "description": "Town name."
+        },
+        "store_count": {
+          "type": "integer",
+          "title": "Store Count",
+          "description": "Stores mapped to this town."
+        }
+      },
+      "type": "object",
+      "required": [
+        "slug",
+        "name",
+        "store_count"
+      ],
+      "title": "CompareTripExcludedTown",
+      "description": "A town WITH stores but NO coordinates anywhere: signalled, never\ngiven a wrong distance (acceptance criterion 2 of #893)."
+    },
+    "CompareTripLocalOption": {
+      "properties": {
+        "single": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/CompareTripSingleStore"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Best single local store carrying the ENTIRE basket, with its total; None when no local store is complete (never fabricated)."
+        },
+        "single_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Single Reason",
+          "description": "Why there is no local single option."
+        },
+        "missing_items": {
+          "items": {
+            "$ref": "#/components/schemas/CompareTripMissingItem"
+          },
+          "type": "array",
+          "title": "Missing Items",
+          "description": "Basket items NO local store carries, by name."
+        },
+        "coverage": {
+          "$ref": "#/components/schemas/CompareTripTownCoverage",
+          "description": "Local store coverage (stores with vs without coords)."
+        }
+      },
+      "type": "object",
+      "required": [
+        "missing_items",
+        "coverage"
+      ],
+      "title": "CompareTripLocalOption",
+      "description": "The local (village) side of the comparison."
+    },
+    "CompareTripLocalTown": {
+      "properties": {
+        "slug": {
+          "type": "string",
+          "title": "Slug",
+          "description": "Town slug."
+        },
+        "name": {
+          "type": "string",
+          "title": "Name",
+          "description": "Town name."
+        },
+        "centroid": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array",
+          "title": "Centroid",
+          "description": "[lat, lon] centroid: the mean of the stores that HAVE coordinates, falling back to the town row's coordinates."
+        },
+        "store_source": {
+          "type": "string",
+          "enum": [
+            "store_town",
+            "town_radius"
+          ],
+          "title": "Store Source",
+          "description": "How the local stores were resolved: the store_town mapping, or the geospatial radius widening (storeless town, #607)."
+        },
+        "stores_considered": {
+          "type": "integer",
+          "title": "Stores Considered",
+          "description": "Local stores considered."
+        },
+        "stores_with_coords": {
+          "type": "integer",
+          "title": "Stores With Coords",
+          "description": "Of those, the stores that HAVE coordinates."
+        }
+      },
+      "type": "object",
+      "required": [
+        "slug",
+        "name",
+        "centroid",
+        "store_source",
+        "stores_considered",
+        "stores_with_coords"
+      ],
+      "title": "CompareTripLocalTown",
+      "description": "The local town \u2014 the baseline of the comparison, never an option."
+    },
+    "CompareTripMissingItem": {
+      "properties": {
+        "ean": {
+          "type": "string",
+          "title": "Ean",
+          "description": "EAN barcode of the missing item."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name",
+          "description": "Product name, when the catalog knows it."
+        }
+      },
+      "type": "object",
+      "required": [
+        "ean"
+      ],
+      "title": "CompareTripMissingItem",
+      "description": "A basket item NO store of the town carries \u2014 reported BY NAME\n(#893), never silently dropped."
+    },
+    "CompareTripOption": {
+      "properties": {
+        "town": {
+          "$ref": "#/components/schemas/CompareTripOptionTown",
+          "description": "The candidate town."
+        },
+        "straight_km": {
+          "type": "number",
+          "title": "Straight Km",
+          "description": "Straight-line distance from the local centroid, km."
+        },
+        "road_km": {
+          "type": "number",
+          "title": "Road Km",
+          "description": "Road distance (straight-line \u00d7 1.3 road factor), km."
+        },
+        "travel_km": {
+          "type": "number",
+          "title": "Travel Km",
+          "description": "Driven distance for this visit (\u00d7 2 when round_trip)."
+        },
+        "travel_cost": {
+          "type": "number",
+          "title": "Travel Cost",
+          "description": "EUR cost of the drive: travel_km \u00d7 km_cost."
+        },
+        "single": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/CompareTripSingleStore"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Best single store in this town carrying the ENTIRE basket, with its total; None when none is complete."
+        },
+        "single_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Single Reason",
+          "description": "Why there is no single option in this town."
+        },
+        "pair": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/CompareTripPair"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Best two-store visit in this town, if one exists."
+        },
+        "pair_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pair Reason",
+          "description": "Why there is no pair option in this town."
+        },
+        "best_total": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Best Total",
+          "description": "Best total in this town (single or pair, whichever is cheaper); None when the town cannot supply the basket."
+        },
+        "net_saving": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Net Saving",
+          "description": "NET SAVING = local_total - city_total - travel_cost, in EUR; None whenever a total is unknown (never a fabricated claim). Negative means the trip does not pay."
+        },
+        "missing_items": {
+          "items": {
+            "$ref": "#/components/schemas/CompareTripMissingItem"
+          },
+          "type": "array",
+          "title": "Missing Items",
+          "description": "Basket items NO store of this town carries, by name."
+        },
+        "coverage": {
+          "$ref": "#/components/schemas/CompareTripTownCoverage",
+          "description": "Town store coverage (stores with vs without coords)."
+        }
+      },
+      "type": "object",
+      "required": [
+        "town",
+        "straight_km",
+        "road_km",
+        "travel_km",
+        "travel_cost",
+        "missing_items",
+        "coverage"
+      ],
+      "title": "CompareTripOption",
+      "description": "One candidate-city option: what the trip there costs and saves."
+    },
+    "CompareTripOptionTown": {
+      "properties": {
+        "slug": {
+          "type": "string",
+          "title": "Slug",
+          "description": "Town slug."
+        },
+        "name": {
+          "type": "string",
+          "title": "Name",
+          "description": "Town name."
+        },
+        "store_count": {
+          "type": "integer",
+          "title": "Store Count",
+          "description": "Stores mapped to this town."
+        },
+        "stores_with_coords": {
+          "type": "integer",
+          "title": "Stores With Coords",
+          "description": "Of those, the stores that HAVE coordinates."
+        }
+      },
+      "type": "object",
+      "required": [
+        "slug",
+        "name",
+        "store_count",
+        "stores_with_coords"
+      ],
+      "title": "CompareTripOptionTown",
+      "description": "The candidate (city) town of one option."
+    },
+    "CompareTripPair": {
+      "properties": {
+        "store_a": {
+          "$ref": "#/components/schemas/CompareTripStoreRef",
+          "description": "First store of the pair."
+        },
+        "store_b": {
+          "$ref": "#/components/schemas/CompareTripStoreRef",
+          "description": "Second store of the pair."
+        },
+        "total": {
+          "type": "number",
+          "title": "Total",
+          "description": "Pair total in EUR (exact arithmetic)."
+        },
+        "trustworthy": {
+          "type": "boolean",
+          "title": "Trustworthy",
+          "description": "False when basket coverage is too thin for the saving claim to mean anything."
+        },
+        "untrustworthy_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Untrustworthy Reason",
+          "description": "Why the pair is untrustworthy, when it is."
+        },
+        "split": {
+          "items": {
+            "$ref": "#/components/schemas/CompareTripSplitLine"
+          },
+          "type": "array",
+          "title": "Split",
+          "description": "Which store buys which item, in basket order."
+        }
+      },
+      "type": "object",
+      "required": [
+        "store_a",
+        "store_b",
+        "total",
+        "trustworthy",
+        "split"
+      ],
+      "title": "CompareTripPair",
+      "description": "The best eligible two-store visit for a city, if one exists."
+    },
+    "CompareTripResponse": {
+      "properties": {
+        "local_town": {
+          "$ref": "#/components/schemas/CompareTripLocalTown",
+          "description": "The local baseline town."
+        },
+        "local": {
+          "$ref": "#/components/schemas/CompareTripLocalOption",
+          "description": "The local side: best single store, missing items, coverage."
+        },
+        "options": {
+          "items": {
+            "$ref": "#/components/schemas/CompareTripOption"
+          },
+          "type": "array",
+          "title": "Options",
+          "description": "Candidate-city options, ranked by store count (top MAX_COMPARE_TOWNS), each with travel cost and net saving."
+        },
+        "excluded_towns_without_coords": {
+          "items": {
+            "$ref": "#/components/schemas/CompareTripExcludedTown"
+          },
+          "type": "array",
+          "title": "Excluded Towns Without Coords",
+          "description": "Towns with stores but no coordinates: signalled, never given a wrong distance (the UI hides their card)."
+        },
+        "unknown_eans": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "Unknown Eans",
+          "description": "Basket EANs the catalog does not know (missing everywhere, reported not fatal)."
+        },
+        "radius_km": {
+          "type": "number",
+          "title": "Radius Km",
+          "description": "Candidate-town radius used, road km."
+        },
+        "km_cost": {
+          "type": "number",
+          "title": "Km Cost",
+          "description": "EUR per km driven used."
+        },
+        "round_trip": {
+          "type": "boolean",
+          "title": "Round Trip",
+          "description": "Whether the driven distance is doubled."
+        },
+        "coverage": {
+          "$ref": "#/components/schemas/CompareTripSummaryCoverage"
+        },
+        "rule": {
+          "type": "string",
+          "title": "Rule",
+          "description": "Plain-language statement of the comparison rule (#893)."
+        }
+      },
+      "type": "object",
+      "required": [
+        "local_town",
+        "local",
+        "options",
+        "excluded_towns_without_coords",
+        "unknown_eans",
+        "radius_km",
+        "km_cost",
+        "round_trip",
+        "coverage",
+        "rule"
+      ],
+      "title": "CompareTripResponse",
+      "description": "Response of GET /v2/basket/compare-trip (#893): is the drive to a\nbigger town's supermarkets worth it? Concrete types for the totals,\nmissing items, travel cost and savings (Luna BLOCK, cjena-hr#1522)."
+    },
+    "CompareTripSingleStore": {
+      "properties": {
+        "store_id": {
+          "type": "string",
+          "title": "Store Id",
+          "description": "Internal store id."
+        },
+        "store_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Store Code",
+          "description": "Store code, when the catalog knows it."
+        },
+        "address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Address",
+          "description": "Store address, when the catalog knows it."
+        },
+        "chain": {
+          "type": "string",
+          "title": "Chain",
+          "description": "Chain code of the store."
+        },
+        "chain_name": {
+          "type": "string",
+          "title": "Chain Name",
+          "description": "Human-readable chain display name."
+        },
+        "store_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Store Type",
+          "description": "The REAL public.stores.type (cjena-hr#800: null stays null, never invented)."
+        },
+        "total": {
+          "type": "number",
+          "title": "Total",
+          "description": "Basket total in EUR at this store."
+        }
+      },
+      "type": "object",
+      "required": [
+        "store_id",
+        "chain",
+        "chain_name",
+        "total"
+      ],
+      "title": "CompareTripSingleStore",
+      "description": "The best store that carries the ENTIRE basket, plus its total."
+    },
+    "CompareTripSplitLine": {
+      "properties": {
+        "ean": {
+          "type": "string",
+          "title": "Ean",
+          "description": "EAN barcode of the item."
+        },
+        "store_id": {
+          "type": "string",
+          "title": "Store Id",
+          "description": "Store of the pair that supplies this item."
+        },
+        "store_name": {
+          "type": "string",
+          "title": "Store Name",
+          "description": "Name/address of that store."
+        },
+        "unit_price": {
+          "type": "number",
+          "title": "Unit Price",
+          "description": "Unit price in EUR."
+        },
+        "qty": {
+          "type": "integer",
+          "title": "Qty",
+          "description": "Quantity from the basket."
+        },
+        "line_total": {
+          "type": "number",
+          "title": "Line Total",
+          "description": "qty \u00d7 unit_price, in EUR."
+        }
+      },
+      "type": "object",
+      "required": [
+        "ean",
+        "store_id",
+        "store_name",
+        "unit_price",
+        "qty",
+        "line_total"
+      ],
+      "title": "CompareTripSplitLine",
+      "description": "Where one basket item is bought in the best two-store visit."
+    },
+    "CompareTripStoreRef": {
+      "properties": {
+        "store_id": {
+          "type": "string",
+          "title": "Store Id",
+          "description": "Internal store id."
+        },
+        "store_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Store Code",
+          "description": "Store code, when the catalog knows it."
+        },
+        "address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Address",
+          "description": "Store address, when the catalog knows it."
+        },
+        "chain": {
+          "type": "string",
+          "title": "Chain",
+          "description": "Chain code of the store."
+        },
+        "chain_name": {
+          "type": "string",
+          "title": "Chain Name",
+          "description": "Human-readable chain display name."
+        },
+        "store_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Store Type",
+          "description": "The REAL public.stores.type (cjena-hr#800: null stays null, never invented)."
+        }
+      },
+      "type": "object",
+      "required": [
+        "store_id",
+        "chain",
+        "chain_name"
+      ],
+      "title": "CompareTripStoreRef",
+      "description": "One store named in the response (the reference half of a single or\npair option)."
+    },
+    "CompareTripSummaryCoverage": {
+      "properties": {
+        "basket_size": {
+          "type": "integer",
+          "title": "Basket Size",
+          "description": "Number of basket items (deduped EANs)."
+        },
+        "towns_considered": {
+          "type": "integer",
+          "title": "Towns Considered",
+          "description": "Towns considered: the local town plus every option."
+        },
+        "towns_without_coords": {
+          "type": "integer",
+          "title": "Towns Without Coords",
+          "description": "Towns signalled in excluded_towns_without_coords."
+        },
+        "stores_considered": {
+          "type": "integer",
+          "title": "Stores Considered",
+          "description": "Distinct stores across every town considered."
+        }
+      },
+      "type": "object",
+      "required": [
+        "basket_size",
+        "towns_considered",
+        "towns_without_coords",
+        "stores_considered"
+      ],
+      "title": "CompareTripSummaryCoverage",
+      "description": "Coverage counts for the whole comparison."
+    },
+    "CompareTripTownCoverage": {
+      "properties": {
+        "stores_considered": {
+          "type": "integer",
+          "title": "Stores Considered",
+          "description": "Stores considered for this town."
+        },
+        "stores_with_coords": {
+          "type": "integer",
+          "title": "Stores With Coords",
+          "description": "Of those, the stores that HAVE coordinates."
+        }
+      },
+      "type": "object",
+      "required": [
+        "stores_considered",
+        "stores_with_coords"
+      ],
+      "title": "CompareTripTownCoverage",
+      "description": "Store-coverage counts for one town (stores with vs without coords)."
+    }
+  }
+}
