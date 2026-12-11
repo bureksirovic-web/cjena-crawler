@@ -1583,6 +1583,14 @@ def _pack_parity_fields(
         unit = (
             "kom" if is_piece_goods(name) else parse_base_unit(raw_unit)[0] or raw_unit
         )
+    # base_quantity is ``canonical.size`` — the SAME value the search path's
+    # ``_aggregate_chains`` uses as ``base_quantity`` (both call the identical
+    # ``canonicalise_pack`` on the same listing inputs), so a divided pack
+    # divides by the same denominator on both sides. Measured for the 10/1 egg
+    # 10-pack: basket base_quantity 10.0 / unit_price_min 0.14, search
+    # canonical.size 10 / min_price÷size 0.14 — identical. Pinned by
+    # ``test_parity_holds_for_a_divided_pack_too``. Luna FIX on head ead661f
+    # claimed a multi-count disagreement; measurement refutes it.
     eff = price_row["eff_price"]
     unit_price_min = (
         eff / base_quantity if base_quantity is not None and eff is not None else None
