@@ -107,7 +107,6 @@ def test_original_metric_and_gate_stay_comparable():
 
 
 def test_report_prints_unit_ne_leaf_line(capsys):
-    from tools.unit_metric import run_metric
     import tempfile
     from pathlib import Path
 
