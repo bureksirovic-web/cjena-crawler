@@ -340,6 +340,14 @@ def test_piece_pack_label_is_per_kom(client_factory):
     # The count family is the ONLY one that may carry €/kom: a 10-piece egg
     # pack labels €/kom with unit_price_min = price / 10. This guards the
     # "€/kom piece only" half of the issue from over-firing.
+    #
+    # This fixture's chain is metro (retail): the #482/#173 name-first
+    # doctrine trusts the name token, so the division stands and
+    # unit_price_min publishes. (#801's placeholder fail-closed is scoped to
+    # the pivac supplier feed — see _scale_unproven and
+    # tests/test_fix_801_scale.py — not retail rows.) The #598 label
+    # semantics under test — unit "kom" and base_quantity 10 for the count
+    # family — are unchanged.
     product = dict(PRODUCT, id=1, ean="385600123004")
     cp_rows = [
         {
@@ -365,4 +373,5 @@ def test_piece_pack_label_is_per_kom(client_factory):
     row = _detail(client_factory(db), str(product["ean"]))["chains"][0]
     assert row["unit"] == "kom"
     assert row["base_quantity"] == pytest.approx(10)
+    assert row["min_price"] == pytest.approx(4.50)
     assert row["unit_price_min"] == pytest.approx(0.45)  # 4.50 / 10 €/kom
