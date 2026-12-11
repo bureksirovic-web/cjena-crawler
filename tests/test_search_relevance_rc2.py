@@ -20,6 +20,10 @@ yoghurt/chocolate; the web demotes on ANY alternative name
 over ALL its listing names — any derived/composite name demotes the
 product below the plain staple — BEFORE candidate truncation. Demote only,
 never filter.
+Issue #279 (RC2-T3a): abbreviated multiword recall. The actual sweep miss
+names ("SLATKAMLJ.", "MLJEV.SLAT", "MLJ.25") must lexically match
+"paprika mljevena"; "ČIPI ČIPS PAPRIKA 120 G" and "MLJEKARA ZDENKA SIR"
+must not match.
 """
 
 from contextlib import asynccontextmanager
@@ -119,7 +123,9 @@ def relevance_db():
             f"({idx}, '{name}', "
             + (f"'{category}'" if category else "NULL")
             + f", {price})"
-            for idx, (name, category, price) in enumerate(_FIXTURES + _SKYR_FIXTURES, 1)
+            for idx, (name, category, price) in enumerate(
+                _FIXTURES + _SKYR_FIXTURES + _PAPRIKA_FIXTURES, 1
+            )
         )
         _pg(
             f"""
@@ -385,3 +391,129 @@ def test_278_product_tier_applies_before_candidate_truncation(t2b_api):
     # derived product the pre-fix MAX(tier) lift would return.
     rows = _search(t2b_api, "kava", limit=1)["products"]
     assert [row["ean"] for row in rows] == [_T2B_PLAIN_EAN], rows
+
+
+# --- Issue #279 (RC2-T3a): abbreviated multiword recall -------------------
+
+# The ACTUAL miss names from the 20261210 sweep: 23 "paprika mljevena"
+# rows went unjudged because `\mmlj\.` cannot match inside "SLATKAMLJ.".
+# The first three must lexically match the query "paprika mljevena"; the
+# last two must NOT match: the chips carry no mlj stem at all, and the
+# qualifier-joined "slatk\w*mlj\." stem keeps the dot requirement, so
+# MLJEKARA stays negative (design §6: "mlj\. must not match MLJEKARA;
+# test the negative"; Luna review on 409ebc0).
+_PAPRIKA_FIXTURES = [
+    # sweep miss names: lexical match required
+    ("ZAČIN PAPRIKA SLATKAMLJ. 50g", "Začini", 1.29),
+    ("500G ŠAFRAM PAPRIKA MLJEV.SLAT", None, 2.49),
+    ("PAPRIKA MLJ.25 g ČILI ŠAFRAM", None, 1.99),
+    # negatives: paprika chips, dairy brand sharing the mlj prefix
+    ("ČIPI ČIPS PAPRIKA 120 G", None, 1.20),
+    ("MLJEKARA ZDENKA SIR", "Mliječni proizvodi", 2.00),
+]
+_PAPRIKA_MISS = {
+    "ZAČIN PAPRIKA SLATKAMLJ. 50g",
+    "500G ŠAFRAM PAPRIKA MLJEV.SLAT",
+    "PAPRIKA MLJ.25 g ČILI ŠAFRAM",
+}
+_PAPRIKA_NEGATIVE = {
+    "ČIPI ČIPS PAPRIKA 120 G",
+    "MLJEKARA ZDENKA SIR",
+}
+
+
+@pytest.mark.parametrize("name", sorted(_PAPRIKA_MISS))
+def test_279_paprika_miss_names_lexically_match(api, name):
+    body = _search(api, "paprika mljevena", limit=20)
+    names = {row["name"] for row in body["products"]}
+    assert name in names, sorted(names)
+    # Lexical recall, not a trigram suggestion: the fuzzy fallback runs
+    # only on an empty lexical pass (v2.py match_modes).
+    assert "match" not in body, body
+
+
+@pytest.mark.parametrize("name", sorted(_PAPRIKA_NEGATIVE))
+def test_279_paprika_negative_names_do_not_match(api, name):
+    body = _search(api, "paprika mljevena", limit=20)
+    names = {row["name"] for row in body["products"]}
+    assert name not in names, sorted(names)
+
+
+def test_279_paprika_mljevena_word_patterns_carry_the_stems():
+    from service.search_relevance import word_patterns
+
+    patterns = word_patterns("paprika mljevena")
+    assert len(patterns) == 2
+    mljevena = patterns[1]
+    # The ticket's stems for "mljevena".
+    assert r"\mmljev\w*" in mljevena
+    assert r"\mmlj\." in mljevena
+    # Joined abbreviations need the qualifier-joined stem as well, because
+    # \mmlj\. cannot match inside SLATKAMLJ. Luna review on 409ebc0: it
+    # stays word-start anchored to the qualifier (slatk\w*) so unrelated
+    # "mlj" labels (DIMLJ., ŽEMLJ., JUBILARNAMLJ.) stay negative.
+    assert r"\mslatk\w*mlj\." in mljevena
+    # Counting "mlj\." occurrences pins the variant: \mmlj\. already
+    # contains one, so exactly one further "mlj\." may appear.
+    assert mljevena.count(r"mlj\.") == 2
+
+
+def test_279_paprika_patterns_match_the_sweep_miss_names():
+    """Every word pattern must match the folded name (the AND that
+    _search_match_sql applies), and the negatives must fail at least one.
+    PostgreSQL word anchors translate to Python \\b exactly as the v2.py
+    marker rules do."""
+    import re
+
+    from service.listing_queries import fold_name
+    from service.search_relevance import word_patterns
+
+    patterns = [
+        pattern.replace(r"\m", r"\b").replace(r"\M", r"\b")
+        for pattern in word_patterns("paprika mljevena")
+    ]
+
+    def lexical_match(name: str) -> bool:
+        folded = fold_name(name)
+        return all(re.search(pattern, folded) for pattern in patterns)
+
+    for name in sorted(_PAPRIKA_MISS):
+        assert lexical_match(name), name
+    for name in sorted(_PAPRIKA_NEGATIVE):
+        assert not lexical_match(name), name
+
+
+def test_279_mljevena_pattern_alone_keeps_the_dot_requirement():
+    """Isolate the mljevena pattern (drop the paprika confound): the full
+    AND negatives above can fail merely for lacking 'paprika', so they never
+    exercise the dot. Here ONLY the mljevena pattern is applied, proving the
+    qualifier-joined 'slatk...mlj\\.' stem matches the joined abbreviation
+    but NOT unrelated 'mlj' labels without a known qualifier stem.
+
+    Luna review on 409ebc0: the sweep data contains DIMLJ. (dimljena),
+    ŽEMLJ. (žemljen) and JUBILARNAMLJ. (jubilaran) — an unanchored 'mlj\\.'
+    would recall those unrelated products. The dot requirement also keeps
+    MLJEKARA / MLJEKO / MLJEK negative on this pattern alone."""
+    import re
+
+    from service.listing_queries import fold_name
+    from service.search_relevance import word_patterns
+
+    # patterns[1] is the mljevena pattern; patterns[0] is paprika.
+    mljevena = (
+        word_patterns("paprika mljevena")[1].replace(r"\m", r"\b").replace(r"\M", r"\b")
+    )
+
+    def matches(word: str) -> bool:
+        return bool(re.search(mljevena, fold_name(word)))
+
+    # Recall: qualifier-joined abbreviation and dotted abbreviations match.
+    for word in ("SLATKAMLJ.", "MLJ.", "MLJEV.SLAT"):
+        assert matches(word), word
+    # Dot requirement: an 'mlj' prefix WITHOUT a trailing dot must not match.
+    for word in ("MLJEKARA", "MLJEKO", "MLJEK", "MLJEKARA ZDENKA"):
+        assert not matches(word), word
+    # Luna FIX: 'mlj.' labels that are NOT preceded by a known qualifier
+    # stem must not match — dimljena/žemljena/jubilaran abbreviations.
+    for word in ("DIMLJ.", "ŽEMLJ.", "JUBILARNAMLJ.", "DIMLJENA", "ŽEMLJEN"):
+        assert not matches(word), word
