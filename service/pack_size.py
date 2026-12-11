@@ -889,6 +889,15 @@ _WHOLESALE_CHAINS = {"metro", "roto"}
 _GASTRO_RE = re.compile(r"\bgastro\b", re.IGNORECASE)
 
 
+_BASE_UNIT = {
+    QuantityFamily.MASS: "kg",
+    QuantityFamily.VOLUME: "l",
+    QuantityFamily.PIECE: "kom",
+}
+_WHOLESALE_CHAINS = {"metro", "roto"}
+_GASTRO_RE = re.compile(r"\bgastro\b", re.IGNORECASE)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CanonicalPack:
     """Sellable pack and its evidence. All quantities use the family's base."""

@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ai0_proposal",
+  "description": "AI-0 enrichment proposal (cjena-crawler#330). Qwen output is a PROPOSAL only — nothing here is published without human review. product_kind is a fixed closed list (owner final review 10.12: negative classification); 'ambiguous' means the model could not decide and the item is quarantined, never published. staple_bucket_tag values are the A1-BUCKETS registry ids (cjena-hr web/lib/data/staple-buckets.json); null when the row is not a staple. search_exclusions lists product-kind classes/tokens that must NOT appear in the group's staple search (e.g. the fruit group excludes juice/flavoured/scented).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "normalised_name",
+    "brand",
+    "category",
+    "pack",
+    "variant",
+    "staple_bucket_tag",
+    "synonyms",
+    "brand_aliases",
+    "product_kind",
+    "search_exclusions",
+    "confidence"
+  ],
+  "properties": {
+    "normalised_name": {
+      "type": "string",
+      "description": "Clean, lowercase-normalised product name with Croatian diacritics preserved."
+    },
+    "brand": {
+      "type": ["string", "null"],
+      "description": "Brand name, or null when the row carries no brand."
+    },
+    "category": {
+      "type": ["string", "null"],
+      "description": "Product category, or null when unknown."
+    },
+    "pack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["qty", "unit", "multipack"],
+      "properties": {
+        "qty": { "type": ["number", "null"] },
+        "unit": { "type": ["string", "null"] },
+        "multipack": { "type": ["integer", "null"] }
+      }
+    },
+    "variant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fat_pct",
+        "uht",
+        "size",
+        "count",
+        "washes",
+        "sheets",
+        "pieces"
+      ],
+      "properties": {
+        "fat_pct": { "type": ["number", "null"] },
+        "uht": { "type": ["boolean", "null"] },
+        "size": { "type": ["string", "null"] },
+        "count": { "type": ["integer", "null"] },
+        "washes": { "type": ["integer", "null"] },
+        "sheets": { "type": ["integer", "null"] },
+        "pieces": { "type": ["integer", "null"] }
+      }
+    },
+    "staple_bucket_tag": {
+      "type": ["string", "null"],
+      "enum": ["milk", "eggs", "butter", "sugar", "flour", null],
+      "description": "A1-BUCKETS registry id or null. The enum tracks the registry seed set; extend it together with the registry, never silently."
+    },
+    "synonyms": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Alternate names incl. Croatian colloquialisms where they apply (veš, suđerica, deka, trajno, ...)."
+    },
+    "brand_aliases": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Known alternate spellings/transliterations of the brand."
+    },
+    "product_kind": {
+      "type": "string",
+      "enum": [
+        "produce",
+        "bakery",
+        "dairy",
+        "meat",
+        "dry",
+        "frozen",
+        "drinks",
+        "household",
+        "personal_care",
+        "pharmacy",
+        "confectionery",
+        "other",
+        "ambiguous"
+      ],
+      "description": "Fixed closed list (owner final review 10.12). 'ambiguous' => quarantine, never publish."
+    },
+    "search_exclusions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Product-kind classes/tokens that must not appear in this group's staple search (data only; live search stays pure DB and reads it)."
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    }
+  }
+}

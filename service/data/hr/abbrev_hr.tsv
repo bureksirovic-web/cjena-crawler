@@ -1,0 +1,38 @@
+# Croatian abbreviation expansions for display names (RC7-C1, cjena-crawler#293). Rows originated in #889 (operator-reviewed 2026-12-08) and the 2026-12-10 RC7 sweep; add rows only after a Croatian review. Bare 'hr.' is deliberately NOT expanded — it can abbreviate hrvatski as well as hrskavi, so an unscoped row would misdescribe non-snack names; the snack/spread case is covered by the explicit compound 'kiki.hr.' row (Luna FIX, PR #356).
+# Grocery rows added 2026-12-10 for RC7 (cjena-crawler#268): each is traceable to a real 2026-12-10 nightly-sweep top-3 title (example column). The grocery rows are shared with RC2 (#265), BUT RC2's search loader reads the source scripts/abbrev_hr.tsv (37 rows, untouched by this ticket), not this file — search_relevance.py:46 points at scripts/abbrev_hr.tsv. This service/data/hr/ copy is the curated 35-row display-name table for RC7-T1a: the bare hr. row is replaced by the scoped kiki.hr. compound and the context-ambiguous pap./maslin. rows are dropped; RC2 search behaviour is unaffected by this file. Consolidating the two copies is a deliberate follow-up, not this ticket.
+abbrev	expansion	example
+kikir.	kikiriki	KIKIR.MASL.CREA.350g
+kiki.	kikiriki	Maslac kiki.hr.280 g
+kikiri	kikiriki	1000G NUTRI KIKIRI MASLAC GLAT
+masl.	maslac	KIKIR.MASL.CREA.350g
+gl.	glatki	MASLAC KIKI.GL.280 g DUPIN
+glat	glatki	1000G NUTRI KIKIRI MASLAC GLAT
+kiki.hr.	kikiriki hrskavi	Maslac kiki.hr.280 g
+crea.	kremasti	KIKIR.MASL.CREA.350g
+cru.	hrskavi	KIKIR.MASL.CRU.350 g ULTRA
+mlj.	mljevena	PAPRIKA MLJ.100 g SLATKA ŠAFRAM
+mljev.	mljevena	KAVA ROKI 100 g MLJEV.
+mlj	mljevena	PAPRIKA SLATKA MLJ VR 50g VEGETA MAESTRO
+slat.	slatka	PAPRIKA SLAT. DIMLJ.70g VREĆICA
+zač.	začinska	PAPRIKA MLJEVENA ZAČ.SL.100 g ŠAF
+dimlj.	dimljena	PAPRIKA SLAT. DIMLJ.70g VREĆICA
+dimlj	dimljena	PAPRIKA DIMLJ SLATKA MLJ 70g VEGETA MAESTRO
+sunc.	suncokretovo	ULJE SUNC. SUNČANA POLJA 1 l
+suncok.	suncokretovo	ULJE SUNCOK.1L
+det.	deterdžent	DET. OPAL PASTA 375 ml
+čok.	čokolada	ČOK. DORINA RIŽA 75 g
+cok.	čokolada	COK. JAJE 20 g
+čoko.	čokolada	ČOKO.JAJE 20 g KINDER FERRERO
+vanil.	vanilin	VANIL.ŠEĆER 10 g ULTRA
+inst.	instant	INST.KAVA JACOBS MONARCH 2 g
+pšen.	pšenični	KRUH KALUP PŠEN. BIJELI 500 g
+pš.	pšenično	1KG ARO BRAŠNO PŠ.GLATKO T-550
+negaz.	negazirana	VODA NEGAZ.0,25 L STUDENA PET
+neg.	negazirana	VODA NEG.0,5L MAYA
+gaz.	gazirana	KALNIČKA.MINERAL.GAZ.VODA 1,5L
+bom.	bomboni	BOM. PUC PUC 5 g BANANA
+toal.	toaletni	TOAL. PAP. VIOLETA VLAŽNI DJEČJI 60 kom
+mlij.	mlijeko	MLIJ. UHT 2,8% JUNIOR DU.0,2 L
+traj.	trajno	MLIJE TOJETO 1 L TRAJ. 2,8% m.m.
+vreć.	vrećica	KAVA GLORI 400 g MLJEV.VREĆ.
+šeć.	šećer	VANILIN ŠEĆ. 8 g DOLCELA

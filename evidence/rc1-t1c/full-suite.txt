@@ -1,0 +1,20 @@
+Full suite (post-reseed, CJENA_REQUIRE_V2_DB=1, uv run --frozen pytest -q -o addopts=):
+1 failed, 2699 passed, 6 skipped, 17 warnings in 1280.50s (0:21:20)
+
+The ONLY failure is PRE-EXISTING and environmental (not this diff):
+  tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original
+    AssertionError: live register gained unexpected columns ['non_spatial', 'status']
+    beyond the known additive 'non_spatial' ...
+    assert {'non_spatial', 'status'} <= {'non_spatial'}
+  Root cause: the external cjena-hr register at
+    /home/tomi/Research/jobs/2026-12-06-cjena-hr/data/towns.csv
+  evolved a 'status' column; the test (not in this lane's owned globs) tolerates only
+  'non_spatial'. Proven pre-existing via stash-compare: with service/routers/v2.py and
+  tests/test_town_offers_264.py stashed to pristine main, the same test fails identically.
+  Not reseedgeable (external CSV, different job's data) and not in owned globs, so it is
+  reported as a skipped step per the sibling-lane ruling.
+
+All seed-drift failures documented by rc1-t1b (rowcap188, search_recall_226 x5,
+search_trgm x2, v2_public x4, v2_staples x2, v2_nobrand_785) are RESOLVED by reseeding
+the local cjena_api_test + cjena test DBs to the deterministic CI fixture seed
+(54 store_town rows; Zagreb 51). rowcap188 now passes 13/13.
