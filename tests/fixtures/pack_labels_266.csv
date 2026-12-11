@@ -1,0 +1,64 @@
+chain,category,name,quantity,unit,price,unit_price,product_name,expected_pack_count,expected_inner_quantity,expected_family
+pivac,pivac_piece,JAJA M 10/1,1,KOM,0.18,,,1,1,piece
+pivac,pivac_piece,JAJA M 30/1,"0,07",KOM,0.25,,,1,1,piece
+pivac,pivac_piece,JAJA M 10 komada*PIKO,"0,07",KOM,0.18,0.18,,1,1,piece
+pivac,pivac_piece,JAJA M 10 KOM*PERFA,"0,07",KOM,0.17,,,1,1,piece
+pivac,pivac_piece,JAJA C 20/1,"0,05",KOM,0.22,,,1,1,piece
+pivac,pivac_piece,JAJA PIVAC M 30/1,"0,3",KOM,5.40,,,1,30,piece
+spar,eggs_n1,JAJA 10/1,12 KOM,KOM,2.40,,,1,12,piece
+spar,eggs_n1,JAJA C 10/1,,kom,2.90,,,1,10,piece
+spar,eggs_n1,JAJA S 15/1,,KOM,2.99,,,1,15,piece
+konzum,eggs_n1,JAJA K PLUS M 10/1 GASTRO,1.00 ko,kom,0.14,,,1,1,piece
+konzum,konzum_placeholder,JAJA K PLUS M 10/1 GASTRO,"0,2",kom,0.14,,,1,10,piece
+konzum,konzum_placeholder,JAJA K PLUS L 15/1 GASTRO,"0,2",kom,0.16,,,1,15,piece
+metro,wholesale_case,10/1 ARO JAJA A KL M,11340 G,kom,44.04,,,1,11.34,mass
+metro,wholesale_case,10/1 ARO JAJA A KL L,13140 G,kom,46.49,,,1,13.14,mass
+metro,wholesale_case,30/1 ARO JAJA A KL M,11340 G,kom,39.00,,,1,11.34,mass
+plodine,beer_6_1,"PIVO OŽUJSKO 0,5 L 6/1",,kom,6.99,,,6,0.5,volume
+spar,beer_6_1,"PIVO KARLOVAČKO 0,5 L 6/1",1,kom,2.99,,,6,0.5,volume
+kaufland,beer_6_1,"PIVO SOMERSBY JABUKA 0,33 L 6/1",,kom,4.50,,,6,0.33,volume
+konzum,multipack_6x1,Dukat 6 × 1 L,5.988235294117647 L,L,5.09,,,6,1,volume
+dukat,multipack_6x1,Dukat 8 × 1 L,1 L,L,5.99,,,8,1,volume
+spar,multipack_6x1,Mlijeko 6×1 L GASTRO,6 L,L,5.99,,,6,1,volume
+lidl,multipack_nxm,Pampers Aqua 3×60,,kom,5.99,,,3,60,piece
+konzum,multipack_nxm,VL MARAMICE PAMPERS 99% WATER 3X60,1.00 ko,ko,5.19,,,3,60,piece
+studenac,multipack_nxm,MLIJEKO 6×330 ml,,,3.98,,,6,0.33,volume
+kaufland,multipack_nxm,"CAJ 12 x 0,5 L",,,8.90,,,12,0.5,volume
+konzum,wholesale_case,SECER VRUTAK 600*4 G,"0,004",kg,6.00,,,600,0.004,mass
+studenac,wholesale_case,SECER 600*4 g STUDENAC,"0,004",kg,6.00,,,600,0.004,mass
+roto,wholesale_case,Sol 2 g 1000/1 (15),2 G,g,9.78,4890,,1000,0.002,mass
+roto,wholesale_case,BRAŠNO T500 25 kg 4/1,,kg,32.00,,,4,25,mass
+metro,wholesale_case,KAVA GRINGO 1 kg 6/1,,kg,38.90,,,6,1,mass
+metro,wholesale_case,"VODA 0,33 L 24/1",,kom,7.90,,,24,0.33,volume
+metro,wholesale_case,ULJE 1 L,15 L,L,25.04,,,15,1,volume
+metro,wholesale_case,1L ZVIJEZDA ULJE SUNCOKRET,15 L,L,25.04,,,15,1,volume
+metro,wholesale_case,TENA SUNCOKRETOVO ULJE 1 L,10 L,L,15.75,,,10,1,volume
+studenac,milk_sizeless,Mlijeko 1 L,,kom,1.09,,,1,1,volume
+spar,milk_sizeless,Mlijeko trajno,1.03 L,L,0.99,,,1,1.03,volume
+konzum,milk_sizeless,"MLIJEKO 0,2 ZBREGOV VINDIJA",,kom,0.63,,,1,1,piece
+lidl,milk_sizeless,Mlijeko,,L,1.05,,,1,1,volume
+kaufland,retail_measured,Rosa 1 L,1.031 L,L,0.75,,,1,1,volume
+kaufland,retail_measured,Ecover 1 L,1.1 L,L,9.59,,,1,1,volume
+konzum,retail_measured,Ariel 2 L,2.25 L,L,13.99,,,1,2,volume
+lidl,retail_measured,Milkland 1 L,"1,03",l (1 L),0.39,,,1,1,volume
+konzum,retail_measured,"Ledo grašak 2,5 kg",1 KG,kg,3.30,,,1,2.5,mass
+konzum,retail_measured,Belje brašno 25 kg,1 KG,kg,18.00,,,1,25,mass
+studenac,retail_measured,Brašno oštro 1/1 Ultra,1 KG,kg,0.65,,,1,1,mass
+spar,retail_measured,Kava barcaffe &go 1 kg,2 G,kg,39.99,19995,,1,1,mass
+konzum,retail_measured,Cortado 16/1 3PACK,0.3024 KG,kg,12.87,,,1,0.3024,mass
+spar,retail_measured,Franck čaj 50 g,2.5 G,g,3.25,,,1,0.05,mass
+spar,retail_measured,Kiselo mlijeko 200 g,1 KOM,kom,0.65,,,1,0.2,mass
+lidl,retail_measured,Suncokretovo ulje 1 L,20 G,g,1.29,,,1,1,volume
+kaufland,retail_measured,"Voda 0,33 L PET",,kom,0.39,,,1,0.33,volume
+bipa,retail_measured,ULJE 1 L,1,RL,2.99,,,1,1,volume
+spar,retail_measured,SECER 1 KG,1 KG,kg,1.99,,,1,1,mass
+mueller,piece_goods,Violeta 16 kom,,kom,3.45,,,1,16,piece
+konzum,piece_goods,VLAŽNE MARAMICE a 60,,kom,2.99,,,1,60,piece
+lidl,piece_goods,Vlažne maramice 99% vode,,bez (1 kom.),5.99,5.99,PAMPERS VLAŽNE MARAMICE 99% VODA 3X60 K. 180 K.,3,60,piece
+spar,loose_piece,Kruh,,KOM,0.99,,,1,1,piece
+spar,loose_piece,Kruh bijeli,,kom,1.20,,,1,1,piece
+spar,loose_mass,BANANA,1 KG,kg,1.89,,,1,1,mass
+spar,fail_closed,PAKIRANA HRANA I PIĆE,1,PZ,4.99,,,1,,
+konzum,fail_closed,PRAŠAK ZA PRANJE,,br. pranja,6.99,,,1,,
+spar,fail_closed,SVJETLO 230/1,,,12.90,,,1,,
+kaufland,fail_closed,CIJEV 2 x 1 m,,,3.50,,,1,,
