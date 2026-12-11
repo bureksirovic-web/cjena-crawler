@@ -544,13 +544,28 @@ def test_ddl_in_psql_module_and_migration_agree():
 # ---------------------------------------------------------------------------
 
 
+class _StubPhotoDB:
+    """Minimal async stand-in for the v2 pool used by the photo route's
+    licence lookup. ``licence`` is what a product_photo row would return;
+    None means "no row" (the route then falls back to license_for(source))."""
+
+    def __init__(self, licence: str | None = None):
+        self.licence = licence
+
+    async def fetchrow(self, query: str, *args: object) -> dict | None:
+        if self.licence is None:
+            return None
+        return {"licence": self.licence}
+
+
 @pytest.fixture
 def api_client(monkeypatch, tmp_path):
     """TestClient for the v2 router with PHOTO_ROOT pointed at tmp_path.
 
     Follows tests/test_api_basket_plan.py: the limiter is patched for
     headroom and settings are patched before the router is mounted. The
-    photo route is filesystem-only — no DB pool needed.
+    photo route streams files from PHOTO_ROOT but reads the licence string
+    from product_photo, so the v2 pool is stubbed (no real DB needed).
     """
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
@@ -561,6 +576,7 @@ def api_client(monkeypatch, tmp_path):
 
     monkeypatch.setattr(v2mod, "_limiter", SlidingWindowRateLimiter(1_000_000))
     monkeypatch.setattr(settings, "photo_root", str(tmp_path))
+    monkeypatch.setattr(v2mod, "_v2db", lambda: _StubPhotoDB())
     app = FastAPI()
     app.include_router(v2mod.router, prefix="/v2")
     return TestClient(app)
@@ -945,3 +961,107 @@ def test_safe_source_still_works(tmp_path):
     assert rec.path == tmp_path / "konzum-dpd_2" / f"{EAN}.png"
     assert rec.thumb_path == tmp_path / "thumb" / "konzum-dpd_2" / f"{EAN}.webp"
     assert rec.path.is_file() and rec.thumb_path.is_file()
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX round 5 (PR #395) — finding 1: the OFF licence string HARDCODED a
+# version ("CC-BY-SA 3.0"), but the changelog/migration describe OFF images
+# as plain "CC-BY-SA". A hardcoded version can give users the WRONG
+# attribution. The version must come from the image's actual OFF metadata
+# (the product page <meta itemprop="license">), never be baked in.
+# ---------------------------------------------------------------------------
+
+
+def test_off_image_license_has_no_hardcoded_version():
+    """The module-level OFF licence constant must NOT bake in a version —
+    the version is per-image metadata. A bare ``CC-BY-SA`` base is correct;
+    ``CC-BY-SA 3.0`` is the bug (it would mislabel a 4.0 image)."""
+    assert "3.0" not in OFF_IMAGE_LICENSE
+    assert "4.0" not in OFF_IMAGE_LICENSE
+    assert OFF_IMAGE_LICENSE.startswith("CC-BY-SA")
+
+
+def test_off_licence_from_metadata_parses_cc_version():
+    """The licence VERSION is parsed from the actual OFF metadata URL
+    (creativecommons.org/licenses/<code>/<version>/), not hardcoded."""
+    from crawler.store.photo_store import off_licence_from_metadata
+
+    lic = off_licence_from_metadata("https://creativecommons.org/licenses/by-sa/4.0/")
+    assert "4.0" in lic
+    assert lic.startswith("CC-BY-SA")
+
+
+def test_off_licence_from_metadata_without_url_is_versionless():
+    """No metadata URL (or an unparsable one) -> the versionless base, never
+    a fabricated version."""
+    from crawler.store.photo_store import off_licence_from_metadata
+
+    assert off_licence_from_metadata(None) == OFF_IMAGE_LICENSE
+    assert off_licence_from_metadata("") == OFF_IMAGE_LICENSE
+    assert (
+        off_licence_from_metadata("https://example.com/whatever") == OFF_IMAGE_LICENSE
+    )
+
+
+def test_fetch_stores_caller_supplied_licence(tmp_path):
+    """fetch() accepts the licence string resolved from the source's actual
+    metadata and stores it on the record (and would upsert it to the row)."""
+    routes = {"https://safe.example/x.png": _png_bytes()}
+    store = _store(tmp_path, _mock_transport(routes))
+    custom = "CC-BY-SA 4.0 (Open Food Facts); see https://creativecommons.org/licenses/by-sa/4.0/"
+    rec = store.fetch(EAN, OFF_SOURCE, "https://safe.example/x.png", licence=custom)
+    assert rec.licence == custom
+
+
+def test_fetch_default_licence_is_versionless_base(tmp_path):
+    """Without an explicit licence, fetch() falls back to the versionless
+    base — it must not invent a version."""
+    routes = {"https://safe.example/x.png": _png_bytes()}
+    store = _store(tmp_path, _mock_transport(routes))
+    rec = store.fetch(EAN, OFF_SOURCE, "https://safe.example/x.png")
+    assert rec.licence == OFF_IMAGE_LICENSE
+    assert "3.0" not in rec.licence
+
+
+def test_fetch_best_passes_per_source_licence(tmp_path):
+    """fetch_best() forwards a per-source licence map so the OFF candidate's
+    metadata-derived licence is the one stored."""
+    routes = {
+        "https://off.example/img/photo.jpg": _png_bytes(),
+    }
+    store = _store(tmp_path, _mock_transport(routes))
+    custom = "CC-BY-SA 4.0 (Open Food Facts); see https://creativecommons.org/licenses/by-sa/4.0/"
+    rec = store.fetch_best(
+        EAN,
+        {OFF_SOURCE: "https://off.example/img/photo.jpg"},
+        licences={OFF_SOURCE: custom},
+    )
+    assert rec is not None
+    assert rec.source == OFF_SOURCE
+    assert rec.licence == custom
+
+
+def test_photo_api_exposes_licence_header(api_client, tmp_path, monkeypatch):
+    """Luna round-5 finding 1: the photo route exposes the stored licence
+    with the photo (X-Photo-Licence). When product_photo has a row, the
+    route returns THAT licence (the metadata-derived version), not a
+    hardcoded guess."""
+    import service.routers.v2 as v2mod
+
+    _seed_thumb(tmp_path, EAN)
+    custom = "CC-BY-SA 4.0 (Open Food Facts); see https://creativecommons.org/licenses/by-sa/4.0/"
+    monkeypatch.setattr(v2mod, "_v2db", lambda: _StubPhotoDB(custom))
+    r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "thumb"})
+    assert r.status_code == 200, r.text
+    assert r.headers.get("x-photo-licence") == custom
+
+
+def test_photo_api_licence_header_falls_back_without_db_row(api_client, tmp_path):
+    """No product_photo row (or DB unreachable) -> the route still serves the
+    photo and falls back to the versionless base licence, never a fabricated
+    version."""
+    _seed_thumb(tmp_path, EAN)
+    r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "thumb"})
+    assert r.status_code == 200, r.text
+    assert r.headers.get("x-photo-licence") == OFF_IMAGE_LICENSE
+    assert "3.0" not in r.headers.get("x-photo-licence", "")

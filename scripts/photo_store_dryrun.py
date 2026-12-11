@@ -35,9 +35,9 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
-import re
 import sys
 from collections import Counter
+from html.parser import HTMLParser
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -53,24 +53,62 @@ from crawler.store.photo_store import (  # noqa: E402
     PHOTO_UPSERT_SQL,
     PhotoStore,
     is_valid_ean,
+    off_licence_from_metadata,
 )
 
 OFF_PRODUCT_URL = "https://world.openfoodfacts.org/product/{ean}"
 
-# The OFF product page carries the product image in <meta name="x:image">.
-# (og:image is sometimes the OFF logo, not the product image — issue #388
-# probe 2026-12-11.) Attribute order is handled defensively.
-_X_IMAGE_PATTERNS = (
-    re.compile(r'<meta[^>]*name="x:image"[^>]*content="([^"]+)"'),
-    re.compile(r'<meta[^>]*content="([^"]+)"[^>]*name="x:image"'),
-)
+
+class _OFFMetaParser(HTMLParser):
+    """Pull the product-image and licence URLs out of an OFF product page.
+
+    The page carries the product image in ``<meta name="x:image">`` (og:image
+    is sometimes the OFF logo, not the product image — issue #388 probe
+    2026-12-11) and the image licence in ``<meta itemprop="license">``.
+
+    Matching is done with an HTML parser, NOT regex: attribute names are
+    compared case-insensitively (HTMLParser lower-cases them and we lower-case
+    the values) and any quoting style is accepted. The old double-quoted,
+    lower-case-only regexes silently reported "no image" for valid
+    single-quoted or differently-cased attributes (Luna FIX round 5, PR #395
+    finding 2). Attribute order is irrelevant to a parser.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.image_url: str | None = None
+        self.licence_url: str | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag != "meta":
+            return
+        attr = {name.lower(): (value or "") for name, value in attrs}
+        content = attr.get("content", "")
+        if not content:
+            return
+        if attr.get("name", "").lower() == "x:image" and self.image_url is None:
+            self.image_url = content
+        if attr.get("itemprop", "").lower() == "license" and self.licence_url is None:
+            self.licence_url = content
 
 
-def resolve_off_image_url(ean: str, http: LocatorHttp) -> str | None:
-    """Return the OFF product-image URL for ``ean``, or None if OFF has none.
+def parse_off_meta(html: str) -> tuple[str | None, str | None]:
+    """Return ``(image_url, licence_url)`` parsed from an OFF product page;
+    either is None when the page does not carry that meta."""
+    parser = _OFFMetaParser()
+    parser.feed(html)
+    return parser.image_url, parser.licence_url
+
+
+def resolve_off_metadata(ean: str, http: LocatorHttp) -> tuple[str, str | None] | None:
+    """Return ``(image_url, licence_url)`` for ``ean``, or None if OFF has no
+    image for it.
 
     Fetches the OFF product page (robots + throttle enforced by LocatorHttp)
-    and extracts the ``x:image`` meta. A 404 / no-image page yields None.
+    and parses the ``x:image`` and ``license`` metas. A 404 / no-image page
+    yields None. The licence URL is the image's ACTUAL licence metadata, used
+    downstream so the stored version is never hardcoded (Luna FIX round 5,
+    PR #395 finding 1).
     """
     url = OFF_PRODUCT_URL.format(ean=ean)
     try:
@@ -80,11 +118,20 @@ def resolve_off_image_url(ean: str, http: LocatorHttp) -> str | None:
         return None
     if resp.status_code != 200:
         return None
-    for pattern in _X_IMAGE_PATTERNS:
-        m = pattern.search(resp.text)
-        if m:
-            return m.group(1)
-    return None
+    image_url, licence_url = parse_off_meta(resp.text)
+    if image_url is None:
+        return None
+    return image_url, licence_url
+
+
+def resolve_off_image_url(ean: str, http: LocatorHttp) -> str | None:
+    """Return the OFF product-image URL for ``ean``, or None if OFF has none.
+
+    Thin wrapper over :func:`resolve_off_metadata` for callers that only need
+    the image URL.
+    """
+    result = resolve_off_metadata(ean, http)
+    return result[0] if result is not None else None
 
 
 def read_eans(csv_path: Path, limit: int | None) -> list[str]:
@@ -175,12 +222,18 @@ def main() -> int:
     try:
         for ean in read_eans(Path(args.csv), args.max_scan):
             scanned += 1
-            image_url = resolve_off_image_url(ean, http)
-            if image_url is None:
+            metadata = resolve_off_metadata(ean, http)
+            if metadata is None:
                 no_image += 1
                 continue
+            image_url, licence_url = metadata
+            # Derive the licence from the image's ACTUAL OFF metadata so the
+            # stored version is never hardcoded (Luna FIX round 5, PR #395
+            # finding 1). Falls back to the versionless base when the page
+            # carries no parsable licence meta.
+            licence = off_licence_from_metadata(licence_url)
             try:
-                rec = store.fetch(ean, OFF_SOURCE, image_url)
+                rec = store.fetch(ean, OFF_SOURCE, image_url, licence=licence)
             except Exception as exc:  # noqa: BLE001 - dry run reports, never aborts
                 print(f"  {ean}: store failed ({exc})", file=sys.stderr)
                 continue

@@ -70,7 +70,12 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, BeforeValidator, Field
 
 from common.barcodes import global_ean_key, normalize_barcode
-from crawler.store.photo_store import find_stored_photo, find_stored_thumb, is_valid_ean
+from crawler.store.photo_store import (
+    find_stored_photo,
+    find_stored_thumb,
+    is_valid_ean,
+    license_for,
+)
 from service import osm_municipality
 from service.basket_lines import BasketLinesRequest, basket_lines_response
 from service.basket_opt import StorePrices, optimize_basket
@@ -4157,6 +4162,29 @@ _PHOTO_MEDIA_TYPES = {
 }
 
 
+async def _photo_licence(ean: str, source: str) -> str:
+    """Attribution string for a stored photo, read from product_photo.
+
+    The photo route streams the file from PHOTO_ROOT, but the licence (and
+    its version) lives in the product_photo row written at fetch time from
+    the image's ACTUAL source metadata. Falls back to :func:`license_for` —
+    the versionless base for OFF — when there is no row or the DB is
+    unreachable, so a photo always serves with a correct attribution and
+    never a fabricated version (Luna FIX round 5, PR #395 finding 1).
+    """
+    try:
+        row = await _v2db().fetchrow(
+            "SELECT licence FROM public.product_photo WHERE ean = $1 AND source = $2",
+            ean,
+            source,
+        )
+        if row is not None and row["licence"]:
+            return row["licence"]
+    except Exception:  # noqa: BLE001 - attribution must never break the photo
+        pass
+    return license_for(source)
+
+
 @router.get(
     "/products/{ean}/photo",
     summary="Product photo for an EAN (public)",
@@ -4170,14 +4198,17 @@ async def product_photo(
 ) -> Response:
     """Stream the stored product photo for an EAN (issue #388, epic #306).
 
-    Thin route: the files under PHOTO_ROOT are the source of truth. Both
+    The files under PHOTO_ROOT are the source of truth for the IMAGE. Both
     sizes prefer the OFF source and never show different product photos by
     size (Luna FIX round 3, PR #395 finding 1): size=thumb uses
     crawler.store.photo_store.find_stored_thumb (per-source thumbs, OFF
     preferred) and size=full uses find_stored_photo (OFF preferred). 404
-    when no photo is stored for the EAN. Photos are fetched and indexed by
-    the shared helper (crawler/store/photo_store.py) into the product_photo
-    table; the web display on cards/search rows is hr#1392.
+    when no photo is stored for the EAN. The attribution (X-Photo-Licence)
+    is read from the product_photo row, so the licence version stored from
+    the image's actual metadata travels with the photo (Luna FIX round 5,
+    PR #395 finding 1). Photos are fetched and indexed by the shared helper
+    (crawler/store/photo_store.py); the web display on cards/search rows is
+    hr#1392.
     """
     key = normalize_barcode(ean) or ean
     # Validate the EAN before touching the filesystem (Luna FIX, PR #395
@@ -4192,11 +4223,19 @@ async def product_photo(
         path = find_stored_photo(root, key)
     if path is None:
         raise HTTPException(status_code=404, detail=f"No photo stored for EAN {ean}")
+    # Per-source layout: <root>/<source>/<ean>.* and <root>/thumb/<source>/
+    # <ean>.webp — so the immediate parent directory name is the source for
+    # BOTH sizes.
+    source = path.parent.name
+    licence = await _photo_licence(key, source)
     media_type = _PHOTO_MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
     return FileResponse(
         path,
         media_type=media_type,
-        headers={"Cache-Control": "public, max-age=86400"},
+        headers={
+            "Cache-Control": "public, max-age=86400",
+            "X-Photo-Licence": licence,
+        },
     )
 
 

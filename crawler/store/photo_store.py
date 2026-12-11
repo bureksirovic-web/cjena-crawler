@@ -51,12 +51,45 @@ logger = logging.getLogger(__name__)
 #: Source label for Open Food Facts photos (the ``source`` column value).
 OFF_SOURCE = "off"
 
-#: License string for OFF photos. Product images on Open Food Facts are
-#: CC-BY-SA; attribution must travel with the file (issue #388 item 4).
-#: Same wording as scripts/off_import.py IMAGE_LICENSE.
+#: Versionless base licence string for OFF photos. Product images on Open
+#: Food Facts are CC-BY-SA; attribution must travel with the file (issue
+#: #388 item 4). The VERSION is deliberately NOT baked in here: each image's
+#: actual licence version lives in the OFF product-page metadata
+#: (``<meta itemprop="license">``), and :func:`off_licence_from_metadata`
+#: derives the precise string from it. Hardcoding a version (e.g. "3.0")
+#: would mislabel images licensed under a different version (Luna FIX round
+#: 5, PR #395 finding 1).
 OFF_IMAGE_LICENSE = (
-    "CC-BY-SA 3.0 (Open Food Facts); see https://world.openfoodfacts.org/data"
+    "CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data"
 )
+
+#: Matches a Creative Commons licence URL path, e.g.
+#: ``https://creativecommons.org/licenses/by-sa/4.0/`` -> ("by-sa", "4.0").
+_CC_LICENSE_URL_RE = re.compile(
+    r"creativecommons\.org/licenses/([a-z0-9-]+)/(\d+(?:\.\d+)?)", re.IGNORECASE
+)
+
+
+def off_licence_from_metadata(license_url: str | None) -> str:
+    """Licence string for an OFF image from its ACTUAL metadata URL.
+
+    ``license_url`` is the ``content`` of the OFF product page's
+    ``<meta itemprop="license">`` (a creativecommons.org/licenses/<code>/
+    <version>/ URL). When it names CC-BY-SA, the returned string carries the
+    real version; otherwise (missing / unparsable / a different licence) we
+    fall back to the versionless :data:`OFF_IMAGE_LICENSE` base and never
+    invent a version (Luna FIX round 5, PR #395 finding 1).
+    """
+    if not license_url:
+        return OFF_IMAGE_LICENSE
+    match = _CC_LICENSE_URL_RE.search(license_url)
+    if match is None:
+        return OFF_IMAGE_LICENSE
+    code, version = match.group(1).lower(), match.group(2)
+    if code != "by-sa":
+        return OFF_IMAGE_LICENSE
+    return f"CC-BY-SA {version} (Open Food Facts); see {license_url}"
+
 
 #: License string for chain page photos. Chain imagery stays the chain's
 #: property; we store it for display inside the family-gated app only
@@ -321,8 +354,15 @@ class PhotoStore:
         url: str,
         *,
         force: bool = False,
+        licence: str | None = None,
     ) -> PhotoRecord:
         """Store the photo at ``url`` for ``ean`` from ``source``.
+
+        ``licence`` is the attribution string resolved from the source's
+        ACTUAL metadata (for OFF, :func:`off_licence_from_metadata`); when
+        omitted the record falls back to :func:`license_for` (the versionless
+        base for OFF). The version is never hardcoded (Luna FIX round 5,
+        PR #395 finding 1).
 
         Raises:
             PhotoStoreError: bad EAN/source, unparsable image bytes, or a
@@ -352,6 +392,10 @@ class PhotoStore:
         path = self.original_path(source, ean, ext)
         thumb = self.thumb_path(ean, source)
         existing_sha = _file_sha256(path) if path.is_file() else None
+        # The caller-supplied licence (resolved from the source's actual
+        # metadata) wins; otherwise fall back to the versionless base. The
+        # version is never hardcoded (Luna FIX round 5, PR #395 finding 1).
+        resolved_licence = licence if licence else license_for(source)
 
         if existing_sha is not None and not force:
             # Cache hit: never re-download a photo already on disk. But an
@@ -365,7 +409,9 @@ class PhotoStore:
             self._append_progress(
                 ean, source, url, existing_sha, path, thumb, cached=True
             )
-            return self._record_from_file(ean, source, url, path, thumb, cached=True)
+            return self._record_from_file(
+                ean, source, url, path, thumb, cached=True, licence=resolved_licence
+            )
 
         resp = self._http.get(url)  # robots + throttle + retry; raises above
         data = resp.content
@@ -377,7 +423,9 @@ class PhotoStore:
             if not self._thumb_is_valid(thumb):
                 self._write_thumb_from_file(path, thumb)
             self._append_progress(ean, source, url, sha, path, thumb, cached=True)
-            return self._record_from_file(ean, source, url, path, thumb, cached=True)
+            return self._record_from_file(
+                ean, source, url, path, thumb, cached=True, licence=resolved_licence
+            )
 
         # Luna FIX (PR #395 round 2): generate + validate the thumbnail
         # BEFORE committing the original. If thumb generation fails, the
@@ -393,14 +441,20 @@ class PhotoStore:
             sha256=sha,
             width=width,
             height=height,
-            licence=license_for(source),
+            licence=resolved_licence,
             path=path,
             thumb_path=thumb,
             fetched_at=datetime.now().astimezone(),
             cached=False,
         )
 
-    def fetch_best(self, ean: str, candidates: dict[str, str]) -> PhotoRecord | None:
+    def fetch_best(
+        self,
+        ean: str,
+        candidates: dict[str, str],
+        *,
+        licences: dict[str, str] | None = None,
+    ) -> PhotoRecord | None:
         """Store the best available photo for ``ean`` (issue #388 item 4).
 
         ``candidates`` maps source -> image URL. Sources are tried in
@@ -408,13 +462,20 @@ class PhotoStore:
         order; the first source that yields a photo wins. A source that is
         robots-blocked, 404s or serves unparsable bytes falls through to
         the next candidate. Returns None when no candidate yields a photo.
+
+        ``licences`` (optional) maps source -> the attribution string
+        resolved from that source's ACTUAL metadata (for OFF,
+        :func:`off_licence_from_metadata`); it is forwarded to
+        :meth:`fetch` so the stored row carries the real licence version
+        (Luna FIX round 5, PR #395 finding 1).
         """
         ordered = [s for s in SOURCE_PRIORITY if s in candidates]
         ordered += [s for s in candidates if s not in SOURCE_PRIORITY]
         for source in ordered:
             url = candidates[source]
+            lic = licences.get(source) if licences else None
             try:
-                return self.fetch(ean, source, url)
+                return self.fetch(ean, source, url, licence=lic)
             except (LocatorError, PhotoStoreError) as exc:
                 logger.info(
                     "photo: %s source %s unavailable (%s); trying next candidate",
@@ -485,6 +546,7 @@ class PhotoStore:
         thumb: Path,
         *,
         cached: bool,
+        licence: str | None = None,
     ) -> PhotoRecord:
         sha = _file_sha256(path)
         assert sha is not None
@@ -500,7 +562,7 @@ class PhotoStore:
             sha256=sha,
             width=width,
             height=height,
-            licence=license_for(source),
+            licence=licence if licence else license_for(source),
             path=path,
             thumb_path=thumb,
             fetched_at=datetime.now().astimezone(),
