@@ -475,6 +475,10 @@ async def _town_store_rows(town_id: int) -> list[dict[str, Any]]:
         SELECT DISTINCT ON (mapping.store_id)
                mapping.store_id, (mapping.town_id <> $1) AS nearby,
                member.name AS town_name,
+               -- cjena-crawler#274: store_code is the final tie-break of the
+               -- chain-representative selection (nearest, then cheaper, then
+               -- store_code). Additive key; consumers read it defensively.
+               s.code AS store_code,
                CASE WHEN mapping.town_id <> $1 THEN earth_distance(
                    COALESCE(s.earth_point, ll_to_earth(member.lat, member.lon)),
                    ll_to_earth(picked.lat, picked.lon)
@@ -1124,6 +1128,19 @@ def _per_piece_evidence(rows: list[dict[str, Any]]) -> tuple[bool, bool]:
     return independent, seen_signature
 
 
+def _representative_distance(
+    store_id: int, locations: dict[int, dict[str, Any]]
+) -> float:
+    """Sort distance for the chain representative (cjena-crawler#274).
+
+    Unknown distance — a store without coordinates whose town has no centroid
+    either — sorts LAST (math.inf), never 0: an unknown distance must not read
+    as "nearest". Known distances pass through unchanged.
+    """
+    meters = locations.get(store_id, {}).get("distance_m")
+    return float(meters) if meters is not None else math.inf
+
+
 def _aggregate_chains(
     cps: list[dict[str, Any]],
     latest_rows: list[dict[str, Any]],
@@ -1329,15 +1346,41 @@ def _aggregate_chains(
             "reference_price_date": ref_date.isoformat() if ref_date else None,
         }
         if locations is not None:
-            representative = min(
-                (r for r in rows if r["eff_price"] is not None),
-                key=lambda r: (
-                    r["eff_price"],
-                    bool(locations.get(r["store_id"], {}).get("nearby")),
-                    r["store_id"],
-                ),
-                default=rows[0],
-            )
+            # cjena-crawler#274 (RC1-T1c, Astra B4): the representative must
+            # keep the 'nearest' label honest. When any priced branch is a
+            # fellow-settlement (nearby) store, the representative is the
+            # NEAREST priced branch — not the cheapest one, which is what the
+            # pre-#274 rule picked and could mislabel the offer. Tie-breaks:
+            # cheaper price first, then store_code (deterministic across
+            # chains). A branch whose distance is unknown (no store
+            # coordinates and no town centroid) sorts LAST — an unknown
+            # distance must never read as 0 km ("nearest"). With no priced
+            # nearby branch, the historical cheapest-representative rule
+            # stands unchanged (towns win price ties).
+            priced = [r for r in rows if r["eff_price"] is not None]
+            nearby_priced = [
+                r for r in priced if locations.get(r["store_id"], {}).get("nearby")
+            ]
+            if nearby_priced:
+                representative = min(
+                    nearby_priced,
+                    key=lambda r: (
+                        _representative_distance(r["store_id"], locations),
+                        r["eff_price"],
+                        str(locations.get(r["store_id"], {}).get("store_code") or ""),
+                        r["store_id"],
+                    ),
+                )
+            else:
+                representative = min(
+                    priced,
+                    key=lambda r: (
+                        r["eff_price"],
+                        bool(locations.get(r["store_id"], {}).get("nearby")),
+                        r["store_id"],
+                    ),
+                    default=rows[0],
+                )
             row.update(_offer_location(locations.get(representative["store_id"], {})))
         if history_by_cp is not None:
             row["akcija"] = _chain_akcija(rows, history_by_cp)
