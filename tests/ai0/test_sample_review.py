@@ -25,6 +25,7 @@ Pure data in, pure data out — no DB, no network, no clock.
 
 from __future__ import annotations
 
+import json
 from fractions import Fraction
 from typing import Any
 
@@ -153,6 +154,37 @@ def test_packet_projection_drops_free_text() -> None:
     assert "reviewer_note" not in PUBLISHABLE_FIELDS
 
 
+def test_packet_drops_nested_prose_in_allowed_fields() -> None:
+    """Luna finding 2 on #394: the allowlist must project NESTED
+    structures against their own closed schemas. Prose nested inside an
+    allowed field (pack.notes, variant.komentar) or a non-string list
+    entry must be dropped — the publishable projection may not carry
+    unapproved nested keys."""
+    proposal = {
+        "normalised_name": "mlijeko",
+        "pack": {
+            "qty": 1,
+            "unit": "l",
+            "multipack": None,
+            "notes": "odličan proizvod",  # nested prose — banned
+        },
+        "variant": {"washes": 3, "komentar": "divan"},  # nested prose — banned
+        "staple_bucket_tag": None,
+        "product_kind": "dairy",
+        "synonyms": ["mlijeko", {"nested": "prose"}],  # non-string — banned
+        "brand_aliases": [],
+    }
+    entry = make_entry("konzum", "mliječni proizvodi", 0.95, "x-2", proposal=proposal)
+    packet = make_packet([entry], rate=1.0, seed=5)
+    record = json.loads(packet.jsonl)
+    pub = record["publishable"]
+    assert set(pub["pack"]) == {"qty", "unit", "multipack"}
+    assert set(pub["variant"]) == {"washes"}
+    assert pub["synonyms"] == ["mlijeko"]
+    assert "odličan" not in json.dumps(pub, ensure_ascii=False)
+    assert "divan" not in json.dumps(pub, ensure_ascii=False)
+
+
 def test_packet_malformed_entry_fails_closed() -> None:
     """An entry without a stratum or confidence is a ValueError, never a
     silently dropped item."""
@@ -219,34 +251,73 @@ def test_gate_keeps_publishable_and_nonpublishable_strata_apart() -> None:
 
 def test_gate_voids_approval_when_artifact_bytes_changed() -> None:
     """[B25]: approval binds to the exact artifact sha256. A decision
-    whose bound digest no longer matches the current artifact digest is
+    whose bound digest no longer matches the trusted packet digest is
     VOID — it counts as not accepted (98 accepted but 1 voided approval
-    in a 99-item stratum = 98/99 < 98 % → no publish)."""
+    in a 100-item stratum = 98 % → publishes; the voided item is not in
+    the publishable output)."""
     dec = [{"stratum": "konzum|x", "accepted": True} for _ in range(98)]
     dec.append(
         {
             "stratum": "konzum|x",
             "accepted": True,
             "bound_sha256": "a" * 64,  # approved against old bytes
-            "artifact_sha256": "b" * 64,  # current bytes differ
         }
     )
     dec.append({"stratum": "konzum|x", "accepted": False})
     # 98 valid accepts + 1 voided + 1 rejected = 98/100 reviewed with a
     # VALID approval -> exactly 98 % -> publishes, and the voided item is
     # not in the publishable output.
-    result = gate(dec)
+    result = gate(dec, packet_sha256="b" * 64)
     assert list(result) == ["konzum|x"]
     assert len(result["konzum|x"]) == 98
 
 
-def test_gate_empty_input_publishes_nothing() -> None:
-    assert gate([]) == {}
+def test_gate_voids_self_reported_digest_pair() -> None:
+    """Luna finding 1 on #394: a digest binding must not be
+    self-reported. A decision whose ``bound_sha256`` and ``artifact_sha256``
+    match EACH OTHER but differ from the trusted packet digest must be
+    VOIDED — otherwise an approval survives a changed artifact by simply
+    supplying the new digest in both fields."""
+    dec = [{"stratum": "konzum|x", "accepted": True} for _ in range(97)]
+    dec.append(
+        {
+            "stratum": "konzum|x",
+            "accepted": True,
+            "bound_sha256": "a" * 64,  # self-reported pair, matches itself
+            "artifact_sha256": "a" * 64,  # but NOT the trusted packet digest
+        }
+    )
+    dec.append({"stratum": "konzum|x", "accepted": False})
+    dec.append({"stratum": "konzum|x", "accepted": False})
+    # 97 valid + 1 voided self-report + 2 rejected = 97/100 < 98 % -> no publish.
+    assert gate(dec, packet_sha256="b" * 64) == {}
+    # Positive control: the SAME bound decision with bound == trusted
+    # digest stands (98/100 = 98 % -> publishes).
+    dec[97]["bound_sha256"] = "b" * 64
+    dec[97]["artifact_sha256"] = "b" * 64
+    result = gate(dec, packet_sha256="b" * 64)
+    assert list(result) == ["konzum|x"]
+    assert len(result["konzum|x"]) == 98
 
 
-def test_gate_unbound_approval_stands() -> None:
-    """A decision with no digest binding at all (legacy) is not voided —
-    only a MISMATCHED binding voids approval."""
+def test_gate_bound_approval_without_trusted_digest_voids() -> None:
+    """[B25] fail-closed: a bound approval whose trusted packet digest
+    was never supplied to ``gate`` cannot be verified -> VOID (the
+    operator must pass the packet's sha256)."""
+    dec = [{"stratum": "s|x", "accepted": True} for _ in range(97)]
+    dec.append({"stratum": "s|x", "accepted": True, "bound_sha256": "c" * 64})
+    dec.append({"stratum": "s|x", "accepted": False})
+    dec.append({"stratum": "s|x", "accepted": False})
+    assert gate(dec) == {}  # no packet_sha256 -> the bound approval voids
+
+
+def test_gate_unbound_legacy_approvals_still_stand() -> None:
+    """Decisions with NO binding fields at all (legacy) are not voided —
+    only a bound-but-unverifiable or bound-and-mismatched approval is."""
     dec = [{"stratum": "s|x", "accepted": True} for _ in range(98)]
     dec.append({"stratum": "s|x", "accepted": False})
     assert list(gate(dec)) == ["s|x"]
+
+
+def test_gate_empty_input_publishes_nothing() -> None:
+    assert gate([]) == {}

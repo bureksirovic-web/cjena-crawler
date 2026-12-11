@@ -17,12 +17,26 @@ the HUMAN-REVIEW layer on top of it:
 
 Amendment [B25] (overrides the spec where they differ)
 ------------------------------------------------------
-Publishable fields are a CLOSED allowlist (:data:`PUBLISHABLE_FIELDS`):
-pack/unit/multipack/count numbers, bucket tag from the fixed registry,
-clean branch name, synonyms/aliases each validated as a token set (the
-validator's rules 1–10 already guarantee the token provenance). NO
-free-text notes or Croatian prose are publishable: every proposal in the
-packet is projected onto the allowlist before it is written.
+Publishable fields are a CLOSED allowlist (:data:`PUBLISHABLE_FIELDS`),
+projected at TWO levels (Luna finding 2 on #394): top-level keys are
+filtered against the allowlist, AND nested structures are projected
+against their own closed schemas read from ``scripts/ai0/schema.json``
+(``pack`` keeps only qty/unit/multipack; ``variant`` keeps only its
+schema keys; list fields keep only string entries; scalar fields keep
+only strings). Prose or unapproved fields nested INSIDE an allowed
+field are dropped — a self-consistent ``pack`` cannot smuggle a
+``notes`` key through. Free-text notes and Croatian prose are NOT
+publishable.
+
+Review approval binds to the exact artifact (amendment [B25], Luna
+finding 1 on #394): the binding is NOT self-reported. ``gate`` takes the
+TRUSTED packet digest (``packet_sha256``, the ``Packet.sha256`` of the
+packet the reviewer actually saw) and compares every ``bound_sha256``
+decision against it. A decision whose bound digest differs from the
+trusted digest — or a bound decision when no trusted digest was
+supplied — is VOID (fail-closed). A changed byte voids approval, and an
+approval cannot survive a changed artifact by supplying the new digest
+in its own fields.
 
 Determinism: ``make_packet(..., seed=s)`` is a pure function of its
 inputs — same seed → same packet bytes (JSONL, markdown, sha256). With
@@ -41,10 +55,12 @@ dropped.
 
 ``decisions`` is an iterable of mappings with ``stratum`` (the
 ``"chain|category"`` key :func:`make_packet` emits) and a boolean
-``accepted``. Amendment [B25] binding: a decision may carry
-``bound_sha256`` (the artifact digest it was approved against) and
-``artifact_sha256`` (the current digest); a mismatch — or a binding with
-no current digest to check against — voids the approval.
+``accepted``. Amendment [B25] binding (Luna finding 1 on #394): a
+decision may carry ``bound_sha256`` — the digest of the packet artifact
+its approval was granted against. :func:`gate` takes the TRUSTED packet
+digest (``packet_sha256``) and voids any bound decision whose digest
+differs from it, or when no trusted digest was supplied (fail-closed).
+The decision's own fields are never trusted as the binding target.
 """
 
 from __future__ import annotations
@@ -55,6 +71,7 @@ import random
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
+from pathlib import Path
 from typing import Any
 
 from scripts.ai0.validate import batch_sha256
@@ -72,6 +89,9 @@ __all__ = [
 
 #: Stamp recorded on every review packet (approval binds to the artifact).
 SAMPLE_REVIEW_VERSION = "1"
+
+_SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
+_SCHEMA_CACHE: dict[str, Any] | None = None
 
 #: Default random-sample rate per stratum: 2 %.
 DEFAULT_RATE = 0.02
@@ -198,13 +218,67 @@ def _parse_entry(entry: object, index: int) -> dict[str, Any]:
     }
 
 
+def _schema() -> dict[str, Any]:
+    """Read scripts/ai0/schema.json — the single source of truth for the
+    nested closed schemas (same file validate.py reads)."""
+    global _SCHEMA_CACHE
+    if _SCHEMA_CACHE is None:
+        _SCHEMA_CACHE = json.loads(_SCHEMA_PATH.read_text(encoding="utf-8"))
+    return _SCHEMA_CACHE
+
+
+# [B25] Luna finding 2 on #394: the allowlist projects at TWO levels.
+# Top-level keys are filtered against PUBLISHABLE_FIELDS; nested values
+# are filtered against their own closed shapes, read from schema.json:
+# ``pack``/``variant`` keep only their schema keys, list fields keep only
+# string entries, scalar fields keep only strings (or null). Anything
+# else nested inside an allowed field is prose and is dropped.
+_LIST_FIELDS: frozenset[str] = frozenset(
+    {"synonyms", "brand_aliases", "branch_names", "search_exclusions"}
+)
+_NESTED_DICT_FIELDS: frozenset[str] = frozenset({"pack", "variant"})
+_SCALAR_FIELDS: frozenset[str] = frozenset(
+    {"normalised_name", "brand", "category", "staple_bucket_tag", "product_kind"}
+)
+
+
 def _project_publishable(proposal: Mapping[str, Any] | None) -> dict[str, Any]:
-    """[B25]: project a proposal onto the CLOSED allowlist. Any key
-    outside the allowlist (free-text notes, Croatian prose) is dropped —
-    it is not publishable."""
+    """[B25]: project a proposal onto the CLOSED allowlist — at BOTH the
+    top level and inside nested structures (Luna finding 2 on #394).
+
+    Top level: only :data:`PUBLISHABLE_FIELDS` keys survive. Nested:
+    ``pack``/``variant`` keep only their schema.json keys; list fields
+    keep only string entries; scalar fields keep only strings or null.
+    Free-text notes or Croatian prose nested INSIDE an allowed field are
+    dropped — a self-consistent ``pack`` cannot smuggle a ``notes`` key
+    through. A field whose value has the wrong shape entirely is dropped
+    too (fail-closed): the projection never carries unapproved content.
+    """
     if proposal is None:
         return {}
-    return {key: value for key, value in proposal.items() if key in PUBLISHABLE_FIELDS}
+    schema = _schema()
+    projected: dict[str, Any] = {}
+    for key, value in proposal.items():
+        if key not in PUBLISHABLE_FIELDS:
+            continue  # top-level free text / unapproved field
+        if key in _NESTED_DICT_FIELDS:
+            if not isinstance(value, Mapping):
+                continue  # wrong shape entirely — drop, fail-closed
+            allowed = set(schema["properties"][key]["properties"])
+            projected[key] = {
+                sub: sub_value for sub, sub_value in value.items() if sub in allowed
+            }
+        elif key in _LIST_FIELDS:
+            if not isinstance(value, list):
+                continue
+            entries = [entry for entry in value if isinstance(entry, str)]
+            if entries:
+                projected[key] = entries
+        elif key in _SCALAR_FIELDS:
+            if isinstance(value, str) or value is None:
+                projected[key] = value
+        # A PUBLISHABLE_FIELDS key with an unrecognised shape is dropped.
+    return projected
 
 
 def _in_band(confidence: float) -> bool:
@@ -311,37 +385,58 @@ def make_packet(
     )
 
 
-def _decision_binding_ok(decision: Mapping[str, Any]) -> bool:
-    """[B25]: review approval binds to the exact artifact. A decision
-    carrying ``bound_sha256`` is valid only when ``artifact_sha256`` is
-    present and EQUAL — a changed byte (or a missing current digest)
-    voids the approval. A decision with no binding at all is not voided
-    (legacy decisions)."""
+def _decision_binding_ok(
+    decision: Mapping[str, Any], trusted_digest: str | None
+) -> bool:
+    """[B25] Luna finding 1 on #394: the digest binding is NOT
+    self-reported. A decision carrying ``bound_sha256`` (the artifact
+    digest its approval was granted against) is valid only when the
+    TRUSTED packet digest passed into :func:`gate` equals it. A bound
+    decision with no trusted digest to check against is VOID
+    (fail-closed) — a decision whose own fields claim any digest is
+    never its own proof. A decision with no binding at all is not voided
+    (legacy, unbound decisions)."""
     if "bound_sha256" not in decision:
         return True
     bound = decision.get("bound_sha256")
-    current = decision.get("artifact_sha256")
     return (
         isinstance(bound, str)
-        and isinstance(current, str)
-        and bound == current
         and bound != ""
+        and isinstance(trusted_digest, str)
+        and trusted_digest != ""
+        and bound == trusted_digest
     )
 
 
-def gate(decisions: Iterable[Mapping[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+def gate(
+    decisions: Iterable[Mapping[str, Any]],
+    packet_sha256: str | None = None,
+) -> dict[str, list[dict[str, Any]]]:
     """The ≥98 % stratum publish gate.
 
+    ``packet_sha256`` is the TRUSTED digest of the review packet the
+    decisions were made against (``Packet.sha256``). Amendment [B25]
+    (Luna finding 1 on #394): every ``bound_sha256`` decision is compared
+    against this trusted digest — a self-reported pair of matching fields
+    on the decision itself proves nothing. A bound decision that differs
+    from the trusted digest, or that arrives with no trusted digest at
+    all, is VOID and counts as not accepted.
+
     Returns ``publishable_strata``: a mapping (sorted by stratum key) of
-    the strata that pass the gate to the list of their ACCEPTED
-    decisions — rejected items never publish, and approvals voided by a
-    changed artifact digest (``bound_sha256`` ≠ ``artifact_sha256``)
+    the strata that pass the gate to the list of their ACCEPTED, binding-
+    valid decisions — rejected items never publish, and voided approvals
     never publish either. The comparison is exact rational arithmetic:
     a stratum publishes only when ``accepted / total >= 98/100`` — at
     the boundary 97.9 % does NOT publish and 98.0 % MUST. A stratum with
     no reviewed items cannot publish (fail-closed). Malformed decisions
     raise ``ValueError``.
     """
+    if packet_sha256 is not None and (
+        not isinstance(packet_sha256, str) or not packet_sha256.strip()
+    ):
+        raise ValueError(
+            f"packet_sha256 must be a non-empty string or null, got {packet_sha256!r}"
+        )
     grouped: dict[str, list[dict[str, Any]]] = {}
     for index, decision in enumerate(decisions):
         if not isinstance(decision, Mapping):
@@ -360,15 +455,11 @@ def gate(decisions: Iterable[Mapping[str, Any]]) -> dict[str, list[dict[str, Any
     for stratum in sorted(grouped):
         items = grouped[stratum]
         total = len(items)
-        valid_accepts = sum(
-            1
+        valid = [
+            item
             for item in items
-            if item["accepted"] is True and _decision_binding_ok(item)
-        )
-        if total > 0 and Fraction(valid_accepts, total) >= GATE_THRESHOLD:
-            publishable[stratum] = [
-                item
-                for item in items
-                if item["accepted"] is True and _decision_binding_ok(item)
-            ]
+            if item["accepted"] is True and _decision_binding_ok(item, packet_sha256)
+        ]
+        if total > 0 and Fraction(len(valid), total) >= GATE_THRESHOLD:
+            publishable[stratum] = valid
     return publishable
