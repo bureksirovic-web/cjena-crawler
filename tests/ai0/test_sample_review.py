@@ -413,6 +413,30 @@ def _jsonl_records(packet: Any) -> list[dict[str, Any]]:
     return [json.loads(line) for line in packet.jsonl.strip().splitlines()]
 
 
+def test_packet_escapes_untrusted_chain_and_category_in_markdown() -> None:
+    """Luna finding on #394 (head 3b531aa): untrusted ``chain``/``category``
+    values are inserted into the packet's Markdown inside backticks without
+    escaping. A value containing a newline or Markdown/HTML can inject
+    content into the review packet — a stray bullet, bold text, or an HTML
+    tag rendered by the packet viewer. The values are escaped/encoded
+    before rendering the summary; the JSONL data keeps the RAW values
+    (escaping is for rendering only, never for data)."""
+    entries = stratum(3)
+    entries[0]["chain"] = "evil`chain` injected"
+    entries[0]["category"] = "x\n**FAKE PUBLISHED** <script>alert(1)</script>"
+    packet = make_packet(entries, rate=1.0, seed=1)
+    md = packet.markdown
+    # No raw HTML tag rides into the markdown.
+    assert "<script>" not in md
+    assert "&lt;script&gt;" in md
+    # The newline cannot break the summary bullet into a new injected line.
+    assert not any(ln.lstrip().startswith("**FAKE") for ln in md.splitlines())
+    # Backticks are escaped so the inline code span cannot break out.
+    assert "evil\\`chain\\` injected" in md
+    # The JSONL keeps the RAW values — escaping is rendering-only.
+    assert "evil`chain` injected" in packet.jsonl
+
+
 def test_packet_has_version_stamp() -> None:
     """The packet stamps its own version (approval binds to the artifact)."""
     packet = make_packet(stratum(3), rate=1.0, seed=9)

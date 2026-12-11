@@ -107,7 +107,9 @@ __all__ = [
 #: head 33694d9); an invalidly bound decision voids the stratum.
 #: v3: make_packet rejects duplicate item identities within a stratum
 #: before sampling (Luna finding on #394, head c9110ef).
-SAMPLE_REVIEW_VERSION = "3"
+#: v4: the Markdown render escapes untrusted chain/category values
+#: (Luna finding on #394, head 3b531aa).
+SAMPLE_REVIEW_VERSION = "4"
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
@@ -167,6 +169,26 @@ class Packet:
 
 def _stratum_key(chain: str, category: str | None) -> str:
     return f"{chain}|{category or ''}"
+
+
+def _markdown_escape(text: str) -> str:
+    """Escape an untrusted value for inline Markdown rendering (Luna
+    finding on #394, head 3b531aa): backslashes first (so the escapes
+    themselves cannot be forged), then backticks (cannot break the
+    inline code span), then ``&``/``<``/``>`` as HTML entities (a raw
+    tag cannot render), then newlines as a literal ``\\n`` (cannot break
+    the summary bullet into a new injected line). RENDERING ONLY — the
+    JSONL data keeps the raw values."""
+    return (
+        text.replace("\\", "\\\\")
+        .replace("`", "\\`")
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\r\n", "\\n")
+        .replace("\n", "\\n")
+        .replace("\r", "\\n")
+    )
 
 
 def _require_entry(entry: object, index: int) -> Mapping[str, Any]:
@@ -543,7 +565,10 @@ def make_packet(
                 )
             )
         stratum_summary.append(
-            f"- `{key}`: {n} validated, {len(selected_ids)} selected "
+            # Luna finding on #394 (head 3b531aa): the stratum key is
+            # untrusted (chain/category come from the data) — escape it
+            # for the Markdown render; the JSONL keeps the raw key.
+            f"- `{_markdown_escape(key)}`: {n} validated, {len(selected_ids)} selected "
             f"({len(sampled_ids)} random, "
             f"{sum(1 for i in items if _in_band(i['confidence']))} low-confidence)"
         )
