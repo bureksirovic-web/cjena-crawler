@@ -275,10 +275,11 @@ class PhotoStore:
         if existing_sha is not None and not force:
             # Cache hit: never re-download a photo already on disk. But an
             # interrupted prior write can leave the ORIGINAL stored and the
-            # THUMB missing — regenerate the thumb from the cached original
-            # so the API never 404s size=thumb forever (Luna FIX, PR #395
-            # finding 2). Still no network request.
-            if not thumb.is_file():
+            # THUMB missing OR CORRUPT — regenerate the thumb from the
+            # cached original so the API never 404s size=thumb forever
+            # (Luna FIX, PR #395 finding 2; corrupt case: Luna FIX round 2).
+            # Still no network request.
+            if not self._thumb_is_valid(thumb):
                 self._write_thumb_from_file(path, thumb)
             self._append_progress(
                 ean, source, url, existing_sha, path, thumb, cached=True
@@ -291,14 +292,18 @@ class PhotoStore:
 
         if existing_sha == sha:
             # Same bytes: do NOT rewrite the original (issue #388 item 3);
-            # regenerate the thumb only if it is missing.
-            if not thumb.is_file():
+            # regenerate the thumb only if it is missing or corrupt.
+            if not self._thumb_is_valid(thumb):
                 self._write_thumb_from_file(path, thumb)
             self._append_progress(ean, source, url, sha, path, thumb, cached=True)
             return self._record_from_file(ean, source, url, path, thumb, cached=True)
 
-        self._write_original(path, data)
+        # Luna FIX (PR #395 round 2): generate + validate the thumbnail
+        # BEFORE committing the original. If thumb generation fails, the
+        # original must NOT be left behind as a cache hit for the next
+        # fetch (which would serve a record without a usable thumb).
         width, height = self._write_thumb(data, thumb)
+        self._write_original(path, data)
         self._append_progress(ean, source, url, sha, path, thumb, cached=False)
         return PhotoRecord(
             ean=ean,
@@ -363,6 +368,23 @@ class PhotoStore:
 
     def _write_thumb_from_file(self, path: Path, thumb: Path) -> None:
         self._write_thumb(path.read_bytes(), thumb)
+
+    def _thumb_is_valid(self, thumb: Path) -> bool:
+        """True iff ``thumb`` exists AND loads as a real image.
+
+        Covers both the missing case (Luna FIX round 1) and the CORRUPT
+        case (present but unreadable — an interrupted or partial write):
+        a corrupt thumb must be regenerated from the cached original, not
+        served as-is (Luna FIX, PR #395 round 2).
+        """
+        if not thumb.is_file():
+            return False
+        try:
+            with Image.open(thumb) as img:
+                img.load()
+            return True
+        except (UnidentifiedImageError, OSError):
+            return False
 
     def _record_from_file(
         self,
