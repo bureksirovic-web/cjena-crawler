@@ -573,10 +573,63 @@ def test_packet_escapes_untrusted_chain_and_category_in_markdown() -> None:
     assert "&lt;script&gt;" in md
     # The newline cannot break the summary bullet into a new injected line.
     assert not any(ln.lstrip().startswith("**FAKE") for ln in md.splitlines())
-    # Backticks are escaped so the inline code span cannot break out.
-    assert "evil\\`chain\\` injected" in md
+    # Backticks are encoded so the inline code span cannot break out.
+    # The v4 escape put a backslash before each backtick, but CommonMark
+    # does NOT process backslash escapes inside code spans (spec §2.4:
+    # "Backslash escapes do not work in code blocks, code spans, autolinks,
+    # or raw HTML"), so the raw backtick still closed the span (Luna finding
+    # on #394, head 3067746). The backtick is now HTML-encoded as ``&#96;``
+    # (entities are literal text inside code spans, spec §2.5), so no raw
+    # backtick remains in the value.
+    assert "evil&#96;chain&#96; injected" in md
     # The JSONL keeps the RAW values — escaping is rendering-only.
     assert "evil`chain` injected" in packet.jsonl
+
+
+def test_packet_backtick_in_untrusted_value_cannot_break_code_span() -> None:
+    """Luna finding on #394 (head 3067746): the v4 escape backslash-escaped
+    backticks, but a backslash does not escape a backtick INSIDE a Markdown
+    code span (CommonMark spec §2.4: backslash escapes do not work in code
+    spans), so a chain/category containing a backtick still closed the code
+    span and injected Markdown — including a link — into the summary outside
+    the span. The encoding must leave NO raw backtick in the rendered value,
+    so the span cannot be closed by the value under any CommonMark-conform
+    renderer. Structural invariant: the summary bullet carries exactly the
+    two delimiter backticks (opening + closing), and the whole encoded key
+    sits between them as inert code-span text."""
+    entries = stratum(3)
+    entries[0]["chain"] = "evil`[x](http://evil.example)"
+    entries[0]["category"] = None
+    packet = make_packet(entries, rate=1.0, seed=1)
+    line = next(ln for ln in packet.markdown.splitlines() if '"evil' in ln)
+    # Exactly two backticks on the line: the code span's delimiters. Any
+    # extra backtick came from the untrusted value and could close the span
+    # early (the v4 backslash escape leaves a raw backtick behind).
+    parts = line.split("`")
+    assert len(parts) == 3, f"code span broken by untrusted value: {line!r}"
+    # The link rides INSIDE the code span as inert text: the span content
+    # is the fully encoded key, backtick included.
+    assert parts[1] == '["evil&#96;[x](http://evil.example)",null]'
+    # Nothing from the value leaks past the closing delimiter.
+    assert "[x](" not in parts[2]
+    assert parts[2].startswith(": ")
+    # The JSONL keeps the RAW values — escaping is rendering-only.
+    assert "evil`[x](http://evil.example)" in packet.jsonl
+
+
+def test_packet_backtick_runs_cannot_break_code_span() -> None:
+    """Runs of backticks in an untrusted value (one, two and three
+    consecutive) are encoded the same way: no run length can close the
+    code span, because the encoded content carries no raw backtick at all
+    (Luna finding on #394, head 3067746)."""
+    entries = stratum(3)
+    entries[0]["chain"] = "a``b```c"
+    packet = make_packet(entries, rate=1.0, seed=1)
+    line = next(ln for ln in packet.markdown.splitlines() if '"a' in ln)
+    parts = line.split("`")
+    assert len(parts) == 3, f"code span broken by untrusted value: {line!r}"
+    assert parts[1] == '["a&#96;&#96;b&#96;&#96;&#96;c","mliječni proizvodi"]'
+    assert "a``b```c" in packet.jsonl
 
 
 def test_packet_has_version_stamp() -> None:

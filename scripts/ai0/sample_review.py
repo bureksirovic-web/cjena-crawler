@@ -150,7 +150,13 @@ __all__ = [
 #: v11: ``raw_name`` review context is restricted to string/null and JSONL
 #: serialization rejects any non-standard numeric constant (Luna round-9
 #: finding on #394, head aba507c).
-SAMPLE_REVIEW_VERSION = "11"
+#: v12: the Markdown render HTML-encodes backticks as ``&#96;`` instead of
+#: backslash-escaping them — a backslash does not escape a backtick inside
+#: a code span (CommonMark §2.4), so the old backslash escape let untrusted
+#: chain/category data close the code span and inject Markdown, including
+#: a link (Luna finding on #394, head 3067746). Rendering-only: the JSONL
+#: bytes (and thus the approval-bound digest) are unchanged.
+SAMPLE_REVIEW_VERSION = "12"
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
@@ -255,17 +261,30 @@ def _stratum_key(chain: str, category: str | None) -> str:
 def _markdown_escape(text: str) -> str:
     """Escape an untrusted value for inline Markdown rendering (Luna
     finding on #394, head 3b531aa): backslashes first (so the escapes
-    themselves cannot be forged), then backticks (cannot break the
-    inline code span), then ``&``/``<``/``>`` as HTML entities (a raw
-    tag cannot render), then newlines as a literal ``\\n`` (cannot break
-    the summary bullet into a new injected line). RENDERING ONLY — the
-    JSONL data keeps the raw values."""
+    themselves cannot be forged), then ``&``/``<``/``>`` as HTML entities
+    (a raw tag cannot render), then backticks as ``&#96;``, then newlines
+    as a literal ``\\n`` (cannot break the summary bullet into a new
+    injected line). RENDERING ONLY — the JSONL data keeps the raw values.
+
+    Luna finding on #394 (head 3067746): the earlier escape emitted a
+    backslash before each backtick, but CommonMark does NOT
+    process backslash escapes inside code spans (spec §2.4: "Backslash
+    escapes do not work in code blocks, code spans, autolinks, or raw
+    HTML"), so the raw backtick still CLOSED the code span and untrusted
+    chain/category data could inject Markdown — including a link — into
+    the summary outside the span. The backtick is therefore HTML-encoded
+    as ``&#96;``: entity/character references are literal text inside code
+    spans (spec §2.5), so the encoded form renders inertly and NO raw
+    backtick remains in the value — the span cannot be closed by the
+    value under any CommonMark-conform renderer. ORDER MATTERS: ``&`` is
+    entity-encoded BEFORE the ``&#96;`` entity is introduced, so the
+    entity's own ``&`` is not double-encoded."""
     return (
         text.replace("\\", "\\\\")
-        .replace("`", "\\`")
         .replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")
+        .replace("`", "&#96;")
         .replace("\r\n", "\\n")
         .replace("\n", "\\n")
         .replace("\r", "\\n")
