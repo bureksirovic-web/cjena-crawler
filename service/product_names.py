@@ -1,8 +1,16 @@
-"""Canonical display-name core for cjena-crawler#268 (root cause RC7, part 1).
+"""Canonical display-name core for cjena-crawler#268 (root cause RC7).
 
 Pure functions only — no database, no network, no clock. Later epic parts
 wire this into the API/service layer (migration 889 backfill, API fields);
 part 1 pins the normalization contract itself so the wiring cannot drift.
+
+Part 2 (RC7-T1b, cjena-crawler#295) adds the listings-grouping entry point
+:func:`canonical_name`: it groups one product's listings, picks the best
+source name deterministically and reports ``name_source``. Abbreviation
+expansion, diacritic restoration and the ``keep_case`` tokens load through
+the #294 tables loader (:func:`service.product_names_tables.load_tables`,
+``service/data/hr/``); the per-name scorer of part 1 is reused, not
+duplicated.
 
 Contract (epic #268 fix design, part-1 slice):
 
@@ -36,10 +44,13 @@ from __future__ import annotations
 import csv
 import re
 import unicodedata
+from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from common.barcodes import is_all_zero_barcode, is_valid_ean
+from service.product_names_tables import load_tables
 
 #: Brand values that mean "no brand" (same set as the #889 backfill script).
 _MISSING_BRANDS = frozenset({"", "-", "no brand", "nema brend"})
@@ -60,16 +71,23 @@ class NameSource:
 
 @dataclass(frozen=True)
 class CanonicalName:
-    """The canonical identity fixed for one EAN (part-1 slice of #268).
+    """The canonical identity fixed for one EAN (parts 1 and 2 of #268).
 
     ``name`` is None when no source supplied a usable name; ``brand`` is
     fixed per EAN across ALL sources (cjena-hr#1238), not per winning
     listing; ``source_chain`` is the chain the winning name came from.
+    ``name_source`` (RC7-T1b, #295) names the source of the winning name:
+    a chain code, ``"enrichment"`` when the enrichment row supplied it, or
+    None when no name exists. A winning name from a chain-less listing
+    reports the normalized chain ``""`` (the same value the tie-break keys
+    on), not the raw ``None``. ``canonical_display_name`` leaves it None
+    (part-1 contract); ``canonical_name`` fills it.
     """
 
     name: str | None
     brand: str | None
     source_chain: str | None
+    name_source: str | None = None
 
 
 def load_abbreviations(path: Path) -> dict[str, str]:
@@ -166,10 +184,35 @@ _DOTTED = re.compile(r"(?<!\w)[^\W\d_]{2,12}\.")
 _WORD = re.compile(r"[^\W_]+")
 
 
+def _restore_diacritics(text: str, diacritics: Mapping[str, str]) -> str:
+    """Restore ASCII spellings to their diacritic forms (``diacritics_hr``).
+
+    Whole-word, casefolded key match; the replacement keeps the matched
+    token's casing (all-upper ``CAJ`` -> ``ČAJ``, all-lower ``caj`` ->
+    ``čaj``, mixed ``Caj`` -> ``Čaj``). Words the table does not know are
+    left alone — honest degradation, no invention.
+    """
+
+    def fix(match: re.Match[str]) -> str:
+        token = match[0]
+        correct = diacritics.get(token.casefold())
+        if correct is None:
+            return token
+        if token.isupper():
+            return correct.upper()
+        if token.islower():
+            return correct
+        return correct[:1].upper() + correct[1:]
+
+    return _WORD.sub(fix, text)
+
+
 def _normalise_source_name(
     raw_name: str,
     brands_to_strip: tuple[str | None, ...],
     abbreviations: dict[str, str],
+    keep_case: frozenset[str] = frozenset(),
+    diacritics: Mapping[str, str] | None = None,
 ) -> str:
     """Expand, de-brand and case one source name into its canonical shell.
 
@@ -185,6 +228,13 @@ def _normalise_source_name(
     shape), while a mixed-case listing keeps the casing and accents its
     chain supplied — only the first letter is capitalised. Accents are never
     stripped (NFC only); no translation, no transliteration.
+
+    RC7-T1b (#295) extensions — both default to the part-1 behaviour:
+
+    * ``keep_case`` tokens (``keep_case.tsv``) are never lower-cased by the
+      register-shell pass — ``UHT`` stays ``UHT``, the size code ``S`` stays;
+    * ``diacritics`` (``diacritics_hr.tsv``) restores ASCII spellings after
+      the casing pass (``CAJ`` -> ``caj`` -> ``čaj``).
     """
     raw_letters = [ch for ch in raw_name if ch.isalpha()]
     raw_upper_ratio = (
@@ -198,17 +248,33 @@ def _normalise_source_name(
             continue
         brand_pattern = r"(?<!\w)" + re.escape(brand).replace(r"\ ", r"\s+") + r"(?!\w)"
         name = re.sub(brand_pattern, " ", name, flags=re.IGNORECASE)
-    name = " ".join(name.split()).strip(" ,.;:_/–-*")
+    name = " ".join(name.split())
+    # Luna FIX on PR #365: a trailing dot that completes a dotted token marks
+    # an unexpanded abbreviation. The dotted-token penalty is the FIRST
+    # element of the quality key, so stripping that dot would hide the token
+    # from _score_name and let a noisier, longer name win on word count —
+    # the RC7 goal is that cleaner names win. Keep that dot (honest
+    # degradation, matching expand_abbreviations); strip the rest as before.
+    if re.search(r"[^\W\d_]{2,12}\.$", name):
+        name = name.strip(" ,;:_/–-*")
+    else:
+        name = name.strip(" ,.;:_/–-*")
     if not name:
         return ""
     if raw_upper_ratio >= _RAW_UPPER_RATIO:
-        # Register shell: lower-case the words, keep numeric tokens intact.
+        # Register shell: lower-case the words, keep numeric tokens and
+        # keep_case tokens intact ("100 g" stays, "SK4" stays, "UHT" stays).
+        # The table stores tokens verbatim (upper case); the guard matches
+        # casefolded so every casing of a token is protected.
+        keep = {token.casefold() for token in keep_case}
         name = _WORD.sub(
             lambda match: match[0]
-            if any(char.isdigit() for char in match[0])
+            if any(char.isdigit() for char in match[0]) or match[0].casefold() in keep
             else match[0].lower(),
             name,
         )
+    if diacritics:
+        name = _restore_diacritics(name, diacritics)
     return name[:1].upper() + name[1:]
 
 
@@ -264,3 +330,158 @@ def canonical_display_name(
     if best is None:
         return CanonicalName(name=None, brand=brand, source_chain=None)
     return CanonicalName(name=best[1], brand=brand, source_chain=best[2])
+
+
+def _majority_brand(
+    sources: list[NameSource], enrichment_brand: str | None = None
+) -> str | None:
+    """The brand fixed for this product by listing majority (Astra E, #295).
+
+    An enrichment brand outranks every listing brand (the curated row wins).
+    Otherwise the brand carried by STRICTLY the most listings wins; a tie
+    between brands — an unresolved conflict — yields NO brand (None), never
+    a coin flip. Placeholder brands (``-``, ``No Brand``, ``nema brend``)
+    never count. Raw casing is picked deterministically among the listings
+    that carry the winning brand: the lowest ``(casefold, raw)`` spelling.
+    """
+    if enrichment_brand:
+        return enrichment_brand
+    counts: Counter[str] = Counter()
+    spellings: dict[str, str] = {}
+    for source in sources:
+        brand = _clean_brand(source.brand)
+        if not brand:
+            continue
+        key = brand.casefold()
+        counts[key] += 1
+        if key not in spellings or brand < spellings[key]:
+            spellings[key] = brand
+    if not counts:
+        return None
+    top = max(counts.values())
+    winners = [key for key, count in counts.items() if count == top]
+    if len(winners) != 1:
+        # Unresolved conflict (1-1, 2-2, ...): no brand, per the Astra E
+        # ruling — a name must never claim a brand the listings disagree on.
+        return None
+    return spellings[winners[0]]
+
+
+def canonical_name(
+    listings: list[NameSource],
+    enrichment: tuple[str | None, str | None] | None = None,
+    data_dir: Path | None = None,
+) -> CanonicalName:
+    """Group one product's listings and fix its canonical identity (#295).
+
+    This is the listings-grouping entry point of epic #268; it builds on
+    the part-1 scorer (:func:`canonical_display_name` / :func:`_score_name`)
+    without duplicating it:
+
+    * abbreviation expansion, diacritic restoration and the ``keep_case``
+      tokens load through the #294 tables loader
+      (:func:`service.product_names_tables.load_tables`) from
+      ``service/data/hr/`` (``data_dir`` overrides it for tests); the
+      register-shell casing pass never lower-cases a ``keep_case`` token
+      (``UHT`` stays ``UHT``);
+    * ``enrichment`` is the curated ``(brand, name)`` row for this product
+      (:mod:`service.enrichment_names` shape): a brand there outranks
+      conflicting listing brands, and a name there wins outright with
+      ``name_source == "enrichment"``;
+    * the brand is fixed by listing majority; conflicting brands with no
+      majority resolve to ``None`` (Astra E ruling);
+    * source ties break on listing majority first, then alphabetically.
+      The majority counts only listings that supply a usable candidate
+      name (a chain cannot win on its nameless listings), and the
+      reported ``source_chain``/``name_source`` use the normalized chain
+      (``""`` when a listing has none), consistent with the tie-break key.
+      The chain-priority layer activates when ``chain_tags.tsv`` lands
+      (a later epic part); until then majority and alphabetical decide,
+      deterministically and independent of input order.
+
+    OUT of scope (later epic parts): pack_label/CanonicalPack, variant_key,
+    size stripping, DB writes, API fields.
+    """
+    tables = load_tables(data_dir)
+    abbreviations = dict(tables.abbrev)
+    enrichment_brand = _clean_brand(enrichment[0]) if enrichment else None
+    enrichment_name = enrichment[1] if enrichment else None
+    brand = _majority_brand(listings, enrichment_brand)
+
+    # The curated enrichment name wins outright; its own brand spelling is
+    # stripped from it like any other source brand.
+    if enrichment_name and enrichment_name.strip():
+        brands_to_strip = tuple(
+            dict.fromkeys(b for b in (brand, enrichment_brand) if b)
+        )
+        name = _normalise_source_name(
+            enrichment_name,
+            brands_to_strip,
+            abbreviations,
+            tables.keep_case,
+            tables.diacritics,
+        )
+        if name:
+            return CanonicalName(
+                name=name, brand=brand, source_chain=None, name_source="enrichment"
+            )
+
+    # Candidate names: only listings with a usable name contribute one
+    # (Luna FIX on PR #365, finding 1). The majority layer counts these
+    # usable names per chain, so a chain with more nameless listings than
+    # usable ones cannot win by the empties.
+    candidates: list[tuple[tuple[int, int, int, int], str, str]] = []
+    for source in listings:
+        if not source.name or not source.name.strip():
+            continue
+        own_brand = _clean_brand(source.brand)
+        brands_to_strip = (brand, own_brand) if own_brand != brand else (brand,)
+        name = _normalise_source_name(
+            source.name,
+            brands_to_strip,
+            abbreviations,
+            tables.keep_case,
+            tables.diacritics,
+        )
+        if not name:
+            continue
+        # Quality EXCLUDES the name and the chain (Luna FIX on PR #365):
+        # only the first four elements of the part-1 score (leftover dotted
+        # tokens, distinct-word count, own-brand flag, length) form the
+        # quality key, so alphabetical name order can never win before the
+        # listing-majority layer is reached. Name and chain act solely as
+        # the documented tie-breaks below.
+        quality = _score_name(name, own_brand, source.chain)[:4]
+        # The normalized chain ("" when missing) is what the tie-break keys
+        # on AND what the result reports (Luna FIX, finding 2).
+        candidates.append((quality, source.chain or "", name))
+    chain_listings: Counter[str] = Counter(chain for _, chain, _ in candidates)
+    # (quality, chain listing count, name, chain)
+    best: tuple[tuple[int, int, int, int], int, str, str] | None = None
+    for quality, chain, name in candidates:
+        if (
+            best is None
+            or quality > best[0]
+            or (
+                quality == best[0]
+                and (
+                    chain_listings[chain] > best[1]
+                    or (
+                        chain_listings[chain] == best[1]
+                        and (
+                            chain < best[3]
+                            # Same chain, equal quality: the name itself
+                            # breaks the tie (alphabetical), like part 1 —
+                            # never the input order.
+                            or (chain == best[3] and name < best[2])
+                        )
+                    )
+                )
+            )
+        ):
+            best = (quality, chain_listings[chain], name, chain)
+    if best is None:
+        return CanonicalName(name=None, brand=brand, source_chain=None)
+    return CanonicalName(
+        name=best[2], brand=brand, source_chain=best[3], name_source=best[3]
+    )
