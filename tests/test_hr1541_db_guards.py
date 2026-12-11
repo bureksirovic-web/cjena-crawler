@@ -62,8 +62,11 @@ def _fake_run_ok(*args, **kwargs):
     """subprocess.run stub: credential 'decrypt' succeeds with password 'pw'."""
     text = kwargs.get("text") is True
     stdout = "pw\n" if text else b"pw\n"
+    # typeshed: CompletedProcess.args is _CMD (never None); the stub is only
+    # ever called with a command list, so the defensive fallback is an empty
+    # command list (a valid _CMD), keeping the stub's contract type-correct.
     return subprocess.CompletedProcess(
-        args=args[0] if args else None, returncode=0, stdout=stdout, stderr=""
+        args=args[0] if args else [], returncode=0, stdout=stdout, stderr=""
     )
 
 
