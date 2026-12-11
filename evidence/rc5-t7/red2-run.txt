@@ -1,0 +1,93 @@
+.............F.F.                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_partial_seed_with_prices_but_no_summary_row_is_honest_empty _______
+
+scratch_db = ScratchProvision(role='cjena_scratch_2955110_12ee4d10', database='cjena_scratchdb_2955110_bb4b7728', dsn=<redacted-password>)
+
+    def test_partial_seed_with_prices_but_no_summary_row_is_honest_empty(scratch_db):
+        """Luna FIX verdict on PR #366 (head 6d742835): a PARTIALLY seeded
+        summary — at least one row, but a PRICES-bearing chain missing its
+        summary row — must NOT silently drop that chain's prices-only date.
+        The global nonempty check passes on the other chains' rows, so the
+        endpoint must detect the incomplete seed with a BOUNDED probe and
+        serve the honest empty shape (contract item 3 extended to partial
+        seeds). sum291a has prices (2026-12-01) but its summary row is removed;
+        sum291b keeps its row, so the old `any(summary_price is not None)`
+        check passes and the current code serves sum291a with a null date."""
+        _su(
+            "DELETE FROM cjena.chain_latest_price "
+            "WHERE chain_id = (SELECT id FROM public.chains WHERE code = 'sum291a')",
+            scratch_db.database,
+        )
+        outcome, db = _call_endpoint(scratch_db.dsn)
+>       assert outcome == _empty_shape(), (
+            f"partially seeded summary (prices-bearing chain missing its row) "
+            f"did not serve the honest empty shape: {outcome!r}"
+        )
+E       AssertionError: partially seeded summary (prices-bearing chain missing its row) did not serve the honest empty shape: {'generated_at': '2026-12-11', 'latest_price_date': '2026-12-02', 'chains': [{'chain': 'sum291a', 'chain_name': 'sum291a', 'latest_price_date': None, 'stale_days': None, 'gate_verified': None}, {'chain': 'sum291b', 'chain_name': 'sum291b', 'latest_price_date': '2026-11-20', 'stale_days': 21, 'gate_verified': False}, {'chain': 'sum291c', 'chain_name': 'sum291c', 'latest_price_date': '2026-12-02', 'stale_days': 9, 'gate_verified': False}, {'chain': 'sum291d', 'chain_name': 'sum291d', 'latest_price_date': None, 'stale_days': None, 'gate_verified': None}]}
+E       assert {'generated_a...: None, ...}]} == {'generated_a... 'chains': []}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'chains': [{'chain': 'sum291a', 'chain_name': 'sum291a', 'latest_price_date': None, 'stale_days': None, ...}, {'chain...ale_days': 9, ...}, {'chain': 'sum291d', 'chain_name': 'sum291d', 'latest_price_date': None, 'stale_days': None, ...}]} != {'chains': []}
+E         {'latest_price_date': '2026-12-02'} != {'latest_price_date': None}
+E         Use -v to get more diff
+
+tests/test_freshness_summary.py:603: AssertionError
+_______________ test_injected_incomplete_summary_is_honest_empty _______________
+
+    def test_injected_incomplete_summary_is_honest_empty():
+        """No-DB proof of the partial-seed contract: when the summary rows show
+        a chain whose summary_price is NULL but which carries prices (the
+        endpoint's bounded completeness probe reports has_prices_without_summary
+        true), the endpoint must serve the honest empty shape — never silently
+        drop that chain's prices-only date."""
+        rows = [
+            {
+                "chain_id": 1,
+                "code": "inc-a",
+                "latest_date": None,
+                "summary_price": None,
+                "gate_verified": None,
+            },
+            {
+                "chain_id": 2,
+                "code": "inc-b",
+                "latest_date": date(2026, 12, 5),
+                "summary_price": date(2026, 12, 5),
+                "gate_verified": False,
+            },
+        ]
+    
+        class _IncompleteDB:
+            def __init__(self):
+                self.calls: list[str] = []
+    
+            async def fetch(self, sql, *args, set_config=()):
+                self.calls.append(sql)
+                if "chain_latest_price" in sql and "has_prices_without_summary" not in sql:
+                    return rows  # the summary read
+                # The bounded completeness probe.
+                return [{"has_prices_without_summary": True}]
+    
+        stub = _IncompleteDB()
+        with mock.patch.object(v2, "_v2db", lambda: stub):
+            result = asyncio.run(v2.freshness())
+>       assert result == _empty_shape(), (
+            f"an incomplete summary (prices-bearing chain missing its row) did "
+            f"not serve the honest empty shape: {result!r}"
+        )
+E       AssertionError: an incomplete summary (prices-bearing chain missing its row) did not serve the honest empty shape: {'generated_at': '2026-12-11', 'latest_price_date': '2026-12-05', 'chains': [{'chain': 'inc-a', 'chain_name': 'inc-a', 'latest_price_date': None, 'stale_days': None, 'gate_verified': None}, {'chain': 'inc-b', 'chain_name': 'inc-b', 'latest_price_date': '2026-12-05', 'stale_days': 6, 'gate_verified': False}]}
+E       assert {'generated_a...ys': 6, ...}]} == {'generated_a... 'chains': []}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'chains': [{'chain': 'inc-a', 'chain_name': 'inc-a', 'latest_price_date': None, 'stale_days': None, ...}, {'chain': 'inc-b', 'chain_name': 'inc-b', 'latest_price_date': '2026-12-05', 'stale_days': 6, ...}]} != {'chains': []}
+E         {'latest_price_date': '2026-12-05'} != {'latest_price_date': None}
+E         Use -v to get more diff
+
+tests/test_freshness_summary.py:664: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_freshness_summary.py::test_partial_seed_with_prices_but_no_summary_row_is_honest_empty
+FAILED tests/test_freshness_summary.py::test_injected_incomplete_summary_is_honest_empty
+2 failed, 15 passed in 14.17s
