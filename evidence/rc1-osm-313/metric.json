@@ -1,0 +1,22 @@
+{
+  "source": {
+    "pairs": "/home/tomi/Research/jobs/2026-12-06-cjena-hr/real-user-sweep-20261210/runs/20261210/pairs.csv",
+    "towns": "/home/tomi/Research/jobs/2026-12-06-cjena-hr/real-user-sweep-20261210/towns.csv",
+    "osm": "/mnt/e/cjena/opendata/osm/extract.json",
+    "store_municipality_artifact": "data/osm_municipality.json"
+  },
+  "total_pairs": 67380,
+  "empty_sold_nearby_before": 26137,
+  "before_rate_pct": 38.79,
+  "resolved_same_municipality": 7058,
+  "resolved_adjacent_municipality": 9207,
+  "resolved_total": 16265,
+  "unresolved": {
+    "town_no_municipality": 716,
+    "store_no_municipality": 6448,
+    "not_adjacent": 2708
+  },
+  "empty_sold_nearby_after": 9872,
+  "after_rate_pct": 14.65,
+  "note": "simulation; live sweep not re-run (prod :8126 off-limits to this lane)"
+}
