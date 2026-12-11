@@ -289,12 +289,11 @@ def test_zero_alcohol_beer_is_not_plain_pivo(name: str) -> None:
     leaf = get_leaf("alk.pivo")
     assert leaf is not None
     assert tx.matches_leaf(leaf, name) is False, f"{name!r} must not match alk.pivo"
-    # Updated for the bare-"pivo" removal from alk.pivo_bez's inc (Luna
-    # finding #1 on head 8c98c54b): these names previously relied on the
-    # bare "pivo" inc of alk.pivo_bez. Marker-only names (no explicit
-    # zero-alcohol signal) now fall to the residue bucket `ostalo` (owner
-    # ruling 1); names carrying an explicit signal ("BEZALKOHOLNO") still
-    # go to alk.pivo_bez. Either way they must never land in alk.pivo.
+    # Updated for the compound beer-signal + zero-marker rule (Luna FIX on
+    # head a11cb96): these names carry the beer signal "PIVO" plus a
+    # zero-alcohol marker ("0,0%"/"0.0%"/"BEZALKOHOLNO"); alk.pivo_bez now
+    # claims them via the compound rule (leaf field `inc_and`), never via a
+    # bare "pivo" inc. Either way they must never land in alk.pivo.
     assert tx.classify_name(name) != "alk.pivo", (
         f"{name!r} must not classify as alk.pivo"
     )
@@ -615,14 +614,117 @@ def test_zero_alcohol_signals_still_classify_to_pivo_bez(name: str) -> None:
     )
 
 
-def test_zero_alc_measured_rows_after_bare_pivo_removal() -> None:
-    # Exact outcomes after the bare-"pivo" removal (Luna finding #1): the
-    # measured row carrying an explicit signal ("BEZALKOHOLNO", index 0)
-    # still classifies to alk.pivo_bez; the marker-only rows (their only
-    # zero-alcohol markers are "0,0%"/"0.0%") fall to the residue bucket
-    # `ostalo` (owner ruling 1) instead of relying on alk.pivo_bez's bare
-    # "pivo" claim. The old exact pin was updated accordingly in
-    # test_zero_alcohol_beer_is_not_plain_pivo.
-    assert tx.classify_name(ZERO_ALC_BEER_NAMES[0]) == "alk.pivo_bez"
-    for name in ZERO_ALC_BEER_NAMES[1:]:
-        assert tx.classify_name(name) == "ostalo", f"{name!r} must fall to ostalo"
+def test_zero_alc_measured_rows_all_classify_to_pivo_bez() -> None:
+    # Exact outcomes after the compound rule (Luna FIX on head a11cb96,
+    # finding 1): ALL SIX measured zero-alc beer rows classify to
+    # alk.pivo_bez — the row carrying the explicit signal ("BEZALKOHOLNO")
+    # via the inc, the five marker-only rows ("0,0%"/"0.0%" plus the beer
+    # signal "PIVO") via the compound `inc_and` rule. The previous pin
+    # (marker-only rows falling to `ostalo`) encoded the regression and is
+    # STRENGTHENED here: every row is pinned to its true leaf, and none may
+    # land in the residue bucket.
+    leaf = get_leaf("alk.pivo_bez")
+    assert leaf is not None
+    for name in ZERO_ALC_BEER_NAMES:
+        assert tx.classify_name(name) == "alk.pivo_bez", (
+            f"{name!r} must classify as alk.pivo_bez, not the residue bucket"
+        )
+        assert tx.classify_name(name) != "ostalo"
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX verdict on PR #414 (head a11cb96), finding 1 — red-pin discipline:
+# the tests below were written FIRST and confirmed RED against a11cb96 (the
+# bare-"pivo" removal regressed 5 of the 6 measured zero-alc beer rows into
+# `ostalo`), then fixed to GREEN by the compound beer-signal + zero-marker
+# rule (leaf field `inc_and`). Invariants pinned here (see also the existing
+# pins above):
+#   1. all 6 ZERO_ALC_BEER_NAMES -> alk.pivo_bez, never `ostalo`
+#      (test_zero_alc_measured_rows_all_classify_to_pivo_bez);
+#   2/3. "Pivo" -> alk.pivo and NOT alk.pivo_bez
+#      (test_bare_pivo_classifies_to_alk_pivo, pre-existing);
+#   4. explicit single signals still classify to alk.pivo_bez
+#      (test_zero_alcohol_signals_still_classify_to_pivo_bez, pre-existing);
+#   5. non-beer zero-percent products stay out of alk.pivo_bez (the 29bd78c
+#      protection: bare markers and "bezalkoholno vino" must not claim beer);
+#   6. the 5 rows that fell to `ostalo` on a11cb96 no longer do (invariant 1).
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ZERO_ALC_BEER_NAMES)
+def test_zero_alc_measured_row_matches_pivo_bez_leaf(name: str) -> None:
+    # Invariants 1 + 6 at the matcher level as well as classify_name.
+    leaf = get_leaf("alk.pivo_bez")
+    assert leaf is not None
+    assert tx.matches_leaf(leaf, name) is True, f"{name!r} must match alk.pivo_bez"
+
+
+def test_bare_zero_marker_without_beer_signal_is_not_pivo_bez() -> None:
+    # Invariant 5 (29bd78c protection kept): a bare numeric zero-percent
+    # marker with no beer signal must NOT claim alk.pivo_bez — it stays the
+    # residue bucket `ostalo`.
+    leaf = get_leaf("alk.pivo_bez")
+    assert leaf is not None
+    for name in ("0,0%", "0.0%"):
+        assert tx.matches_leaf(leaf, name) is False, (
+            f"{name!r} must not match alk.pivo_bez without a beer signal"
+        )
+        assert tx.classify_name(name) != "alk.pivo_bez"
+        assert tx.classify_name(name) == "ostalo"
+
+
+def test_bezalkoholno_vino_zero_pct_is_not_pivo_bez() -> None:
+    # Invariant 5 (29bd78c protection kept): "bezalkoholno vino 0,0%" stays
+    # WINE — the exc veto "vino" keeps it out of alk.pivo_bez and it lands
+    # in alk.vino. The compound rule must not break this.
+    name = "BEZALKOHOLNO VINO 0,0%"
+    leaf = get_leaf("alk.pivo_bez")
+    assert leaf is not None
+    assert tx.matches_leaf(leaf, name) is False
+    assert tx.classify_name(name) != "alk.pivo_bez"
+    assert tx.classify_name(name) == "alk.vino"
+
+
+def test_pivo_bez_compound_rule_requires_both_signals() -> None:
+    # Mechanism pin (contract docs/contracts/categories.md): alk.pivo_bez
+    # carries a compound `inc_and` rule — one phrase from EVERY group must
+    # match (beer signal AND zero-alcohol marker). The bare "pivo" token
+    # stays OUT of `inc` (a11cb96 finding #1 preserved).
+    leaf = get_leaf("alk.pivo_bez")
+    assert leaf is not None
+    assert "pivo" not in leaf.inc
+    assert leaf.inc_and, "alk.pivo_bez must carry the compound inc_and rule"
+    # Every group is a non-empty tuple of phrases.
+    assert all(isinstance(group, tuple) and group for group in leaf.inc_and)
+    # The beer-signal group contains "pivo"; the zero-marker group contains
+    # the measured numeric markers.
+    beer_groups = [g for g in leaf.inc_and if "pivo" in g]
+    marker_groups = [g for g in leaf.inc_and if {"0,0%", "0.0%"} & set(g)]
+    assert beer_groups, "a compound group must carry the beer signal 'pivo'"
+    assert marker_groups, "a compound group must carry the markers '0,0%'/'0.0%'"
+
+
+def test_inc_and_malformed_groups_rejected(tmp_path: Path) -> None:
+    # Validation: `inc_and` must be a list of non-empty GROUPS of non-empty
+    # strings (a flat list of phrases, or an empty group, is a contract
+    # violation).
+    def write_and_load(mutate) -> None:
+        doc_copy = yaml.safe_load(TAXONOMY_PATH.read_text(encoding="utf-8"))
+        mutate(doc_copy)
+        doc_copy = yaml.safe_load(yaml.safe_dump(doc_copy, allow_unicode=True))
+        path = tmp_path / "taxonomy.yaml"
+        path.write_text(yaml.safe_dump(doc_copy, allow_unicode=True), encoding="utf-8")
+        with pytest.raises(TaxonomyError):
+            load_taxonomy(path)
+
+    def mutate_pivo_bez(doc: dict, value) -> None:
+        for row in doc["leaves"]:
+            if row["id"] == "alk.pivo_bez":
+                row["inc_and"] = value
+
+    # flat list of phrases instead of groups
+    write_and_load(lambda doc: mutate_pivo_bez(doc, ["pivo"]))
+    # empty group
+    write_and_load(lambda doc: mutate_pivo_bez(doc, [[]]))
+    # group containing a non-string
+    write_and_load(lambda doc: mutate_pivo_bez(doc, [["pivo", 0]]))

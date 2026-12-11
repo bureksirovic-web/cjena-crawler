@@ -1,6 +1,8 @@
 # Nećeš, razbojnice — product taxonomy v1 (2026-12-11). Owner: team D (taxonomy), F (units).
 # Croatian labels written by Claude (never Qwen). Matching is on lowercased, diacritic-folded,
-# lemmatised product names (CLASSLA); `inc` = any-of phrase/lemma, `exc` = veto.
+# lemmatised product names (CLASSLA); `inc` = any-of phrase/lemma, `exc` = veto,
+# `inc_and` = optional compound rule (leaf-level; every listed group must match —
+# one phrase from each group — as an alternative to a plain `inc` match).
 # unit = default comparison unit (kg | l | kom | pranje | list | m).
 # flags: non_food (never shown for food intents), scented (flavour/scent word is not the product).
 # Coarse retailer category (HRANA/PIĆE/KOZMETIKA/...) is a hard gate: a food leaf never takes
@@ -149,12 +151,18 @@ leaves:
   # product as beer even with no beer signal (measured: top10k Somersby
   # cider rows 33522/34642 carry "0.0%ALC" and no "pivo"), so the bare
   # markers are dropped from the inc and the beer signal "pivo" is required
-  # instead — all 6 measured zero-alc beer rows contain "PIVO", so they
-  # still classify as alk.pivo_bez. Wine/rakija/liker/pice vetoes keep
-  # "bezalkoholno vino" alk.vino and "bezalkoholno piće" (COOL line) out.
+  # instead. Luna FIX verdict on head a11cb96 (finding 1): that removal
+  # regressed the 5 marker-only measured rows into `ostalo` (users saw beer
+  # as "Ostalo"), so the beer signal returns as a COMPOUND rule: the leaf
+  # field `inc_and` lists groups that must ALL match (one phrase from each
+  # group) — a beer signal AND a zero-alcohol marker. All 6 measured
+  # zero-alc beer rows contain "PIVO" plus "0,0%"/"0.0%"/"BEZALKOHOLNO", so
+  # they classify as alk.pivo_bez; bare markers with no beer signal (e.g.
+  # Somersby cider "0.0%ALC") and "bezalkoholno vino" stay out (29bd78c
+  # protection kept). Wine/rakija/liker/pice vetoes still apply.
   # Measured rows: top10k 11266, 24022, 25733, 37823, 47745, 56264.
   - {id: alk.pivo, name: Pivo, parent: alkohol, unit: l, inc: [pivo, lager, ozujsko, karlovacko, pan pivo, radler, svijetlo pivo, tamno pivo, craft beer], exc: [bezalkoholno pivo, bezalkoholno, "pivo 0,0", pivo 0.0, "0,0%", 0.0%, sampon]}
-  - {id: alk.pivo_bez, name: Bezalkoholno pivo, parent: alkohol, unit: l, inc: [bezalkoholno pivo, "pivo 0,0", pivo 0.0, alcohol free, bezalkoholno], exc: [vino, rakija, liker, pice]}
+  - {id: alk.pivo_bez, name: Bezalkoholno pivo, parent: alkohol, unit: l, inc: [bezalkoholno pivo, "pivo 0,0", pivo 0.0, alcohol free, bezalkoholno], inc_and: [[pivo], ["0,0%", "0.0%"]], exc: [vino, rakija, liker, pice]}
   - {id: alk.vino, name: Vino, parent: alkohol, unit: l, inc: [vino, grasevina, malvazija, plavac, merlot, cabernet, frankovka, pjenusac, prosek, rose vino, crno vino, bijelo vino], exc: [ocat, sapun, vinski ocat]}
   - {id: alk.zestoko, name: Žestoka pića i likeri, parent: alkohol, unit: l, inc: [rakija, travarica, sljivovica, viljamovka, vodka, votka, gin, rum, whisky, viski, liker, pelinkovac, jägermeister, jagermeister, konjak, brandy], exc: [bombon, cokolad, aroma]}
   # --- Smrznuto

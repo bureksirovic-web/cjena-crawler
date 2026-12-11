@@ -18,6 +18,10 @@ Contract rules enforced by :func:`load_taxonomy` (the validator tests in
 * every ``unit`` is in :data:`ALLOWED_UNITS`;
 * every leaf has a non-empty ``inc`` EXCEPT the catch-all leaf ``ostalo``
   (empty ``inc`` by design — it is the Qwen/manual fallback);
+* ``inc_and`` (optional) is a list of non-empty GROUPS of non-empty
+  phrases: a leaf matches when ``inc`` matches OR every ``inc_and`` group
+  has at least one matching phrase (the compound rule — e.g. ``alk.pivo_bez``
+  requires a beer signal AND a zero-alcohol marker);
 * no YAML anchors or aliases anywhere in the raw text (the ``'&go'`` leaf
   phrase is quoted; an unquoted ``&`` or ``*`` outside quotes/comments is a
   failure — see :func:`assert_no_yaml_anchors`).
@@ -74,6 +78,11 @@ class Leaf:
     inc: tuple[str, ...]
     exc: tuple[str, ...]
     flags: frozenset[str]
+    # Compound rule (Luna FIX, PR #414, finding 1 on head a11cb96): a list
+    # of phrase groups; the leaf matches when EVERY group has at least one
+    # matching phrase, as an alternative to a plain `inc` match. Empty by
+    # default (no compound requirement).
+    inc_and: tuple[tuple[str, ...], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -215,6 +224,20 @@ def validate_taxonomy(data: object) -> None:
             raise TaxonomyError(
                 f"leaf {lid!r}: inc is empty (only {CATCH_ALL_LEAF_ID!r} may be)"
             )
+        # Compound rule (optional): a list of non-empty groups of non-empty
+        # phrases; the leaf matches when every group has a hit (see
+        # matches_leaf/classify_name).
+        inc_and_raw = row.get("inc_and", [])
+        if not isinstance(inc_and_raw, list) or not all(
+            isinstance(group, list)
+            and group
+            and all(isinstance(p, str) and p.strip() for p in group)
+            for group in inc_and_raw
+        ):
+            raise TaxonomyError(
+                f"leaf {lid!r}: inc_and must be a list of non-empty groups "
+                "of non-empty strings"
+            )
         flags_raw = row.get("flags", [])
         if not isinstance(flags_raw, list) or not all(
             isinstance(f, str) for f in flags_raw
@@ -244,6 +267,7 @@ def validate_taxonomy(data: object) -> None:
             inc=tuple(inc),
             exc=tuple(exc),
             flags=frozenset(flags_raw),
+            inc_and=tuple(tuple(group) for group in inc_and_raw),
         )
 
 
@@ -272,6 +296,7 @@ def load_taxonomy(path: Path = TAXONOMY_PATH) -> Taxonomy:
             inc=tuple(row["inc"]),
             exc=tuple(row["exc"]),
             flags=frozenset(row.get("flags", [])),
+            inc_and=tuple(tuple(g) for g in row.get("inc_and", [])),
         )
     return Taxonomy(version=data["version"], parents=parents, leaves=leaves)
 
@@ -464,13 +489,27 @@ def _phrase_at_word_boundary(phrase: str, folded_name: str) -> bool:
     return False
 
 
+def _matches_compound(leaf: Leaf, folded: str) -> bool:
+    """True when every group in ``leaf.inc_and`` has at least one phrase
+    matching at a word boundary (the compound rule). A leaf without
+    ``inc_and`` groups never matches the compound path."""
+    return bool(leaf.inc_and) and all(
+        any(_phrase_at_word_boundary(p, folded) for p in group)
+        for group in leaf.inc_and
+    )
+
+
 def matches_leaf(leaf: Leaf, name: str) -> bool:
     """True when `name` matches `leaf`: at least one inc phrase at a word
-    boundary AND no exc phrase at a word boundary (exc = veto)."""
+    boundary AND no exc phrase at a word boundary (exc = veto). A leaf
+    carrying ``inc_and`` groups may also match via the compound rule: at
+    least one phrase from EVERY group (Luna FIX, PR #414, finding 1)."""
     folded = fold_name(name)
-    if not any(_phrase_at_word_boundary(p, folded) for p in leaf.inc):
+    if any(_phrase_at_word_boundary(p, folded) for p in leaf.exc):
         return False
-    return not any(_phrase_at_word_boundary(p, folded) for p in leaf.exc)
+    if any(_phrase_at_word_boundary(p, folded) for p in leaf.inc):
+        return True
+    return _matches_compound(leaf, folded)
 
 
 def classify_name(name: str, retailer_categories: Sequence[str] | None = None) -> str:
@@ -504,9 +543,22 @@ def classify_name(name: str, retailer_categories: Sequence[str] | None = None) -
         hits = [
             len(fold_name(p)) for p in leaf.inc if _phrase_at_word_boundary(p, folded)
         ]
-        if not hits:
+        if hits:
+            best_len = max(hits)
+        elif _matches_compound(leaf, folded):
+            # Compound path (leaf field `inc_and`): score by the longest
+            # matched phrase across all groups, same "longest match wins"
+            # rule as the inc path. _matches_compound guarantees every
+            # group contributed at least one hit.
+            best_len = max(
+                len(fold_name(p))
+                for group in leaf.inc_and
+                for p in group
+                if _phrase_at_word_boundary(p, folded)
+            )
+        else:
             continue
-        key = (-max(hits), order)
+        key = (-best_len, order)
         if best is None or key < best:
             best, best_id = key, leaf.id
     # Gate-exempt residue: no surviving leaf -> the catch-all (ruling 1).
