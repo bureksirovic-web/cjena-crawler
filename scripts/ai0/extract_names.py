@@ -50,15 +50,18 @@ Keys — which key invalidates what
 Aggregation semantics
 ---------------------
 Per (chain, raw_name) group the output fields are deterministic aggregates
-of the group's source rows: ``ean``/``unit``/``quantity``/``brand`` are the
-sorted distinct non-empty values joined with ","; ``unit``/``quantity``
-fall back from the chain listing (``chain_products``) to the product master
-(``products``) — the source value is cleaned first and the master value is
-used only when the cleaned source is absent; ``brand`` aggregates BOTH the
-chain listing's brand and the product-master brand (placeholder brands
-"no brand"/"nema brend"/""/"-" count as absent), so a master brand is never
-discarded just because a source brand is present; ``category`` is the
-chain's ``chains.category``.
+of the group's source rows: ``ean``/``brand`` are the sorted distinct
+non-empty values joined with ",". ``unit``/``quantity`` fall back from the
+chain listing (``chain_products``) to the product master (``products``) —
+the source value is cleaned first and the master value is used only when
+the cleaned source is absent — and are emitted ONLY when the group has one
+unambiguous (unit, quantity) pair; otherwise both are null and
+``unit_quantity_pairs`` preserves the sorted list of pairs that ACTUALLY
+occurred, so no unit/quantity combination that never existed is ever
+suggested. ``brand`` aggregates BOTH the chain listing's brand and the
+product-master brand (placeholder brands "no brand"/"nema brend"/""/"-"
+count as absent), so a master brand is never discarded just because a
+source brand is present; ``category`` is the chain's ``chains.category``.
 ``source_row_hash`` fingerprints the RAW source rows (code, brand,
 category, unit, quantity, ean, product brand) so any source change
 invalidates the group even when the aggregates happen to stay equal.
@@ -197,8 +200,11 @@ class _ProductGroup:
 
     source_rows: list[list[Any]] = field(default_factory=list)
     eans: set[str] = field(default_factory=set)
-    units: set[str] = field(default_factory=set)
-    quantities: set[str] = field(default_factory=set)
+    # Luna FIX (#357): the (unit, quantity) pairs that ACTUALLY occurred in
+    # the group's source rows (after cleaning/fallback), never the
+    # cross-product of independently aggregated units and quantities. Rows
+    # with neither a unit nor a quantity contribute no pair.
+    pairs: set[tuple[str | None, str | None]] = field(default_factory=set)
     brands: set[str] = field(default_factory=set)
     # chains.category is constant per chain; the first row's value is it.
     category: str | None = None
@@ -236,17 +242,20 @@ def _add_row(group: _ProductGroup, row: Any) -> None:
     ean = _clean(row["ean"])
     if ean is not None:
         group.eans.add(ean)
-    unit = _clean(row["source_unit"]) or _clean(row["product_unit"])
-    if unit is not None:
-        group.units.add(unit)
     # Luna FIX (#357): clean the SOURCE value first, then fall back to the
-    # CLEANED product-master value — symmetric with the unit line above. The
-    # old guard tested the RAW product value's nullness, so a whitespace-only
-    # source quantity could be treated as "present" and skip a valid master
-    # fallback, emitting no quantity despite a valid master value.
+    # CLEANED product-master value — symmetric for unit and quantity. The
+    # old quantity guard tested the RAW product value's nullness, so a
+    # whitespace-only source quantity could be treated as "present" and skip
+    # a valid master fallback, emitting no quantity despite a valid master
+    # value.
+    unit = _clean(row["source_unit"]) or _clean(row["product_unit"])
     quantity = _clean(row["source_quantity"]) or _clean(row["product_quantity"])
-    if quantity is not None:
-        group.quantities.add(quantity)
+    # Luna FIX (#357): preserve the (unit, quantity) pair that ACTUALLY
+    # occurred in this source row; the two fields are no longer aggregated
+    # independently, which could emit combinations that never existed (e.g.
+    # unit "L,kg" next to quantity "1,5" suggesting an "L"->"5" pairing).
+    if unit is not None or quantity is not None:
+        group.pairs.add((unit, quantity))
     # Luna FIX (#357): aggregate BOTH valid brand sources per row (the chain
     # listing's brand AND the product-master brand) before deduplicating. The
     # old COALESCE-style pick discarded the product-master brand whenever a
@@ -335,9 +344,17 @@ async def extract(conn: asyncpg.Connection, out_path: Path) -> dict[str, Any]:
         group = groups[(chain, raw_name)]
         row_hash = _source_row_hash(group.source_rows)
         ean = _joined(group.eans)
-        unit = _joined(group.units)
-        quantity = _joined(group.quantities)
         brand = _joined(group.brands)
+        # Luna FIX (#357): the flat unit/quantity fields are emitted ONLY
+        # when the group has one unambiguous (unit, quantity) pair; otherwise
+        # both are null and the actual pairs are preserved in
+        # ``unit_quantity_pairs`` (sorted, deterministic). This removes any
+        # suggestion of a unit/quantity combination that never existed.
+        pairs = sorted(group.pairs, key=lambda p: (p[0] or "", p[1] or ""))
+        if len(pairs) == 1:
+            unit, quantity = pairs[0]
+        else:
+            unit = quantity = None
         product_rows.append(
             {
                 "chain": chain,
@@ -345,6 +362,7 @@ async def extract(conn: asyncpg.Connection, out_path: Path) -> dict[str, Any]:
                 "ean": ean,
                 "unit": unit,
                 "quantity": quantity,
+                "unit_quantity_pairs": [[u, q] for u, q in pairs] or None,
                 "brand": brand,
                 "category": group.category,
                 "key": row_key(raw_name, chain),

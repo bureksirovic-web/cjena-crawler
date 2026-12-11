@@ -365,8 +365,12 @@ def test_product_rows(scratch_db, tmp_path: Path) -> None:
             # duplicate names within the chain: deterministic aggregate of
             # the distinct non-null values, sorted and comma-joined.
             "ean": "111,222",
-            "unit": "L,kom",
-            "quantity": "1,2",
+            # Luna FIX (#357): two distinct (unit, quantity) pairs exist
+            # (L/1 and kom/2), so the flat fields are null and the actual
+            # pairs are preserved — no cross-product suggestion.
+            "unit": None,
+            "quantity": None,
+            "unit_quantity_pairs": [["L", "1"], ["kom", "2"]],
             # brand: union of the chain listing's brand and the product-
             # master brand (Luna FIX #357); placeholder brands ("no brand"/
             # "nema brend"/""/"-") treated as absent; sorted distinct values
@@ -378,8 +382,8 @@ def test_product_rows(scratch_db, tmp_path: Path) -> None:
                 chain="konzum",
                 ean="111,222",
                 raw_name="Mlijeko",
-                quantity="1,2",
-                unit="L,kom",
+                quantity=None,
+                unit=None,
                 source_row_hash=konzum_srh,
             ),
             "source_row_hash": konzum_srh,
@@ -394,6 +398,7 @@ def test_product_rows(scratch_db, tmp_path: Path) -> None:
             "ean": None,
             "unit": None,
             "quantity": None,
+            "unit_quantity_pairs": None,
             # "no brand" is a placeholder -> brand absent.
             "brand": None,
             "category": "grocery",
@@ -415,8 +420,10 @@ def test_product_rows(scratch_db, tmp_path: Path) -> None:
             "chain": "spar",
             "raw_name": "Mlijeko",
             "ean": "111",
+            # one unambiguous pair (L, 1) -> flat fields emitted as well.
             "unit": "L",
             "quantity": "1",
+            "unit_quantity_pairs": [["L", "1"]],
             "brand": "Podravka",
             # chains.category is NULL for spar -> category absent.
             "category": None,
@@ -467,6 +474,39 @@ def test_master_brand_aggregated_with_differing_source_brands(
     brand_test = [r for r in rows if r["raw_name"] == "BrandTest"]
     assert len(brand_test) == 1
     assert brand_test[0]["brand"] == "MasterBrand,SourceA,SourceB"
+
+
+def test_unit_quantity_pairs_not_independently_aggregated(
+    scratch_db, tmp_path: Path
+) -> None:
+    # Luna FIX (#357) finding 3: unit and quantity must never suggest a
+    # combination that never existed. The konzum/Mlijeko group has two
+    # distinct pairs (L/1 from k1, kom/2 from k2), so the flat unit/quantity
+    # fields are null and the actual pairs are preserved; a group with one
+    # unambiguous pair (spar/Mlijeko: L/1) emits the flat fields as well.
+    out_path = tmp_path / "queue.jsonl"
+    run_extract(scratch_db.dsn, out_path)
+    rows = read_jsonl(out_path)
+
+    # The three groups are distinguished by chain; check each explicitly.
+    konzum = [r for r in rows if r["chain"] == "konzum"][0]
+    assert konzum["unit"] is None
+    assert konzum["quantity"] is None
+    assert konzum["unit_quantity_pairs"] == [["L", "1"], ["kom", "2"]]
+    # No cross-product combination is implied: every emitted pair is a real
+    # source pairing, and the flat fields never claim an "L"->"2" style mix.
+    assert ["L", "2"] not in konzum["unit_quantity_pairs"]
+    assert ["kom", "1"] not in konzum["unit_quantity_pairs"]
+
+    spar = [r for r in rows if r["chain"] == "spar"][0]
+    assert spar["unit"] == "L"
+    assert spar["quantity"] == "1"
+    assert spar["unit_quantity_pairs"] == [["L", "1"]]
+
+    lidl = [r for r in rows if r["chain"] == "lidl"][0]
+    assert lidl["unit"] is None
+    assert lidl["quantity"] is None
+    assert lidl["unit_quantity_pairs"] is None
 
 
 def test_extract_tolerates_missing_chains_category_column(
