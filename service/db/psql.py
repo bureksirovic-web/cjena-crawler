@@ -167,6 +167,16 @@ class PostgresDatabase(Database):
                     return
                 await self._apply_current_store_prices_migration(conn)
                 self.logger.info("Database tables created successfully")
+                # RC5-T7 (issue #291): the freshness summary startup hook must
+                # fire on the COMMON startup path too, not only on the
+                # privilege-refused path above. This branch is the happy path
+                # (the connecting role held DDL rights and the DDL ran), so
+                # without this call a missing/empty cjena.chain_latest_price
+                # would produce no startup ERROR on a healthy boot. The two
+                # hook call sites are mutually exclusive (the privilege-refused
+                # branch returns before reaching here), so there is no
+                # double-log. The hook never raises.
+                await schema_ready.warn_chain_latest_price_startup(conn)
         except Exception as e:
             self.logger.error(f"Error creating tables: {e}")
             raise

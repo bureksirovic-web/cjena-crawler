@@ -4038,99 +4038,51 @@ async def price_history(
 # Demand 6 — freshness (newest price date per chain)
 # --------------------------------------------------------------------------
 
-# cjena-hr#860 (S2): the freshness prices subquery is a full grouped pass
-# over public.prices — measured 4443 ms (issue) / 5597 ms (re-measured
-# 2026-12-08, EXPLAIN ANALYZE, Parallel Seq Scan, 45.7M rows) against the
-# pool's 2000 ms statement_timeout default -> QueryCanceledError -> 500.
-# Freshness is a low-frequency aggregate (UI staleness badges), not a hot
-# path, so instead of raising the pool-wide default (which would weaken the
-# plan-v2 §11 protection for every endpoint) or adding a covering index
-# (permanent write amplification on the continuously-ingested prices table),
-# this endpoint gets a transaction-local statement_timeout override via the
-# ro.py set_config mechanism (same pattern as the #166/#619 pg_trgm
-# overrides): 10 s, the measured worst case plus margin. The override is
-# applied inside an always-rolled-back transaction, so it cannot leak to
-# the next query on the pooled connection.
-_FRESHNESS_STATEMENT_TIMEOUT_MS = "10000"
+# RC5-T7 (issue #291): the freshness summary read is BOUNDED and has NO
+# fallback. The read runs under a transaction-local statement_timeout of
+# ~1 s via the ro.py set_config mechanism (same pattern as the #166/#619
+# pg_trgm overrides; applied inside an always-rolled-back transaction, so
+# it cannot leak to the next query on the pooled connection). The failure
+# modes are explicit:
+#   - canceled (QueryCanceledError) -> 503 + ``Retry-After: 60``;
+#   - cjena.chain_latest_price missing or unreadable (UndefinedTableError /
+#     InsufficientPrivilegeError), or present-but-empty -> 200 with the
+#     honest empty shape (generated_at today, latest_price_date null,
+#     chains []);
+#   - otherwise the summary rows are served.
+# History: cjena-hr#860 measured the legacy grouped scan of public.prices
+# at 4443-5597 ms (45.7M rows, EXPLAIN ANALYZE) against the pool's 2000 ms
+# default; #168 added the O(1) summary table (measured 4887 ms -> sub-100 ms)
+# and kept the grouped scan as a fallback while the migration/seed landed.
+# RC5-T7 removes that fallback: a staleness badge must never trigger a full
+# scan of the continuously-ingested prices table. The startup hook
+# service.db.schema_ready.warn_chain_latest_price_startup logs ERROR when
+# the summary table is missing or empty, so an un-migrated or un-seeded
+# database fails loud at boot instead of per request.
+_FRESHNESS_SUMMARY_TIMEOUT_MS = "1000"
+_FRESHNESS_RETRY_AFTER_SECONDS = "60"
 
-# Issue #168 (cjena-hr, S2 Speed): the grouped-scan query below is the
-# LEGACY path, kept verbatim as the fallback for as long as
-# cjena.chain_latest_price is missing or empty (migration
-# service/db/migrations/2026-12-08_chain_latest_price.sql). The fast path
-# (_FRESHNESS_SUMMARY_SQL) reads the one-row-per-chain summary table — a PK
-# lookup instead of a parallel sequential scan of public.prices (measured
-# 4887 ms -> sub-100 ms). Both queries return the SAME columns
-# (code, latest_date, gate_verified) and the SAME GREATEST(folded fold_runs
-# day, newest price day) semantics, so the served output is identical; only
-# the cost to serve it changes. The legacy query is retained (not deleted)
-# so the endpoint degrades gracefully and the rollback is a pure revert.
-_FRESHNESS_LEGACY_SQL = """
--- #763: latest_price_date is the newest date the chain ACTUALLY
--- published: GREATEST(newest folded fold_runs day, newest public.prices
--- day). fold_runs alone (the pre-#763 source) reported null for chains
--- whose newest fold was verdict='blocked' (gate rule 7; lidl,
--- studenac, tommy on the demo DB) even though public.prices held their
--- real prices — the same source /v2/search/ and /v2/products/ read.
--- GREATEST ignores NULLs, so a chain with only one of the two sources
--- still gets its date. The prices side is ONE non-correlated grouped
--- pass: a per-chain LATERAL would rescan public.prices once per chain
--- and times out on the 13.8M-row test DB (measured).
--- #61: gate_verified is the verification status of the SERVED date.
--- 'A1 NOT enforced' is the token cjena_etl/fold.py writes into
--- fold_runs.gate_reason for every allow_missing_checks=True run; the
--- ETL docstring makes that label a contract. PK (chain_id, price_date)
--- => at most one row per date => ORDER BY ... LIMIT 1 has no ties.
--- A gated fold that passed with advisory reasons still has gate_reason
--- without the token => verified.
-SELECT c.code,
-       GREATEST(lr.price_date, px.latest_price) AS latest_date,
-       CASE
-           WHEN lr.price_date IS NULL AND px.latest_price IS NULL
-               THEN NULL
-           WHEN lr.price_date IS NOT NULL
-                AND (px.latest_price IS NULL
-                     OR lr.price_date >= px.latest_price)
-               THEN lr.gate_reason IS NULL
-                    OR lr.gate_reason NOT LIKE '%A1 NOT enforced%'
-           ELSE false
-       END AS gate_verified
-FROM public.chains c
-LEFT JOIN LATERAL (
-    SELECT fr.price_date, fr.gate_reason
-    FROM cjena.fold_runs fr
-    WHERE fr.chain_id = c.id
-      AND fr.verdict = 'folded'
-    ORDER BY fr.price_date DESC
-    LIMIT 1
-) lr ON true
-LEFT JOIN (
-    SELECT cp.chain_id, max(p.price_date) AS latest_price
-    FROM public.prices p
-    JOIN public.chain_products cp ON cp.id = p.chain_product_id
-    GROUP BY cp.chain_id
-) px ON px.chain_id = c.id
-ORDER BY c.code
-"""
-
-# Fast path (issue #168): identical shape and semantics to the legacy query
-# above, but the prices side is the O(1) cjena.chain_latest_price summary
-# (maintained by service.db.import.update_chain_latest_price at import time
-# and seeded/repaired by scripts/backfill_freshness.py) instead of a grouped
-# scan of public.prices. The fold_runs LATERAL is unchanged — it is already
-# cheap (PK/index lookup over a small table) and is what gate_verified and
-# the folded-day half of GREATEST come from.
+# The summary path (issue #168, RC5-T7 #291): the prices side is the O(1)
+# cjena.chain_latest_price summary (maintained by
+# service.db.import.update_chain_latest_price at import time and
+# seeded/repaired by scripts/backfill_freshness.py) instead of the legacy
+# grouped scan of public.prices — which RC5-T7 removed as a fallback. The
+# fold_runs LATERAL is unchanged — it is already cheap (PK/index lookup over
+# a small table) and is what gate_verified and the folded-day half of
+# GREATEST come from. #763 (GREATEST(folded fold day, newest price day)) and
+# #61 (gate_verified) semantics are preserved here verbatim.
 #
 # ``summary_price`` is the RAW cjena.chain_latest_price.latest_price for the
 # chain (NULL when the chain has no summary row). The endpoint needs it to
 # tell "summary table is empty/unseeded" from "summary table has data": this
 # query is FROM public.chains LEFT JOIN ..., so it returns one row per chain
 # EVEN when the summary table is empty — and in that case the prices side is
-# NULL for every chain, which would silently drop the #763 prices-only dates.
-# The endpoint falls back to the legacy query when no row carries a
-# summary_price (see freshness()). summary_price is not part of the response;
-# it is a detection column only.
+# NULL for every chain. When no row carries a summary_price the endpoint
+# serves the honest empty shape (RC5-T7 contract item 3; see freshness()).
+# summary_price is not part of the response; it is a detection column only.
 _FRESHNESS_SUMMARY_SQL = """
-SELECT c.code,
+SELECT c.id AS chain_id,
+       c.code,
        GREATEST(lr.price_date, clp.latest_price) AS latest_date,
        clp.latest_price AS summary_price,
        CASE
@@ -4155,6 +4107,47 @@ LEFT JOIN LATERAL (
 LEFT JOIN cjena.chain_latest_price clp ON clp.chain_id = c.id
 ORDER BY c.code
 """
+
+# Bounded completeness probe (Luna FIX on PR #366, issue #291): the summary
+# read returns one row per chain, so a PARTIALLY seeded summary table (some
+# chains seeded, a prices-bearing chain missing its row) would pass the
+# "any summary_price is not None" empty check and silently drop the missing
+# chain's prices-only date. This probe answers, for the chains the summary
+# read reports WITHOUT a summary row, whether ANY of them carries prices —
+# i.e. whether the summary is incomplete. It is BOUNDED and never a grouped
+# scan of public.prices:
+#   * it runs only for the chain_ids the summary read flagged as missing
+#     (empty set -> the probe is skipped entirely);
+#   * EXISTS short-circuits on the first price row found;
+#   * chain_products is reached through UNIQUE (chain_id, code) and prices
+#     through UNIQUE (chain_product_id, store_id, price_date) — index probes,
+#     no sequential scan;
+#   * it runs under the same ~1 s transaction-local statement_timeout as the
+#     summary read; a canceled probe answers 503 + Retry-After: 60 like the
+#     summary read (no fallback query).
+_FRESHNESS_COMPLETENESS_SQL = """
+SELECT EXISTS(
+    SELECT 1
+    FROM public.prices p
+    JOIN public.chain_products cp ON cp.id = p.chain_product_id
+    WHERE cp.chain_id = ANY($1::int[])
+) AS has_prices_without_summary
+"""
+
+
+def _empty_freshness_payload() -> dict[str, Any]:
+    """The honest empty shape (RC5-T7 / issue #291 contract item 3): 200
+    with no chains. Served when cjena.chain_latest_price is missing or
+    unreadable, or present-but-empty — never a 503, never the legacy
+    grouped scan. The startup hook
+    service.db.schema_ready.warn_chain_latest_price_startup logs ERROR for
+    the same condition at boot."""
+    today = dt.date.today()
+    return {
+        "generated_at": today.isoformat(),
+        "latest_price_date": None,
+        "chains": [],
+    }
 
 
 @router.get(
@@ -4205,34 +4198,86 @@ async def freshness() -> dict[str, Any]:
     scan of public.prices (45.7M rows, measured ~4.9 s per call). It now
     reads the one-row-per-chain summary cjena.chain_latest_price (a PK
     lookup), which service.db.import keeps current at import time and
-    scripts/backfill_freshness.py seeds/repairs. The summary is used only
-    when the table exists AND is non-empty; otherwise (table missing, no
-    SELECT grant, or empty) the endpoint falls back to the legacy grouped
-    scan verbatim, so the served output is unchanged while the migration
-    and seed have not landed yet. The GREATEST(folded fold day, newest
-    price day) semantics of #763 and the gate_verified logic of #61 are
-    identical on both paths.
+    scripts/backfill_freshness.py seeds/repairs.
+
+    RC5-T7 (issue #291) removed the legacy grouped-scan fallback: the
+    summary read is bounded by a ~1 s transaction-local statement_timeout
+    and the failure modes are explicit — a canceled read answers 503 with
+    ``Retry-After: 60``; a missing/unreadable or empty summary table
+    answers 200 with the honest empty shape (``chains: []``). The startup
+    hook ``service.db.schema_ready.warn_chain_latest_price_startup`` logs
+    ERROR when the summary table is missing or empty, so an un-migrated or
+    un-seeded database fails loud at boot instead of per request. A
+    PARTIALLY seeded summary (Luna FIX on PR #366) is caught by a bounded
+    completeness probe — an index-driven EXISTS over ONLY the chains the
+    summary read reports without a summary row, under the same ~1 s
+    timeout: if any of them carries prices, the summary is incomplete and
+    the endpoint answers the honest empty shape instead of silently
+    dropping those chains' prices-only dates. The GREATEST(folded fold day,
+    newest price day) semantics of #763 and the gate_verified logic of #61
+    are unchanged on this path.
     """
     db = _v2db()
-    rows: list[Any] | None = None
     try:
-        rows = await db.fetch(_FRESHNESS_SUMMARY_SQL)
+        rows = await db.fetch(
+            _FRESHNESS_SUMMARY_SQL,
+            set_config=[("statement_timeout", _FRESHNESS_SUMMARY_TIMEOUT_MS)],
+        )
+    except QueryCanceledError as exc:
+        # RC5-T7: the bounded summary read was canceled -> 503 with a
+        # Retry-After hint (same header pattern as the 429 limiter and the
+        # staple-search timeout 503). NO legacy grouped-scan fallback: a
+        # staleness badge must never trigger a full scan of public.prices.
+        raise HTTPException(
+            status_code=503,
+            detail="Freshness summary read timed out",
+            headers={"Retry-After": _FRESHNESS_RETRY_AFTER_SECONDS},
+        ) from exc
     except (UndefinedTableError, InsufficientPrivilegeError):
         # Summary table not migrated yet, or this role cannot read it:
-        # degrade to the legacy query rather than 500.
-        rows = None
-    if rows is None or not any(r["summary_price"] is not None for r in rows):
+        # honest empty shape (200), not 503 and not a legacy fallback. The
+        # startup hook in service/db/schema_ready.py logs ERROR for this
+        # condition at boot, so the gap fails loud without a request.
+        return _empty_freshness_payload()
+    if not any(r["summary_price"] is not None for r in rows):
         # The summary query is FROM public.chains LEFT JOIN ..., so it
         # returns one row per chain EVEN when cjena.chain_latest_price is
-        # empty — and then every summary_price is NULL (the prices side is
-        # absent). Fall back to the legacy grouped scan in that case (and
-        # when the table is missing), so a freshly-migrated-but-unseeded DB
-        # serves exactly the dates it served before. cjena-hr#860: the
-        # legacy path keeps the per-endpoint statement_timeout override.
-        rows = await db.fetch(
-            _FRESHNESS_LEGACY_SQL,
-            set_config=[("statement_timeout", _FRESHNESS_STATEMENT_TIMEOUT_MS)],
-        )
+        # empty — and then every summary_price is NULL. Present-but-empty
+        # is the same honest condition as missing: serve the empty shape
+        # (RC5-T7 contract item 3), never the legacy grouped scan.
+        return _empty_freshness_payload()
+    # Bounded completeness check (Luna FIX on PR #366, issue #291): a
+    # PARTIALLY seeded summary — some chains seeded, a prices-bearing chain
+    # missing its row — would pass the check above and silently drop the
+    # missing chain's prices-only date. Probe ONLY the chains this read
+    # reports without a summary row (index-driven EXISTS, same ~1 s
+    # statement_timeout — never a grouped scan): if any of them carries
+    # prices, the summary is incomplete and the honest answer is the empty
+    # shape. Chains legitimately without prices (no summary row) do not
+    # trip it.
+    missing_ids = [r["chain_id"] for r in rows if r["summary_price"] is None]
+    if missing_ids:
+        try:
+            probe = await db.fetch(
+                _FRESHNESS_COMPLETENESS_SQL,
+                missing_ids,
+                set_config=[("statement_timeout", _FRESHNESS_SUMMARY_TIMEOUT_MS)],
+            )
+        except QueryCanceledError as exc:
+            # The bounded completeness read was canceled -> 503 with a
+            # Retry-After hint, same as the summary read. NO fallback.
+            raise HTTPException(
+                status_code=503,
+                detail="Freshness summary read timed out",
+                headers={"Retry-After": _FRESHNESS_RETRY_AFTER_SECONDS},
+            ) from exc
+        except (UndefinedTableError, InsufficientPrivilegeError):
+            # public.prices/chain_products unreadable: completeness cannot
+            # be verified -> the honest empty shape (never a per-chain guess
+            # that could drop a prices-only date).
+            return _empty_freshness_payload()
+        if probe and probe[0]["has_prices_without_summary"]:
+            return _empty_freshness_payload()
     chains_out = []
     global_latest: dt.date | None = None
     today = dt.date.today()

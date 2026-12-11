@@ -24,9 +24,18 @@ the shared seeded test DB via the session ``client`` fixture instead.
 (the columns the endpoint reads: chain_id, price_date, verdict, gate_reason —
 PK and the verdict CHECK included). Loading the full cjena schema is heavier
 than this regression needs; the endpoint touches only these columns.
+
+RC5-T7 (issue #291): the endpoint reads cjena.chain_latest_price ONLY — the
+legacy grouped-scan fallback is gone — so the scratch DB carries a minimal
+mirror of that table too, seeded with each chain's newest price date (the
+migration 2026-12-08_chain_latest_price.sql's own seed shape). The shared-DB
+acceptance cross-check below seeds cjena.chain_latest_price in cjena_api_test
+the same idempotent way (cjena_rw; cred decrypted at runtime, never written).
 """
 
 import asyncio
+import os
+import subprocess
 from datetime import date
 from decimal import Decimal
 from unittest import mock
@@ -55,6 +64,27 @@ CREATE TABLE IF NOT EXISTS cjena.fold_runs (
     gate_reason text,
     PRIMARY KEY (chain_id, price_date)
 );
+"""
+
+# Minimal cjena.chain_latest_price mirror of the migration
+# service/db/migrations/2026-12-08_chain_latest_price.sql (same DDL). RC5-T7
+# (#291): the endpoint reads this table ONLY — the legacy grouped scan of
+# public.prices is gone — so a scratch DB without it would exercise the
+# honest-empty-shape branch, not the #763 behavior under test.
+_SUMMARY_DDL = """
+CREATE TABLE IF NOT EXISTS cjena.chain_latest_price (
+    chain_id integer PRIMARY KEY REFERENCES public.chains (id),
+    latest_price date NOT NULL
+);
+"""
+
+# The migration's own seed shape: each chain's newest price date.
+_SUMMARY_SEED_SQL = """
+INSERT INTO cjena.chain_latest_price (chain_id, latest_price)
+SELECT cp.chain_id, MAX(p.price_date)
+FROM public.prices p
+JOIN public.chain_products cp ON cp.id = p.chain_product_id
+GROUP BY cp.chain_id
 """
 
 # chain code -> (price dates, fold_runs rows as (verdict, gate_reason)).
@@ -97,8 +127,13 @@ def scratch_db():
             prov.database,
         )
         _su(_FOLD_RUNS_DDL, prov.database)
+        _su(_SUMMARY_DDL, prov.database)
         _su(f"GRANT USAGE ON SCHEMA cjena TO {prov.role}", prov.database)
         _su(f"GRANT SELECT, INSERT ON cjena.fold_runs TO {prov.role}", prov.database)
+        _su(
+            f"GRANT SELECT ON cjena.chain_latest_price TO {prov.role}",
+            prov.database,
+        )
 
         async def _seed():
             conn = await asyncpg.connect(prov.dsn)
@@ -142,9 +177,82 @@ def scratch_db():
                 await conn.close()
 
         asyncio.run(_seed())
+        # Seed the summary table AFTER the prices exist, as the migration
+        # does. Runs as the superuser, so the private role needs SELECT only.
+        _su(_SUMMARY_SEED_SQL, prov.database)
         yield prov
     finally:
         deprovision(prov)
+
+
+def _resolve_rw_dsn() -> str | None:
+    """cjena_rw DSN for the SHARED test DB; password decrypted at runtime,
+    never written to a file (same cred pattern as conftest._resolve_ro_dsn
+    and tests/test_fold_visibility.py). None when CJENA_V2_TEST_DSN points
+    the reads at another DB — the write and read DBs must match."""
+    if os.environ.get("CJENA_V2_TEST_DSN"):
+        return None
+    try:
+        pw = subprocess.run(
+            [
+                "sudo",
+                "-n",
+                "systemd-creds",
+                "decrypt",
+                "/etc/cjena/importer-db-password.cred",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, TimeoutError):
+        return None
+    if pw.returncode == 0 and pw.stdout.strip():
+        db = os.environ.get("TEST_DB", "cjena_api_test")
+        return f"postgresql://cjena_rw:{pw.stdout.strip()}@127.0.0.1:5432/{db}"
+    return None
+
+
+# Idempotent, monotone seed of cjena.chain_latest_price in the shared test
+# DB — the migration 2026-12-08_chain_latest_price.sql's own upsert shape.
+# RC5-T7 (#291): the endpoint reads that table ONLY; the shared cjena_api_test
+# DB was migrated but never seeded, so without this the endpoint would answer
+# the honest empty shape and the #763 acceptance cross-check would be vacuous.
+_SHARED_SUMMARY_SEED_SQL = """
+INSERT INTO cjena.chain_latest_price (chain_id, latest_price)
+SELECT cp.chain_id, MAX(p.price_date)
+FROM public.prices p
+JOIN public.chain_products cp ON cp.id = p.chain_product_id
+GROUP BY cp.chain_id
+ON CONFLICT (chain_id) DO UPDATE
+SET latest_price = GREATEST(
+    cjena.chain_latest_price.latest_price, EXCLUDED.latest_price)
+"""
+
+
+@pytest.fixture
+def shared_summary_seeded():
+    """Ensure cjena_api_test's summary table is seeded before a test reads
+    /v2/freshness/ through the shared client (RC5-T7, issue #291)."""
+    dsn = _resolve_rw_dsn()
+    if dsn is None:
+        if os.environ.get("CJENA_REQUIRE_V2_DB") == "1":
+            pytest.fail(
+                "cjena_rw credential could not be decrypted (or "
+                "CJENA_V2_TEST_DSN points at another DB) — refusing to pass "
+                "by skipping"
+            )
+        pytest.skip("no cjena_rw DSN available for the shared-DB summary seed")
+
+    async def _seed():
+        conn = await asyncpg.connect(dsn)
+        try:
+            await conn.execute(_SHARED_SUMMARY_SEED_SQL)
+        finally:
+            await conn.close()
+
+    asyncio.run(_seed())
 
 
 def _freshness(dsn: str) -> dict:
@@ -231,7 +339,7 @@ def test_global_latest_is_max_over_price_dates(scratch_db):
     assert result["latest_price_date"] == "2026-12-07"  # fr36gated
 
 
-def test_every_chain_in_chains_endpoint_has_a_date(client):
+def test_every_chain_in_chains_endpoint_has_a_date(client, shared_summary_seeded):
     """The #763 acceptance check against the REAL seeded test DB:
 
     every chain listed by GET /v2/chains/ must have a non-null

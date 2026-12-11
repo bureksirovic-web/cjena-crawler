@@ -155,12 +155,22 @@ resolution (main's new tests interact with #237's DB provisioning):
 
 ## Evidence
 
-- `evidence/rc5-237-rebase/pytest.log` — initial post-merge run (80 failed).
-- `evidence/rc5-237-rebase/pytest-after-provision.log` — run after DB
-  provisioning (49 failed, before the test-side fixes).
-- `evidence/rc5-237-rebase/pytest-final.log` — final run.
+- `evidence/rc5-237-rebase/pytest-final.log` — round-1 final run (the green
+  recorded run: 1 allowed failure, 2729 passed, 6 skipped).
+- `evidence/rc5-237-rebase/pytest-final-r2.log` — round-2 final run.
 - `evidence/rc5-237-rebase/static-checks.txt` — ruff / ruff format / ty output.
+- `evidence/rc5-237-rebase/static-checks-r2.txt` — round-2 static checks.
+- `evidence/rc5-237-rebase/static-checks-r3.txt` — round-3 static checks.
 - `evidence/rc5-237-rebase/provisioning.txt` — projection-table + trigger state.
+
+Audit trail (Luna evidence-hygiene finding, round 4): the round-1 INTERMEDIATE
+runs — `pytest.log` (80 failed, before DB provisioning) and
+`pytest-after-provision.log` (49 failed, before the `reload_cjena_schema`
+fixture fix and the ci.yml migration step) — were transient failure logs
+captured mid-resolution and are SUPERSEDED by the final green runs above. They
+were removed from the evidence directory so a reader sees current state, not
+stale intermediates; their content is preserved in this report's §Checks
+narrative (round-1 pytest section) and no log content was rewritten.
 
 ## Not done (per task)
 
@@ -375,3 +385,72 @@ and will be exercised by CI on push.
 
 - `evidence/rc5-237-rebase/static-checks-r3.txt` — ruff / ruff format / ty /
   collect-only output for the round-3 tree.
+---
+
+## 7. Round 4 — re-merge onto `gh/main fee2a6f` + Luna evidence-hygiene fix
+
+### Round-4 merge inputs
+
+| ref | sha | role |
+|---|---|---|
+| ours (round-3 merge) | `7fa929882a72120543040070932412c21adb0ab3` | round-3 merge commit |
+| theirs (`gh/main`) | `fee2a6fa66bc0aaf140c71f122464aa9fc0b7e24` | main, 2 new commits |
+
+New commits on main since `e6bf8cb`:
+- `c6e3bca` — fix(#291) [RC5]: freshness bounded 503 without the legacy scan;
+  startup schema hook; seed test DBs (#366).
+- `fee2a6f` — fix(#294): [S2][root-cause RC7] RC7-T1a — name tables loader
+  (TSV) + container path (#361).
+
+Merge command: `git -c rerere.enabled=false merge gh/main --no-edit`.
+
+### Round-4 conflicts and resolutions
+
+**`CHANGELOG.md` — the only git conflict.** HEAD's side carried the #180
+projection entry; main's side carried three `GET /v2/freshness/` entries (#366).
+Resolved keep-both, newest-first: main's freshness entries (committed
+2026-12-11 08:33) sit above the #180 entry (committed 2026-12-10 00:30). All
+17 Unreleased entries from both sides verified present after resolution (0
+lost).
+
+**`service/db/psql.py` — auto-merged, sanity-checked (no action needed).** Both
+`_apply_current_store_prices_migration` calls (the privilege-refused path and
+the happy path) and main's `warn_chain_latest_price_startup` hook coexist
+correctly. The two hook call sites are mutually exclusive (the privilege-refused
+branch returns before the happy-path hook), so there is no double-log. Ordering
+verified by reading `create_tables()`; `ast.parse` clean.
+
+**`service/routers/v2.py` — auto-merged, no projection change.** #237's
+projection readers remain intact.
+
+### Round-4 checks
+
+| check | command | result |
+|---|---|---|
+| lint | `ruff check` | PASS — All checks passed |
+| format | `ruff format --check` | PASS — 361 files already formatted |
+| typecheck | `ty check` | PASS — All checks passed |
+| syntax | `ast.parse` on `psql.py` + `v2.py` | PASS |
+
+DB-gated tests skip locally under the rig-admin policy (incident #1528); CI is
+the verifier for the DB path.
+
+### Luna evidence-hygiene fix (round 4)
+
+Luna's review flagged that the diff carried stale round-1 intermediate failure
+logs that a reader could misread as current state:
+- REMOVED `evidence/rc5-237-rebase/pytest.log` (80 failed — captured before DB
+  provisioning) and `evidence/rc5-237-rebase/pytest-after-provision.log`
+  (49 failed — captured before the `reload_cjena_schema` fixture fix and the
+  ci.yml migration step). Both were transient mid-resolution logs.
+- KEPT the green final evidence: `pytest-final.log`, `pytest-final-r2.log`,
+  `static-checks.txt`, `static-checks-r2.txt`, `static-checks-r3.txt`,
+  `provisioning.txt`.
+- Added one audit-trail line to the Evidence section documenting that the
+  intermediate round-1 runs were superseded by the final green runs. No log
+  content was fabricated or rewritten.
+
+### Round-4 evidence
+
+- No new evidence files; the removed stale logs are documented in the Evidence
+  section's audit-trail line.
