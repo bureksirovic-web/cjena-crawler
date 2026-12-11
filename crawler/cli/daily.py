@@ -174,6 +174,17 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # ChainWriter dedupes by product_id. Hand-update after the first full
     # run (#23, #643 pattern).
     "istarske": (13, 27_033, 131_362),
+    # Ljekarne Prima Pharme (bureksirovic-web/necesrazbojnice-crawler#429).
+    # Full-chain counts measured on the live site 2026-12-12 for the 2026-12-11
+    # lists (evidence/primapharme-429/scratch_counts_output.txt): all 83 branch
+    # files fetched, exit 0; n_stores 83, n_products 185772 (unique product_id),
+    # n_prices 548088 (prices.csv rows after ChainWriter dedupe; 333 identical
+    # and 75 differing duplicate (store_id, product_id) rows dropped). The
+    # census count of 87 is not a download target: the census lists 87 locations
+    # but the live index links only 83 branches with a goods list for the date
+    # (the remaining 4 have no linked file; 19 Usluge service lists are excluded
+    # by FILE_PATTERN). Hand-update after the first full run (#23, #643 pattern).
+    "primapharme": (83, 185_772, 548_088),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
