@@ -145,6 +145,11 @@ def replay(
         quotes: Quotes = dict(pickle.loads(quote_cache.read_bytes()))
     else:
         quotes = _collect_quotes(rows, archive)
+        # crawler#302 (Luna FIX): a custom --quote-cache path may point into
+        # a directory that does not exist yet; write_bytes would crash with
+        # FileNotFoundError, so create the parent first (same pattern as the
+        # output dir above).
+        quote_cache.parent.mkdir(parents=True, exist_ok=True)
         quote_cache.write_bytes(pickle.dumps(quotes))
     products = []
     matched = 0

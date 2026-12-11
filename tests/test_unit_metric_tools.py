@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from tools.replay_sweep import price_row_for
+from tools.replay_sweep import price_row_for, replay
 from tools.unit_metric import (
     COVERAGE_BASELINE_PCT,
     main,
@@ -359,3 +359,50 @@ def test_price_row_for_unmatched_is_never_filled():
     assert matched2 is False
     assert row2["regular_price"] is None
     assert row2["unit_price"] is None
+
+
+def test_replay_creates_a_missing_quote_cache_parent_dir(tmp_path):
+    # crawler#302 (Luna FIX): a custom --quote-cache path whose parent
+    # directory does not exist must not crash at write_bytes(); replay()
+    # creates the parent before writing the pickle cache.
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    cache.joinpath("x.json").write_text(
+        json.dumps(
+            {
+                "data": {
+                    "products": [
+                        {
+                            "ean": "1001",
+                            "name": "MLIJEKO 1,00L",
+                            "unit": "L",
+                            "chains": [
+                                {
+                                    "chain": "konzum",
+                                    "code": "C1",
+                                    "name": "MLIJEKO 1,00L",
+                                    "quantity": None,
+                                    "raw_unit": None,
+                                    "brand": None,
+                                    "category": None,
+                                    "min_price": 1.02,
+                                    "price_date": "2026-12-08",
+                                }
+                            ],
+                        }
+                    ]
+                }
+            }
+        )
+    )
+    output = tmp_path / "out"
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    quote_cache = tmp_path / "nested" / "does" / "not" / "exist" / "quotes.pkl"
+    assert not quote_cache.parent.exists()
+
+    stats = replay(cache, output, archive, quote_cache)
+
+    assert stats["rows"] == 1
+    assert quote_cache.exists()
+    assert quote_cache.parent.is_dir()
