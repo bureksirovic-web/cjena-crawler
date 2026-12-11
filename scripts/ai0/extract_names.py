@@ -166,6 +166,20 @@ def row_key(raw_name: str, chain: str) -> str:
     return hashlib.sha256(f"{chain}|{raw_name}".encode("utf-8")).hexdigest()
 
 
+def _json_safe(value: Any) -> Any:
+    """Deterministic JSON-safe form for non-JSON types in hashed fields.
+
+    Luna FIX (#357): asyncpg returns ``decimal.Decimal`` for NUMERIC columns
+    (e.g. ``products.quantity`` is DECIMAL(10,3)), and ``json.dumps`` raises
+    ``TypeError`` on those — which would abort extraction. Every hashed
+    field is now normalized through this ``default=`` hook: ``str()`` is
+    deterministic, and ``str(Decimal("1.000")) == "1.000"``, so a NUMERIC
+    column holding X hashes IDENTICALLY to a VARCHAR column storing "X" —
+    a value-preserving schema drift cannot change source_row_hash/work_key.
+    """
+    return str(value)
+
+
 def work_key(
     *,
     chain: str,
@@ -196,7 +210,9 @@ def work_key(
         validator_version,
         model_id,
     ]
-    canonical = json.dumps(parts, ensure_ascii=False, separators=(",", ":"))
+    canonical = json.dumps(
+        parts, ensure_ascii=False, separators=(",", ":"), default=_json_safe
+    )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -300,9 +316,16 @@ def _add_row(group: _ProductGroup, row: Any) -> None:
 
 
 def _source_row_hash(rows: list[list[Any]]) -> str:
-    """sha256 over the sorted canonical JSON of the group's raw source rows."""
+    """sha256 over the sorted canonical JSON of the group's raw source rows.
+
+    Luna FIX (#357): ``default=_json_safe`` so a NUMERIC source column
+    (asyncpg -> ``decimal.Decimal``) hashes instead of raising ``TypeError``;
+    the normalized string form keeps the hash stable across value-preserving
+    schema drift.
+    """
     canonical = sorted(
-        json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in rows
+        json.dumps(row, ensure_ascii=False, separators=(",", ":"), default=_json_safe)
+        for row in rows
     )
     return hashlib.sha256("\n".join(canonical).encode("utf-8")).hexdigest()
 
@@ -439,7 +462,7 @@ def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as handle:
         for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+            handle.write(json.dumps(row, ensure_ascii=False, default=_json_safe) + "\n")
 
 
 def main() -> None:

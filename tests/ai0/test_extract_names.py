@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +37,7 @@ from scripts.ai0.extract_names import (
     VALIDATOR_VERSION,
     _ProductGroup,
     _add_row,
+    _source_row_hash,
     extract,
     row_key,
     work_key,
@@ -190,6 +192,37 @@ def scratch_db_listing_categories_no_chain_category():
             database=prov.database,
         )
         _pg("ALTER TABLE public.chains DROP COLUMN category", database=prov.database)
+        _pg(
+            f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {prov.role}",
+            database=prov.database,
+        )
+        yield prov
+    finally:
+        deprovision(prov)
+
+
+@pytest.fixture
+def scratch_db_numeric_source_quantity():
+    """Scratch DB whose ``chain_products.quantity`` is NUMERIC, not VARCHAR.
+
+    Luna FIX (#357) finding on head 472ea30: asyncpg returns ``decimal.Decimal``
+    for NUMERIC columns, and ``json.dumps`` raises ``TypeError`` on those. The
+    repo schema stores this column as VARCHAR(50), but products.quantity IS
+    DECIMAL(10,3) and schema drift is the demonstrated risk in this ticket
+    (chains.category went missing on live). This fixture ALTERs the column to
+    NUMERIC with a value-preserving conversion ('1' -> 1), so extract() must
+    (a) not abort on a Decimal source field and (b) emit rows/keys IDENTICAL
+    to the VARCHAR schema — str(Decimal("1")) == "1".
+    """
+    require_local_postgres()
+    prov = provision_scratch(with_schema=True)
+    try:
+        _pg(SEED_SQL, database=prov.database)
+        _pg(
+            "ALTER TABLE public.chain_products "
+            "ALTER COLUMN quantity TYPE NUMERIC USING quantity::numeric",
+            database=prov.database,
+        )
         _pg(
             f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {prov.role}",
             database=prov.database,
@@ -772,6 +805,37 @@ def test_listing_category_change_invalidates_work_key(
     assert before != after
     changed = sorted(k for k in before if before[k] != after[k])
     assert changed == [expected_row_key("konzum", "Mlijeko")]
+
+
+def test_source_row_hash_normalizes_decimal_values() -> None:
+    # Luna FIX (#357) finding on head 472ea30: asyncpg returns decimal.Decimal
+    # for NUMERIC columns and json.dumps raises TypeError on those, which would
+    # abort extraction. MEASUREMENT: the crash path is unreachable TODAY (the
+    # only numeric column, products.quantity, is selected but NOT among the 8
+    # hashed fields; all 8 are varchar/text in both repo and live schemas) —
+    # but schema drift already happened once in this ticket (chains.category),
+    # so the hash must be robust. Red before the fix: TypeError; green after:
+    # a deterministic digest that is IDENTICAL to the string form of the same
+    # value, so a value-preserving drift cannot change work_key.
+    digest = _source_row_hash([["k1", None, "mlecni", Decimal("1.000")]])
+    assert digest == _source_row_hash([["k1", None, "mlecni", "1.000"]])
+    assert len(digest) == 64
+
+
+def test_numeric_source_quantity_drift_preserves_rows_and_keys(
+    scratch_db, scratch_db_numeric_source_quantity, tmp_path: Path
+) -> None:
+    # Luna FIX (#357) finding on head 472ea30, end-to-end: a NUMERIC
+    # chain_products.quantity (asyncpg -> Decimal) must NOT abort extraction,
+    # and a value-preserving drift (VARCHAR '1' -> NUMERIC 1) must NOT change
+    # the emitted rows or work_keys — str(Decimal("1")) == "1". Red before the
+    # fix: extract() raises TypeError on the drifted DB.
+    base_path = tmp_path / "base.jsonl"
+    drifted_path = tmp_path / "drifted.jsonl"
+    run_extract(scratch_db.dsn, base_path)
+    run_extract(scratch_db_numeric_source_quantity.dsn, drifted_path)
+    assert read_jsonl(base_path) == read_jsonl(drifted_path)
+    assert read_jsonl(base_path)  # non-empty: the comparison is meaningful
 
 
 def test_store_rows_match_expected_jsonl(scratch_db, tmp_path: Path) -> None:
