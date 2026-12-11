@@ -303,3 +303,105 @@ def test_plain_beer_still_matches_alk_pivo() -> None:
     # Positive control: the veto must not swallow regular beer.
     assert tx.classify_name("PIVO OŽUJSKO 0,5 L") == "alk.pivo"
     assert tx.classify_name("KARLOVAČKO PIVO 0,33L") == "alk.pivo"
+
+
+# ---------------------------------------------------------------------------
+# Luna review round 8 on PR #414 (head fb87fdd) — findings 1-2, red-pin
+# discipline: each failing test was written FIRST against the pre-fix head.
+# ---------------------------------------------------------------------------
+
+# --- Finding 1: trailing word boundary + explicit Croatian morphology ------
+
+
+def test_vodafone_does_not_match_pice_voda() -> None:
+    # "voda" must not prefix-match an unrelated word ("vodafone").
+    leaf = get_leaf("pice.voda")
+    assert leaf is not None
+    assert tx.matches_leaf(leaf, "VODAFONE") is False
+    assert tx.classify_name("VODAFONE") != "pice.voda"
+
+
+def test_med_inc_does_not_prefix_match_medvjed() -> None:
+    # "med" must not prefix-match "medvjed" (7 occurrences in top10k).
+    # Synthetic leaf: dor.dzem's own exc happens to veto medvjed, so the
+    # boundary property itself is pinned here, independent of yaml content.
+    leaf = tx.Leaf(
+        id="t.med",
+        name="Med",
+        parent="dorucak",
+        unit="kg",
+        inc=("med",),
+        exc=(),
+        flags=frozenset(),
+    )
+    assert tx.matches_leaf(leaf, "MEDVJED") is False
+    assert tx.matches_leaf(leaf, "MED") is True  # the word itself still matches
+    assert tx.matches_leaf(leaf, "MEDOVI") is True  # curated inflection tolerated
+    assert tx.matches_leaf(leaf, "MEDOVIMA") is True
+
+
+def test_dor_dzem_still_rejects_medvjed_and_matches_med() -> None:
+    # Realistic regression pins around dor.dzem.
+    leaf = get_leaf("dor.dzem")
+    assert leaf is not None
+    assert tx.matches_leaf(leaf, "MEDVJED") is False
+    assert tx.matches_leaf(leaf, "MED") is True
+    assert tx.classify_name("MED") == "dor.dzem"
+
+
+def test_sokovi_still_matches_pice_sok() -> None:
+    # Croatian morphological tolerance regression: "sok" in "sokovi"
+    # must KEEP matching (round-7 sok fix must not break).
+    leaf = get_leaf("pice.sok")
+    assert leaf is not None
+    assert tx.matches_leaf(leaf, "SOKOVI") is True
+    assert tx.classify_name("SOKOVI") == "pice.sok"
+
+
+def test_inflection_suffixes_tolerated_and_non_suffixes_vetoed() -> None:
+    leaf = get_leaf("pice.sok")
+    assert leaf is not None
+    # Curated inflection endings after the stem are tolerated.
+    assert tx.matches_leaf(leaf, "SOKA") is True
+    assert tx.matches_leaf(leaf, "SOKU") is True
+    assert tx.matches_leaf(leaf, "SOKOM") is True
+    # Multi-letter remainders that are not inflection endings are NOT.
+    assert tx.matches_leaf(leaf, "SOKICO") is False
+
+
+# --- Finding 2: hard food/non-food gate in classify_name -------------------
+
+
+def test_food_input_classifies_to_food_leaf() -> None:
+    assert tx.classify_name("SOK OD NARANČE", ("HRANA",)) == "pice.sok"
+    assert tx.classify_name("SOK", ("HRANA",)) == "pice.sok"
+
+
+def test_non_food_retailer_category_rejects_food_leaf() -> None:
+    # "SOK" under a KOZMETIKA retailer category must not get pice.sok.
+    assert tx.classify_name("SOK", ("KOZMETIKA",)) is None
+
+
+def test_food_retailer_category_rejects_non_food_leaf() -> None:
+    # "ŠAMPON" under a HRANA retailer category must not get hig.sampon.
+    assert tx.classify_name("ŠAMPON", ("HRANA",)) is None
+
+
+def test_sok_za_kosu_with_non_food_retailer_category() -> None:
+    # Luna's example: non-food input is not assigned to a food leaf.
+    assert tx.classify_name("SOK ZA KOSU", ("KOZMETIKA",)) is None
+
+
+def test_non_food_input_with_non_food_retailer_category() -> None:
+    assert tx.classify_name("ŠAMPON", ("KOZMETIKA",)) == "hig.sampon"
+
+
+def test_mixed_retailer_categories_leave_gate_open() -> None:
+    # A list on both sides of the gate (prototype semantics) rejects nothing.
+    assert tx.classify_name("SOK", ("HRANA", "KOZMETIKA")) == "pice.sok"
+
+
+def test_no_retailer_categories_keeps_ungated_behavior() -> None:
+    # Backward compatibility: without retailer categories the gate is open.
+    assert tx.classify_name("SOK") == "pice.sok"
+    assert tx.classify_name("ŠAMPON") == "hig.sampon"

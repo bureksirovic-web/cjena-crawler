@@ -177,3 +177,66 @@ MERGEABLE.
 
 The head advances only with docs-only report commits after `1b5fb49`; code content is identical
 from `1e877a4` onward (plus main's `4c29b6e` via the merge).
+
+---
+
+# Luna review round 8 — PR #414 (2026-12-11)
+
+Luna re-reviewed head `fb87fdd` and posted **VERDICT: FIX** with 2 findings. Both fixed with
+red-pin discipline (failing tests written FIRST, confirmed RED against `fb87fdd`, then fixed to
+GREEN). No new PR; same branch, same PR #414.
+
+## Finding 1 — trailing word boundary + explicit Croatian morphology
+`_phrase_at_word_boundary` checked only a LEADING word boundary (`(?:^| )` + phrase), so short
+inc entries prefix-matched unrelated words: measured risks `med` → `medvjed` (7 occurrences in
+top10k) and `voda` → `vodafone`.
+- **RED:** `test_vodafone_does_not_match_pice_voda` (AssertionError: old head returned True) and
+  `test_med_inc_does_not_prefix_match_medvjed` (synthetic leaf with inc `med` and no exc, so the
+  boundary property itself is pinned independent of yaml content; AssertionError on old head).
+  Evidence: `evidence/cat1-taxonomy/pytest-red-luna-round8.txt` — 9 failed / 28 passed.
+- **FIX (code-side only, no `data/taxonomy.yaml` inc/exc edits):**
+  - trailing word boundary required: end of string, non-alphanumeric next character, OR a curated
+    Croatian inflection-ending set as the whole word remainder. The set is
+    `_INFLECTION_SUFFIXES` — exactly a/e/i/o/u/om/ovima/ama/ima/ovi.
+    This preserves the morphological tolerance explicitly
+    ("sok" + "ovi" = "sokovi" still matches; "med" + "ovi" = "medovi";
+    "sokica"/"vodafone"/"medvjed" remainders are not endings and do NOT match).
+  - self-terminating punctuation: a phrase whose last character is punctuation ("0.0%", "0,0%") is
+    a self-contained annotation and may be followed by anything ("0.0%ALC" — the measured Corona
+    row still classifies to `alk.pivo_bez`).
+  - `re.finditer` over all occurrences (a later occurrence can satisfy the trailing rule when an
+    earlier one cannot).
+- **GREEN:** vodafone/medvjed/sokica rejected; sokovi/soka/soku/sokom accepted; all round-7 pins
+  (zero-alc beer precedence, regular beer, sok za kosu, real juice) stay green; 37 passed.
+
+## Finding 2 — hard food/non-food gate in classify_name
+`classify_name` ignored the contract's hard gate, so a non-food name could be assigned to a food
+leaf when the retailer coarse category said so.
+- **RED:** six gate tests failed against `fb87fdd` with TypeError (`classify_name() takes 1
+  positional argument but 2 were given`) — the signature/behaviour did not exist; Luna explicitly
+  sanctioned the signature change.
+- **FIX:** `classify_name(name, retailer_categories=None)` now applies the contract gate:
+  food coarse categories {HRANA, PIĆE, PAKIRANA HRANA I PIĆE, SVJEŽI ODJELI, HLADENO I SMRZNUTO}
+  vs non-food {KOZMETIKA, SREDSTVA ZA ČIŠĆENJE, PROIZVODI ZA KUĆANSTVO, TOALETNE POTREPŠTINE,
+  NEPREHRANA, KUĆNE POTREPŠTINE, AMBALAŽA} (the measured prototype sets, compared after
+  fold_name). A leaf on the wrong side is rejected; a list on both sides or on neither leaves the
+  gate open; without retailer categories the gate is open (backward compatible).
+- **GREEN:** "SOK" + HRANA → pice.sok; "SOK" + KOZMETIKA → None; "ŠAMPON" + HRANA → None;
+  "ŠAMPON" + KOZMETIKA → hig.sampon; "SOK ZA KOSU" + KOZMETIKA → None; mixed list → ungated.
+  All existing food/non-food tests stay green.
+- `docs/contracts/categories.md` updated: the hard-gate bullet now lists the exact food/non-food
+  coarse-category sets and the matcher semantics; the loader/validator line mentions
+  `fold_name`/`matches_leaf`/`classify_name`.
+
+## Checks (round 8)
+| check | command | result |
+|---|---|---|
+| taxonomy tests | `uv run pytest tests/test_taxonomy.py -q` | **37 passed** (RED evidence: `evidence/cat1-taxonomy/pytest-red-luna-round8.txt`, 9 failed / 28 passed against fb87fdd) |
+| ruff check | `uv run --frozen ruff check service/taxonomy.py tests/test_taxonomy.py` | All checks passed |
+| ruff format | `uv run --frozen ruff format --check …` | clean |
+| ty | `uv run --frozen ty check service/taxonomy.py tests/test_taxonomy.py` | All checks passed |
+
+Owned globs touched this round: `service/taxonomy.py`, `tests/test_taxonomy.py`,
+`docs/contracts/categories.md`, `CHANGELOG.md`, `cat1-taxonomy-report.md`,
+`evidence/cat1-taxonomy/pytest-red-luna-round8.txt`. `data/taxonomy.yaml` NOT touched (the fix is
+code-side only; no inc/exc edits, no new labels). Stashes intact; no force-push.

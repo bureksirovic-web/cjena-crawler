@@ -9,7 +9,7 @@
 - **One leaf per product:**
   - `product_category(product_id, leaf_id, provenance ∈ {off, rule, qwen, manual}, confidence 0–1, reviewed bool, batch_id)`.
   - Items below 0.8, or with a rule/OFF conflict, go to `quarantine` and are never published.
-- **Hard gate:** the retailer coarse category (HRANA/PIĆE vs KOZMETIKA/SREDSTVA ZA ČIŠĆENJE/KUĆANSTVO/TOALETNE POTREPŠTINE) decides food vs non-food. A leaf on the other side of the gate is rejected.
+- **Hard gate:** the retailer coarse category decides food vs non-food; a leaf on the other side of the gate is rejected. Food coarse categories: HRANA, PIĆE, PAKIRANA HRANA I PIĆE, SVJEŽI ODJELI, HLADENO I SMRZNUTO. Non-food coarse categories: KOZMETIKA, SREDSTVA ZA ČIŠĆENJE, PROIZVODI ZA KUĆANSTVO, TOALETNE POTREPŠTINE, NEPREHRANA, KUĆNE POTREPŠTINE, AMBALAŽA. A category list on both sides (or on neither) leaves the gate open. `classify_name(name, retailer_categories=...)` in `service/taxonomy.py` implements this gate; matching is phrase-aware (word boundaries on both sides, curated Croatian inflection endings tolerated, `exc` phrases are vetoes).
 - **Default unit per leaf** (kg/l/kom/pranje/list/m) is the comparison unit for €/unit, grouping and basket like-for-like. It defers to team F's pack-unit contract (`docs/contracts/pack-unit-price.md`).
 - **Consumers:**
   - API search intent (behind `SEARCH_CATEGORY_INTENT`);
@@ -19,4 +19,4 @@
   - basket like-for-like (RC4).
 - **Prices, EANs and dates are never changed by classification.**
 
-Loader and validator: `service/taxonomy.py` (loads `data/taxonomy.yaml`, validates on load, exposes `get_leaf` / `all_leaves` / `leaves_for_parent`); the shape is pinned by `tests/test_taxonomy.py` (prove: `uv run pytest tests/test_taxonomy.py -q`).
+Loader and validator: `service/taxonomy.py` (loads `data/taxonomy.yaml`, validates on load, exposes `get_leaf` / `all_leaves` / `leaves_for_parent`, plus the phrase-aware matcher `fold_name` / `matches_leaf` / `classify_name`); the shape is pinned by `tests/test_taxonomy.py` (prove: `uv run pytest tests/test_taxonomy.py -q`).

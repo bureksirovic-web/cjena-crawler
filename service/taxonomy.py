@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -302,17 +303,79 @@ def leaves_for_parent(parent_id: str) -> tuple[Leaf, ...]:
 
 
 # ---------------------------------------------------------------------------
-# Phrase-aware matching (Luna review, PR #414 finding 2). The generic inc
-# phrase "sok" on pice.sok would otherwise claim cosmetic names like
-# "SOK ZA KOSU"; the exc veto plus word-boundary matching prevents that.
-# Semantics mirror the measured prototype (scripts-cat/classify.py):
-# lowercase, NFKD diacritic-fold (combining marks stripped, đ→d), and
-# collapse every run of characters outside [a-z0-9&%.,] to a single space.
-# A phrase matches when it occurs at a word boundary (start of string or
-# after a space); exc phrases are vetoes.
+# Hard food/non-food gate (contract docs/contracts/categories.md, Luna
+# review PR #414 round-8 finding 2): the retailer coarse category decides
+# food vs non-food; a leaf on the other side of the gate is rejected. The
+# category sets are the measured ones from the prototype
+# (scripts-cat/classify.py), compared after fold_name (so "PIĆE" → "pice",
+# "ČIŠĆENJE" → "ciscenje"). A list on both sides, or on neither, leaves the
+# gate open.
+# ---------------------------------------------------------------------------
+
+FOOD_RETAILER_CATEGORIES = frozenset(
+    {"hrana", "pice", "pakirana hrana i pice", "svjezi odjeli", "hladeno i smrznuto"}
+)
+NON_FOOD_RETAILER_CATEGORIES = frozenset(
+    {
+        "kozmetika",
+        "sredstva za ciscenje",
+        "proizvodi za kucanstvo",
+        "toaletne potrepstine",
+        "neprehrana",
+        "kucne potrepstine",
+        "ambalaza",
+    }
+)
+
+
+def _retailer_gate(
+    retailer_categories: Sequence[str] | None,
+) -> str | None:
+    """Return "food", "non_food", or None (gate open) for a retailer coarse
+    category list. None/empty input leaves the gate open."""
+    if not retailer_categories:
+        return None
+    folded = {fold_name(c) for c in retailer_categories}
+    folded.discard("")
+    non_food = bool(folded & NON_FOOD_RETAILER_CATEGORIES)
+    food = bool(folded & FOOD_RETAILER_CATEGORIES)
+    if non_food and not food:
+        return "non_food"
+    if food and not non_food:
+        return "food"
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Phrase-aware matching (Luna review, PR #414 round-7 finding 2 and round-8
+# finding 1). The generic inc phrase "sok" on pice.sok would otherwise claim
+# cosmetic names like "SOK ZA KOSU"; the exc veto plus word-boundary matching
+# prevents that. Semantics mirror the measured prototype
+# (scripts-cat/classify.py): lowercase, NFKD diacritic-fold (combining marks
+# stripped, đ→d), and collapse every run of characters outside
+# [a-z0-9&%.,] to a single space. A phrase matches when it occurs at a word
+# boundary — start of string or after a space — AND the phrase is followed by
+# a trailing word boundary: end of string, a non-alphanumeric character, the
+# phrase's own last character is punctuation (a self-contained annotation
+# like "0.0%", which may be followed by anything, e.g. "0.0%ALC"), or the
+# remainder of the word is a curated Croatian inflection ending (round-8
+# finding 1: a leading-only boundary let short incs prefix-match unrelated
+# words — "med" in "medvjed", "voda" in "vodafone" — while the Croatian
+# morphological tolerance "sok" in "sokovi" must be preserved). exc phrases
+# are vetoes and use the same matching.
 # ---------------------------------------------------------------------------
 
 _FOLD_KEEP = re.compile(r"[^a-z0-9&%.,]+")
+
+# Curated Croatian inflection endings tolerated after an inc phrase. Kept
+# deliberately small: a multi-letter remainder that is not an ending
+# ("medvjed" after "med", "vodafone" after "voda") must NOT match. Single
+# vowels cover feminine/genitive/dative endings and adjective agreement;
+# "om"/"ama"/"ima"/"ovima" cover the instrumental and plural locative;
+# "ovi" covers the masculine plural ("sok" + "ovi" = "sokovi").
+_INFLECTION_SUFFIXES = frozenset(
+    {"a", "e", "i", "o", "u", "om", "ovima", "ama", "ima", "ovi"}
+)
 
 
 def fold_name(text: str) -> str:
@@ -325,12 +388,29 @@ def fold_name(text: str) -> str:
 
 def _phrase_at_word_boundary(phrase: str, folded_name: str) -> bool:
     """True when the folded phrase occurs in the folded name at a word
-    boundary (string start or after a space). Croatian morphology is
-    tolerant: a phrase may be a prefix of a word ("sok" in "sokovi")."""
+    boundary (string start or after a space) AND has a trailing word
+    boundary (end of string, non-alphanumeric next character, a phrase whose
+    own last character is punctuation — a self-contained annotation like
+    "0.0%" — or a word remainder that is a curated Croatian inflection
+    ending; see _INFLECTION_SUFFIXES)."""
     folded_phrase = fold_name(phrase)
     if not folded_phrase:
         return False
-    return re.search(r"(?:^| )" + re.escape(folded_phrase), folded_name) is not None
+    # A phrase ending in punctuation ("0.0%") is a self-contained annotation:
+    # anything may follow ("%alc", "% alc").
+    self_terminating = not folded_phrase[-1].isalnum()
+    for m in re.finditer(r"(?:^| )" + re.escape(folded_phrase), folded_name):
+        if self_terminating:
+            return True
+        end = m.end()
+        if end == len(folded_name):
+            return True
+        rest = folded_name[end:]
+        if not rest[0].isalnum():
+            return True
+        if rest.split(" ", 1)[0] in _INFLECTION_SUFFIXES:
+            return True
+    return False
 
 
 def matches_leaf(leaf: Leaf, name: str) -> bool:
@@ -342,16 +422,30 @@ def matches_leaf(leaf: Leaf, name: str) -> bool:
     return not any(_phrase_at_word_boundary(p, folded) for p in leaf.exc)
 
 
-def classify_name(name: str) -> str | None:
+def classify_name(
+    name: str, retailer_categories: Sequence[str] | None = None
+) -> str | None:
     """Best leaf for a product name: the longest matched inc phrase wins
     (taxonomy header: "longer match wins"); ties break to file order.
     Returns the leaf id, or None when nothing matches — the consumer then
-    falls back to the catch-all `ostalo`. No retailer-category gate here:
-    the hard food/non-food gate is the consumer's job (contract)."""
+    falls back to the catch-all `ostalo`.
+
+    `retailer_categories` (the retailer coarse category list) applies the
+    contract's hard food/non-food gate (docs/contracts/categories.md): a
+    leaf on the other side of the gate is rejected. Food coarse categories
+    vs non-food coarse categories decide the side; a list on both sides (or
+    on neither) leaves the gate open. Without retailer categories the gate
+    is open (pre-round-8 behaviour)."""
+    gate = _retailer_gate(retailer_categories)
     folded = fold_name(name)
     best: tuple[int, int] | None = None
     best_id: str | None = None
     for order, leaf in enumerate(get_taxonomy().all_leaves()):
+        # Hard gate: reject leaves on the wrong side of food vs non-food.
+        if gate == "food" and "non_food" in leaf.flags:
+            continue
+        if gate == "non_food" and "non_food" not in leaf.flags:
+            continue
         # exc = veto: any exc phrase at a word boundary rejects the leaf.
         if any(_phrase_at_word_boundary(p, folded) for p in leaf.exc):
             continue

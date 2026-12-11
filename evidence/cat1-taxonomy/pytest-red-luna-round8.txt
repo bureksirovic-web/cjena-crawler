@@ -1,0 +1,114 @@
+.........................FF..FFFFFFF.                                    [100%]
+=================================== FAILURES ===================================
+____________________ test_vodafone_does_not_match_pice_voda ____________________
+
+    def test_vodafone_does_not_match_pice_voda() -> None:
+        # "voda" must not prefix-match an unrelated word ("vodafone").
+        leaf = get_leaf("pice.voda")
+        assert leaf is not None
+>       assert tx.matches_leaf(leaf, "VODAFONE") is False
+E       AssertionError: assert True is False
+E        +  where True = <function matches_leaf at 0x7f0457b6ca40>(Leaf(id='pice.voda', name='Voda', parent='pica', unit='l', inc=('voda', 'prirodna mineralna voda', 'izvorska voda', 'g...letna voda', 'micelarna', 'voda za glacanje', 'destilirana', 'kolonjska', 'voda za usta', 'vodica'), flags=frozenset()), 'VODAFONE')
+E        +    where <function matches_leaf at 0x7f0457b6ca40> = tx.matches_leaf
+
+tests/test_taxonomy.py:320: AssertionError
+__________________ test_med_inc_does_not_prefix_match_medvjed __________________
+
+    def test_med_inc_does_not_prefix_match_medvjed() -> None:
+        # "med" must not prefix-match "medvjed" (7 occurrences in top10k).
+        # Synthetic leaf: dor.dzem's own exc happens to veto medvjed, so the
+        # boundary property itself is pinned here, independent of yaml content.
+        leaf = tx.Leaf(
+            id="t.med",
+            name="Med",
+            parent="dorucak",
+            unit="kg",
+            inc=("med",),
+            exc=(),
+            flags=frozenset(),
+        )
+>       assert tx.matches_leaf(leaf, "MEDVJED") is False
+E       AssertionError: assert True is False
+E        +  where True = <function matches_leaf at 0x7f0457b6ca40>(Leaf(id='t.med', name='Med', parent='dorucak', unit='kg', inc=('med',), exc=(), flags=frozenset()), 'MEDVJED')
+E        +    where <function matches_leaf at 0x7f0457b6ca40> = tx.matches_leaf
+
+tests/test_taxonomy.py:337: AssertionError
+__________ test_inflection_suffixes_tolerated_and_non_suffixes_vetoed __________
+
+    def test_inflection_suffixes_tolerated_and_non_suffixes_vetoed() -> None:
+        leaf = get_leaf("pice.sok")
+        assert leaf is not None
+        # Curated inflection endings after the stem are tolerated.
+        assert tx.matches_leaf(leaf, "SOKA") is True
+        assert tx.matches_leaf(leaf, "SOKU") is True
+        assert tx.matches_leaf(leaf, "SOKOM") is True
+        # Multi-letter remainders that are not inflection endings are NOT.
+>       assert tx.matches_leaf(leaf, "SOKICO") is False
+E       AssertionError: assert True is False
+E        +  where True = <function matches_leaf at 0x7f0457b6ca40>(Leaf(id='pice.sok', name='Sokovi i nektari', parent='pica', unit='l', inc=('sok', 'nektar', '100% sok', 'sok od naranc...anče', 'sok jabuka', 'multivitamin sok', 'cijedeni sok'), exc=('sok za kosu', 'sapun', 'nektarina'), flags=frozenset()), 'SOKICO')
+E        +    where <function matches_leaf at 0x7f0457b6ca40> = tx.matches_leaf
+
+tests/test_taxonomy.py:369: AssertionError
+___________________ test_food_input_classifies_to_food_leaf ____________________
+
+    def test_food_input_classifies_to_food_leaf() -> None:
+>       assert tx.classify_name("SOK OD NARANČE", ("HRANA",)) == "pice.sok"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: classify_name() takes 1 positional argument but 2 were given
+
+tests/test_taxonomy.py:376: TypeError
+______________ test_non_food_retailer_category_rejects_food_leaf _______________
+
+    def test_non_food_retailer_category_rejects_food_leaf() -> None:
+        # "SOK" under a KOZMETIKA retailer category must not get pice.sok.
+>       assert tx.classify_name("SOK", ("KOZMETIKA",)) is None
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: classify_name() takes 1 positional argument but 2 were given
+
+tests/test_taxonomy.py:382: TypeError
+______________ test_food_retailer_category_rejects_non_food_leaf _______________
+
+    def test_food_retailer_category_rejects_non_food_leaf() -> None:
+        # "ŠAMPON" under a HRANA retailer category must not get hig.sampon.
+>       assert tx.classify_name("ŠAMPON", ("HRANA",)) is None
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: classify_name() takes 1 positional argument but 2 were given
+
+tests/test_taxonomy.py:387: TypeError
+_______________ test_sok_za_kosu_with_non_food_retailer_category _______________
+
+    def test_sok_za_kosu_with_non_food_retailer_category() -> None:
+        # Luna's example: non-food input is not assigned to a food leaf.
+>       assert tx.classify_name("SOK ZA KOSU", ("KOZMETIKA",)) is None
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: classify_name() takes 1 positional argument but 2 were given
+
+tests/test_taxonomy.py:392: TypeError
+_____________ test_non_food_input_with_non_food_retailer_category ______________
+
+    def test_non_food_input_with_non_food_retailer_category() -> None:
+>       assert tx.classify_name("ŠAMPON", ("KOZMETIKA",)) == "hig.sampon"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: classify_name() takes 1 positional argument but 2 were given
+
+tests/test_taxonomy.py:396: TypeError
+________________ test_mixed_retailer_categories_leave_gate_open ________________
+
+    def test_mixed_retailer_categories_leave_gate_open() -> None:
+        # A list on both sides of the gate (prototype semantics) rejects nothing.
+>       assert tx.classify_name("SOK", ("HRANA", "KOZMETIKA")) == "pice.sok"
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: classify_name() takes 1 positional argument but 2 were given
+
+tests/test_taxonomy.py:401: TypeError
+=========================== short test summary info ============================
+FAILED tests/test_taxonomy.py::test_vodafone_does_not_match_pice_voda - Asser...
+FAILED tests/test_taxonomy.py::test_med_inc_does_not_prefix_match_medvjed - A...
+FAILED tests/test_taxonomy.py::test_inflection_suffixes_tolerated_and_non_suffixes_vetoed
+FAILED tests/test_taxonomy.py::test_food_input_classifies_to_food_leaf - Type...
+FAILED tests/test_taxonomy.py::test_non_food_retailer_category_rejects_food_leaf
+FAILED tests/test_taxonomy.py::test_food_retailer_category_rejects_non_food_leaf
+FAILED tests/test_taxonomy.py::test_sok_za_kosu_with_non_food_retailer_category
+FAILED tests/test_taxonomy.py::test_non_food_input_with_non_food_retailer_category
+FAILED tests/test_taxonomy.py::test_mixed_retailer_categories_leave_gate_open
+9 failed, 28 passed in 1.68s
