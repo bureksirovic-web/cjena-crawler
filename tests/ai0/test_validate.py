@@ -530,8 +530,28 @@ STORE_ROW: dict[str, Any] = {
 }
 
 
-def test_branch_valid_passes() -> None:
+def test_branch_missing_provenance_rejected() -> None:
+    """Luna FIX on #389: provenance is REQUIRED on every published
+    attribute — a branch proposal without provenance must NOT reach
+    publish_candidate."""
     verdict = validate({"branch_names": ["ilica-331"]}, STORE_ROW)
+    assert_rejected(verdict, "provenance_invalid")
+    assert verdict.route == ROUTE_QUARANTINE
+
+
+def test_branch_invalid_provenance_rejected() -> None:
+    """Luna FIX on #389: provenance on a branch proposal is validated the
+    same way as on a product proposal."""
+    prov = dict(GOOD_PROVENANCE, review_status="approved")
+    verdict = validate({"branch_names": ["ilica-331"], "provenance": prov}, STORE_ROW)
+    assert_rejected(verdict, "provenance_invalid")
+
+
+def test_branch_valid_passes() -> None:
+    verdict = validate(
+        {"branch_names": ["ilica-331"], "provenance": dict(GOOD_PROVENANCE)},
+        STORE_ROW,
+    )
     assert verdict.ok, f"expected acceptance, got {verdict}"
     assert verdict.route == ROUTE_PUBLISH_CANDIDATE
 

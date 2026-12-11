@@ -723,7 +723,9 @@ def _check_branch(
     proposal: dict[str, Any], row: dict[str, Any]
 ) -> list[tuple[str, str]]:
     """Rule 10: clean branch names keep every address token of the raw
-    store row (reformatting only) and are valid slugs."""
+    store row (reformatting only) and are valid slugs. Provenance is
+    REQUIRED and validated on every branch proposal too (Luna FIX on
+    #389): a branch proposal without it must not reach publish_candidate."""
     findings: list[tuple[str, str]] = []
     allowed = {"branch_names", "provenance"}
     extra = sorted(key for key in proposal if key not in allowed)
@@ -759,7 +761,16 @@ def _check_branch(
                     "reformatting only, every address token must survive",
                 )
             )
-    if "provenance" in proposal:
+    if "provenance" not in proposal:
+        findings.append(
+            (
+                "provenance_invalid",
+                "branch proposal carries no provenance — provenance + "
+                "review status are required on EVERY published attribute "
+                "(owner final review; Luna FIX on #389)",
+            )
+        )
+    else:
         findings.extend(_check_provenance(proposal))
     return findings
 
