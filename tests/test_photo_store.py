@@ -30,6 +30,7 @@ import json
 import re
 import subprocess
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -76,7 +77,7 @@ def _jpeg_bytes(width: int = 80, height: int = 60) -> bytes:
 
 
 def _mock_transport(
-    routes: dict[str, bytes | str], *, robots: dict[str, str] | None = None
+    routes: Mapping[str, bytes | str], *, robots: Mapping[str, str] | None = None
 ):
     """Build an httpx.MockTransport serving ``routes`` (path -> bytes/text).
 
@@ -631,4 +632,9 @@ def test_photo_route_is_get_only(api_client):
         if getattr(r, "path", None) == "/products/{ean}/photo"
     ]
     assert routes, "photo route not registered"
+    # Narrow BaseRoute -> Route: only Route/APIRoute carry ``methods``
+    # (ty: BaseRoute has no attribute 'methods').
+    from starlette.routing import Route
+
+    assert isinstance(routes[0], Route)
     assert routes[0].methods == {"GET"}
