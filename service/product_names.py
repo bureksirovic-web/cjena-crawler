@@ -413,7 +413,7 @@ def canonical_name(
     # Listing counts per chain: the majority layer of the source tie-break.
     chain_listings: Counter[str] = Counter(source.chain or "" for source in listings)
     # (quality, chain listing count, name, chain, source chain)
-    best: tuple[tuple[int, int, int, int, str], int, str, str, str | None] | None = None
+    best: tuple[tuple[int, int, int, int], int, str, str, str | None] | None = None
     for source in listings:
         if not source.name or not source.name.strip():
             continue
@@ -429,9 +429,13 @@ def canonical_name(
         if not name:
             continue
         chain = source.chain or ""
-        # The part-1 score minus its trailing chain element: quality first,
-        # the chain layer replaced by the ticket's source tie-break.
-        quality = _score_name(name, own_brand, source.chain)[:-1]
+        # Quality EXCLUDES the name and the chain (Luna FIX on PR #365):
+        # only the first four elements of the part-1 score (leftover dotted
+        # tokens, distinct-word count, own-brand flag, length) form the
+        # quality key, so alphabetical name order can never win before the
+        # listing-majority layer is reached. Name and chain act solely as
+        # the documented tie-breaks below.
+        quality = _score_name(name, own_brand, source.chain)[:4]
         if (
             best is None
             or quality > best[0]

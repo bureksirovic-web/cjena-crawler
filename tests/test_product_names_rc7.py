@@ -195,6 +195,27 @@ def test_source_tie_breaks_alphabetically_when_majors_are_equal():
     assert canonical_name(listings).name_source == "plodine"
 
 
+def test_listing_majority_beats_alphabetical_name_when_quality_is_equal():
+    # Luna FIX on PR #365: the quality key must NOT contain the name string,
+    # or alphabetical name order leaks into the quality comparison and wins
+    # before the listing-majority layer is reached. Both candidates below
+    # have EQUAL true quality (no dotted tokens, same distinct-word count,
+    # same own-brand flag, same length) but DIFFERENT names; the MAJORITY
+    # chain (spar, 2 of 3 listings) carries the alphabetically EARLIER name
+    # ('crvena' < 'slatka'), so a name-in-quality comparison would hand the
+    # win to the minority chain's alphabetically-later name. Majority first.
+    listings = [
+        NameSource("Paprika crvena 100 g", "Šafran", "spar"),
+        NameSource("Paprika crvena 100 g", "Šafran", "spar"),
+        NameSource("Paprika slatka 100 g", "Šafran", "plodine"),
+    ]
+    result = canonical_name(listings)
+    assert result.name == "Paprika crvena 100 g"
+    assert result.name_source == "spar"
+    # Deterministic under reordering.
+    assert canonical_name(list(reversed(listings))) == result
+
+
 # --- the NEW tables drive this function (not scripts/abbrev_hr.tsv) ----------
 
 
