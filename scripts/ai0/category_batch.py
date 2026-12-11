@@ -1,0 +1,345 @@
+"""Build and roll back deterministic product-category snapshots in scratch PostgreSQL."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import csv
+import hashlib
+import json
+import os
+import re
+import unicodedata
+from collections import Counter
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlsplit
+
+import asyncpg
+import yaml
+
+DDL = (
+    Path(__file__).resolve().parents[2]
+    / "service/db/migrations/2026-12-11_product_category_scratch.sql"
+)
+SCRATCH = re.compile(r"cjena_scratchdb_[0-9]+_[a-z0-9]+")
+FOOD = {"hrana", "pice", "pakirana hrana i pice", "svjezi odjeli", "hladeno i smrznuto"}
+NON_FOOD = {
+    "kozmetika",
+    "sredstva za ciscenje",
+    "proizvodi za kucanstvo",
+    "toaletne potrepstine",
+    "neprehrana",
+    "kucne potrepstine",
+    "ambalaza",
+}
+WEAK_PARENTS = {"voce_povrce", "meso"}
+
+Decision = tuple[str | None, str | None, float, str | None]
+
+
+def fold(value: str) -> str:
+    value = unicodedata.normalize("NFKD", value.lower().replace("đ", "d"))
+    value = "".join(c for c in value if not unicodedata.combining(c))
+    value = re.sub(r"(?<=\d),(?=\d)", ".", value)
+    value = re.sub(r"(?<!\d)\.|\.(?!\d)", " ", value)
+    return re.sub(r"[^a-z0-9&.]+", " ", value).strip()
+
+
+def phrase_pattern(phrase: str) -> re.Pattern[str]:
+    phrase = " ".join(fold(phrase).split())
+    if not phrase:
+        raise ValueError("taxonomy contains an empty phrase")
+    last_token = phrase.rsplit(" ", 1)[-1]
+    boundary = (
+        r"(?![a-z0-9&])"
+        if len(last_token) <= 4 and not re.search(r"\.\d", last_token)
+        else ""
+    )
+    return re.compile(r"(?<![a-z0-9&])" + re.escape(phrase) + boundary)
+
+
+class Classifier:
+    def __init__(self, leaves: list[dict[str, Any]], off_map: dict[str, str]):
+        self.off_map = off_map
+        self.leaves = {leaf["id"]: leaf for leaf in leaves}
+        if not leaves or len(self.leaves) != len(leaves):
+            raise ValueError("taxonomy needs unique leaf IDs")
+        if off_map.keys() & {""} or set(off_map.values()) - self.leaves.keys():
+            raise ValueError("OFF map contains a blank tag or unknown leaf")
+        self.non_food_leaves = {
+            leaf_id
+            for leaf_id, leaf in self.leaves.items()
+            if "non_food" in leaf.get("flags", [])
+        }
+        self.rules = [
+            (
+                leaf["id"],
+                leaf["parent"] not in WEAK_PARENTS,
+                [(len(fold(p)), phrase_pattern(p)) for p in leaf["inc"]],
+                [phrase_pattern(p) for p in leaf.get("exc", [])],
+            )
+            for leaf in leaves
+        ]
+
+    def __call__(self, name: str, retailer_category: str, off_tags: str) -> Decision:
+        name = " ".join(fold(name).split())
+        categories = {
+            " ".join(fold(part).split()) for part in retailer_category.split(";")
+        }
+        food, non_food = bool(categories & FOOD), bool(categories & NON_FOOD)
+        if food and non_food:
+            return None, None, 0, "retailer_conflict"
+        allowed = self.leaves.keys()
+        if food != non_food:
+            allowed = (
+                self.non_food_leaves if non_food else allowed - self.non_food_leaves
+            )
+        tags = {tag for tag in map(str.strip, off_tags.split(";")) if tag}
+        unmapped_tags = tags - self.off_map.keys()
+        if unmapped_tags:
+            return None, None, 0, "unmapped_off"
+        off = {self.off_map[tag] for tag in tags}
+        if off - allowed:
+            return None, None, 0, "retailer_off_conflict"
+        if len(off) > 1:
+            return None, None, 0, "ambiguous_off"
+
+        best: tuple[bool, int] | None = None
+        winners: set[str] = set()
+        for leaf_id, strong, includes, excludes in self.rules:
+            if leaf_id not in allowed or any(regex.search(name) for regex in excludes):
+                continue
+            length = max(
+                (size for size, regex in includes if regex.search(name)), default=0
+            )
+            if not length:
+                continue
+            score = strong, length
+            if best is None or score > best:
+                best, winners = score, {leaf_id}
+            elif score == best:
+                winners.add(leaf_id)
+
+        if off:
+            if winners and winners != off:
+                return None, None, 0, "off_rule_conflict"
+            return next(iter(off)), "off", 0.9, None
+        if len(winners) == 1:
+            return next(iter(winners)), "rule", 0.8, None
+        return None, None, 0, "ambiguous_rule" if winners else "no_match"
+
+
+def evaluate(
+    path: Path,
+    labels: dict[int, str | None],
+    candidates: dict[int, Decision],
+    previous: dict[int, str | None],
+    has_baseline: bool,
+) -> dict[str, Any]:
+    regressions = [
+        pid
+        for pid, leaf in labels.items()
+        if pid in previous and previous[pid] == leaf and candidates[pid][0] != leaf
+    ]
+    if regressions:
+        raise ValueError(
+            f"{path.name}: regression on {len(regressions)} labelled products"
+        )
+    return {
+        "cases": len(labels),
+        "baseline_correct": (
+            sum(
+                pid in previous and previous[pid] == leaf
+                for pid, leaf in labels.items()
+            )
+            if has_baseline
+            else None
+        ),
+        "candidate_correct": sum(
+            candidates[pid][0] == leaf for pid, leaf in labels.items()
+        ),
+        "regressions": len(regressions),
+    }
+
+
+async def scratch_only(conn: asyncpg.Connection) -> None:
+    if not SCRATCH.fullmatch(await conn.fetchval("SELECT current_database()")):
+        raise ValueError("product category writes require a scratch database")
+
+
+async def lock_head(conn: asyncpg.Connection) -> int | None:
+    return (
+        await conn.fetchrow(
+            "SELECT batch_id FROM public.product_category_head WHERE singleton FOR UPDATE"
+        )
+    )["batch_id"]
+
+
+async def build(
+    conn: asyncpg.Connection,
+    classify: Classifier,
+    source: Path,
+    reference: Path,
+    holdout: Path,
+) -> dict[str, Any]:
+    await scratch_only(conn)
+    candidates: dict[int, Decision] = {}
+    with source.open(newline="", encoding="utf-8") as file:
+        reader = csv.DictReader(file)
+        if reader.fieldnames != ["product_id", "name", "retailer_category", "off_tags"]:
+            raise ValueError("invalid source CSV header")
+        for row in reader:
+            pid = int(row["product_id"])
+            if pid <= 0 or pid in candidates:
+                raise ValueError("source needs unique positive product IDs")
+            candidates[pid] = classify(
+                row["name"], row["retailer_category"], row["off_tags"]
+            )
+
+    evaluations = {}
+    for split, path in (("reference", reference), ("holdout", holdout)):
+        raw = path.read_bytes()
+        labels = {int(pid): leaf for pid, leaf in json.loads(raw).items()}
+        if not labels or labels.keys() - candidates.keys():
+            raise ValueError(f"{split} must be nonempty and covered by the source")
+        if any(
+            leaf is not None and leaf not in classify.leaves for leaf in labels.values()
+        ):
+            raise ValueError(f"{split} contains an unknown leaf")
+        evaluations[split] = path, labels, hashlib.sha256(raw).hexdigest()
+    if evaluations["reference"][1].keys() & evaluations["holdout"][1].keys():
+        raise ValueError("reference and holdout overlap")
+
+    assignments = []
+    quarantine = []
+    for pid, (leaf, provenance, confidence, reason) in candidates.items():
+        if reason is None:
+            assignments.append((pid, leaf, provenance, Decimal(str(confidence))))
+        else:
+            quarantine.append((pid, reason))
+    report: dict[str, Any] = {
+        "products": len(candidates),
+        "assigned": len(assignments),
+        "quarantined": len(quarantine),
+        "provenance": dict(Counter(row[2] for row in assignments)),
+        "reasons": dict(Counter(row[1] for row in quarantine)),
+    }
+    eval_ids = [pid for _, labels, _ in evaluations.values() for pid in labels]
+    async with conn.transaction():
+        parent = await lock_head(conn)
+        if parent is not None:
+            frozen_reference = await conn.fetchval(
+                """
+                SELECT report->'reference'->>'sha256'
+                FROM public.product_category_batch WHERE id = $1
+                """,
+                parent,
+            )
+            if evaluations["reference"][2] != frozen_reference:
+                raise ValueError(
+                    "frozen reference digest differs from the active batch"
+                )
+        previous = {
+            row["product_id"]: row["leaf_id"]
+            for row in await conn.fetch(
+                """
+                SELECT product_id, leaf_id FROM public.product_category_active
+                WHERE product_id = ANY($1::integer[])
+                UNION ALL
+                SELECT product_id, NULL FROM public.product_category_quarantine_active
+                WHERE product_id = ANY($1::integer[])
+                """,
+                eval_ids,
+            )
+        }
+        for split, (path, labels, digest) in evaluations.items():
+            report[split] = {
+                "sha256": digest,
+                **evaluate(path, labels, candidates, previous, parent is not None),
+            }
+        batch_id = await conn.fetchval(
+            "INSERT INTO public.product_category_batch (previous_id, report) VALUES ($1, $2) RETURNING id",
+            parent,
+            json.dumps(report),
+        )
+        await conn.copy_records_to_table(
+            "product_category",
+            schema_name="public",
+            columns=("batch_id", "product_id", "leaf_id", "provenance", "confidence"),
+            records=((batch_id, *row) for row in assignments),
+        )
+        await conn.copy_records_to_table(
+            "product_category_quarantine",
+            schema_name="public",
+            columns=("batch_id", "product_id", "reason"),
+            records=((batch_id, *row) for row in quarantine),
+        )
+        await conn.execute(
+            "UPDATE public.product_category_head SET batch_id = $1", batch_id
+        )
+    return {"batch_id": batch_id, "previous_batch_id": parent, **report}
+
+
+async def rollback(conn: asyncpg.Connection, expected_batch_id: int) -> int | None:
+    await scratch_only(conn)
+    async with conn.transaction():
+        active = await lock_head(conn)
+        if active != expected_batch_id:
+            raise ValueError("rollback target is not the active batch")
+        parent = await conn.fetchval(
+            "SELECT previous_id FROM public.product_category_batch WHERE id = $1",
+            active,
+        )
+        await conn.execute(
+            "UPDATE public.product_category_head SET batch_id = $1", parent
+        )
+    return parent
+
+
+async def run(args: argparse.Namespace) -> dict[str, Any]:
+    dsn = os.environ["CJENA_CATEGORY_SCRATCH_DSN"]
+    url = urlsplit(dsn)
+    database = unquote(url.path.removeprefix("/"))
+    if url.scheme not in {"postgresql", "postgres"} or not SCRATCH.fullmatch(database):
+        raise ValueError("DSN must explicitly name a scratch database")
+    conn = await asyncpg.connect(dsn, database=database)
+    try:
+        if args.command == "init":
+            await scratch_only(conn)
+            await conn.execute(DDL.read_text(encoding="utf-8"))
+            return {"initialized": True}
+        if args.command == "rollback":
+            return {"active_batch_id": await rollback(conn, args.batch_id)}
+        taxonomy = yaml.safe_load(args.taxonomy.read_text(encoding="utf-8"))
+        off_map = (
+            yaml.safe_load(args.off_map.read_text(encoding="utf-8"))
+            if args.off_map
+            else {}
+        )
+        return await build(
+            conn,
+            Classifier(taxonomy["leaves"], off_map),
+            args.source,
+            args.reference,
+            args.holdout,
+        )
+    finally:
+        await conn.close()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("init")
+    commands.add_parser("rollback").add_argument("batch_id", type=int)
+    builder = commands.add_parser("build")
+    for option in ("taxonomy", "source", "reference", "holdout"):
+        builder.add_argument(f"--{option}", type=Path, required=True)
+    builder.add_argument("--off-map", type=Path)
+    print(json.dumps(asyncio.run(run(parser.parse_args())), sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
