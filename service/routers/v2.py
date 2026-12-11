@@ -1932,6 +1932,9 @@ def _search_match_sql(
     expr = MATCH_EXPR_SQL
     rules = listing_rules(q, basket=basket_patterns is not None)
     args: list[Any] = [q, chain_ids, limit]
+    # Issue #278 (RC2-T2b): placeholder index of the query's derived/composite
+    # pattern, set for staple queries. None when the query has no composite.
+    derived_param: int | None = None
     folded_q = "lower(immutable_unaccent($1))"
     name_expr = "lower(immutable_unaccent(cp.name))"
     category_expr = "lower(immutable_unaccent(COALESCE(cp.category, '')))"
@@ -2007,6 +2010,7 @@ def _search_match_sql(
             if staple_patterns is not None:
                 composite, qualifier = staple_patterns
                 args.append(composite)
+                derived_param = len(args)
                 preferred += f" AND {name_expr} !~ ${len(args)}"
                 term = patterns[0]
                 # A leading noun or a noun ending the label before pack details
@@ -2114,9 +2118,29 @@ def _search_match_sql(
     """
     if basket_patterns is None:
         with_scope = f"WITH {scope_cte}" if scope_cte else ""
+        product_tier = f"MAX({tier})"
+        if derived_param is not None:
+            # Issue #278 (RC2-T2b): the tier above is per LISTING, and the
+            # aggregate took MAX across a product's retailer listings, so one
+            # plain name ("KAVA 150g") lifted a product another chain names
+            # as derived ("KAVA JOGURT 150 g") — the web demotes on ANY
+            # alternative name for the same product (web/lib/search-relevance.ts
+            # relevanceTier, altNames #1128). Compute the product's tier over
+            # ALL its listing names instead: when ANY listing name matches the
+            # query's derived/composite pattern, the product demotes to the
+            # derived tier (2) — demote only, never filter. The EXISTS runs
+            # over every chain_products row of the product (product_id index),
+            # so the demotion is decided before ORDER BY/LIMIT truncate.
+            product_tier = (
+                "CASE WHEN EXISTS ("
+                "SELECT 1 FROM public.chain_products d"
+                " WHERE d.product_id = cp.product_id"
+                f" AND lower(immutable_unaccent(d.name)) ~ ${derived_param}"
+                f") THEN LEAST({product_tier}, 2) ELSE {product_tier} END"
+            )
         sql = f"""
             {with_scope}
-            SELECT cp.product_id, MAX({score}) AS score, MAX({tier}) AS tier
+            SELECT cp.product_id, MAX({score}) AS score, {product_tier} AS tier
             {eligible}
             GROUP BY cp.product_id
             ORDER BY {group_order}
