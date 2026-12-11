@@ -388,18 +388,33 @@ def _affix_path() -> Path:
 
 
 def _parse_condition(token: str) -> Any:
-    """Hunspell rule condition: None (always), a char class, or a literal.
+    """Hunspell rule condition: None (always), a char class, a class+suffix,
+    or a literal.
 
     ``.`` / empty -> None (unconditional); ``[abc]`` / ``[^abc]`` -> a
-    (chars, negated) pair tested against the word's final character; any
-    other bare token -> ("lit", token), an ends-with literal.
+    (chars, negated) pair tested against the word's final character;
+    ``[abc]suffix`` / ``[^abc]suffix`` -> ("class_suffix", chars, negated,
+    suffix): the word must END with ``suffix`` AND the character IMMEDIATELY
+    BEFORE that suffix must satisfy the class (Luna FIX round 9 on PR #396:
+    a mixed token such as ``[^e]dac`` was previously read as the literal
+    "[^e]dac", so the rule never fired — the bundled hr_HR.aff carries nine
+    of these). Any other bare token -> ("lit", token), an ends-with literal.
     """
     token = token.strip()
     if token in ("", "."):
         return None
-    if token.startswith("[") and token.endswith("]"):
-        negated = token[1] == "^"
-        return (set(token[2 if negated else 1 : -1]), negated)
+    if token.startswith("["):
+        close = token.find("]")
+        if close != -1:
+            negated = token[1] == "^"
+            chars = set(token[2 if negated else 1 : close])
+            suffix = token[close + 1 :]
+            if suffix:
+                # Mixed condition: character class followed by a literal
+                # suffix. The class does NOT test the word's final character
+                # here — see _condition_matches for the verified semantics.
+                return ("class_suffix", chars, negated, suffix)
+            return (chars, negated)
     return ("lit", token)
 
 
@@ -456,6 +471,18 @@ def _condition_matches(cond: Any, word: str) -> bool:
         return False
     if cond[0] == "lit":
         return word.endswith(cond[1])
+    if cond[0] == "class_suffix":
+        # Mixed condition (Luna FIX round 9 on PR #396): the word must end
+        # with the literal suffix, and the class tests the character
+        # IMMEDIATELY BEFORE that suffix — NOT the word's final character
+        # (verified against the hunspell binary 1.7.5: ``SFX A dac cem
+        # [^e]dac`` fires on "vodac" — the char before "dac" is "o" — and
+        # not on "sedac"; a word equal to the suffix does not fire).
+        _, chars, negated, suffix = cond
+        if not word.endswith(suffix) or len(word) <= len(suffix):
+            return False
+        before = word[len(word) - len(suffix) - 1]
+        return (before not in chars) if negated else (before in chars)
     chars, negated = cond
     last = word[-1]
     # ``[abc]`` matches when the last char IS in the set; ``[^abc]`` when
