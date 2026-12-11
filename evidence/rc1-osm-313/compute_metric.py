@@ -53,7 +53,7 @@ TOWNS = Path(
 
 
 def load_polygons(osm_path: Path) -> dict[str, list]:
-    """name -> rings for every admin_level=7 polygon (bbox-indexed)."""
+    """name -> components for every admin_level=7 polygon (bbox-indexed)."""
     polys: dict[str, list] = {}
     with osm_path.open() as f:
         osm = json.load(f)
@@ -67,7 +67,8 @@ def load_polygons(osm_path: Path) -> dict[str, list]:
     return polys
 
 
-def bbox_of(rings):
+def bbox_of(components):
+    rings = [r for comp in components for r in comp]
     xs = [p[0] for r in rings for p in r]
     ys = [p[1] for r in rings for p in r]
     return min(xs), min(ys), max(xs), max(ys)
@@ -77,11 +78,11 @@ def town_municipality(lat, lon, polys, bboxes):
     """Polygon municipality containing a town centroid, via bbox prefilter."""
     if lat is None or lon is None:
         return None
-    for name, rings in polys.items():
+    for name, components in polys.items():
         x0, y0, x1, y1 = bboxes[name]
         if not (x0 <= lon <= x1 and y0 <= lat <= y1):
             continue
-        if osm_geo.point_in_polygon(lon, lat, rings):
+        if osm_geo.point_in_components(lon, lat, components):
             return name
     return None
 

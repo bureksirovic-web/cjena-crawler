@@ -47,7 +47,7 @@ from service import osm_geo  # noqa: E402
 
 
 def load_municipality_polygons(osm: dict) -> list[osm_geo.Polygon]:
-    """Build ``[{"name", "rings"}]`` from the extract's admin_level=7 polygons."""
+    """Build ``[{"name", "components"}]`` from the extract's admin_level=7 polygons."""
     polys: list[osm_geo.Polygon] = []
     for a in osm.get("admins", []):
         if str(a.get("level")) != "7":
@@ -57,15 +57,15 @@ def load_municipality_polygons(osm: dict) -> list[osm_geo.Polygon]:
         if not isinstance(wkt, str) or not isinstance(name, str) or not wkt or not name:
             continue
         try:
-            rings = osm_geo.parse_wkt_rings(wkt)
+            components = osm_geo.parse_wkt_rings(wkt)
         except ValueError:
             continue
-        polys.append(osm_geo.Polygon(name=name, rings=rings))
+        polys.append(osm_geo.Polygon(name=name, components=components))
     return polys
 
 
 def load_settlement_polygons(osm: dict) -> list[osm_geo.Polygon]:
-    """Build ``[{"name", "rings"}]`` from the extract's admin_level=8 polygons."""
+    """Build ``[{"name", "components"}]`` from the extract's admin_level=8 polygons."""
     polys: list[osm_geo.Polygon] = []
     for a in osm.get("admins", []):
         if str(a.get("level")) != "8":
@@ -75,10 +75,10 @@ def load_settlement_polygons(osm: dict) -> list[osm_geo.Polygon]:
         if not isinstance(wkt, str) or not isinstance(name, str) or not wkt or not name:
             continue
         try:
-            rings = osm_geo.parse_wkt_rings(wkt)
+            components = osm_geo.parse_wkt_rings(wkt)
         except ValueError:
             continue
-        polys.append(osm_geo.Polygon(name=name, rings=rings))
+        polys.append(osm_geo.Polygon(name=name, components=components))
     return polys
 
 

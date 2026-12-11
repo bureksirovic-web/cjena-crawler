@@ -40,7 +40,8 @@ live sweep tooling reads prod API `:8126`, which this lane may not touch.
    naming the generator command) when the artifact is absent — never silently
    empty. This PR contains the generator, the reader, the tests, and the
    before/after metric evidence; the artifact itself is deploy-time generated.
-5. `tests/test_osm_geo_313.py` (new, 22 tests), `tests/test_osm_municipality_313.py`
+5. `tests/test_osm_geo_313.py` (new, 30 tests — 22 original + 8 from the
+   2026-12-11 Luna FIX addendum), `tests/test_osm_municipality_313.py`
    (new, 7 tests — the extra one pins the fail-loudly default-path contract).
 6. `evidence/rc1-osm-313/compute_metric.py` + `metric.json`: the metric script
    and its output.
@@ -148,3 +149,19 @@ both read-only).
   changes are new files; none touch towns-117 or the register. The test's own
   message says "re-evaluate the towns-117 snapshot instead of silently
   tolerating them" — an orchestrator/data follow-up, not this lane's scope.
+## Addendum (2026-12-11) — Luna FIX verdict on PR #371, geometry findings fixed
+
+Luna re-reviewed at head `500ff24`: VERDICT FIX, two findings in
+`service/osm_geo.py`, both fixed in this branch (lane `drain-371-geo`):
+
+1. Boundary rule defined and implemented: a point exactly on a ring edge or
+   vertex counts as CONTAINED (`point_in_ring` on-segment check +
+   `point_in_polygon` boundary-first; holes included).
+2. MULTIPOLYGON component grouping preserved: `parse_wkt_rings` returns
+   components; `point_in_components` evaluates them independently, so
+   overlapping components no longer double-count into "outside". All callers
+   (`scripts/osm_municipality_assign.py`,
+   `evidence/rc1-osm-313/compute_metric.py`, tests) updated consistently.
+
+Targeted tests: 37 passed (was 29). Details: `drain-371-shrink-report.md`
+addendum section.

@@ -17,11 +17,16 @@ Design notes (why degree-space, why these tolerances):
     municipalities that share a border are usually digitised with sub-100 m
     mismatches, so adjacency is "boundaries within a small tolerance", not
     "boundaries exactly touching".
-  * Point-in-polygon uses even-odd ray casting over a polygon's rings, which
-    handles holes (an inner ring flips the parity) without needing ring
-    orientation. For MULTIPOLYGON the sub-polygons do not overlap in OSM
-    admin data, so a global even-odd count over all rings is equivalent to
-    per-sub-polygon even-odd.
+  * Point-in-polygon uses even-odd ray casting WITHIN one component (an
+    inner ring flips the parity, so holes are excluded) without needing ring
+    orientation. The components of a MULTIPOLYGON are evaluated
+    independently: a point inside ANY component is contained, so overlapping
+    components never double-count into "outside" (cjena-crawler#313, Luna
+    FIX finding 2).
+  * Boundary rule (cjena-crawler#313, Luna FIX finding 1): a point exactly
+    on a ring's edge or vertex counts as CONTAINED — a store on a
+    municipality boundary belongs to that municipality. On a boundary shared
+    by two polygons, the first polygon in iteration order wins.
 """
 
 from __future__ import annotations
@@ -36,6 +41,7 @@ __all__ = [
     "parse_wkt_rings",
     "point_in_ring",
     "point_in_polygon",
+    "point_in_components",
     "assign_municipality",
     "build_bbox_index",
     "find_containing",
@@ -54,16 +60,21 @@ ADJACENCY_TOL_DEG = 0.002
 
 Coord = tuple[float, float]
 Ring = list[Coord]
+#: One component of a polygon: its outer ring first, then its holes. A
+#: ``POLYGON`` is a single component; a ``MULTIPOLYGON`` is a list of them.
+Component = list[Ring]
 
 
 class Polygon(TypedDict):
-    """A municipality polygon: outer ring first, then holes.
+    """A municipality polygon: one or more components.
 
-    ``rings`` comes from :func:`parse_wkt_rings`; ``name`` is the OSM name.
+    ``components`` comes from :func:`parse_wkt_rings` (each component is its
+    outer ring followed by its holes, evaluated independently); ``name`` is
+    the OSM name.
     """
 
     name: str
-    rings: list[Ring]
+    components: list[Component]
 
 
 class StoreRow(TypedDict):
@@ -85,12 +96,78 @@ class StoreAssignment(TypedDict):
 _COORD_RE = re.compile(r"\(([^()]+)\)")
 
 
-def parse_wkt_rings(wkt: str) -> list[Ring]:
-    """Parse a WKT ``POLYGON`` or ``MULTIPOLYGON`` into its linear rings.
+def _orientation(a: Coord, b: Coord, c: Coord) -> float:
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 
-    Each ring is a list of ``(lon, lat)`` pairs in WKT order (the ring is
-    closed: first == last in well-formed input, but the geometry routines do
-    not require it). Raises ``ValueError`` for anything that is not a polygon.
+
+def _on_segment(a: Coord, b: Coord, c: Coord) -> bool:
+    """Is ``c`` collinear with ``a``–``b`` and within its bounding box?
+
+    Exact arithmetic: a point whose coordinates lie exactly on the segment
+    (including its endpoints) is on it; a collinear point beyond an endpoint
+    is not. Handles axis-aligned and diagonal edges alike.
+    """
+    return (
+        min(a[0], b[0]) <= c[0] <= max(a[0], b[0])
+        and min(a[1], b[1]) <= c[1] <= max(a[1], b[1])
+        and _orientation(a, b, c) == 0
+    )
+
+
+def _top_level_groups(s: str) -> list[str]:
+    """Contents of each depth-0 parenthesis group in ``s``.
+
+    ``"((a), (b)) ((c))"`` -> ``["(a), (b)", "(c)"]``: grouping at the outer
+    nesting level only, so MULTIPOLYGON component grouping survives parsing.
+    Raises ``ValueError`` on unbalanced parentheses.
+    """
+    groups: list[str] = []
+    depth = 0
+    start: int | None = None
+    for i, ch in enumerate(s):
+        if ch == "(":
+            if depth == 0:
+                start = i + 1
+            depth += 1
+        elif ch == ")":
+            if depth == 0:
+                raise ValueError(f"unbalanced parenthesis in WKT: {s!r}")
+            depth -= 1
+            if depth == 0 and start is not None:
+                groups.append(s[start:i])
+                start = None
+    if depth != 0 or start is not None:
+        raise ValueError(f"unbalanced parenthesis in WKT: {s!r}")
+    return groups
+
+
+def _parse_ring(ring_content: str) -> Ring:
+    coords: Ring = []
+    for pair in ring_content.split(","):
+        parts = pair.split()
+        if len(parts) != 2:
+            raise ValueError(f"bad coordinate pair in WKT: {pair!r}")
+        coords.append((float(parts[0]), float(parts[1])))
+    if len(coords) < 3:
+        raise ValueError(f"ring with fewer than 3 vertices: {ring_content!r}")
+    return coords
+
+
+def parse_wkt_rings(wkt: str) -> list[Component]:
+    """Parse a WKT ``POLYGON`` or ``MULTIPOLYGON`` into component polygons.
+
+    Returns one :data:`Component` per sub-polygon: a ``POLYGON`` yields a
+    single component, a ``MULTIPOLYGON`` yields one component per
+    sub-polygon. Each component is a list of rings — the outer ring first,
+    then its holes — in WKT order (well-formed rings are closed: first ==
+    last, but the geometry routines do not require it).
+
+    Component grouping is preserved (cjena-crawler#313, Luna FIX finding 2):
+    flattening every ring into one list would let overlapping MULTIPOLYGON
+    components double-count in the even-odd test and misclassify a point
+    inside two components as outside.
+
+    Raises ``ValueError`` for anything that is not a polygon.
     """
     s = " ".join(wkt.split())
     if not s:
@@ -98,32 +175,54 @@ def parse_wkt_rings(wkt: str) -> list[Ring]:
     head = s.split(" ", 1)[0].upper()
     if head not in ("POLYGON", "MULTIPOLYGON"):
         raise ValueError(f"unsupported WKT geometry: {head!r}")
-    rings: list[Ring] = []
-    for ring_content in _COORD_RE.findall(s):
-        coords: Ring = []
-        for pair in ring_content.split(","):
-            parts = pair.split()
-            if len(parts) != 2:
-                raise ValueError(f"bad coordinate pair in WKT: {pair!r}")
-            coords.append((float(parts[0]), float(parts[1])))
-        if len(coords) < 3:
-            raise ValueError(f"ring with fewer than 3 vertices: {ring_content!r}")
-        rings.append(coords)
-    if not rings:
+    groups = _top_level_groups(s)
+    if not groups:
         raise ValueError("no rings found in WKT")
-    return rings
+    if head == "POLYGON":
+        # One component: every ring of the geometry belongs to it.
+        component_groups = groups
+    else:
+        # MULTIPOLYGON: each top-level group is the geometry wrapper; the
+        # groups INSIDE a wrapper are its components (outer ring + holes).
+        component_groups = [g for wrapper in groups for g in _top_level_groups(wrapper)]
+    components: list[Component] = []
+    for group in component_groups:
+        rings = [_parse_ring(c) for c in _COORD_RE.findall(group)]
+        if not rings:
+            raise ValueError("no rings found in WKT")
+        components.append(rings)
+    if not components:
+        raise ValueError("no rings found in WKT")
+    return components
 
 
-def point_in_ring(lon: float, lat: float, ring: Sequence[Coord]) -> bool:
-    """Ray-casting point-in-polygon for a single ring.
+def _on_ring_boundary(lon: float, lat: float, ring: Sequence[Coord]) -> bool:
+    """True when the point lies exactly on one of the ring's edges.
 
-    Counts edge crossings of a horizontal ray from ``(lon, lat)``; an odd
-    count means inside. The standard even-odd test, robust to ring orientation.
+    Checks every edge — including the closing edge from the last vertex back
+    to the first, whether or not the ring repeats its first vertex — with an
+    exact collinearity + bounding-box test (axis-aligned and diagonal edges
+    alike, vertices included).
     """
-    inside = False
     n = len(ring)
     if n < 3:
         return False
+    p = (lon, lat)
+    return any(_on_segment(ring[i], ring[(i + 1) % n], p) for i in range(n))
+
+
+def _ring_contains_strict(lon: float, lat: float, ring: Sequence[Coord]) -> bool:
+    """Crossing-number ray cast: True when strictly inside (boundary excluded).
+
+    Counts edge crossings of a horizontal ray from ``(lon, lat)``; an odd
+    count means inside. The standard even-odd test, robust to ring
+    orientation. A point exactly on an edge is ambiguous for this test
+    alone, which is why :func:`point_in_ring` checks the boundary first.
+    """
+    n = len(ring)
+    if n < 3:
+        return False
+    inside = False
     j = n - 1
     for i in range(n):
         xi, yi = ring[i]
@@ -134,27 +233,80 @@ def point_in_ring(lon: float, lat: float, ring: Sequence[Coord]) -> bool:
     return inside
 
 
-def point_in_polygon(lon: float, lat: float, rings: Sequence[Sequence[Coord]]) -> bool:
-    """Even-odd point-in-polygon over a polygon's rings (outer + holes).
+def point_in_ring(lon: float, lat: float, ring: Sequence[Coord]) -> bool:
+    """Point-in-polygon for a single ring, boundary-inclusive.
 
-    A point inside an odd number of rings is inside the polygon; the hole of a
-    polygon-with-hole flips the parity back to even, so holes are excluded.
+    True when the point is strictly inside the ring OR lies exactly on one
+    of its edges (vertices and the closing edge included). This is the
+    module's ONE boundary rule (cjena-crawler#313, Luna FIX finding 1): a
+    point on a boundary counts as CONTAINED, because a store sitting on a
+    municipality boundary belongs to that municipality. Ray casting alone
+    classifies a point exactly on an edge arbitrarily, so the explicit
+    on-segment check runs first; interior points then use the crossing-number
+    test, which is robust to ring orientation.
     """
+    if _on_ring_boundary(lon, lat, ring):
+        return True
+    return _ring_contains_strict(lon, lat, ring)
+
+
+def point_in_polygon(lon: float, lat: float, rings: Sequence[Sequence[Coord]]) -> bool:
+    """Even-odd point-in-polygon over ONE component's rings (outer + holes).
+
+    Boundary rule first: a point exactly on ANY ring's boundary (outer or
+    hole) is contained. Otherwise even-odd parity: a point strictly inside
+    an odd number of rings is inside; the hole of a polygon-with-hole flips
+    the parity back to even, so holes are excluded. For a MULTIPOLYGON,
+    evaluate each component with this function and combine the results with
+    :func:`point_in_components` — do NOT flatten the components' rings into
+    one list (that double-counts overlapping components).
+    """
+    for ring in rings:
+        if _on_ring_boundary(lon, lat, ring):
+            return True
     count = 0
     for ring in rings:
-        if point_in_ring(lon, lat, ring):
+        if _ring_contains_strict(lon, lat, ring):
             count += 1
     return count % 2 == 1
+
+
+def point_in_components(
+    lon: float,
+    lat: float,
+    components: Sequence[Sequence[Sequence[Coord]]],
+) -> bool:
+    """True when the point is contained in ANY component (MULTIPOLYGON).
+
+    Components are evaluated independently — each with its own even-odd
+    test, boundary-inclusive — so a point inside two OVERLAPPING components
+    is contained, not double-counted into "outside" (the pre-fix flattening
+    bug, cjena-crawler#313 Luna FIX finding 2). A POLYGON is a
+    single-component list, so this generalizes :func:`point_in_polygon`.
+    """
+    return any(point_in_polygon(lon, lat, rings) for rings in components)
 
 
 def assign_municipality(
     lon: float, lat: float, polygons: Iterable[Polygon]
 ) -> str | None:
-    """Return the ``name`` of the first polygon containing ``(lon, lat)``, else None."""
+    """Return the ``name`` of the first polygon containing ``(lon, lat)``, else None.
+
+    Containment is boundary-inclusive and component-aware: a polygon
+    contains the point when ANY of its components does. On a boundary
+    shared by two polygons, the first polygon in iteration order wins.
+    """
     for poly in polygons:
-        if point_in_polygon(lon, lat, poly["rings"]):
+        if point_in_components(lon, lat, poly["components"]):
             return poly["name"]
     return None
+
+
+def _all_rings(
+    components: Sequence[Sequence[Sequence[Coord]]],
+) -> list[Sequence[Coord]]:
+    """Flatten components into their rings (for bbox and segment scans)."""
+    return [ring for rings in components for ring in rings]
 
 
 def build_bbox_index(
@@ -166,7 +318,7 @@ def build_bbox_index(
     polygons whose bbox actually contains the point. Needed when the polygon
     set is large (the extract has 6,774 admin_level=8 settlements).
     """
-    return [(p, _bbox(p["rings"])) for p in polygons]
+    return [(p, _bbox(_all_rings(p["components"]))) for p in polygons]
 
 
 def find_containing(
@@ -179,7 +331,7 @@ def find_containing(
         if (
             x0 <= lon <= x1
             and y0 <= lat <= y1
-            and point_in_polygon(lon, lat, poly["rings"])
+            and point_in_components(lon, lat, poly["components"])
         ):
             return poly["name"]
     return None
@@ -197,19 +349,6 @@ def _point_seg_dist(p: Coord, a: Coord, b: Coord) -> float:
     t = max(0.0, min(1.0, t))
     cx, cy = ax + t * dx, ay + t * dy
     return math.hypot(px - cx, py - cy)
-
-
-def _orientation(a: Coord, b: Coord, c: Coord) -> float:
-    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-
-
-def _on_segment(a: Coord, b: Coord, c: Coord) -> bool:
-    """Is ``c`` collinear with ``a``–``b`` and within its bounding box?"""
-    return (
-        min(a[0], b[0]) <= c[0] <= max(a[0], b[0])
-        and min(a[1], b[1]) <= c[1] <= max(a[1], b[1])
-        and _orientation(a, b, c) == 0
-    )
 
 
 def _segments_intersect(p1: Coord, p2: Coord, p3: Coord, p4: Coord) -> bool:
@@ -261,23 +400,37 @@ def _bbox(rings: Sequence[Sequence[Coord]]) -> tuple[float, float, float, float]
 
 
 def polygons_adjacent(
-    rings_a: Sequence[Sequence[Coord]],
-    rings_b: Sequence[Sequence[Coord]],
+    components_a: Sequence[Sequence[Sequence[Coord]]],
+    components_b: Sequence[Sequence[Sequence[Coord]]],
     tol: float,
 ) -> bool:
     """True when the two polygons' boundaries come within ``tol`` (degrees).
 
-    Fast path over :func:`min_boundary_distance`: a bounding-box gap larger
-    than ``tol`` in either axis rules adjacency out without touching segments,
-    and the segment scan stops at the first pair within ``tol``.
+    Each polygon is a list of components (a POLYGON is one component);
+    adjacency holds when ANY component of one polygon is within ``tol`` of
+    ANY component of the other. Fast path over the segment scan: a
+    bounding-box gap larger than ``tol`` in either axis rules adjacency out
+    without touching segments, and the scan stops at the first pair within
+    ``tol``.
     """
-    ba, bb = _bbox(rings_a), _bbox(rings_b)
+    ba = _bbox(_all_rings(components_a))
+    bb = _bbox(_all_rings(components_b))
     gap_x = max(ba[0] - bb[2], bb[0] - ba[2], 0.0)
     gap_y = max(ba[1] - bb[3], bb[1] - ba[3], 0.0)
     if gap_x > tol or gap_y > tol:
         return False
-    segs_a = [(r[i], r[(i + 1) % len(r)]) for r in rings_a for i in range(len(r))]
-    segs_b = [(r[i], r[(i + 1) % len(r)]) for r in rings_b for i in range(len(r))]
+    segs_a = [
+        (r[i], r[(i + 1) % len(r)])
+        for rings in components_a
+        for r in rings
+        for i in range(len(r))
+    ]
+    segs_b = [
+        (r[i], r[(i + 1) % len(r)])
+        for rings in components_b
+        for r in rings
+        for i in range(len(r))
+    ]
     for a1, a2 in segs_a:
         for b1, b2 in segs_b:
             if _segments_intersect(a1, a2, b1, b2):
@@ -301,20 +454,20 @@ def polygon_adjacency(
     Bounding-box pre-filtering keeps the segment scan to genuinely close pairs,
     so this scales to the ~556 Croatian admin_level=7 polygons in the extract.
     """
-    polys = [p for p in polygons if p["name"] and p["rings"]]
-    named = [(p["name"], p["rings"]) for p in polys]
+    polys = [p for p in polygons if p["name"] and p["components"]]
+    named = [(p["name"], p["components"]) for p in polys]
     out: list[tuple[str, str]] = []
     for i in range(len(named)):
-        ni, ri = named[i]
-        bi = _bbox(ri)
+        ni, ci = named[i]
+        bi = _bbox(_all_rings(ci))
         for j in range(i + 1, len(named)):
-            nj, rj = named[j]
-            bj = _bbox(rj)
+            nj, cj = named[j]
+            bj = _bbox(_all_rings(cj))
             gap_x = max(bi[0] - bj[2], bj[0] - bi[2], 0.0)
             gap_y = max(bi[1] - bj[3], bj[1] - bi[3], 0.0)
             if gap_x > tol or gap_y > tol:
                 continue
-            if polygons_adjacent(ri, rj, tol):
+            if polygons_adjacent(ci, cj, tol):
                 out.append((ni, nj))
     return out
 

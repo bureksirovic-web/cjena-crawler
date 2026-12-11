@@ -52,3 +52,78 @@ The pre-commit hook enforces this worktree's `lane-owners` file (`.git/worktrees
 ## Blockers
 
 None. Production untouched (:8126/:8130, /etc/cjena, cjena-*-prod, prod-* worktrees all untouched; no ports opened). Staging DB not needed (tests are hermetic, no DB). Push is a normal fast-forward on `lane/rc1-osm-313` — no force, PR #371 updates in place.
+---
+
+# Addendum — geometry fixes from Luna's FIX verdict (lane `drain-371-geo`, 2026-12-11)
+
+Luna re-reviewed PR #371 at head `500ff24` and returned VERDICT: FIX with two
+findings, both in `service/osm_geo.py`. This addendum records their fix.
+(`drain-371-geo-report.md` is named in the brief but absent from this
+worktree's `lane-owners`, so — per the hook — these details land here, in the
+owned `drain-371-shrink-report.md`.)
+
+## Finding 1 — boundary points misclassified (osm_geo.py:140 `point_in_ring`)
+
+Crossing-number ray casting alone classifies a point exactly on a polygon edge
+arbitrarily, so stores/towns on municipality boundaries could be left
+unassigned or assigned to the wrong municipality.
+
+**Fix — ONE documented rule: boundary points count as CONTAINED.** A store on
+a municipality boundary belongs to that municipality. Implementation:
+`point_in_ring` now runs an explicit on-segment check first (exact collinearity
+via cross product + segment bounding box — axis-aligned and diagonal edges
+alike, vertices and the ring's closing edge included, closed or unclosed
+rings), falling back to the crossing-number test for interior points.
+`point_in_polygon` applies the same rule to every ring of a component
+(outer or hole): on any boundary → contained; otherwise even-odd parity
+(unchanged for strict inside/hole/outside). On a boundary shared by two
+polygons, the first polygon in iteration order wins (documented in
+`assign_municipality`).
+
+New tests (hermetic, in `tests/test_osm_geo_313.py`):
+`test_point_in_ring_on_edge_midpoint_is_contained`,
+`test_point_in_ring_on_diagonal_edge_is_contained`,
+`test_point_in_ring_on_vertex_is_contained`,
+`test_point_in_ring_closing_edge_is_contained` (incl. unclosed ring),
+`test_point_in_polygon_on_hole_edge_is_contained`,
+`test_assign_municipality_boundary_point_is_assigned`; strict
+inside/outside pinned unchanged by `test_point_in_ring_inside_and_outside`
+and `test_point_in_polygon_respects_hole`.
+
+## Finding 2 — MULTIPOLYGON flattening double-counts overlapping components (osm_geo.py:81 `parse_wkt_rings`)
+
+Every ring of a MULTIPOLYGON was flattened into one even-odd set; a point
+inside two overlapping components was counted twice and classified outside.
+
+**Fix — component grouping preserved.** `parse_wkt_rings` now returns
+`list[Component]` (one component per sub-polygon; each component = its outer
+ring + holes). New `point_in_components` evaluates components independently
+(point inside ANY component → contained), so overlapping components cannot
+double-count into "outside". `Polygon.rings` → `Polygon.components`;
+`assign_municipality`, `find_containing`, `build_bbox_index`,
+`polygons_adjacent` and `polygon_adjacency` updated consistently, as are ALL
+callers: `scripts/osm_municipality_assign.py`,
+`evidence/rc1-osm-313/compute_metric.py`, and the tests.
+`service/osm_municipality.py` needed no change (reads the JSON artifact, not
+the geometry module). Module docstrings updated to state both rules.
+
+New tests: `test_parse_wkt_multipolygon_preserves_component_grouping`,
+`test_point_in_overlapping_multipolygon_components_are_independent` (point
+inside both overlapping components → contained; the old flattening is pinned
+as the counter-example), `test_assign_municipality_overlapping_multipolygon`,
+`test_point_in_components_any_subpolygon`,
+`test_parse_wkt_polygon_with_hole_keeps_rings_in_one_component`.
+
+## Requirement 4 — artifact stays out of the repo
+
+`data/osm_municipality.json` NOT reintroduced; `load_artifact` still fails
+loudly naming the generator command (`test_default_artifact_missing_fails_loudly`
+still green).
+
+## Prove result (this addendum)
+
+- `pytest tests/test_osm_geo_313.py tests/test_osm_municipality_313.py` →
+  37 passed (was 29; +8 new), hermetic, no DB.
+- `ruff check` + `ruff format --check` on all touched files → clean.
+- `ty check` on all touched files → All checks passed.
+- Full suite: see the FINAL message for the run result and the head sha.
