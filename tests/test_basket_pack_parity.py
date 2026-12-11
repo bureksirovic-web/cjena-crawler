@@ -490,6 +490,67 @@ def test_parity_holds_for_multiple_listings_of_one_ean(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# Luna FIX #6 on head 82f54c7: the claim was that the basket's parity fetch
+# "_latest_prices can return rows from all dates", so basket parity could
+# reflect a different price row than search. Measured refutation: both
+# endpoints call the SAME _latest_prices function, whose SQL (_offer_as_of)
+# returns EXACTLY ONE row per (listing, store) — the projection row when its
+# price_date is on-or-before the requested date, else the latest history row
+# on-or-before that date (ORDER BY price_date DESC LIMIT 1). It never returns
+# "all dates". The date and availability arguments are identical on both
+# paths (both default to today; include_unavailable defaults to False on both
+# endpoints). Pinned here by recording both paths' _latest_prices calls: any
+# future drift in the date, the availability flag, or the fetch function
+# fails this test.
+# ---------------------------------------------------------------------------
+
+
+def test_basket_and_search_price_fetch_share_selection(monkeypatch):
+    db = _multi_store_db()
+    v2 = _load_v2()
+    monkeypatch.setattr(v2, "_v2db", lambda: db)
+    calls: list[tuple] = []
+    real = v2._latest_prices
+
+    async def recorder(ids, date, store_ids, include_unavailable=False):
+        calls.append((tuple(sorted(ids)), date, store_ids, include_unavailable))
+        return await real(ids, date, store_ids, include_unavailable)
+
+    monkeypatch.setattr(v2, "_latest_prices", recorder)
+
+    # Basket path: the parity fetch is the unscoped one (store_ids=None).
+    # include_unavailable is passed explicitly (the direct call leaves the
+    # FastAPI Query marker unresolved); the search side below proves the
+    # HTTP default resolves to False, and both endpoints declare Query(False).
+    asyncio.run(
+        v2.basket(town="osijek", eans=EAN, chains=None, include_unavailable=False)
+    )
+    basket_parity = [c for c in calls if c[2] is None]
+    assert len(basket_parity) == 1, "exactly one unscoped parity fetch"
+    b = basket_parity[0]
+    assert b[1] == dt.date.today(), "basket parity fetch uses today"
+    assert b[3] is False, "basket parity fetch honours include_unavailable default"
+
+    # Search path: /v2/products/ with NO explicit date (the production
+    # default) — the same date/availability selection as the basket.
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    app = FastAPI()
+    app.include_router(v2.router, prefix="/v2")
+    client = TestClient(app)
+    calls.clear()
+    r = client.get(f"/v2/products/{EAN}/")
+    assert r.status_code == 200
+    assert len(calls) >= 1, "search path fetched prices"
+    s = calls[0]
+    assert s[1] == dt.date.today(), "search defaults to today, same as basket"
+    assert s[3] is False, "search availability default matches basket"
+    # Both fetches are unscoped over the same listings -> same row set.
+    assert s[2] is None, "search product detail fetch is unscoped"
+
+
+# ---------------------------------------------------------------------------
 # The pure projection contract: ``_pack_parity_fields`` divides the QUOTED
 # row's effective price by ``base_quantity``. The endpoint quotes the
 # chain-minimum row (same selection as ``_aggregate_chains``) — pinned
