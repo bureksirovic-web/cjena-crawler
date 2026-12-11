@@ -174,6 +174,14 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # ChainWriter dedupes by product_id. Hand-update after the first full
     # run (#23, #643 pattern).
     "istarske": (13, 27_033, 131_362),
+    # Ljekarne Zagrebačke županije (bureksirovic-web/necesrazbojnice-
+    # crawler#430). Full-chain counts measured on the live site 2026-12-12
+    # (evidence/ljzz-430/scratch_counts_output.txt): all 22 branch CSVs
+    # for the newest published date downloaded and parsed (110,002 price
+    # rows, 0 failed downloads); products counts distinct product_id
+    # (23,505) since ChainWriter dedupes by product_id. Hand-update after
+    # the first full run (#23, #643 pattern).
+    "ljzz": (22, 23_505, 110_002),
     # Ljekarne Prima Pharme (bureksirovic-web/necesrazbojnice-crawler#429).
     # Full-chain counts measured on the live site 2026-12-12 for the 2026-12-11
     # lists (evidence/primapharme-429/scratch_counts_output.txt): all 83 branch
