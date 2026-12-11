@@ -20,13 +20,24 @@ Leaf assignment (``classify_kava_leaf``) is name-driven, in the house style
 of ``service/category_search.py`` (its ``_COFFEE_SCENT`` sonax/sprej rule and
 its "franck jubilarna" line marker are the prior art cited below):
 
+- capsule descriptors (checked FIRST, ahead of the "kava" gate) ->
+  ``kava.kapsule``: a capsule row is a capsule row even when its own name
+  lacks the "kava" token ("BARCAFFE DG LATTE");
 - no "kava" token -> no leaf (soup, ...);
 - scent tokens (sonax/sprej/osvezivac/miris) -> no leaf: car/household
   "kava" sprays are not beverage rows (category_search._COFFEE_SCENT);
 - "gastro" token -> ``kava.mljevena`` (catering ground coffee; the wholesale
   flag is carried separately, rule 4);
 - "zrno"/"zrnu" token -> ``kava.zrno``;
-- capsule tokens -> no leaf (no capsule leaf yet; never guess);
+- capsule descriptors -> ``kava.kapsule`` (Luna FIX on PR #426, issue #410):
+  the descriptor set is evidence-based, never invented — the fixture chain
+  listings ("KAVA KAPS CAFFE LATTE 160 G PERFETTO DG", "KAVA PERFETTO LATTE
+  DG 10/1 160g") plus the taxonomy leaf vocabulary (``kava.kapsule`` inc:
+  kapsule/kapsula/nespresso/dolce gusto/tassimo/caffitaly/jastucici/pods).
+  Descriptors in the product name OR in any of its chain-listing names count
+  (the BIJE. KAVA 160 g row's own name carries no capsule token, but its
+  chains do). Non-food capsule rows (laundry/dishwasher pods — taxonomy
+  ``kava.kapsule`` exc: pranje/deterdzent/perilica/tablete) get no leaf.
 - ready-to-drink phrases (&go / to go / ledena / limenka / cold brew /
   napitak) -> ``kava.napitak``;
 - everything else kava -> ``kava.mljevena``. Instant rows fold into
@@ -93,7 +104,28 @@ def _tokens(folded: str) -> list[str]:
 
 _SCENT_TOKENS = {"sonax", "sprej", "osvezivac", "osvjezivac", "miris"}
 _ZRNO_TOKENS = {"zrno", "zrnu", "zrna", "zrn"}
-_KAPSULA_TOKENS = {"kapsula", "kapsule", "kapsul", "capsule", "capsules"}
+# Capsule descriptor set (Luna FIX on PR #426, issue #410) — evidence-based,
+# never invented: the fixture chain listings attest "kaps" and "dg"
+# ("KAVA KAPS CAFFE LATTE 160 G PERFETTO DG", "KAVA PERFETTO LATTE DG 10/1
+# 160g"); the rest is the existing taxonomy vocabulary for the kava.kapsule
+# leaf (service/data/taxonomy_v1_leaves.json inc: kapsule/kapsula/nespresso/
+# dolce gusto/tassimo/caffitaly/jastucici kava/pods).
+_KAPSULA_TOKENS = {
+    "kapsula",
+    "kapsule",
+    "kapsul",
+    "kaps",
+    "capsule",
+    "capsules",
+    "nespresso",
+    "tassimo",
+    "caffitaly",
+    "pods",
+    "dg",
+}
+_KAPSULA_PHRASES = ("dolce gusto", "jastucici kava")
+# taxonomy kava.kapsule exc: non-food capsule rows are not beverage rows
+_NON_FOOD_CAPSULE_TOKENS = {"pranje", "deterdzent", "perilica", "tablete"}
 _NAPITAK_PHRASES = (
     "&go",
     "to go",
@@ -107,18 +139,63 @@ _NAPITAK_PHRASES = (
 _NAPITAK_TOKENS = {"napitak"}
 
 
-def classify_kava_leaf(name: str | None, unit: str | None) -> str | None:
+def _chain_listing_names(chains: Any) -> list[str]:
+    """Folded listing names from a product row's ``chains`` field.
+
+    Chain entries are mappings with a ``name`` key in the /v2/search shape;
+    bare strings are accepted too (test helpers). Entries without a name are
+    skipped — an unnamed chain listing attests nothing.
+    """
+    names: list[str] = []
+    for chain in chains or ():
+        if isinstance(chain, dict):
+            names.append(_fold(chain.get("name")))
+        elif isinstance(chain, str):
+            names.append(_fold(chain))
+    return [n for n in names if n]
+
+
+def _has_capsule_descriptor(texts: list[str]) -> bool:
+    """True when any folded text carries a capsule descriptor (token or phrase)."""
+    for folded in texts:
+        if set(_tokens(folded)) & _KAPSULA_TOKENS:
+            return True
+        if any(phrase in folded for phrase in _KAPSULA_PHRASES):
+            return True
+    return False
+
+
+def classify_kava_leaf(
+    name: str | None, unit: str | None, chains: Any = None
+) -> str | None:
     """Return the kava-family leaf id for a product name, or None if not kava.
 
     Name-driven (the ``unit`` argument is accepted for the contract signature
     but the leaf comes from the name, in the category_search house style).
-    Non-kava rows (soup, SONAX spray, capsules) return None; they are still
-    eligible for grouping by brand (never dropped when they carry a brand).
+    ``chains`` carries the row's chain listings (Luna FIX on PR #426): a
+    capsule descriptor in ANY chain-listing name identifies a capsule row even
+    when the product's own name does not carry one ("KAVA BARCAFFE BIJE. KAVA
+    160 g" is listed by its chains as "KAVA PERFETTO LATTE DG ..." / "KAVA
+    KAPS CAFFE LATTE ... PERFETTO DG"). Non-kava rows (soup, SONAX spray,
+    laundry pods) return None; they are still eligible for grouping by brand
+    (never dropped when they carry a brand).
     """
     folded = _fold(name)
-    if not folded:
+    if not folded and not chains:
         return None
     tokens = set(_tokens(folded))
+    # Capsule descriptors first, ahead of the "kava" gate: a capsule row is a
+    # capsule row even when its own name lacks the "kava" token. Evidence may
+    # come from the product name OR from any chain listing name.
+    all_texts = [folded] + _chain_listing_names(chains)
+    if _has_capsule_descriptor(all_texts):
+        if any(set(_tokens(t)) & _NON_FOOD_CAPSULE_TOKENS for t in all_texts):
+            # laundry/dishwasher pods (taxonomy kava.kapsule exc) are not
+            # beverage rows — never guess a leaf for them
+            return None
+        return "kava.kapsule"
+    if not folded:
+        return None
     if "kava" not in tokens:
         return None
     if tokens & _SCENT_TOKENS:
@@ -128,8 +205,6 @@ def classify_kava_leaf(name: str | None, unit: str | None) -> str | None:
         return "kava.mljevena"
     if tokens & _ZRNO_TOKENS:
         return "kava.zrno"
-    if tokens & _KAPSULA_TOKENS:
-        return None
     if tokens & _NAPITAK_TOKENS or any(phrase in folded for phrase in _NAPITAK_PHRASES):
         return "kava.napitak"
     return "kava.mljevena"
@@ -314,7 +389,9 @@ def group_search_cards(products: list[dict[str, Any]]) -> list[dict[str, Any]]:
             continue
         folded_name = _fold(product.get("name"))
         key = (
-            classify_kava_leaf(product.get("name"), product.get("unit")),
+            classify_kava_leaf(
+                product.get("name"), product.get("unit"), product.get("chains")
+            ),
             brand,
             _variant_of(folded_name),
             _unit_family(product.get("unit")),

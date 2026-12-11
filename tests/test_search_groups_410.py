@@ -16,8 +16,10 @@ response stays byte-identical (grouping is a presentation view only).
 
 The fixture is the live 'kava' Đakovo sweep of 2026-12-11, vendored verbatim
 under tests/fixtures/ (sha256 dbeed851...171759). Leaf assignments are FIXED
-from the verified predecessor analysis: 24 products kava.mljevena, 2
-kava.zrno, 2 kava.napitak; the soup and the SONAX spray get no leaf.
+from the verified predecessor analysis, corrected by Luna's FIX on PR #426
+(issue #410): 23 products kava.mljevena, 2 kava.zrno, 2 kava.napitak, 1
+kava.kapsule (the BIJE. KAVA 160 g row is a capsule latte per its chain
+listings); the soup and the SONAX spray get no leaf.
 """
 
 from __future__ import annotations
@@ -77,16 +79,19 @@ def _row(
 # Leaf classification: the FIXED assignments from the verified analysis.
 # ---------------------------------------------------------------------------
 
-# ean -> expected leaf, from the predecessor's verified fixture analysis:
-# 24 kava.mljevena (Barcaffe/Gloria/Franck/Anamaria/Zlatna džezva family),
-# 2 kava.zrno, 2 kava.napitak; soup + SONAX spray excluded (None).
+# ean -> expected leaf, from the predecessor's verified fixture analysis,
+# corrected by Luna's FIX on PR #426 (issue #410): "KAVA BARCAFFE BIJE. KAVA
+# 160 g" (3838471037792) is a capsule latte per its chain listings ("KAVA
+# PERFETTO LATTE DG 10/1 160g", "KAVA KAPS CAFFE LATTE 160 G PERFETTO DG"),
+# not ground coffee: 23 kava.mljevena, 2 kava.zrno, 2 kava.napitak,
+# 1 kava.kapsule; soup + SONAX spray excluded (None).
 EXPECTED_LEAVES: dict[str, str | None] = {
     "9999999999994": None,  # KREM JUHA (soup)
     "konzum:90325990": "kava.napitak",  # KAVA TO GO MINUTE B KOM
     "3838975531628": "kava.mljevena",  # KAVA BARCAFFE 100 g
     "8003012011035": "kava.mljevena",  # KAVA KLASIK 250g
     "3838471022699": "kava.mljevena",  # Barcaffe kava mljevena 175 g
-    "3838471037792": "kava.mljevena",  # KAVA BARCAFFE BIJE. KAVA 160 g
+    "3838471037792": "kava.kapsule",  # KAVA BARCAFFE BIJE. KAVA 160 g (capsule latte per chains)
     "3856003921845": "kava.mljevena",  # KAVA INSTANT CREMA 75 g NTL
     "3858881775985": "kava.mljevena",  # KAVA ANAMA 175 g
     "3858881770027": "kava.mljevena",  # KAVA 250 G MLJEVENA FOLIJA ANAMARIJA
@@ -122,10 +127,18 @@ def _fixture_products() -> list[dict[str, Any]]:
 def test_fixture_leaf_assignments_are_the_fixed_ones():
     counts: dict[str | None, int] = {}
     for product in _fixture_products():
-        leaf = classify_kava_leaf(product.get("name"), product.get("unit"))
+        leaf = classify_kava_leaf(
+            product.get("name"), product.get("unit"), product.get("chains")
+        )
         assert leaf == EXPECTED_LEAVES[product["ean"]], product["name"]
         counts[leaf] = counts.get(leaf, 0) + 1
-    assert counts == {"kava.mljevena": 24, "kava.zrno": 2, "kava.napitak": 2, None: 2}
+    assert counts == {
+        "kava.mljevena": 23,
+        "kava.zrno": 2,
+        "kava.napitak": 2,
+        "kava.kapsule": 1,
+        None: 2,
+    }
 
 
 def test_classify_leaf_basics():
@@ -140,6 +153,52 @@ def test_classify_leaf_basics():
 
 
 # ---------------------------------------------------------------------------
+# Capsule descriptors (Luna FIX on PR #426, issue #410): rows whose chain
+# listings identify them as capsule coffee (KAPS / DG descriptors) must never
+# join the ground-coffee card. Descriptor set is evidence-based, never
+# invented: the fixture chain listings ("KAVA KAPS CAFFE LATTE 160 G PERFETTO
+# DG", "KAVA PERFETTO LATTE DG 10/1 160g") plus the existing taxonomy leaf
+# vocabulary (kava.kapsule: kapsule/kapsula/nespresso/dolce gusto/tassimo/pods).
+# ---------------------------------------------------------------------------
+
+
+def test_capsule_descriptors_are_not_ground_coffee():
+    # KAPS: fixture chain listing "KAVA KAPS CAFFE LATTE 160 G PERFETTO DG"
+    assert classify_kava_leaf("KAVA BARCAFFE KAPS", "kg") == "kava.kapsule"
+    # DG (Dolce Gusto): fixture chain listing "KAVA PERFETTO LATTE DG 10/1 160g"
+    assert classify_kava_leaf("BARCAFFE DG LATTE", "kg") == "kava.kapsule"
+    # the pre-existing kapsula vocabulary still routes to the capsule leaf
+    assert classify_kava_leaf("DOLCE GUSTO KAPSULE 16 kom", "kom") == "kava.kapsule"
+    # non-food capsule rows (laundry pods) get no leaf — never guess
+    assert classify_kava_leaf("KAPSULE ZA PRANJE KAVA 20 KOM", "kom") is None
+
+
+def test_genuine_ground_coffee_does_not_regress():
+    # the flip side of the fix: a genuine ground-coffee row stays mljevena
+    assert classify_kava_leaf("KAVA BARCAFFE MLJEVENA 250g", "kg") == "kava.mljevena"
+
+
+def test_capsule_row_leaves_the_ground_coffee_group():
+    # "KAVA BARCAFFE BIJE. KAVA 160 g" (ean 3838471037792): the product's own
+    # name carries no capsule token, but its chain listings do ("KAVA PERFETTO
+    # LATTE DG 10/1 160g", "KAVA KAPS CAFFE LATTE 160 G PERFETTO DG") — the row
+    # is a capsule latte and must not join the barcaffe ground-coffee card.
+    products = _fixture_products()
+    bije = next(p for p in products if p["ean"] == "3838471037792")
+    assert (
+        classify_kava_leaf(bije["name"], bije["unit"], bije["chains"]) == "kava.kapsule"
+    )
+    groups = group_search_cards(products)
+    barcaffe = _find(groups, brand="barcaffe", leaf="kava.mljevena", wholesale=False)
+    assert len(barcaffe) == 1
+    assert "3838471037792" not in barcaffe[0]["members"]
+    # and the capsule row forms no ground-coffee card anywhere
+    assert "3838471037792" not in {
+        m for g in groups if g["leaf"] == "kava.mljevena" for m in g["members"]
+    }
+
+
+# ---------------------------------------------------------------------------
 # The owner's example cards on the real fixture.
 # ---------------------------------------------------------------------------
 
@@ -150,17 +209,18 @@ def _find(groups: list[dict[str, Any]], **criteria: Any) -> list[dict[str, Any]]
 
 def test_fixture_owner_example_cards():
     groups = group_search_cards(_fixture_products())
-    # Barcaffe: ONE card with the exact five packs of the fixture as chips,
-    # ascending (100/160/175/500/600 g) — pinned exactly so dropping or adding
-    # a chip fails (criterion 1 names all five).
+    # Barcaffe: ONE card with the four ground-coffee packs of the fixture as
+    # chips, ascending (100/175/500/600 g) — pinned exactly so dropping or
+    # adding a chip fails. The capsule row "KAVA BARCAFFE BIJE. KAVA 160 g"
+    # (3838471037792) is NOT a chip here: Luna FIX on PR #426 — its chain
+    # listings identify it as a capsule latte (kava.kapsule).
     barcaffe = _find(groups, brand="barcaffe", leaf="kava.mljevena", wholesale=False)
     assert len(barcaffe) == 1
-    assert barcaffe[0]["sizes"] == [0.1, 0.16, 0.175, 0.5, 0.6]
+    assert barcaffe[0]["sizes"] == [0.1, 0.175, 0.5, 0.6]
     assert sorted(barcaffe[0]["members"]) == sorted(
         [
             "3838975531628",
             "3838471022699",
-            "3838471037792",
             "3838471021272",
             "3838471035484",
         ]
@@ -202,11 +262,10 @@ def test_fixture_grouping_golden_is_reproducible():
             "members": [
                 "3838975531628",
                 "3838471022699",
-                "3838471037792",
                 "3838471021272",
                 "3838471035484",
             ],
-            "sizes": [0.1, 0.16, 0.175, 0.5, 0.6],
+            "sizes": [0.1, 0.175, 0.5, 0.6],
             "brand_conflict": True,
             "brand_candidates": ["atlantic barcaffe", "atlantic trade", "barcaffe"],
         },
