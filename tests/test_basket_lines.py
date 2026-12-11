@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 import pytest
 from fastapi import FastAPI
@@ -35,6 +36,7 @@ import service.routers.v2 as v2mod
 from service.config import settings
 from service.db.ro import ReadOnlyDatabase
 from service.ratelimit import SlidingWindowRateLimiter
+from tests._db_provision import _pg
 from tests.crawler.store import test_pivac
 from tests.test_town_offers_264 import (
     FAR_ONLY,
@@ -1389,3 +1391,92 @@ def test_resolved_and_unknown_ean_lines_never_get_nearby(offers_api):
     assert lines[2]["missing"] is True
     assert "nearby" not in lines[2]
     assert body["unknown_eans"] == ["0000000000000"]
+
+
+def test_nearby_is_serialized_once_per_line_not_per_store_cell(offers_api):
+    """PR #362 finding 2 (Luna): ``nearby`` belongs to the LINE — Astra B5
+    gives each unresolved line ONE separate suggestion — so it must not be
+    duplicated into every unresolved store cell.
+
+    Valpovo resolves to two stores (Ladimirevci + Valpovo) and OIL has no
+    price in either, so both cells start unresolved. Before the fix the same
+    nearby object was attached to BOTH cells; after it, the suggestion is
+    serialized exactly once — on the first unresolved cell in store order —
+    and the store set, totals and ranking stay unchanged."""
+    response = offers_api.post(
+        "/v2/basket/lines",
+        json={"town": "valpovo", "lines": [{"ean": OIL}]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    codes = [store["store_code"] for store in body["stores"]]
+    assert sorted(codes) == ["ladimirevci", "valpovo"]  # two-store town
+    cells = [
+        (store["store_code"], line)
+        for store in body["stores"]
+        for line in store["lines"]
+    ]
+    assert len(cells) == 2
+    unresolved = [code for code, line in cells if line["missing"] is True]
+    assert len(unresolved) == 2  # OIL is priced in neither store
+    with_nearby = [(code, line) for code, line in cells if "nearby" in line]
+    assert len(with_nearby) == 1  # once per LINE, not per cell
+    assert with_nearby[0][0] == unresolved[0]  # first unresolved cell, in order
+    nearby = with_nearby[0][1]["nearby"]
+    assert nearby["offer_scope"] == "nearby"
+    assert nearby["store_code"] == "gorjani"  # nearest stocked branch (~11 km)
+    assert nearby["town_name"] == "Gorjani"
+    assert nearby["price"] == pytest.approx(1.29)
+    assert nearby["distance_km"] is not None
+    # B5 invariants: incomplete stores never rank; totals unchanged.
+    assert all(store["total"] is None for store in body["stores"])
+    assert body["ranking"] == []
+    assert body["unknown_eans"] == []
+
+
+def test_ean_with_a_catalog_product_but_no_listings_stays_missing_without_nearby(
+    offers_api,
+    offers_db,  # noqa: F811
+):
+    """PR #362 finding 1 (Luna), resolved via the verdict's second option:
+    a LISTING IS REQUIRED for the nearby lookup.
+
+    The nearby scan keys on chain_product listing ids
+    (``v2._nearby_prices_for_missing``: ``listing.id = ANY($1)``) and prices
+    hang off listings via ``chain_product_id``, so a catalog product with
+    zero chain_products rows has zero offers anywhere — nearby included.
+    The EAN still enters the fallback input (as an empty id list) and stays
+    missing with no ``nearby``; it is NOT an unknown EAN (the product WAS
+    found), and it must not poison the fallback for the listed-but-unpriced
+    OIL line in the same request.
+
+    This is a PIN, not a behavior change: green before the fix by design —
+    the fix documents the requirement in the code (``_ean_line_prices``)
+    and this test keeps it from drifting silently."""
+    unlisted_ean = "3859890104999"  # no leading zeros: normalize_barcode no-op
+    _pg(
+        "INSERT INTO public.products (ean, name) "
+        f"VALUES ('{unlisted_ean}', 'Unlisted product') "
+        "ON CONFLICT (ean) DO NOTHING;",
+        database=urlsplit(offers_db).path.lstrip("/"),
+    )
+    response = offers_api.post(
+        "/v2/basket/lines",
+        json={"town": "drenje", "lines": [{"ean": unlisted_ean}, {"ean": OIL}]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    line = body["stores"][0]["lines"][0]
+    assert line["missing"] is True
+    assert line["chosen"] is None
+    assert line["price"] is None
+    # No listings → no offers anywhere, nearby included.
+    assert "nearby" not in line
+    # The product WAS found: not reported as unknown.
+    assert body["unknown_eans"] == []
+    # The listed-but-unpriced OIL line still gets its nearby suggestion —
+    # the unlisted EAN's empty id list must not poison the fallback.
+    oil_line = body["stores"][0]["lines"][1]
+    assert oil_line["missing"] is True
+    assert oil_line["nearby"]["offer_scope"] == "nearby"
+    assert oil_line["nearby"]["store_code"] == "punitovci"
