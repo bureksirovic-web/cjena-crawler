@@ -124,3 +124,51 @@ owns those files / the test-DB provisioning.
 Pure revert of this commit restores the legacy fallback (the removed SQL is
 recoverable from git history at `4fb43c7`). No prod units, no /etc/cjena, no
 prod DB touched; no DDL beyond the read-only probes above.
+---
+
+## §2 — Cross-lane fix routed back to this lane (orchestrator, 2026-12-11)
+
+The orchestrator expanded lane-owners to include `tests/test_freshness_36of36.py`,
+`tests/test_fold_visibility.py` and `tests/test_v2_public.py` (verified via
+`cat $(git rev-parse --path-format=absolute --git-dir)/lane-owners`). The §1
+FINDING is now fixed inside this PR:
+
+### What changed (all three files owned)
+- **Scratch DB** (`test_freshness_36of36.py`): the per-run scratch fixture now
+  creates `cjena.chain_latest_price` (DDL identical to migration
+  `2026-12-08_chain_latest_price.sql`), grants SELECT to the private role, and
+  seeds it AFTER the prices exist with the migration's own seed shape
+  (`SELECT chain_id, MAX(price_date) FROM prices GROUP BY chain_id`). The
+  scratch DB now exercises the real #763 path, not the honest-empty branch.
+- **Shared test DB** (`cjena_api_test`): all three files now seed the summary
+  table through a small, idempotent, monotone fixture (`ON CONFLICT DO UPDATE
+  SET latest_price = GREATEST(existing, excluded)` — the migration's own
+  upsert). Connection: `cjena_rw` credential decrypted at runtime via
+  `sudo -n systemd-creds decrypt /etc/cjena/importer-db-password.cred`
+  (the established pattern from `test_fold_visibility.py`); fail-closed under
+  `CJENA_REQUIRE_V2_DB=1`, visible skip otherwise; skipped when
+  `CJENA_V2_TEST_DSN` points at another DB (write/read DBs must match).
+  - `test_freshness_36of36.py::test_every_chain_in_chains_endpoint_has_a_date`
+    and `test_v2_public.py::test_freshness_from_fold_runs` take the fixture;
+    `test_fold_visibility.py` uses a module-scoped `autouse=True` fixture.
+- Why the seed keeps every expectation valid: CI seeds prices only up to
+  2026-12-06 and folds all chains at 2026-12-06, so the summary side (max
+  price date) never exceeds the folded side — GREATEST still serves the fold
+  day, #61 markers unchanged; the migration-style seed is exactly what
+  `scripts/backfill_freshness.py` would write. The demo chains in
+  `test_fold_visibility.py` need no summary rows: their served date comes
+  from fold_runs (GREATEST with a NULL summary side) and the global
+  present-but-empty check passes on the real chains' seeded rows.
+- No file outside ownership was touched; `tests/_db_provision.py` needed no
+  change (the shared-DB seeding is per-test-module, not provisioning-wide).
+
+### Verification (all measured on this rig, local postgres available)
+- `CJENA_REQUIRE_DB=1 CJENA_REQUIRE_V2_DB=1 uv run --frozen pytest
+  tests/test_freshness_36of36.py tests/test_fold_visibility.py
+  tests/test_v2_public.py` → **28 passed** (0 skipped, 0 failed).
+- Proving command re-run: `CJENA_REQUIRE_DB=1 uv run --frozen pytest
+  tests/test_freshness_summary.py` → **14 passed**.
+- `uv run ruff check` + `uv run ruff format --check` on the three files: clean.
+- `uv run ty check`: All checks passed.
+- Full suite with CI fail-closed flags (`CJENA_REQUIRE_DB=1
+  CJENA_REQUIRE_V2_DB=1 CJENA_REQUIRE_REG_DB=1`): see below.
