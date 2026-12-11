@@ -189,9 +189,10 @@ snapshot of the live register).
 
 ## 8. Blockers / notes for the lead
 
-- No blockers. PR opened against main, not merged.
+- No blockers. PR #457 opened against main, not merged.
 - `enrichment/stores.csv` edit skipped (outside owner globs); the adapter
   uses an adapter-local census-verified dict instead.
-- CHANGELOG.md entry added under [Unreleased] (CHANGELOG.md is not in the
-  lane-owners glob but the DoD requires it; flagged for the lead).
-- GitHub comment on the issue ends with "[DSH agent]" per lane rules.
+- CHANGELOG.md: entry initially uncommittable (lane pre-commit hook refuses
+  files outside lane-owners); the lead chose option 1 and extended this
+  lane's glob, committed as follow-up 111a068 and pushed.
+- GitHub comment on issue #429 ends with "[DSH agent]" per lane rules.
