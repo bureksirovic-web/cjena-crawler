@@ -69,6 +69,10 @@ COPY --chown=appuser:appuser service/ ./service/
 COPY --chown=appuser:appuser common/ ./common/
 COPY --chown=appuser:appuser enrichment/ ./enrichment/
 COPY --chown=appuser:appuser scripts/abbrev_hr.tsv ./scripts/abbrev_hr.tsv
+# RC7-T1a (#294): the name tables the loader reads ship explicitly
+# (service/data/hr/; also covered by the service/ copy above — pinned
+# here so the image never loses them by a future service/ filter).
+COPY --chown=appuser:appuser service/data/hr/ ./service/data/hr/
 # Module launch (not `uvicorn service.main:app`) so main() applies
 # UVICORN_WORKERS (safe default 1; >1 requires shared/edge rate limiting
 # first); the bare uvicorn CLI would ignore it.

@@ -191,6 +191,9 @@ def test_null_eff_price_basket_row_does_not_500(api):
             # ("unknown type", the #562 contract).
             "store_type": None,
             "total": 3.50,
+            "offer_scope": "town",
+            "distance_km": None,
+            "town_name": None,
         }
     ]
     assert body["cheapest"]["store_code"] == "S2"

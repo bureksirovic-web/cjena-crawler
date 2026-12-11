@@ -118,6 +118,8 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from enum import Enum
 from typing import Mapping, Sequence
 
+from common.pivac_pack import is_pivac_piece_placeholder, pivac_egg_tray_count
+
 __all__ = [
     "CanonicalPack",
     "OfferEvaluation",
@@ -178,6 +180,9 @@ _UNIT_ALIASES: dict[str, tuple[QuantityFamily, Decimal]] = {
     "pcs": (QuantityFamily.PIECE, Decimal(1)),
     "piece": (QuantityFamily.PIECE, Decimal(1)),
     "pieces": (QuantityFamily.PIECE, Decimal(1)),
+    "rol": (QuantityFamily.PIECE, Decimal(1)),
+    "rola": (QuantityFamily.PIECE, Decimal(1)),
+    "role": (QuantityFamily.PIECE, Decimal(1)),
 }
 
 # Leading numeric token of a quantity string: digits with either a dot or
@@ -816,14 +821,18 @@ _NAME_SIZE_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)")
 # (cjena-hr #1113, live family trial 2026-12-10). Separators: "*", "x",
 # "X" and "×". The case count is capped at 5 digits; a run of letters
 # that is not a unit alias still never produces a candidate.
-_NAME_CASE_RE = re.compile(r"(\d{1,5})\s*[*xX×]\s*(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)")
+_NAME_CASE_RE = re.compile(
+    r"(?<![\d.,])(\d{1,5})\s*[*xX×]\s*(\d+(?:[.,]\d+)?)\s*([A-Za-z]+)"
+)
 
 # The crawl's "N/1" pack convention in names: the number before "/1"
 # is the piece count unless the listing has stronger evidence. The
 # router's #222 name-pack recovery has the same bounds (2..99) —
 # "SVJETLO 230/1" is a model number, not a pack. Only tried when the
 # name carries no "<number> <unit>" token. "1/5" never matches.
-_NAME_SLASH_PACK_RE = re.compile(r"(?<!\d)(\d{1,4})\s*/\s*1(?![\d/])")
+_NAME_SLASH_PACK_RE = re.compile(r"(?<![\d.,/])(\d{1,4})\s*/\s*1(?![\d/])")
+_NAME_SINGLE_PACK_RE = re.compile(r"(?<![\w.,/])1\s*/\s*1(?![\d/])")
+_NAME_COUNT_PER_PACK_RE = re.compile(r"\ba\s+(\d{1,3})(?![\d.,/])", re.IGNORECASE)
 _NAME_SLASH_PACK_MIN = Decimal(2)
 _NAME_SLASH_PACK_MAX = Decimal(99)
 
@@ -840,17 +849,15 @@ _NOTEBOOK_RE = re.compile(
 _NOTEBOOK_SHEETS_RE = re.compile(r"(?<![\w.,])(?:1[.,])?(\d{2,3})\s*l\b", re.IGNORECASE)
 _NOTEBOOK_SHEETS_MAX = Decimal(100)
 
+_GIFT_BAG_RE = re.compile(r"\bpoklon\s+vre[ćc]ic[ae]\b", re.IGNORECASE)
+_CAPSULE_RE = re.compile(r"\bkapsul[ae]\b", re.IGNORECASE)
 _PIECE_GOODS_RE = re.compile(
     r"\b(?:pampers|pel(?:en[ae])?|ga[ćc]ic[ae]|ga[ćc]e|maramic[ae]|"
-    r"vl\.?\s*mar(?:am)?|tablet[ae]|tabl?|tbl|kapsul[ae]|vre[ćc]ic[ae])\b",
+    r"vl\.?\s*mar(?:am)?|tablet[ae]|tabl?|tbl)\b",
     re.IGNORECASE,
 )
 _EGGS_RE = re.compile(r"\bjaja\b", re.IGNORECASE)
-_EGG_ACCESSORY_RE = re.compile(r"\bza\s+(?:\w+\s+)?jaja\b", re.IGNORECASE)
-_PIVAC_EGG_RE = re.compile(r"\bjaj[ae]\b", re.IGNORECASE)
-_PIVAC_EGG_TRAY_RE = re.compile(
-    r"(?<![\d.,])\d{1,3}\s*(?:/1(?![\d/])|kom(?:ada?)?\b)", re.IGNORECASE
-)
+_EGG_ACCESSORY_RE = re.compile(r"\b(?:za|bez)\s+(?:\w+\s+)?jaja\b", re.IGNORECASE)
 _PIECE_MULTIPACK_RE = re.compile(
     r"(?<![\d.,])(\d{1,4})\s*[x×]\s*(\d{1,4})(?=$|\W|kom\b|pcs\b)",
     re.IGNORECASE,
@@ -865,39 +872,68 @@ _MEASURED_MULTIPACK_SUFFIX_RE = re.compile(
 # crawl's own rounding ("0,330" vs "0,33", "330 G" vs ",33").
 _AGREE_REL_TOL = Decimal("0.01")
 
+# RC3-T1 (#283) Astra amendment: a feed quantity contradicts the retail
+# N/1 multiplier only when it is readable, in the same family, and
+# matches neither the name size nor N × name size within ±2 %. The
+# general agreement tolerance above stays at 1 % for the #482/#217
+# disagreement rule.
+_SLASH_CONFLICT_TOL = Decimal("0.02")
+
+# RC3-T2 (#284): the product-title fallback treats a title size within
+# 10 % of the feed quantity as the same pack (fill-quantity drift such
+# as "1.03 L" against a "Mlijeko 1 L" title); outside the tolerance the
+# feed stands unchanged.
+_TITLE_SIZE_TOL = Decimal("0.10")
+
+
+_BASE_UNIT = {
+    QuantityFamily.MASS: "kg",
+    QuantityFamily.VOLUME: "l",
+    QuantityFamily.PIECE: "kom",
+}
+_WHOLESALE_CHAINS = {"metro", "roto"}
+_GASTRO_RE = re.compile(r"\bgastro\b", re.IGNORECASE)
+
+
+_BASE_UNIT = {
+    QuantityFamily.MASS: "kg",
+    QuantityFamily.VOLUME: "l",
+    QuantityFamily.PIECE: "kom",
+}
+_WHOLESALE_CHAINS = {"metro", "roto"}
+_GASTRO_RE = re.compile(r"\bgastro\b", re.IGNORECASE)
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CanonicalPack:
-    """The one canonical pack for a product (cjena-hr #482).
+    """Sellable pack and its evidence. All quantities use the family's base."""
 
-    ``family`` is the dimension (mass | volume | piece) and ``size`` the
-    pack size in the family's base unit (kg / l / one piece). ``trusted``
-    is False when neither the name nor the quantity gives a plausible
-    size — callers must then publish ``unit_price: null`` and no label,
-    never a wrong one. ``source`` records which input the canonical size
-    came from ("name", "quantity" or "name+quantity"); ``disagreement``
-    is True when the name and the chain quantity disagreed and one side
-    won — the name (cjena-hr #482), or the retailer quantity string when
-    its own embedded unit is in the display unit's family (cjena-crawler
-    #217, Metro case sizes) or establishes a single Pivac egg (#245).
-    """
+    family: QuantityFamily | None = None
+    inner_quantity: Decimal | None = None
+    pack_count: int = 1
+    source: str | None = None
+    disagreement: bool = False
+    wholesale_case: bool = False
 
-    family: QuantityFamily | None
-    size: Decimal | None
-    # The named item inside a larger sellable case.  It is deliberately
-    # separate from ``size``: 1 kg in a title and 10 kg in the retailer
-    # quantity can both be true (a ten-pack), rather than competing facts.
-    inner_family: QuantityFamily | None
-    inner_size: Decimal | None
-    trusted: bool
-    source: str | None
-    disagreement: bool
+    @property
+    def size(self) -> Decimal | None:
+        if self.inner_quantity is not None:
+            return self.pack_count * self.inner_quantity
+        return None
+
+    @property
+    def trusted(self) -> bool:
+        return self.size is not None
+
+    @property
+    def unit_base(self) -> str | None:
+        return _BASE_UNIT.get(self.family) if self.family is not None else None
 
 
-def _sizes_agree(a: Decimal, b: Decimal) -> bool:
+def _sizes_agree(a: Decimal, b: Decimal, tol: Decimal = _AGREE_REL_TOL) -> bool:
     """True when two normalised sizes are within the agreement tolerance."""
     biggest = max(abs(a), abs(b))
-    return abs(a - b) <= biggest * _AGREE_REL_TOL
+    return abs(a - b) <= biggest * tol
 
 
 def is_notebook(name: str | None) -> bool:
@@ -911,30 +947,23 @@ def is_piece_goods(name: str | None) -> bool:
         and (
             is_notebook(name)
             or _PIECE_GOODS_RE.search(name)
+            or _CAPSULE_RE.search(name)
+            or _GIFT_BAG_RE.search(name)
             or (_EGGS_RE.search(name) and not _EGG_ACCESSORY_RE.search(name))
         )
     )
 
 
-def _named_piece_count(name: str, scan_name: str) -> Decimal | None:
-    # A multipack may include "kom" after the inner count or end in "/1".
-    # Measurement units and three-dimensional sizes are excluded.
+def _named_piece_multipack(name: str) -> tuple[int, Decimal] | None:
     _, max_count = _PLAUSIBLE_QUANTITY_RANGE[QuantityFamily.PIECE]
-    for match in _PIECE_MULTIPACK_RE.finditer(scan_name):
-        if not _MEASURED_MULTIPACK_SUFFIX_RE.match(scan_name, match.end()):
-            count = Decimal(match.group(1)) * Decimal(match.group(2))
-            if 1 <= count <= max_count:
-                return count
-    for match in _NAME_SIZE_RE.finditer(scan_name):
-        unit = _UNIT_ALIASES.get(match.group(2).lower())
-        if unit is not None and unit[0] is QuantityFamily.PIECE:
-            count = Decimal(match.group(1).replace(",", "."))
-            if 1 <= count <= max_count and count == count.to_integral_value():
-                return count
-    for match in _NAME_SLASH_PACK_RE.finditer(name):
-        count = Decimal(match.group(1))
-        if 1 <= count <= max_count:
-            return count
+    for match in _PIECE_MULTIPACK_RE.finditer(name):
+        count, inner = int(match.group(1)), Decimal(match.group(2))
+        if (
+            count > 0
+            and 1 <= count * inner <= max_count
+            and not _MEASURED_MULTIPACK_SUFFIX_RE.match(name, match.end())
+        ):
+            return count, inner
     return None
 
 
@@ -959,7 +988,96 @@ def is_missing_or_fallback_unit_price(row: Mapping[str, object]) -> bool:
         0,
         row.get("regular_price"),
         row.get("special_price"),
+        row.get("eff_price"),
     )
+
+
+def _plausible_size(family: QuantityFamily, size: Decimal) -> bool:
+    low, high = _PLAUSIBLE_QUANTITY_RANGE[family]
+    return low <= size <= high and (family is not QuantityFamily.PIECE or size % 1 == 0)
+
+
+def _name_pack(name: str, piece_goods: bool) -> CanonicalPack:
+    if piece_goods:
+        if pieces := _named_piece_multipack(name):
+            count, inner = pieces
+            return CanonicalPack(
+                family=QuantityFamily.PIECE,
+                pack_count=count,
+                inner_quantity=inner,
+                source="name",
+            )
+    else:
+        for match in _NAME_CASE_RE.finditer(name):
+            if measure := _UNIT_ALIASES.get(match.group(3).lower()):
+                family, multiplier = measure
+                count = int(match.group(1))
+                inner = Decimal(match.group(2).replace(",", ".")) * multiplier
+                if _plausible_size(family, count * inner) and _plausible_size(
+                    family, inner
+                ):
+                    return CanonicalPack(
+                        family=family,
+                        pack_count=count,
+                        inner_quantity=inner,
+                        source="name",
+                    )
+                return CanonicalPack()
+
+    for match in _NAME_SIZE_RE.finditer(name):
+        measure = _UNIT_ALIASES.get(match.group(2).lower())
+        if measure is None:
+            continue
+        family, multiplier = measure
+        if piece_goods and family is not QuantityFamily.PIECE:
+            continue
+        size = Decimal(match.group(1).replace(",", ".")) * multiplier
+        if _plausible_size(family, size):
+            return CanonicalPack(family=family, inner_quantity=size, source="name")
+    if piece_goods and (match := _NAME_COUNT_PER_PACK_RE.search(name)):
+        count = Decimal(match.group(1))
+        if count >= 2:
+            return CanonicalPack(
+                family=QuantityFamily.PIECE, inner_quantity=count, source="name"
+            )
+    if is_notebook(name) and _notebook_sheets(name) is not None:
+        return CanonicalPack(
+            family=QuantityFamily.PIECE, inner_quantity=Decimal(1), source="name"
+        )
+    return CanonicalPack()
+
+
+def _slash_count(name: str, maximum: Decimal) -> int | None:
+    for match in _NAME_SLASH_PACK_RE.finditer(name):
+        count = int(match.group(1))
+        if _NAME_SLASH_PACK_MIN <= count <= maximum:
+            return count
+    return None
+
+
+def _case_count(total: Decimal, inner: Decimal) -> int | None:
+    count = total / inner
+    if count >= 2 and count == count.to_integral_value():
+        return int(count)
+    return None
+
+
+def _implied_quantity(
+    family: QuantityFamily,
+    price_row: Mapping[str, object] | None,
+) -> Decimal | None:
+    """A distinct retailer quote can establish size for a reference-unit row."""
+    if price_row is None or is_missing_or_fallback_unit_price(price_row):
+        return None
+    price = price_row.get("regular_price") or price_row.get("eff_price")
+    rate = price_row.get("unit_price")
+    if price is None or rate is None:
+        return None
+    price, rate = Decimal(str(price)), Decimal(str(rate))
+    if not price.is_finite() or not rate.is_finite() or price <= 0 or rate <= 0:
+        return None
+    size = price / rate
+    return size if _plausible_size(family, size) else None
 
 
 def canonicalise_pack(
@@ -970,301 +1088,369 @@ def canonicalise_pack(
     context: str | None = None,
     chain_code: str | None = None,
     unit_price_missing_or_fallback: bool = False,
+    price_row: Mapping[str, object] | None = None,
+    product_name: str | None = None,
 ) -> CanonicalPack:
-    """Return the canonical pack for one crawled row (cjena-hr #482).
+    """Resolve the sellable pack for one retailer listing (#266).
 
-    For piece goods, the name's count takes precedence over weight
-    (including a diaper's weight range). For other goods, the name's
-    "<number> <unit>" size token ("330 G",
-    "1KG", "0,5 L", "10 kom") is the canonical pack — the first token
-    whose size lands in the family's plausible retail range wins. The
-    chain quantity is parsed second (its embedded unit, else the ``unit``
-    field, else a trailing "(1 <unit>)" / "/1 <unit>" annotation on the
-    name) and only corroborates: on disagreement the name wins and the
-    disagreement is logged.
-
-    Exception (cjena-crawler #217, Metro case sizes): when the name's
-    token contradicts the chain quantity AND the quantity string parses
-    to a positive size whose OWN embedded unit is in the same family as
-    the display ``unit`` field, the retailer quantity string is the
-    authoritative source for the size sold ("10 L", "15 L" cases whose
-    name describes one unit, "1L ...") and wins; the disagreement is
-    logged. Piece counts normally stay with the name (cjena-hr #986):
-    a notebook "52 L" token counts sheets, "N kom" multipacks and the
-    "N/1" convention name the pack explicitly, and the retailer's litre
-    quantity on such rows is a sheet / pack total, not a volume.
-
-    Pivac (#245) uses tray counts in the names of eggs also sold singly.
-    Explicit 1 KOM is trusted for those rows when the stored prices have
-    no distinct unit-price evidence.
-
-    ``trusted`` is False when no source gives a plausible size. The
-    name, its quantity annotation, and the retailer quantity exceptions
-    above are trusted evidence here. The router handles the #45 unit-price
-    evidence gate.
-
-    ``context`` is free-form text (e.g. the chain code) attached to the
-    disagreement log line. Pure function: no database, no network, no
-    clock.
+    A compatible explicit sold quantity is strongest evidence. A measured
+    name size beats a reference quantity in a conflicting dimension, a
+    numeric fallback, or a differently sized single retail pack. A measured
+    multipack supplies exact arithmetic even when the feed rounds the total.
+    Then try the N/1 count convention. A wholesale marker only supports
+    case treatment when a measured or counted outer pack corroborates it.
     """
-    # 1) A trailing "(1 <unit>)" / "/1 <unit>" annotation on the name
-    #    names the family the quantity column is expressed in. Strip it
-    #    so its "1" is not misread as a pack-size token, and remember
-    #    the family as name-side evidence.
-    annotated_family: QuantityFamily | None = None
-    scan_name = name
-    if name:
-        lowered = name.lower()
-        annotation = _UNIT_ANNOTATION_RE.search(lowered) or (
-            _UNIT_SLASH_ANNOTATION_RE.search(lowered)
-        )
-        if annotation is not None:
-            inner = annotation.group(1).strip().strip(".,/")
-            norm = _normalise_unit(inner) if inner else None
-            if norm is not None:
-                annotated_family = norm[0]
-                # Only strip when the annotation actually names a unit —
-                # otherwise "/1 <brand words>" (e.g. "JAJA M RAZRED 10/1
-                # KOKA TOMCRO") is the pack convention, and stripping it
-                # would delete the "/1" the fallback below needs.
-                scan_name = lowered[: annotation.start()]
+    name = name or ""
+    scan = name
+    annotation = _UNIT_ANNOTATION_RE.search(name) or _UNIT_SLASH_ANNOTATION_RE.search(
+        name
+    )
+    annotated = _normalise_unit(annotation.group(1)) if annotation else None
+    if annotation and annotated:
+        scan = name[: annotation.start()]
 
-    # 2) Name size tokens: first plausible "<number> <unit alias>" wins.
-    #    When the name carries none, the "N/1" pack convention ("10/1" =
-    #    10 pieces) is tried as a fallback, within the #222 bounds.
-    name_candidate: tuple[QuantityFamily, Decimal] | None = None
     piece_goods = is_piece_goods(name)
-    if name and scan_name and piece_goods:
-        count = _named_piece_count(name, scan_name)
-        # On notebook listings, "52 L" counts sheets in one notebook —
-        # but only for sheet-count-plausible values: "120 L" on a
-        # multipack is a pack total, not sheets in one notebook.
-        if (
-            count is None
-            and is_notebook(name)
-            and _notebook_sheets(scan_name) is not None
-        ):
-            count = Decimal(1)
-        if count is not None:
-            name_candidate = (QuantityFamily.PIECE, count)
-    elif scan_name:
-        # Case format first (cjena-hr #1113): "600*4 g" is a case of 600
-        # sachets of 4 g — the pack is 600 × 4 g = 2.4 kg, not 4 g. When
-        # the case pattern matched a known unit alias, it is decisive:
-        # the plain "<number> <unit>" scan below would otherwise match
-        # only the per-unit size ("4 g") and publish a 600×-too-large
-        # unit price. An implausible case total (e.g. a dimension like
-        # "2 x 1 m") yields no candidate rather than falling back to the
-        # per-unit misread.
-        case_format_seen = False
-        for match in _NAME_CASE_RE.finditer(scan_name):
-            unit_norm = _UNIT_ALIASES.get(match.group(3).lower())
-            if unit_norm is None:
-                continue  # letters that are not a known unit: never guess
-            case_format_seen = True
-            try:
-                cases = Decimal(match.group(1))
-                size_each = Decimal(match.group(2).replace(",", "."))
-            except InvalidOperation:
-                continue
-            if cases <= 0 or size_each <= 0:
-                continue
-            family, multiplier = unit_norm
-            size = cases * size_each * multiplier
-            low, high = _PLAUSIBLE_QUANTITY_RANGE[family]
-            if low <= size <= high:
-                name_candidate = (family, size)
-                break
-        if name_candidate is None and not case_format_seen:
-            for match in _NAME_SIZE_RE.finditer(scan_name):
-                unit_norm = _UNIT_ALIASES.get(match.group(2).lower())
-                if unit_norm is None:
-                    continue  # letters that are not a known unit: never guess
-                try:
-                    value = Decimal(match.group(1).replace(",", "."))
-                except InvalidOperation:
-                    continue
-                if value <= 0:
-                    continue
-                family, multiplier = unit_norm
-                size = value * multiplier
-                low, high = _PLAUSIBLE_QUANTITY_RANGE[family]
-                if low <= size <= high:
-                    name_candidate = (family, size)
-                    break
-        if name_candidate is None:
-            for match in _NAME_SLASH_PACK_RE.finditer(scan_name):
-                pieces = Decimal(match.group(1))
-                if _NAME_SLASH_PACK_MIN <= pieces <= _NAME_SLASH_PACK_MAX:
-                    name_candidate = (QuantityFamily.PIECE, pieces)
-                    break
-
-    # #229 normalizes piece-sold Pivac eggs to 1 KOM. The tray count
-    # describes the retail packaging and must not set the sellable size.
+    named = _name_pack(scan, piece_goods)
+    name_size = named.size
+    declared = _normalise_unit(unit)
+    unit_token = (unit or "").strip().casefold()
+    if unit_token == "pak" or (chain_code == "bipa" and unit_token in {"rl", "st"}):
+        declared = (QuantityFamily.PIECE, Decimal(1))
     if (
+        name_size is None
+        and piece_goods
+        and declared
+        and declared[0] is not QuantityFamily.PIECE
+        and (_EGGS_RE.search(name) or _CAPSULE_RE.search(name))
+        and not _PIECE_GOODS_RE.search(name)
+    ):
+        # Eggs and capsules can be sold by declared net mass. Their explicit
+        # measured title is still evidence when it gives no piece count.
+        measured = _name_pack(scan, piece_goods=False)
+        if measured.family is declared[0]:
+            named = measured
+            name_size = named.size
+    parsed = _parse_quantity(quantity or "")
+    value, suffix = parsed if parsed is not None else (Decimal(0), "")
+    measure = _normalise_unit(suffix) if suffix else declared or annotated
+    family, multiplier = measure if measure else (None, Decimal(1))
+    feed_size = value * multiplier
+    valid_feed = family is not None and _plausible_size(family, feed_size)
+    # RC3-T1 (#283): a quantity that is present but unparseable, zero or
+    # implausible is UNREADABLE evidence (Astra amendment): it never
+    # contradicts the name, and it flags the disagreement instead of
+    # being silently dropped (G2: the Konzum "0,2" placeholder rows).
+    unreadable_quantity = bool((quantity or "").strip()) and not valid_feed
+    wholesale_channel = (chain_code or context) in _WHOLESALE_CHAINS or bool(
+        _GASTRO_RE.search(name)
+    )
+    _, max_piece_count = _PLAUSIBLE_QUANTITY_RANGE[QuantityFamily.PIECE]
+    slash_count = _slash_count(
+        scan, max_piece_count if piece_goods else _NAME_SLASH_PACK_MAX
+    )
+    fallback = unit_price_missing_or_fallback or (
+        price_row is not None and is_missing_or_fallback_unit_price(price_row)
+    )
+    has_distinct_price = price_row is not None and not fallback
+
+    pivac_tray = (
+        chain_code == "pivac" and unit_token == "kom" and pivac_egg_tray_count(name)
+    )
+    legacy_pivac_piece = (
         chain_code == "pivac"
-        and unit_price_missing_or_fallback
-        and quantity
-        and _parse_quantity(quantity) == (Decimal(1), "")
-        and unit is not None
-        and unit.strip().casefold() == "kom"
-        and name is not None
-        and _PIVAC_EGG_RE.search(name)
-        and not _EGG_ACCESSORY_RE.search(name)
-        and _PIVAC_EGG_TRAY_RE.search(name)
+        and unit_token == "kom"
+        and fallback
+        and is_pivac_piece_placeholder(name, quantity or "")
+    )
+    if legacy_pivac_piece or (
+        family is QuantityFamily.PIECE
+        and feed_size == 1
+        and unit_token != "pak"
+        and (pivac_tray or (slash_count is not None and (piece_goods or suffix)))
+        and (name_size is None or named.family is QuantityFamily.PIECE)
+        and not has_distinct_price
+        and (price_row is not None or fallback)
     ):
         return CanonicalPack(
             family=QuantityFamily.PIECE,
-            size=Decimal(1),
-            inner_family=None,
-            inner_size=None,
-            trusted=True,
+            inner_quantity=Decimal(1),
             source="quantity",
-            disagreement=(
-                name_candidate is not None
-                and name_candidate != (QuantityFamily.PIECE, Decimal(1))
-            ),
+            disagreement=(name_size or slash_count or 1) != 1,
         )
 
-    # 3) Quantity candidate: the quantity string's own unit, else the
-    #    ``unit`` field, else the name's annotation family (the quantity
-    #    column then reads as already expressed in the base unit).
-    quantity_candidate: tuple[QuantityFamily, Decimal] | None = None
-    quantity_source: str | None = None
-    if quantity:
-        parsed = _parse_quantity(quantity)
-        if parsed is not None:
-            value = parsed[0]
-            norm = _normalise_unit(quantity)
-            if norm is not None:
-                quantity_source = "quantity"
-            else:
-                norm = _normalise_unit(unit)
-                if norm is not None:
-                    quantity_source = "unit-field"
-                elif annotated_family is not None:
-                    norm = (annotated_family, Decimal(1))
-                    quantity_source = "name-annotation"
-            if norm is not None and value > 0:
-                family, multiplier = norm
-                size = value * multiplier
-                low, high = _PLAUSIBLE_QUANTITY_RANGE[family]
-                if low <= size <= high:
-                    quantity_candidate = (family, size)
-
-    # A unit annotation such as ``g (1kg)`` establishes the inner/base pack
-    # without claiming that it is the sellable amount.  The router combines it
-    # with its independently established outer amount only when it divides
-    # evenly into a case; otherwise it remains harmless metadata.
-    inner_candidate: tuple[QuantityFamily, Decimal] | None = name_candidate
-    if inner_candidate is None and unit:
-        annotation = _UNIT_ANNOTATION_RE.search(unit.lower())
-        if annotation is not None:
-            norm = _normalise_unit(annotation.group(1).strip().strip(".,/"))
-            if norm is not None:
-                family, size = norm
-                inner_candidate = (family, size)
-
-    # 4) The name wins — except when the retailer quantity string itself
-    #    carries the size sold in the display unit's family (cjena-crawler
-    #    #217): a Metro name token like "1L ..." describes ONE unit of a
-    #    case the retailer sells as "10 L" / "15 L", so the quantity
-    #    string is the authoritative source there. Disagreement with the
-    #    quantity candidate is logged either way; agreement upgrades the
-    #    source label.
-    if name_candidate is not None:
-        family, size = name_candidate
-        disagreement = False
-        source = "name"
-        if quantity_candidate is not None:
-            q_family, q_size = quantity_candidate
-            if q_family is not family or not _sizes_agree(size, q_size):
-                unit_norm = _normalise_unit(unit)
-                display_family = unit_norm[0] if unit_norm is not None else None
-                if (
-                    quantity_source == "quantity"
-                    and q_family is display_family
-                    # cjena-hr #986: piece counts stay with the name.
-                    # Notebook "52 L" tokens count SHEETS (the sheet-count
-                    # fallback), "N kom" multipacks and the "N/1" pack
-                    # convention name the pack explicitly, and the
-                    # retailer's litre quantity on such rows is a sheet /
-                    # pack total, not a volume — the #482 piece-first
-                    # precedence wins over the #217 override.
-                    and family is not QuantityFamily.PIECE
-                ):
-                    # #217: the quantity string's OWN unit is in the
-                    # display unit's family — the retailer states the
-                    # size sold, and the name token contradicts it.
-                    family, size = q_family, q_size
-                    source = "quantity"
-                    disagreement = True
-                    logger.warning(
-                        "cjena-hr #217 pack size override (%s): name=%r "
-                        "quantity=%r unit=%r — name says %s %s, the "
-                        "retailer quantity says %s %s in the display "
-                        "unit's family; using the retailer quantity",
-                        context or "product",
-                        name,
-                        quantity,
-                        unit,
-                        name_candidate[0].value,
-                        name_candidate[1],
-                        q_family.value,
-                        q_size,
-                    )
-                else:
-                    disagreement = True
-                    logger.warning(
-                        "cjena-hr #482 pack size disagreement (%s): name=%r "
-                        "quantity=%r unit=%r — name says %s %s, quantity says "
-                        "%s %s; using the name",
-                        context or "product",
-                        name,
-                        quantity,
-                        unit,
-                        family.value,
-                        size,
-                        q_family.value,
-                        q_size,
-                    )
-            else:
-                source = "name+quantity"
-        return CanonicalPack(
-            family=family,
-            size=size,
-            inner_family=(name_candidate[0] if source == "quantity" else None),
-            inner_size=(name_candidate[1] if source == "quantity" else None),
-            trusted=True,
-            source=source,
-            disagreement=disagreement,
-        )
-
-    # 5) No name size token: only the name's own annotation (with the
-    #    quantity value) is trusted evidence — the quantity string or
-    #    unit field alone stays untrusted until the router's #45
-    #    unit_price evidence gate proves it.
+    # Metro's bulk egg records carry a measured outer mass but no reliable
+    # egg count (#258). Compare the published case mass without inventing
+    # an inner count. Retail trays in the same feed weigh less than 10 kg.
     if (
-        quantity_candidate is not None
-        and quantity_source == "name-annotation"
-        and (not piece_goods or quantity_candidate[0] is QuantityFamily.PIECE)
+        (chain_code or context) == "metro"
+        and _EGGS_RE.search(name)
+        and not _EGG_ACCESSORY_RE.search(name)
+        and suffix
+        and family is QuantityFamily.MASS
+        and valid_feed
+        and feed_size >= 10
     ):
-        family, size = quantity_candidate
         return CanonicalPack(
             family=family,
-            size=size,
-            inner_family=None,
-            inner_size=None,
-            trusted=True,
-            source="name+quantity",
-            disagreement=False,
+            inner_quantity=feed_size,
+            source="quantity",
+            wholesale_case=True,
+            disagreement=True,
         )
-    return CanonicalPack(
-        family=None,
-        size=None,
-        inner_family=inner_candidate[0] if inner_candidate else None,
-        inner_size=inner_candidate[1] if inner_candidate else None,
-        trusted=False,
-        source=None,
-        disagreement=False,
-    )
+
+    # Roto uses "2 g 1000/1" to specify a case. In non-wholesale titles
+    # "N/1" remains a count-only fallback and cannot scale measured sizes.
+    if (
+        wholesale_channel
+        and name_size is not None
+        and named.family in {QuantityFamily.MASS, QuantityFamily.VOLUME}
+        and named.pack_count == 1
+    ):
+        count = _slash_count(scan, Decimal(9999))
+        if count is not None and _plausible_size(named.family, count * name_size):
+            return replace(
+                named,
+                pack_count=count,
+                source="case-marker",
+                wholesale_case=True,
+                disagreement=unreadable_quantity,
+            )
+
+    if name_size is not None:
+        if (
+            family is named.family is QuantityFamily.PIECE
+            and valid_feed
+            and feed_size > 1
+            and suffix
+            and named.pack_count == 1
+            and feed_size != name_size
+        ):
+            return CanonicalPack(
+                family=family,
+                inner_quantity=feed_size,
+                source="quantity",
+                disagreement=True,
+            )
+        disagreement = (
+            family is not None
+            and value > 0
+            and (family is not named.family or not _sizes_agree(feed_size, name_size))
+        )
+        if (
+            disagreement
+            and named.pack_count == 1
+            and family is named.family
+            and family is not QuantityFamily.PIECE
+            and suffix
+            and declared is not None
+            and declared[0] is family
+            and (wholesale_channel or (chain_code is None and context is None))
+            and (count := _case_count(feed_size, name_size)) is not None
+        ):
+            logger.warning(
+                "pack size disagreement (%s): %r, %r, %r; using the retailer quantity",
+                context or chain_code,
+                name,
+                quantity,
+                unit,
+            )
+            return replace(
+                named,
+                pack_count=count,
+                source="quantity",
+                disagreement=True,
+                wholesale_case=True,
+            )
+        # RC3-T1 (#283) G1: the retail "N/1" convention multiplies a
+        # measured name size — "PIVO OŽUJSKO 0,5 L 6/1" is a 6-pack of
+        # 0.5 L, not 0.5 L; before this branch only wholesale channels
+        # multiplied (the case-marker above). "1/1" stays 1 (the lower
+        # bound inside _slash_count). The multiplier applies when no
+        # readable feed quantity in the same family contradicts both the
+        # name size and N × name size (±2 %, Astra amendment); an
+        # unreadable quantity never contradicts but flags the
+        # disagreement.
+        if (
+            slash_count is not None
+            and slash_count <= _NAME_SLASH_PACK_MAX
+            and named.pack_count == 1
+            and named.family in {QuantityFamily.MASS, QuantityFamily.VOLUME}
+            and _plausible_size(named.family, slash_count * name_size)
+        ):
+            readable = parsed is not None and value > 0
+            conflict = (
+                readable
+                and family is named.family
+                and not _sizes_agree(feed_size, name_size, _SLASH_CONFLICT_TOL)
+                and not _sizes_agree(
+                    feed_size, slash_count * name_size, _SLASH_CONFLICT_TOL
+                )
+            )
+            if not conflict:
+                if unreadable_quantity:
+                    logger.warning(
+                        "pack size disagreement (%s): %r, %r, %r; "
+                        "quantity unreadable, using the name-slash",
+                        context or chain_code,
+                        name,
+                        quantity,
+                        unit,
+                    )
+                return replace(
+                    named,
+                    pack_count=slash_count,
+                    source="name-slash",
+                    wholesale_case=False,
+                    disagreement=unreadable_quantity,
+                )
+        if disagreement or unreadable_quantity:
+            logger.warning(
+                "pack size disagreement (%s): %r, %r, %r; using the name",
+                context or chain_code,
+                name,
+                quantity,
+                unit,
+            )
+        return replace(
+            named,
+            source="name+quantity" if valid_feed and not disagreement else named.source,
+            disagreement=disagreement or unreadable_quantity,
+            wholesale_case=wholesale_channel and named.pack_count > 1,
+        )
+
+    # RC3-T2 (#284): when the chain name carries no measured size, the
+    # canonical product title (the product table's name, never another
+    # chain's listing) may supply the measured size: same quantity
+    # family and within 10 % of the feed quantity it wins (fill-quantity
+    # drift, e.g. "1.03 L" against "Mlijeko 1 L"), flagged as a
+    # disagreement; outside the tolerance the feed stands unchanged.
+    if (
+        valid_feed
+        and family is not None
+        and family in {QuantityFamily.MASS, QuantityFamily.VOLUME}
+        and product_name
+        and product_name != name
+    ):
+        title_pack = _name_pack(product_name, is_piece_goods(product_name))
+        title_size = title_pack.size
+        if (
+            title_pack.family is family
+            and title_size is not None
+            and _sizes_agree(feed_size, title_size, _TITLE_SIZE_TOL)
+        ):
+            return replace(
+                title_pack,
+                source="product-name",
+                disagreement=True,
+                wholesale_case=False,
+            )
+
+    if (
+        valid_feed
+        and family is not None
+        and (
+            (not piece_goods or family is QuantityFamily.PIECE)
+            and (
+                declared is None
+                or declared[0] is family
+                or (
+                    suffix
+                    and family is not QuantityFamily.PIECE
+                    and _NAME_SINGLE_PACK_RE.search(scan)
+                )
+            )
+            and (
+                slash_count is None
+                or family is not QuantityFamily.PIECE
+                or feed_size != 1
+            )
+        )
+    ):
+        # A base annotation can specify the inner pack separately (#222).
+        unit_annotation = _UNIT_ANNOTATION_RE.search(unit.lower()) if unit else None
+        inner_measure = (
+            _normalise_unit(unit_annotation.group(1)) if unit_annotation else None
+        )
+        if inner_measure and inner_measure[0] is family:
+            inner = inner_measure[1]
+            if count := _case_count(feed_size, inner):
+                return CanonicalPack(
+                    family=family,
+                    inner_quantity=inner,
+                    pack_count=count,
+                    source="quantity",
+                    wholesale_case=wholesale_channel,
+                )
+        return CanonicalPack(
+            family=family,
+            inner_quantity=feed_size,
+            source="name+quantity"
+            if annotated and not declared and not suffix
+            else "quantity",
+            disagreement=slash_count is not None
+            and (family is not QuantityFamily.PIECE or feed_size != slash_count),
+        )
+
+    if slash_count is not None:
+        # RC3-T1 (#283): the slash convention establishes the piece count,
+        # but a feed quantity that is present yet unreadable (unparseable,
+        # zero, or a placeholder such as the Konzum "0,2" on piece goods)
+        # cannot corroborate it and flags the disagreement instead.
+        return CanonicalPack(
+            family=QuantityFamily.PIECE,
+            inner_quantity=Decimal(slash_count),
+            source="name-slash",
+            disagreement=unreadable_quantity,
+        )
+
+    if family is not None and (suffix or parsed is None) and not piece_goods:
+        if size := _implied_quantity(family, price_row):
+            return CanonicalPack(
+                family=family, inner_quantity=size, source="published-unit-price"
+            )
+
+    # A size-less listing may use a measured count on the matched EAN's
+    # product title, provided this listing declares pieces and no quantity.
+    if (
+        product_name
+        and product_name != name
+        and parsed is None
+        and declared
+        and (declared[0] is QuantityFamily.PIECE)
+    ):
+        product_pack = _name_pack(product_name, is_piece_goods(product_name))
+        if product_pack.family is QuantityFamily.PIECE:
+            return replace(product_pack, source="product-name")
+
+    # A declared base sales unit describes the price of one sale unit when
+    # no measured pack is available, e.g. loose bananas sold by the kilogram.
+    # An explicit contradictory suffix and sub-unit labels such as grams
+    # still require evidence of the amount sold.
+    if (
+        not suffix
+        and declared
+        and declared[1] == 1
+        and (
+            (
+                declared[0] is QuantityFamily.PIECE
+                and (
+                    not piece_goods
+                    or (parsed is None and not _GIFT_BAG_RE.search(name))
+                )
+            )
+            or (
+                declared[0] is not QuantityFamily.PIECE
+                and parsed is None
+                and (
+                    unit_token == _BASE_UNIT[declared[0]]
+                    or _UNIT_ANNOTATION_RE.search(unit_token)
+                )
+            )
+        )
+    ):
+        return CanonicalPack(
+            family=declared[0],
+            inner_quantity=Decimal(1),
+            source="sales-unit",
+        )
+    return CanonicalPack()

@@ -341,11 +341,13 @@ def test_piece_pack_label_is_per_kom(client_factory):
     # pack labels €/kom with unit_price_min = price / 10. This guards the
     # "€/kom piece only" half of the issue from over-firing.
     #
-    # cjena-hr #801 update: this fixture's quantity "0,01" is a placeholder
-    # fraction with no published unit price, so the per-egg vs per-pack scale
-    # is unproven — unit_price_min now fails CLOSED to null (headline price
-    # only). The #598 label semantics under test — unit "kom" and
-    # base_quantity 10 for the count family — are unchanged.
+    # This fixture's chain is metro (retail): the #482/#173 name-first
+    # doctrine trusts the name token, so the division stands and
+    # unit_price_min publishes. (#801's placeholder fail-closed is scoped to
+    # the pivac supplier feed — see _scale_unproven and
+    # tests/test_fix_801_scale.py — not retail rows.) The #598 label
+    # semantics under test — unit "kom" and base_quantity 10 for the count
+    # family — are unchanged.
     product = dict(PRODUCT, id=1, ean="385600123004")
     cp_rows = [
         {
@@ -371,6 +373,5 @@ def test_piece_pack_label_is_per_kom(client_factory):
     row = _detail(client_factory(db), str(product["ean"]))["chains"][0]
     assert row["unit"] == "kom"
     assert row["base_quantity"] == pytest.approx(10)
-    # cjena-hr #801: placeholder quantity + no unit price = unproven scale.
     assert row["min_price"] == pytest.approx(4.50)
-    assert row["unit_price_min"] is None
+    assert row["unit_price_min"] == pytest.approx(0.45)  # 4.50 / 10 €/kom

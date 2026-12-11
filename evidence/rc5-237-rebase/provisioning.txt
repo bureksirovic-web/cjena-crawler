@@ -1,0 +1,8 @@
+# cjena_api_test provisioning (#237 projection migration applied as postgres)
+cjena.current_store_prices
+42
+current_store_prices_delete
+current_store_prices_insert
+current_store_prices_truncate
+current_store_prices_update
+current_store_prices_update_old

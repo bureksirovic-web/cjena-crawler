@@ -30,8 +30,10 @@ def test_basket_979_uses_a_bounded_probe_per_distinct_pair(scoped_query):
     sql, args = scoped_query
     assert args == ([1, 2], AS_OF, [10, 20, 40], False)
     assert "CROSS JOIN LATERAL" in sql
-    assert "candidate.chain_product_id = listing.id" in sql
-    assert "candidate.store_id = store.id" in sql
+    assert "FROM cjena.current_store_prices" in sql
+    assert "p.price_date > $2::date" in sql
+    assert "candidate.chain_product_id = p.chain_product_id" in sql
+    assert "candidate.store_id = p.store_id" in sql
     assert "candidate.price_date <= $2::date" in sql
     assert "ORDER BY candidate.price_date DESC" in sql
     assert "LIMIT 1" in sql
@@ -65,9 +67,16 @@ def test_basket_979_preserves_latest_offer_semantics(
                 (2, 20, DATE '2026-12-09', TRUE,  1.68),
                 (3, 20, DATE '2026-12-09', TRUE,  0.01)
             ) AS v(chain_product_id, store_id, price_date, available, regular_price)
+        ), fixture_current AS (
+            SELECT DISTINCT ON (chain_product_id, store_id) *,
+                   LEAST(regular_price, special_price) AS eff_price
+            FROM fixture_prices
+            ORDER BY chain_product_id, store_id, price_date DESC
         )
         """
-        + sql.replace("public.prices", "fixture_prices"),
+        + sql.replace("public.prices", "fixture_prices").replace(
+            "cjena.current_store_prices", "fixture_current"
+        ),
         *args[:-1],
         include_unavailable,
     )

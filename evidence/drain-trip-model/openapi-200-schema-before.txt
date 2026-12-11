@@ -1,0 +1,12 @@
+{
+  "description": "Successful Response",
+  "content": {
+    "application/json": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": true,
+        "title": "Response Basket Compare Trip V2 Basket Compare Trip Get"
+      }
+    }
+  }
+}

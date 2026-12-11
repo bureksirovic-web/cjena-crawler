@@ -98,7 +98,7 @@ MAX_PHONE_DIGITS = 15
 _PHONE_SEPARATORS = re.compile(r"[ \-().]")
 
 router = APIRouter(
-    tags=["Registration (Cjena.hr)"],
+    tags=["Registration"],
     # Per-IP limiter accounting happens INSIDE the handler, after body
     # validation (#132): a malformed POST (422) must not consume the
     # budget, so the check cannot be a route dependency evaluated before
@@ -234,7 +234,7 @@ def _validate_phone(phone: str | None) -> str | None:
     response_model=RegisterResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Register a display name (+ optional email/phone); returns a "
-    "one-time api_key (Cjena.hr)",
+    "one-time api_key",
 )
 async def register_user(request: Request, payload: RegisterRequest) -> RegisterResponse:
     name = payload.name.strip()

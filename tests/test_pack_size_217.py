@@ -178,7 +178,7 @@ def test_no_quantity_evidence_still_fails_closed():
     # bare unknown unit never becomes a pack.
     from service.pack_size import canonicalise_pack
 
-    p = canonicalise_pack(name="TEST PROIZVOD", quantity="0,5", unit="kg")
+    p = canonicalise_pack(name="TEST PROIZVOD", quantity="0,5", unit="PAKIRANA HRANA")
     assert p.trusted is False
 
     p = canonicalise_pack(name="1L TEST PROIZVOD", quantity=None, unit=None)

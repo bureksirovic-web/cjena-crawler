@@ -12,8 +12,10 @@ These tests protect both halves:
      municipality-matching row first in every duplicate-name group that has
      one — including the four cases named in the issue;
   2. the corrected register is a pure row reorder of the original (same row
-     multiset, same header); skipped with a measured reason when the cjena-hr
-     working copy is absent;
+     multiset projected onto the fixed columns; the fixed header is a prefix
+     of the live register's header, tolerating only the known additive
+     'non_spatial' column, cjena-hr#747 — see issue #223); skipped with a
+     measured reason when the cjena-hr working copy is absent;
   3. the patch script is idempotent: re-running it on the corrected register
      verifies PASS and changes no order;
   4. GET /v2/towns/ ranks the municipality-matching row first (senj/porec/
@@ -108,7 +110,22 @@ def test_issue_cases_resolve_to_real_towns():
 
 
 def test_fixed_csv_is_a_pure_reorder_of_the_original():
-    """Row multiset and header must be identical; only order changed."""
+    """Fixed CSV must be a pure row reorder of the original register.
+
+    Issue #223: the live register (cjena-hr data/towns.csv) legitimately
+    gained an ADDITIVE column after the towns-117 snapshot was taken —
+    'non_spatial' (cjena-hr ce32b538, towns-47 / cjena-hr#747, 2026-12-09:
+    marks the 397 coord-less towns). The fix script (towns-117-fix.py) is a
+    reorder-only patch and can neither know about nor reproduce later schema
+    evolution, so an exact header equality check is stale by design.
+
+    The invariant is kept at full strength for the data that existed at fix
+    time: the fixed header must be a PREFIX of the original header, the only
+    tolerated extra columns are the known additive 'non_spatial', and
+    projecting the original rows onto the fixed columns must yield the exact
+    same row multiset (same rows, same counts — only order changed). Any
+    other extra column, removed row, or altered value still fails.
+    """
     if not ORIGINAL_CSV.is_file():
         pytest.skip(
             f"cjena-hr register absent at {ORIGINAL_CSV} (this test only "
@@ -116,8 +133,18 @@ def test_fixed_csv_is_a_pure_reorder_of_the_original():
         )
     header_o, rows_o = _read(ORIGINAL_CSV)
     header_f, rows_f = _read(FIXED_CSV)
-    assert header_o == header_f
-    assert Counter(map(tuple, rows_o)) == Counter(map(tuple, rows_f))
+    n = len(header_f)
+    assert header_o[:n] == header_f, (
+        f"fixed header must be a prefix of the original header: "
+        f"orig {header_o!r} vs fixed {header_f!r}"
+    )
+    extra = header_o[n:]
+    assert set(extra) <= {"non_spatial"}, (
+        f"live register gained unexpected columns {extra!r} beyond the known "
+        "additive 'non_spatial' (cjena-hr#747 / ce32b538); re-evaluate the "
+        "towns-117 snapshot instead of silently tolerating them"
+    )
+    assert Counter(tuple(r[:n]) for r in rows_o) == Counter(map(tuple, rows_f))
 
 
 def test_patch_script_idempotent_on_corrected_register(tmp_path):
