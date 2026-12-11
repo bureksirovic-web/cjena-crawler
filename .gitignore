@@ -14,7 +14,11 @@ wheels/
 
 # Data
 data/
+!/data/
+/data/*
 !service/data/
+# CAT-6's checked-in query-intent contract. Other root data remains ignored.
+!/data/query_intent.yaml
 output/
 
 # Configuration

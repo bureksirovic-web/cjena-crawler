@@ -2539,6 +2539,8 @@ def _search_match_sql(
         price_scope = _SEARCH_PRICE_SCOPE_SQL.format(
             offer=_offer_as_of(date),
             stores=stores,
+            date=date,
+            eff=_EFF.format(a="p"),
             unavailable=f"${len(args) + 3}",
         )
     scope_clause = (
