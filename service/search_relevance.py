@@ -4,7 +4,7 @@ import csv
 import logging
 import re
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from service.listing_queries import MILK_FORMS, fold_name
@@ -87,16 +87,19 @@ def word_patterns(
     query: str,
     *,
     expand_abbreviations: bool = False,
-    lemma_lookup: Mapping[str, str] | None = None,
+    lemma_lookup: Mapping[str, Sequence[str]] | None = None,
 ) -> list[str]:
     """Build PostgreSQL regexes for plain words, preserving punctuation queries.
 
-    ``lemma_lookup`` (#314) is the optional surface->lemma map the query
-    path caches from ``public.query_lemma_lookup``. When provided, a query
-    word that resolves to a lemma the reviewed inflection groups do not
-    already carry gains that lemma as an extra alternative, so an inflected
-    query form ("jogurta", "piva") also matches the base-form listings
-    ("JOGURT", "PIVO"). ``None`` keeps the pre-#314 behaviour byte-identical.
+    ``lemma_lookup`` (#314) is the optional surface->lemma-list map the
+    query path caches from ``public.query_lemma_lookup``. When provided, a
+    query word that resolves to lemmas the reviewed inflection groups do
+    not already carry gains each of those lemmas as an extra alternative,
+    so an inflected query form ("jogurta", "piva") also matches the
+    base-form listings ("JOGURT", "PIVO"). A surface may carry MULTIPLE
+    lemmas (Luna review FIX round 8, PR #396): every one of them is
+    expanded, so a query for the second lemma of a shared surface is not
+    lost. ``None`` keeps the pre-#314 behaviour byte-identical.
     """
     words = fold_name(query).split()
     if not words or not all(word.isalnum() for word in words):
@@ -105,9 +108,9 @@ def word_patterns(
     for word in words:
         forms = _INFLECTIONS.get(word, [word])
         if lemma_lookup:
-            lemma = lemma_lookup.get(word)
-            if lemma and lemma not in forms:
-                forms = [*forms, lemma]
+            for lemma in lemma_lookup.get(word, ()):
+                if lemma not in forms:
+                    forms = [*forms, lemma]
         alternatives = [rf"\m{form}\M" for form in forms]
         # Issue #279: stems widen recall for abbreviated/joined labels.
         alternatives.extend(_WORD_STEMS.get(word, ()))

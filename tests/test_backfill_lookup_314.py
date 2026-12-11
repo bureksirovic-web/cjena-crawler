@@ -37,10 +37,16 @@ _REQUIRED = {
 
 
 @pytest.fixture(scope="module")
-def lookup() -> dict[str, str]:
+def lookup() -> dict[str, list[str]]:
+    # Luna review FIX round 8 (PR #396): the generator stores every
+    # (surface, lemma) pair, so one surface may carry several lemmas.
+    # Group the rows per surface instead of collapsing to one dict value.
     rows = bfl._build_lookup_rows(1_000_000)
     assert rows, "lookup generator produced no rows"
-    return dict(rows)
+    grouped: dict[str, list[str]] = {}
+    for surface, lemma in rows:
+        grouped.setdefault(surface, []).append(lemma)
+    return grouped
 
 
 def test_required_inflected_mappings(lookup):
@@ -48,22 +54,23 @@ def test_required_inflected_mappings(lookup):
     missing = {
         surface: lookup.get(surface)
         for surface, lemma in _REQUIRED.items()
-        if lookup.get(surface) != lemma
+        if lemma not in lookup.get(surface, [])
     }
     assert not missing, f"missing/wrong mappings: {missing}"
 
 
 def test_kruh_inflection(lookup):
     """The lead's extra seed: genitive/locative of kruh must resolve."""
-    assert lookup.get("kruha") == "kruh"
-    assert lookup.get("kruhu") == "kruh"
+    assert "kruh" in lookup.get("kruha", [])
+    assert "kruh" in lookup.get("kruhu", [])
 
 
 def test_rows_are_folded_non_identity_and_alphabetic(lookup):
-    for surface, lemma in lookup.items():
-        assert surface != lemma, f"identity row: {surface}"
-        assert surface.isalpha() and lemma.isalpha(), (surface, lemma)
-        assert surface == surface.lower() and lemma == lemma.lower()
+    for surface, lemmas in lookup.items():
+        for lemma in lemmas:
+            assert surface != lemma, f"identity row: {surface}"
+            assert surface.isalpha() and lemma.isalpha(), (surface, lemma)
+            assert surface == surface.lower() and lemma == lemma.lower()
 
 
 def test_lookup_is_substantial(lookup):

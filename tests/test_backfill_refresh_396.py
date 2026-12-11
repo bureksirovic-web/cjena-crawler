@@ -13,10 +13,11 @@ dictionary data left stale surface->lemma mappings. The fix replaces the
 lookup contents in ONE transaction (DELETE + INSERT commit together).
 
 These tests run the script's REAL SQL/helpers against a scratch database
-(the provisioned schema + both migrations), using a stub lemmatiser — no
-CLASSLA, no torch — so CI (which provisions postgres but not the ``lemmas``
-extra) runs them. asyncpg drives the script-side SQL as the provisioned
-private role; seeding/DDL runs as the admin superuser via ``_pg``.
+(the provisioned schema + all lemma migrations), using a stub lemmatiser —
+no CLASSLA, no torch — so CI (which provisions postgres but not the
+``lemmas`` extra) runs them. asyncpg drives the script-side SQL as the
+provisioned private role; seeding/DDL runs as the admin superuser via
+``_pg``.
 """
 
 import asyncio
@@ -42,6 +43,10 @@ _MIGRATION_REFRESH = (
     Path(__file__).resolve().parents[1]
     / "service/db/migrations/2026-12-11_name_lemma_refresh.sql"
 )
+_MIGRATION_MULTI = (
+    Path(__file__).resolve().parents[1]
+    / "service/db/migrations/2026-12-11_name_lemma_multi.sql"
+)
 
 
 def _run(coro):
@@ -51,13 +56,14 @@ def _run(coro):
 
 @pytest.fixture
 def db():
-    """Fresh scratch DB with the schema + BOTH lemma migrations applied and
-    the private role granted DML on the public schema. One per test: the
+    """Fresh scratch DB with the schema + ALL THREE lemma migrations applied
+    and the private role granted DML on the public schema. One per test: the
     tests mutate the lemma tables, so isolation is cheaper than cleanup."""
     provision = provision_scratch(with_schema=True)
     try:
         _pg(_MIGRATION_BASE.read_text(), database=provision.database)
         _pg(_MIGRATION_REFRESH.read_text(), database=provision.database)
+        _pg(_MIGRATION_MULTI.read_text(), database=provision.database)
         _pg(
             f"GRANT USAGE ON SCHEMA public TO {provision.role};"
             f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public "
@@ -262,6 +268,31 @@ def test_rebuild_lookup_replaces_contents(db):
     rows = _run(go())
     got = {(r["surface"], r["lemma"]) for r in rows}
     assert got == {("jogurta", "jogurt")}, f"lookup not replaced: {got}"
+
+
+def test_rebuild_lookup_stores_multiple_lemmas_per_surface(db):
+    """Luna review FIX round 8 (PR #396): one surface may carry MULTIPLE
+    lemma rows. With the composite (surface, lemma) primary key the rebuild
+    stores every pair; on the old surface-only key the second row would
+    fail the INSERT (duplicate key) and the whole transaction would roll
+    back — the fail-closed shape the migration removes."""
+
+    async def go():
+        conn = await asyncpg.connect(db.dsn)
+        try:
+            await bfl._rebuild_lookup(conn, [("paze", "pag"), ("paze", "paziti")])
+            return await conn.fetch(
+                "SELECT surface, lemma FROM public.query_lemma_lookup "
+                "ORDER BY surface, lemma"
+            )
+        finally:
+            await conn.close()
+
+    rows = _run(go())
+    got = {(r["surface"], r["lemma"]) for r in rows}
+    assert got == {("paze", "pag"), ("paze", "paziti")}, (
+        f"multi-lemma surface not stored: {got}"
+    )
 
 
 def test_rebuild_lookup_rolls_back_on_failure(db):

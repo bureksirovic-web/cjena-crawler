@@ -44,10 +44,16 @@ def checker():
 
 
 @pytest.fixture(scope="module")
-def lookup() -> dict[str, str]:
+def lookup() -> dict[str, list[str]]:
+    # Luna review FIX round 8 (PR #396): one surface may carry multiple
+    # lemmas (the generator stores every (surface, lemma) pair); group
+    # the rows per surface instead of collapsing to one dict value.
     rows = bfl._build_lookup_rows(1_000_000)
     assert rows, "lookup generator produced no rows"
-    return dict(rows)
+    grouped: dict[str, list[str]] = {}
+    for surface, lemma in rows:
+        grouped.setdefault(surface, []).append(lemma)
+    return grouped
 
 
 def test_iconv_does_not_fold_croatian_diacritics(checker):
@@ -62,29 +68,29 @@ def test_iconv_does_not_fold_croatian_diacritics(checker):
 def test_diacritic_surface_folds_reach_the_lookup(lookup):
     """RED at head 38df774a: 'babića'/'begovića' were rejected by the raw
     spell filter, so their folded keys never reached the lookup."""
-    assert lookup.get("babica") == "babic"
-    assert lookup.get("begovica") == "begovic"
+    assert "babic" in lookup.get("babica", [])
+    assert "begovic" in lookup.get("begovica", [])
 
 
 def test_previously_valid_surfaces_stay(lookup):
     """The filter fix must not drop rows the raw spell check already
     accepted (fold-only validation would lose ~323k raw-valid surfaces,
     e.g. 'abače' whose fold 'abace' is not a dictionary word). Every key
-    the raw filter accepted still resolves — to a dictionary-valid lemma.
+    the raw filter accepted still resolves — to dictionary-valid lemmas.
 
-    Three keys change winner under the fix (measured: 897813 -> 897815
-    rows, 3 winner changes, 2 net-new keys): the diacritic headword's
-    expansion now also passes the filter, and first-wins in dictionary
-    order picks it — 'paze' pag (from 'Pag'->'paže') over paziti, and
-    'vojnica'/'vojnicu' vojnic (from 'Vojnić') over vojnik. Both winners
-    are dictionary-valid lemmas of the same surface; no resolution is
-    lost."""
+    Under the Luna round-8 pair-key fix a surface keeps ALL of its lemmas
+    instead of the first-wins winner: 'paze' now carries both pag and
+    paziti, 'vojnica'/'vojnicu' carry both vojnic and vojnik. Every
+    previously-valid resolution is still present (superset, never a
+    regression)."""
     for surface in ("paze", "vojnica", "vojnicu", "kruha", "babicu", "begovicu"):
         assert lookup.get(surface), f"{surface} lost its lookup row"
-    assert lookup.get("kruha") == "kruh"
-    assert lookup.get("paze") == "pag"
-    assert lookup.get("vojnica") == "vojnic"
-    assert lookup.get("vojnicu") == "vojnic"
+    assert "kruh" in lookup.get("kruha", [])
+    assert "pag" in lookup.get("paze", [])
+    assert "paziti" in lookup.get("paze", [])
+    assert "vojnic" in lookup.get("vojnica", [])
+    assert "vojnik" in lookup.get("vojnica", [])
+    assert "vojnic" in lookup.get("vojnicu", [])
 
 
 def test_stored_key_is_the_folded_query_form():

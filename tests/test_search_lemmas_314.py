@@ -124,6 +124,12 @@ def lemma_db():
         reload_cjena_schema(provision)
         migration_sql = _REPO_ROOT / "service/db/migrations/2026-12-11_name_lemmas.sql"
         _pg(migration_sql.read_text(), database=provision.database)
+        # The batch's lookup key is the (surface, lemma) pair (Luna review
+        # FIX round 8, PR #396); apply the follow-up migration so the seeded
+        # DB matches the post-batch schema. The seed rows below are unique
+        # per surface, so they are valid under either key.
+        multi_sql = _REPO_ROOT / "service/db/migrations/2026-12-11_name_lemma_multi.sql"
+        _pg(multi_sql.read_text(), database=provision.database)
         listings = ", ".join(
             f"({i}, {_q(name)})"
             for i, (name, _lemmas) in enumerate(_NAME_LEMMA_SEED, 1)
@@ -313,13 +319,28 @@ def test_314_unit_word_patterns_byte_identical_without_lookup():
 
 def test_314_unit_word_patterns_expand_with_lookup():
     """Lookup resolves the inflected form to its base alternative."""
-    lookup = {"jogurta": "jogurt", "piva": "pivo"}
+    lookup = {"jogurta": ["jogurt"], "piva": ["pivo"]}
     patterns = word_patterns("jogurta", lemma_lookup=lookup)
     assert patterns == [r"(?:\mjogurta\M|\mjogurt\M)"]
     # A word the lookup does not know keeps its single-form pattern.
     assert word_patterns("xyzzy", lemma_lookup=lookup) == [r"(?:\mxyzzy\M)"]
     # A base form the lookup does not carry stays unchanged too.
     assert word_patterns("jogurt", lemma_lookup=lookup) == [r"(?:\mjogurt\M)"]
+
+
+def test_314_unit_word_patterns_expand_every_lemma_of_a_surface():
+    """Luna review FIX round 8 (PR #396): one surface may carry multiple
+    lemmas; EVERY lemma becomes an alternative, so a query for the second
+    lemma is not lost."""
+    lookup = {"paze": ["pag", "paziti"]}
+    assert word_patterns("paze", lemma_lookup=lookup) == [
+        r"(?:\mpaze\M|\mpag\M|\mpaziti\M)"
+    ]
+    # A lemma already covered by the word's own forms (e.g. the identity
+    # entry) is not duplicated; the other lemma is still added.
+    assert word_patterns("xyzzy", lemma_lookup={"xyzzy": ["xyzzy", "abc"]}) == [
+        r"(?:\mxyzzy\M|\mabc\M)"
+    ]
 
 
 def test_314_unit_suggestions_never_for_correct_query():
@@ -337,9 +358,9 @@ def test_314_unit_suggestions_degrade_without_binding(monkeypatch):
 def test_314_unit_static_pairs_cover_reviewed_inflections():
     """The repo-shipped pairs resolve inflected forms to their base."""
     pairs = lemma_mod._static_pairs()
-    assert pairs["mlijeka"] == "mlijeko"
-    assert pairs["jajeta"] == "jaje"
-    assert pairs["kruha"] == "kruh"
-    assert pairs["secera"] == "secer"
+    assert pairs["mlijeka"] == ["mlijeko"]
+    assert pairs["jajeta"] == ["jaje"]
+    assert pairs["kruha"] == ["kruh"]
+    assert pairs["secera"] == ["secer"]
     # Base forms map to themselves (identity), so expansion is a no-op.
-    assert pairs["mlijeko"] == "mlijeko"
+    assert pairs["mlijeko"] == ["mlijeko"]

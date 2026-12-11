@@ -54,7 +54,7 @@ import math
 import re
 import time
 from collections import OrderedDict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from ipaddress import IPv4Address, IPv6Address, ip_address
 import unicodedata
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
@@ -2041,7 +2041,7 @@ def _search_match_sql(
     basket_patterns: tuple[str, str] | None,
     ranked: bool,
     exclude_products: bool = False,
-    lemma_lookup: Mapping[str, str] | None = None,
+    lemma_lookup: Mapping[str, Sequence[str]] | None = None,
     listing_lemmas: bool = False,
     intent: CategoryIntent | None = None,
 ) -> tuple[str, list[Any]]:
@@ -2127,11 +2127,15 @@ def _search_match_sql(
             # resolves to a lemma, so those queries keep the byte-identical
             # pre-#314 predicate.
             if lemma_lookup and listing_lemmas:
+                # A surface may carry MULTIPLE lemmas (Luna review FIX
+                # round 8, PR #396): collect every lemma of every query
+                # token, not just one.
                 query_lemmas = sorted(
                     {
-                        lemma_lookup[w]
+                        lemma
                         for w in fold_name(q).split()
                         if w.isalpha() and w in lemma_lookup
+                        for lemma in lemma_lookup[w]
                     }
                 )
                 if query_lemmas:
@@ -2347,7 +2351,7 @@ async def _search_matched_product_ids(
     basket_patterns: tuple[str, str] | None = None,
     exclude_product_ids: list[int] | None = None,
     relevance: dict[int, int] | None = None,
-    lemma_lookup: Mapping[str, str] | None = None,
+    lemma_lookup: Mapping[str, Sequence[str]] | None = None,
     listing_lemmas: bool = False,
     intent: CategoryIntent | None = None,
 ) -> list[tuple[int, float]]:
