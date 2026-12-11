@@ -66,11 +66,13 @@ _ABBREVIATIONS = _abbreviations()
 
 # Issue #279 (RC2-T3a): abbreviated multiword recall. "paprika mljevena"
 # listings write the second word as "MLJ.", "MLJEV." or joined after a
-# qualifier stem ("SLATKAMLJ."), where the anchored `\mmlj\.` cannot match.
-# The unanchored "mlj\." keeps the dot requirement, so it does not widen
-# to MLJEKARA (design §6: test the negative).
+# known qualifier stem ("SLATKAMLJ." = slatka + mlj.), where the anchored
+# `\mmlj\.` cannot match. The joined stem stays word-start anchored to the
+# qualifier (slatk\w*) and keeps the dot requirement, so unrelated "mlj"
+# labels (DIMLJ., ŽEMLJ., JUBILARNAMLJ., MLJEKARA) stay negative (Luna
+# review on 409ebc0; design §6: test the negative).
 _WORD_STEMS = {
-    "mljevena": (r"\mmljev\w*", r"\mmlj\.", r"mlj\."),
+    "mljevena": (r"\mmljev\w*", r"\mmlj\.", r"\mslatk\w*mlj\."),
 }
 
 

@@ -399,8 +399,9 @@ def test_278_product_tier_applies_before_candidate_truncation(t2b_api):
 # rows went unjudged because `\mmlj\.` cannot match inside "SLATKAMLJ.".
 # The first three must lexically match the query "paprika mljevena"; the
 # last two must NOT match: the chips carry no mlj stem at all, and the
-# unanchored "mlj\." keeps the dot requirement, so MLJEKARA stays negative
-# (design §6: "mlj\. must not match MLJEKARA; test the negative").
+# qualifier-joined "slatk\w*mlj\." stem keeps the dot requirement, so
+# MLJEKARA stays negative (design §6: "mlj\. must not match MLJEKARA;
+# test the negative"; Luna review on 409ebc0).
 _PAPRIKA_FIXTURES = [
     # sweep miss names: lexical match required
     ("ZAČIN PAPRIKA SLATKAMLJ. 50g", "Začini", 1.29),
@@ -447,9 +448,13 @@ def test_279_paprika_mljevena_word_patterns_carry_the_stems():
     # The ticket's stems for "mljevena".
     assert r"\mmljev\w*" in mljevena
     assert r"\mmlj\." in mljevena
-    # Joined abbreviations need the unanchored "mlj\." as well, because
-    # \mmlj\. cannot match inside SLATKAMLJ. Counting "mlj\." occurrences
-    # pins the unanchored variant: \mmlj\. already contains one.
+    # Joined abbreviations need the qualifier-joined stem as well, because
+    # \mmlj\. cannot match inside SLATKAMLJ. Luna review on 409ebc0: it
+    # stays word-start anchored to the qualifier (slatk\w*) so unrelated
+    # "mlj" labels (DIMLJ., ŽEMLJ., JUBILARNAMLJ.) stay negative.
+    assert r"\mslatk\w*mlj\." in mljevena
+    # Counting "mlj\." occurrences pins the variant: \mmlj\. already
+    # contains one, so exactly one further "mlj\." may appear.
     assert mljevena.count(r"mlj\.") == 2
 
 
@@ -482,8 +487,13 @@ def test_279_mljevena_pattern_alone_keeps_the_dot_requirement():
     """Isolate the mljevena pattern (drop the paprika confound): the full
     AND negatives above can fail merely for lacking 'paprika', so they never
     exercise the dot. Here ONLY the mljevena pattern is applied, proving the
-    unanchored 'mlj\\.' stem matches the joined abbreviation but NOT an
-    'mlj'-prefixed word without the dot (MLJEKARA / MLJEKO / MLJEK)."""
+    qualifier-joined 'slatk...mlj\\.' stem matches the joined abbreviation
+    but NOT unrelated 'mlj' labels without a known qualifier stem.
+
+    Luna review on 409ebc0: the sweep data contains DIMLJ. (dimljena),
+    ŽEMLJ. (žemljen) and JUBILARNAMLJ. (jubilaran) — an unanchored 'mlj\\.'
+    would recall those unrelated products. The dot requirement also keeps
+    MLJEKARA / MLJEKO / MLJEK negative on this pattern alone."""
     import re
 
     from service.listing_queries import fold_name
@@ -497,10 +507,13 @@ def test_279_mljevena_pattern_alone_keeps_the_dot_requirement():
     def matches(word: str) -> bool:
         return bool(re.search(mljevena, fold_name(word)))
 
-    # Recall: joined abbreviation and dotted abbreviations must match.
+    # Recall: qualifier-joined abbreviation and dotted abbreviations match.
     for word in ("SLATKAMLJ.", "MLJ.", "MLJEV.SLAT"):
         assert matches(word), word
-    # Dot requirement: an 'mlj' prefix WITHOUT a trailing dot must not match,
-    # so MLJEKARA-style dairy names stay negative on this pattern alone.
+    # Dot requirement: an 'mlj' prefix WITHOUT a trailing dot must not match.
     for word in ("MLJEKARA", "MLJEKO", "MLJEK", "MLJEKARA ZDENKA"):
+        assert not matches(word), word
+    # Luna FIX: 'mlj.' labels that are NOT preceded by a known qualifier
+    # stem must not match — dimljena/žemljena/jubilaran abbreviations.
+    for word in ("DIMLJ.", "ŽEMLJ.", "JUBILARNAMLJ.", "DIMLJENA", "ŽEMLJEN"):
         assert not matches(word), word
