@@ -71,6 +71,7 @@ from common.barcodes import global_ean_key, normalize_barcode
 from service import osm_municipality
 from service.basket_lines import BasketLinesRequest, basket_lines_response
 from service.basket_opt import StorePrices, optimize_basket
+from service.category_search import CategoryIntent, category_intent
 from service.chain_names import chain_display_name
 from service.compare_trip import (
     DEFAULT_KM_COST,
@@ -2037,10 +2038,13 @@ def _search_match_sql(
     basket_patterns: tuple[str, str] | None,
     ranked: bool,
     exclude_products: bool = False,
+    intent: CategoryIntent | None = None,
 ) -> tuple[str, list[Any]]:
     """Build the candidate query shared by single and batched search."""
     expr = MATCH_EXPR_SQL
-    rules = listing_rules(q, basket=basket_patterns is not None)
+    rules = (
+        intent.rules if intent else listing_rules(q, basket=basket_patterns is not None)
+    )
     args: list[Any] = [q, chain_ids, limit]
     # Issue #278 (RC2-T2b): placeholder index of the query's derived/composite
     # pattern, set for staple queries. None when the query has no composite.
@@ -2052,7 +2056,17 @@ def _search_match_sql(
     score = f"1 - ({expr} <-> {folded_q})"
     query_folded = _fold_diacritics(q)
     group_order = "score DESC, cp.product_id"
-    if basket_patterns is not None:
+    if intent is not None and rules.required_name is not None:
+        args.append(rules.required_name.replace(r"\b", r"\y"))
+        # Use the trigram index, then check the listing's own name. An
+        # inferred leaf from the brand alone cannot admit a listing.
+        predicate = f"{expr} ~ $4 AND {name_expr} ~ $4"
+        tier = "3"
+        if intent.preferred_name:
+            args.append(intent.preferred_name.replace(r"\b", r"\y"))
+            tier = f"CASE WHEN {name_expr} ~ ${len(args)} THEN 4 ELSE 3 END"
+        group_order = f"tier DESC, {group_order}"
+    elif basket_patterns is not None:
         args.extend(basket_patterns)
         predicate = f"{expr} ~ $4 AND {name_expr} ~ $5"
     elif fuzzy:
@@ -2181,8 +2195,10 @@ def _search_match_sql(
                     f"({predicate} OR ({expr} ~ lower(immutable_unaccent($5)) "
                     f"AND {expr} ~ lower(immutable_unaccent($6))))"
                 )
-    if basket_patterns is None and (
-        query_folded == "mljeko" or (ranked and is_milk_query(q))
+    if (
+        intent is None
+        and basket_patterns is None
+        and (query_folded == "mljeko" or (ranked and is_milk_query(q)))
     ):
         # Ingredient and cosmetic labels must not lead or suppress milk
         # suggestions. Any inflected milk form counts (cjena-hr#218).
@@ -2193,7 +2209,11 @@ def _search_match_sql(
         args.append(excluded)
         predicate += f" AND {name_expr} !~ ${len(args)}"
     for expression, operator, pattern in (
-        (name_expr, "~", rules.required_name if basket_patterns is None else None),
+        (
+            name_expr,
+            "~",
+            rules.required_name if intent is None and basket_patterns is None else None,
+        ),
         (name_expr, "!~", rules.excluded_name),
         (category_expr, "!~", rules.excluded_category),
     ):
@@ -2299,6 +2319,7 @@ async def _search_matched_product_ids(
     basket_patterns: tuple[str, str] | None = None,
     exclude_product_ids: list[int] | None = None,
     relevance: dict[int, int] | None = None,
+    intent: CategoryIntent | None = None,
 ) -> list[tuple[int, float]]:
     """Rank one match mode, using only eligible chain listings in a store scope."""
     if store_ids == []:
@@ -2312,6 +2333,7 @@ async def _search_matched_product_ids(
         basket_patterns=basket_patterns,
         ranked=relevance is not None,
         exclude_products=bool(exclude_product_ids),
+        intent=intent,
     )
     if store_ids is not None:
         args.extend((store_ids, price_date, include_unavailable))
@@ -3215,6 +3237,10 @@ def _assemble_products(
 # empty-200 behaviour below.
 _MIN_SEARCH_CHARS = 3
 
+# Compare canonical prices before applying the caller's limit. The wide
+# candidate window keeps price assembly bounded by the largest search page.
+_CATEGORY_CANDIDATE_LIMIT = 100
+
 
 # --------------------------------------------------------------------------
 # Town-scoped results are sorted after price assembly so accessory, recency
@@ -3550,7 +3576,9 @@ async def search_products(
         )
         chain_ids = [r["id"] for r in rows]
     query = q.strip()
-    rules = listing_rules(query)
+    intent = category_intent(query) if settings.search_category_intent else None
+    rules = intent.rules if intent else listing_rules(query)
+    intent_options = {"intent": intent} if intent else {}
     store_meta: dict[str, Any] = {}
     degraded = False
     scope: _TownOfferScope | None = None
@@ -3582,7 +3610,7 @@ async def search_products(
     # Anchored intents require a lexical match.
     relevance: dict[int, int] = {}
     match_modes = (False,)
-    if fuzzy and not rules.anchor:
+    if intent is None and fuzzy and not rules.anchor:
         if needs_medicine_fuzzy_filter(query) and not is_medicine_query(query):
             match_modes = (True,)
         else:
@@ -3593,6 +3621,8 @@ async def search_products(
     local_ids: set[int] = set()
     for use_fuzzy in match_modes:
         match_limit = max(limit, 12) if ranked_staple and not use_fuzzy else limit
+        if intent is not None:
+            match_limit = _CATEGORY_CANDIDATE_LIMIT
         try:
             matched = await _search_matched_product_ids(
                 query,
@@ -3603,6 +3633,7 @@ async def search_products(
                 price_date=effective_date,
                 include_unavailable=include_unavailable,
                 relevance=relevance,
+                **intent_options,
             )
         except QueryCanceledError:
             degraded = True
@@ -3617,7 +3648,7 @@ async def search_products(
                 if nearby_ids:
                     matched += await _search_matched_product_ids(
                         query,
-                        limit - len(matched),
+                        (match_limit if intent else limit) - len(matched),
                         chain_ids,
                         use_fuzzy,
                         store_ids=nearby_ids,
@@ -3625,6 +3656,7 @@ async def search_products(
                         include_unavailable=include_unavailable,
                         exclude_product_ids=list(local_ids),
                         relevance=relevance,
+                        **intent_options,
                     )
             except QueryCanceledError:
                 degraded = True
@@ -3656,7 +3688,19 @@ async def search_products(
         # unhandled cancellation escaping as HTTP 500.
         degraded = True
         products = []
-    if town is not None:
+    if intent is not None:
+        products.sort(
+            key=lambda product: (
+                product.get("_outside_town_scope", False),
+                -product["_search_tier"],
+                *intent.price_key(product),
+                product["ean"] or "",
+            )
+        )
+        products = products[:limit]
+        if intent.variant_requested and products and products[0]["_search_tier"] < 4:
+            fuzzy_match = True
+    elif town is not None:
         products = _apply_town_relevance_tiering(products, query)
         products.sort(key=lambda product: product.get("_outside_town_scope", False))
         products = products[:limit]
