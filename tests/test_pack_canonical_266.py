@@ -209,6 +209,18 @@ def _price(price, unit_price=None, cp_id=1):
         ("lidl", "Pampers Aqua 3×60", None, "kom", "5.99", None, 180, "kom", False),
         ("mueller", "Violeta 16 kom", None, "kom", "3.45", None, 16, "kom", False),
         ("spar", "Kruh", None, "KOM", "0.99", None, 1, "kom", False),
+        # RC3-T1 (#283): the retail N/1 multiplies the measured name size.
+        (
+            "plodine",
+            "PIVO OŽUJSKO 0,5 L 6/1",
+            None,
+            "kom",
+            "6.99",
+            None,
+            3.0,
+            "l",
+            False,
+        ),
     ],
 )
 def test_chain_pack_goldens(
@@ -227,6 +239,32 @@ def test_chain_pack_goldens(
     assert row["wholesale_case"] is wholesale
     if chain == "roto":
         assert (pack["pack_count"], pack["inner_quantity"]) == (1000, 0.002)
+
+
+def test_retail_slash_multiplier_conflicts_only_on_unreadable_quantity():
+    # RC3-T1 (#283): the retail "N/1" convention multiplies the measured
+    # name size and flags pack_quantity_conflict only when a feed quantity
+    # is present but unreadable (Astra amendment). An absent quantity and a
+    # readable, non-contradicting one both leave the conflict flag off.
+    plodine = _aggregate_chains(
+        [_listing("PIVO OŽUJSKO 0,5 L 6/1", None, "kom")],
+        [_price("6.99")],
+        {1: "plodine"},
+    )["plodine"][0]
+    assert plodine["canonical_pack"]["pack_count"] == 6
+    assert plodine["canonical_pack"]["inner_quantity"] == pytest.approx(0.5)
+    assert plodine["canonical_pack"]["evidence"] == "name-slash"
+    assert plodine["wholesale_case"] is False
+    assert plodine["pack_quantity_conflict"] is False
+
+    konzum = _aggregate_chains(
+        [_listing("JAJA K PLUS M 10/1 GASTRO", "0,2", "kom")],
+        [_price("0.14", "0.14")],
+        {1: "konzum"},
+    )["konzum"][0]
+    assert konzum["pack_quantity_conflict"] is True
+    assert konzum["canonical_pack"]["evidence"] == "name-slash"
+    assert konzum["canonical_pack"]["inner_quantity"] == pytest.approx(10)
 
 
 def test_cheapest_listing_supplies_the_pack_even_with_a_longer_alias():

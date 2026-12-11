@@ -872,6 +872,13 @@ _MEASURED_MULTIPACK_SUFFIX_RE = re.compile(
 # crawl's own rounding ("0,330" vs "0,33", "330 G" vs ",33").
 _AGREE_REL_TOL = Decimal("0.01")
 
+# RC3-T1 (#283) Astra amendment: a feed quantity contradicts the retail
+# N/1 multiplier only when it is readable, in the same family, and
+# matches neither the name size nor N × name size within ±2 %. The
+# general agreement tolerance above stays at 1 % for the #482/#217
+# disagreement rule.
+_SLASH_CONFLICT_TOL = Decimal("0.02")
+
 
 _BASE_UNIT = {
     QuantityFamily.MASS: "kg",
@@ -908,10 +915,10 @@ class CanonicalPack:
         return _BASE_UNIT.get(self.family) if self.family is not None else None
 
 
-def _sizes_agree(a: Decimal, b: Decimal) -> bool:
+def _sizes_agree(a: Decimal, b: Decimal, tol: Decimal = _AGREE_REL_TOL) -> bool:
     """True when two normalised sizes are within the agreement tolerance."""
     biggest = max(abs(a), abs(b))
-    return abs(a - b) <= biggest * _AGREE_REL_TOL
+    return abs(a - b) <= biggest * tol
 
 
 def is_notebook(name: str | None) -> bool:
@@ -1114,6 +1121,11 @@ def canonicalise_pack(
     family, multiplier = measure if measure else (None, Decimal(1))
     feed_size = value * multiplier
     valid_feed = family is not None and _plausible_size(family, feed_size)
+    # RC3-T1 (#283): a quantity that is present but unparseable, zero or
+    # implausible is UNREADABLE evidence (Astra amendment): it never
+    # contradicts the name, and it flags the disagreement instead of
+    # being silently dropped (G2: the Konzum "0,2" placeholder rows).
+    unreadable_quantity = bool((quantity or "").strip()) and not valid_feed
     wholesale_channel = (chain_code or context) in _WHOLESALE_CHAINS or bool(
         _GASTRO_RE.search(name)
     )
@@ -1182,7 +1194,11 @@ def canonicalise_pack(
         count = _slash_count(scan, Decimal(9999))
         if count is not None and _plausible_size(named.family, count * name_size):
             return replace(
-                named, pack_count=count, source="case-marker", wholesale_case=True
+                named,
+                pack_count=count,
+                source="case-marker",
+                wholesale_case=True,
+                disagreement=unreadable_quantity,
             )
 
     if name_size is not None:
@@ -1230,7 +1246,49 @@ def canonicalise_pack(
                 disagreement=True,
                 wholesale_case=True,
             )
-        if disagreement:
+        # RC3-T1 (#283) G1: the retail "N/1" convention multiplies a
+        # measured name size — "PIVO OŽUJSKO 0,5 L 6/1" is a 6-pack of
+        # 0.5 L, not 0.5 L; before this branch only wholesale channels
+        # multiplied (the case-marker above). "1/1" stays 1 (the lower
+        # bound inside _slash_count). The multiplier applies when no
+        # readable feed quantity in the same family contradicts both the
+        # name size and N × name size (±2 %, Astra amendment); an
+        # unreadable quantity never contradicts but flags the
+        # disagreement.
+        if (
+            slash_count is not None
+            and slash_count <= _NAME_SLASH_PACK_MAX
+            and named.pack_count == 1
+            and named.family in {QuantityFamily.MASS, QuantityFamily.VOLUME}
+            and _plausible_size(named.family, slash_count * name_size)
+        ):
+            readable = parsed is not None and value > 0
+            conflict = (
+                readable
+                and family is named.family
+                and not _sizes_agree(feed_size, name_size, _SLASH_CONFLICT_TOL)
+                and not _sizes_agree(
+                    feed_size, slash_count * name_size, _SLASH_CONFLICT_TOL
+                )
+            )
+            if not conflict:
+                if unreadable_quantity:
+                    logger.warning(
+                        "pack size disagreement (%s): %r, %r, %r; "
+                        "quantity unreadable, using the name-slash",
+                        context or chain_code,
+                        name,
+                        quantity,
+                        unit,
+                    )
+                return replace(
+                    named,
+                    pack_count=slash_count,
+                    source="name-slash",
+                    wholesale_case=False,
+                    disagreement=unreadable_quantity,
+                )
+        if disagreement or unreadable_quantity:
             logger.warning(
                 "pack size disagreement (%s): %r, %r, %r; using the name",
                 context or chain_code,
@@ -1241,7 +1299,7 @@ def canonicalise_pack(
         return replace(
             named,
             source="name+quantity" if valid_feed and not disagreement else named.source,
-            disagreement=disagreement,
+            disagreement=disagreement or unreadable_quantity,
             wholesale_case=wholesale_channel and named.pack_count > 1,
         )
 
@@ -1292,10 +1350,15 @@ def canonicalise_pack(
         )
 
     if slash_count is not None:
+        # RC3-T1 (#283): the slash convention establishes the piece count,
+        # but a feed quantity that is present yet unreadable (unparseable,
+        # zero, or a placeholder such as the Konzum "0,2" on piece goods)
+        # cannot corroborate it and flags the disagreement instead.
         return CanonicalPack(
             family=QuantityFamily.PIECE,
             inner_quantity=Decimal(slash_count),
             source="name-slash",
+            disagreement=unreadable_quantity,
         )
 
     if family is not None and (suffix or parsed is None) and not piece_goods:
