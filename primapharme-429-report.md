@@ -187,6 +187,26 @@ main — verified with `git stash` — and is tracked by open issues #413 and
 #427. It predates this lane and cannot be fixed inside it (the fixture is a
 snapshot of the live register).
 
+### Red/green evidence
+
+- `evidence/primapharme-429/red.log` — base SHA `5127d8f` at top; adapter
+  removed and registrations restored to base, `uv run pytest
+  tests/test_primapharme.py -v` → collection fails with
+  `ModuleNotFoundError: No module named 'crawler.store.primapharme'`.
+- `evidence/primapharme-429/green.log` — verified commit `0a93473` at top;
+  `tests/test_primapharme.py` 8 passed; cross-chain command
+  (istarske + cakovec + chain_categories + primapharme) 76 passed;
+  `ruff check`, `ruff format --check` (407 files formatted) and `ty check`
+  all green.
+
+### CI format fix
+
+The CI build job runs `ruff format --check --diff`, which the lane check
+(lint-only `ruff check`) does not. The first pushes failed there on 3 lane
+files; fixed by `9d49e20` (tests/test_primapharme.py) and `0a93473`
+(adapter + scratch_counts.py). After `0a93473` the format leg is green
+locally (407/407 formatted).
+
 ## 8. Blockers / notes for the lead
 
 - No blockers. PR #457 opened against main, not merged.
