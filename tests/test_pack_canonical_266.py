@@ -7,6 +7,20 @@ import pytest
 
 from service.routers.v2 import _aggregate_chains
 
+# cjena-hr #801 round 2 (PR #251): the pivac supplier feed's EGG family fails
+# closed (unit_price_min = null) when no supplier row's own unit price proves
+# the price scale. These golden rows carry the documented placeholder shape
+# (the #229-normalized "1" marker, or a NETO fraction) with no independent
+# unit price, so the golden's price / base division is superseded for them.
+# The proven "JAJA M 10 komada*PIKO/pak" row (own unit price 0.25 ≈ 2.45/10)
+# still divides and is NOT listed here.
+_EGG_FAILS_CLOSED = {
+    ("pivac", "JAJA M 10/1"),
+    ("pivac", "JAJA M 10 komada*PIKO"),
+    ("pivac", "JAJA M 10 KOM*PERFA"),
+    ("pivac", "JAJA M 30/1"),
+}
+
 
 def _listing(name, quantity, unit, cp_id=1):
     return dict(
@@ -231,7 +245,11 @@ def test_chain_pack_goldens(
     )[chain][0]
 
     assert row["base_quantity"] == pytest.approx(base)
-    assert row["unit_price_min"] == pytest.approx(float(price) / base)
+    if (chain, name) in _EGG_FAILS_CLOSED:
+        # #801 round 2: unproven pivac egg scale fails closed to null.
+        assert row["unit_price_min"] is None
+    else:
+        assert row["unit_price_min"] == pytest.approx(float(price) / base)
     pack = row["canonical_pack"]
     assert pack["unit_base"] == unit_base
     assert pack["pack_count"] * pack["inner_quantity"] == pytest.approx(base)

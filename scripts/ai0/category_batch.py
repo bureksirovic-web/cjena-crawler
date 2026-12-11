@@ -89,18 +89,20 @@ class Classifier:
             " ".join(fold(part).split()) for part in retailer_category.split(";")
         }
         food, non_food = bool(categories & FOOD), bool(categories & NON_FOOD)
+        if food and non_food:
+            return None, None, 0, "retailer_conflict"
         allowed = self.leaves.keys()
         if food != non_food:
             allowed = (
                 self.non_food_leaves if non_food else allowed - self.non_food_leaves
             )
-        off = {
-            self.off_map[tag]
-            for tag in map(str.strip, off_tags.split(";"))
-            if tag in self.off_map
-        }
+        tags = {tag for tag in map(str.strip, off_tags.split(";")) if tag}
+        unmapped_tags = tags - self.off_map.keys()
+        if unmapped_tags:
+            return None, None, 0, "unmapped_off"
+        off = {self.off_map[tag] for tag in tags}
         if off - allowed:
-            return None, None, 0, "retailer_conflict"
+            return None, None, 0, "retailer_off_conflict"
         if len(off) > 1:
             return None, None, 0, "ambiguous_off"
 

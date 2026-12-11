@@ -24,8 +24,11 @@ def test_off_rules_and_quarantine():
     assert classify("unknown", "", "en:coffees") == ("coffee", "off", 0.9, None)
     assert classify("kava mljevena", "", "en:coffees")[1] == "off"
     assert classify("riža", "", "en:coffees")[3] == "off_rule_conflict"
-    assert classify("unknown", "KOZMETIKA", "en:coffees")[3] == "retailer_conflict"
-    assert classify("Sonax kava", "Hrana;KOZMETIKA", "")[:2] == ("spray", "rule")
+    assert classify("unknown", "", "en:unknown")[3] == "unmapped_off"
+    assert classify("unknown", "KOZMETIKA", "en:coffees")[3] == "retailer_off_conflict"
+    assert classify("Sonax", "KOZMETIKA", "")[:2] == ("spray", "rule")
+    assert classify("kava", "Hrana", "")[:2] == ("coffee", "rule")
+    assert classify("Sonax kava", "Hrana;KOZMETIKA", "")[3] == "retailer_conflict"
     assert classify("kavalir rizično", "", "")[3] == "no_match"
     assert classify("kava riža", "", "")[3] == "ambiguous_rule"
 
