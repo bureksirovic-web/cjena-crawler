@@ -77,13 +77,16 @@ class KonzumCrawler(BaseCrawler):
     }
 
     # Mapping for other fields
+    # Since 2026-12-09 (#386) the file carries both "BARKOD" and a new
+    # "EAN BARKOD"; candidate keys are tried in order, so EAN BARKOD wins
+    # when both are present, and BARKOD alone (older files) still resolves.
     FIELD_MAP = {
         "product": ("NAZIV PROIZVODA", True),
         "product_id": ("ŠIFRA PROIZVODA", True),
         "brand": ("MARKA PROIZVODA", False),
         "quantity": ("NETO KOLIČINA", False),
         "unit": ("JEDINICA MJERE", False),
-        "barcode": ("BARKOD", False),
+        "barcode": (["EAN BARKOD", "BARKOD"], False),
         "category": ("KATEGORIJA PROIZVODA", False),
         "special_sale_type": ("NAZIV POSEBNOG OBLIKA PRODAJE", False),
     }
@@ -100,7 +103,9 @@ class KonzumCrawler(BaseCrawler):
         "ŠIFRA PROIZVODA",
         "MARKA PROIZVODA",
         "JEDINICA MJERE",
-        "BARKOD",
+        # Since 2026-12-09 (#386) the barcode may arrive as "EAN BARKOD"
+        # instead of "BARKOD"; either one satisfies the requirement.
+        ("BARKOD", "EAN BARKOD"),
     ]
 
     # The first four aren't required by NN 101/2026, so the chain may drop
@@ -279,6 +284,34 @@ class KonzumCrawler(BaseCrawler):
             )
 
         return csv_urls
+
+    @staticmethod
+    def sniff_delimiter(content: str) -> str:
+        """
+        Detect the CSV delimiter from the header row (#386).
+
+        The chain switched from "," to ";" on 2026-12-09, and may switch
+        back. None of the header field names contains either delimiter, so
+        whichever occurs more often in the first line wins; a header with
+        neither falls back to "," so check_columns reports the usual
+        missing-columns error rather than a parse dead-end.
+        """
+        lines = content.splitlines()
+        header = lines[0] if lines else ""
+        if header.count(";") > header.count(","):
+            return ";"
+        return ","
+
+    def parse_csv(self, content: str, delimiter: str | None = None) -> list[Product]:
+        """
+        Parse a price list, sniffing the delimiter when the caller doesn't
+        state one (#386: the chain switched "," to ";" on 2026-12-09).
+
+        Otherwise identical to base.BaseCrawler.parse_csv.
+        """
+        if delimiter is None:
+            delimiter = self.sniff_delimiter(content)
+        return super().parse_csv(content, delimiter=delimiter)
 
     def get_store_prices(self, csv_url: str) -> List[Product]:
         """
