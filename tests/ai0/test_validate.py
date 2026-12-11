@@ -388,6 +388,47 @@ def test_brand_ok_via_chain_brand_field() -> None:
     assert validate(make_proposal(), make_row()).ok
 
 
+def test_alias_token_of_multiword_row_brand_passes() -> None:
+    """Luna finding 2 on #389 (round 3): the chain brand field's words are
+    folded token sources — a single-word alias of a MULTIWORD row brand
+    must trace to its tokens, not only to the whole folded string."""
+    row = make_row(brand="Dalekovo Vedro")
+    proposal = make_proposal(brand="Dalekovo Vedro", brand_aliases=["dalekovo"])
+    assert validate(proposal, row).ok
+
+
+def test_alias_of_multiword_row_brand_different_case_passes() -> None:
+    """Luna finding 2 on #389 (round 3): the alias may differ in CASING
+    from the row brand — folded token comparison, not string equality."""
+    row = make_row(brand="DALEKOVO VEDRO")
+    proposal = make_proposal(brand="Dalekovo Vedro", brand_aliases=["dalekovo"])
+    assert validate(proposal, row).ok
+
+
+def test_exclusion_token_of_multiword_row_brand_passes() -> None:
+    """Luna finding 2 on #389 (round 3): search_exclusions tokens trace to
+    the row brand's folded tokens too."""
+    row = make_row(brand="Dalekovo Vedro")
+    proposal = make_proposal(
+        brand="Dalekovo Vedro",
+        synonyms=[],
+        brand_aliases=[],
+        variant={
+            "fat_pct": 2.8,
+            "uht": True,
+            "size": "1 l",
+            "count": None,
+            "washes": None,
+            "sheets": None,
+            "pieces": None,
+        },
+        staple_bucket_tag="milk",
+        product_kind="dairy",
+        search_exclusions=["vedro"],
+    )
+    assert validate(proposal, row).ok
+
+
 def test_multiword_brand_in_raw_name_passes() -> None:
     """Luna finding 2 on #389: a MULTIWORD brand present in the source
     must not be rejected — the brand's token SEQUENCE is compared
@@ -831,6 +872,25 @@ def test_unhashable_provenance_source_does_not_raise() -> None:
     prov = dict(GOOD_PROVENANCE, source={"ai_proposal"})
     verdict = validate(make_proposal(provenance=prov), make_row())
     assert_rejected(verdict, "provenance_invalid")
+
+
+def test_extra_provenance_key_rejected() -> None:
+    """Luna finding 1 on #389: the closed allowlist covers provenance keys
+    too — a free-text key inside ``provenance`` must NOT reach a publish
+    candidate; it is rejected as ``provenance_invalid``."""
+    prov = dict(GOOD_PROVENANCE, notes="savršena kombinacija okusa")
+    verdict = validate(make_proposal(provenance=prov), make_row())
+    assert_rejected(verdict, "provenance_invalid")
+    assert verdict.route == ROUTE_QUARANTINE
+
+
+def test_extra_provenance_key_free_text_not_published() -> None:
+    """Luna finding 1 on #389: a free-text key inside provenance is never
+    publishable — same closed-allowlist reading as [B25] top-level fields."""
+    prov = dict(GOOD_PROVENANCE, description="ukusna i kvalitetna")
+    verdict = validate(make_proposal(provenance=prov), make_row())
+    assert not verdict.ok
+    assert verdict.route == ROUTE_QUARANTINE
 
 
 def test_checker_exception_becomes_quarantined(monkeypatch: pytest.MonkeyPatch) -> None:

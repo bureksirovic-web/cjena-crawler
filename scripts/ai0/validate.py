@@ -235,14 +235,22 @@ def _raw_numbers(raw_name: object) -> set[Decimal]:
 
 
 def _row_brands(row: dict[str, Any]) -> list[str]:
-    """The chain brand field's parts (#329 aggregates brands with ','),
-    folded and stripped; empty entries dropped."""
+    """The chain brand field's folded WORD TOKENS (#329 aggregates brands
+    with ','), empty entries dropped.
+
+    Luna finding 2 on #389 (round 3): token sources must be folded tokens,
+    not whole folded brand strings — a single-word alias of a MULTIWORD
+    row brand (or a casing difference) has to trace to the brand's tokens.
+    """
     raw = row.get("brand")
     if raw is None:
         return []
     if not isinstance(raw, str):
-        return [_fold(str(raw))]
-    return [folded for part in raw.split(",") if (folded := _fold(part.strip()))]
+        raw = str(raw)
+    tokens: list[str] = []
+    for part in raw.split(","):
+        tokens.extend(_folded_tokens(part))
+    return tokens
 
 
 def name_is_reformat(
@@ -770,6 +778,20 @@ def _check_provenance(proposal: dict[str, Any]) -> list[tuple[str, str]]:
     missing = [key for key in PROVENANCE_FIELDS if key not in provenance]
     if missing:
         findings.append(("provenance_invalid", f"provenance missing fields: {missing}"))
+        return findings
+    # Luna finding 1 on #389 (round 3): the closed allowlist covers
+    # provenance keys too — a free-text key inside provenance is not
+    # publishable ([B25] reading extended to the nested object).
+    allowed_keys = set(PROVENANCE_FIELDS)
+    extra = sorted(key for key in provenance if key not in allowed_keys)
+    if extra:
+        findings.append(
+            (
+                "provenance_invalid",
+                f"provenance keys outside the closed allowlist: {extra} — "
+                "no free-text notes inside provenance",
+            )
+        )
         return findings
     source = provenance["source"]
     # Luna finding 4 on #389: isinstance guard before the set membership
