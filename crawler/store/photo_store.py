@@ -90,12 +90,29 @@ _VALID_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".webp", ".gif"})
 #: EAN shape guard, same rule as product_info (8–14 digits).
 _EAN_RE = re.compile(r"^[0-9]{8,14}$")
 
+#: Safe source-identifier guard (Luna FIX round 4, PR #395 finding). ``source``
+#: is interpolated into filesystem paths (``<root>/<source>/...`` and
+#: ``<root>/thumb/<source>/...``), so an unsafe value such as ``../../etc`` or
+#: ``a/b`` would ESCAPE PHOTO_ROOT and write fetched files outside the store.
+#: A valid source must START with a letter/digit and then contain only
+#: ``[a-z0-9_-]`` — no path separators, no dots, no leading punctuation, no
+#: spaces. This rejects every traversal shape while allowing real source ids
+#: (``off``, ``konzum``, ``konzum-dpd_2``).
+_SAFE_SOURCE_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
 
 def is_valid_ean(ean: str | None) -> bool:
     """True when ``ean`` is a real EAN (8–14 digits), the same shape guard
     product_info / product_photo enforce. Callers filter their input lists
     with this before fetching."""
     return bool(ean) and bool(_EAN_RE.match(ean))
+
+
+def is_valid_source(source: str | None) -> bool:
+    """True when ``source`` is a safe single path segment (see
+    :data:`_SAFE_SOURCE_RE`). Callers validate with this BEFORE any path is
+    built so a traversal-shaped source can never escape PHOTO_ROOT."""
+    return bool(source) and bool(_SAFE_SOURCE_RE.match(source.strip()))
 
 
 class PhotoStoreError(Exception):
@@ -320,6 +337,16 @@ class PhotoStore:
         if not source or not source.strip():
             raise PhotoStoreError("source must be a non-empty string")
         source = source.strip()
+        # Luna FIX round 4 (PR #395): validate the source BEFORE constructing
+        # either path. ``source`` is interpolated into ``<root>/<source>/...``
+        # and ``<root>/thumb/<source>/...``, so an unsafe value (``../../etc``,
+        # ``a/b``, ``so urce``) would escape PHOTO_ROOT.
+        if not is_valid_source(source):
+            raise PhotoStoreError(
+                f"invalid source {source!r}: expected a safe identifier "
+                "matching [a-z0-9][a-z0-9_-]* (no path separators, dots, "
+                "spaces or leading punctuation)"
+            )
 
         ext = _extension_for(url)
         path = self.original_path(source, ean, ext)

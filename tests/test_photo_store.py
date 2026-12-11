@@ -904,3 +904,44 @@ def test_explicit_pixel_limit_enforced_even_when_pillow_allows(tmp_path, monkeyp
     store = _store(tmp_path, _mock_transport(routes))
     with pytest.raises(PhotoStoreError):
         store.fetch(EAN, OFF_SOURCE, "https://big388.example/x.png")
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX round 4 (PR #395) — finding: ``source`` was only checked for
+# nonemptiness, then interpolated into filesystem paths; values like
+# ``../../etc`` ESCAPE PHOTO_ROOT and write fetched files outside the store.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("bad_source", ["../../etc", "a/b", "so urce", "..", ".", "-"])
+def test_unsafe_source_is_rejected_before_paths_are_built(tmp_path, bad_source):
+    """Luna round-4 finding: a source identifier that is not a safe path
+    segment (``[a-z0-9][a-z0-9_-]*``) must be REJECTED before either path
+    (full-size AND thumb) is constructed — nothing is written outside
+    PHOTO_ROOT."""
+    store = _store(
+        tmp_path, _mock_transport({"https://safe.example/x.png": _png_bytes()})
+    )
+    # The exact escaped target the OLD code would have built. ``../../etc``
+    # escapes to a location OUTSIDE the per-test tmp dir, which can hold a
+    # stale file from an earlier run — clear it so this test is deterministic.
+    escaped = tmp_path / bad_source / f"{EAN}.png"
+    if escaped.exists():
+        escaped.unlink()
+    with pytest.raises(PhotoStoreError):
+        store.fetch(EAN, bad_source, "https://safe.example/x.png")
+    # Nothing was written under the store root at all.
+    assert list(tmp_path.iterdir()) == [], "unsafe source wrote into the store root"
+    # And the escaped target was NOT (re)created.
+    assert not escaped.exists(), f"unsafe source escaped to {escaped}"
+
+
+def test_safe_source_still_works(tmp_path):
+    """Luna round-4 finding: normal source identifiers still work after the
+    validation — including hyphens and underscores."""
+    routes = {"https://safe.example/x.png": _png_bytes()}
+    store = _store(tmp_path, _mock_transport(routes))
+    rec = store.fetch(EAN, "konzum-dpd_2", "https://safe.example/x.png")
+    assert rec.path == tmp_path / "konzum-dpd_2" / f"{EAN}.png"
+    assert rec.thumb_path == tmp_path / "thumb" / "konzum-dpd_2" / f"{EAN}.webp"
+    assert rec.path.is_file() and rec.thumb_path.is_file()
