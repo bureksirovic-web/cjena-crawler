@@ -109,6 +109,11 @@ def _q(name: str) -> str:
 @pytest.fixture(scope="module")
 def lemma_db():
     """Scratch DB with schema + #314 migration + seeded lemma tables."""
+    # The lemma_lookup cache is PROCESS-GLOBAL and another module's
+    # /search/ test may have loaded it from a database WITHOUT the lemma
+    # rows (static pairs only) before this module runs. Drop it at SETUP
+    # (not only in teardown) so this module always loads from its own DB.
+    lemma_mod.reset()
     provision = provision_scratch(with_schema=True)
     try:
         # reload_cjena_schema applies cjena_schema.sql AND restores the #180
@@ -167,6 +172,9 @@ def lemma_db():
 
 @pytest.fixture
 def api(lemma_db, monkeypatch):
+    # Function-scoped safety net: whatever ran between the module fixture's
+    # setup and this test, the cache must reflect the CURRENT lemma_db.
+    lemma_mod.reset()
     db = ReadOnlyDatabase(lemma_db, min_size=1, max_size=1)
     monkeypatch.setattr(v2, "_v2db", lambda: db)
     monkeypatch.setattr(v2, "_limiter", SlidingWindowRateLimiter(1000))
