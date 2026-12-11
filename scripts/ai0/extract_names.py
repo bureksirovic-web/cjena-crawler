@@ -206,8 +206,9 @@ class _ProductGroup:
     eans: set[str] = field(default_factory=set)
     # Luna FIX (#357): the (unit, quantity) pairs that ACTUALLY occurred in
     # the group's source rows (after cleaning/fallback), never the
-    # cross-product of independently aggregated units and quantities. Rows
-    # with neither a unit nor a quantity contribute no pair.
+    # cross-product of independently aggregated units and quantities. Every
+    # row contributes its pair, including partial pairs like (unit, None)
+    # and (None, quantity), and the (None, None) pair for rows lacking both.
     pairs: set[tuple[str | None, str | None]] = field(default_factory=set)
     brands: set[str] = field(default_factory=set)
     # chains.category is constant per chain; the first row's value is it.

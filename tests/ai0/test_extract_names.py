@@ -34,6 +34,8 @@ from scripts.ai0.extract_names import (
     MODEL_ID,
     PROMPT_VERSION,
     VALIDATOR_VERSION,
+    _ProductGroup,
+    _add_row,
     extract,
     row_key,
     work_key,
@@ -624,6 +626,35 @@ def test_flat_fields_suppressed_when_some_rows_lack_pair(
     assert mix["quantity"] is None
     # Sorted deterministically: the (missing) pair sorts before ("L","1").
     assert mix["unit_quantity_pairs"] == [[None, None], ["L", "1"]]
+
+
+def test_partial_pairs_preserved_unit_only_and_quantity_only() -> None:
+    # Luna FIX (#357) finding on head f2be6d9 claimed pairs drops rows where
+    # only unit or only quantity is present. MEASUREMENT: it does not — the
+    # add is unconditional. This test pins that partial pairs ((unit, None)
+    # and (None, quantity)) AND the full pair are all preserved, so the
+    # claim is dropped with its measurement and the behavior cannot regress.
+    def row(code: str, unit: Any, quantity: Any) -> dict[str, Any]:
+        return {
+            "source_code": code,
+            "source_brand": None,
+            "source_category": None,
+            "source_unit": unit,
+            "source_quantity": quantity,
+            "ean": None,
+            "product_brand": None,
+            "product_unit": None,
+            "product_quantity": None,
+            "chain_category": None,
+        }
+
+    group = _ProductGroup()
+    _add_row(group, row("a", "L", "1"))  # full pair
+    _add_row(group, row("b", "kg", None))  # unit only
+    _add_row(group, row("c", None, "5"))  # quantity only
+    _add_row(group, row("d", None, None))  # neither
+
+    assert group.pairs == {("L", "1"), ("kg", None), (None, "5"), (None, None)}
 
 
 def test_whitespace_store_context_not_ranked_complete(
