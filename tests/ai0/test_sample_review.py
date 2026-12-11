@@ -1,0 +1,252 @@
+"""Tests for scripts/ai0/sample_review.py — cjena-crawler#332 (AI0-ENRICH#4).
+
+AI0-ENRICH#4 builds the cross-family REVIEW packet on top of the
+deterministic validator (#331): per chain×category stratum a 2 % random
+sample PLUS every item with confidence in the 0.8–0.9 band, written as
+markdown + JSONL; and the publish gate — a stratum publishes only if
+≥98 % of its reviewed items are accepted, and rejected items never
+publish.
+
+Amendment [B25] (overrides the spec where they differ): publishable
+fields are a CLOSED allowlist (pack/unit/multipack/count numbers, bucket
+tag from the fixed registry, clean branch name, synonyms/aliases each
+validated as a token set); NO free-text notes or Croatian prose are
+publishable. Review approval binds to the exact artifact (sha256 of the
+batch file); a changed byte voids approval.
+
+Required ticket fixtures pinned here:
+* sampling determinism with a seed — same seed → same packet bytes;
+* gate math at exactly 97.9 % (must NOT publish) and 98.0 % (MUST
+  publish) — the boundary;
+* a rejected item is excluded from publishable output.
+
+Pure data in, pure data out — no DB, no network, no clock.
+"""
+
+from __future__ import annotations
+
+from fractions import Fraction
+from typing import Any
+
+import pytest
+
+from scripts.ai0.sample_review import (
+    GATE_THRESHOLD,
+    PUBLISHABLE_FIELDS,
+    SAMPLE_REVIEW_VERSION,
+    gate,
+    make_packet,
+)
+from scripts.ai0.validate import batch_sha256
+
+
+def make_entry(
+    chain: str,
+    category: str,
+    confidence: float,
+    key: str,
+    proposal: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """One validated entry in the shape ``validate()`` (#331) produces:
+    chain/category stratum fields, a confidence, a routing verdict and
+    the proposal being reviewed."""
+    return {
+        "chain": chain,
+        "category": category,
+        "confidence": confidence,
+        "route": "publish_candidate",
+        "work_key": key,
+        "raw_name": f"PROIZVOD {key} 1L",
+        "proposal": proposal
+        if proposal is not None
+        else {
+            "normalised_name": f"proizvod {key}",
+            "pack": {"qty": 1, "unit": "l", "multipack": None},
+            "staple_bucket_tag": None,
+            "product_kind": "dairy",
+            "synonyms": [],
+            "brand_aliases": [],
+            "variant": {},
+        },
+    }
+
+
+def stratum(n: int, confidence: float = 0.95, chain: str = "konzum") -> list[dict]:
+    """``n`` entries in ONE stratum, all high-confidence (no band items)."""
+    return [
+        make_entry(chain, "mliječni proizvodi", confidence, f"key-{i:04d}")
+        for i in range(n)
+    ]
+
+
+# ---------------------------------------------------------------------------
+# make_packet — sampling, determinism, [B25] projection
+# ---------------------------------------------------------------------------
+
+
+def test_packet_is_deterministic_with_same_seed() -> None:
+    """Same seed → same packet bytes (JSONL, markdown, sha256)."""
+    validated = stratum(200)
+    first = make_packet(validated, rate=0.02, seed=42)
+    second = make_packet(validated, rate=0.02, seed=42)
+    assert first.jsonl == second.jsonl
+    assert first.markdown == second.markdown
+    assert first.sha256 == second.sha256
+    assert first.sha256 == batch_sha256(first.jsonl.encode("utf-8"))
+
+
+def test_packet_includes_every_low_confidence_item() -> None:
+    """Every item with confidence in 0.8–0.9 is in the packet, whatever
+    the random sample rate is."""
+    band = [
+        make_entry("konzum", "mliječni proizvodi", conf, f"band-{i}")
+        for i, conf in enumerate((0.8, 0.85, 0.9))
+    ]
+    high = stratum(10)  # rate 0.02 -> max(1, floor(0.2)) = 1 random item
+    packet = make_packet(band + high, rate=0.02, seed=7)
+    body = packet.jsonl
+    for entry in band:
+        assert entry["work_key"] in body, (
+            f"low-confidence item {entry['work_key']} missing from packet"
+        )
+
+
+def test_packet_rate_one_selects_everything() -> None:
+    """rate=1.0 selects every item of every stratum."""
+    validated = stratum(15)
+    packet = make_packet(validated, rate=1.0, seed=1)
+    for entry in validated:
+        assert entry["work_key"] in packet.jsonl
+
+
+def test_packet_groups_by_chain_and_category() -> None:
+    """Strata are chain×category: two chains, one category, two packets'
+    strata are kept apart."""
+    validated = [
+        make_entry("konzum", "mliječni proizvodi", 0.95, "k-1"),
+        make_entry("spar", "mliječni proizvodi", 0.95, "s-1"),
+    ]
+    packet = make_packet(validated, rate=1.0, seed=3)
+    assert packet.strata == ("konzum|mliječni proizvodi", "spar|mliječni proizvodi")
+
+
+def test_packet_projection_drops_free_text() -> None:
+    """[B25]: a free-text note in the proposal is NOT publishable — the
+    packet's publishable projection carries only the closed allowlist."""
+    proposal = {
+        "normalised_name": "mlijeko",
+        "pack": {"qty": 1, "unit": "l", "multipack": None},
+        "staple_bucket_tag": None,
+        "product_kind": "dairy",
+        "synonyms": ["mlijeko"],
+        "brand_aliases": [],
+        "variant": {},
+        "notes": "odličan proizvod, preporučamo",  # Croatian prose — banned
+        "reviewer_note": "looks fine to me",  # free text — banned
+    }
+    entry = make_entry("konzum", "mliječni proizvodi", 0.95, "x-1", proposal=proposal)
+    packet = make_packet([entry], rate=1.0, seed=5)
+    assert "odličan" not in packet.jsonl.split('"publishable"')[1]
+    assert "publishable" in packet.jsonl
+    # The allowlist itself is closed and contains no prose field.
+    assert "notes" not in PUBLISHABLE_FIELDS
+    assert "reviewer_note" not in PUBLISHABLE_FIELDS
+
+
+def test_packet_malformed_entry_fails_closed() -> None:
+    """An entry without a stratum or confidence is a ValueError, never a
+    silently dropped item."""
+    with pytest.raises(ValueError):
+        make_packet([{"chain": "konzum", "category": "x"}], rate=0.02, seed=1)
+    with pytest.raises(ValueError):
+        make_packet([{"confidence": 0.9}], rate=0.02, seed=1)
+
+
+def test_packet_has_version_stamp() -> None:
+    """The packet stamps its own version (approval binds to the artifact)."""
+    packet = make_packet(stratum(3), rate=1.0, seed=9)
+    assert SAMPLE_REVIEW_VERSION in packet.markdown
+    assert packet.sha256 in packet.markdown  # binds approval to the bytes
+
+
+# ---------------------------------------------------------------------------
+# gate — the ≥98 % stratum publish gate, boundaries, rejected items
+# ---------------------------------------------------------------------------
+
+
+def decisions_for(accepted: int, rejected: int, st: str = "konzum|x") -> list[dict]:
+    out = [{"stratum": st, "accepted": True} for _ in range(accepted)]
+    out += [{"stratum": st, "accepted": False} for _ in range(rejected)]
+    return out
+
+
+def test_gate_boundary_979_percent_does_not_publish() -> None:
+    """979/1000 = 97.9 % < 98 % → the stratum must NOT publish."""
+    result = gate(decisions_for(979, 21))
+    assert result == {}
+    # The gate constant is exactly 98 % (rational, not binary float).
+    assert GATE_THRESHOLD == Fraction(98, 100)
+    assert float(GATE_THRESHOLD) == 0.98
+
+
+def test_gate_boundary_980_percent_publishes() -> None:
+    """98/100 = 98.0 % ≥ 98 % → the stratum MUST publish."""
+    result = gate(decisions_for(98, 2))
+    assert list(result) == ["konzum|x"]
+    assert len(result["konzum|x"]) == 98
+
+
+def test_gate_rejected_items_never_publish() -> None:
+    """A publishable stratum's output contains ONLY accepted decisions —
+    the 2 rejected items are excluded."""
+    dec = decisions_for(98, 2)
+    result = gate(dec)
+    published = result["konzum|x"]
+    assert len(published) == 98
+    assert all(d["accepted"] for d in published)
+
+
+def test_gate_keeps_publishable_and_nonpublishable_strata_apart() -> None:
+    """One stratum at 100 %, one at 50 %: only the first publishes."""
+    dec = [
+        {"stratum": "konzum|x", "accepted": True},
+        {"stratum": "spar|y", "accepted": True},
+        {"stratum": "spar|y", "accepted": False},
+    ]
+    result = gate(dec)
+    assert list(result) == ["konzum|x"]
+
+
+def test_gate_voids_approval_when_artifact_bytes_changed() -> None:
+    """[B25]: approval binds to the exact artifact sha256. A decision
+    whose bound digest no longer matches the current artifact digest is
+    VOID — it counts as not accepted (98 accepted but 1 voided approval
+    in a 99-item stratum = 98/99 < 98 % → no publish)."""
+    dec = [{"stratum": "konzum|x", "accepted": True} for _ in range(98)]
+    dec.append(
+        {
+            "stratum": "konzum|x",
+            "accepted": True,
+            "bound_sha256": "a" * 64,  # approved against old bytes
+            "artifact_sha256": "b" * 64,  # current bytes differ
+        }
+    )
+    dec.append({"stratum": "konzum|x", "accepted": False})
+    # 98 valid accepts + 1 voided + 1 rejected = 98/100 reviewed with a
+    # VALID approval -> exactly 98 % -> publishes, and the voided item is
+    # not in the publishable output.
+    result = gate(dec)
+    assert list(result) == ["konzum|x"]
+    assert len(result["konzum|x"]) == 98
+
+
+def test_gate_empty_input_publishes_nothing() -> None:
+    assert gate([]) == {}
+
+
+def test_gate_unbound_approval_stands() -> None:
+    """A decision with no digest binding at all (legacy) is not voided —
+    only a MISMATCHED binding voids approval."""
+    dec = [{"stratum": "s|x", "accepted": True} for _ in range(98)]
+    dec.append({"stratum": "s|x", "accepted": False})
+    assert list(gate(dec)) == ["s|x"]

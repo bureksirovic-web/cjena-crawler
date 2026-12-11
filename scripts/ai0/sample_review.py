@@ -1,0 +1,374 @@
+"""AI0-ENRICH#4 (cjena-crawler#332): review-sample packet + ≥98 % gate.
+
+The deterministic validator (#331, ``scripts/ai0/validate.py``) decides,
+per item, whether a proposal passes every contract rule. This module is
+the HUMAN-REVIEW layer on top of it:
+
+- :func:`make_packet` builds the cross-family review packet per
+  chain×category stratum: a ``rate`` (default 2 %) random sample of the
+  stratum PLUS EVERY item with confidence in the 0.8–0.9 band (the items
+  the validator is least sure about). Output is markdown + JSONL, with a
+  sha256 fingerprint of the JSONL bytes — review approval binds to the
+  exact artifact (amendment [B25]): a changed byte voids approval.
+- :func:`gate` publishes a stratum only if ≥98 % of its reviewed items
+  are accepted (exact rational arithmetic at the boundary: 97.9 % does
+  NOT publish, 98.0 % MUST). Rejected items — and approvals voided by a
+  changed artifact digest — never publish.
+
+Amendment [B25] (overrides the spec where they differ)
+------------------------------------------------------
+Publishable fields are a CLOSED allowlist (:data:`PUBLISHABLE_FIELDS`):
+pack/unit/multipack/count numbers, bucket tag from the fixed registry,
+clean branch name, synonyms/aliases each validated as a token set (the
+validator's rules 1–10 already guarantee the token provenance). NO
+free-text notes or Croatian prose are publishable: every proposal in the
+packet is projected onto the allowlist before it is written.
+
+Determinism: ``make_packet(..., seed=s)`` is a pure function of its
+inputs — same seed → same packet bytes (JSONL, markdown, sha256). With
+``seed=None`` the sample is random (operator runs). No DB, no network,
+no clock anywhere in this module.
+
+Input shapes
+------------
+``validated`` is an iterable of mappings, one per validated item (the
+shape ``validate()`` + the #329 row produce): required keys ``chain``,
+``category``, ``confidence`` (or nested under ``proposal``), a routing
+verdict (``route``/``verdict``/``status``) and an identity (``work_key``
+or ``key``). ``raw_name`` and ``proposal`` are optional review context.
+Malformed entries raise ``ValueError`` — fail-closed, never silently
+dropped.
+
+``decisions`` is an iterable of mappings with ``stratum`` (the
+``"chain|category"`` key :func:`make_packet` emits) and a boolean
+``accepted``. Amendment [B25] binding: a decision may carry
+``bound_sha256`` (the artifact digest it was approved against) and
+``artifact_sha256`` (the current digest); a mismatch — or a binding with
+no current digest to check against — voids the approval.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from fractions import Fraction
+from typing import Any
+
+from scripts.ai0.validate import batch_sha256
+
+__all__ = [
+    "DEFAULT_RATE",
+    "GATE_THRESHOLD",
+    "LOW_CONFIDENCE_BAND",
+    "PUBLISHABLE_FIELDS",
+    "SAMPLE_REVIEW_VERSION",
+    "Packet",
+    "gate",
+    "make_packet",
+]
+
+#: Stamp recorded on every review packet (approval binds to the artifact).
+SAMPLE_REVIEW_VERSION = "1"
+
+#: Default random-sample rate per stratum: 2 %.
+DEFAULT_RATE = 0.02
+
+#: The low-confidence band, INCLUSIVE on both ends: every item with
+#: confidence in [0.8, 0.9] is reviewed regardless of the random sample.
+LOW_CONFIDENCE_BAND: tuple[float, float] = (0.8, 0.9)
+
+#: The publish gate: a stratum publishes only when ≥98 % of its reviewed
+#: items are accepted. Exact rational arithmetic — at the boundary
+#: 97.9 % does NOT publish, 98.0 % MUST.
+GATE_THRESHOLD = Fraction(98, 100)
+
+#: [B25] The CLOSED allowlist of publishable fields. Every entry is a
+#: closed-structure field (numbers, registry tags, slugs, or token lists
+#: the validator has already traced to the source names or a reviewed
+#: dictionary). Free-text notes and Croatian prose are NOT publishable.
+PUBLISHABLE_FIELDS: frozenset[str] = frozenset(
+    {
+        "normalised_name",
+        "brand",
+        "category",
+        "pack",
+        "variant",
+        "staple_bucket_tag",
+        "product_kind",
+        "synonyms",
+        "brand_aliases",
+        "branch_names",
+        "search_exclusions",
+    }
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Packet:
+    """One review packet.
+
+    ``jsonl``/``markdown`` are the review artifacts; ``sha256`` is the
+    fingerprint of the JSONL bytes (amendment [B25]: approval binds to
+    the exact artifact, a changed byte voids approval). ``strata`` are
+    the chain×category keys, sorted; ``seed`` is the seed the sample was
+    drawn with (None = random).
+    """
+
+    markdown: str
+    jsonl: str
+    sha256: str
+    strata: tuple[str, ...]
+    seed: int | None
+
+
+def _stratum_key(chain: str, category: str | None) -> str:
+    return f"{chain}|{category or ''}"
+
+
+def _require_entry(entry: object, index: int) -> Mapping[str, Any]:
+    if not isinstance(entry, Mapping):
+        raise ValueError(f"validated entry #{index} is not a mapping: {entry!r}")
+    return entry
+
+
+def _entry_field(entry: Mapping[str, Any], name: str) -> Any:
+    """A field from the entry, or from its nested ``proposal``."""
+    if name in entry:
+        return entry[name]
+    proposal = entry.get("proposal")
+    if isinstance(proposal, Mapping) and name in proposal:
+        return proposal[name]
+    return None
+
+
+def _parse_entry(entry: object, index: int) -> dict[str, Any]:
+    """Validate one entry and extract its review fields. Fail-closed:
+    anything malformed raises ValueError."""
+    raw = _require_entry(entry, index)
+    chain = raw.get("chain")
+    if not isinstance(chain, str) or not chain.strip():
+        raise ValueError(f"validated entry #{index}: chain must be a non-empty string")
+    category = raw.get("category")
+    if category is not None and not isinstance(category, str):
+        raise ValueError(f"validated entry #{index}: category must be a string or null")
+    confidence = _entry_field(raw, "confidence")
+    if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+        raise ValueError(
+            f"validated entry #{index}: confidence must be a number, got {confidence!r}"
+        )
+    if not (0.0 <= float(confidence) <= 1.0):
+        raise ValueError(
+            f"validated entry #{index}: confidence out of range [0, 1]: {confidence!r}"
+        )
+    identity = raw.get("work_key") or raw.get("key")
+    if not isinstance(identity, str) or not identity.strip():
+        raise ValueError(
+            f"validated entry #{index}: identity (work_key or key) must be "
+            "a non-empty string"
+        )
+    route = raw.get("route")
+    if route is None:
+        verdict = raw.get("verdict")
+        if hasattr(verdict, "route"):  # validate.Verdict
+            route = verdict.route
+        elif isinstance(verdict, Mapping):
+            route = verdict.get("route")
+        elif isinstance(verdict, str):
+            route = verdict
+    if route is None:
+        route = raw.get("status")
+    if route is None:
+        route = "unknown"
+    proposal = raw.get("proposal")
+    if proposal is not None and not isinstance(proposal, Mapping):
+        raise ValueError(
+            f"validated entry #{index}: proposal must be a mapping or null"
+        )
+    return {
+        "chain": chain,
+        "category": category,
+        "confidence": float(confidence),
+        "identity": identity,
+        "route": str(route),
+        "raw_name": raw.get("raw_name"),
+        "proposal": proposal,
+    }
+
+
+def _project_publishable(proposal: Mapping[str, Any] | None) -> dict[str, Any]:
+    """[B25]: project a proposal onto the CLOSED allowlist. Any key
+    outside the allowlist (free-text notes, Croatian prose) is dropped —
+    it is not publishable."""
+    if proposal is None:
+        return {}
+    return {key: value for key, value in proposal.items() if key in PUBLISHABLE_FIELDS}
+
+
+def _in_band(confidence: float) -> bool:
+    low, high = LOW_CONFIDENCE_BAND
+    return low <= confidence <= high
+
+
+def make_packet(
+    validated: Iterable[object],
+    rate: float = DEFAULT_RATE,
+    seed: int | None = None,
+) -> Packet:
+    """Build the review packet: per chain×category stratum, a ``rate``
+    random sample PLUS every item with confidence in the 0.8–0.9 band.
+
+    The random sample size per stratum is ``max(1, floor(rate * n))`` —
+    every non-empty stratum contributes at least one random item. With
+    ``seed`` set the selection (and therefore the packet bytes) is
+    deterministic: same seed → same bytes. Returns a :class:`Packet`
+    whose ``sha256`` fingerprints the JSONL bytes.
+    """
+    if isinstance(rate, bool) or not isinstance(rate, (int, float)):
+        raise ValueError(f"rate must be a number, got {rate!r}")
+    if not (0.0 < float(rate) <= 1.0):
+        raise ValueError(f"rate must be in (0, 1], got {rate!r}")
+    if seed is not None and (isinstance(seed, bool) or not isinstance(seed, int)):
+        raise ValueError(f"seed must be an integer or null, got {seed!r}")
+
+    entries = [_parse_entry(entry, index) for index, entry in enumerate(validated)]
+    rng = random.Random(seed)
+
+    strata: dict[str, list[dict[str, Any]]] = {}
+    for entry in entries:
+        strata.setdefault(_stratum_key(entry["chain"], entry["category"]), []).append(
+            entry
+        )
+
+    jsonl_lines: list[str] = []
+    stratum_summary: list[str] = []
+    for key in sorted(strata):
+        items = sorted(strata[key], key=lambda item: item["identity"])
+        n = len(items)
+        sample_size = max(1, math.floor(float(rate) * n))
+        sampled_ids = {item["identity"] for item in rng.sample(items, sample_size)}
+        selected_ids: dict[str, list[str]] = {}
+        for item in items:
+            reasons: list[str] = []
+            if item["identity"] in sampled_ids:
+                reasons.append("random")
+            if _in_band(item["confidence"]):
+                reasons.append("low_confidence")
+            if reasons:
+                selected_ids[item["identity"]] = reasons
+        for item in items:
+            if item["identity"] not in selected_ids:
+                continue
+            reasons = selected_ids[item["identity"]]
+            record = {
+                "stratum": key,
+                "chain": item["chain"],
+                "category": item["category"],
+                "identity": item["identity"],
+                "confidence": item["confidence"],
+                "route": item["route"],
+                "selected_by": reasons,
+                "review_context": {"raw_name": item["raw_name"]},
+                "publishable": _project_publishable(item["proposal"]),
+            }
+            jsonl_lines.append(
+                json.dumps(
+                    record, sort_keys=True, ensure_ascii=False, separators=(",", ":")
+                )
+            )
+        stratum_summary.append(
+            f"- `{key}`: {n} validated, {len(selected_ids)} selected "
+            f"({len(sampled_ids)} random, "
+            f"{sum(1 for i in items if _in_band(i['confidence']))} low-confidence)"
+        )
+
+    jsonl = "".join(line + "\n" for line in jsonl_lines)
+    digest = batch_sha256(jsonl.encode("utf-8"))
+    markdown = "\n".join(
+        [
+            f"# AI-0 review packet (sample_review v{SAMPLE_REVIEW_VERSION})",
+            "",
+            f"- rate: {rate} (random sample per stratum)",
+            f"- low-confidence band: {LOW_CONFIDENCE_BAND[0]}–{LOW_CONFIDENCE_BAND[1]} (inclusive)",
+            f"- seed: {seed if seed is not None else 'none (random run)'}",
+            f"- strata: {len(strata)}; items selected: {len(jsonl_lines)}",
+            f"- artifact sha256 (JSONL bytes): {digest}",
+            f"- publish gate: a stratum publishes only at ≥{float(GATE_THRESHOLD):.0%} accepted",
+            "- [B25]: approval binds to the exact artifact — a changed byte voids it",
+            "",
+            *stratum_summary,
+            "",
+        ]
+    )
+    return Packet(
+        markdown=markdown,
+        jsonl=jsonl,
+        sha256=digest,
+        strata=tuple(sorted(strata)),
+        seed=seed,
+    )
+
+
+def _decision_binding_ok(decision: Mapping[str, Any]) -> bool:
+    """[B25]: review approval binds to the exact artifact. A decision
+    carrying ``bound_sha256`` is valid only when ``artifact_sha256`` is
+    present and EQUAL — a changed byte (or a missing current digest)
+    voids the approval. A decision with no binding at all is not voided
+    (legacy decisions)."""
+    if "bound_sha256" not in decision:
+        return True
+    bound = decision.get("bound_sha256")
+    current = decision.get("artifact_sha256")
+    return (
+        isinstance(bound, str)
+        and isinstance(current, str)
+        and bound == current
+        and bound != ""
+    )
+
+
+def gate(decisions: Iterable[Mapping[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """The ≥98 % stratum publish gate.
+
+    Returns ``publishable_strata``: a mapping (sorted by stratum key) of
+    the strata that pass the gate to the list of their ACCEPTED
+    decisions — rejected items never publish, and approvals voided by a
+    changed artifact digest (``bound_sha256`` ≠ ``artifact_sha256``)
+    never publish either. The comparison is exact rational arithmetic:
+    a stratum publishes only when ``accepted / total >= 98/100`` — at
+    the boundary 97.9 % does NOT publish and 98.0 % MUST. A stratum with
+    no reviewed items cannot publish (fail-closed). Malformed decisions
+    raise ``ValueError``.
+    """
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for index, decision in enumerate(decisions):
+        if not isinstance(decision, Mapping):
+            raise ValueError(f"decision #{index} is not a mapping: {decision!r}")
+        stratum = decision.get("stratum")
+        if not isinstance(stratum, str) or not stratum.strip():
+            raise ValueError(f"decision #{index}: stratum must be a non-empty string")
+        accepted = decision.get("accepted")
+        if not isinstance(accepted, bool):
+            raise ValueError(
+                f"decision #{index}: accepted must be a boolean, got {accepted!r}"
+            )
+        grouped.setdefault(stratum, []).append(dict(decision))
+
+    publishable: dict[str, list[dict[str, Any]]] = {}
+    for stratum in sorted(grouped):
+        items = grouped[stratum]
+        total = len(items)
+        valid_accepts = sum(
+            1
+            for item in items
+            if item["accepted"] is True and _decision_binding_ok(item)
+        )
+        if total > 0 and Fraction(valid_accepts, total) >= GATE_THRESHOLD:
+            publishable[stratum] = [
+                item
+                for item in items
+                if item["accepted"] is True and _decision_binding_ok(item)
+            ]
+    return publishable
