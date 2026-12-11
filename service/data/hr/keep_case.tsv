@@ -1,0 +1,11 @@
+# Tokens preserved verbatim (never lowercased) in display names (RC7-C1, cjena-crawler#293).
+# Package/marketing acronyms + unambiguous size codes (XL, XXL). Single-letter
+# size codes (S, M, L) are deliberately OMITTED: a standalone token is ambiguous
+# with the Croatian preposition 's' ('with'), and preserving it would capitalize
+# the preposition in all-caps register shells ('Sok S voćem'). They return only
+# when the loader can distinguish size context (Luna FIX, PR #356).
+UHT
+PET
+BIO
+XL
+XXL

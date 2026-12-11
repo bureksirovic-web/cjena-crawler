@@ -286,3 +286,92 @@ before the policy cut-in.
   final recorded run; 2439 passed / 1 allowed failure / 391 environmental skips).
 - `evidence/rc5-237-rebase/static-checks-r2.txt` — ruff / ruff format / ty output
   for the round-2 tree (all green).
+
+---
+
+## 6. Round 3 — re-merge after `gh/main` moved `771baad → e6bf8cb`
+
+The orchestrator pushed `ae6df4f` (round-2 merge) to `cx/180-12100012`, but CI
+FAILED at `ae6df4f`: GitHub Actions runs the PR-head+main merge result, and
+main's newest commits added
+`tests/test_search_relevance_rc2.py::test_280_fuzzy_candidate_must_match_the_full_intent`,
+which queries search → `relation "cjena.current_store_prices" does not exist`
+(UndefinedTableError). CI log: `1 failed, 2868 passed` — the only failure was
+that test. Same root cause fixed in round 1: main's `cjena_schema.sql` does
+`DROP SCHEMA IF EXISTS cjena CASCADE`, wiping #237's projection, and the NEW
+test had no `reload_cjena_schema` adaptation.
+
+### Round-3 merge inputs
+
+| ref | sha | role |
+|---|---|---|
+| ours (round-2 merge) | `ae6df4f0195782ad51ab7ee826d0097f805f33e6` | round-2 merge commit |
+| theirs (`gh/main`) | `e6bf8cb3c99ef780a10f34ac379a1f44f78022fe` | main, 4 new commits |
+
+New commits on main since `771baad`:
+- `09d5371` — fix(search): #280 fuzzy guard for staple intents (#374).
+- `9008695` — fix(#293): [S2][root-cause RC7] RC7-C1 — Croatian name tables (#356).
+- `f26a6da` — fix(#266): [S1][root-cause RC3] Pack size / unit price canonical (#270).
+- `e6bf8cb` — fix(#283): [S1][root-cause RC3] RC3-T1 retail N/1 multiplier (#375).
+
+Merge command: `git -c rerere.enabled=false merge gh/main --no-edit`. This
+merge had **zero git conflicts** (CHANGELOG auto-merged keep-both correctly;
+verified newest-first ordering and that all prior entries from both sides
+survive). It auto-committed as `ab6ca38`.
+
+### Round-3 conflict / adaptation resolution
+
+**`CHANGELOG.md`** — auto-merged, verified. New main entries (#283, #266, #293,
+#329, #330) sit above the SSR (#260/#290) and #180 entries; newest-first
+ordering intact; no entries lost.
+
+**`tests/test_search_relevance_rc2.py` — the CI failure, adapted.** The new
+`test_280_fuzzy_candidate_must_match_the_full_intent` test (added by #374)
+uses the `t3b_api` → `t3b_db` fixture. That fixture loaded
+`service/db/cjena_schema.sql` directly (the `DROP SCHEMA cjena CASCADE` wipe),
+so the projection was gone before the search query ran. Fixed by mirroring the
+round-1 pattern exactly: replaced the direct schema load with
+`reload_cjena_schema(provision)` (which re-applies `cjena_schema.sql`, then the
+#180 projection migration, then the role grants). The removed `from pathlib
+import Path` local import is gone.
+
+**Other test files checked, left alone (no projection dependency).** The
+orchestrator flagged `test_pack_canonical_266.py`, `test_rc7_tables_293.py`,
+`test_pack_size_482.py`, `test_unit_headline_45.py`; all four are pure unit
+tests (no `provision_scratch`, no `cjena_schema.sql`, no
+`current_store_prices`). Every test file changed by this merge was checked;
+only `test_search_relevance_rc2.py` is DB-dependent, and only its new `t3b_db`
+fixture needed the adaptation. The other two `test_280_*` tests are pure unit
+tests.
+
+**`service/routers/v2.py`** — auto-merged, verified. The merge's v2.py changes
+are pack-size canonicalisation (#270) and the #280 fuzzy guard; they do not
+touch #237's projection. `_LATEST_PRICES_TEMPLATE` / `_SCOPED_LATEST_PRICES_SQL`
+/ `_offer_as_of` / `_OFFER_FIELDS` tuple / `_OFFER_LOCATION_SCHEMA` all intact.
+
+### Round-3 checks (local; rig-admin policy blocks agent sudo, so DB-gated tests skip)
+
+The owner's rig-admin policy (installed 2026-12-11, incident #1528,
+`/usr/local/sbin/rig-admin`) refuses agent `sudo -u postgres` /
+`systemd-creds` calls, so the local DB-provisioning path is cut off for this
+agent session. DB-gated tests skip locally; **CI is the verifier for the DB
+path** (the orchestrator pushes once this commit is in). What was run locally:
+
+| check | command | result |
+|---|---|---|
+| edited test file | `pytest tests/test_search_relevance_rc2.py -q -o addopts=` | 13 passed, 20 skipped (DB-gated skip under rig-admin) |
+| whole-suite collection | `pytest --collect-only -q -o addopts=` | 2879 tests collected, no import/collection errors |
+| lint | `ruff check` | PASS — All checks passed |
+| format | `ruff format --check` | PASS — 359 files already formatted |
+| typecheck | `ty check` | PASS — All checks passed |
+| syntax | `ast.parse` on edited file | PASS |
+
+The `test_280_fuzzy_candidate_must_match_the_full_intent` test itself skips
+locally (DB-gated); its fixture fix is verified by inspection (mirrors the
+round-1 pattern that made the sibling `relevance_db` / `t2b_db` fixtures pass)
+and will be exercised by CI on push.
+
+### Round-3 evidence
+
+- `evidence/rc5-237-rebase/static-checks-r3.txt` — ruff / ruff format / ty /
+  collect-only output for the round-3 tree.
