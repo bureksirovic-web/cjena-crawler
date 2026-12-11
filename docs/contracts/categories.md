@@ -5,7 +5,7 @@
 
 - **Source of truth:** `data/taxonomy.yaml` (v1, 135 leaves, 22 parents). Leaf ids are stable; renaming one needs a migration of `product_category`.
 - **Croatian labels:** every `name` is written or reviewed by Claude. Qwen never writes Croatian labels. The 7 leaves added by PLAN.md amendment A7 (`ostalo.duhan` / `ostalo.tisak` / `ostalo.bonovi` / `ostalo.igracke`, the `ostalo` catch-all, `osn.sladila`, `osn.vitamini`) carry `TODO-CLAUDE` markers pending Claude label review — the markers stay in the file verbatim until that review lands.
-- **Catch-all:** leaf `ostalo` (non_food, empty `inc`) is the Qwen/manual fallback — a residue item is assigned `ostalo` instead of being forced into a wrong leaf. Its parent is itself by design.
+- **Catch-all:** leaf `ostalo` (non_food, empty `inc`) is the Qwen/manual fallback — a residue item is assigned `ostalo` instead of being forced into a wrong leaf. `classify_name` returns it GATE-EXEMPT when no other leaf matches (owner ruling, crawler#403: ostalo is the designated residue bucket, not a wrong leaf; the "never shown for food intents" note governs the display layer, not classification). Its parent is itself by design.
 - **One leaf per product:**
   - `product_category(product_id, leaf_id, provenance ∈ {off, rule, qwen, manual}, confidence 0–1, reviewed bool, batch_id)`.
   - Items below 0.8, or with a rule/OFF conflict, go to `quarantine` and are never published.
