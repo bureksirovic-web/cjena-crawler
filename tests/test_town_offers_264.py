@@ -1,8 +1,6 @@
 """RC1 route regressions using real spatial and latest-price SQL."""
 
 from contextlib import asynccontextmanager
-from pathlib import Path
-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -15,6 +13,7 @@ from tests._db_provision import (
     _pg,
     deprovision,
     provision_scratch,
+    reload_cjena_schema,
     require_local_postgres,
 )
 
@@ -39,9 +38,7 @@ def offers_db():
     require_local_postgres()
     provision = provision_scratch(with_schema=True)
     try:
-        _pg(
-            Path("service/db/cjena_schema.sql").read_text(), database=provision.database
-        )
+        reload_cjena_schema(provision)
         _pg(
             f"""
             INSERT INTO cjena.towns (slug, name, municipality, county, lat, lon) VALUES
@@ -249,9 +246,7 @@ def rc1272_db():
     require_local_postgres()
     provision = provision_scratch(with_schema=True)
     try:
-        _pg(
-            Path("service/db/cjena_schema.sql").read_text(), database=provision.database
-        )
+        reload_cjena_schema(provision)
         _pg(
             f"""
             INSERT INTO cjena.towns (slug, name, municipality, county, lat, lon) VALUES
@@ -411,9 +406,7 @@ def rc1274_db():
     require_local_postgres()
     provision = provision_scratch(with_schema=True)
     try:
-        _pg(
-            Path("service/db/cjena_schema.sql").read_text(), database=provision.database
-        )
+        reload_cjena_schema(provision)
         _pg(
             f"""
             INSERT INTO cjena.towns (slug, name, municipality, county, lat, lon) VALUES

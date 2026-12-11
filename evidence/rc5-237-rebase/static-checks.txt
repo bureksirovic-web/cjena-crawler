@@ -1,0 +1,12 @@
+# Static checks — rc5-237-rebase (final, post test-file edits)
+## ruff check
+All checks passed!
+exit=0
+
+## ruff format --check
+352 files already formatted
+exit=0
+
+## ty check
+All checks passed!
+exit=0
