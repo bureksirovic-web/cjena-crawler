@@ -1,0 +1,17 @@
+GREEN verification — Luna FIX round 9 (PR #395)
+head: 1e96eaa5d47d3b2d704be26cfc84c044cc9dd7f3
+date: 2026-12-11T22:03:59Z
+prove: photo suites + ruff + format + ty
+
+=== pytest (photo suites) ===
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+74 passed, 1 warning in 40.26s
+
+=== ruff check ===
+All checks passed!
+=== ruff format --check ===
+408 files already formatted
+=== ty check ===
+All checks passed!

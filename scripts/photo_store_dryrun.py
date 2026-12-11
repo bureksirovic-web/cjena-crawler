@@ -234,8 +234,8 @@ def main() -> int:
             image_url, licence_url = metadata
             # Derive the licence from the image's ACTUAL OFF metadata so the
             # stored version is never hardcoded (Luna FIX round 5, PR #395
-            # finding 1). Falls back to the versionless base when the page
-            # carries no parsable licence meta.
+            # finding 1). Falls back to the unconfirmed base when the page
+            # carries no parsable licence meta — never CC-BY-SA (round 9).
             licence = off_licence_from_metadata(licence_url)
             try:
                 rec = store.fetch(ean, OFF_SOURCE, image_url, licence=licence)

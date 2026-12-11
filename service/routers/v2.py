@@ -4539,8 +4539,8 @@ async def _photo_licence(ean: str, source: str) -> str | None:
     (Luna FIX round 8, PR #395 finding 1). No row, or the DB unreachable so
     provenance cannot be confirmed, returns None and the route 404s. When
     the row EXISTS but carries no licence, fall back to :func:`license_for`
-    — the versionless base for OFF — never a fabricated version (Luna FIX
-    round 5, PR #395 finding 1).
+    — the unconfirmed base for OFF, never a fabricated CC-BY-SA claim (Luna
+    FIX rounds 5 and 9, PR #395 findings 1).
     """
     try:
         row = await _v2db().fetchrow(
