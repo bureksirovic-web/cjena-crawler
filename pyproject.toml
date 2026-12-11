@@ -75,6 +75,16 @@ testpaths = ["tests", "ops"]
 line-length = 88
 target-version = "py313"
 
+[tool.ty.rules]
+# The #314 backfill script imports the optional heavy lemmatisers (torch,
+# classla) behind the `lemmas` extra. CI lints with `uv sync --dev` (no
+# extra), so those imports are genuinely unresolved there and the blanket
+# `# type: ignore` does real work; a dev box with `--extra lemmas` resolves
+# them, making the same ignore look "unused". The rule only misfires for
+# this optional-import pattern, so suppress it repo-wide rather than drop
+# ignores CI needs. Found 2026-12-11 while getting `ty check` green locally.
+unused-type-ignore-comment = "ignore"
+
 [tool.uv]
 # Supply-chain hardening (cjena-hr#587): rolling 7-day cooling-off window —
 # never resolve packages published in the last 7 days. Restored from the
