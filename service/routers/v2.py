@@ -1540,6 +1540,70 @@ def _cheapest_price_rows(
     return index
 
 
+def _pack_parity_fields(
+    cp: dict[str, Any] | None,
+    *,
+    chain_code: str,
+    price_row: dict[str, Any],
+    product_name: str | None,
+) -> dict[str, Any]:
+    """Canonical pack projection for one priced basket item (#285, RC3-T3a).
+
+    Astra finding D: the basket queries lacked pack inputs, so a basket item
+    published the row's raw ``unit_price`` while ``/v2/search`` published the
+    canonical ``unit_price_min``/``base_quantity`` — the hr#1254 parity gap.
+
+    Parity rule (issue #285): for the same listing, store and price date,
+    ``/v2/basket`` and ``/v2/search`` return IDENTICAL ``unit_price_min``
+    and ``base_quantity``. Both paths therefore feed the SAME
+    ``canonicalise_pack`` call: the listing's own ``name``/``quantity``/
+    ``unit`` (the row ``_aggregate_chains`` canonicalises), the chain code,
+    the price row (for the #45 fallback signature) and the product title.
+    ``unit_price_min`` divides the item's own effective price by
+    ``base_quantity``, exactly the search row's ``min_price / base_quantity``
+    computation. The legacy field names (``unit``, ``base_quantity``,
+    ``unit_price_min``) are the search path's names; ``price``/``unit_price``
+    keep their per-item meaning untouched.
+    """
+    name = cp.get("name") if cp else None
+    raw_unit = cp.get("unit") if cp else None
+    canonical = canonicalise_pack(
+        name=name,
+        quantity=cp.get("quantity") if cp else None,
+        unit=raw_unit,
+        chain_code=chain_code,
+        price_row=price_row,
+        product_name=product_name,
+    )
+    base_quantity = canonical.size
+    unit = canonical.unit_base
+    if unit == "l":
+        unit = "L"  # Legacy API spelling (same projection as _aggregate_chains)
+    if unit is None:
+        unit = (
+            "kom" if is_piece_goods(name) else parse_base_unit(raw_unit)[0] or raw_unit
+        )
+    eff = price_row["eff_price"]
+    unit_price_min = (
+        eff / base_quantity if base_quantity is not None and eff is not None else None
+    )
+    return {
+        "unit_price_min": _f(unit_price_min),
+        "unit": unit,
+        "base_quantity": _f(base_quantity),
+        "canonical_pack": (
+            {
+                "pack_count": canonical.pack_count,
+                "inner_quantity": _f(canonical.inner_quantity),
+                "unit_base": canonical.unit_base,
+                "evidence": canonical.source,
+            }
+            if canonical.trusted
+            else None
+        ),
+    }
+
+
 def _product_payload(
     product: dict[str, Any], chains_rows: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -4364,21 +4428,29 @@ async def basket(
     )
 
     # Resolve EANs → product ids; report unknown EANs instead of failing.
+    # cjena-crawler#285 (RC3-T3a): the product NAME and the listing's
+    # name/quantity/unit are the pack inputs canonicalise_pack needs, so the
+    # basket quotes the same canonical pack as /v2/search for the same
+    # listing (parity rule, issue #285).
     prod_rows = await _v2db().fetch(
-        "SELECT id, ean FROM public.products WHERE ean = ANY($1::text[])", ean_list
+        "SELECT id, ean, name FROM public.products WHERE ean = ANY($1::text[])",
+        ean_list,
     )
     ean_by_product = {r["id"]: r["ean"] for r in prod_rows}
     found_eans = {r["ean"] for r in prod_rows}
     unknown_eans = [e for e in ean_list if e not in found_eans]
+    product_name_by_ean = {r["ean"]: r.get("name") for r in prod_rows}
 
     cp_rows = await _v2db().fetch(
         """
-        SELECT id, chain_id, product_id FROM public.chain_products
+        SELECT id, chain_id, product_id, name, quantity, unit
+        FROM public.chain_products
         WHERE product_id = ANY($1::int[])
         """,
         list(ean_by_product.keys()),
     )
     ean_by_cp = {r["id"]: ean_by_product.get(r["product_id"]) for r in cp_rows}
+    cp_by_id = {r["id"]: r for r in cp_rows}
 
     today = dt.date.today()
     store_ids = [r["store_id"] for r in store_rows]
@@ -4460,6 +4532,15 @@ async def basket(
                         "regular_price": _f(row["regular_price"]),
                         "special_price": _f(row["special_price"]),
                         "price_date": row["price_date"].isoformat(),
+                        # cjena-crawler#285 (RC3-T3a): the canonical pack
+                        # fields, computed from the SAME listing inputs the
+                        # search path canonicalises — basket/search parity.
+                        **_pack_parity_fields(
+                            cp_by_id.get(row["chain_product_id"]),
+                            chain_code=sr["chain_code"],
+                            price_row=row,
+                            product_name=product_name_by_ean.get(ean),
+                        ),
                         **_offer_location(
                             locations.get(sr["store_id"], {"town_name": t["name"]})
                         ),
