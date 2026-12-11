@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -221,6 +222,63 @@ def test_parity_holds_for_a_divided_pack_too(monkeypatch):
     assert item["base_quantity"] == pytest.approx(10)
     assert item["unit_price_min"] == pytest.approx(0.014)
     assert item["canonical_pack"] == search_row["canonical_pack"]
+
+
+def test_parity_fallback_raw_unit_when_no_canonical_size(monkeypatch):
+    # Luna FIX on PR #383: a listing whose unit does not canonicalise to a
+    # size (here "dag") takes the raw-unit fallback on BOTH paths. The basket
+    # must project exactly what the search row shows — unit "dag",
+    # base_quantity None, unit_price_min None, canonical_pack None — instead
+    # of inventing a division or a different unit.
+    db = _dag_db()
+    v2 = _load_v2()
+    monkeypatch.setattr(v2, "_v2db", lambda: db)
+    item = asyncio.run(_basket_item(db))
+    search_row = _search_row(db)
+    assert item["unit"] == search_row["unit"] == "dag"
+    assert item["base_quantity"] is None
+    assert search_row["base_quantity"] is None
+    assert item["unit_price_min"] is None
+    assert search_row["unit_price_min"] is None
+    assert item["canonical_pack"] is None
+    assert item["canonical_pack"] == search_row["canonical_pack"]
+
+
+def _dag_db() -> BasketDB:
+    """A listing whose unit does not canonicalise to a size (Luna FIX, #383).
+
+    "ŠEĆER" with unit "dag" and no quantity/name size: canonicalise_pack
+    yields size=None, unit_base=None, trusted=False, so both the basket and
+    the search path fall back to the raw unit. Measured: parse_base_unit
+    ("dag")[0] == "dag", is_piece_goods("ŠEĆER") is False.
+    """
+    product = dict(PRODUCT, id=105777, ean=EAN)
+    cp_rows = [
+        {
+            "id": 105777,
+            "chain_id": 28,
+            "product_id": 105777,
+            "code": "SECER",
+            "name": "ŠEĆER",
+            "brand": None,
+            "category": None,
+            "unit": "dag",
+            "quantity": None,
+        }
+    ]
+    return BasketDB(
+        product=product,
+        cp_rows=cp_rows,
+        latest_rows=[
+            _latest_row(
+                105777,
+                unit_price=Decimal("2.50"),
+                regular=Decimal("2.50"),
+                eff=Decimal("2.50"),
+            )
+        ],
+        chain_rows=CHAIN_ROWS,
+    )
 
 
 # ---------------------------------------------------------------------------
