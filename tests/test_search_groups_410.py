@@ -44,18 +44,20 @@ BASKET_PIN_SHA256 = "a0d23cb900ac606656dd512c2096dbe12df76582f74b2ba2cfa71039633
 
 
 def _row(
-    ean: str,
+    ean: str | None,
     name: str,
     *,
     unit: str | None = "kg",
     base_quantity: float | None = None,
     chain_brands: tuple[tuple[str, str], ...] = (),
+    brand: str | None = None,
 ) -> dict[str, Any]:
-    """A search product row in the /v2/search shape (product.brand null)."""
+    """A search product row in the /v2/search shape (product.brand null by
+    default; pass ``brand`` to exercise a row that carries its own brand)."""
     return {
         "ean": ean,
         "name": name,
-        "brand": None,
+        "brand": brand,
         "unit": unit,
         "quantity": None,
         "base_quantity": base_quantity,
@@ -140,11 +142,21 @@ def _find(groups: list[dict[str, Any]], **criteria: Any) -> list[dict[str, Any]]
 
 def test_fixture_owner_example_cards():
     groups = group_search_cards(_fixture_products())
-    # Barcaffe 175/500/600 g: one card, chips ascending.
+    # Barcaffe: ONE card with the exact five packs of the fixture as chips,
+    # ascending (100/160/175/500/600 g) — pinned exactly so dropping or adding
+    # a chip fails (criterion 1 names all five).
     barcaffe = _find(groups, brand="barcaffe", leaf="kava.mljevena", wholesale=False)
     assert len(barcaffe) == 1
-    assert {0.175, 0.5, 0.6} <= set(barcaffe[0]["sizes"])
-    assert barcaffe[0]["sizes"] == sorted(barcaffe[0]["sizes"])
+    assert barcaffe[0]["sizes"] == [0.1, 0.16, 0.175, 0.5, 0.6]
+    assert sorted(barcaffe[0]["members"]) == sorted(
+        [
+            "3838975531628",
+            "3838471022699",
+            "3838471037792",
+            "3838471021272",
+            "3838471035484",
+        ]
+    )
     # Gloria 250/500 g: one card.
     gloria = _find(groups, brand="gloria", leaf="kava.mljevena", wholesale=False)
     assert len(gloria) == 1
@@ -168,6 +180,69 @@ def test_fixture_owner_example_cards():
     assert all("3858881080263" not in g["members"] for g in franck) or any(
         g["variant"] == "jubilarna" for g in franck
     )
+
+
+def test_fixture_grouping_golden_is_reproducible():
+    # The exact, reproducible grouping of the vendored fixture: every card's
+    # brand, member EANs, sizes, and rule-5 conflict visibility. This is the
+    # golden the owner's example cards and the PR evidence are measured
+    # against — an engineer running this test sees the precise expected output.
+    groups = group_search_cards(_fixture_products())
+    assert len(groups) == 6
+    golden = {
+        "barcaffe": {
+            "members": [
+                "3838975531628",
+                "3838471022699",
+                "3838471037792",
+                "3838471021272",
+                "3838471035484",
+            ],
+            "sizes": [0.1, 0.16, 0.175, 0.5, 0.6],
+            "brand_conflict": True,
+            "brand_candidates": ["atlantic barcaffe", "atlantic trade", "barcaffe"],
+        },
+        "anamaria": {
+            "members": ["3858881775985", "3858881770027", "3858881775275"],
+            "sizes": [0.175, 0.25, 0.4],
+            "brand_conflict": True,
+            "brand_candidates": ["anamaria", "anamarija"],
+        },
+        "gold": {
+            "members": ["3856003923160", "1590427711355"],
+            "sizes": [0.09, 0.2],
+            "brand_conflict": True,
+            "brand_candidates": ["gold", "ntl"],
+        },
+        "franck": {
+            "members": ["3858881087637", "3858881087644"],
+            "sizes": [0.175, 0.25],
+            "brand_conflict": True,
+            "brand_candidates": ["franck", "franck crema"],
+        },
+        "zlatna dzezva": {
+            "members": ["3870007014303", "3870007014235"],
+            "sizes": [0.2, 0.5],
+            "brand_conflict": False,
+            "brand_candidates": ["zlatna dzezva"],
+        },
+        "gloria": {
+            "members": ["3858881084872", "3850291052380", "3858881088184"],
+            "sizes": [0.25, 0.4, 0.5],
+            "brand_conflict": True,
+            "brand_candidates": ["franck", "gloria", "gloria kava"],
+        },
+    }
+    assert sorted(g["brand"] for g in groups) == sorted(golden)
+    for g in groups:
+        want = golden[g["brand"]]
+        # members compared as a set (membership exact; card order is by first
+        # member's rank, asserted separately); sizes and conflict pinned exact.
+        assert sorted(g["members"]) == sorted(want["members"]), g["brand"]
+        assert g["sizes"] == want["sizes"], g["brand"]
+        assert g["brand_conflict"] is want["brand_conflict"], g["brand"]
+        assert g["brand_candidates"] == want["brand_candidates"], g["brand"]
+        assert g["count"] == len(g["members"])
 
 
 def test_fixture_wholesale_row_is_separated():
@@ -304,6 +379,58 @@ def test_conflict_without_majority_is_pinned_rule5():
     assert groups[0]["brand_candidates"] == ["alpha", "beta"]
 
 
+def test_direct_brand_does_not_hide_chain_conflict():
+    # rule 5: a row's own brand field is authoritative for the KEY, but it must
+    # not hide a conflicting chain brand — the conflict stays visible.
+    rows = [
+        _row(
+            "a",
+            "Kava alpha 250 g",
+            base_quantity=0.25,
+            brand="alpha",
+            chain_brands=(("x", "beta"),),
+        ),
+        _row(
+            "b",
+            "Kava alpha 500 g",
+            base_quantity=0.5,
+            brand="alpha",
+            chain_brands=(("x", "beta"),),
+        ),
+    ]
+    groups = group_search_cards(rows)
+    assert len(groups) == 1
+    assert groups[0]["brand"] == "alpha"  # direct brand stays the key
+    assert groups[0]["brand_conflict"] is True  # beta never vanishes
+    assert groups[0]["brand_candidates"] == ["alpha", "beta"]
+
+
+def test_direct_brand_matching_chains_has_no_false_conflict():
+    # The flip side: a direct brand that agrees with its chains is NOT a
+    # conflict (no spurious brand_conflict=True).
+    rows = [
+        _row(
+            "a",
+            "Kava alpha 250 g",
+            base_quantity=0.25,
+            brand="alpha",
+            chain_brands=(("x", "alpha"),),
+        ),
+        _row(
+            "b",
+            "Kava alpha 500 g",
+            base_quantity=0.5,
+            brand="alpha",
+            chain_brands=(("y", "alpha"),),
+        ),
+    ]
+    groups = group_search_cards(rows)
+    assert len(groups) == 1
+    assert groups[0]["brand"] == "alpha"
+    assert groups[0]["brand_conflict"] is False
+    assert groups[0]["brand_candidates"] == ["alpha"]
+
+
 def test_unassigned_products_group_by_brand_variant_never_dropped():
     # Two identical unassigned rows (leaf None, e.g. a non-kava household
     # item sold under a real brand) must still group — never dropped.
@@ -378,6 +505,32 @@ def test_shared_ean_does_not_leak_sizes_across_groups():
     assert napitak[0]["count"] == 2
 
 
+def test_missing_ean_does_not_leak_sizes_across_groups():
+    # Same leak vector with a MISSING (None) EAN: two rows lack an EAN but fall
+    # into different groups. Per-bucket accumulation means each row contributes
+    # only its OWN base_quantity to its own card — no EAN lookup, no leak.
+    rows = [
+        _row(
+            None, "Kava alpha 100 g", base_quantity=0.1, chain_brands=(("x", "ALPHA"),)
+        ),
+        _row(
+            "a2", "Kava alpha 200 g", base_quantity=0.2, chain_brands=(("x", "ALPHA"),)
+        ),
+        _row(
+            None, "Kava beta 999 g", base_quantity=0.999, chain_brands=(("x", "BETA"),)
+        ),
+        _row(
+            "b2", "Kava beta 888 g", base_quantity=0.888, chain_brands=(("x", "BETA"),)
+        ),
+    ]
+    groups = group_search_cards(rows)
+    alpha = _find(groups, brand="alpha")
+    beta = _find(groups, brand="beta")
+    assert len(alpha) == 1 and len(beta) == 1
+    assert alpha[0]["sizes"] == [0.1, 0.2]  # NOT 0.999 (the other None-EAN row)
+    assert beta[0]["sizes"] == [0.888, 0.999]  # NOT 0.1
+
+
 def test_grouping_is_read_only_and_deterministic():
     rows = _fixture_products()
     before = copy.deepcopy(rows)
@@ -429,6 +582,60 @@ def test_search_products_are_byte_identical_after_grouping():
     assert before == after
     # and the grouping itself is non-empty on the fixture (grouped cards exist)
     assert group_search_cards(products)
+
+
+def test_route_single_result_response_omits_groups(monkeypatch):
+    # Route-level additive-shape proof: a one-result /v2/search response must
+    # NOT carry the ``groups`` key at all, so its serialized shape stays
+    # byte-identical to the pre-#410 response. (group_search_cards returns []
+    # for a single row, and the route only sets body["groups"] when truthy.)
+    import service.routers.v2 as v2
+    from service.config import settings
+
+    monkeypatch.setattr(settings, "v2_rate_limit_per_min", 100_000, raising=False)
+    single = [_fixture_products()[0]]
+
+    class _EmptyDB:
+        async def fetch(self, sql, *args):
+            return []
+
+        async def fetchrow(self, sql, *args):
+            return None
+
+        async def fetchval(self, sql, *args):
+            return None
+
+    class _NoLemmas:
+        async def ensure_loaded(self, db):
+            return {}
+
+        def listings_ready(self):
+            return False
+
+    async def _one_match(q, limit, chain_ids, fuzzy, **kw):
+        return [(1000, 1.0)]
+
+    async def _one_build(product_ids, date, town_slug, chain_codes, *a, **kw):
+        return [dict(single[0])]
+
+    monkeypatch.setattr(v2, "_v2db", lambda: _EmptyDB())
+    monkeypatch.setattr(v2, "_lemma_lookup", _NoLemmas())
+    monkeypatch.setattr(v2, "_search_matched_product_ids", _one_match)
+    monkeypatch.setattr(v2, "_build_products_response", _one_build)
+
+    body = asyncio.run(
+        v2.search_products(
+            q="kava",
+            town=None,
+            chains=None,
+            date=None,
+            limit=100,
+            fuzzy=False,
+            include_unavailable=False,
+        )
+    )
+    assert len(body["products"]) == 1
+    assert "groups" not in body  # additive key absent -> shape unchanged
 
 
 TOWN_ROW = {
@@ -539,8 +746,12 @@ def test_basket_picks_are_byte_identical(monkeypatch):
     import service.routers.v2 as v2
     from service.config import settings
 
-    if settings.v2_rate_limit_per_min < 100_000:
-        settings.v2_rate_limit_per_min = 100_000
+    # monkeypatch.setattr restores the setting after the test (no shared-state
+    # leak). Provenance of the pin below: measured identical at 33eaa9a
+    # (pre-#410, no grouping module) and aa99210 (post-#410) by running this
+    # same probe on both revisions — see the test module docstring and
+    # evidence/impl-410-cat8/ (untracked).
+    monkeypatch.setattr(settings, "v2_rate_limit_per_min", 100_000, raising=False)
     data = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
     monkeypatch.setattr(v2, "_v2db", lambda: _basket_db(data))
     out = asyncio.run(

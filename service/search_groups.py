@@ -33,9 +33,11 @@ its "franck jubilarna" line marker are the prior art cited below):
   ``kava.mljevena`` deliberately: the fixed assignment for the kava/Đakovo
   sweep has no instant leaf (24 mljevena / 2 zrno / 2 napitak / 2 no-leaf).
 
-Brand resolution (``brand_key``): product.brand when set, else the folded
-majority of the chain-row brands (placeholders dropped, legal suffixes
-stripped). A candidate is NAME-ATTESTED when every token of it appears in the
+Brand resolution (``brand_key``): product.brand when set (authoritative), else
+the folded majority of the chain-row brands (placeholders dropped, legal
+suffixes stripped). A direct brand never hides a conflict: the chain candidates
+are still collected and returned with it, so ``brand_conflict`` reflects the
+full candidate set (rule 5). A candidate is NAME-ATTESTED when every token of it appears in the
 product name (exact, or prefix with a >= 3-char token on either side —
 "glori" attests "gloria", "anam" attests "anamaria"/"anamarija"). When any
 candidate is name-attested, the majority is taken among attested candidates
@@ -198,17 +200,22 @@ def _name_supports(candidate: str, name_tokens: frozenset[str]) -> bool:
 def _resolve_brand(product: dict[str, Any]) -> tuple[str | None, list[str]]:
     """Resolve one product row's brand: (brand, all folded candidates).
 
-    product.brand first, else the chain-row majority with name attestation
-    (rule 5: ties and minority candidates are visible, never guessed).
+    product.brand first (authoritative), else the chain-row majority with name
+    attestation (rule 5: ties and minority candidates are visible, never
+    guessed). A direct brand never HIDES a conflict: the chain candidates are
+    still collected and returned alongside it, so ``brand_conflict`` is set
+    from the full candidate set (rule 5).
     """
     direct = _normalize_brand(product.get("brand"))
-    if direct is not None:
-        return direct, [direct]
     votes: Counter[str] = Counter()
     for chain in product.get("chains") or []:
         normalized = _normalize_brand(chain.get("brand"))
         if normalized is not None:
             votes[normalized] += 1
+    if direct is not None:
+        # direct brand is the authoritative key, but chain disagreements stay
+        # visible: expose every chain candidate plus the direct one.
+        return direct, sorted(set(votes) | {direct})
     if not votes:
         return None, []
     name_tokens = frozenset(_tokens(_fold(product.get("name"))))
