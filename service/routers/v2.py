@@ -99,6 +99,7 @@ from service.search_relevance import (
     PARACETAMOL_PATTERN,
     PEANUT_BUTTER,
     PEANUT_SWEETS,
+    _WORD_STEMS,
     is_medicine_query,
     is_plain_butter_query,
     needs_medicine_fuzzy_filter,
@@ -1959,6 +1960,45 @@ def _escape_like(s: str) -> str:
     return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+# Issue #280 (RC2-T3b): "prah" (powder) is a fuzzy-only alternative for the
+# ground qualifier — "paprika u prahu" is ground paprika. It is not a lexical
+# stem (#279 keeps those whole-word/dotted), so it lives here.
+_FUZZY_QUALIFIER_EXTRA = {"mljevena": r"\mprah\w*"}
+
+
+def fuzzy_required_pattern(query: str) -> str | None:
+    """Full-intent regex a fuzzy candidate must match, else None (#280).
+
+    The trigram fallback matches on similarity alone, so "paprika
+    mljevena" returned ground coffees in Bizovac (sweep 20261210): the
+    coffees share "mljevena" but lack the paprika head. For a guarded
+    staple intent a fuzzy candidate must carry the FULL intent — every
+    word — so a similarity-only name is rejected.
+
+    Gate: the query is multi-word AND at least one word carries a
+    ``_WORD_STEMS`` entry (currently only "mljevena"). Single-word staples
+    (the home grid) and queries without a stem qualifier are untouched, so
+    their fuzzy suggestions stay byte-identical. The paracetamol guard is
+    separate and unchanged.
+    """
+    words = fold_name(query).split()
+    if len(words) < 2:
+        return None
+    if not any(word in _WORD_STEMS for word in words):
+        return None
+    patterns = word_patterns(query)
+    if len(patterns) != len(words):
+        return None
+    parts = []
+    for word, pattern in zip(words, patterns):
+        extra = _FUZZY_QUALIFIER_EXTRA.get(word)
+        if extra and pattern.startswith("(?:") and pattern.endswith(")"):
+            # Widen the qualifier with the fuzzy-only "prah" alternative.
+            pattern = f"{pattern[:-1]}|{extra})"
+        parts.append(f"(?=.*{pattern})")
+    return "".join(parts)
+
+
 def _search_match_sql(
     q: str,
     limit: int,
@@ -1993,6 +2033,13 @@ def _search_match_sql(
         score = f"strict_word_similarity({folded_q}, {expr})"
         if needs_medicine_fuzzy_filter(q):
             args.append(PARACETAMOL_PATTERN)
+            predicate += f" AND {name_expr} ~ ${len(args)}"
+        # Issue #280 (RC2-T3b): separate staple-intent guard — a fuzzy
+        # candidate must carry the FULL intent, so the fallback can never
+        # return ground coffee for paprika. The paracetamol branch above
+        # stays byte-identical (Astra blocker); the two are independent.
+        if (required := fuzzy_required_pattern(q)) is not None:
+            args.append(required)
             predicate += f" AND {name_expr} ~ ${len(args)}"
     else:
         args.append(rules.anchor or _escape_like(q))
