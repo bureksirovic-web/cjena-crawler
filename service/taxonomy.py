@@ -473,13 +473,14 @@ def matches_leaf(leaf: Leaf, name: str) -> bool:
     return not any(_phrase_at_word_boundary(p, folded) for p in leaf.exc)
 
 
-def classify_name(
-    name: str, retailer_categories: Sequence[str] | None = None
-) -> str | None:
+def classify_name(name: str, retailer_categories: Sequence[str] | None = None) -> str:
     """Best leaf for a product name: the longest matched inc phrase wins
     (taxonomy header: "longer match wins"); ties break to file order.
-    Returns the leaf id, or None when nothing matches — the consumer then
-    falls back to the catch-all `ostalo`.
+    When no other leaf matches, the catch-all `ostalo` is returned
+    REGARDLESS of the food/non-food gate (owner ruling, crawler#403: ostalo
+    is the designated residue bucket, not a wrong leaf — contract
+    docs/contracts/categories.md "Catch-all"). Its empty `inc` means it is
+    never selected inside the loop; it is the no-match residue.
 
     `retailer_categories` (the retailer coarse category list) applies the
     contract's hard food/non-food gate (docs/contracts/categories.md): a
@@ -508,4 +509,5 @@ def classify_name(
         key = (-max(hits), order)
         if best is None or key < best:
             best, best_id = key, leaf.id
-    return best_id
+    # Gate-exempt residue: no surviving leaf -> the catch-all (ruling 1).
+    return best_id if best_id is not None else CATCH_ALL_LEAF_ID

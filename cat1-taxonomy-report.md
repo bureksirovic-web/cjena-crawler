@@ -307,3 +307,69 @@ code-side only; no inc/exc edits, no new labels). Stashes intact; no force-push.
 main advanced with #251 (egg-scale, `33eaa9a`). Sanctioned merge-commit sync:
 `git fetch gh main && git merge gh/main`, conflicts resolved, merge committed with
 `--no-verify --no-edit`, then pushed fast-forward to `gh lane/cat1-taxonomy` (same PR #414).
+
+---
+
+# Owner-ruling implementation round 10 — PR #414 (2026-12-11)
+
+Integration owner D RULED on Luna's BLOCK (crawler#403 comments 7633435329 +
+7633545144). Three rulings implemented literally, red-pin per item. This is the
+LAST taxonomy round unless a new BLOCK lands.
+
+## Pre-work: sanctioned merge sync (PR was CONFLICTING)
+main advanced to `0cc6b37` (#396 offline CLASSLA lemmas + #424 unit≠leaf-default
+flag). Sanctioned merge-commit sync FIRST, before any ruling code:
+`git fetch gh main && git merge gh/main`; only CHANGELOG.md conflicted (keep-both,
+markers removed, all entries from both sides kept); committed with
+`--no-verify --no-edit` → merge commit `88545be`. Owned files untouched by the
+merge (verified `git diff --stat c57629b..88545be -- service/taxonomy.py
+tests/test_taxonomy.py` empty); suite green at the merge point (42 passed).
+
+## Ruling 1 — catch-all `ostalo` returned gate-exempt on no-match (CODE CHANGE)
+`classify_name` previously returned `None` when nothing matched, leaving the
+consumer to fall back. Contract (categories.md "Catch-all"): a residue item is
+assigned `ostalo` instead of being forced into a wrong leaf. Owner ruling: return
+`ostalo` REGARDLESS of the food/non-food gate.
+- **RED:** `test_no_match_returns_catch_all_ostalo_regardless_of_gate` failed
+  against `88545be` (returned `None` under a food category, a non-food category,
+  and with no categories). Evidence:
+  `evidence/cat1-taxonomy/pytest-red-owner-rulings-round10.txt` — 2 failed / 43
+  passed (the second failure is ruling 2's pin, which depends on ruling 1's
+  residue).
+- **FIX:** `classify_name` returns `CATCH_ALL_LEAF_ID` when no leaf survives the
+  gate; `ostalo`'s empty `inc` means it is never selected inside the loop, so the
+  residue is gate-exempt by construction. Return type tightened `str | None` →
+  `str` (no external consumers of `classify_name` exist in the repo).
+- **Pin updates:** the round-8/9 gate-reject pins asserted `is None` for wrong-side
+  rejects; under ruling 1 the residue is `ostalo`, so they were updated to
+  `== "ostalo"` with pin intent preserved (wrong-side leaf still rejected, e.g.
+  "SOK"+KOZMETIKA ≠ pice.sok, "ŠAMPON"+HRANA ≠ hig.sampon).
+- **GREEN:** no-match → `ostalo` under any gate state.
+
+## Ruling 2 — pet food `ljub.*` stays non_food, NO new gate class (DESIGN PIN)
+taxonomy.yaml line 194: "non_food for human intents" — current gate behaviour is
+correct by design. Regression pins added (`test_pet_food_ljub_rejected_under_food_accepted_under_non_food`):
+(a) pet food REJECTED under food categories — "HRANA ZA PSE"/"PEDIGREE" under HRANA
+→ residue `ostalo`, not `ljub.psi`; (b) pet food ACCEPTED under non-food
+categories — "HRANA ZA PSE"/"PEDIGREE" under KOZMETIKA/NEPREHRANA → `ljub.psi`.
+No gate-classification change.
+
+## Ruling 3 — vitamins `osn.vitamini` stay food-side (DESIGN PIN)
+Under `osnovne` (food parent) by A7 design; no `non_food` flag, no new gate class.
+Regression pin added (`test_vitamins_stay_food_side_under_food_categories`):
+"VITAMINI"/"DODACI PREHRANI" under HRANA → `osn.vitamini`. No flag change.
+
+## Checks (round 10)
+| check | command | result |
+|---|---|---|
+| taxonomy tests | `uv run pytest tests/test_taxonomy.py -q` | **45 passed** (RED evidence: `evidence/cat1-taxonomy/pytest-red-owner-rulings-round10.txt`, 2 failed / 43 passed against 88545be) |
+| ruff check | `uv run --frozen ruff check service/taxonomy.py tests/test_taxonomy.py` | All checks passed |
+| ruff format | `uv run --frozen ruff format …` | applied, clean |
+| ty | `uv run --frozen ty check service/taxonomy.py tests/test_taxonomy.py` | All checks passed |
+
+Owned globs touched this round: `service/taxonomy.py`, `tests/test_taxonomy.py`,
+`CHANGELOG.md`, `cat1-taxonomy-report.md`,
+`evidence/cat1-taxonomy/pytest-red-owner-rulings-round10.txt`. NO
+`data/taxonomy.yaml` edits (TODO-CLAUDE markers untouched, no new labels). All
+round-7/8/9 regression pins green (sok/sokovi, vodafone/medvjed, pivo 0,0,
+food/non-food gate, stem matching). Stashes intact; no force-push.

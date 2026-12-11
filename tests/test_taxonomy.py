@@ -378,18 +378,21 @@ def test_food_input_classifies_to_food_leaf() -> None:
 
 
 def test_non_food_retailer_category_rejects_food_leaf() -> None:
-    # "SOK" under a KOZMETIKA retailer category must not get pice.sok.
-    assert tx.classify_name("SOK", ("KOZMETIKA",)) is None
+    # "SOK" under a KOZMETIKA retailer category must not get pice.sok; the
+    # residue is the catch-all ostalo (owner ruling 1), not None.
+    assert tx.classify_name("SOK", ("KOZMETIKA",)) == "ostalo"
 
 
 def test_food_retailer_category_rejects_non_food_leaf() -> None:
-    # "ŠAMPON" under a HRANA retailer category must not get hig.sampon.
-    assert tx.classify_name("ŠAMPON", ("HRANA",)) is None
+    # "ŠAMPON" under a HRANA retailer category must not get hig.sampon; the
+    # residue is the catch-all ostalo (owner ruling 1), not None.
+    assert tx.classify_name("ŠAMPON", ("HRANA",)) == "ostalo"
 
 
 def test_sok_za_kosu_with_non_food_retailer_category() -> None:
-    # Luna's example: non-food input is not assigned to a food leaf.
-    assert tx.classify_name("SOK ZA KOSU", ("KOZMETIKA",)) is None
+    # Luna's example: non-food input is not assigned to a food leaf; the
+    # residue is the catch-all ostalo (owner ruling 1), not None.
+    assert tx.classify_name("SOK ZA KOSU", ("KOZMETIKA",)) == "ostalo"
 
 
 def test_non_food_input_with_non_food_retailer_category() -> None:
@@ -421,7 +424,7 @@ def test_singular_svezi_odjel_is_a_food_category() -> None:
     # non-food leaf is rejected. RED against 902477e: the singular folded to
     # "svjezi odjel", which was absent from the food set, so the gate stayed
     # open and hig.sampon was wrongly allowed.
-    assert tx.classify_name("ŠAMPON", ("SVJEŽI ODJEL",)) is None
+    assert tx.classify_name("ŠAMPON", ("SVJEŽI ODJEL",)) == "ostalo"
     # positive control: a food leaf is still reachable under this food category
     assert tx.classify_name("SOK", ("SVJEŽI ODJEL",)) == "pice.sok"
 
@@ -432,16 +435,18 @@ def test_actual_retailer_category_values_from_top10k() -> None:
     # guesses. Food-side compounds gate food; non-food compounds gate non-food.
     # RED against 902477e: the gate did not split on ";" so these stayed open.
     # Food side (verbatim top10k values):
-    assert tx.classify_name("ŠAMPON", ("HRANA;Hrana;PAKIRANA HRANA I PIĆE",)) is None
-    assert tx.classify_name("ŠAMPON", ("HRANA;Hrana;SVJEŽI ODJELI",)) is None
+    assert (
+        tx.classify_name("ŠAMPON", ("HRANA;Hrana;PAKIRANA HRANA I PIĆE",)) == "ostalo"
+    )
+    assert tx.classify_name("ŠAMPON", ("HRANA;Hrana;SVJEŽI ODJELI",)) == "ostalo"
     assert tx.classify_name("SOK", ("HLAĐENO I SMRZNUTO;HRANA;Hrana",)) == "pice.sok"
     # Non-food side (verbatim top10k values):
-    assert tx.classify_name("SOK", ("KOZMETIKA;Kozmetika;NEPREHRANA",)) is None
+    assert tx.classify_name("SOK", ("KOZMETIKA;Kozmetika;NEPREHRANA",)) == "ostalo"
     assert (
         tx.classify_name(
             "SOK", ("NEPREHRANA;SREDSTVA ZA ČIŠĆENJE;Sredstva za čišćenje",)
         )
-        is None
+        == "ostalo"
     )
 
 
@@ -482,3 +487,39 @@ def test_voda_lemma_does_not_over_match_unrelated_words() -> None:
     assert tx.matches_leaf(leaf, "VODAFONE") is False
     assert tx.matches_leaf(leaf, "VODENA BOJA") is False
     assert tx.matches_leaf(leaf, "VODENE BOJE") is False
+
+
+# ---------------------------------------------------------------------------
+# Integration-owner ruling on Luna's BLOCK (crawler#403 comments 7633435329 +
+# 7633545144) — round 10 on PR #414. Red-pin discipline: ruling 1's test is
+# written FIRST and confirmed RED against 88545be (the post-merge-sync head),
+# then fixed to GREEN. Rulings 2 and 3 are design pins (current gate behaviour
+# is correct by design; no gate-classification change).
+# ---------------------------------------------------------------------------
+
+
+def test_no_match_returns_catch_all_ostalo_regardless_of_gate() -> None:
+    # Ruling 1: when no other leaf matches, classify_name returns `ostalo`
+    # REGARDLESS of the food/non-food gate (contract: ostalo is the designated
+    # residue bucket, not a wrong leaf). RED against 88545be: returned None.
+    assert tx.classify_name("NEPOSTOJECI PROIZVOD XYZ", ("HRANA",)) == "ostalo"
+    assert tx.classify_name("NEPOSTOJECI PROIZVOD XYZ", ("KOZMETIKA",)) == "ostalo"
+    assert tx.classify_name("NEPOSTOJECI PROIZVOD XYZ") == "ostalo"
+
+
+def test_pet_food_ljub_rejected_under_food_accepted_under_non_food() -> None:
+    # Ruling 2: ljub.* pet-food leaves stay non_food (taxonomy.yaml: "non_food
+    # for human intents") — current gate behaviour is correct by design, no new
+    # gate class. (a) pet food is REJECTED under food categories; (b) accepted
+    # under non-food categories.
+    assert tx.classify_name("HRANA ZA PSE", ("HRANA",)) == "ostalo"
+    assert tx.classify_name("HRANA ZA PSE", ("KOZMETIKA",)) == "ljub.psi"
+    assert tx.classify_name("PEDIGREE", ("HRANA",)) == "ostalo"
+    assert tx.classify_name("PEDIGREE", ("NEPREHRANA",)) == "ljub.psi"
+
+
+def test_vitamins_stay_food_side_under_food_categories() -> None:
+    # Ruling 3: osn.vitamini stays food-side (parent `osnovne`, A7 design; no
+    # non_food flag, no new gate class) — regression pin.
+    assert tx.classify_name("VITAMINI", ("HRANA",)) == "osn.vitamini"
+    assert tx.classify_name("DODACI PREHRANI", ("HRANA",)) == "osn.vitamini"
