@@ -1,0 +1,203 @@
+# Nećeš, razbojnice — product taxonomy v1 (2026-12-11). Owner: team D (taxonomy), F (units).
+# Croatian labels written by Claude (never Qwen). Matching is on lowercased, diacritic-folded,
+# lemmatised product names (CLASSLA); `inc` = any-of phrase/lemma, `exc` = veto.
+# unit = default comparison unit (kg | l | kom | pranje | list | m).
+# flags: non_food (never shown for food intents), scented (flavour/scent word is not the product).
+# Coarse retailer category (HRANA/PIĆE/KOZMETIKA/...) is a hard gate: a food leaf never takes
+# a product whose retailer category is KOZMETIKA / SREDSTVA ZA ČIŠĆENJE / KUĆANSTVO and vice versa.
+version: 1
+parents:
+  - {id: mlijecni, name: Mliječni proizvodi i jaja}
+  - {id: meso, name: Meso i riba}
+  - {id: suhomesnato, name: Suhomesnato i delikatese}
+  - {id: voce_povrce, name: Voće i povrće}
+  - {id: kruh, name: Kruh i pekarski proizvodi}
+  - {id: osnovne, name: Osnovne namirnice}
+  - {id: tjestenina_riza, name: Tjestenina, riža i žitarice}
+  - {id: konzerve, name: Konzerve i gotova jela}
+  - {id: zacini, name: Začini, umaci i dodaci}
+  - {id: slatko, name: Slatkiši i grickalice}
+  - {id: dorucak, name: Doručak i namazi}
+  - {id: kava_caj, name: Kava i čaj}
+  - {id: pica, name: Bezalkoholna pića}
+  - {id: alkohol, name: Alkoholna pića}
+  - {id: smrznuto, name: Smrznuto}
+  - {id: djeca, name: Bebe i djeca}
+  - {id: higijena, name: Osobna higijena}
+  - {id: kozmetika, name: Kozmetika}
+  - {id: ciscenje, name: Čišćenje i pranje}
+  - {id: kucanstvo, name: Kućanstvo}
+  - {id: ljubimci, name: Kućni ljubimci}
+  - {id: ostalo, name: Ostalo}  # TODO-CLAUDE: parent label
+leaves:
+  # --- Mliječni proizvodi i jaja
+  # A7: bare "mlijeko" fallback (measured: UHT marks itself trajno/uht, fresh never marks svjeze,
+  # so an unmarked "mlijeko" is fresh by default); "riz" self-veto removed (it killed the leaf's
+  # own "pasterizirano mlijeko"); "cok" guards the "ČOK." abbreviation for chocolate.
+  - {id: mlijeko.svjeze, name: Svježe mlijeko, parent: mlijecni, unit: l, inc: [svjeze mlijeko, mlijeko svjeze, pasterizirano mlijeko, mlijeko], exc: [cokolad, cok, kakao, prah, kava, biljn, zob, soj, badem, kokos, napitak, keks, puding, sapun, maramice]}
+  # A7: comma variants for the fat-percentage phrases (data carries both "2,8%" and "2.80%MM").
+  - {id: mlijeko.trajno, name: Trajno mlijeko, parent: mlijecni, unit: l, inc: [trajno mlijeko, mlijeko trajno, uht mlijeko, mlijeko 2.8, "mlijeko 2,8", mlijeko 3.2, "mlijeko 3,2", mlijeko 0.9, "mlijeko 0,9", mlijeko 1.5, "mlijeko 1,5"], exc: [cokolad, kakao, prah, kava, biljn, zob, soj, badem, riz, kokos, kondenz, keks, puding, sapun, gel, krema]}
+  - {id: mlijeko.bez_laktoze, name: Mlijeko bez laktoze, parent: mlijecni, unit: l, inc: [mlijeko bez laktoze, lactose free mlijeko, z bregov bez laktoze], exc: [cokolad, kakao, biljn, zob, soj, badem]}
+  - {id: mlijeko.okusi, name: Mlijeko s okusom, parent: mlijecni, unit: l, inc: [cokoladno mlijeko, mlijeko cokolada, mlijeko vanilija, mlijeko jagoda, kakao mlijeko], exc: []}
+  - {id: mlijeko.biljno, name: Biljni napitak, parent: mlijecni, unit: l, inc: [zobeni napitak, napitak zob, sojin napitak, napitak soja, bademov napitak, napitak badem, rizin napitak, kokosov napitak, biljni napitak, oat drink], exc: [jogurt, desert, krema]}
+  - {id: mlijeko.kondenzirano, name: Kondenzirano mlijeko i mlijeko u prahu, parent: mlijecni, unit: kg, inc: [kondenzirano mlijeko, mlijeko u prahu], exc: [djecj, formula, pocetna]}
+  - {id: jogurt.tekuci, name: Tekući jogurt, parent: mlijecni, unit: kg, inc: [tekuci jogurt, jogurt 2.8, jogurt 3.2, jogurt 1l, jogurt 1 l], exc: [cvrsti, vocni, skyr, grcki, kefir, sapun, maska, krema]}
+  - {id: jogurt.cvrsti, name: Čvrsti i grčki jogurt, parent: mlijecni, unit: kg, inc: [cvrsti jogurt, grcki jogurt, jogurt grcki, jogurt cvrsti], exc: [vocni, skyr, maska, krema]}
+  - {id: jogurt.vocni, name: Voćni jogurt, parent: mlijecni, unit: kg, inc: [vocni jogurt, jogurt jagoda, jogurt breskva, jogurt borovnica, jogurt sumsko voce, jogurt vanilija], exc: [skyr, napitak, sapun, gel]}
+  - {id: skyr, name: Skyr, parent: mlijecni, unit: kg, inc: [skyr], exc: [sapun, gel, krema za]}
+  - {id: kefir, name: Kefir i acidofil, parent: mlijecni, unit: kg, inc: [kefir, acidofil, kiselo mlijeko, b aktiv, lgg], exc: []}
+  - {id: vrhnje.kiselo, name: Kiselo vrhnje, parent: mlijecni, unit: kg, inc: [kiselo vrhnje, vrhnje kiselo, mileram], exc: [umak, cips]}
+  # A7: self-veto removed — "sladoled" vetoed this leaf's own "vrhnje za sladoled".
+  - {id: vrhnje.slatko, name: Slatko vrhnje i vrhnje za kuhanje, parent: mlijecni, unit: l, inc: [slatko vrhnje, vrhnje za kuhanje, vrhnje za sladoled, vrhnje za slag, kuhinjsko vrhnje], exc: []}
+  - {id: maslac, name: Maslac, parent: mlijecni, unit: kg, inc: [maslac, puter], exc: [kikiriki, bademov, kakao, keks, croissant, kroasan, biskvit, kolac]}
+  - {id: margarin, name: Margarin i namazi od biljnih masti, parent: mlijecni, unit: kg, inc: [margarin, biljni namaz, omekšani namaz], exc: []}
+  - {id: sir.svjezi, name: Svježi sir, parent: mlijecni, unit: kg, inc: [svjezi sir, sir svjezi, posni sir, cottage, ricotta, sirni namaz], exc: [burek, pita, strudla, struk, kolac, stapic]}
+  - {id: sir.tvrdi, name: Tvrdi i polutvrdi sir, parent: mlijecni, unit: kg, inc: [gauda, gouda, edamer, trapist, ementaler, parmezan, grana padano, tilzit, paski sir, sir polutvrdi, sir tvrdi, sir u kriskama, sir narezani, sir naribani], exc: [cips, kreker, pizza, umak, burek]}
+  - {id: sir.meki, name: Meki i topljeni sir, parent: mlijecni, unit: kg, inc: [mozzarella, feta, topljeni sir, sirni trokut, camembert, brie, mascarpone, sir za pizzu, halloumi], exc: [pizza, umak, cips]}
+  - {id: jaja, name: Jaja, parent: mlijecni, unit: kom, inc: [jaja, jaje, kokosja jaja, jaja m, jaja l, jaja s], exc: [cokoladn, kinder, tjestenina, rezanci, liker, uskrsn boj, boja za jaja]}
+  # --- Meso i riba
+  - {id: meso.piletina, name: Piletina, parent: meso, unit: kg, inc: [pileci file, pileca prsa, pilece meso, piletina, pileci batak, pilece krilce, cijelo pile], exc: [pasteta, juha, kocka, hrana za, nuggets, hrenovk, salama, posip]}
+  - {id: meso.puretina, name: Puretina, parent: meso, unit: kg, inc: [pureci file, pureca prsa, puretina, pureci odrezak], exc: [salama, sunka, hrenovk, pasteta]}
+  - {id: meso.svinjetina, name: Svinjetina, parent: meso, unit: kg, inc: [svinjski vrat, svinjski but, svinjetina, svinjska rebra, svinjski karee, svinjski odrezak, krmenadl], exc: [mast, salama, kobasica, pasteta, cvarci]}
+  - {id: meso.junetina, name: Junetina i teletina, parent: meso, unit: kg, inc: [junetina, junece meso, teletina, telece meso, goveđina, govedina, biftek, junece mljeveno], exc: [juha, kocka, pasteta, gulas konzerva]}
+  - {id: meso.mljeveno, name: Mljeveno meso, parent: meso, unit: kg, inc: [mljeveno meso, mljevena junetina, mljevena svinjetina, mjesano mljeveno, cevapi, pljeskavica], exc: [konzerva, hrana za]}
+  - {id: riba.svjeza, name: Svježa riba i plodovi mora, parent: meso, unit: kg, inc: [svjeza riba, srdela, oslic, losos file, pastrva, orada, brancin, lignje, kozice, dagnje], exc: [konzerva, pasteta, hrana za, ulje, stapici]}
+  - {id: riba.konzerva, name: Riblje konzerve, parent: meso, unit: kg, inc: [tuna, sardine, srdele u ulju, skusa, riblja pasteta, losos konzerva], exc: [hrana za]}
+  # --- Suhomesnato i delikatese
+  - {id: suho.sunka, name: Šunka, parent: suhomesnato, unit: kg, inc: [sunka, sunkarica, pecenica, dimljena sunka, kuhana sunka, prsut], exc: [pizza, sendvic, tost, pasteta, hrana za]}
+  - {id: suho.salama, name: Salame i kobasice, parent: suhomesnato, unit: kg, inc: [salama, kulen, kobasica, cajna, zimska salama, slavonska kobasica, cobanac], exc: [pizza, cips, hrana za]}
+  - {id: suho.hrenovke, name: Hrenovke i safalade, parent: suhomesnato, unit: kg, inc: [hrenovke, hrenovka, safalada, frankfurter], exc: [hrana za]}
+  - {id: suho.slanina, name: Slanina i panceta, parent: suhomesnato, unit: kg, inc: [slanina, panceta, spek, bacon], exc: [cips, aroma]}
+  - {id: suho.pasteta, name: Paštete i namazi od mesa, parent: suhomesnato, unit: kg, inc: [pasteta, pasteta od, jetrena, mesni narezak, lancmeat, luncheon], exc: [riblja, hrana za]}
+  # --- Voće i povrće (fresh only: never juice, jam, flavour)
+  - {id: voce.jabuke, name: Jabuke, parent: voce_povrce, unit: kg, inc: [jabuka, jabuke], exc: [sok, nektar, ocat, kasa, pire, cips, sapun, gel, sampon, caj, okus, dzem, kolac, strudla, pita, sirup, cider, rakija, liker, bombon, jogurt, osvjezivac]}
+  - {id: voce.banane, name: Banane, parent: voce_povrce, unit: kg, inc: [banana, banane], exc: [cips, sok, jogurt, kasa, pire, okus, sapun, napitak, cokolad, bombon]}
+  - {id: voce.agrumi, name: Naranče, mandarine i limuni, parent: voce_povrce, unit: kg, inc: [naranca, narance, mandarina, mandarine, limun, limuni, grejp, limeta, klementina], exc: [sok, nektar, sirup, cokolad, okus, sapun, gel, sampon, osvjezivac, deterdzent, ulje eteri, caj, liker, bombon, dzem, marmelada, korica, aroma, jogurt, sladoled, napitak, kolac, keks, sredstvo, tablete, kapsule, deo, kupka, mirisn, svijeca, losion, pice, negazirano, fruc]}
+  - {id: voce.bobicasto, name: Bobičasto voće, parent: voce_povrce, unit: kg, inc: [borovnica, borovnice, jagoda, jagode, malina, maline, kupina, ribiz, brusnica], exc: [sok, nektar, jogurt, skyr, caj, dzem, sirup, okus, cokolad, sapun, sredstvo, osvjezivac, sladoled, liker, bombon, musli, zitarice, smrznut, suseno, cips, kolac]}
+  # A7: self-veto removed — "nektar" prefix-vetoed this leaf's own "nektarina" (the fruit);
+  # nektar-as-drink is owned by pice.sok (longer match wins).
+  - {id: voce.ostalo, name: Ostalo svježe voće, parent: voce_povrce, unit: kg, inc: [kruska, kruske, grozde, kivi, ananas, mango, avokado, breskva, nektarina, sljiva, tresnja, visnja, lubenica, dinja, smokva, sipak, nar, kaki], exc: [sok, dzem, sirup, okus, konzerva, kompot, susen, sapun, sladoled, liker, rakija, jogurt, pice, negazirano, fruc]}
+  - {id: voce.suho, name: Suho voće i orašasti plodovi, parent: voce_povrce, unit: kg, inc: [suhe sljive, suhe smokve, groždice, grozdice, susene marelice, orasi, ljesnjaci, bademi, kikiriki, indijski orascic, pistacio, brazilski orah, mjesavina orasastih], exc: [cokolad, namaz, maslac, ulje, cips]}
+  - {id: povrce.krumpir, name: Krumpir, parent: voce_povrce, unit: kg, inc: [krumpir, mladi krumpir], exc: [cips, pire u prahu, smrznut, pomfrit, kroketi, njoki, salata]}
+  - {id: povrce.luk, name: Luk i češnjak, parent: voce_povrce, unit: kg, inc: [crveni luk, luk crveni, bijeli luk, cesnjak, mladi luk, poriluk, ljutika], exc: [granulirani, u prahu, cips, umak, prsut, posip]}
+  - {id: povrce.rajcica, name: Rajčica, parent: voce_povrce, unit: kg, inc: [rajcica, rajcice, cherry rajcica, paradajz], exc: [pire, koncentrat, sok, umak, konzerva, pasirana, kecap, susena]}
+  - {id: povrce.paprika_svj, name: Paprika (svježa), parent: voce_povrce, unit: kg, inc: [paprika babura, paprika svjeza, crvena paprika svjeza, zuta paprika, zelena paprika, paprika rog], exc: [mljevena, slatka mljevena, ljuta mljevena, safran, ajvar, cips, umak, pasta, punjena, konzerva, kiselo]}
+  - {id: povrce.krastavci, name: Krastavci i tikvice, parent: voce_povrce, unit: kg, inc: [krastavac, krastavci, tikvica, tikvice], exc: [kiseli, salata konzerva, sapun, maska]}
+  - {id: povrce.mrkva, name: Mrkva i korjenasto povrće, parent: voce_povrce, unit: kg, inc: [mrkva, cikla, celer, persin korijen, pastrnjak, rotkvica], exc: [sok, juha, kasa, pire, konzerva, salata, krem juha]}
+  - {id: povrce.lisnato, name: Salata i lisnato povrće, parent: voce_povrce, unit: kg, inc: [zelena salata, matovilac, rikola, spinat svjezi, kupus, kelj, blitva, brokula, cvjetaca, iceberg], exc: [kiseli kupus, smrznut, konzerva, salata od tune, majoneza]}
+  - {id: povrce.gljive, name: Gljive (svježe), parent: voce_povrce, unit: kg, inc: [sampinjoni, gljive svjeze, bukovace, vrganji svjezi], exc: [konzerva, juha, umak, pasta, pizza, kocka, susene, mariniran, tjestenina, rizoto]}
+  - {id: povrce.ostalo, name: Ostalo svježe povrće, parent: voce_povrce, unit: kg, inc: [patlidzan, mahune, grasak svjezi, kukuruz klip, bundeva, djumbir, cili], exc: [konzerva, smrznut, juha, krem juha, umak, cips, kasa]}
+  # --- Kruh
+  - {id: kruh.kruh, name: Kruh, parent: kruh, unit: kg, inc: [kruh, polubijeli kruh, bijeli kruh, crni kruh, integralni kruh, kukuruzni kruh, raženi kruh, kruh tost, tost kruh, baguette, bagel], exc: [mrvice, prezle, krusne mrvice, sendvic gotov]}
+  - {id: kruh.peciva, name: Peciva i lisnato, parent: kruh, unit: kom, inc: [pecivo, kifla, kroasan, croissant, burek, pita sa, strudla, lisnato tijesto, perec], exc: [smrznuto tijesto]}
+  - {id: kruh.mrvice, name: Krušne mrvice i dvopek, parent: kruh, unit: kg, inc: [krusne mrvice, prezle, dvopek, prepeceni kruh], exc: []}
+  # --- Osnovne namirnice
+  - {id: osn.brasno, name: Brašno, parent: osnovne, unit: kg, inc: [brasno, psenicno brasno, glatko brasno, ostro brasno, krupica, griz], exc: [mjesavina za kolac, pizza smjesa, palacinke smjesa]}
+  - {id: osn.secer, name: Šećer, parent: osnovne, unit: kg, inc: [secer, kristal secer, smedi secer, secer u prahu, vanilin secer], exc: [bez secera, kocka bombon, sladilo]}
+  - {id: osn.sol, name: Sol, parent: osnovne, unit: kg, inc: [sol morska, kuhinjska sol, sol jodirana, morska sol], exc: [za perilicu, za pranje, za kupanje, kupka, sapun, solarij, solju, bez soli, slani, soljen]}
+  - {id: osn.ulje, name: Ulje za kuhanje, parent: osnovne, unit: l, inc: [suncokretovo ulje, ulje suncokret, jestivo ulje, repicino ulje, ulje za kuhanje, biljno ulje], exc: [maslinovo, motorno, ulje za tijelo, ulje za kosu, eterično, eterično ulje, masazu, sapun, tuna u ulju, sardine u ulju, sonax, wd-40, lak]}
+  - {id: osn.maslinovo, name: Maslinovo ulje, parent: osnovne, unit: l, inc: [maslinovo ulje, ekstra djevicansko], exc: [sapun, krema, kozmetik, tuna, sardine]}
+  - {id: osn.ocat, name: Ocat, parent: osnovne, unit: l, inc: [ocat, aceto, balzamicni], exc: [sredstvo za ciscenje, odstranjivac]}
+  - {id: osn.kvasac, name: Kvasac i prašak za pecivo, parent: osnovne, unit: kg, inc: [kvasac, prasak za pecivo, soda bikarbona], exc: [kozmetik]}
+  - {id: osn.mast, name: Mast i ostale masnoće, parent: osnovne, unit: kg, inc: [svinjska mast, mast za kuhanje, kokosova mast, ghee], exc: [krema, kozmetik, tijelo]}
+  # --- Tjestenina, riža, žitarice
+  - {id: tj.tjestenina, name: Tjestenina, parent: tjestenina_riza, unit: kg, inc: [tjestenina, spageti, spaghetti, penne, fusilli, makaroni, lazanje, njoki, tortellini, rezanci, svrdlici, pasta], exc: [umak za, pesto, zubna pasta, pasta za zube, pasta za cipele, gotovo jelo, salata, cips, pasta od paprike, pasta od rajcice]}
+  - {id: tj.riza, name: Riža, parent: tjestenina_riza, unit: kg, inc: [riza, basmati, jasmin riza, riza dugog zrna, riza okruglog zrna, arborio, parboiled], exc: [cokolad, napitak, kreker, vafl, puding, mlijecna riza, pahuljice, cips, krekeri, mlijeko, sapun, krema, gotovo jelo, rizoto gotov]}
+  - {id: tj.zitarice, name: Pahuljice, muesli i žitarice za doručak, parent: tjestenina_riza, unit: kg, inc: [pahuljice, zobene pahuljice, musli, muesli, corn flakes, cornflakes, zitarice za dorucak, granola, cokolino], exc: [pločica, ploci, keks, sapun]}
+  - {id: tj.mahunarke, name: Mahunarke i kaše, parent: tjestenina_riza, unit: kg, inc: [grah, leca, slanutak, kus kus, kuskus, bulgur, kvinoja, palenta, kukuruzna krupica, heljda, proso], exc: [konzerva, juha, salata, cips]}
+  # --- Konzerve i gotova jela
+  - {id: kon.povrce, name: Povrće u konzervi, parent: konzerve, unit: kg, inc: [grah konzerva, kukuruz konzerva, grasak konzerva, kiseli krastavci, kiseli kupus, ciklu salata, cikla salata, masline, ajvar, pelati, pasirana rajcica, koncentrat rajcice, rajcica pire], exc: []}
+  - {id: kon.juhe, name: Juhe i temeljci, parent: konzerve, unit: kg, inc: [juha, krem juha, temeljac, kocka za juhu, juha iz vrecice, instant juha, goveđa juha, pileca juha], exc: []}
+  - {id: kon.gotova, name: Gotova jela, parent: konzerve, unit: kg, inc: [gotovo jelo, gulas, grah s kobasicom, sarma, cufte, rizoto gotov, gotova pizza], exc: [hrana za]}
+  # --- Začini, umaci
+  - {id: zac.zacini, name: Začini, parent: zacini, unit: kg, inc: [papar, mljevena paprika, slatka paprika mljevena, ljuta paprika mljevena, paprika mljevena, safran paprika, safram, origano, bosiljak susen, lovor, cimet, vegeta, dodatak jelima, kurkuma, kumin, muskatni orascic, cili u prahu, granulirani cesnjak, zacin], exc: [cips, kobasica, salama]}
+  - {id: zac.umaci, name: Umaci i preljevi, parent: zacini, unit: kg, inc: [kecap, ketchup, majoneza, senf, umak, preljev, pesto, tartar, barbecue, bbq umak, soja umak, sojin umak, chilli umak, salsa], exc: [cips, sendvic]}
+  - {id: zac.pecenje, name: Dodaci za kolače, parent: zacini, unit: kg, inc: [puding, krema prasak, slag u prahu, cokolada za kuhanje, kakao prah, kakao za kolace, vanilija aroma, aroma za kolace, posip, mjesavina za kolac], exc: []}
+  # --- Slatkiši i grickalice
+  - {id: sl.cokolada, name: Čokolada, parent: slatko, unit: kg, inc: [cokolada, mlijecna cokolada, tamna cokolada, cokoladica], exc: [cokoladno mlijeko, napitak, sapun, gel, mirisna, kolac, keks]}
+  - {id: sl.keksi, name: Keksi i vafli, parent: slatko, unit: kg, inc: [keks, keksi, vafl, napolitanke, petit beurre, kolacici, biskvit, cajni kolutici], exc: [hrana za]}
+  - {id: sl.bomboni, name: Bomboni i žvake, parent: slatko, unit: kg, inc: [bomboni, bombon, lizalica, gumeni bomboni, zvakaca, zvake, mentol bomboni], exc: []}
+  - {id: sl.cips, name: Čips i slani snack, parent: slatko, unit: kg, inc: [cips, smoki, flips, stapici, perece, kokice, krekeri, tortilja cips, nachos], exc: [krumpir svjezi, hrana za]}
+  - {id: sl.ploce, name: Pločice i proteinski snack, parent: slatko, unit: kg, inc: [pločica, plocica, proteinska plocica, musli plocica, energetska plocica], exc: []}
+  - {id: sl.sladoled, name: Sladoled, parent: slatko, unit: l, inc: [sladoled, ice cream, kornet, sladoledna torta], exc: [vrhnje za sladoled, okus sladoleda]}
+  # --- Doručak i namazi
+  - {id: dor.namazi, name: Slatki namazi, parent: dorucak, unit: kg, inc: [nutella, cokoladni namaz, lino lada, kikiriki maslac, ljesnjak namaz, nocciolata], exc: []}
+  - {id: dor.dzem, name: Džem, marmelada i med, parent: dorucak, unit: kg, inc: [dzem, marmelada, pekmez, med, livadni med, bagremov med], exc: [medvjed, medvjedici, medeni kolac, sampon, krema, sapun, balzam]}
+  # --- Kava i čaj (the 'kava' fix)
+  # A7: bare "kava" fallback (+ "kava mlj" abbreviation); longer phrases (zrno/kapsule/instant/
+  # napitak) still win by match length.
+  - {id: kava.mljevena, name: Mljevena kava, parent: kava_caj, unit: kg, inc: [mljevena kava, kava mljevena, kava mlj, kava, kava za tursku, turska kava, kava za dzezvu, zlatna dzezva, barcaffe classic, barcaffe kava, franck jubilarna, anamaria kava, gloria kava, franck kava, kava klasik, crema mljevena], exc: [zrn, kapsul, kapsula, instant, 3in1, 3 u 1, cappuccino vrecice, '&go', ready, napitak, to go, ledena, sprej, sonax, osvjezivac, miris, sapun, gel, krema, piling, svijeca, liker, cokolad, bombon, keks, sladoled, jogurt, juha]}
+  - {id: kava.zrno, name: Kava u zrnu, parent: kava_caj, unit: kg, inc: [kava u zrnu, kava zrno, zrno kava, espresso zrno, beans], exc: [mljevena, kapsul, cokolad, sprej, sonax, prelivena]}
+  - {id: kava.kapsule, name: Kapsule i jastučići za kavu, parent: kava_caj, unit: kom, inc: [kapsule, kapsula, nespresso, dolce gusto, tassimo, caffitaly, jastucici kava, pods], exc: [deterdzent, perilica, tablete za, pranje]}
+  - {id: kava.instant, name: Instant kava i kavni napitci u prahu, parent: kava_caj, unit: kg, inc: [instant kava, nescafe, 3in1, 3 u 1, cappuccino, kavni napitak prah, frapé, frape, kava vrecice], exc: [kapsul, '&go', to go boca, limenka]}
+  - {id: kava.napitak, name: Kava za ponijeti i ledena kava (napitak), parent: kava_caj, unit: l, inc: ['&go', kava to go, ledena kava, iced coffee, kava napitak, cold brew, kavni napitak boca, kava limenka], exc: [prah, instant, kapsul]}
+  - {id: kava.zamjena, name: Kavovine i zamjene za kavu, parent: kava_caj, unit: kg, inc: [divka, cikorija, kavovina, zitna kava, inka], exc: []}
+  - {id: caj.caj, name: Čaj, parent: kava_caj, unit: kom, inc: [caj, cajevi, vrecice caja, sumsko voce caj, kamilica, menta caj, crni caj, zeleni caj, ledeni caj prah], exc: [ledeni caj napitak, ice tea boca, cajni kolutici, sapun, sampon, drvo cajevca]}
+  # --- Bezalkoholna pića
+  - {id: pice.voda, name: Voda, parent: pica, unit: l, inc: [voda, prirodna mineralna voda, izvorska voda, gazirana voda, negazirana voda, jamnica, jana, studena], exc: [tonik, sok, okus, toaletna voda, micelarna, voda za glacanje, destilirana, kolonjska, voda za usta, vodica]}
+  # measured: prefix "nektar" hit the fruit "nektarina"; the veto keeps the fruit in voce.ostalo.
+  - {id: pice.sok, name: Sokovi i nektari, parent: pica, unit: l, inc: [sok, nektar, 100% sok, sok od naranca, sok od naranče, sok jabuka, multivitamin sok, cijedeni sok], exc: [sok za kosu, sapun, nektarina]}
+  - {id: pice.gazirano, name: Gazirana pića, parent: pica, unit: l, inc: [coca-cola, coca cola, pepsi, fanta, sprite, cockta, gazirani sok, tonik, gazirano pice, schweppes, ora], exc: [okus, bombon]}
+  - {id: pice.ledeni_caj, name: Ledeni čaj, parent: pica, unit: l, inc: [ledeni caj, ice tea, nestea, fuze tea], exc: [prah, vrecice]}
+  - {id: pice.energetska, name: Energetska i sportska pića, parent: pica, unit: l, inc: [energetsko pice, red bull, monster, burn, powerade, isostar, izotonik], exc: []}
+  - {id: pice.sirup, name: Sirupi, parent: pica, unit: l, inc: [sirup, sirup za razrjedivanje, bazga sirup], exc: [za kasalj, ljekovit, kasalj]}
+  # --- Alkohol
+  - {id: alk.pivo, name: Pivo, parent: alkohol, unit: l, inc: [pivo, lager, ozujsko, karlovacko, pan pivo, radler, svijetlo pivo, tamno pivo, craft beer], exc: [bezalkoholno pivo, sampon]}
+  - {id: alk.pivo_bez, name: Bezalkoholno pivo, parent: alkohol, unit: l, inc: [bezalkoholno pivo, pivo 0.0, alcohol free], exc: []}
+  - {id: alk.vino, name: Vino, parent: alkohol, unit: l, inc: [vino, grasevina, malvazija, plavac, merlot, cabernet, frankovka, pjenusac, prosek, rose vino, crno vino, bijelo vino], exc: [ocat, sapun, vinski ocat]}
+  - {id: alk.zestoko, name: Žestoka pića i likeri, parent: alkohol, unit: l, inc: [rakija, travarica, sljivovica, viljamovka, vodka, votka, gin, rum, whisky, viski, liker, pelinkovac, jägermeister, jagermeister, konjak, brandy], exc: [bombon, cokolad, aroma]}
+  # --- Smrznuto
+  - {id: smr.povrce, name: Smrznuto povrće i voće, parent: smrznuto, unit: kg, inc: [smrznut grasak, smrznuto povrce, smrznuta mjesavina, smrznuto voce, smrznute jagode, smrznuti spinat], exc: []}
+  - {id: smr.krumpir, name: Smrznuti krumpir (pomfrit), parent: smrznuto, unit: kg, inc: [pomfrit, kroketi, smrznuti krumpir, wedges], exc: []}
+  - {id: smr.pizza, name: Smrznuta pizza i tijesto, parent: smrznuto, unit: kg, inc: [smrznuta pizza, pizza smrznuta, smrznuto tijesto, lisnato tijesto smrznuto, smrznuti burek, smrznute palacinke], exc: []}
+  - {id: smr.riba_meso, name: Smrznuta riba i meso, parent: smrznuto, unit: kg, inc: [riblji stapici, smrznuti oslic, smrznute lignje, smrznute kozice, smrznuti pileci, nuggets, smrznuti cevapi], exc: [hrana za]}
+  # --- Bebe i djeca
+  - {id: dj.pelene, name: Pelene, parent: djeca, unit: kom, inc: [pelene, pelena, pampers, huggies, babylove pelene, gaćice pelene, pants], exc: [ulosci, inkontinencij, za odrasle]}
+  - {id: dj.maramice, name: Vlažne maramice za bebe, parent: djeca, unit: kom, inc: [vlazne maramice, vlazne maramice za bebe, baby wipes, maramice za bebe], exc: [toaletni papir, papirnate maramice]}
+  - {id: dj.hrana, name: Dječja hrana i mlijeko, parent: djeca, unit: kg, inc: [djecja hrana, kasica, djecja kasica, pocetna formula, mlijeko za dojencad, adaptirano mlijeko, bebi, hipp, frutek, aptamil, bebivita, nutrilon, humana], exc: [sampon, kupka, krema, pelene]}
+  - {id: dj.njega, name: Njega za bebe, parent: djeca, unit: kom, inc: [djecji sampon, djecja kupka, krema za bebe, krema protiv pelenskog, bebi ulje, bebi puder], exc: []}
+  # --- Osobna higijena (non_food)
+  - {id: hig.toaletni_papir, name: Toaletni papir, parent: higijena, unit: kom, flags: [non_food], inc: [toaletni papir, wc papir, toalet papir, toal. papir, toal papir], exc: [vlazni, vlazan, vlazni toaletni, moist, maramice, za kemijski, kemijski wc, campingaz, spremnik, drzac, stalak, osvjezivac]}
+  - {id: hig.vlazni_tp, name: Vlažni toaletni papir, parent: higijena, unit: kom, flags: [non_food], inc: [vlazni toaletni papir, vlazni toalet papir, vlazni toal, vlažni toaletni, toaletni papir vlazni, moist toilet], exc: []}
+  - {id: hig.maramice, name: Papirnate maramice i ručnici, parent: higijena, unit: kom, flags: [non_food], inc: [papirnate maramice, maramice za nos, kuhinjski rucnici, papirnati rucnici, ubrus, salvete], exc: [vlazne]}
+  - {id: hig.sapun, name: Sapun i gel za tuširanje, parent: higijena, unit: l, flags: [non_food, scented], inc: [sapun, tekuci sapun, gel za tusiranje, kupka, tusiranje], exc: [sapunica za perilicu]}
+  - {id: hig.sampon, name: Šampon i regenerator, parent: higijena, unit: l, flags: [non_food, scented], inc: [sampon, regenerator, balzam za kosu, maska za kosu], exc: []}
+  - {id: hig.zubi, name: Njega zubi, parent: higijena, unit: kom, flags: [non_food], inc: [pasta za zube, zubna pasta, cetkica za zube, vodica za usta, konac za zube], exc: []}
+  - {id: hig.deo, name: Dezodoransi, parent: higijena, unit: kom, flags: [non_food, scented], inc: [dezodorans, deo sprej, deo roll, antiperspirant], exc: []}
+  - {id: hig.brijanje, name: Brijanje i depilacija, parent: higijena, unit: kom, flags: [non_food], inc: [brijac, britvice, pjena za brijanje, gel za brijanje, depilacij, vosak trake], exc: []}
+  - {id: hig.ulosci, name: Ulošci i tamponi, parent: higijena, unit: kom, flags: [non_food], inc: [ulosci, dnevni ulosci, tamponi, higijenski ulosci, inkontinencij], exc: []}
+  # --- Kozmetika (non_food)
+  - {id: koz.lice, name: Njega lica, parent: kozmetika, unit: kom, flags: [non_food, scented], inc: [krema za lice, micelarna voda, tonik za lice, serum, maska za lice, cistac lica], exc: []}
+  - {id: koz.tijelo, name: Njega tijela i ruku, parent: kozmetika, unit: kom, flags: [non_food, scented], inc: [losion za tijelo, krema za ruke, krema za tijelo, ulje za tijelo, piling], exc: []}
+  - {id: koz.sunce, name: Zaštita od sunca, parent: kozmetika, unit: kom, flags: [non_food], inc: [zastita od sunca, spf, krema za suncanje, nakon suncanja], exc: []}
+  - {id: koz.makeup, name: Šminka i kosa (styling), parent: kozmetika, unit: kom, flags: [non_food], inc: [ruz, maskara, puder, lak za nokte, boja za kosu, lak za kosu, gel za kosu, pjena za kosu], exc: []}
+  # --- Čišćenje i pranje (non_food)
+  - {id: cis.deterdzent_rublje, name: Deterdžent za rublje, parent: ciscenje, unit: pranje, flags: [non_food, scented], inc: [deterdzent za rublje, prasak za ves, prasak za pranje, tekuci deterdzent, gel za pranje rublja, kapsule za pranje, ariel, persil, faks, bonux, tide, rubel], exc: [posude, sudje, suđe, perilicu posuđa]}
+  - {id: cis.omeksivac, name: Omekšivač, parent: ciscenje, unit: pranje, flags: [non_food, scented], inc: [omeksivac, lenor, silan, ornel], exc: []}
+  - {id: cis.posude_rucno, name: Deterdžent za ručno pranje posuđa, parent: ciscenje, unit: l, flags: [non_food, scented], inc: [deterdzent za posude, deterdzent za suđe, sredstvo za pranje posuda, jar, pur, fairy], exc: [perilic, tablete, kapsule]}
+  - {id: cis.posude_stroj, name: Tablete i sredstva za perilicu posuđa, parent: ciscenje, unit: kom, flags: [non_food], inc: [tablete za perilicu posuda, tablete za suđericu, tablete za sudjericu, kapsule za perilicu posuda, finish, somat, sol za perilicu, sjajilo za perilicu], exc: []}
+  - {id: cis.kupaonica, name: Sredstva za kupaonicu i WC, parent: ciscenje, unit: l, flags: [non_food, scented], inc: [wc sredstvo, sredstvo za wc, domestos, odstranjivac kamenca, sredstvo za kupaonicu, wc gel, wc blok, wc osvjezivac], exc: []}
+  - {id: cis.univerzalno, name: Univerzalna sredstva za čišćenje, parent: ciscenje, unit: l, flags: [non_food, scented], inc: [univerzalno sredstvo, sredstvo za ciscenje, sredstvo za podove, sredstvo za staklo, ajax, cif, krema za ciscenje, izbjeljivac, varikina, dezinficijens], exc: []}
+  - {id: cis.osvjezivaci, name: Osvježivači prostora i auta, parent: ciscenje, unit: kom, flags: [non_food, scented], inc: [osvjezivac, osvjezivac prostora, mirisni stapici, mirisna svijeca, osvjezivac za auto, sonax, auto miris, mirisna jelka], exc: []}
+  - {id: cis.pribor, name: Pribor za čišćenje, parent: ciscenje, unit: kom, flags: [non_food], inc: [spuzva, spuzvice, krpa, krpe, mop, metla, rukavice gumene, vrece za smece, vrećice za smeće], exc: []}
+  # --- Kućanstvo (non_food)
+  - {id: kuc.folije, name: Folije, papir za pečenje i vrećice, parent: kucanstvo, unit: m, flags: [non_food], inc: [alu folija, aluminijska folija, prozirna folija, papir za pecenje, vrecice za zamrzavanje, vrecice za sendvic], exc: []}
+  - {id: kuc.baterije, name: Baterije i žarulje, parent: kucanstvo, unit: kom, flags: [non_food], inc: [baterije, baterija aa, baterija aaa, zarulja, led zarulja], exc: []}
+  # A7: "sonax" de-duplicated — kept in cis.osvjezivaci (measured owner case "SONAX Sprej kava").
+  - {id: kuc.auto, name: Auto njega, parent: kucanstvo, unit: kom, flags: [non_food], inc: [auto kozmetika, tekucina za staklo, antifriz, motorno ulje, sampon za auto, wd-40], exc: []}
+  - {id: kuc.ostalo, name: Ostale kućanske potrepštine, parent: kucanstvo, unit: kom, flags: [non_food], inc: [svijece, cacakalice, upaljac, sibice, vrecice, tanjuri jednokratni, case jednokratne], exc: []}
+  # --- Kućni ljubimci (non_food for human intents)
+  - {id: ljub.psi, name: Hrana za pse, parent: ljubimci, unit: kg, flags: [non_food], inc: [hrana za pse, pas hrana, pedigree, dog food, pseci], exc: []}
+  - {id: ljub.macke, name: Hrana za mačke, parent: ljubimci, unit: kg, flags: [non_food], inc: [hrana za macke, macja hrana, whiskas, felix, cat food, posip za macke], exc: []}
+  - {id: ljub.ostalo, name: Ostalo za ljubimce, parent: ljubimci, unit: kom, flags: [non_food], inc: [hrana za ptice, hrana za ribice, glodavce, igracka za psa], exc: []}
+  # --- Ostalo (A7: non-grocery leaves from RESULTS.md + catch-all; never shown for food intents)
+  # Croatian labels are TODO-CLAUDE (Claude-written); leaf `ostalo` is the Qwen fallback so a
+  # residue item is never forced into a wrong leaf. Its parent is itself by design.
+  - {id: ostalo.duhan, name: Duhan i cigarete, parent: ostalo, unit: kom, flags: [non_food], inc: [cigarete, cigareta, duhan, cigarice], exc: []}  # TODO-CLAUDE: label
+  - {id: ostalo.tisak, name: Tisak i novine, parent: ostalo, unit: kom, flags: [non_food], inc: [novine, casopis, tisak, knjiga, cestitke], exc: []}  # TODO-CLAUDE: label
+  - {id: ostalo.bonovi, name: Bonovi i poklon kartice, parent: ostalo, unit: kom, flags: [non_food], inc: [bon, bonovi, voucher, poklon kartica], exc: []}  # TODO-CLAUDE: label
+  - {id: ostalo.igracke, name: Igračke, parent: ostalo, unit: kom, flags: [non_food], inc: [igracka, igracke, lego, playmobil], exc: []}  # TODO-CLAUDE: label
+  - {id: ostalo, name: Ostalo, parent: ostalo, unit: kom, flags: [non_food], inc: [], exc: []}  # catch-all fallback; TODO-CLAUDE: label
+  # --- Osnovne dopune (A7: sladila + vitamini/dodaci prehrani)
+  - {id: osn.sladila, name: Sladila, parent: osnovne, unit: kg, inc: [sladilo, aspartam, stevia, sacharim], exc: []}  # TODO-CLAUDE: label
+  - {id: osn.vitamini, name: Vitamini i dodaci prehrani, parent: osnovne, unit: kom, inc: [vitamini, vitamin, dodaci prehrani, suplementi], exc: []}  # TODO-CLAUDE: label
