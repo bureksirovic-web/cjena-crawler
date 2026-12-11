@@ -26,8 +26,10 @@ filtered against the allowlist, AND nested structures are projected
 against their own closed schemas read from ``scripts/ai0/schema.json``
 (``pack`` keeps only qty/unit/multipack; ``variant`` keeps only its
 schema keys; list fields keep only entries passing the field's token/
-vocabulary rules — Luna finding on #394, head f6ac0be; scalar fields
-keep only in-vocabulary strings). Prose or unapproved fields nested INSIDE an allowed
+vocabulary rules — Luna finding on #394, head f6ac0be — and ``branch_names``
+entries must additionally be in the approved branch registry
+:data:`APPROVED_BRANCHES`, Luna finding on #394, head d8e48c8; scalar
+fields keep only in-vocabulary strings). Prose or unapproved fields nested INSIDE an allowed
 field are dropped — a self-consistent ``pack`` cannot smuggle a
 ``notes`` key through. Free-text notes and Croatian prose are NOT
 publishable.
@@ -91,6 +93,7 @@ from typing import Any
 from scripts.ai0.validate import VALID_UNITS, batch_sha256
 
 __all__ = [
+    "APPROVED_BRANCHES",
     "DEFAULT_RATE",
     "GATE_THRESHOLD",
     "LOW_CONFIDENCE_BAND",
@@ -109,7 +112,10 @@ __all__ = [
 #: before sampling (Luna finding on #394, head c9110ef).
 #: v4: the Markdown render escapes untrusted chain/category values
 #: (Luna finding on #394, head 3b531aa).
-SAMPLE_REVIEW_VERSION = "4"
+#: v5: ``branch_names`` entries must be members of the approved branch
+#: registry :data:`APPROVED_BRANCHES`, not just valid slugs (Luna
+#: finding on #394, head d8e48c8).
+SAMPLE_REVIEW_VERSION = "5"
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
@@ -145,6 +151,25 @@ PUBLISHABLE_FIELDS: frozenset[str] = frozenset(
         "brand_aliases",
         "branch_names",
         "search_exclusions",
+    }
+)
+
+#: Luna finding on #394 (head d8e48c8): the APPROVED BRANCH REGISTRY.
+#: ``branch_names`` entries used to be checked ONLY as slugs, so a
+#: valid-looking but UNAPPROVED branch name could enter the publishable
+#: output. A branch name is retained only when it is BOTH a valid slug
+#: (validate.py rule 10) AND a member of this closed registry — same
+#: fail-closed closed-vocabulary contract as the bucket-tag enum and the
+#: product-kind enum (schema.json): the registry is seeded with the
+#: branch names the AI-0 pipeline's own fixtures establish as approved
+#: (the projection fixture in test_sample_review.py and the branch-mode
+#: fixture in test_enrich_batch.py); extend it together with the
+#: registry, never silently.
+APPROVED_BRANCHES: frozenset[str] = frozenset(
+    {
+        "zagreb-travnjak-12",
+        "kauflin-zagreb",
+        "kauflin-split",
     }
 )
 
@@ -345,7 +370,9 @@ _SCALAR_WORD_MAX: dict[str, int] = {
 #: the SAME token rules, per field: synonyms/aliases are short tokens
 #: (contract rule 9: ≤3 words, never sentences); search_exclusions are
 #: data-only SINGLE tokens (owner final review); branch names are clean
-#: slugs (validate.py rule 10: ``^[a-z0-9]+(?:-[a-z0-9]+)*$``).
+#: slugs (validate.py rule 10: ``^[a-z0-9]+(?:-[a-z0-9]+)*$``) AND must
+#: be in the approved branch registry :data:`APPROVED_BRANCHES` (Luna
+#: finding on #394, head d8e48c8).
 _LIST_WORD_MAX: dict[str, int] = {
     "synonyms": 3,
     "brand_aliases": 3,
@@ -368,11 +395,18 @@ def _token_ok(value: object, word_max: int) -> bool:
 
 def _list_entry_ok(field: str, entry: object) -> bool:
     """True only when a list entry satisfies its field's rules (Luna
-    finding on #394, head f6ac0be): branch names are valid slugs; every
-    other list field is a token under :func:`_token_ok` with the field's
-    word cap. Invalid entries are dropped; valid ones stay."""
+    finding on #394, head f6ac0be): branch names are valid slugs AND
+    members of the approved branch registry :data:`APPROVED_BRANCHES`
+    (Luna finding on #394, head d8e48c8 — a valid-looking but unapproved
+    slug is dropped); every other list field is a token under
+    :func:`_token_ok` with the field's word cap. Invalid entries are
+    dropped; valid ones stay."""
     if field == "branch_names":
-        return isinstance(entry, str) and bool(_BRANCH_SLUG_RE.match(entry))
+        return (
+            isinstance(entry, str)
+            and bool(_BRANCH_SLUG_RE.match(entry))
+            and entry in APPROVED_BRANCHES
+        )
     word_max = _LIST_WORD_MAX.get(field)
     if word_max is None:
         return False  # an unknown list field fails closed
@@ -425,7 +459,9 @@ def _project_publishable(proposal: Mapping[str, Any] | None) -> dict[str, Any]:
     on #394, head 052e906 — a malformed quantity or prose in an allowed
     key is dropped, not copied through); list fields keep only entries
     passing the field's token/vocabulary rules (Luna finding on #394,
-    head f6ac0be); scalar fields keep only in-vocabulary strings or
+    head f6ac0be) — and ``branch_names`` entries must additionally be in
+    the approved branch registry :data:`APPROVED_BRANCHES` (Luna finding
+    on #394, head d8e48c8); scalar fields keep only in-vocabulary strings or
     null. Free-text notes or
     Croatian prose nested INSIDE an allowed field are dropped — a
     self-consistent ``pack`` cannot smuggle a ``notes`` key through. A

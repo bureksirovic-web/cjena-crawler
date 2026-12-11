@@ -373,6 +373,58 @@ def test_packet_drops_whole_list_when_all_entries_invalid() -> None:
     assert "synonyms" not in pub
 
 
+def test_packet_drops_branch_names_not_in_approved_registry() -> None:
+    """Luna finding on #394 (head d8e48c8): ``branch_names`` entries were
+    checked ONLY as slugs, so a valid-looking but UNAPPROVED branch name
+    could enter the publishable output. Each name must be validated
+    against the approved branch registry (:data:`APPROVED_BRANCHES`)
+    before it is retained: a valid slug that is not in the registry is
+    dropped (fail-closed); an approved name stays."""
+    proposal = {
+        "branch_names": [
+            "zagreb-travnjak-12",  # valid slug, APPROVED — kept
+            "split-vukovar-3",  # valid slug, NOT in the registry — drop
+            "rijeka-korzo-10",  # valid slug, NOT in the registry — drop
+        ],
+    }
+    entry = make_entry("konzum", "mliječni proizvodi", 0.95, "x-12", proposal=proposal)
+    packet = make_packet([entry], rate=1.0, seed=5)
+    pub = json.loads(packet.jsonl)["publishable"]
+    assert pub["branch_names"] == ["zagreb-travnjak-12"]
+    dumped = json.dumps(pub, ensure_ascii=False)
+    assert "split-vukovar-3" not in dumped
+    assert "rijeka-korzo-10" not in dumped
+
+
+def test_packet_drops_whole_branch_names_list_when_none_approved() -> None:
+    """A ``branch_names`` list whose every entry is an unapproved slug
+    (valid-looking, registry-missing) drops out entirely — fail-closed,
+    the same contract as an all-invalid token list."""
+    entry = make_entry(
+        "konzum",
+        "mliječni proizvodi",
+        0.95,
+        "x-13",
+        proposal={"branch_names": ["split-vukovar-3", " Rijeka Korzo 10 "]},
+    )
+    packet = make_packet([entry], rate=1.0, seed=5)
+    pub = json.loads(packet.jsonl)["publishable"]
+    assert "branch_names" not in pub
+
+
+def test_approved_branch_registry_is_a_closed_string_set() -> None:
+    """The approved branch registry is a closed set of strings (the
+    [B25] closed-vocabulary contract, same shape as the bucket-tag
+    registry): extending it is an explicit code change, never silent."""
+    from scripts.ai0.sample_review import APPROVED_BRANCHES
+
+    assert isinstance(APPROVED_BRANCHES, frozenset)
+    assert all(isinstance(name, str) and name.strip() for name in APPROVED_BRANCHES)
+    # The registry must cover the branch name the pipeline's own
+    # projection fixture treats as approved.
+    assert "zagreb-travnjak-12" in APPROVED_BRANCHES
+
+
 def test_packet_malformed_entry_fails_closed() -> None:
     """An entry without a stratum or confidence is a ValueError, never a
     silently dropped item."""
