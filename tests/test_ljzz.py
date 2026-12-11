@@ -220,7 +220,9 @@ def test_index_page_selects_requested_date_latest_timestamp(crawler):
     html = (FIXTURES / "index-20261211.html").read_text(encoding="utf-8")
     entries = crawler.get_index_page(html, datetime.date(2026, 12, 10))
     # 2026-12-10 is the newest date on the saved page; every entry is it.
-    assert all(published == datetime.date(2026, 12, 10) for *_rest, published in entries)
+    assert all(
+        published == datetime.date(2026, 12, 10) for *_rest, published in entries
+    )
     with pytest.raises(ValueError, match="No ljzz price list"):
         crawler.get_index_page(html, datetime.date(2026, 12, 11))
 

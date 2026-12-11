@@ -125,9 +125,7 @@ class LjzzCrawler(BaseCrawler):
     # The stable branch code in a file name, e.g. "P01-PODRUZNICA-..." or
     # "71623616932_P01-PODRUZNICA-...". The code is the branch identity;
     # the town slug after it is metadata only.
-    BRANCH_CODE_PATTERN = re.compile(
-        r"P(\d{2})-PODRUZNICA-[A-Z-]+_", re.IGNORECASE
-    )
+    BRANCH_CODE_PATTERN = re.compile(r"P(\d{2})-PODRUZNICA-[A-Z-]+_", re.IGNORECASE)
 
     # The services lists carry "_USLUGA_" in the file name (measured
     # 2026-12-11 on P03, P07, P19, P20).
@@ -312,9 +310,7 @@ class LjzzCrawler(BaseCrawler):
 
         # branch code -> list of (timestamp, published date, URL, file name,
         # published town label)
-        per_branch: dict[
-            str, list[tuple[int, datetime.date, str, str, str]]
-        ] = {}
+        per_branch: dict[str, list[tuple[int, datetime.date, str, str, str]]] = {}
 
         for panel in soup.select('[role="tabpanel"]'):
             panel_id = panel.get("id") or ""
@@ -384,9 +380,7 @@ class LjzzCrawler(BaseCrawler):
             )
 
         if not entries:
-            raise ValueError(
-                f"No {self.CHAIN} price list for {date:%Y-%m-%d}"
-            )
+            raise ValueError(f"No {self.CHAIN} price list for {date:%Y-%m-%d}")
 
         logger.info(f"Found {len(entries)} Ljekarne Zagrebačke županije price list(s)")
         return entries
