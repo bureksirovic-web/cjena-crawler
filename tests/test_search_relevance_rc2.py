@@ -476,3 +476,31 @@ def test_279_paprika_patterns_match_the_sweep_miss_names():
         assert lexical_match(name), name
     for name in sorted(_PAPRIKA_NEGATIVE):
         assert not lexical_match(name), name
+
+
+def test_279_mljevena_pattern_alone_keeps_the_dot_requirement():
+    """Isolate the mljevena pattern (drop the paprika confound): the full
+    AND negatives above can fail merely for lacking 'paprika', so they never
+    exercise the dot. Here ONLY the mljevena pattern is applied, proving the
+    unanchored 'mlj\\.' stem matches the joined abbreviation but NOT an
+    'mlj'-prefixed word without the dot (MLJEKARA / MLJEKO / MLJEK)."""
+    import re
+
+    from service.listing_queries import fold_name
+    from service.search_relevance import word_patterns
+
+    # patterns[1] is the mljevena pattern; patterns[0] is paprika.
+    mljevena = (
+        word_patterns("paprika mljevena")[1].replace(r"\m", r"\b").replace(r"\M", r"\b")
+    )
+
+    def matches(word: str) -> bool:
+        return bool(re.search(mljevena, fold_name(word)))
+
+    # Recall: joined abbreviation and dotted abbreviations must match.
+    for word in ("SLATKAMLJ.", "MLJ.", "MLJEV.SLAT"):
+        assert matches(word), word
+    # Dot requirement: an 'mlj' prefix WITHOUT a trailing dot must not match,
+    # so MLJEKARA-style dairy names stay negative on this pattern alone.
+    for word in ("MLJEKARA", "MLJEKO", "MLJEK", "MLJEKARA ZDENKA"):
+        assert not matches(word), word
