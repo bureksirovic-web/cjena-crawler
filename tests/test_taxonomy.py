@@ -379,7 +379,7 @@ def test_food_input_classifies_to_food_leaf() -> None:
 
 def test_non_food_retailer_category_rejects_food_leaf() -> None:
     # "SOK" under a KOZMETIKA retailer category must not get pice.sok.
-    assert tx.classify_name("SOK", ("KOZMETIKA",)) is None
+    assert tx.classify_name("SOK", ("KOZMETIKA",)) == "ostalo"
 
 
 def test_food_retailer_category_rejects_non_food_leaf() -> None:
@@ -389,7 +389,7 @@ def test_food_retailer_category_rejects_non_food_leaf() -> None:
 
 def test_sok_za_kosu_with_non_food_retailer_category() -> None:
     # Luna's example: non-food input is not assigned to a food leaf.
-    assert tx.classify_name("SOK ZA KOSU", ("KOZMETIKA",)) is None
+    assert tx.classify_name("SOK ZA KOSU", ("KOZMETIKA",)) == "ostalo"
 
 
 def test_non_food_input_with_non_food_retailer_category() -> None:
@@ -436,12 +436,12 @@ def test_actual_retailer_category_values_from_top10k() -> None:
     assert tx.classify_name("ŠAMPON", ("HRANA;Hrana;SVJEŽI ODJELI",)) is None
     assert tx.classify_name("SOK", ("HLAĐENO I SMRZNUTO;HRANA;Hrana",)) == "pice.sok"
     # Non-food side (verbatim top10k values):
-    assert tx.classify_name("SOK", ("KOZMETIKA;Kozmetika;NEPREHRANA",)) is None
+    assert tx.classify_name("SOK", ("KOZMETIKA;Kozmetika;NEPREHRANA",)) == "ostalo"
     assert (
         tx.classify_name(
             "SOK", ("NEPREHRANA;SREDSTVA ZA ČIŠĆENJE;Sredstva za čišćenje",)
         )
-        is None
+        == "ostalo"
     )
 
 
@@ -471,6 +471,31 @@ def test_real_water_product_names_still_match_pice_voda() -> None:
         tx.classify_name("JAMNIČKA KISELICA GAZIRANA VODA PET 0.5L (12), JAMNICA")
         == "pice.voda"
     )
+
+
+# ---------------------------------------------------------------------------
+# Luna BLOCK review on PR #414 (head c57629b) — findings 1-3.
+# ---------------------------------------------------------------------------
+
+
+def test_unmatched_non_food_uses_catch_all_but_food_does_not() -> None:
+    assert tx.classify_name("NEPOZNATI PROIZVOD", ("KOZMETIKA",)) == "ostalo"
+    assert tx.classify_name("NEPOZNATI PROIZVOD", ("HRANA",)) is None
+
+
+def test_pet_food_has_its_own_gate_class() -> None:
+    # Pet food stays non_food for human intents, but must only be assigned
+    # inside a pet-food retailer category rather than generic HRANA/NEPREHRANA.
+    assert tx.classify_name("PEDIGREE GOVEDINA", ("HRANA",)) is None
+    assert tx.classify_name("PEDIGREE GOVEDINA", ("NEPREHRANA",)) is None
+    assert tx.classify_name("PEDIGREE GOVEDINA", ("HRANA ZA LJUBIMCE",)) == "ljub.psi"
+    assert tx.classify_name("WHISKAS PILETINA", ("KUĆNI LJUBIMCI",)) == "ljub.macke"
+    assert tx.classify_name("NEPOZNATI PROIZVOD", ("HRANA ZA LJUBIMCE",)) is None
+
+
+def test_vitamins_are_gated_as_non_food() -> None:
+    assert tx.classify_name("VITAMIN C 1000 MG", ("HRANA",)) is None
+    assert tx.classify_name("VITAMIN C 1000 MG", ("KOZMETIKA",)) == "osn.vitamini"
 
 
 def test_voda_lemma_does_not_over_match_unrelated_words() -> None:

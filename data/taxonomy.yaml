@@ -192,9 +192,9 @@ leaves:
   - {id: kuc.auto, name: Auto njega, parent: kucanstvo, unit: kom, flags: [non_food], inc: [auto kozmetika, tekucina za staklo, antifriz, motorno ulje, sampon za auto, wd-40], exc: []}
   - {id: kuc.ostalo, name: Ostale kućanske potrepštine, parent: kucanstvo, unit: kom, flags: [non_food], inc: [svijece, cacakalice, upaljac, sibice, vrecice, tanjuri jednokratni, case jednokratne], exc: []}
   # --- Kućni ljubimci (non_food for human intents)
-  - {id: ljub.psi, name: Hrana za pse, parent: ljubimci, unit: kg, flags: [non_food], inc: [hrana za pse, pas hrana, pedigree, dog food, pseci], exc: []}
-  - {id: ljub.macke, name: Hrana za mačke, parent: ljubimci, unit: kg, flags: [non_food], inc: [hrana za macke, macja hrana, whiskas, felix, cat food, posip za macke], exc: []}
-  - {id: ljub.ostalo, name: Ostalo za ljubimce, parent: ljubimci, unit: kom, flags: [non_food], inc: [hrana za ptice, hrana za ribice, glodavce, igracka za psa], exc: []}
+  - {id: ljub.psi, name: Hrana za pse, parent: ljubimci, unit: kg, flags: [non_food, pet_food], inc: [hrana za pse, pas hrana, pedigree, dog food, pseci], exc: []}
+  - {id: ljub.macke, name: Hrana za mačke, parent: ljubimci, unit: kg, flags: [non_food, pet_food], inc: [hrana za macke, macja hrana, whiskas, felix, cat food, posip za macke], exc: []}
+  - {id: ljub.ostalo, name: Ostalo za ljubimce, parent: ljubimci, unit: kom, flags: [non_food, pet_food], inc: [hrana za ptice, hrana za ribice, glodavce, igracka za psa], exc: []}
   # --- Ostalo (A7: non-grocery leaves from RESULTS.md + catch-all; never shown for food intents)
   # Croatian labels are TODO-CLAUDE (Claude-written); leaf `ostalo` is the Qwen fallback so a
   # residue item is never forced into a wrong leaf. Its parent is itself by design.
@@ -205,4 +205,4 @@ leaves:
   - {id: ostalo, name: Ostalo, parent: ostalo, unit: kom, flags: [non_food], inc: [], exc: []}  # catch-all fallback; TODO-CLAUDE: label
   # --- Osnovne dopune (A7: sladila + vitamini/dodaci prehrani)
   - {id: osn.sladila, name: Sladila, parent: osnovne, unit: kg, inc: [sladilo, aspartam, stevia, sacharim], exc: []}  # TODO-CLAUDE: label
-  - {id: osn.vitamini, name: Vitamini i dodaci prehrani, parent: osnovne, unit: kom, inc: [vitamini, vitamin, dodaci prehrani, suplementi], exc: []}  # TODO-CLAUDE: label
+  - {id: osn.vitamini, name: Vitamini i dodaci prehrani, parent: osnovne, unit: kom, flags: [non_food], inc: [vitamini, vitamin, dodaci prehrani, suplementi], exc: []}  # TODO-CLAUDE: label

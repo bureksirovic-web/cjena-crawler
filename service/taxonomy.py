@@ -47,7 +47,7 @@ TAXONOMY_PATH = _REPO_ROOT / "data" / "taxonomy.yaml"
 ALLOWED_UNITS: frozenset[str] = frozenset({"kg", "l", "kom", "pranje", "list", "m"})
 
 # Leaf flags (contract + taxonomy header comment).
-ALLOWED_FLAGS: frozenset[str] = frozenset({"non_food", "scented"})
+ALLOWED_FLAGS: frozenset[str] = frozenset({"non_food", "pet_food", "scented"})
 
 # The catch-all leaf: empty `inc` by design (Qwen/manual fallback).
 CATCH_ALL_LEAF_ID = "ostalo"
@@ -335,17 +335,26 @@ NON_FOOD_RETAILER_CATEGORIES = frozenset(
         "ambalaza",
     }
 )
+PET_FOOD_RETAILER_CATEGORIES = frozenset(
+    {
+        "hrana za ljubimce",
+        "hrana za kucne ljubimce",
+        "kucni ljubimci",
+    }
+)
 
 
 def _retailer_gate(
     retailer_categories: Sequence[str] | None,
 ) -> str | None:
-    """Return "food", "non_food", or None (gate open) for a retailer coarse
-    category list. None/empty input leaves the gate open. Each element may be
-    a single coarse category or the retailer's raw ";"-delimited compound
-    string (e.g. "HRANA;Hrana;PAKIRANA HRANA I PIĆE"); every ";"-separated
-    token is folded and tested, mirroring the measured prototype
-    (scripts-cat/classify.py)."""
+    """Return a gate class or None (gate open) for retailer categories.
+
+    Pet food is separate from both human food and general non-food: a pet-food
+    leaf must not be claimed by a generic non-food category, nor rejected as
+    human food. None/empty input and conflicting category classes leave the
+    gate open. Each element may be a single coarse category or a raw
+    ";"-delimited compound string.
+    """
     if not retailer_categories:
         return None
     folded: set[str] = set()
@@ -356,6 +365,9 @@ def _retailer_gate(
                 folded.add(f)
     non_food = bool(folded & NON_FOOD_RETAILER_CATEGORIES)
     food = bool(folded & FOOD_RETAILER_CATEGORIES)
+    pet_food = bool(folded & PET_FOOD_RETAILER_CATEGORIES)
+    if pet_food and not food and not non_food:
+        return "pet_food"
     if non_food and not food:
         return "non_food"
     if food and not non_food:
@@ -478,8 +490,9 @@ def classify_name(
 ) -> str | None:
     """Best leaf for a product name: the longest matched inc phrase wins
     (taxonomy header: "longer match wins"); ties break to file order.
-    Returns the leaf id, or None when nothing matches — the consumer then
-    falls back to the catch-all `ostalo`.
+    Returns the leaf id, or the non-food catch-all ``ostalo`` when no leaf
+    matches and the gate permits a general non-food result. Returns None for
+    a food or pet-food gate when no matching leaf is available.
 
     `retailer_categories` (the retailer coarse category list) applies the
     contract's hard food/non-food gate (docs/contracts/categories.md): a
@@ -489,13 +502,30 @@ def classify_name(
     is open (pre-round-8 behaviour)."""
     gate = _retailer_gate(retailer_categories)
     folded = fold_name(name)
+    leaves = get_taxonomy().all_leaves()
+    # A pet-food marker (for example, a Pedigree/Whiskas brand) is decisive:
+    # it must not fall through to a human-food leaf merely because the name
+    # also names a meat flavour. In an explicitly human/general-non-food
+    # retailer category it is rejected; ungated matching lets the pet leaf
+    # compete on its own rather than leaking to a human-food leaf.
+    has_pet_food_match = any(
+        "pet_food" in leaf.flags and matches_leaf(leaf, name) for leaf in leaves
+    )
+    if has_pet_food_match and gate in {"food", "non_food"}:
+        return None
     best: tuple[int, int] | None = None
     best_id: str | None = None
-    for order, leaf in enumerate(get_taxonomy().all_leaves()):
-        # Hard gate: reject leaves on the wrong side of food vs non-food.
+    for order, leaf in enumerate(leaves):
+        # Hard gate: pet food is distinct from human food and general
+        # non-food, even though it remains non_food for human intents.
+        is_pet_food = "pet_food" in leaf.flags
+        if has_pet_food_match and not is_pet_food:
+            continue
         if gate == "food" and "non_food" in leaf.flags:
             continue
-        if gate == "non_food" and "non_food" not in leaf.flags:
+        if gate == "non_food" and ("non_food" not in leaf.flags or is_pet_food):
+            continue
+        if gate == "pet_food" and not is_pet_food:
             continue
         # exc = veto: any exc phrase at a word boundary rejects the leaf.
         if any(_phrase_at_word_boundary(p, folded) for p in leaf.exc):
@@ -508,4 +538,8 @@ def classify_name(
         key = (-max(hits), order)
         if best is None or key < best:
             best, best_id = key, leaf.id
-    return best_id
+    if best_id is not None:
+        return best_id
+    if gate not in {"food", "pet_food"}:
+        return CATCH_ALL_LEAF_ID
+    return None
