@@ -17,7 +17,7 @@ Queues
    duplicate (e.g. an absent/inconsistent ``UNIQUE(chain_id, code)``) can
    never emit two rows for one store; the deterministic winner is ONE WHOLE
    source row — the most complete one (more non-empty ``address``/``city``
-   fields wins; empty string counts as missing), ties broken by ``address``
+   fields wins; whitespace-only counts as missing), ties broken by ``address``
    then ``city`` — so ``address`` and ``city`` are never mixed across
    duplicate records. Stores whose ``code`` is NULL/empty carry no name to
    clean: they are skipped and counted in the return value
@@ -54,11 +54,12 @@ of the group's source rows: ``ean``/``brand`` are the sorted distinct
 non-empty values joined with ",". ``unit``/``quantity`` fall back from the
 chain listing (``chain_products``) to the product master (``products``) —
 the source value is cleaned first and the master value is used only when
-the cleaned source is absent — and are emitted ONLY when the group has one
-unambiguous (unit, quantity) pair; otherwise both are null and
-``unit_quantity_pairs`` preserves the sorted list of pairs that ACTUALLY
-occurred, so no unit/quantity combination that never existed is ever
-suggested. ``brand`` aggregates BOTH the chain listing's brand and the
+the cleaned source is absent — and are emitted ONLY when every row of the
+group agrees on one (unit, quantity) pair; otherwise both are null and
+``unit_quantity_pairs`` preserves the sorted list of the pairs that
+ACTUALLY occurred — including a (null, null) pair for rows lacking both —
+so no unit/quantity combination that never existed is ever suggested and
+no listing lacking a pair is hidden. ``brand`` aggregates BOTH the chain listing's brand and the
 product-master brand (placeholder brands "no brand"/"nema brend"/""/"-"
 count as absent), so a master brand is never discarded just because a
 source brand is present; ``category`` is the chain's ``chains.category``.
@@ -126,17 +127,19 @@ LEFT JOIN public.products p ON p.id = cp.product_id
 # The ORDER BY is a TOTAL order on the projected columns so that keeping the
 # first row per (chain, store) in extract() is deterministic AND picks ONE
 # WHOLE source row as the winner: completeness first (more non-empty
-# address/city wins — empty string counts as missing), then address, then
-# city. Ranking the fields independently (the old sort) could combine an
-# address from one duplicate record with a city from another (Luna FIX).
+# address/city wins — BTRIM'd, so whitespace-only counts as missing), then
+# address, then city. Ranking the fields independently (the old sort) could
+# combine an address from one duplicate record with a city from another, and
+# ranking on the raw value (the old NULLIF without BTRIM) treated a
+# whitespace-only address/city as complete (Luna FIX).
 _STORE_QUERY = """
 SELECT c.code AS chain, s.code AS store, s.address, s.city
 FROM public.stores s
 JOIN public.chains c ON c.id = s.chain_id
 ORDER BY c.code, s.code,
-         (CASE WHEN NULLIF(s.address, '') IS NOT NULL THEN 1 ELSE 0 END
-          + CASE WHEN NULLIF(s.city, '') IS NOT NULL THEN 1 ELSE 0 END) DESC,
-         NULLIF(s.address, '') NULLS LAST, NULLIF(s.city, '') NULLS LAST
+         (CASE WHEN NULLIF(BTRIM(s.address), '') IS NOT NULL THEN 1 ELSE 0 END
+          + CASE WHEN NULLIF(BTRIM(s.city), '') IS NOT NULL THEN 1 ELSE 0 END) DESC,
+         NULLIF(BTRIM(s.address), '') NULLS LAST, NULLIF(BTRIM(s.city), '') NULLS LAST
 """
 
 
@@ -254,8 +257,11 @@ def _add_row(group: _ProductGroup, row: Any) -> None:
     # occurred in this source row; the two fields are no longer aggregated
     # independently, which could emit combinations that never existed (e.g.
     # unit "L,kg" next to quantity "1,5" suggesting an "L"->"5" pairing).
-    if unit is not None or quantity is not None:
-        group.pairs.add((unit, quantity))
+    # The pair is preserved EVEN WHEN BOTH ARE ABSENT (Luna FIX): a group
+    # with one known pair plus rows lacking both is no longer treated as
+    # unambiguous, so the flat fields are emitted only when every row
+    # agrees.
+    group.pairs.add((unit, quantity))
     # Luna FIX (#357): aggregate BOTH valid brand sources per row (the chain
     # listing's brand AND the product-master brand) before deduplicating. The
     # old COALESCE-style pick discarded the product-master brand whenever a
@@ -334,8 +340,12 @@ async def extract(conn: asyncpg.Connection, out_path: Path) -> dict[str, Any]:
                 {
                     "chain": row["chain"],
                     "store": store,
-                    "address": row["address"],
-                    "city": row["city"],
+                    # Luna FIX (#357): emit CLEANED address/city (stripped;
+                    # whitespace-only becomes None), matching the BTRIM-based
+                    # completeness ranking, so unusable context is never sent
+                    # downstream.
+                    "address": _clean(row["address"]),
+                    "city": _clean(row["city"]),
                 }
             )
 
@@ -346,7 +356,9 @@ async def extract(conn: asyncpg.Connection, out_path: Path) -> dict[str, Any]:
         ean = _joined(group.eans)
         brand = _joined(group.brands)
         # Luna FIX (#357): the flat unit/quantity fields are emitted ONLY
-        # when the group has one unambiguous (unit, quantity) pair; otherwise
+        # when every row of the group agrees on one (unit, quantity) pair
+        # (rows lacking both contribute a (null, null) pair, so a group with
+        # one known pair plus missing rows is NOT unambiguous); otherwise
         # both are null and the actual pairs are preserved in
         # ``unit_quantity_pairs`` (sorted, deterministic). This removes any
         # suggestion of a unit/quantity combination that never existed.

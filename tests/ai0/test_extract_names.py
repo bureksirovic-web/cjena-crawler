@@ -319,6 +319,76 @@ def scratch_db_product_fallbacks():
         deprovision(prov)
 
 
+@pytest.fixture
+def scratch_db_mixed_pairs():
+    """One (chain, raw_name) group with a KNOWN pair plus a row lacking both.
+
+    Luna FIX (#357) finding 2: the group ``MixedPair`` has one row with
+    unit/quantity ('L'/'1') and one row with neither. The flat unit/quantity
+    fields must NOT appear unambiguous (that would hide the row lacking
+    them); the missing pair is preserved instead.
+    """
+    require_local_postgres()
+    prov = provision_scratch(with_schema=True)
+    try:
+        _pg(SEED_SQL, database=prov.database)
+        _pg(
+            """
+            INSERT INTO chains (code, category) VALUES ('mixco', 'grocery');
+            INSERT INTO chain_products
+                (chain_id, product_id, code, name, brand, category, unit, quantity)
+            VALUES
+                ((SELECT id FROM chains WHERE code = 'mixco'), NULL, 'm1',
+                 'MixedPair', NULL, NULL, 'L', '1'),
+                ((SELECT id FROM chains WHERE code = 'mixco'), NULL, 'm2',
+                 'MixedPair', NULL, NULL, NULL, NULL);
+            """,
+            database=prov.database,
+        )
+        _pg(
+            f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {prov.role}",
+            database=prov.database,
+        )
+        yield prov
+    finally:
+        deprovision(prov)
+
+
+@pytest.fixture
+def scratch_db_whitespace_store_context():
+    """Stores whose address/city are whitespace-only (Luna FIX #357 f1).
+
+    K77 has two rows: one with whitespace-only address/city and one with real
+    values — the whitespace row must NOT rank as complete (BTRIM), so the real
+    row wins. W99's only address is whitespace, so the emitted address must be
+    cleaned to None, not the raw "   ".
+    """
+    require_local_postgres()
+    prov = provision_scratch(with_schema=True)
+    try:
+        _pg(SEED_SQL, database=prov.database)
+        _pg(
+            "ALTER TABLE public.stores DROP CONSTRAINT stores_chain_id_code_key",
+            database=prov.database,
+        )
+        _pg(
+            """
+            INSERT INTO stores (chain_id, code, address, city) VALUES
+                ((SELECT id FROM chains WHERE code = 'konzum'), 'K77', '   ', '   '),
+                ((SELECT id FROM chains WHERE code = 'konzum'), 'K77', 'Ilica 1', 'Zagreb'),
+                ((SELECT id FROM chains WHERE code = 'lidl'), 'W99', '   ', NULL);
+            """,
+            database=prov.database,
+        )
+        _pg(
+            f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {prov.role}",
+            database=prov.database,
+        )
+        yield prov
+    finally:
+        deprovision(prov)
+
+
 def run_extract(dsn: str, out_path: Path) -> dict[str, Any]:
     async def go() -> dict[str, Any]:
         conn = await asyncpg.connect(dsn)
@@ -398,7 +468,9 @@ def test_product_rows(scratch_db, tmp_path: Path) -> None:
             "ean": None,
             "unit": None,
             "quantity": None,
-            "unit_quantity_pairs": None,
+            # Luna FIX (#357): the single row lacks both unit and quantity,
+            # so the (missing) pair is preserved rather than dropped.
+            "unit_quantity_pairs": [[None, None]],
             # "no brand" is a placeholder -> brand absent.
             "brand": None,
             "category": "grocery",
@@ -506,7 +578,45 @@ def test_unit_quantity_pairs_not_independently_aggregated(
     lidl = [r for r in rows if r["chain"] == "lidl"][0]
     assert lidl["unit"] is None
     assert lidl["quantity"] is None
-    assert lidl["unit_quantity_pairs"] is None
+    # Luna FIX (#357): the single lidl row lacks both, so the missing pair is
+    # preserved (not dropped to None).
+    assert lidl["unit_quantity_pairs"] == [[None, None]]
+
+
+def test_flat_fields_suppressed_when_some_rows_lack_pair(
+    scratch_db_mixed_pairs, tmp_path: Path
+) -> None:
+    # Luna FIX (#357) finding 2: a group with one known pair (L/1) PLUS a row
+    # lacking both must NOT emit flat unit/quantity as if unambiguous — that
+    # would hide the listing lacking them. The missing pair is preserved, so
+    # the flat fields are null and both pairs are listed.
+    out_path = tmp_path / "queue.jsonl"
+    run_extract(scratch_db_mixed_pairs.dsn, out_path)
+    rows = read_jsonl(out_path)
+    mix = [r for r in rows if r["chain"] == "mixco"][0]
+    assert mix["unit"] is None
+    assert mix["quantity"] is None
+    # Sorted deterministically: the (missing) pair sorts before ("L","1").
+    assert mix["unit_quantity_pairs"] == [[None, None], ["L", "1"]]
+
+
+def test_whitespace_store_context_not_ranked_complete(
+    scratch_db_whitespace_store_context, tmp_path: Path
+) -> None:
+    # Luna FIX (#357) finding 1: whitespace-only address/city must not rank
+    # as complete (the query BTRIMs before ranking), and the emitted
+    # address/city are cleaned. K77's whitespace duplicate must lose to the
+    # real row; W99's only whitespace address is cleaned to None.
+    out_path = tmp_path / "queue.jsonl"
+    result = run_extract(scratch_db_whitespace_store_context.dsn, out_path)
+    rows = read_jsonl(Path(result["store_path"]))
+    k77 = [r for r in rows if r["store"] == "K77"]
+    assert len(k77) == 1
+    assert k77[0]["address"] == "Ilica 1"
+    assert k77[0]["city"] == "Zagreb"
+    w99 = [r for r in rows if r["store"] == "W99"]
+    assert len(w99) == 1
+    assert w99[0]["address"] is None  # whitespace cleaned to None, not "   "
 
 
 def test_extract_tolerates_missing_chains_category_column(
