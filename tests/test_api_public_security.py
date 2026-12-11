@@ -202,7 +202,10 @@ def test_client_key_trust(
             "headers": [(key.encode(), value.encode()) for key, value in headers],
         }
     )
-    assert v2._client_key(request) == expected
+    # RC5-T1 (#290): _client_key now returns (key, is_signed_ssr); these
+    # cases set no SSR secret, so the key is element [0] and the trust
+    # boundary under test is unchanged.
+    assert v2._client_key(request)[0] == expected
 
 
 def test_client_key_ipv6_keyed_by_64_prefix(monkeypatch):
@@ -219,7 +222,9 @@ def test_client_key_ipv6_keyed_by_64_prefix(monkeypatch):
 
     def key_for(peer):
         request = Request({"type": "http", "client": (peer, 1), "headers": []})
-        return v2._client_key(request)
+        # RC5-T1 (#290): _client_key returns (key, is_signed_ssr); no SSR
+        # proof is present, so the key is element [0].
+        return v2._client_key(request)[0]
 
     # Same /64 (first four groups) -> one key; IPv4 unchanged.
     assert key_for("2001:db8::1") == key_for("2001:db8::abcd") == "2001:db8::"
