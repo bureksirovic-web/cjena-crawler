@@ -158,6 +158,18 @@ class PivacCrawler(BaseCrawler):
             and data.get("unit_price") is None
             and is_pivac_piece_placeholder(data.get("product") or "", quantity)
         ):
+            # cjena-hr #801: log the garbage we refuse to propagate as
+            # authoritative — a placeholder NETO on an egg piece-sold row is
+            # normalized to "1" (one purchasable piece at the published price);
+            # debug level keeps the 1.7M-row daily crawl quiet while ops can
+            # still see every rewrite.
+            logger.debug(
+                "cjena-crawler#228/#801: egg piece-sold row %r — placeholder "
+                "NETO quantity %r is not an authoritative pack size; "
+                "normalizing to '1' (per-piece price)",
+                data.get("product") or "",
+                quantity,
+            )
             return "1"
         return quantity
 
