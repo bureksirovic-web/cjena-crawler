@@ -44,8 +44,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 from service import osm_geo  # noqa: E402
 
-RUN = Path("/home/tomi/Research/jobs/2026-12-06-cjena-hr/real-user-sweep-20261210/runs/20261210")
-TOWNS = Path("/home/tomi/Research/jobs/2026-12-06-cjena-hr/real-user-sweep-20261210/towns.csv")
+RUN = Path(
+    "/home/tomi/Research/jobs/2026-12-06-cjena-hr/real-user-sweep-20261210/runs/20261210"
+)
+TOWNS = Path(
+    "/home/tomi/Research/jobs/2026-12-06-cjena-hr/real-user-sweep-20261210/towns.csv"
+)
 
 
 def load_polygons(osm_path: Path) -> dict[str, list]:
@@ -85,7 +89,9 @@ def town_municipality(lat, lon, polys, bboxes):
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--osm", default=Path("/mnt/e/cjena/opendata/osm/extract.json"))
-    ap.add_argument("--run", default=RUN, help="sweep run dir with pairs.csv/stores.csv")
+    ap.add_argument(
+        "--run", default=RUN, help="sweep run dir with pairs.csv/stores.csv"
+    )
     ap.add_argument("--out", default=Path("evidence/rc1-osm-313/metric.json"))
     args = ap.parse_args()
 
@@ -93,7 +99,11 @@ def main() -> int:
     bboxes = {name: bbox_of(rings) for name, rings in polys.items()}
 
     # Store municipality from the assignment artifact (reuses the data script).
-    artifact = json.loads((Path(__file__).resolve().parent.parent.parent / "data/osm_municipality.json").read_text())
+    artifact = json.loads(
+        (
+            Path(__file__).resolve().parent.parent.parent / "data/osm_municipality.json"
+        ).read_text()
+    )
     store_muni = {k: v["municipality"] for k, v in artifact["assignment"].items()}
 
     # Town centroids + municipality.
@@ -130,7 +140,9 @@ def main() -> int:
             continue
         key = (tm, sm)
         if key not in adj_cache:
-            adj_cache[key] = osm_geo.polygons_adjacent(polys[tm], polys[sm], osm_geo.ADJACENCY_TOL_DEG)
+            adj_cache[key] = osm_geo.polygons_adjacent(
+                polys[tm], polys[sm], osm_geo.ADJACENCY_TOL_DEG
+            )
         adjacent = adj_cache[key]
         if tm == sm:
             resolved_same += 1
