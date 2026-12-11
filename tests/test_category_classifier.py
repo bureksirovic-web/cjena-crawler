@@ -37,6 +37,7 @@ def test_category_regressions(leaves, name, leaf, categories):
         ("Nektarina", "Hrana", "voce.ostalo"),
         ("Čokolada s rižom", "Hrana", "sl.cokolada"),
         ("Sok", "SREDSTVA ZA ČIŠĆENJE", None),
+        ("LEGO set", "Bezalkoholna pića", None),
         ("Toaletni papir", "Hrana", None),
         ("Toaletni papir", "Hrana;Proizvodi za kućanstvo", "hig.toaletni_papir"),
         ("Sok", "Hrana;Proizvodi za kućanstvo", "pice.sok"),

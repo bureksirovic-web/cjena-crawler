@@ -8,7 +8,14 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 
 _FOOD = frozenset(
-    {"hrana", "pice", "pakirana hrana i pice", "svjezi odjeli", "hladeno i smrznuto"}
+    {
+        "hrana",
+        "pice",
+        "bezalkoholna pica",
+        "pakirana hrana i pice",
+        "svjezi odjeli",
+        "hladeno i smrznuto",
+    }
 )
 _NON_FOOD = frozenset(
     {
