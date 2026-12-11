@@ -22,8 +22,9 @@ projected at TWO levels (Luna finding 2 on #394): top-level keys are
 filtered against the allowlist, AND nested structures are projected
 against their own closed schemas read from ``scripts/ai0/schema.json``
 (``pack`` keeps only qty/unit/multipack; ``variant`` keeps only its
-schema keys; list fields keep only string entries; scalar fields keep
-only strings). Prose or unapproved fields nested INSIDE an allowed
+schema keys; list fields keep only entries passing the field's token/
+vocabulary rules — Luna finding on #394, head f6ac0be; scalar fields
+keep only in-vocabulary strings). Prose or unapproved fields nested INSIDE an allowed
 field are dropped — a self-consistent ``pack`` cannot smuggle a
 ``notes`` key through. Free-text notes and Croatian prose are NOT
 publishable.
@@ -71,6 +72,7 @@ from __future__ import annotations
 import json
 import math
 import random
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
@@ -234,7 +236,9 @@ def _schema() -> dict[str, Any]:
 # Top-level keys are filtered against PUBLISHABLE_FIELDS; nested values
 # are filtered against their own closed shapes, read from schema.json:
 # ``pack``/``variant`` keep only their schema keys, list fields keep only
-# string entries, scalar fields keep only strings (or null). Anything
+# entries passing the field's token/vocabulary rules (Luna finding on
+# #394, head f6ac0be), scalar fields keep only in-vocabulary strings (or
+# null). Anything
 # else nested inside an allowed field is prose and is dropped.
 _LIST_FIELDS: frozenset[str] = frozenset(
     {"synonyms", "brand_aliases", "branch_names", "search_exclusions"}
@@ -276,8 +280,9 @@ def _nested_value_ok(sub_key: str, sub_value: Any, types: list[str]) -> bool:
             json_type in ("number", "integer") and isinstance(sub_value, bool)
         ):
             if json_type == "string":
-                words = sub_value.split()
-                if not words or len(words) > 3:
+                # The shared token rule (contract rule 9), then the
+                # closed unit set (validate.py rule 3).
+                if not _token_ok(sub_value, 3):
                     return False
                 if sub_key == "unit" and sub_value not in VALID_UNITS:
                     return False
@@ -298,6 +303,42 @@ _SCALAR_WORD_MAX: dict[str, int] = {
     "brand": 3,
     "category": 3,
 }
+#: Luna finding on #394 (head f6ac0be): LIST entries are validated with
+#: the SAME token rules, per field: synonyms/aliases are short tokens
+#: (contract rule 9: ≤3 words, never sentences); search_exclusions are
+#: data-only SINGLE tokens (owner final review); branch names are clean
+#: slugs (validate.py rule 10: ``^[a-z0-9]+(?:-[a-z0-9]+)*$``).
+_LIST_WORD_MAX: dict[str, int] = {
+    "synonyms": 3,
+    "brand_aliases": 3,
+    "search_exclusions": 1,
+}
+_BRANCH_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def _token_ok(value: object, word_max: int) -> bool:
+    """The shared token rule (contract rule 9 / [B25]): a non-empty
+    string, free of markup characters (HTML/markdown/URL syntax), within
+    ``word_max`` words. Used by scalar fields, nested string values and
+    list entries alike — one rule set, applied per field."""
+    if not isinstance(value, str) or not value.strip():
+        return False
+    if any(ch in value for ch in _MARKUP_CHARS) or "://" in value:
+        return False
+    return len(value.split()) <= word_max
+
+
+def _list_entry_ok(field: str, entry: object) -> bool:
+    """True only when a list entry satisfies its field's rules (Luna
+    finding on #394, head f6ac0be): branch names are valid slugs; every
+    other list field is a token under :func:`_token_ok` with the field's
+    word cap. Invalid entries are dropped; valid ones stay."""
+    if field == "branch_names":
+        return isinstance(entry, str) and bool(_BRANCH_SLUG_RE.match(entry))
+    word_max = _LIST_WORD_MAX.get(field)
+    if word_max is None:
+        return False  # an unknown list field fails closed
+    return _token_ok(entry, word_max)
 
 
 def _scalar_value_ok(key: str, value: object, schema: dict[str, Any]) -> bool:
@@ -320,20 +361,20 @@ def _scalar_value_ok(key: str, value: object, schema: dict[str, Any]) -> bool:
         if not isinstance(types, list):
             types = [types] if isinstance(types, str) else []
         return "null" in types
-    if not isinstance(value, str) or not value.strip():
-        return False
     if key == "product_kind":
+        if not isinstance(value, str):
+            return False
         kinds = schema["properties"]["product_kind"]["enum"]
         return value in kinds and value != "ambiguous"
     if key == "staple_bucket_tag":
+        if not isinstance(value, str):
+            return False
         tags = schema["properties"]["staple_bucket_tag"]["enum"]
         return value in tags
     cap = _SCALAR_WORD_MAX.get(key)
     if cap is None:
         return False  # an unknown scalar field fails closed
-    if any(ch in value for ch in _MARKUP_CHARS) or "://" in value:
-        return False
-    return len(value.split()) <= cap
+    return _token_ok(value, cap)
 
 
 def _project_publishable(proposal: Mapping[str, Any] | None) -> dict[str, Any]:
@@ -344,8 +385,10 @@ def _project_publishable(proposal: Mapping[str, Any] | None) -> dict[str, Any]:
     ``pack``/``variant`` keep only their schema.json keys WHOSE VALUES
     satisfy the schema type AND the scalar content rules (Luna finding
     on #394, head 052e906 — a malformed quantity or prose in an allowed
-    key is dropped, not copied through); list fields keep only string
-    entries; scalar fields keep only strings or null. Free-text notes or
+    key is dropped, not copied through); list fields keep only entries
+    passing the field's token/vocabulary rules (Luna finding on #394,
+    head f6ac0be); scalar fields keep only in-vocabulary strings or
+    null. Free-text notes or
     Croatian prose nested INSIDE an allowed field are dropped — a
     self-consistent ``pack`` cannot smuggle a ``notes`` key through. A
     field whose value has the wrong shape entirely is dropped too
@@ -376,7 +419,10 @@ def _project_publishable(proposal: Mapping[str, Any] | None) -> dict[str, Any]:
         elif key in _LIST_FIELDS:
             if not isinstance(value, list):
                 continue
-            entries = [entry for entry in value if isinstance(entry, str)]
+            # Luna finding on #394 (head f6ac0be): each entry is validated
+            # against the field's token/vocabulary rules; invalid entries
+            # are dropped (fail-closed), valid ones stay.
+            entries = [entry for entry in value if _list_entry_ok(key, entry)]
             if entries:
                 projected[key] = entries
         elif key in _SCALAR_FIELDS:

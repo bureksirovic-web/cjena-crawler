@@ -324,6 +324,53 @@ def test_packet_keeps_valid_scalar_fields() -> None:
     assert pub["staple_bucket_tag"] == "milk"
 
 
+def test_packet_drops_invalid_list_entries() -> None:
+    """Luna finding on #394 (head f6ac0be): list fields copied any string
+    unchanged — prose/markup entries in synonyms, brand_aliases,
+    search_exclusions or branch_names must be dropped per-entry (the
+    same token/vocabulary rules as the scalar fields), keeping the valid
+    ones."""
+    proposal = {
+        "synonyms": [
+            "veš",  # valid single token
+            "trajno",  # valid single token
+            "odličan proizvod za cijelu obitelj",  # 5 words — prose, drop
+            "<b>mlijeko</b>",  # markup — drop
+            42,  # non-string — drop
+        ],
+        "brand_aliases": ["Dalekovo", "dalekovo d.o.o. za uvoz i izvoz"],  # 2nd: prose
+        "search_exclusions": ["sok", "okusni sok za cijelu obitelj"],  # 2nd: 5 words
+        "branch_names": [
+            "zagreb-travnjak-12",  # valid slug
+            "Zagreb Travnjak",  # not a slug — drop
+            "zagreb//travnjak",  # invalid slug chars — drop
+        ],
+    }
+    entry = make_entry("konzum", "mliječni proizvodi", 0.95, "x-10", proposal=proposal)
+    packet = make_packet([entry], rate=1.0, seed=5)
+    pub = json.loads(packet.jsonl)["publishable"]
+    assert pub["synonyms"] == ["veš", "trajno"]
+    assert pub["brand_aliases"] == ["Dalekovo"]
+    assert pub["search_exclusions"] == ["sok"]
+    assert pub["branch_names"] == ["zagreb-travnjak-12"]
+    assert "odličan" not in json.dumps(pub, ensure_ascii=False)
+    assert "<b>" not in json.dumps(pub, ensure_ascii=False)
+
+
+def test_packet_drops_whole_list_when_all_entries_invalid() -> None:
+    """A list whose every entry fails drops out entirely (fail-closed)."""
+    entry = make_entry(
+        "konzum",
+        "mliječni proizvodi",
+        0.95,
+        "x-11",
+        proposal={"synonyms": ["savršena fraza za obitelj", "<i>x</i>"]},
+    )
+    packet = make_packet([entry], rate=1.0, seed=5)
+    pub = json.loads(packet.jsonl)["publishable"]
+    assert "synonyms" not in pub
+
+
 def test_packet_malformed_entry_fails_closed() -> None:
     """An entry without a stratum or confidence is a ValueError, never a
     silently dropped item."""
