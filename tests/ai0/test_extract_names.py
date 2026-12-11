@@ -202,6 +202,44 @@ def scratch_db_listing_categories_no_chain_category():
 
 
 @pytest.fixture
+def scratch_db_null_product_name():
+    """Scratch DB where ``chain_products.name`` can be NULL, with NULL rows.
+
+    Luna FIX (#357) finding on head d88372a: chain_products.name is NOT NULL
+    in the repo schema, but a NULL name makes raw_name None, and sorted()
+    over the group keys crashes with TypeError once one chain holds both a
+    None-named and a non-None-named row (measured: '<' not supported
+    between 'str' and 'NoneType'). This fixture drops the constraint and
+    seeds TWO NULL-named rows into konzum, which already has 'Mlijeko' —
+    the exact crash shape. The rows are skipped and counted, and the
+    surviving output must be byte-identical to the base seed.
+    """
+    require_local_postgres()
+    prov = provision_scratch(with_schema=True)
+    try:
+        _pg(SEED_SQL, database=prov.database)
+        _pg(
+            "ALTER TABLE public.chain_products ALTER COLUMN name DROP NOT NULL",
+            database=prov.database,
+        )
+        _pg(
+            """
+            INSERT INTO chain_products (chain_id, product_id, code, name, brand, category, unit, quantity) VALUES
+                ((SELECT id FROM chains WHERE code = 'konzum'), NULL, 'k_null1', NULL, NULL, NULL, NULL, NULL),
+                ((SELECT id FROM chains WHERE code = 'konzum'), NULL, 'k_null2', NULL, NULL, NULL, NULL, NULL);
+            """,
+            database=prov.database,
+        )
+        _pg(
+            f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {prov.role}",
+            database=prov.database,
+        )
+        yield prov
+    finally:
+        deprovision(prov)
+
+
+@pytest.fixture
 def scratch_db_numeric_source_quantity():
     """Scratch DB whose ``chain_products.quantity`` is NUMERIC, not VARCHAR.
 
@@ -836,6 +874,28 @@ def test_numeric_source_quantity_drift_preserves_rows_and_keys(
     run_extract(scratch_db_numeric_source_quantity.dsn, drifted_path)
     assert read_jsonl(base_path) == read_jsonl(drifted_path)
     assert read_jsonl(base_path)  # non-empty: the comparison is meaningful
+
+
+def test_null_product_names_skipped_and_counted(
+    scratch_db, scratch_db_null_product_name, tmp_path: Path
+) -> None:
+    # Luna FIX (#357) finding on head d88372a: a NULL chain_products.name
+    # makes raw_name None; sorted() over the group keys then crashes with
+    # TypeError once one chain holds both a None-named and a non-None-named
+    # row (measured on this fixture shape). Usable-name rows must survive
+    # untouched (raw value, unchanged key formula) and unusable rows must be
+    # skipped and counted per-source-row, mirroring stores_skipped_no_code.
+    # Red before the fix: extract() raises TypeError on this fixture.
+    base_path = tmp_path / "base.jsonl"
+    null_path = tmp_path / "with_nulls.jsonl"
+    base_result = run_extract(scratch_db.dsn, base_path)
+    null_result = run_extract(scratch_db_null_product_name.dsn, null_path)
+    assert null_result["products_skipped_no_name"] == 2
+    assert null_result["products"] == base_result["products"]
+    # The NULL-named rows contribute nothing: output is byte-identical to
+    # the base seed, so no key/aggregate drift and no "None"-string collision
+    # (row_key(None, chain) hashes the same as the literal name "None").
+    assert read_jsonl(base_path) == read_jsonl(null_path)
 
 
 def test_store_rows_match_expected_jsonl(scratch_db, tmp_path: Path) -> None:

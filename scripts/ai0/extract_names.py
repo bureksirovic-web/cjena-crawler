@@ -338,10 +338,11 @@ def _joined(values: set[str]) -> str | None:
 async def extract(conn: asyncpg.Connection, out_path: Path) -> dict[str, Any]:
     """Write both work queues; READ-ONLY, idempotent.
 
-    Returns ``{"products": <rows>, "stores": <rows>, "store_path": <path>}``.
-    Running twice against the same database produces byte-identical files
-    (groups and aggregate sets are sorted; files are truncated, not
-    appended).
+    Returns ``{"products": <rows>, "products_skipped_no_name": <rows>,
+    "stores": <rows>, "stores_skipped_no_code": <rows>,
+    "store_path": <path>}``. Running twice against the same database
+    produces byte-identical files (groups and aggregate sets are sorted;
+    files are truncated, not appended).
     """
     out_path = Path(out_path)
     store_path = out_path.with_name(f"{out_path.stem}.stores.jsonl")
@@ -352,7 +353,19 @@ async def extract(conn: asyncpg.Connection, out_path: Path) -> dict[str, Any]:
         )
         product_query = _PRODUCT_QUERY_TEMPLATE.format(category_expr=category_expr)
         groups: dict[tuple[str, str], _ProductGroup] = {}
+        # Luna FIX (#357): chain_products.name is NOT NULL in the repo schema,
+        # but a NULL/blank name would crash the sorted() below (TypeError:
+        # '<' not supported between 'str' and 'NoneType' once one chain has
+        # both kinds of row) and row_key(None, chain) would collide with the
+        # literal name "None" (same sha256 of "chain|None"). Skip and count
+        # such rows per-source-row, mirroring stores_skipped_no_code. The raw
+        # value is kept untouched for the surviving rows (ticket spec:
+        # key = sha256(chain|raw_name)), so existing output is unchanged.
+        products_skipped_no_name = 0
         async for row in conn.cursor(product_query):
+            if _clean(row["raw_name"]) is None:
+                products_skipped_no_name += 1
+                continue
             group_id = (row["chain"], row["raw_name"])
             group = groups.get(group_id)
             if group is None:
@@ -452,6 +465,7 @@ async def extract(conn: asyncpg.Connection, out_path: Path) -> dict[str, Any]:
     )
     return {
         "products": len(product_rows),
+        "products_skipped_no_name": products_skipped_no_name,
         "stores": len(stores),
         "stores_skipped_no_code": stores_skipped,
         "store_path": str(store_path),
@@ -487,6 +501,10 @@ def main() -> None:
 
     result = asyncio.run(go())
     print(f"products: {result['products']} -> {args.out}")
+    if result["products_skipped_no_name"]:
+        print(
+            f"products skipped (no usable name): {result['products_skipped_no_name']}"
+        )
     print(f"stores: {result['stores']} -> {result['store_path']}")
 
 
