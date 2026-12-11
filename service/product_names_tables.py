@@ -21,10 +21,13 @@ Contract (ticket cr#294):
   are rejected with a clear ``ValueError`` naming the offending key;
 * CACHED — parsed results live in a module-level cache keyed by path +
   file size + mtime, so repeated loads do not re-read unchanged files; a
-  cache hit returns the SAME object. Size is part of the key because a
-  file can be rewritten while retaining its mtime (Luna FIX on #361);
-  a same-size rewrite with a restored mtime is not detected — accepted
-  trade-off, the tables are operator-curated and tiny.
+  cache hit returns the SAME object, and its mappings are read-only
+  proxies (``types.MappingProxyType``): mutation raises ``TypeError``,
+  so a caller cannot leak changes into later loads (Luna FIX on #361).
+  Size is part of the key because a file can be rewritten while
+  retaining its mtime; a same-size rewrite with a restored mtime is not
+  detected — accepted trade-off, the tables are operator-curated and
+  tiny.
 
 TSV format rules: lines starting with ``#`` are comments and are
 skipped; the first non-comment line may be a header row whose first
@@ -44,6 +47,7 @@ import logging
 import threading
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 from typing import Mapping
 
 logger = logging.getLogger(__name__)
@@ -82,7 +86,12 @@ _cache: dict[
 
 @dataclass(frozen=True)
 class NameTables:
-    """The parsed name tables; treat every mapping as read-only.
+    """The parsed name tables; every mapping is a read-only proxy.
+
+    The mapping fields are ``types.MappingProxyType`` views (Luna FIX on
+    #361): mutating one raises ``TypeError``, so a caller cannot alter a
+    cached table and leak the change into later loads. ``keep_case`` is
+    an immutable ``frozenset``.
 
     ``abbrev`` maps an abbreviation token to its expansion;
     ``abbrev_examples`` records the optional example (traceability)
@@ -223,8 +232,9 @@ def load_tables(data_dir: Path | None = None) -> NameTables:
     log line (never an exception); a present file with duplicate keys or
     empty expansions/fields raises ``ValueError``. Results are cached by
     path + size + mtime: an unchanged file is parsed at most once, and a cache
-    hit returns the SAME :class:`NameTables` object. Treat the returned
-    mappings as read-only.
+    hit returns the SAME :class:`NameTables` object. The returned
+    mappings are read-only proxies (``types.MappingProxyType``):
+    mutating one raises ``TypeError``.
     """
     directory = DEFAULT_DATA_DIR if data_dir is None else Path(data_dir).resolve()
     key = (directory, tuple(_file_stamp(directory, stem) for stem in TABLE_FILES))
@@ -261,12 +271,19 @@ def load_tables(data_dir: Path | None = None) -> NameTables:
         _missing_warning(chain_tags_path)
         chain_tags = {}
 
+    # Luna FIX on #361: wrap the mappings in read-only proxies before
+    # caching. ``NameTables`` is frozen, which prevents attribute
+    # REBINDING but not dict mutation; a plain dict would let a caller
+    # mutate the cached object and leak the change into every later
+    # cache hit. ``MappingProxyType`` is a zero-copy read-only view:
+    # mutation raises ``TypeError``. ``keep_case`` is already an
+    # immutable ``frozenset``.
     tables = NameTables(
-        abbrev=abbrev,
-        abbrev_examples=examples,
-        diacritics=diacritics,
+        abbrev=MappingProxyType(abbrev),
+        abbrev_examples=MappingProxyType(examples),
+        diacritics=MappingProxyType(diacritics),
         keep_case=keep_case,
-        chain_tags=chain_tags,
+        chain_tags=MappingProxyType(chain_tags),
     )
     with _lock:
         _cache[key] = tables

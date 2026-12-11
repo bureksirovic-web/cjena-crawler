@@ -302,3 +302,40 @@ def test_relative_data_dir_cache_key_survives_cwd_change(tmp_path):
         assert second is not first
     finally:
         os.chdir(original_cwd)
+
+
+# ---------------------------------------------------------------------------
+# Luna VERDICT FIX on PR #361 (head ca4bd75): cached tables must be immutable
+# ---------------------------------------------------------------------------
+
+
+def test_cached_mappings_are_read_only_and_mutation_does_not_leak(tmp_path):
+    """A caller must not be able to mutate a cached table in place.
+
+    Luna finding: ``NameTables`` is ``@dataclass(frozen=True)``, which
+    prevents attribute REBINDING but not dict mutation — the mapping
+    fields were plain ``dict``s, so ``t.abbrev["HACK"] = "yes"`` mutated
+    the cached object and leaked into every later ``load_tables()`` cache
+    hit for the same key. The mappings are now read-only proxies
+    (``types.MappingProxyType``): mutation raises ``TypeError`` and a
+    later load is unaffected.
+
+    Red-pin: against ca4bd75 the mutation succeeds silently (plain dict),
+    ``pytest.raises(TypeError)`` fails, and the leaked key would show up
+    in a subsequent cache hit.
+    """
+    data = _valid_dir(tmp_path)
+    ntt.reset_cache()
+    t1 = ntt.load_tables(data)
+
+    # (a) every mapping field rejects mutation with TypeError.
+    for field in ("abbrev", "abbrev_examples", "diacritics", "chain_tags"):
+        mapping = getattr(t1, field)
+        with pytest.raises(TypeError):
+            mapping["HACK"] = "yes"  # type: ignore[index]
+
+    # (b) a later load is unaffected: no leaked key, cache identity kept.
+    t2 = ntt.load_tables(data)
+    assert t2 is t1
+    assert "HACK" not in t1.abbrev
+    assert "HACK" not in t2.abbrev
