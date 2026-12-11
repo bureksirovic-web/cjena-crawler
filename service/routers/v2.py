@@ -1014,13 +1014,15 @@ def _unit_price_base_unit(
 # nor the division), or — on the pivac supplier feed only (cjena-hr #801's
 # family) — when the quantity column is a placeholder fraction (cjena-hr
 # #222: a kom quantity below 1, including a published zero), or — #801
-# round 2 (PR #251) — on the pivac EGG family, when the quantity column is
-# the documented placeholder shape even after adapter normalization: the
-# #229 "1" per-piece marker, fractions, zeros, or junk parsing to <= 1
-# (the name's tray notation scopes the rule; a quantity above 1 states a
-# real count and keeps the name-first corroboration). Retail chains
-# keep the #482/#173 name-first doctrine: a junk quantity column does not
-# silence a name-proven pack. A MISSING quantity is not a placeholder: the
+# rounds 2-3 (PR #251) — on the pivac EGG family (the name carries egg tray
+# notation), for ANY quantity value: the feed's price column is the per-egg
+# price (#45 signature) and its NETO column is the placeholder encoding, so
+# no quantity value (the #229 "1" marker, fractions, zeros, junk, a count
+# above 1, or nothing at all) states whether the price is per egg or per
+# tray — only the supplier row's own independent unit price proves the
+# scale. Retail chains keep the #482/#173 name-first doctrine: a junk
+# quantity column does not silence a name-proven pack. On NON-egg rows a
+# MISSING quantity is not a placeholder: the
 # #482 name-first doctrine still trusts the name when the retailer
 # publishes no quantity at all, and an agreeing name+quantity pair is
 # itself corroboration (no contradiction fires).
@@ -1051,35 +1053,6 @@ def _quantity_is_placeholder(raw: str | None, unit: str | None) -> bool:
     return q < 1.0
 
 
-def _pivac_egg_quantity_is_placeholder(raw: str | None) -> bool:
-    """True when a pivac EGG row's quantity is the documented placeholder.
-
-    cjena-hr #801 round 2 (PR #251): the pivac supplier feed encodes egg
-    pack sizes as NETO fractions below 1 (raw "0,01", count/100 "0,1"), and
-    the #229 adapter normalizes per-piece egg rows to quantity "1" — neither
-    states a pack size, so the name's count token is the only size evidence
-    and any division asserts an unproven scale. A quantity of exactly 1 is
-    the adapter's normalized per-piece marker: publishing price / 1 would
-    preserve the misleading per-unit figure the issue is about (and price /
-    the name count would fabricate the per-egg division). Junk quantities
-    that parse to a number <= 1 ("1 kg" on a counted row) fail the same
-    way. A quantity above 1 states a real count and keeps the #482
-    name-first corroboration (the #266 goldens); a MISSING quantity is not
-    a placeholder — absence leaves the name-first doctrine intact, exactly
-    as in _quantity_is_placeholder.
-    """
-    if not raw:
-        return False
-    m = _QTY_NUM_RE.match(raw.strip())
-    if m is None:
-        return False
-    try:
-        q = float(m.group(1).replace(",", "."))
-    except ValueError:
-        return False
-    return q <= 1.0
-
-
 def _scale_unproven(
     rows: list[dict[str, Any]],
     head_quantity: str | None,
@@ -1101,8 +1074,8 @@ def _scale_unproven(
     no such proof exists AND the pivac supplier feed's placeholder quantity
     shape (#222) stands unchallenged, a NAME-derived pack is contradicted
     by a supplier row's independent unit price, or — on the pivac supplier
-    feed's EGG family (#801 round 2, PR #251) — the quantity column is the
-    documented placeholder shape even after the adapter's normalization.
+    feed's EGG family (#801 rounds 2-3, PR #251) — the row simply lacks
+    that proof: no quantity value on an egg row states the price scale.
 
     The proof is tied to the supplier row (Luna review FIX on PR #251):
     only rows whose own price IS ``min_price`` can prove the scale of
@@ -1114,10 +1087,12 @@ def _scale_unproven(
     A base_quantity of 1 needs no proof on non-egg rows: the division is
     the identity and publishes the supplier row's own price, so there is
     no scale to fabricate (#245/#248 per-piece rows land here). The pivac
-    EGG family is the exception (cjena-hr #801 round 2, PR #251): there the
-    quantity column is the placeholder encoding itself, so an identity
-    division would only preserve the misleading per-unit figure — egg rows
-    fail closed unless a supplier row proves the scale.
+    EGG family is the exception (cjena-hr #801 rounds 2-3, PR #251): there
+    the price column is the per-egg price and the quantity column is the
+    placeholder encoding itself, so an identity division would only
+    preserve the misleading per-unit figure and a count above 1 would only
+    restate the tray size — egg rows fail closed unless a supplier row
+    proves the scale, whatever the quantity says.
 
     The placeholder-quantity trigger is scoped to the pivac supplier feed
     (cjena-hr #801's family): a kom quantity below 1 there is a mis-parsed
@@ -1125,11 +1100,13 @@ def _scale_unproven(
     #801 fabrication. Retail chains keep the #482/#173 name-first doctrine:
     a junk quantity column does not silence a name-proven pack (the #173
     "named piece count wins" rows and the #266 goldens publish price /
-    count). The egg-family rule extends the same fail-closed logic to the
-    documented placeholder shapes that survive adapter normalization:
-    quantity "1" (the #229 per-piece marker), fractions, published zeros,
-    and junk parsing to <= 1 — detected from the row's own quantity/name,
-    never from a normalized value alone.
+    count). The egg-family rule goes further (#801 rounds 2-3): on an egg
+    row NO quantity value proves the price scale, so the row fails closed
+    absent the supplier proof above — the #229 "1" marker, fractions,
+    published zeros and junk (round 2), a count above 1 that restates the
+    tray size without proving the price covers the tray (round 3), and a
+    missing quantity alike. The family is scoped by the name's tray
+    notation (pivac_egg_tray_count), never by a normalized value alone.
 
     The unit-price contradiction only fails a NAME-derived pack closed
     (``source`` name / name-slash): that is the #801 claim under test. A
@@ -1142,10 +1119,10 @@ def _scale_unproven(
     """
     if base_quantity <= 0:
         return True
-    # cjena-hr #801 round 2 (PR #251): scope the egg family by the name's
+    # cjena-hr #801 rounds 2-3 (PR #251): scope the egg family by the name's
     # tray notation — the same evidence the #229 adapter normalization used
-    # — so a normalized "1" (or any placeholder shape) on an egg row is
-    # detected even AFTER normalization, per the row's source quantity/name.
+    # — so an egg row is detected even AFTER normalization, per the row's
+    # source quantity/name, whatever the normalized value says.
     egg_feed = (
         chain_code == "pivac" and pivac_egg_tray_count(head_name or "") is not None
     )
@@ -1189,12 +1166,18 @@ def _scale_unproven(
         # fail closed rather than pick a side.
         contradicted = True
     # No independent proof. Does the row's own data actively contradict it?
-    # cjena-hr #801 round 2 (PR #251): on the pivac EGG family the quantity
-    # column is the placeholder encoding itself (raw fractions, count/100,
-    # and the #229-normalized "1" marker), so absent the supplier proof
-    # above, a quantity stating no pack size fails the row closed. The
-    # identity exemption is skipped for egg rows for exactly this reason.
-    if egg_feed and _pivac_egg_quantity_is_placeholder(head_quantity):
+    # cjena-hr #801 rounds 2-3 (PR #251): on the pivac EGG family the price
+    # column is the per-egg price (#45 signature) and the NETO column is the
+    # placeholder encoding itself (raw fractions, count/100, the #229-
+    # normalized "1" marker), so absent the supplier proof above NO quantity
+    # value states whether the price is per egg or per tray: fractions and
+    # the "1" marker state no pack size at all (round 2), and a count above
+    # 1 states a tray COUNT without proving the price covers the tray
+    # (round 3 — price / 10 is the same fabricated division as price / 1).
+    # The tray notation proves the pack SIZE, never the price SCALE. Every
+    # egg row therefore fails closed unless the proof above released it;
+    # the identity exemption is skipped for egg rows for the same reason.
+    if egg_feed:
         return True
     # The #222 placeholder shape is the pivac supplier feed's signature
     # (cjena-hr #801's family): retail quantity columns stay under the
@@ -1536,10 +1519,10 @@ def _aggregate_chains(
             # WHOLE pack's price. When the row's own data does not prove that
             # scale (no independent unit price AND a contradicted
             # name-derived pack, or — on pivac — a placeholder quantity, or
-            # — on pivac eggs — the documented placeholder shape surviving
-            # adapter normalization), fail closed: publish the headline
-            # price with no per-unit normalisation rather than a fabricated
-            # one.
+            # — on pivac eggs — any quantity value, since the feed prices
+            # eggs per piece and only an independent unit price proves the
+            # scale), fail closed: publish the headline price with no
+            # per-unit normalisation rather than a fabricated one.
             if _scale_unproven(
                 rows,
                 head["quantity"],

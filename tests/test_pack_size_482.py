@@ -437,6 +437,10 @@ def test_count_products_label_per_kom(client_factory):
         ("60071", "pivac", {"quantity": "0,01"}, 1, False),
         ("60071", "pivac", {"quantity": "1 kg"}, 10, False),
         ("60071", "pivac", {"unit": "PAK"}, 10, False),
+        # cjena-hr #801 round 3 (PR #251, Luna finding): a quantity ABOVE 1
+        # states a tray count, not the price scale — the feed's price column
+        # is the per-egg price, so price / 10 is the same unproven division.
+        ("60071", "pivac", {"quantity": "10"}, 10, False),
         # Retail rows keep the #482/#173 name-first doctrine: the gate is
         # scoped to the pivac supplier feed's egg family only.
         ("60071", "kaufland", {}, 1, True),

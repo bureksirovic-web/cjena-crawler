@@ -127,14 +127,35 @@ def test_pack_row_with_count_over_100_neto_publishes_no_unit_price(aggregate):
 # ---------------------------------------------------------------------------
 
 
-def test_agreeing_quantity_still_normalises(aggregate):
-    # Healthy row: name and retailer quantity AGREE (10 kom), no unit price
-    # published — the #482 name-first doctrine stands, no disagreement fires.
+def test_quantity_above_one_on_pivac_egg_fails_closed_without_proof(aggregate):
+    # cjena-hr #801 round 3 (PR #251, Luna finding): a quantity ABOVE 1 does
+    # not prove the scale either. The pivac egg feed's price column is the
+    # PER-EGG price (#45 fallback signature: unit_price falls back to the
+    # price) and its NETO column is the placeholder encoding; a quantity of
+    # 10 states a tray COUNT, not that the price covers the tray. price / 10
+    # would fabricate the per-egg division just like price / 1 did — the two
+    # readings ("10 eggs for 2.45 €" vs "2.45 € per egg") are indistinguishable
+    # from the row alone. The tray notation proves the pack SIZE, never the
+    # price SCALE: only the supplier row's own independent unit price proving
+    # the division (the 60090 pattern, 0.25 ~= 2.45/10) proves it. So EVERY
+    # pivac egg row fails closed unless such proof exists — quantity value
+    # included, excluded, missing or agreeing with the name.
     cp = _cp(1, "JAJA M 10 komada*XYZ", "10", "KOM")
     row = _run(aggregate, cp, _row(1, "2.45"))
     assert row["min_price"] == pytest.approx(2.45)
     assert row["base_quantity"] == pytest.approx(10)
-    assert row["unit_price_min"] == pytest.approx(0.245)
+    assert row["unit_price_min"] is None
+
+
+def test_missing_quantity_on_non_egg_row_keeps_name_first(aggregate):
+    # The #482 name-first doctrine survives for rows WITHOUT egg tray
+    # notation: a MISSING quantity is not a placeholder, the name alone is
+    # trusted evidence, and the division proceeds (round-3 boundary: the
+    # strict proof requirement is scoped to the pivac EGG family only).
+    cp = _cp(1, "SPAGHETTE 3 KOM", None, "KOM")
+    row = _run(aggregate, cp, _row(1, "4.50"))
+    assert row["base_quantity"] == pytest.approx(3)
+    assert row["unit_price_min"] == pytest.approx(1.5)
 
 
 def test_independent_unit_price_agreeing_proves_scale(aggregate):
@@ -195,15 +216,18 @@ def test_supplier_row_own_unit_price_still_proves_scale(aggregate):
     assert row["unit_price_min"] == pytest.approx(0.45)
 
 
-def test_missing_quantity_keeps_name_first_doctrine(aggregate):
-    # BOUNDARY (#482 doctrine, unchanged by #801): a MISSING quantity is not
-    # a placeholder — the name alone is the trusted evidence and the division
-    # proceeds. The #801 family always publishes a NETO value, so the
-    # reported defect is covered; see fix-801-scale-report.md.
+def test_missing_quantity_on_pivac_egg_fails_closed(aggregate):
+    # Round-3 extension of the strict proof requirement: even a MISSING
+    # quantity fails an egg row closed. The name's tray notation states the
+    # pack size but not the price scale (the feed prices eggs per piece), so
+    # price / 10 off the name token is the same unproven division as before.
+    # (The #801 family always publishes a NETO value, so this shape is
+    # hypothetical; the doctrine for NON-egg rows is pinned by
+    # test_missing_quantity_on_non_egg_row_keeps_name_first above.)
     cp = _cp(1, "JAJA M 10/1", None, "KOM")
     row = _run(aggregate, cp, _row(1, "4.50"))
     assert row["base_quantity"] == pytest.approx(10)
-    assert row["unit_price_min"] == pytest.approx(0.45)
+    assert row["unit_price_min"] is None
 
 
 def test_mass_fractions_are_not_placeholders(aggregate):
