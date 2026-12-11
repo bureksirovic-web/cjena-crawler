@@ -362,3 +362,31 @@ odnosno za podatke do 16.11.2026. temeljem NN 75/2025.
 Pročišćeni CSV podaci o proizvodima
 ([`enrichment/products.csv`](enrichment/products.csv))
 dostupni su pod [CC BY-NC-SA licencom](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+### Scratch category batches (#406)
+
+Set `CJENA_CATEGORY_SCRATCH_DSN` to an isolated PostgreSQL database named
+`cjena_scratchdb_<pid>_<rand>` with the matching `public.products` IDs.
+Use the reviewed taxonomy YAML and a UTF-8 snapshot CSV with the header
+`product_id,name,retailer_category,off_tags`. Separate merged retailer categories
+and OFF tags with semicolons. Supply the reviewed OFF tag-to-leaf YAML mapping
+with `--off-map`; without it, the batch uses rules. The two evaluation JSON
+files map product IDs to expected leaf IDs (or `null` for quarantine). Freeze
+the reference labels before tuning and keep the disjoint holdout labels out of
+tuning.
+
+```bash
+uv run -m scripts.ai0.category_batch init
+uv run -m scripts.ai0.category_batch build --taxonomy taxonomy.yaml \
+  --source products.csv --reference reference.json --holdout holdout.json
+uv run -m scripts.ai0.category_batch rollback 2
+```
+
+Each successful build prints and stores its counts and evaluation digests.
+It atomically activates a complete snapshot of the supplied rows and rejects
+any labelled case that was correct in the previous batch and is now wrong.
+Read the current snapshot through `product_category_active` and
+`product_category_quarantine_active`. For rollback, pass the batch ID that must
+still be active. Rolling back the first batch restores an empty snapshot.
+All assignments start unreviewed. Production DDL is a separate operator review
+and needs-admin operation.
