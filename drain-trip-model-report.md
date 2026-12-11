@@ -126,8 +126,19 @@ properties`).
 - No Croatian UI text; no .pnpm-store.
 - gh writes only bureksirovic-web/*; never pushed to origin.
 
+## Full-suite run (bonus check)
+
+`uv run pytest -q` on this branch: **1 failed, 2822 passed, 5 skipped**
+(32:11). The single failure, `tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original`,
+is PRE-EXISTING on base `771baad` (verified by running it in a throwaway
+worktree of the base commit — same failure): the live cjena-hr towns
+register gained a `status` column beyond the known additive `non_spatial`
+(cjena-hr#747 / ce32b538), a data-drift signal unrelated to this diff.
+Filed as a finding for the orchestrator; not fixed here (test file is owned
+globally by tests/* but the fix needs a re-evaluated towns-117 snapshot).
+
 ## Blockers
 
-None. (No DB-backed verification run: local rig has no cjena test DB by
-default — the fixture FakePool path is the repo's documented deterministic
-standard for this endpoint; CI runs the DB-backed suite.)
+None for this PR. (No DB-backed verification run: local rig has no cjena
+test DB by default — the fixture FakePool path is the repo's documented
+deterministic standard for this endpoint; CI runs the DB-backed suite.)
