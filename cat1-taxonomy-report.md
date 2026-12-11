@@ -165,4 +165,15 @@ sanctioned merge-commit sync: `git fetch gh && git merge gh/main --no-verify --n
 conflict was `CHANGELOG.md`, resolved keeping all entries (my two taxonomy entries + main's #409
 entry). Merge commit `f79e622` pushed fast-forward (`1e877a4..f79e622`, no force). Post-merge
 checks re-run green: taxonomy tests 25 passed, ruff check all passed, ty all passed. PR back to
-MERGEABLE; CI run for head `f79e622` in progress at time of writing.
+MERGEABLE.
+
+## CI verification (final)
+
+- Head `f79e622` (merge sync): CI **success** — build, gitleaks, pip-audit.
+- Head `1b5fb49` (this report's prior docs commit): CI **success** — run **48844677184**:
+  build (3.13, ubuntu-24.04) success, gitleaks success, pip-audit success.
+- Post-merge local checks re-run green on the merged tree: `uv run pytest tests/test_taxonomy.py -q`
+  → 25 passed; `uv run --frozen ruff check` → all passed; `uv run --frozen ty check` → all passed.
+
+The head advances only with docs-only report commits after `1b5fb49`; code content is identical
+from `1e877a4` onward (plus main's `4c29b6e` via the merge).
