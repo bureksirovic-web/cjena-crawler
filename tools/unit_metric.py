@@ -14,6 +14,15 @@ on its own line so the numbers stay comparable:
 - ``multipack_count`` (new): the name carries an ``N/1`` retail pack marker
   (N >= 2) and ``base_quantity`` equals the SINGLE name size — the feed
   quantity has not been multiplied by the pack count yet (epic #266 RC3-T1).
+- ``unit≠leaf`` (crawler#411, CAT-9): the parsed unit disagrees with the
+  taxonomy v1 leaf default unit (service/leaf_units.py). Reported as its
+  OWN counter line beside the metric lines — the original metric and its
+  gate stay comparable (amendment-1 pattern). Rows without a leaf
+  assignment or with a missing/unrecognised unit are SKIPPED and counted,
+  never flagged and never guessed. The flag never overwrites a unit
+  (pack-unit-price contract rule 5): hr#1568 comment 7626005523 refuted a
+  pack defect for the &go row (EAN 3838471026543, kava.napitak in kg) —
+  the arithmetic is right; the residual surfaces as this column.
 
 Amendments (Astra, via #281):
 1. The gate uses the UNROUNDED rate and exits 1 when the rate exceeds
@@ -34,9 +43,16 @@ import collections
 import json
 import os
 import re
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from service.leaf_units import check_unit_vs_leaf  # noqa: E402
 
 # Coverage baseline of the 2026-12-10 replay: 9566 judged of 11041 priced rows
 # = 86.64 % (skipped: 1440 multipack-name rows, 37 missing-unit rows).
@@ -193,6 +209,42 @@ def _coverage(rows: Rows) -> dict[str, Any]:
     }
 
 
+def unit_leaf_counts(rows: Rows) -> dict[str, Any]:
+    """unit≠leaf counter (crawler#411, CAT-9): flagged vs agreeing rows
+    and the skipped counts (no leaf assignment, missing unit, unknown
+    unit). Rows are SKIPPED, never guessed; nothing is overwritten."""
+    flagged = agrees = 0
+    skipped_no_leaf = skipped_no_unit = skipped_unknown_unit = 0
+    examples: list[str] = []
+    for (ean, ch), (product, chain) in rows.items():
+        name = chain.get("name") or product.get("name")
+        unit = chain.get("unit") or product.get("unit")
+        chk = check_unit_vs_leaf(name, unit)
+        if chk.status == "flagged":
+            flagged += 1
+            if len(examples) < 4:
+                examples.append(
+                    f"{ch}:{ean} '{(name or '')[:40]}' leaf {chk.leaf_id} "
+                    f"(unit {chk.leaf_unit}) vs parsed {chk.parsed_unit}"
+                )
+        elif chk.status == "agrees":
+            agrees += 1
+        elif chk.status == "skipped_no_leaf":
+            skipped_no_leaf += 1
+        elif chk.status == "skipped_no_unit":
+            skipped_no_unit += 1
+        elif chk.status == "skipped_unknown_unit":
+            skipped_unknown_unit += 1
+    return {
+        "flagged": flagged,
+        "agrees": agrees,
+        "skipped_no_leaf": skipped_no_leaf,
+        "skipped_no_unit": skipped_no_unit,
+        "skipped_unknown_unit": skipped_unknown_unit,
+        "examples": examples,
+    }
+
+
 def _pass(rows: Rows, *, multipack: bool) -> dict[str, Any]:
     cnt: collections.Counter[str] = collections.Counter()
     ex: dict[str, list[str]] = collections.defaultdict(list)
@@ -220,7 +272,8 @@ def measure(
     max_rate: float,
     coverage_baseline: float = COVERAGE_BASELINE_PCT,
 ) -> dict[str, Any]:
-    """Both metric lines, coverage and the two gates over one row map."""
+    """Both metric lines, the unit≠leaf column (crawler#411), coverage
+    and the two gates over one row map."""
     original = _pass(rows, multipack=False)
     with_multipack = _pass(rows, multipack=True)
     coverage = _coverage(rows)
@@ -230,6 +283,9 @@ def measure(
         "coverage": coverage,
         "original": original,
         "with_multipack_count": with_multipack,
+        # crawler#411 (CAT-9): the unit≠leaf column — a counter line, NOT
+        # part of either gate (the metric lines stay comparable).
+        "unit_leaf": unit_leaf_counts(rows),
         "gate": {
             "max_rate_pct": max_rate,
             "rate_pct": original["rate_pct"],
@@ -301,6 +357,17 @@ def main(argv: list[str] | None = None) -> int:
         f"with multipack_count: {with_multipack['defects']}/{result['rows']} "
         f"defects, unrounded rate {with_multipack['rate_pct']:.4f} % "
         f"({_kinds(with_multipack['by_kind'])})"
+    )
+    ul = result["unit_leaf"]
+    ul_judged = ul["flagged"] + ul["agrees"]
+    ul_skipped = (
+        ul["skipped_no_leaf"] + ul["skipped_no_unit"] + ul["skipped_unknown_unit"]
+    )
+    print(
+        f"unit≠leaf: {ul['flagged']} flagged of {ul_judged} judged "
+        f"(skipped {ul_skipped}: no-leaf {ul['skipped_no_leaf']}, "
+        f"no-unit {ul['skipped_no_unit']}, "
+        f"unknown-unit {ul['skipped_unknown_unit']})"
     )
     print(
         f"gate: rate {gate['rate_pct']:.4f} % <= --max-rate {gate['max_rate_pct']} % "
