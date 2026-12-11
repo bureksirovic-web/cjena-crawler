@@ -3,6 +3,50 @@
 Branch `lane/rc1-osm-313`, worktree `~/worktrees/cjena-crawler/fix-371-partial`
 (detached at base `6790b7db`, pushed to remote `gh` only).
 
+## Luna VERDICT FIX #5 at head `47d613c` (PR #371)
+
+> service/routers/v2.py — Adjacent municipality stores are only scanned when
+> the radius scan leaves products unresolved. A product with a radius offer
+> keeps that result even if the adjacent store has a lower price, so the
+> widened nearby lookup can miss the better nearby price. Scan the merged
+> radius and municipality candidates together, then rank them under the
+> existing price-selection rules.
+
+### Fix #5 — `service/routers/v2.py` (`_nearby_prices_for_missing`)
+
+The widened scan ran only for still-unresolved listings, so a product that
+already carried a radius offer was never compared against adjacent-
+municipality prices. Now:
+
+* the widened scan runs for ALL requested listings (`missing`), not just the
+  still-unresolved ones;
+* the two result sets are MERGED under the EXISTING price-selection rule:
+  the #272 rank (distance first, then price, then ids) is extracted as
+  `_nearby_row_rank(stores, row)` and used by BOTH the batched scan and the
+  merge — per EAN key the better-ranked row wins. No ranking semantics
+  change; radius hits are kept unless the widened set ranks better.
+* the in-SQL chain filter and the scope.stores/chain_codes pre-registration
+  filter (fixes #2/#3 rounds) are retained unchanged.
+
+### Tests #5
+
+* NEW `test_cheaper_adjacent_price_beats_existing_radius_offer`: radius
+  store (18 km) sells the EAN at 2.50, adjacent store (5 km) at 1.99; the
+  better nearby price is selected under the existing rank rule.
+* UPDATED `test_widening_skipped_when_radius_scan_resolved` →
+  `test_widening_runs_but_keeps_radius_result_when_no_better_offer`: the
+  widening query now runs even when the radius scan resolved everything (to
+  compare better prices); with no adjacent store the radius result is kept.
+* UPDATED `test_partial_radius_resolution_widens_unresolved_and_merges`: the
+  widened price scan now covers ALL missing listings (101 AND 102), the
+  radius-resolved 101 re-compared against the widened store.
+
+Pin proof (stash-compare): with only the test file applied and the code fix
+stashed, all three FAIL at base `47d613c` — the new test with
+`AssertionError: assert [(303, 2.5)] == [(202, 1.99)]` (the radius offer
+wins unconditionally — exactly the finding). With the fix applied:
+16 passed.
+
 ## Luna VERDICT FIX #4 at head `e3fd523` (PR #371)
 
 > service/osm_municipality.py:224 — A valid JSON artifact with a malformed
@@ -172,12 +216,11 @@ keeping the radius results".
 
 ## Verification
 
-* `pytest tests/test_osm_wiring_313.py` → `14 passed in 0.30s` (after fix #2);
-  the four #313 test files → `61 passed in 0.41s` (after fix #3);
-  `tests/test_osm_municipality_313.py + tests/test_osm_wiring_313.py` →
-  `27 passed in 0.35s` (after fix #4).
-* Full suite `pytest` → `1 failed, 2405 passed, 386 skipped, 5 warnings in
-  92.27s (0:01:32)` (after fix #4). The single failure is the KNOWN PRE-EXISTING
+* `pytest tests/test_osm_wiring_313.py` → `16 passed in 0.30s` (after fix #5;
+  prior rounds: `14 passed` after #2, `61 passed` across the four #313 files
+  after #3, `27 passed` across the two reader/wiring files after #4).
+* Full suite `pytest` → `1 failed, 2406 passed, 386 skipped, 5 warnings in
+  84.02s (0:01:24)` (after fix #5). The single failure is the KNOWN PRE-EXISTING
   `tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original`:
   `AssertionError: live register gained unexpected columns ['non_spatial',
   'status'] beyond the known additive 'non_spatial' (cjena-hr#747 /

@@ -2538,6 +2538,24 @@ async def _product_store_scope(
     return _TownOfferScope(town, {row["store_id"]: row for row in rows}, chain_codes)
 
 
+def _nearby_row_rank(
+    stores: dict[int, dict[str, Any]], row: dict[str, Any]
+) -> tuple[Any, ...]:
+    """The #272 price-selection rule: distance first, then price, then ids.
+
+    Shared by the batched scan (:func:`_scan_missing_price_batches`) and the
+    radius/widened merge (Luna FIX, PR #371 round 5), so the merged candidate
+    sets are ranked under the SAME existing rule — no ranking semantics
+    change.
+    """
+    return (
+        stores[row["store_id"]]["distance_m"],
+        row["eff_price"],
+        row["store_id"],
+        row["chain_product_id"],
+    )
+
+
 async def _scan_missing_price_batches(
     candidates: list[dict[str, Any]],
     pending: list[Any],
@@ -2561,12 +2579,7 @@ async def _scan_missing_price_batches(
     eff = _EFF.format(a="p")
 
     def rank(row: dict[str, Any]) -> tuple[Any, ...]:
-        return (
-            stores[row["store_id"]]["distance_m"],
-            row["eff_price"],
-            row["store_id"],
-            row["chain_product_id"],
-        )
+        return _nearby_row_rank(stores, row)
 
     # Pick a concrete branch per item. Within that branch the cheapest listing
     # wins, with stable IDs breaking ties. Batches are walked nearest-first and
@@ -2637,56 +2650,60 @@ async def _nearby_prices_for_missing(
         candidates, list(missing), key_by_listing, date, include_unavailable, stores
     )
     # cjena-crawler#313 part 2 (Luna FIX, PR #371): ALSO consider stores in
-    # polygon-adjacent municipalities. Additive and fail-open. The radius
-    # scan can resolve SOME of the requested products while leaving others
-    # unpriced, so the widening runs for the STILL-unresolved listing ids
-    # (not only when the radius scan resolved nothing at all), and its hits
-    # are MERGED with the radius hits — the radius results are kept. When
-    # the artifact is absent/unreadable/malformed the widened list is empty
-    # and this is today's behaviour exactly (no regression — pinned by
+    # polygon-adjacent municipalities. Additive and fail-open. The widened
+    # candidates are scanned for the SAME requested listings as the radius
+    # scan (Luna FIX round 5: a product that already carries a radius offer
+    # must still be compared against adjacent-municipality prices, so a
+    # better nearby price is not missed), and the two result sets are merged
+    # under the EXISTING price-selection rule (:func:`_nearby_row_rank`, the
+    # #272 distance-first rank) — no ranking semantics change. When the
+    # artifact is absent/unreadable/malformed the widened list is empty and
+    # this is today's behaviour exactly (no regression — pinned by
     # tests/test_osm_wiring_313.py).
-    resolved_keys = {key_by_listing[row["chain_product_id"]] for row in nearest}
-    still_missing = [cid for cid in missing if key_by_listing[cid] not in resolved_keys]
-    if still_missing:
-        widened = await _municipality_widened_candidates(scope)
-        # Luna FIX (PR #371, second verdict): filter the widened rows by the
-        # town's own scope stores and the request's chain codes BEFORE they
-        # are registered in the nearby cache or handed to the price scan.
-        # The nearby-cache registration must not admit rows the price scan
-        # would use: if the DB returns other-chain rows (the in-SQL chain
-        # filter ignored, or the candidate guard regressed), an other-chain
-        # (or town-scope) row could otherwise supply a wrong chain's price.
-        # Same filter the radius path applies to its candidates.
-        widened = [
-            row
-            for row in widened
-            if row["store_id"] not in scope.stores
-            and (scope.chain_codes is None or row["chain_code"] in scope.chain_codes)
-        ]
-        if widened:
-            # Register the widened stores in the scope's nearby cache (the
-            # same dict object `stores` references) so callers reading
-            # scope.nearby — _build_products_response's locations, GET
-            # /basket/'s store_rows.extend, basket_lines._nearby_line_prices
-            # — resolve them exactly like radius-nearby stores.
-            for row in widened:
-                stores[row["store_id"]] = row
-            widened_hits = await _scan_missing_price_batches(
-                widened,
-                still_missing,
-                key_by_listing,
-                date,
-                include_unavailable,
-                stores,
-            )
-            # Merge: keep the radius hits; the widened scan ran only for the
-            # still-unresolved keys, so its hits fill the remaining gaps (the
-            # guard makes "radius hits win" explicit and robust).
-            nearest = nearest + [
-                row
-                for row in widened_hits
-                if key_by_listing[row["chain_product_id"]] not in resolved_keys
-            ]
+    widened = await _municipality_widened_candidates(scope)
+    # Luna FIX (PR #371, second verdict): filter the widened rows by the
+    # town's own scope stores and the request's chain codes BEFORE they
+    # are registered in the nearby cache or handed to the price scan.
+    # The nearby-cache registration must not admit rows the price scan
+    # would use: if the DB returns other-chain rows (the in-SQL chain
+    # filter ignored, or the candidate guard regressed), an other-chain
+    # (or town-scope) row could otherwise supply a wrong chain's price.
+    # Same filter the radius path applies to its candidates.
+    widened = [
+        row
+        for row in widened
+        if row["store_id"] not in scope.stores
+        and (scope.chain_codes is None or row["chain_code"] in scope.chain_codes)
+    ]
+    if widened:
+        # Register the widened stores in the scope's nearby cache (the
+        # same dict object `stores` references) so callers reading
+        # scope.nearby — _build_products_response's locations, GET
+        # /basket/'s store_rows.extend, basket_lines._nearby_line_prices
+        # — resolve them exactly like radius-nearby stores.
+        for row in widened:
+            stores[row["store_id"]] = row
+        widened_hits = await _scan_missing_price_batches(
+            widened,
+            list(missing),
+            key_by_listing,
+            date,
+            include_unavailable,
+            stores,
+        )
+        if widened_hits:
+            # Merge under the existing selection rule: per EAN key the
+            # better-ranked row wins (distance first, #272); the radius hit
+            # is kept unless the widened set ranks better.
+            best: dict[Any, dict[str, Any]] = {}
+            for row in nearest + widened_hits:
+                key = key_by_listing[row["chain_product_id"]]
+                current = best.get(key)
+                if current is None or (
+                    _nearby_row_rank(stores, row) < _nearby_row_rank(stores, current)
+                ):
+                    best[key] = row
+            nearest = list(best.values())
     return nearest
 
 
