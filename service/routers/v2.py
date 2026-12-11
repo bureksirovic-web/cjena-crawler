@@ -4531,6 +4531,17 @@ async def basket(
     nearby_prices = await _nearby_prices_for_missing(
         scope, ean_by_cp, price_rows, today, include_unavailable
     )
+    # cjena-crawler#285 (RC3-T3a) + Luna FIX #7 (PR #383): the parity pool
+    # is the SAME row set a town-scoped /v2/search aggregates for this town
+    # — the town-scope latest prices plus the nearby gap-scan rows for EANs
+    # the town scope does not price. /v2/basket requires a town, so its
+    # parity fields must agree with /v2/search?town=X (and with
+    # /v2/products/{ean}/?town=X), never with the global-minimum variant:
+    # a chain minimum outside the town scope must not leak into the basket.
+    # Captured BEFORE the nearby-join replacement below rewrites price_rows
+    # (that replacement fetches ALL EANs at joined nearby stores, a superset
+    # of the gap scan, which would let out-of-town rows leak in).
+    parity_pool = list(price_rows) + nearby_prices
     nearby = scope.nearby or {}
     nearby_ids = dict.fromkeys(row["store_id"] for row in nearby_prices)
     if nearby_ids:
@@ -4570,18 +4581,16 @@ async def basket(
         price_rows, ean_by_cp
     )
 
-    # cjena-crawler#285 (RC3-T3a): the basket's parity fields quote the SAME
-    # chain-minimum price row /v2/search exposes (Luna FIX on PR #383). One
-    # batched unscoped fetch (store_ids=None -> every store); the selection
-    # mirrors _aggregate_chains: priced rows only (eff_price > 0), the
-    # cheapest eff_price wins, ties by chain_product_id then store_id.
+    # cjena-crawler#285 (RC3-T3a) + Luna FIX #7 (PR #383): the basket's
+    # parity fields quote the SAME price row a town-scoped /v2/search
+    # exposes for this town — the parity_pool above (town-scope rows +
+    # nearby gap rows), no unscoped fetch. The selection mirrors
+    # _aggregate_chains: priced rows only (eff_price > 0), the cheapest
+    # eff_price wins, ties by chain_product_id then store_id.
     chain_min_by_key: dict[tuple[str, str], dict[str, Any]] = {}
     if ean_by_cp:
         code_by_chain_id = await _chain_id_to_code()
-        global_price_rows = await _latest_prices(
-            list(ean_by_cp.keys()), today, None, include_unavailable
-        )
-        for grow in global_price_rows:
+        for grow in parity_pool:
             eff = grow["eff_price"]
             if eff is None or eff <= 0:
                 continue
@@ -4624,14 +4633,15 @@ async def basket(
             else:
                 eff = row["eff_price"]
                 total += eff
-                # cjena-crawler#285 (RC3-T3a): the parity fields quote the
-                # chain-minimum price row — the SAME selection /v2/search's
-                # _aggregate_chains makes — so basket and search return
-                # identical unit_price_min/base_quantity for every store of
-                # the chain. The item's own price/unit_price keep this
-                # store's values untouched. If the unscoped fetch carries
-                # no priced row for this chain/EAN, the item's own row is
-                # the quote: the fields stay non-null, but they then mirror
+                # cjena-crawler#285 (RC3-T3a) + Luna FIX #7 (PR #383): the
+                # parity fields quote the town-scoped minimum price row —
+                # the SAME selection a town-scoped /v2/search makes — so
+                # basket and search return identical unit_price_min/
+                # base_quantity for the same town and listing. The item's
+                # own price/unit_price keep this store's values untouched.
+                # If the town scope (plus nearby gap rows) carries no
+                # priced row for this chain/EAN, the item's own row is the
+                # quote: the fields stay non-null, but they then mirror
                 # search only if search itself quoted this store's row.
                 quote_row = chain_min_by_key.get((sr["chain_code"], ean), row)
                 items.append(

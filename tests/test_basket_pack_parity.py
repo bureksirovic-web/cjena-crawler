@@ -16,10 +16,13 @@ path's names.
 
 Parity rule (issue #285 body): ``/v2/basket`` and ``/v2/search`` return
 IDENTICAL ``unit_price_min`` and ``base_quantity``. ``/v2/search`` publishes
-the chain's minimum price per base unit (``_aggregate_chains``), so the
-basket quotes the SAME chain-minimum price row for every store of the chain
-— a pricier store's ``price`` keeps its own value, its parity fields do not
-diverge from search.
+the minimum price per base unit over its store scope (``_aggregate_chains``);
+``/v2/basket`` requires a town, so the basket quotes the SAME TOWN-SCOPED
+minimum price row a town-scoped search publishes (Luna FIX #7, PR #383:
+parity pool = town-scope rows + nearby gap rows, never an unscoped fetch) —
+a pricier store's ``price`` keeps its own value, its parity fields do not
+diverge from search, and a chain minimum outside the town scope does not
+leak into the basket.
 
 Fixture: the ``tests/test_eggunit_253.py`` FakeDB rows (Konzum egg EAN
 ``konzum:02000043``, "JAJA K PLUS M 10/1 GASTRO", quantity "1.00 ko",
@@ -92,11 +95,33 @@ class BasketDB(FakeDB):
     async def fetch(self, sql, *args):
         if "cjena.store_town st" in sql:
             return self.store_rows
+        if "cjena.v_store_town" in sql:
+            # The search-side town scope (_town_store_rows). Derived from
+            # the SAME store_rows the basket endpoint resolved, so both
+            # endpoints see one town scope (Luna FIX #7, PR #383).
+            return [
+                {
+                    "store_id": r["store_id"],
+                    "nearby": False,
+                    "town_name": "Osijek",
+                    "store_code": r["store_code"],
+                    "distance_m": None,
+                }
+                for r in self.store_rows
+            ]
         if "FROM public.products" in sql:
             return [dict(self.product)]
         if "FROM public.chain_products" in sql:
             return self.cp_rows
         if "FROM public.prices" in sql:
+            # Store-filter-aware price rows: a scoped fetch (store_ids given)
+            # only sees its own stores; an unscoped fetch sees everything.
+            # Luna FIX #7 (PR #383): the basket parity fetch must be scoped,
+            # so a row outside the town scope must not leak into the parity
+            # fields.
+            if "ANY($3::int[])" in sql:
+                wanted = set(args[2] or ())
+                return [r for r in self.latest_rows if r["store_id"] in wanted]
             return self.latest_rows
         return await super().fetch(sql, *args)
 
@@ -152,8 +177,13 @@ async def _basket_item(db: FakeDB, ean: str = EAN) -> dict[str, Any]:
     return out["stores"][0]["items"][0]
 
 
-def _search_row(db: FakeDB) -> dict[str, Any]:
-    """The canonical chain row for the same listing via /v2/products/."""
+def _search_row(db: FakeDB, *, town: str | None = None) -> dict[str, Any]:
+    """The canonical chain row for the same listing via /v2/products/.
+
+    ``town`` selects the town-scoped variant (Luna FIX #7, PR #383): the
+    basket parity fields must match the town-scoped search row, so the
+    reference side of a parity assertion has to use the same scope.
+    """
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
@@ -164,8 +194,11 @@ def _search_row(db: FakeDB) -> dict[str, Any]:
     # Swap the DB for this call only (the eggunit suite's pattern).
     original = v2._v2db
     v2._v2db = lambda: db
+    params: dict[str, str] = {"date": CLAIM_DATE.isoformat()}
+    if town is not None:
+        params["town"] = town
     try:
-        r = client.get(f"/v2/products/{EAN}/", params={"date": CLAIM_DATE.isoformat()})
+        r = client.get(f"/v2/products/{EAN}/", params=params)
     finally:
         v2._v2db = original
     assert r.status_code == 200, r.text
@@ -506,6 +539,12 @@ def test_parity_holds_for_multiple_listings_of_one_ean(monkeypatch):
 
 
 def test_basket_and_search_price_fetch_share_selection(monkeypatch):
+    # Superseded by Luna FIX #7 (PR #383): the original version of this test
+    # pinned the basket parity fetch as UNscoped. The parity pool is now the
+    # town-scoped row set /v2/search aggregates for the same town (town-scope
+    # latest prices + nearby gap rows) — /v2/basket requires a town, so its
+    # parity fields must agree with the town-scoped search, never with the
+    # global-minimum variant. No fetch on either path is unscoped anymore.
     db = _multi_store_db()
     v2 = _load_v2()
     monkeypatch.setattr(v2, "_v2db", lambda: db)
@@ -518,21 +557,20 @@ def test_basket_and_search_price_fetch_share_selection(monkeypatch):
 
     monkeypatch.setattr(v2, "_latest_prices", recorder)
 
-    # Basket path: the parity fetch is the unscoped one (store_ids=None).
     # include_unavailable is passed explicitly (the direct call leaves the
     # FastAPI Query marker unresolved); the search side below proves the
     # HTTP default resolves to False, and both endpoints declare Query(False).
     asyncio.run(
         v2.basket(town="osijek", eans=EAN, chains=None, include_unavailable=False)
     )
-    basket_parity = [c for c in calls if c[2] is None]
-    assert len(basket_parity) == 1, "exactly one unscoped parity fetch"
-    b = basket_parity[0]
-    assert b[1] == dt.date.today(), "basket parity fetch uses today"
-    assert b[3] is False, "basket parity fetch honours include_unavailable default"
+    assert calls, "basket fetched prices"
+    assert all(c[2] is not None for c in calls), "no unscoped fetch on the basket path"
+    assert all(c[2] == [903, 904] for c in calls), "basket fetches use the town scope"
+    assert all(c[1] == dt.date.today() for c in calls), "basket uses today"
+    assert all(c[3] is False for c in calls), "availability default honoured"
 
-    # Search path: /v2/products/ with NO explicit date (the production
-    # default) — the same date/availability selection as the basket.
+    # Search path: town-scoped /v2/products/ — the SAME town store scope and
+    # the same date/availability selection as the basket.
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
@@ -540,14 +578,42 @@ def test_basket_and_search_price_fetch_share_selection(monkeypatch):
     app.include_router(v2.router, prefix="/v2")
     client = TestClient(app)
     calls.clear()
-    r = client.get(f"/v2/products/{EAN}/")
-    assert r.status_code == 200
+    r = client.get(f"/v2/products/{EAN}/", params={"town": "osijek"})
+    assert r.status_code == 200, r.text
     assert len(calls) >= 1, "search path fetched prices"
-    s = calls[0]
-    assert s[1] == dt.date.today(), "search defaults to today, same as basket"
-    assert s[3] is False, "search availability default matches basket"
-    # Both fetches are unscoped over the same listings -> same row set.
-    assert s[2] is None, "search product detail fetch is unscoped"
+    assert all(c[2] == [903, 904] for c in calls), "search uses the same town scope"
+    assert all(c[1] == dt.date.today() for c in calls), "search defaults to today"
+    assert all(c[3] is False for c in calls), "search availability default matches"
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX #7 (PR #383): the parity pool must be the TOWN's row set, not the
+# chain-wide minimum. A chain minimum that lives OUTSIDE the town scope must
+# not leak into the basket's parity fields — town-scoped /v2/search aggregates
+# only the town's rows, so the basket must quote the same.
+# ---------------------------------------------------------------------------
+
+
+def test_parity_pool_is_town_scoped_not_chain_wide(monkeypatch):
+    # Town scope = store 904 only (0.99). The chain-wide minimum 0.14 lives
+    # at store 903, outside the town. Luna's FIX #7 example: the diff
+    # described a town price of 0.99 but a chain-wide minimum of 0.14 — the
+    # basket must quote 0.99, exactly like town-scoped search.
+    db = _multi_store_db()
+    db.store_rows = [db.store_rows[1]]  # town scope = store 904 only
+    v2 = _load_v2()
+    monkeypatch.setattr(v2, "_v2db", lambda: db)
+    item = asyncio.run(_basket_item(db))
+    search_row = _search_row(db, town="osijek")
+    # Parity against the TOWN-SCOPED search row ...
+    assert item["unit_price_min"] == pytest.approx(search_row["unit_price_min"])
+    assert item["base_quantity"] == pytest.approx(search_row["base_quantity"])
+    # ... and absolute pins: the town price, NOT the chain-wide minimum.
+    assert item["unit_price_min"] == pytest.approx(0.99)
+    assert item["unit_price_min"] != pytest.approx(0.14)
+    assert search_row["unit_price_min"] == pytest.approx(0.99)
+    # The item's own price is the town row's price (unchanged semantics).
+    assert item["price"] == pytest.approx(0.99)
 
 
 # ---------------------------------------------------------------------------
