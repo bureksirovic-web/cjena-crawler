@@ -39,6 +39,7 @@ from PIL import Image
 from crawler.store.locator import LocatorBlocked, LocatorHttp
 from crawler.store.photo_store import (
     OFF_IMAGE_LICENSE,
+    OFF_IMAGE_LICENSE_UNCONFIRMED,
     OFF_SOURCE,
     PhotoStore,
     PhotoStoreError,
@@ -278,7 +279,9 @@ def test_off_wins_over_chain(tmp_path):
     )
     assert rec is not None
     assert rec.source == OFF_SOURCE
-    assert rec.licence == OFF_IMAGE_LICENSE
+    # No per-image metadata licence supplied -> the unconfirmed base, never
+    # a CC-BY-SA claim (Luna FIX round 9, PR #395).
+    assert rec.licence == OFF_IMAGE_LICENSE_UNCONFIRMED
     assert (tmp_path / OFF_SOURCE / f"{EAN}.jpg").is_file()
     assert not (tmp_path / "konzum" / f"{EAN}.jpg").exists()
 
@@ -996,14 +999,15 @@ def test_off_licence_from_metadata_parses_cc_version():
 
 
 def test_off_licence_from_metadata_without_url_is_versionless():
-    """No metadata URL (or an unparsable one) -> the versionless base, never
-    a fabricated version."""
+    """No metadata URL (or an unparsable one) -> the unconfirmed base, never
+    a fabricated CC-BY-SA claim (Luna FIX round 9, PR #395)."""
     from crawler.store.photo_store import off_licence_from_metadata
 
-    assert off_licence_from_metadata(None) == OFF_IMAGE_LICENSE
-    assert off_licence_from_metadata("") == OFF_IMAGE_LICENSE
+    assert off_licence_from_metadata(None) == OFF_IMAGE_LICENSE_UNCONFIRMED
+    assert off_licence_from_metadata("") == OFF_IMAGE_LICENSE_UNCONFIRMED
     assert (
-        off_licence_from_metadata("https://example.com/whatever") == OFF_IMAGE_LICENSE
+        off_licence_from_metadata("https://example.com/whatever")
+        == OFF_IMAGE_LICENSE_UNCONFIRMED
     )
 
 
@@ -1018,13 +1022,15 @@ def test_fetch_stores_caller_supplied_licence(tmp_path):
 
 
 def test_fetch_default_licence_is_versionless_base(tmp_path):
-    """Without an explicit licence, fetch() falls back to the versionless
-    base — it must not invent a version."""
+    """Without an explicit licence, fetch() falls back to the unconfirmed
+    base — it must not invent a version, nor claim CC-BY-SA (Luna FIX
+    round 9, PR #395)."""
     routes = {"https://safe.example/x.png": _png_bytes()}
     store = _store(tmp_path, _mock_transport(routes))
     rec = store.fetch(EAN, OFF_SOURCE, "https://safe.example/x.png")
-    assert rec.licence == OFF_IMAGE_LICENSE
+    assert rec.licence == OFF_IMAGE_LICENSE_UNCONFIRMED
     assert "3.0" not in rec.licence
+    assert "CC-BY-SA" not in rec.licence
 
 
 def test_fetch_best_passes_per_source_licence(tmp_path):
@@ -1063,18 +1069,19 @@ def test_photo_api_exposes_licence_header(api_client, tmp_path, monkeypatch):
 def test_photo_api_licence_header_falls_back_when_row_has_no_licence(
     api_client, tmp_path, monkeypatch
 ):
-    """The round-5 fallback still works when the DB row EXISTS: a row with
-    no licence falls back to the versionless base licence, never a
-    fabricated version. (Round 8: no row at all is now a 404 — see
-    test_photo_api_404_when_no_db_row.)"""
+    """The fallback still works when the DB row EXISTS: a row with
+    no licence falls back to the unconfirmed base, never a fabricated
+    CC-BY-SA claim (Luna FIX round 9, PR #395). (Round 8: no row at all
+    is now a 404 — see test_photo_api_404_when_no_db_row.)"""
     import service.routers.v2 as v2mod
 
     _seed_thumb(tmp_path, EAN)
     monkeypatch.setattr(v2mod, "_v2db", lambda: _StubPhotoDB(""))  # row, no licence
     r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "thumb"})
     assert r.status_code == 200, r.text
-    assert r.headers.get("x-photo-licence") == OFF_IMAGE_LICENSE
+    assert r.headers.get("x-photo-licence") == OFF_IMAGE_LICENSE_UNCONFIRMED
     assert "3.0" not in r.headers.get("x-photo-licence", "")
+    assert "CC-BY-SA" not in r.headers.get("x-photo-licence", "")
 
 
 # ---------------------------------------------------------------------------
@@ -1194,3 +1201,96 @@ def test_photo_api_404_when_db_unreachable(api_client, tmp_path, monkeypatch):
     monkeypatch.setattr(v2mod, "_v2db", lambda: _BoomDB())
     r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "thumb"})
     assert r.status_code == 404, r.text
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX round 9 (PR #395): when the OFF licence metadata is MISSING,
+# UNPARSABLE, or names a DIFFERENT licence, the fallback must NOT label the
+# image CC-BY-SA — that fabricates attribution in the X-Photo-Licence
+# header. The fallback must use an unknown/unconfirmed value (or the ACTUAL
+# licence the metadata names), so unconfirmed attribution is visible instead
+# of a false CC-BY-SA claim.
+# ---------------------------------------------------------------------------
+
+
+def test_off_licence_missing_metadata_never_claims_cc_by_sa():
+    """Missing licence metadata -> an unknown/unconfirmed value, never a
+    CC-BY-SA claim (round 9: the old fallback labelled these CC-BY-SA)."""
+    from crawler.store.photo_store import off_licence_from_metadata
+
+    for missing in (None, ""):
+        lic = off_licence_from_metadata(missing)
+        assert "CC-BY-SA" not in lic, (
+            f"missing metadata still labelled CC-BY-SA: {lic!r}"
+        )
+        assert "unknown" in lic.lower() or "unconfirmed" in lic.lower(), (
+            f"missing metadata not marked unknown/unconfirmed: {lic!r}"
+        )
+
+
+def test_off_licence_unparsable_metadata_never_claims_cc_by_sa():
+    """Unparsable licence metadata -> the same unknown/unconfirmed value,
+    never a CC-BY-SA claim."""
+    from crawler.store.photo_store import off_licence_from_metadata
+
+    lic = off_licence_from_metadata("https://example.com/whatever")
+    assert "CC-BY-SA" not in lic, (
+        f"unparsable metadata still labelled CC-BY-SA: {lic!r}"
+    )
+    assert "unknown" in lic.lower() or "unconfirmed" in lic.lower(), (
+        f"unparsable metadata not marked unknown/unconfirmed: {lic!r}"
+    )
+
+
+def test_off_licence_other_named_licence_uses_actual_value():
+    """Metadata naming a DIFFERENT licence (CC-BY 4.0 here) must carry that
+    ACTUAL licence — not be relabelled CC-BY-SA (round 9)."""
+    from crawler.store.photo_store import off_licence_from_metadata
+
+    url = "https://creativecommons.org/licenses/by/4.0/"
+    lic = off_licence_from_metadata(url)
+    assert "CC-BY-SA" not in lic, f"CC-BY 4.0 metadata labelled CC-BY-SA: {lic!r}"
+    assert "4.0" in lic, f"the actual version was dropped: {lic!r}"
+    assert url in lic, f"the metadata URL was dropped: {lic!r}"
+
+
+def test_license_for_off_never_claims_cc_by_sa():
+    """license_for(OFF) with no resolved attribution must not claim
+    CC-BY-SA (it backs the X-Photo-Licence fallback and fetch's default)."""
+    from crawler.store.photo_store import license_for
+
+    lic = license_for(OFF_SOURCE)
+    assert "CC-BY-SA" not in lic, f"license_for(OFF) claims CC-BY-SA: {lic!r}"
+    assert "unknown" in lic.lower() or "unconfirmed" in lic.lower(), lic
+
+
+def test_fetch_default_licence_for_off_never_claims_cc_by_sa(tmp_path):
+    """fetch() without a resolved licence must not record a CC-BY-SA claim
+    on the photo (the value lands in product_photo.licence)."""
+    routes = {"https://safe.example/x.png": _png_bytes()}
+    store = _store(tmp_path, _mock_transport(routes))
+    rec = store.fetch(EAN, OFF_SOURCE, "https://safe.example/x.png")
+    assert "CC-BY-SA" not in rec.licence, (
+        f"default licence claims CC-BY-SA: {rec.licence!r}"
+    )
+    assert "unknown" in rec.licence.lower() or "unconfirmed" in rec.licence.lower(), (
+        rec.licence
+    )
+
+
+def test_photo_api_licence_header_never_claims_cc_by_sa_when_unconfirmed(
+    api_client, tmp_path, monkeypatch
+):
+    """X-Photo-Licence for a row with no resolved licence must not claim
+    CC-BY-SA — unconfirmed attribution is served visibly as unconfirmed."""
+    import service.routers.v2 as v2mod
+
+    _seed_thumb(tmp_path, EAN)
+    monkeypatch.setattr(v2mod, "_v2db", lambda: _StubPhotoDB(""))  # row, no licence
+    r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "thumb"})
+    assert r.status_code == 200, r.text
+    header = r.headers.get("x-photo-licence", "")
+    assert "CC-BY-SA" not in header, (
+        f"unconfirmed attribution served as CC-BY-SA: {header!r}"
+    )
+    assert "unknown" in header.lower() or "unconfirmed" in header.lower(), header

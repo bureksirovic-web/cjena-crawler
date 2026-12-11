@@ -63,6 +63,18 @@ OFF_IMAGE_LICENSE = (
     "CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data"
 )
 
+#: Fallback licence string for an OFF image whose OWN metadata does not
+#: CONFIRM the licence: missing, unparsable, or naming a different licence.
+#: Luna FIX round 9 (PR #395): the old fallback labelled every such image
+#: CC-BY-SA (via :data:`OFF_IMAGE_LICENSE` / :func:`license_for`), which can
+#: expose incorrect attribution in ``X-Photo-Licence``. Unconfirmed
+#: attribution is now marked as such here; the ACTUAL licence string is
+#: used only when the metadata names it (:func:`off_licence_from_metadata`).
+OFF_IMAGE_LICENSE_UNCONFIRMED = (
+    "unknown (Open Food Facts image; attribution unconfirmed - "
+    "see https://world.openfoodfacts.org/data)"
+)
+
 #: Matches a Creative Commons licence URL path, e.g.
 #: ``https://creativecommons.org/licenses/by-sa/4.0/`` -> ("by-sa", "4.0").
 _CC_LICENSE_URL_RE = re.compile(
@@ -76,18 +88,22 @@ def off_licence_from_metadata(license_url: str | None) -> str:
     ``license_url`` is the ``content`` of the OFF product page's
     ``<meta itemprop="license">`` (a creativecommons.org/licenses/<code>/
     <version>/ URL). When it names CC-BY-SA, the returned string carries the
-    real version; otherwise (missing / unparsable / a different licence) we
-    fall back to the versionless :data:`OFF_IMAGE_LICENSE` base and never
-    invent a version (Luna FIX round 5, PR #395 finding 1).
+    real version. When it names a DIFFERENT Creative Commons licence, the
+    returned string carries that ACTUAL licence (code + version from the
+    URL), never a CC-BY-SA relabel. When it is missing or unparsable, the
+    returned string is the unconfirmed base — an "unknown" value, never a
+    fabricated CC-BY-SA claim (Luna FIX rounds 5 and 9, PR #395).
     """
     if not license_url:
-        return OFF_IMAGE_LICENSE
+        return OFF_IMAGE_LICENSE_UNCONFIRMED
     match = _CC_LICENSE_URL_RE.search(license_url)
     if match is None:
-        return OFF_IMAGE_LICENSE
+        return OFF_IMAGE_LICENSE_UNCONFIRMED
     code, version = match.group(1).lower(), match.group(2)
     if code != "by-sa":
-        return OFF_IMAGE_LICENSE
+        # A different CC licence: carry the ACTUAL code and version from
+        # the metadata URL, never relabel it CC-BY-SA (Luna round 9).
+        return f"CC-{code.upper()} {version} (Open Food Facts); see {license_url}"
     return f"CC-BY-SA {version} (Open Food Facts); see {license_url}"
 
 
@@ -186,8 +202,15 @@ def validate_photo_root(root: str | Path, *, allow_tmp_root: bool = False) -> Pa
 
 
 def license_for(source: str) -> str:
-    """License string that must travel with a photo from ``source``."""
-    return OFF_IMAGE_LICENSE if source == OFF_SOURCE else CHAIN_IMAGE_LICENSE
+    """License string that must travel with a photo from ``source``.
+
+    For OFF this is the fallback used when no per-image metadata licence is
+    available: the unconfirmed base (Luna FIX round 9, PR #395), never a
+    CC-BY-SA claim. Chain photos keep their proprietary/display-only label.
+    """
+    if source == OFF_SOURCE:
+        return OFF_IMAGE_LICENSE_UNCONFIRMED
+    return CHAIN_IMAGE_LICENSE
 
 
 # -- layout ------------------------------------------------------------------
@@ -404,9 +427,9 @@ class PhotoStore:
 
         ``licence`` is the attribution string resolved from the source's
         ACTUAL metadata (for OFF, :func:`off_licence_from_metadata`); when
-        omitted the record falls back to :func:`license_for` (the versionless
-        base for OFF). The version is never hardcoded (Luna FIX round 5,
-        PR #395 finding 1).
+        omitted the record falls back to :func:`license_for` — the
+        unconfirmed base for OFF, never a CC-BY-SA claim. The version is
+        never hardcoded (Luna FIX rounds 5 and 9, PR #395).
 
         Raises:
             PhotoStoreError: bad EAN/source, unparsable image bytes, or a
@@ -437,8 +460,9 @@ class PhotoStore:
         thumb = self.thumb_path(ean, source)
         existing_sha = _file_sha256(path) if path.is_file() else None
         # The caller-supplied licence (resolved from the source's actual
-        # metadata) wins; otherwise fall back to the versionless base. The
-        # version is never hardcoded (Luna FIX round 5, PR #395 finding 1).
+        # metadata) wins; otherwise fall back to license_for — the
+        # unconfirmed base for OFF. A fabricated CC-BY-SA claim is never
+        # stored (Luna FIX rounds 5 and 9, PR #395).
         resolved_licence = licence if licence else license_for(source)
 
         if existing_sha is not None and not force:
