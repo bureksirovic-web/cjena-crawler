@@ -69,6 +69,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, BeforeValidator, Field
 
 from common.barcodes import global_ean_key, normalize_barcode
+from common.pivac_pack import pivac_egg_tray_count
 from service import osm_municipality
 from service.basket_lines import BasketLinesRequest, basket_lines_response
 from service.basket_opt import StorePrices, optimize_basket
@@ -119,6 +120,7 @@ from service.spelling_suggestions import suggestions as _spelling_suggestions
 # the tables (private names are deliberate: pack_size exposes no public
 # accessor for them).
 from service.pack_size import (
+    CanonicalPack,
     QuantityFamily,
     _PLAUSIBLE_QUANTITY_RANGE,
     _UNIT_ALIASES as _PACK_SIZE_UNITS,
@@ -134,6 +136,8 @@ from service.price_flags import (
     classify_akcija,
 )
 from service.ratelimit import SlidingWindowRateLimiter
+
+logger = logging.getLogger(__name__)
 
 
 def _v2db():
@@ -980,6 +984,221 @@ def _unit_price_base_unit(
     return base_unit
 
 
+# ---------------------------------------------------------------------------
+# cjena-hr #801 (S2): fail closed when the per-unit price scale is ambiguous.
+#
+# The #482 division unit_price_min = min_price / base_quantity ASSERTS the
+# headline price is the WHOLE canonical pack's price. For pivac "10/1"-style
+# egg rows that premise is wrong: pivac publishes no CIJENA_ZA_JEDINICU_MJERE
+# (the crawler falls unit_price back to price — the #45 per-piece signature,
+# base.py:811), and its NETO_KOLIČINA is a placeholder fraction ("0,01" on
+# the 10-egg row, count/100 encoding). Measured 2026-12-09: 0,18 € is then
+# the PER-EGG price (pack ≈ 1,80 €), and the division fabricates 0,018
+# €/kom — 13.6x below the comparable 2,45 €/pack row — a wrong number that
+# ripples into basket totals and comparison views.
+#
+# The safe behaviour is to NOT assert a scale the data does not prove: when
+# the row's own data gives no independent proof of the price scale, publish
+# the headline price with unit_price_min = null (the existing "no unit
+# price" contract — consumers already render that fail-closed) instead of a
+# fabricated normalisation. Never multiply the price up to a pack total:
+# that invents a price the retailer never published.
+#
+# Proof of scale: the row that SUPPLIED min_price carries its OWN unit
+# price — different from that row's prices, so not the crawler's per-piece
+# fallback — and it agrees with the division. The proof is tied to the
+# supplier row (Luna review FIX on PR #251): a DIFFERENT store's unit
+# price matching min_price / base_quantity proves nothing about the
+# cheapest row's scale — the cheapest row may be priced per piece while
+# the other store's row is genuinely per pack, so the match must not
+# release the fabricated unit_price_min. Absent the supplier row's proof,
+# the gate fires when a NAME-derived pack is contradicted by a supplier
+# row's independent unit price (it agrees with neither the row's own prices
+# nor the division), or — on the pivac supplier feed only (cjena-hr #801's
+# family) — when the quantity column is a placeholder fraction (cjena-hr
+# #222: a kom quantity below 1, including a published zero), or — #801
+# rounds 2-3 (PR #251) — on the pivac EGG family (the name carries egg tray
+# notation), for ANY quantity value: the feed's price column is the per-egg
+# price (#45 signature) and its NETO column is the placeholder encoding, so
+# no quantity value (the #229 "1" marker, fractions, zeros, junk, a count
+# above 1, or nothing at all) states whether the price is per egg or per
+# tray — only the supplier row's own independent unit price proves the
+# scale. Retail chains keep the #482/#173 name-first doctrine: a junk
+# quantity column does not silence a name-proven pack. On NON-egg rows a
+# MISSING quantity is not a placeholder: the
+# #482 name-first doctrine still trusts the name when the retailer
+# publishes no quantity at all, and an agreeing name+quantity pair is
+# itself corroboration (no contradiction fires).
+# ---------------------------------------------------------------------------
+
+
+def _quantity_is_placeholder(raw: str | None, unit: str | None) -> bool:
+    """True when the row's own quantity is a #222 placeholder, not a size.
+
+    A countable (kom) quantity below 1 — including a published zero — is a
+    mis-parsed pack notation ("0,01" on a 10-egg row), the same shape the
+    #222 sanity gate quarantines. Weight/volume fractions are real (0.005 kg
+    spice sales are measured) and never placeholders. A missing quantity is
+    NOT a placeholder here: absence leaves the #482 name-first doctrine
+    intact; only an actively bad value fails the row closed.
+    """
+    if _PUBLISHED_FAMILY.get(unit) is not QuantityFamily.PIECE:
+        return False
+    if not raw:
+        return False
+    m = _QTY_NUM_RE.match(raw.strip())
+    if m is None:
+        return False
+    try:
+        q = float(m.group(1).replace(",", "."))
+    except ValueError:
+        return False
+    return q < 1.0
+
+
+def _scale_unproven(
+    rows: list[dict[str, Any]],
+    head_quantity: str | None,
+    head_name: str | None,
+    published_unit: str | None,
+    canonical: CanonicalPack,
+    min_price: float,
+    base_quantity: float,
+    chain_code: str | None,
+) -> bool:
+    """True when min_price / base_quantity asserts an unproven scale (#801).
+
+    ``rows`` are the chain's latest-price rows, ``canonical`` the #482
+    canonical pack, ``head_name`` the head product's name,
+    ``published_unit`` the normalised sales unit,
+    ``chain_code`` the chain the rows belong to. Returns False when a row
+    that supplied ``min_price`` proves the headline is the pack total (that
+    row's OWN independent unit price agrees with the division), True when
+    no such proof exists AND the pivac supplier feed's placeholder quantity
+    shape (#222) stands unchallenged, a NAME-derived pack is contradicted
+    by a supplier row's independent unit price, or — on the pivac supplier
+    feed's EGG family (#801 rounds 2-3, PR #251) — the row simply lacks
+    that proof: no quantity value on an egg row states the price scale.
+
+    The proof is tied to the supplier row (Luna review FIX on PR #251):
+    only rows whose own price IS ``min_price`` can prove the scale of
+    ``min_price``. A different store's unit price matching the division
+    is not proof — it says nothing about how the cheapest row is priced
+    (per piece vs per pack), and accepting it would let the cheapest
+    row's fabricated ``unit_price_min`` through.
+
+    A base_quantity of 1 needs no proof on non-egg rows: the division is
+    the identity and publishes the supplier row's own price, so there is
+    no scale to fabricate (#245/#248 per-piece rows land here). The pivac
+    EGG family is the exception (cjena-hr #801 rounds 2-3, PR #251): there
+    the price column is the per-egg price and the quantity column is the
+    placeholder encoding itself, so an identity division would only
+    preserve the misleading per-unit figure and a count above 1 would only
+    restate the tray size — egg rows fail closed unless a supplier row
+    proves the scale, whatever the quantity says.
+
+    The placeholder-quantity trigger is scoped to the pivac supplier feed
+    (cjena-hr #801's family): a kom quantity below 1 there is a mis-parsed
+    NETO encoding, and the name's count token is exactly what produced the
+    #801 fabrication. Retail chains keep the #482/#173 name-first doctrine:
+    a junk quantity column does not silence a name-proven pack (the #173
+    "named piece count wins" rows and the #266 goldens publish price /
+    count). The egg-family rule goes further (#801 rounds 2-3): on an egg
+    row NO quantity value proves the price scale, so the row fails closed
+    absent the supplier proof above — the #229 "1" marker, fractions,
+    published zeros and junk (round 2), a count above 1 that restates the
+    tray size without proving the price covers the tray (round 3), and a
+    missing quantity alike. The family is scoped by the name's tray
+    notation (pivac_egg_tray_count), never by a normalized value alone.
+
+    The unit-price contradiction only fails a NAME-derived pack closed
+    (``source`` name / name-slash): that is the #801 claim under test. A
+    pack whose scale comes from the quantity column, a wholesale case
+    marker, or an agreed name+quantity is not the name's assertion, so a
+    mismatched (often wholesale-denominated) unit price does not silence
+    it. A plain name-vs-quantity size disagreement is NOT a trigger on its
+    own — the #482 name-first doctrine trusts the name, and the healthy
+    multipack rows (#266 goldens) publish price / name size.
+    """
+    if base_quantity <= 0:
+        return True
+    # cjena-hr #801 rounds 2-3 (PR #251): scope the egg family by the name's
+    # tray notation — the same evidence the #229 adapter normalization used
+    # — so an egg row is detected even AFTER normalization, per the row's
+    # source quantity/name, whatever the normalized value says.
+    egg_feed = (
+        chain_code == "pivac" and pivac_egg_tray_count(head_name or "") is not None
+    )
+    if base_quantity == 1 and not egg_feed:
+        # Identity division: unit_price_min would be the row's own price.
+        return False
+    want = min_price / base_quantity
+    # The rows that supplied min_price: the division's numerator is THEIR
+    # own price, so only their own unit price can corroborate the scale.
+    suppliers = [
+        row
+        for row in rows
+        if row.get("eff_price") is not None
+        and abs(float(row["eff_price"]) - min_price) <= 1e-9
+    ]
+    contradicted = False
+    for row in suppliers:
+        up = row.get("unit_price")
+        if up is None or float(up) <= 0:
+            continue
+        up = float(up)
+        # Compare against the supplier row's OWN prices: the #45 fallback
+        # signature (unit_price equal to one of them) means the chain
+        # published no unit price — not an independent statement.
+        prices = [
+            float(row[key])
+            for key in ("regular_price", "special_price", "eff_price")
+            if row.get(key) is not None and float(row[key]) > 0
+        ]
+        if not prices:
+            continue
+        if any(abs(up - p) <= max(0.01, 0.01 * up) for p in prices):
+            continue
+        # The supplier row's own unit price agrees with the division of
+        # its own price by the pack quantity: the scale it states is the
+        # scale the division computes — proven.
+        if abs(up - want) <= max(0.01, 0.01 * abs(want)):
+            return False
+        # An independent unit price that agrees with NOTHING — neither the
+        # row's own prices nor the division — contradicts the scale (#801):
+        # fail closed rather than pick a side.
+        contradicted = True
+    # No independent proof. Does the row's own data actively contradict it?
+    # cjena-hr #801 rounds 2-3 (PR #251): on the pivac EGG family the price
+    # column is the per-egg price (#45 signature) and the NETO column is the
+    # placeholder encoding itself (raw fractions, count/100, the #229-
+    # normalized "1" marker), so absent the supplier proof above NO quantity
+    # value states whether the price is per egg or per tray: fractions and
+    # the "1" marker state no pack size at all (round 2), and a count above
+    # 1 states a tray COUNT without proving the price covers the tray
+    # (round 3 — price / 10 is the same fabricated division as price / 1).
+    # The tray notation proves the pack SIZE, never the price SCALE. Every
+    # egg row therefore fails closed unless the proof above released it;
+    # the identity exemption is skipped for egg rows for the same reason.
+    if egg_feed:
+        return True
+    # The #222 placeholder shape is the pivac supplier feed's signature
+    # (cjena-hr #801's family): retail quantity columns stay under the
+    # #482/#173 name-first doctrine, which trusts the name-proven pack.
+    if chain_code == "pivac" and _quantity_is_placeholder(
+        head_quantity, published_unit
+    ):
+        return True
+    # A unit price that agrees with NOTHING contradicts a NAME-derived pack
+    # (#801's claim); it does not silence a quantity/case-marker/agreed pack.
+    if contradicted and canonical.source in ("name", "name-slash"):
+        return True
+    # A plain name-vs-quantity size disagreement is not a trigger: the #482
+    # name-first doctrine trusts the name (the #266 multipack goldens publish
+    # price / name size despite the retailer quantity column disagreeing).
+    return False
+
+
 def _flag_payload(result: FlagResult) -> dict[str, Any]:
     """FlagResult.numbers() with Decimals converted to floats for JSON."""
     n = result.numbers()
@@ -1215,6 +1434,25 @@ def _aggregate_chains(
     pairs — the store attribution lets _chain_akcija keep only the claimed
     branch's own history (cjena-crawler #38, F07).
 
+    `unit` (cjena-crawler #45): the sales unit, UNLESS the chain's unit_price
+    values are proven to be per the base unit of the quantity's family and
+    that family differs — then the base unit is published instead, so the
+    price and the unit it is per travel together. See _unit_price_base_unit.
+
+    `unit`/`base_quantity`/`unit_price_min` (cjena-hr #482): the canonical
+    pack comes first — the product name's own size token ("330 G") is the
+    trusted evidence; when it proves the pack, the row publishes that
+    family's base unit, the canonical size as base_quantity, and
+    unit_price_min = min price / canonical size (the issue's formula, so
+    label and value are consistent by construction). When the name proves
+    nothing, a compatible retailer quantity or the #45 evidence gate
+    supplies the pack size. The division itself is gated by #801
+    (_scale_unproven): when no independent unit price proves the scale and
+    a supplier row's unit price contradicts a name-derived pack, or — on
+    pivac — the retailer's own quantity column is a placeholder,
+    unit_price_min stays null — the headline price publishes without a
+    fabricated per-unit normalisation.
+
     The listing that supplies the minimum positive price also supplies the
     canonical pack. The response's legacy size and unit fields are projections
     of that record.
@@ -1278,11 +1516,40 @@ def _aggregate_chains(
                 if is_piece_goods(head["name"])
                 else parse_base_unit(head["unit"])[0] or head["unit"]
             )
-        unit_price_value = (
-            min_price / base_quantity
-            if base_quantity is not None and min_price is not None
-            else None
-        )
+        unit_price_value = None
+        if base_quantity is not None and min_price is not None:
+            # cjena-hr #801: the division asserts the headline price is the
+            # WHOLE pack's price. When the row's own data does not prove that
+            # scale (no independent unit price AND a contradicted
+            # name-derived pack, or — on pivac — a placeholder quantity, or
+            # — on pivac eggs — any quantity value, since the feed prices
+            # eggs per piece and only an independent unit price proves the
+            # scale), fail closed: publish the headline price with no
+            # per-unit normalisation rather than a fabricated one.
+            if _scale_unproven(
+                rows,
+                head["quantity"],
+                head["name"],
+                parse_base_unit(head["unit"], name=head["name"])[0] or head["unit"],
+                canonical,
+                float(min_price),
+                float(base_quantity),
+                code,
+            ):
+                logger.warning(
+                    "cjena-hr #801 scale unproven (%s): name=%r quantity=%r "
+                    "unit=%r min_price=%s base_quantity=%s — publishing "
+                    "min_price with unit_price_min=null, no fabricated "
+                    "per-unit normalisation",
+                    code,
+                    head["name"],
+                    head["quantity"],
+                    head["unit"],
+                    min_price,
+                    base_quantity,
+                )
+            else:
+                unit_price_value = min_price / base_quantity
         has_outer_pack = canonical.pack_count > 1
         raw_name = head["name"]
         name = raw_name
