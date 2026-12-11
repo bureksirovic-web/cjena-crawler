@@ -879,6 +879,12 @@ _AGREE_REL_TOL = Decimal("0.01")
 # disagreement rule.
 _SLASH_CONFLICT_TOL = Decimal("0.02")
 
+# RC3-T2 (#284): the product-title fallback treats a title size within
+# 10 % of the feed quantity as the same pack (fill-quantity drift such
+# as "1.03 L" against a "Mlijeko 1 L" title); outside the tolerance the
+# feed stands unchanged.
+_TITLE_SIZE_TOL = Decimal("0.10")
+
 
 _BASE_UNIT = {
     QuantityFamily.MASS: "kg",
@@ -1311,6 +1317,33 @@ def canonicalise_pack(
             disagreement=disagreement or unreadable_quantity,
             wholesale_case=wholesale_channel and named.pack_count > 1,
         )
+
+    # RC3-T2 (#284): when the chain name carries no measured size, the
+    # canonical product title (the product table's name, never another
+    # chain's listing) may supply the measured size: same quantity
+    # family and within 10 % of the feed quantity it wins (fill-quantity
+    # drift, e.g. "1.03 L" against "Mlijeko 1 L"), flagged as a
+    # disagreement; outside the tolerance the feed stands unchanged.
+    if (
+        valid_feed
+        and family is not None
+        and family in {QuantityFamily.MASS, QuantityFamily.VOLUME}
+        and product_name
+        and product_name != name
+    ):
+        title_pack = _name_pack(product_name, is_piece_goods(product_name))
+        title_size = title_pack.size
+        if (
+            title_pack.family is family
+            and title_size is not None
+            and _sizes_agree(feed_size, title_size, _TITLE_SIZE_TOL)
+        ):
+            return replace(
+                title_pack,
+                source="product-name",
+                disagreement=True,
+                wholesale_case=False,
+            )
 
     if (
         valid_feed
