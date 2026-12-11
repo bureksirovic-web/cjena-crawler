@@ -1,4 +1,4 @@
-# Croatian abbreviation expansions for display names (RC7-C1, cjena-crawler#293). Rows originated in #889 (operator-reviewed 2026-12-08) and the 2026-12-10 RC7 sweep; add rows only after a Croatian review. 'hr.' = hrskavi only in snack/spread names (watch for hrvatski in other categories).
+# Croatian abbreviation expansions for display names (RC7-C1, cjena-crawler#293). Rows originated in #889 (operator-reviewed 2026-12-08) and the 2026-12-10 RC7 sweep; add rows only after a Croatian review. Bare 'hr.' is deliberately NOT expanded — it can abbreviate hrvatski as well as hrskavi, so an unscoped row would misdescribe non-snack names; the snack/spread case is covered by the explicit compound 'kiki.hr.' row (Luna FIX, PR #356).
 # Grocery rows added 2026-12-10 for RC7 (cjena-crawler#268): each is traceable to a real 2026-12-10 nightly-sweep top-3 title (example column); shared with RC2 (#265), whose search loader reads this same file.
 abbrev	expansion	example
 kikir.	kikiriki	KIKIR.MASL.CREA.350g
@@ -7,7 +7,7 @@ kikiri	kikiriki	1000G NUTRI KIKIRI MASLAC GLAT
 masl.	maslac	KIKIR.MASL.CREA.350g
 gl.	glatki	MASLAC KIKI.GL.280 g DUPIN
 glat	glatki	1000G NUTRI KIKIRI MASLAC GLAT
-hr.	hrskavi	Maslac kiki.hr.280 g
+kiki.hr.	kikiriki hrskavi	Maslac kiki.hr.280 g
 crea.	kremasti	KIKIR.MASL.CREA.350g
 cru.	hrskavi	KIKIR.MASL.CRU.350 g ULTRA
 mlj.	mljevena	PAPRIKA MLJ.100 g SLATKA ŠAFRAM
