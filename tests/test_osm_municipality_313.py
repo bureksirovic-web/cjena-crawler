@@ -35,7 +35,7 @@ FIXTURE = {
 def artifact(tmp_path):
     p = tmp_path / "osm_municipality.json"
     p.write_text(json.dumps(FIXTURE))
-    osm_municipality.load_artifact.cache_clear()
+    osm_municipality._load_cached.cache_clear()
     return p
 
 
@@ -87,7 +87,8 @@ def test_default_artifact_missing_fails_loudly(tmp_path, monkeypatch):
     naming the generator, never silently return an empty artifact."""
     absent = tmp_path / "absent" / "osm_municipality.json"
     monkeypatch.setattr(osm_municipality, "_DEFAULT_ARTIFACT", absent)
-    osm_municipality.load_artifact.cache_clear()
+    monkeypatch.delenv(osm_municipality.ARTIFACT_ENV_VAR, raising=False)
+    osm_municipality._load_cached.cache_clear()
     with pytest.raises(FileNotFoundError) as excinfo:
         osm_municipality.load_artifact()
     msg = str(excinfo.value)
@@ -96,3 +97,42 @@ def test_default_artifact_missing_fails_loudly(tmp_path, monkeypatch):
     # The zero-arg convenience wrappers propagate the same loud failure.
     with pytest.raises(FileNotFoundError):
         osm_municipality.store_municipality("s1")
+
+
+def test_env_var_overrides_default_path(tmp_path, monkeypatch):
+    """Luna FIX (PR #371 round 2, finding 1): CJENA_OSM_MUNICIPALITY_JSON
+    names the artifact path; the zero-arg call resolves through it."""
+    p = tmp_path / "configured" / "municipality.json"
+    p.parent.mkdir()
+    p.write_text(json.dumps(FIXTURE))
+    monkeypatch.setenv(osm_municipality.ARTIFACT_ENV_VAR, str(p))
+    osm_municipality._load_cached.cache_clear()
+    # The default path does not exist here; only the env var path resolves.
+    monkeypatch.setattr(osm_municipality, "_DEFAULT_ARTIFACT", tmp_path / "absent.json")
+    art = osm_municipality.load_artifact()
+    assert art["counts"]["stores_total"] == 3
+    assert osm_municipality.store_municipality("s1", art) == "A"
+
+
+def test_explicit_path_beats_env_var(tmp_path, monkeypatch):
+    """The explicit argument wins over the environment variable."""
+    env_path = tmp_path / "env.json"
+    env_path.write_text(json.dumps({"counts": {"stores_total": 99}}))
+    explicit = tmp_path / "explicit.json"
+    explicit.write_text(json.dumps(FIXTURE))
+    monkeypatch.setenv(osm_municipality.ARTIFACT_ENV_VAR, str(env_path))
+    osm_municipality._load_cached.cache_clear()
+    art = osm_municipality.load_artifact(explicit)
+    assert art["counts"]["stores_total"] == 3
+
+
+def test_missing_env_var_path_fails_loudly(tmp_path, monkeypatch):
+    """A configured-but-absent path still fails loudly naming the generator."""
+    absent = tmp_path / "nowhere.json"
+    monkeypatch.setenv(osm_municipality.ARTIFACT_ENV_VAR, str(absent))
+    osm_municipality._load_cached.cache_clear()
+    with pytest.raises(FileNotFoundError) as excinfo:
+        osm_municipality.load_artifact()
+    msg = str(excinfo.value)
+    assert "osm_municipality_assign.py" in msg
+    assert osm_municipality.ARTIFACT_ENV_VAR in msg

@@ -13,11 +13,21 @@ A pair the sweep labelled ``empty_sold_nearby`` (town scope empty, but a store
 <=20 km sells the EAN) becomes priced-in-scope when the nearest selling store
 lies in the town's own municipality or a polygon-adjacent one.
 
+Required inputs (all explicit; the artifact is generated, never committed —
+Luna FIX, PR #371 round 2, finding 3):
+
+  1. the OSM extract JSON (``--osm``, admin_level=7 polygons),
+  2. the sweep run dir (``--run``, pairs.csv/stores.csv),
+  3. the generated municipality artifact (``--artifact``, REQUIRED): first
+     generate it with
+     ``scripts/osm_municipality_assign.py --osm <extract> --stores <csv>
+     --out <artifact>``, then pass that path here.
+
 Method (documented, deterministic):
   * town municipality  = the admin_level=7 polygon containing the town centroid
     (towns.csv lat/lon; towns with no centroid fall back to nothing -> unresolved).
   * store municipality = the admin_level=7 polygon containing the store's
-    coordinates (reuses data/osm_municipality.json assignment).
+    coordinates (from the ``--artifact`` assignment).
   * adjacency          = service.osm_geo.polygons_adjacent within
     ADJACENCY_TOL_DEG, cached per (town_muni, store_muni) pair.
   * resolved           = store municipality == town municipality, OR adjacent.
@@ -89,22 +99,37 @@ def town_municipality(lat, lon, polys, bboxes):
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--osm", default=Path("/mnt/e/cjena/opendata/osm/extract.json"))
     ap.add_argument(
-        "--run", default=RUN, help="sweep run dir with pairs.csv/stores.csv"
+        "--osm", default=Path("/mnt/e/cjena/opendata/osm/extract.json"), type=Path
     )
-    ap.add_argument("--out", default=Path("evidence/rc1-osm-313/metric.json"))
+    ap.add_argument(
+        "--run", default=RUN, type=Path, help="sweep run dir with pairs.csv/stores.csv"
+    )
+    ap.add_argument(
+        "--artifact",
+        required=True,
+        type=Path,
+        help="path to the generated osm_municipality.json artifact "
+        "(NOT committed; generate it first, see the docstring)",
+    )
+    ap.add_argument(
+        "--out", default=Path("evidence/rc1-osm-313/metric.json"), type=Path
+    )
     args = ap.parse_args()
 
     polys = load_polygons(args.osm)
-    bboxes = {name: bbox_of(rings) for name, rings in polys.items()}
+    bboxes = {name: bbox_of(components) for name, components in polys.items()}
 
     # Store municipality from the assignment artifact (reuses the data script).
-    artifact = json.loads(
-        (
-            Path(__file__).resolve().parent.parent.parent / "data/osm_municipality.json"
-        ).read_text()
-    )
+    # The artifact is deploy-time generated and NOT committed (Luna FIX,
+    # PR #371 round 2, finding 3): it must be passed explicitly via --artifact.
+    if not args.artifact.is_file():
+        raise FileNotFoundError(
+            f"artifact not found at {args.artifact}; run "
+            f"scripts/osm_municipality_assign.py --osm <extract> "
+            f"--stores <csv> --out {args.artifact} to generate it"
+        )
+    artifact = json.loads(args.artifact.read_text())
     store_muni = {k: v["municipality"] for k, v in artifact["assignment"].items()}
 
     # Town centroids + municipality.
@@ -161,7 +186,7 @@ def main() -> int:
             "pairs": str(args.run / "pairs.csv"),
             "towns": str(TOWNS),
             "osm": str(args.osm),
-            "store_municipality_artifact": "data/osm_municipality.json",
+            "store_municipality_artifact": str(args.artifact),
         },
         "total_pairs": total,
         "empty_sold_nearby_before": len(esn),

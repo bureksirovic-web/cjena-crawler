@@ -18,7 +18,9 @@ Inputs
           optionally ``town_slug``). In production this is an export of
           ``public.stores`` (``earth_point``); for this lane's evidence it is
           the nightly sweep's ``stores.csv`` export. Stores without lat/lon get
-          reason ``no_coordinate``.
+          reason ``no_coordinate``. A non-empty cell that is not a float does
+          not crash the run: the row is recorded with reason
+          ``invalid_coordinate`` (Luna FIX, PR #371 round 2, finding 2).
 
 Output
 ------
@@ -82,24 +84,42 @@ def load_settlement_polygons(osm: dict) -> list[osm_geo.Polygon]:
     return polys
 
 
-def load_store_coords(stores_csv: Path) -> list[osm_geo.StoreRow]:
-    """Read store coordinates from a CSV with ``store,lat,lon`` columns."""
+def _parse_coord(value: str | None) -> float | None:
+    """Parse a CSV coordinate cell; ``None`` for blank, ``ValueError`` if malformed."""
+    if value is None or not value.strip():
+        return None
+    return float(value)  # raises ValueError on malformed non-empty input
+
+
+def load_store_coords(
+    stores_csv: Path,
+) -> tuple[list[osm_geo.StoreRow], list[tuple[str, str]]]:
+    """Read store coordinates from a CSV with ``store,lat,lon`` columns.
+
+    Per-row validation (Luna FIX, PR #371 round 2, finding 2): a blank
+    ``lat``/``lon`` cell yields ``None`` (reason ``no_coordinate`` downstream);
+    a NON-BLANK cell that is not a float does not crash the run — the row is
+    set aside with its reason (``invalid_coordinate``) and returned separately.
+
+    Returns ``(stores, invalid)`` where ``stores`` are rows safe to assign and
+    ``invalid`` is ``[(store_key, reason_detail), ...]`` for rows whose
+    coordinates could not be parsed.
+    """
     stores: list[osm_geo.StoreRow] = []
+    invalid: list[tuple[str, str]] = []
     with stores_csv.open(newline="") as f:
         for row in csv.DictReader(f):
             key = row.get("store") or row.get("store_key") or row.get("id")
             if not key:
                 continue
-            lat = row.get("lat")
-            lon = row.get("lon")
-            stores.append(
-                osm_geo.StoreRow(
-                    key=key,
-                    lat=float(lat) if lat else None,
-                    lon=float(lon) if lon else None,
-                )
-            )
-    return stores
+            try:
+                lat = _parse_coord(row.get("lat"))
+                lon = _parse_coord(row.get("lon"))
+            except ValueError as exc:
+                invalid.append((key, f"invalid coordinate: {exc}"))
+                continue
+            stores.append(osm_geo.StoreRow(key=key, lat=lat, lon=lon))
+    return stores, invalid
 
 
 def main() -> int:
@@ -121,11 +141,21 @@ def main() -> int:
         osm = json.load(f)
     polygons = load_municipality_polygons(osm)
     settlements = load_settlement_polygons(osm)
-    stores = load_store_coords(args.stores)
+    stores, invalid_coords = load_store_coords(args.stores)
 
     # Acceptance criterion 2: every store assigned or a logged reason.
     # Settlements (admin_level=8) are assigned alongside municipalities.
     assignment = osm_geo.assign_stores(stores, polygons, settlements)
+    # Rows with unparseable coordinates are recorded, not dropped silently
+    # (Luna FIX, PR #371 round 2, finding 2).
+    for key, detail in invalid_coords:
+        assignment[key] = {
+            "municipality": None,
+            "reason": "invalid_coordinate",
+            "settlement": None,
+            "detail": detail,
+        }
+        print(f"warning: store {key!r} skipped: {detail}", file=sys.stderr)
 
     # Adjacency between the municipalities that actually appear (bounded set).
     present = {a["municipality"] for a in assignment.values() if a["municipality"]}
@@ -148,6 +178,7 @@ def main() -> int:
             "assigned": assigned,
             "no_coordinate": reasons.get("no_coordinate", 0),
             "no_polygon_match": reasons.get("no_polygon_match", 0),
+            "invalid_coordinate": len(invalid_coords),
             "with_settlement": with_settlement,
             "municipalities_present": len(present),
             "adjacent_pairs": len(adjacency),
@@ -166,6 +197,7 @@ def main() -> int:
     )
     print(f"no_coordinate:           {reasons.get('no_coordinate', 0)}")
     print(f"no_polygon_match:        {reasons.get('no_polygon_match', 0)}")
+    print(f"invalid_coordinate:      {len(invalid_coords)}")
     print(f"with settlement:         {with_settlement}")
     print(f"municipalities present:  {len(present)}")
     print(f"adjacent pairs:          {len(adjacency)}")

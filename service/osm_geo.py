@@ -34,7 +34,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Iterable, Sequence
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 __all__ = [
     "ADJACENCY_TOL_DEG",
@@ -91,6 +91,9 @@ class StoreAssignment(TypedDict):
     municipality: str | None
     reason: str | None
     settlement: str | None
+    #: Optional parse detail (e.g. why a CSV coordinate was invalid); only
+    #: present when the caller records one (scripts/osm_municipality_assign.py).
+    detail: NotRequired[str]
 
 
 _COORD_RE = re.compile(r"\(([^()]+)\)")
