@@ -1,0 +1,6 @@
+..........................................s                              [100%]
+42 passed, 1 skipped in 0.71s
+--- proving: unit_metric on the real &go cache doc ---
+unit≠leaf: 6 flagged of 68 judged (skipped 3: no-leaf 3, no-unit 0, unknown-unit 0)
+--- proving: flag script on the real konzum &go CSV row ---
+{"source_chain": "konzum", "product_id": "90402546", "ean": "3838471026543", "name": "KAVA BARCAFFE &GO 1KG", "raw_unit": "ko", "raw_quantity": "1.00 kg", "leaf_id": "kava.napitak", "leaf_unit": "l", "parsed_unit": "kom", "unit_ne_leaf": true, "status": "flagged"}

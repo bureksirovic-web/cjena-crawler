@@ -1,0 +1,15 @@
+== tests/test_leaf_units_411.py
+=========================== short test summary info ============================
+ERROR tests/test_leaf_units_411.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.09s
+== tests/test_unit_metric_leaf_411.py
+FAILED tests/test_unit_metric_leaf_411.py::test_original_metric_and_gate_stay_comparable
+FAILED tests/test_unit_metric_leaf_411.py::test_report_prints_unit_ne_leaf_line
+FAILED tests/test_unit_metric_leaf_411.py::test_rows_without_unit_are_skipped_in_the_column
+4 failed in 0.06s
+== tests/test_flag_unit_leaf_script_411.py
+FAILED tests/test_flag_unit_leaf_script_411.py::test_db_name_gate_rejects_non_scratch_names[cjena_prod-False]
+FAILED tests/test_flag_unit_leaf_script_411.py::test_db_name_gate_rejects_non_scratch_names[mydb-False]
+FAILED tests/test_flag_unit_leaf_script_411.py::test_db_url_with_reserved_name_fails_before_connecting
+10 failed, 1 skipped in 0.14s
