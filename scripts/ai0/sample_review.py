@@ -55,14 +55,15 @@ dropped.
 
 ``decisions`` is an iterable of mappings with ``stratum`` (the
 ``"chain|category"`` key :func:`make_packet` emits), a boolean
-``accepted`` and a non-empty ``identity`` (the reviewed item's key,
-unique within a stratum — Luna finding on #394). Amendment [B25] binding
-(Luna finding 1 on #394): a decision may carry ``bound_sha256`` — the
-digest of the packet artifact its approval was granted against.
-:func:`gate` takes the TRUSTED packet digest (``packet_sha256``) and
-voids any bound decision whose digest differs from it, or when no
-trusted digest was supplied (fail-closed). The decision's own fields are
-never trusted as the binding target.
+``accepted``, a non-empty ``identity`` (the reviewed item's key, unique
+within a stratum — Luna finding on #394) and a ``bound_sha256`` — the
+digest of the packet artifact the approval was granted against. Amendment
+[B25] binding (Luna findings on #394, tightened at head 12a23bf): EVERY
+decision must be bound — :func:`gate` takes the TRUSTED packet digest
+(``packet_sha256``) and voids any decision whose ``bound_sha256``
+differs from it, or that carries no binding at all (fail-closed; the
+earlier "unbound legacy decisions stand" contract is retired). The
+decision's own fields are never trusted as the binding target.
 """
 
 from __future__ import annotations
@@ -441,16 +442,15 @@ def make_packet(
 def _decision_binding_ok(
     decision: Mapping[str, Any], trusted_digest: str | None
 ) -> bool:
-    """[B25] Luna finding 1 on #394: the digest binding is NOT
-    self-reported. A decision carrying ``bound_sha256`` (the artifact
-    digest its approval was granted against) is valid only when the
-    TRUSTED packet digest passed into :func:`gate` equals it. A bound
-    decision with no trusted digest to check against is VOID
-    (fail-closed) — a decision whose own fields claim any digest is
-    never its own proof. A decision with no binding at all is not voided
-    (legacy, unbound decisions)."""
-    if "bound_sha256" not in decision:
-        return True
+    """[B25] Luna finding on #394 (head 12a23bf): EVERY decision must be
+    bound to the trusted artifact digest. A decision is valid only when
+    it carries a ``bound_sha256`` and the TRUSTED packet digest passed
+    into :func:`gate` equals it. An UNBOUND decision (no ``bound_sha256``
+    at all) VOIDs — an approval never bound to an artifact can survive a
+    changed packet; the earlier round's "unbound legacy decisions stand"
+    contract is tightened here. A bound decision that differs from the
+    trusted digest, or that arrives with no trusted digest to check
+    against, voids as before (fail-closed)."""
     bound = decision.get("bound_sha256")
     return (
         isinstance(bound, str)
@@ -480,11 +480,14 @@ def gate(
 
     ``packet_sha256`` is the TRUSTED digest of the review packet the
     decisions were made against (``Packet.sha256``). Amendment [B25]
-    (Luna finding 1 on #394): every ``bound_sha256`` decision is compared
-    against this trusted digest — a self-reported pair of matching fields
-    on the decision itself proves nothing. A bound decision that differs
-    from the trusted digest, or that arrives with no trusted digest at
-    all, is VOID and counts as not accepted.
+    (Luna findings on #394): EVERY decision must carry a ``bound_sha256``
+    equal to this trusted digest — a self-reported pair of matching
+    fields on the decision itself proves nothing, and an UNBOUND
+    decision voids too (the earlier "unbound legacy stands" contract is
+    tightened: an approval never bound to an artifact can survive a
+    changed packet). A decision whose bound digest differs from the
+    trusted digest, or that arrives with no trusted digest at all, is
+    VOID and counts as not accepted.
 
     Returns ``publishable_strata``: a mapping (sorted by stratum key) of
     the strata that pass the gate to the list of their ACCEPTED, binding-
