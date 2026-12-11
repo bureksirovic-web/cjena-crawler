@@ -12,7 +12,8 @@ green with the loader. They pin the contract the ticket mandates:
 * a valid TSV parses correctly: ``#`` comment lines are skipped, and a
   header row whose first field matches the column name is skipped;
 * caching: a second load returns the SAME object (module-level cache
-  keyed by path + mtime).
+  keyed by path + file size + mtime; size is in the key because a file
+  can be rewritten while retaining its mtime — Luna FIX on #361).
 
 Fixtures are inline ``tmp_path`` files (ticket rule: the tests must NOT
 depend on the real ``service/data/hr/`` files). No database, no network,
