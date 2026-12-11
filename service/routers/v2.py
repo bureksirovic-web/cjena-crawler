@@ -102,6 +102,7 @@ from service.search_relevance import (
     is_medicine_query,
     is_plain_butter_query,
     needs_medicine_fuzzy_filter,
+    staple_head_intent,
     staple_name_patterns,
     word_patterns,
 )
@@ -1961,15 +1962,23 @@ def _search_match_sql(
             name_matches = []
             category_matches = []
             indexed_matches = []
+            # Issue #354: a multi-word staple-head query ("skyr borovnica")
+            # must keep the head noun's own listings as candidates; an AND
+            # across all words drops every plain skyr listing and lets the
+            # secondary word's cheaper products (borovnica) win outright.
+            staple_head = len(patterns) > 1 and staple_head_intent(q)
             for pattern in patterns:
                 args.append(pattern)
                 param = f"${len(args)}"
                 name_matches.append(f"{name_expr} ~ {param}")
                 category_matches.append(f"{category_expr} ~ {param}")
                 indexed_matches.append(f"{expr} ~ {param}")
+            head_param = f"${len(args) - len(patterns) + 1}"
             name_match = "(" + " AND ".join(name_matches) + ")"
             category_match = "(" + " AND ".join(category_matches) + ")"
-            indexed_match = "(" + " AND ".join(indexed_matches) + ")"
+            indexed_match = (
+                "(" + (" OR " if staple_head else " AND ").join(indexed_matches) + ")"
+            )
             predicate = f"({predicate} OR {indexed_match} OR {category_match})"
             preferred = name_match
             if query_folded in _TOMATO_FORMS:
@@ -2013,10 +2022,13 @@ def _search_match_sql(
                 preferred_tier = (
                     f"CASE WHEN {head} OR {category_match} THEN 4 ELSE 3 END"
                 )
-            tier = (
-                f"CASE WHEN {preferred} THEN {preferred_tier}"
-                f" WHEN {name_match} OR {category_match} THEN 2 ELSE 1 END"
-            )
+            tier = f"CASE WHEN {preferred} THEN {preferred_tier}"
+            if staple_head:
+                # Issue #354: a name matching ONLY the head noun (plain
+                # "SKYR PRIRODNI") outranks secondary-word-only matches
+                # ("BOROVNICA ...") but not the full-phrase preferred tier.
+                tier += f" WHEN {name_expr} ~ {head_param} THEN 3"
+            tier += f" WHEN {name_match} OR {category_match} THEN 2 ELSE 1 END"
             if is_plain_butter_query(q):
                 args.append(PEANUT_BUTTER)
                 tier = f"CASE WHEN {name_expr} ~ ${len(args)} THEN 1 ELSE {tier} END"
