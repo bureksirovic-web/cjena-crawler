@@ -224,13 +224,14 @@ def test_loader_rejects_bad_documents(tmp_path: Path) -> None:
 # Measured zero-alcohol beer names (top10k.csv rows 11266, 24022, 25733,
 # 37823, 47745, 56264): the markers are "0,0%", "0.0%" and a trailing
 # "BEZALKOHOLNO" — never adjacent to "pivo", so adjacency-only phrases
-# cannot veto them.
+# cannot veto them. All six names carry the beer signal "PIVO".
 ZERO_ALC_BEER_NAMES = [
     "N-PIVO OŽUJSKO 0.50L BEZALKOHOLNO -20/1- COOL ( POVRATNA AMBALAŽA )",
     "PIVO HEINEKEN 0,0% 0,33L SLEEK PLOČEVINKA",
     "PIVO KARLOVAČKO 0,0% 0,50 L POV. AMB. HEIN",
     "PIVO STAROPRAMEN 0.0% LIMENKA 0.50 (24)",
     "N-*PIVO CORONA CERO 0.33L -24/1- 0.0%ALC BOCA",
+    "N-*PIVO KARLOVAČKO 0.50L 0.0% -24/1- LIMENKA",
 ]
 
 
@@ -303,6 +304,44 @@ def test_plain_beer_still_matches_alk_pivo() -> None:
     # Positive control: the veto must not swallow regular beer.
     assert tx.classify_name("PIVO OŽUJSKO 0,5 L") == "alk.pivo"
     assert tx.classify_name("KARLOVAČKO PIVO 0,33L") == "alk.pivo"
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX verdict on PR #414 (head 3d93b82): the bare "0,0%"/"0.0%" incs on
+# alk.pivo_bez claimed ANY zero-percent product as beer, even with no beer
+# signal in the name. Measured false positives: top10k Somersby cider rows
+# 33522/34642 ("0.0%ALC", no "pivo"). Red-pin discipline: these tests were
+# written FIRST and confirmed RED against 3d93b82.
+# ---------------------------------------------------------------------------
+
+NON_BEER_ZERO_PCT_NAMES = [
+    # Measured non-beer rows: Somersby is cider, not beer; the name carries
+    # "0.0%ALC" and no beer signal.
+    "N-*SOMERSBY 0.33L BAZGA -12/1- 0.0%ALC LIMENKA",  # top10k row 34642
+    "N-*SOMERSBY 0.33L JAGODA/LIMETA -12/1- 0.0%ALC LIMENKA",  # row 33522
+    # Measured non-beer rows: "BEZALKOHOLNO PIĆE" juice drinks (COOL line);
+    # protected by the exc veto "pice" — pinned so the fix cannot regress them.
+    "COOL BEZALKOHOLNO PIĆE JABUKA 0,5L",  # top10k row 12437
+    # Synthetic: a bare zero-percent annotation with no beer signal.
+    "SOK 0,0%",
+    "ENERGETSKI NAPITAK 0,0%",
+]
+
+
+@pytest.mark.parametrize("name", NON_BEER_ZERO_PCT_NAMES)
+def test_non_beer_zero_percent_is_not_pivo_bez(name: str) -> None:
+    leaf = get_leaf("alk.pivo_bez")
+    assert leaf is not None
+    assert tx.matches_leaf(leaf, name) is False, f"{name!r} must not match alk.pivo_bez"
+    assert tx.classify_name(name) != "alk.pivo_bez", (
+        f"{name!r} must not classify as alk.pivo_bez"
+    )
+
+
+def test_sok_zero_pct_still_matches_pice_sok() -> None:
+    # Positive control: after the bare markers leave alk.pivo_bez's inc,
+    # "SOK 0,0%" lands in its true leaf (juice), not in the catch-all.
+    assert tx.classify_name("SOK 0,0%") == "pice.sok"
 
 
 # ---------------------------------------------------------------------------
