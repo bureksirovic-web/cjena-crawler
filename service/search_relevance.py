@@ -17,9 +17,15 @@ _FORMS = (
     "brasno brasna brasnu brasnom",
     "ulje ulja ulju uljem uljima",
     "rajcica rajcice rajcici rajcicu rajcicom rajcicama",
+    # Issue #277: riža had no inflection group, so "rižom/riže" listings
+    # only entered via another chain's "RIŽA" spelling of the same product.
+    "riza rize rizi rizu rizom rizin",
     "banana banane banani bananu bananom bananama",
     "piletina piletine piletini piletinu piletinom",
     "kecap kecapa kecapu kecapom",
+    # Issue #354: skyr is an invariant loanword; the group exists so the
+    # word resolves as a staple intent in the staple tables below.
+    "skyr",
     "kava kave kavi kavu kavom kavama",
     "kikiriki kikirikija kikirikiju kikirikijem",
     "maslac maslaca maslacu maslacem",
@@ -58,6 +64,23 @@ def _abbreviations() -> dict[str, list[str]]:
 
 _ABBREVIATIONS = _abbreviations()
 
+# Issue #279 (RC2-T3a): abbreviated multiword recall. "paprika mljevena"
+# listings write the second word as "MLJ.", "MLJEV." or joined after a
+# known qualifier stem ("SLATKAMLJ." = slatka + mlj.), where the anchored
+# `\mmlj\.` cannot match. The joined stem stays word-start anchored to the
+# qualifier (slatk\w*) and keeps the dot requirement, so unrelated "mlj"
+# labels (DIMLJ., ŽEMLJ., JUBILARNAMLJ., MLJEKARA) stay negative (Luna
+# review on 409ebc0; design §6: test the negative).
+#
+# Coverage of the three sweep miss-names (each alternative maps to the forms
+# it matches; verified against the 20261210 sweep + test_279_*):
+#   \mmljev\w*  -> MLJEV.SLAT, MLJEVENI, MLJEV. (word-initial "mljev")
+#   \mmlj\.     -> MLJ.25, MLJ. (word-initial bare abbreviation, dot kept)
+#   \mslatk\w*mlj\. -> SLATKAMLJ. (joined after the slatka qualifier)
+_WORD_STEMS = {
+    "mljevena": (r"\mmljev\w*", r"\mmlj\.", r"\mslatk\w*mlj\."),
+}
+
 
 def word_patterns(query: str, *, expand_abbreviations: bool = False) -> list[str]:
     """Build PostgreSQL regexes for plain words, preserving punctuation queries."""
@@ -68,6 +91,8 @@ def word_patterns(query: str, *, expand_abbreviations: bool = False) -> list[str
     for word in words:
         forms = _INFLECTIONS.get(word, [word])
         alternatives = [rf"\m{form}\M" for form in forms]
+        # Issue #279: stems widen recall for abbreviated/joined labels.
+        alternatives.extend(_WORD_STEMS.get(word, ()))
         if word == _PARACETAMOL:
             patterns.append(PARACETAMOL_PATTERN)
             continue
@@ -137,6 +162,32 @@ _STAPLE_COMPOSITES = {
     ),
     "kecap": r"\m(?:cips\w*|chip\w*|flip\w*|clip\w*|grickalic\w*)\M",
     "toaletni papir": r"\m(?:vlazn\w*|maramic\w*|drzac\w*|sapun\w*)\M",
+    # Issue #277 (RC2-T2): vanilla/rum sugar sachets, chocolate/cracker/
+    # milk-rice preparations and banana-flavour products are derived from
+    # the plain staple and tie with 1 kg packs on tier, then win on price.
+    # Demote only, never filter: a deliberate "vanilin šećer" query must
+    # still return vanilin šećer first. "u prahu" and "smeđi" stay plain.
+    "secer": (
+        r"\m(?:vanil\w*|rum\w*|bombon\w*|sladil\w*|napit\w*|keks\w*|"
+        r"cokolad\w*|sok\w*)\M"
+        r"|\mu[[:space:]]+prahu[[:space:]]+za\M"
+    ),
+    "riza": (
+        r"\m(?:cokolad\w*|kreker\w*|galet\w*|krispi\w*|pahulj\w*|napit\w*|"
+        r"puding\w*|cips\w*|kolac\w*)\M"
+        r"|\mna[[:space:]]+mlije\w*\M"
+    ),
+    "banana": (
+        r"\m(?:cokolad\w*|desert\w*|banank\w*|kiflic\w*|sok\w*|napit\w*|"
+        r"jogurt\w*|cips\w*|kasic\w*|keks\w*|smoothie\w*|puding\w*)\M"
+    ),
+    # Issue #354 (RC2-T2d): the #354 sweep returned fruit (borovnica),
+    # blueberry cleaner, nectar and tea for skyr-adjacent queries. These
+    # derived classes demote below plain skyr; demote only, never filter.
+    "skyr": (
+        r"\m(?:borovnic\w*|blueberr\w*|voce|sredstv\w*|cistac\w*|nektar\w*|"
+        r"sok\w*|caj\w*)\M"
+    ),
 }
 _STAPLE_QUALIFIERS = {
     "ulje": (
@@ -144,7 +195,36 @@ _STAPLE_QUALIFIERS = {
         r"salatn\w*|jestiv\w*|przenje)\M"
     ),
     "mlijeko": r"\m(?:uht|trajno|svjeze|punomasno|za[[:space:]]+djecu)\M|[0-9][[:space:]]*%",
+    # Issue #277: plain variants of the new staples keep the head tier;
+    # "šećer u prahu" and "smeđi šećer" stay relevant (design §7).
+    "secer": r"\m(?:bijel\w*|crven\w*|trsk\w*|smedi\w*|krist\w*|prahu)\M",
+    "riza": r"\m(?:basmati|dugo|zrno|jasmin|rio|integral\w*)\M",
 }
+
+
+def staple_head_intent(query: str) -> bool:
+    """True when a MULTI-WORD query leads with a staple noun plus a
+    secondary CONTENT word.
+
+    Issue #354: "skyr borovnica" folds to a two-word query that never hits
+    the single-noun staple gate (staple_name_patterns), so the head noun
+    gets no protection: the cheaper secondary word's products (borovnica)
+    outrank plain skyr. The v2 tier logic uses this flag to keep the head
+    word's own listings as candidates and above secondary-word-only
+    matches. Demote-only design: the flag never filters, it only re-tiers.
+
+    Pack-size/quantity modifiers ("mlijeko 1 l") do NOT qualify: plain
+    staple names already contain the full phrase, so the LIKE substring
+    path matches them without widening, and widening there let derived
+    milk products (DES.MLIJEKO) in as candidates.
+    """
+    words = fold_name(query).split()
+    if len(words) < 2:
+        return False
+    staple = _INFLECTIONS.get(words[0], [words[0]])[0]
+    if staple not in _STAPLE_COMPOSITES:
+        return False
+    return any(word.isalpha() and len(word) >= 3 for word in words[1:])
 
 
 def staple_name_patterns(query: str) -> tuple[str, str | None] | None:
