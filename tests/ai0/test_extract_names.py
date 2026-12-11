@@ -427,6 +427,47 @@ def scratch_db_product_fallbacks():
 
 
 @pytest.fixture
+def scratch_db_master_pair_conflict():
+    """One (chain, raw_name) group whose pairs CONFLICT, one fed by the master.
+
+    Luna FIX (#357) round-11 finding on head 890fffd: the group ``ConflictPair``
+    has two rows — c1 carries its own source pair ('L','1') with no master, and
+    c2 has NULL source unit/quantity so its pair comes SOLELY from the master
+    product 888 ('kg','5.000'). Two distinct pairs -> the flat unit/quantity
+    fields are null, so a master change can ONLY reach work_key through
+    source_row_hash. If the raw master fields are not hashed, changing master
+    888 leaves work_key unchanged (a stale cached proposal is reused).
+    """
+    require_local_postgres()
+    prov = provision_scratch(with_schema=True)
+    try:
+        _pg(SEED_SQL, database=prov.database)
+        _pg(
+            """
+            INSERT INTO chains (code, category) VALUES ('confco', 'grocery');
+            INSERT INTO products (ean, brand, name, quantity, unit) VALUES
+                ('888', 'MasterCo', 'ConflictProduct', 5.000, 'kg');
+            INSERT INTO chain_products
+                (chain_id, product_id, code, name, brand, category, unit, quantity)
+            VALUES
+                ((SELECT id FROM chains WHERE code = 'confco'), NULL, 'c1',
+                 'ConflictPair', NULL, NULL, 'L', '1'),
+                ((SELECT id FROM chains WHERE code = 'confco'),
+                 (SELECT id FROM products WHERE ean = '888'), 'c2',
+                 'ConflictPair', NULL, NULL, NULL, NULL);
+            """,
+            database=prov.database,
+        )
+        _pg(
+            f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {prov.role}",
+            database=prov.database,
+        )
+        yield prov
+    finally:
+        deprovision(prov)
+
+
+@pytest.fixture
 def scratch_db_mixed_pairs():
     """One (chain, raw_name) group with a KNOWN pair plus a row lacking both.
 
@@ -525,18 +566,22 @@ def test_product_rows(scratch_db, tmp_path: Path) -> None:
     # Luna FIX (#357): chain_category is part of the hashed source fields
     # (the emitted category aggregates chains.category AND
     # chain_products.category), so it must appear in every expected raw
-    # source row.
+    # source row. Luna FIX round 11: the RAW product-master unit/quantity
+    # are hashed too (fields 9-10) — the emitted pair falls back to them
+    # when the source row lacks unit/quantity. products.quantity is
+    # DECIMAL(10,3): asyncpg returns Decimal("1.000"), normalized by
+    # _json_safe to the string "1.000" — the same digest as the literal.
     konzum_srh = expected_source_row_hash(
         [
-            ["k1", None, None, "L", "1", "111", "Podravka", "grocery"],
-            ["k2", "Dali+", None, "kom", "2", "222", "Dali+", "grocery"],
+            ["k1", None, None, "L", "1", "111", "Podravka", "grocery", "L", "1.000"],
+            ["k2", "Dali+", None, "kom", "2", "222", "Dali+", "grocery", "L", "1.000"],
         ]
     )
     lidl_srh = expected_source_row_hash(
-        [["l1", "no brand", None, None, None, None, None, "grocery"]]
+        [["l1", "no brand", None, None, None, None, None, "grocery", None, None]]
     )
     spar_srh = expected_source_row_hash(
-        [["s1", None, None, "L", "1", "111", "Podravka", None]]
+        [["s1", None, None, "L", "1", "111", "Podravka", None, "L", "1.000"]]
     )
 
     assert rows == [
@@ -681,6 +726,44 @@ def test_master_brand_aggregated_with_differing_source_brands(
     brand_test = [r for r in rows if r["raw_name"] == "BrandTest"]
     assert len(brand_test) == 1
     assert brand_test[0]["brand"] == "MasterBrand,SourceA,SourceB"
+
+
+def test_master_unit_quantity_change_invalidates_work_key(
+    scratch_db_master_pair_conflict, tmp_path: Path
+) -> None:
+    # Luna FIX (#357) round-11 finding on head 890fffd: product_unit and
+    # product_quantity affect the emitted (unit, quantity) pairs, but were
+    # omitted from source_row_hash. In a group whose pairs CONFLICT the flat
+    # unit/quantity fields are null, so a master change can ONLY reach
+    # work_key through source_row_hash — without the master fields hashed, a
+    # master change leaves work_key unchanged and reuses a stale proposal.
+    # The ConflictPair group has c1 (source pair L/1, no master) and c2 (NULL
+    # source pair, fed solely by master 888 kg/5.000): two distinct pairs, so
+    # the flat fields are null. Changing master 888 must invalidate work_key.
+    # Red before the fix: work_key unchanged (changed == []). The scratch role
+    # stays SELECT-only for extract(); the change is applied as superuser.
+    out_path = tmp_path / "queue.jsonl"
+    run_extract(scratch_db_master_pair_conflict.dsn, out_path)
+    before_rows = read_jsonl(out_path)
+    conflict = [r for r in before_rows if r["raw_name"] == "ConflictPair"]
+    assert len(conflict) == 1
+    # Two distinct pairs -> flat fields null; the pairs themselves are kept.
+    assert conflict[0]["unit"] is None and conflict[0]["quantity"] is None
+    assert conflict[0]["unit_quantity_pairs"] == [["L", "1"], ["kg", "5.000"]]
+    before = {r["key"]: r["work_key"] for r in before_rows}
+
+    _pg(
+        "UPDATE products SET unit = 'L', quantity = 7.000 WHERE ean = '888'",
+        database=scratch_db_master_pair_conflict.database,
+    )
+    out_path2 = tmp_path / "queue2.jsonl"
+    run_extract(scratch_db_master_pair_conflict.dsn, out_path2)
+    after = {r["key"]: r["work_key"] for r in read_jsonl(out_path2)}
+
+    # Only the ConflictPair group references master 888, so only it changes.
+    assert sorted(k for k in before if before[k] != after[k]) == [
+        expected_row_key("confco", "ConflictPair")
+    ]
 
 
 def test_unit_quantity_pairs_not_independently_aggregated(

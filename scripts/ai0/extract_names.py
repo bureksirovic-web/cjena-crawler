@@ -268,6 +268,14 @@ def _add_row(group: _ProductGroup, row: Any) -> None:
             # so a change in EITHER source changes source_row_hash -> work_key,
             # invalidating the cached proposal.
             row["chain_category"],
+            # Luna FIX (#357): the emitted (unit, quantity) pair falls back to
+            # the product-master values when the source row lacks them, so the
+            # RAW master fields are hashed too. Without them a master-only
+            # change could leave work_key unchanged and reuse a stale
+            # proposal (the flat fields are null for conflicting-pair groups,
+            # so work_key would not notice the change any other way).
+            row["product_unit"],
+            row["product_quantity"],
         ]
     )
     ean = _clean(row["ean"])
