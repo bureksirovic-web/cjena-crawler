@@ -64,6 +64,23 @@ def _abbreviations() -> dict[str, list[str]]:
 
 _ABBREVIATIONS = _abbreviations()
 
+# Issue #279 (RC2-T3a): abbreviated multiword recall. "paprika mljevena"
+# listings write the second word as "MLJ.", "MLJEV." or joined after a
+# known qualifier stem ("SLATKAMLJ." = slatka + mlj.), where the anchored
+# `\mmlj\.` cannot match. The joined stem stays word-start anchored to the
+# qualifier (slatk\w*) and keeps the dot requirement, so unrelated "mlj"
+# labels (DIMLJ., ŽEMLJ., JUBILARNAMLJ., MLJEKARA) stay negative (Luna
+# review on 409ebc0; design §6: test the negative).
+#
+# Coverage of the three sweep miss-names (each alternative maps to the forms
+# it matches; verified against the 20261210 sweep + test_279_*):
+#   \mmljev\w*  -> MLJEV.SLAT, MLJEVENI, MLJEV. (word-initial "mljev")
+#   \mmlj\.     -> MLJ.25, MLJ. (word-initial bare abbreviation, dot kept)
+#   \mslatk\w*mlj\. -> SLATKAMLJ. (joined after the slatka qualifier)
+_WORD_STEMS = {
+    "mljevena": (r"\mmljev\w*", r"\mmlj\.", r"\mslatk\w*mlj\."),
+}
+
 
 def word_patterns(query: str, *, expand_abbreviations: bool = False) -> list[str]:
     """Build PostgreSQL regexes for plain words, preserving punctuation queries."""
@@ -74,6 +91,8 @@ def word_patterns(query: str, *, expand_abbreviations: bool = False) -> list[str
     for word in words:
         forms = _INFLECTIONS.get(word, [word])
         alternatives = [rf"\m{form}\M" for form in forms]
+        # Issue #279: stems widen recall for abbreviated/joined labels.
+        alternatives.extend(_WORD_STEMS.get(word, ()))
         if word == _PARACETAMOL:
             patterns.append(PARACETAMOL_PATTERN)
             continue
