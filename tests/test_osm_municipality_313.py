@@ -79,3 +79,20 @@ def test_municipality_store_groups(artifact):
     art = osm_municipality.load_artifact(artifact)
     groups = osm_municipality.municipality_store_groups(art)
     assert groups == {"A": {"s1"}, "B": {"s2"}}
+
+
+def test_default_artifact_missing_fails_loudly(tmp_path, monkeypatch):
+    """The artifact is deploy-time generated (``data/`` is gitignored) and not
+    committed; the zero-arg default path must raise ``FileNotFoundError``
+    naming the generator, never silently return an empty artifact."""
+    absent = tmp_path / "absent" / "osm_municipality.json"
+    monkeypatch.setattr(osm_municipality, "_DEFAULT_ARTIFACT", absent)
+    osm_municipality.load_artifact.cache_clear()
+    with pytest.raises(FileNotFoundError) as excinfo:
+        osm_municipality.load_artifact()
+    msg = str(excinfo.value)
+    assert "osm_municipality_assign.py" in msg
+    assert "--osm" in msg and "--stores" in msg and "--out" in msg
+    # The zero-arg convenience wrappers propagate the same loud failure.
+    with pytest.raises(FileNotFoundError):
+        osm_municipality.store_municipality("s1")
