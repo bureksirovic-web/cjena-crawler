@@ -20,8 +20,11 @@ Contract (ticket cr#294):
 * STRICT on present files — duplicate keys and empty expansions/fields
   are rejected with a clear ``ValueError`` naming the offending key;
 * CACHED — parsed results live in a module-level cache keyed by path +
-  mtime, so repeated loads do not re-read unchanged files; a cache hit
-  returns the SAME object.
+  file size + mtime, so repeated loads do not re-read unchanged files; a
+  cache hit returns the SAME object. Size is part of the key because a
+  file can be rewritten while retaining its mtime (Luna FIX on #361);
+  a same-size rewrite with a restored mtime is not detected — accepted
+  trade-off, the tables are operator-curated and tiny.
 
 TSV format rules: lines starting with ``#`` are comments and are
 skipped; the first non-comment line may be a header row whose first
@@ -69,10 +72,12 @@ _HEADER_FIELDS: dict[str, str | None] = {
 }
 
 _lock = threading.Lock()
-#: (directory, per-file (name, mtime_ns-or-None) stamps) -> tables.
+#: (directory, per-file (name, size, mtime_ns)-or-None stamps) -> tables.
 #: Published entries are never mutated after insertion, so lock-free
 #: reads of an already-cached entry are safe.
-_cache: dict[tuple[Path, tuple[tuple[str, int | None], ...]], "NameTables"] = {}
+_cache: dict[
+    tuple[Path, tuple[tuple[str, int | None, int | None], ...]], "NameTables"
+] = {}
 
 
 @dataclass(frozen=True)
@@ -103,7 +108,9 @@ def _read_rows(path: Path) -> list[list[str]]:
     rows: list[list[str]] = []
     with path.open(encoding="utf-8-sig", newline="") as source:
         for line in source:
-            if line.startswith("#"):
+            # Luna FIX on #361: strip leading whitespace before the '#'
+            # check, or an indented comment ("  # note") leaks in as data.
+            if line.lstrip().startswith("#"):
                 continue
             row = next(csv.reader([line], delimiter="\t"))
             if row and all(not field.strip() for field in row):
@@ -193,13 +200,20 @@ def _load_keep_case(path: Path) -> frozenset[str]:
     return frozenset(tokens)
 
 
-def _file_stamp(directory: Path, stem: str) -> tuple[str, int | None]:
-    """(stem, mtime_ns) for the cache key; ``None`` when the file is absent."""
+def _file_stamp(directory: Path, stem: str) -> tuple[str, int | None, int | None]:
+    """(stem, size, mtime_ns) for the cache key; ``(stem, None, None)``
+    when the file is absent.
+
+    Luna FIX on #361: size is part of the key because a file can be
+    rewritten while retaining its mtime; mtime alone would then serve a
+    stale parse.
+    """
     path = directory / f"{stem}.tsv"
     try:
-        return (stem, path.stat().st_mtime_ns)
+        stat = path.stat()
     except FileNotFoundError:
-        return (stem, None)
+        return (stem, None, None)
+    return (stem, stat.st_size, stat.st_mtime_ns)
 
 
 def load_tables(data_dir: Path | None = None) -> NameTables:
@@ -208,7 +222,7 @@ def load_tables(data_dir: Path | None = None) -> NameTables:
     A missing file degrades to an empty table plus exactly one WARNING
     log line (never an exception); a present file with duplicate keys or
     empty expansions/fields raises ``ValueError``. Results are cached by
-    path + mtime: an unchanged file is parsed at most once, and a cache
+    path + size + mtime: an unchanged file is parsed at most once, and a cache
     hit returns the SAME :class:`NameTables` object. Treat the returned
     mappings as read-only.
     """
