@@ -3,6 +3,49 @@
 Branch `lane/rc1-osm-313`, worktree `~/worktrees/cjena-crawler/fix-371-partial`
 (detached at base `6790b7db`, pushed to remote `gh` only).
 
+## Luna VERDICT FIX #4 at head `e3fd523` (PR #371)
+
+> service/osm_municipality.py:224 — A valid JSON artifact with a malformed
+> assignment row (e.g. `{"assignment":{"store":null}}`) raises
+> `AttributeError` at `row.get`; the live lookup does not catch it, so
+> nearby requests return 500. Validate the artifact schema or skip invalid
+> rows, and add a test for this case.
+
+### Fix #4 — `service/osm_municipality.py`
+
+New private helper `_assignment_rows(art)`: returns the assignment rows as
+`(key, row)` pairs, skipping every non-dict row (fail-soft), and treats a
+non-dict `assignment` member as empty. All four consumers hardened:
+
+* `adjacent_store_keys` (the live lookup's widening input — the finding's
+  line 224) iterates the helper;
+* `stores_in_municipality` and `municipality_store_groups` likewise;
+* `store_municipality` checks `isinstance(row, dict)` before `row.get`.
+
+A malformed row can no longer raise `AttributeError` (which v2's fail-open
+catch does not include) — the nearby request degrades gracefully instead of
+500ing; valid rows keep working.
+
+### Test #4 — 3 tests
+
+* `test_malformed_assignment_rows_are_skipped_not_raised`
+  (tests/test_osm_municipality_313.py): `null`/string/list rows + a
+  non-dict `assignment` member; asserts no raise, valid rows still resolve,
+  malformed rows skipped, across all four readers.
+* `test_non_dict_assignment_member_is_treated_as_empty` (same file): the
+  whole `assignment` member malformed (list/string/int/None) → empty.
+* `test_malformed_assignment_row_does_not_500_the_nearby_lookup`
+  (tests/test_osm_wiring_313.py): end-to-end through
+  `v2._nearby_prices_for_missing` — a `null` assignment row in the artifact;
+  asserts no exception, the valid adjacent store still resolves, and the
+  malformed row does not leak into the widened candidates.
+
+Pin proof (stash-compare): with only the test files applied and the code
+fix stashed, all three FAIL at base `e3fd523` with
+`AttributeError: 'NoneType' object has no attribute 'get'` at
+`service/osm_municipality.py:226` — exactly the finding. With the fix
+applied: 27 passed across the two touched test files.
+
 ## Luna VERDICT FIX #3 at head `9629f5a` (PR #371)
 
 > scripts/osm_municipality_assign.py:166 — Adjacency is generated only for
@@ -130,15 +173,17 @@ keeping the radius results".
 ## Verification
 
 * `pytest tests/test_osm_wiring_313.py` → `14 passed in 0.30s` (after fix #2);
-  the four #313 test files → `61 passed in 0.41s` (after fix #3).
-* Full suite `pytest` → `1 failed, 2402 passed, 386 skipped, 5 warnings in
-  84.44s (0:01:24)` (after fix #3). The single failure is the KNOWN PRE-EXISTING
+  the four #313 test files → `61 passed in 0.41s` (after fix #3);
+  `tests/test_osm_municipality_313.py + tests/test_osm_wiring_313.py` →
+  `27 passed in 0.35s` (after fix #4).
+* Full suite `pytest` → `1 failed, 2405 passed, 386 skipped, 5 warnings in
+  92.27s (0:01:32)` (after fix #4). The single failure is the KNOWN PRE-EXISTING
   `tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original`:
   `AssertionError: live register gained unexpected columns ['non_spatial',
   'status'] beyond the known additive 'non_spatial' (cjena-hr#747 /
   ce32b538); re-evaluate the towns-117 snapshot instead of silently
   tolerating them` — proven pre-existing by stash-compare (identical
-  failure at base `9629f5a` with all touched files stashed). Not fixed
+  failure at base `e3fd523` with all touched files stashed). Not fixed
   here, per lane scope.
 * The 386 skips are the DB-backed tests: agents on this rig have no
   createdb, so they skip with the documented named reason (existing

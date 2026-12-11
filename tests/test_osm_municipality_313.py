@@ -81,6 +81,59 @@ def test_municipality_store_groups(artifact):
     assert groups == {"A": {"s1"}, "B": {"s2"}}
 
 
+def test_malformed_assignment_rows_are_skipped_not_raised():
+    """Luna FIX (PR #371, round 4): a VALID JSON artifact with a malformed
+    assignment row (``null``, a bare string, a list) must not raise
+    ``AttributeError`` at ``row.get`` — the live lookup does not catch it,
+    so it would 500 the nearby request. The malformed rows are skipped
+    (fail-soft); the valid rows keep working."""
+    art = {
+        "counts": {"stores_total": 4, "assigned": 1},
+        "assignment": {
+            "s1": {"municipality": "A", "reason": None},  # valid
+            "s2": None,  # the finding's case: {"assignment": {"store": null}}
+            "s3": "oops",  # non-dict row of any kind
+            "s4": ["not", "a", "dict"],
+        },
+        "adjacency": [["A", "B"]],
+    }
+    # adjacent_store_keys (the live lookup's widening input): no raise, the
+    # valid row still resolves, the malformed rows are skipped.
+    assert osm_municipality.adjacent_store_keys("A", art) == set()
+    art2 = {
+        "counts": {"stores_total": 4, "assigned": 1},
+        "assignment": {
+            "s1": {"municipality": "A", "reason": None},
+            "s2": None,
+            "s3": "oops",
+            "s4": ["not", "a", "dict"],
+            "s5": {"municipality": "B", "reason": None},  # valid, in B
+        },
+        "adjacency": [["A", "B"]],
+    }
+    assert osm_municipality.adjacent_store_keys("A", art2) == {"s5"}
+    # store_municipality: a malformed row reads as unassigned, never raises.
+    assert osm_municipality.store_municipality("s2", art) is None
+    assert osm_municipality.store_municipality("s3", art) is None
+    assert osm_municipality.store_municipality("s1", art) == "A"
+    # stores_in_municipality / municipality_store_groups: malformed rows
+    # skipped, valid rows kept.
+    assert osm_municipality.stores_in_municipality("A", art) == {"s1"}
+    assert osm_municipality.stores_in_municipality("B", art) == set()
+    assert osm_municipality.municipality_store_groups(art) == {"A": {"s1"}}
+
+
+def test_non_dict_assignment_member_is_treated_as_empty():
+    """The whole ``assignment`` member malformed (a list, a string): treated
+    as empty — no raise (Luna FIX PR #371 round 4)."""
+    for bad in ([], "oops", 42, None):
+        art = {"assignment": bad, "adjacency": [["A", "B"]]}
+        assert osm_municipality.adjacent_store_keys("A", art) == set()
+        assert osm_municipality.store_municipality("s1", art) is None
+        assert osm_municipality.stores_in_municipality("A", art) == set()
+        assert osm_municipality.municipality_store_groups(art) == {}
+
+
 def test_default_artifact_missing_fails_loudly(tmp_path, monkeypatch):
     """The artifact is deploy-time generated (``data/`` is gitignored) and not
     committed; the zero-arg default path must raise ``FileNotFoundError``

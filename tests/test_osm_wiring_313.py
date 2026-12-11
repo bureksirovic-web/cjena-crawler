@@ -443,6 +443,41 @@ def test_malformed_artifact_is_logged_and_does_not_crash(tmp_path, monkeypatch, 
     assert "OSM municipality artifact unusable" in caplog.records[0].getMessage()
 
 
+def test_malformed_assignment_row_does_not_500_the_nearby_lookup(tmp_path, monkeypatch):
+    """Luna FIX (PR #371, round 4): a VALID JSON artifact with a malformed
+    assignment row (``null`` instead of a dict) must not raise AttributeError
+    in the live lookup — the nearby request degrades gracefully (the valid
+    rows keep working, the malformed row is skipped) instead of 500ing."""
+    art = {
+        "counts": {"stores_total": 2, "assigned": 1},
+        "assignment": {
+            "bipB:2": {"municipality": "B", "reason": None},  # valid
+            "bipA:1": None,  # the finding's case: a null assignment row
+        },
+        "adjacency": [["A", "B"]],
+    }
+    artifact_path = tmp_path / "osm_municipality.json"
+    artifact_path.write_text(json.dumps(art))
+    monkeypatch.setattr(osm_municipality, "_DEFAULT_ARTIFACT", artifact_path)
+    monkeypatch.delenv(osm_municipality.ARTIFACT_ENV_VAR, raising=False)
+
+    db = FakeDb(
+        store_rows=[_store_row(202, "bipB:2", 9_500.0)],
+        prices=[_price(101, 202, 2.39)],
+    )
+    monkeypatch.setattr(v2mod, "_v2db", lambda: db)
+
+    scope = _scope(TOWN, {101: {"store_id": 101, "distance_m": 0.0}})
+    # No AttributeError, no 500: the valid adjacent store still resolves ...
+    rows = _run(
+        v2mod._nearby_prices_for_missing(scope, {101: "ean-x"}, [], TODAY, False)
+    )
+    assert [r["chain_product_id"] for r in rows] == [101]
+    assert rows[0]["store_id"] == 202
+    # ... and the malformed row did not leak into the widened candidates.
+    assert db.widened_row_counts == [1]
+
+
 # ---------------------------------------------------------------------------
 # unit pins for the new helpers
 # ---------------------------------------------------------------------------

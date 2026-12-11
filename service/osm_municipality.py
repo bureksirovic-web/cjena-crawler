@@ -130,6 +130,22 @@ def load_artifact(path: str | Path | None = None) -> dict[str, Any]:
     return _load_cached(str(resolve_artifact_path(path)))
 
 
+def _assignment_rows(art: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """Valid assignment rows as ``(key, row)`` pairs; malformed rows skipped.
+
+    Luna FIX (PR #371, round 4): the artifact is deploy-time generated and
+    hand-editable. A malformed assignment row (e.g. ``null`` instead of a
+    dict, or a non-dict value of any kind) must NOT raise ``AttributeError``
+    in the live lookup — that would 500 the nearby request. The row is
+    skipped (fail-soft) and the rest of the artifact keeps working; when the
+    whole ``assignment`` member is not an object it is treated as empty.
+    """
+    assignment = art.get("assignment")
+    if not isinstance(assignment, dict):
+        return []
+    return [(key, row) for key, row in assignment.items() if isinstance(row, dict)]
+
+
 def store_municipality(
     store_key: str, artifact: dict[str, Any] | None = None
 ) -> str | None:
@@ -138,10 +154,15 @@ def store_municipality(
     The artifact's ``assignment`` maps each store key to
     ``{"municipality": str|None, "reason": str|None}``; this returns the
     municipality (None covers both ``no_coordinate`` and ``no_polygon_match``).
+    A malformed row (non-dict value, Luna FIX PR #371 round 4) reads as
+    unassigned — never an exception.
     """
     art = artifact if artifact is not None else load_artifact()
-    row = art.get("assignment", {}).get(store_key)
-    if not row:
+    assignment = art.get("assignment")
+    if not isinstance(assignment, dict):
+        return None
+    row = assignment.get(store_key)
+    if not isinstance(row, dict):
         return None
     muni = row.get("municipality")
     return muni if isinstance(muni, str) else None
@@ -172,10 +193,14 @@ def adjacent_municipalities(
 def stores_in_municipality(
     municipality: str, artifact: dict[str, Any] | None = None
 ) -> set[str]:
-    """Store keys assigned to ``municipality`` (successful assignments only)."""
+    """Store keys assigned to ``municipality`` (successful assignments only).
+
+    Malformed assignment rows are skipped, not raised (Luna FIX PR #371
+    round 4 — :func:`_assignment_rows`).
+    """
     art = artifact if artifact is not None else load_artifact()
     out = set()
-    for key, row in art.get("assignment", {}).items():
+    for key, row in _assignment_rows(art):
         if row.get("municipality") == municipality:
             out.add(key)
     return out
@@ -221,8 +246,11 @@ def adjacent_store_keys(
     if not adj_norm:
         return set()
     # Union of the stores whose municipality normalizes into the adjacent set.
+    # Malformed assignment rows are skipped, not raised (Luna FIX PR #371
+    # round 4): a ``null``/non-dict row used to raise AttributeError here and
+    # 500 the nearby request.
     out: set[str] = set()
-    for key, row in art.get("assignment", {}).items():
+    for key, row in _assignment_rows(art):
         muni = row.get("municipality")
         if isinstance(muni, str) and normalize_municipality_name(muni) in adj_norm:
             out.add(key)
@@ -232,10 +260,14 @@ def adjacent_store_keys(
 def municipality_store_groups(
     artifact: dict[str, Any] | None = None,
 ) -> dict[str, set[str]]:
-    """Municipality -> set of store keys, for the nearby lookup's scope build."""
+    """Municipality -> set of store keys, for the nearby lookup's scope build.
+
+    Malformed assignment rows are skipped, not raised (Luna FIX PR #371
+    round 4 — :func:`_assignment_rows`).
+    """
     art = artifact if artifact is not None else load_artifact()
     groups: dict[str, set[str]] = defaultdict(set)
-    for key, row in art.get("assignment", {}).items():
+    for key, row in _assignment_rows(art):
         muni = row.get("municipality")
         if isinstance(muni, str):
             groups[muni].add(key)
