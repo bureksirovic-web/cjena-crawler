@@ -70,6 +70,7 @@ from crawler.store.links import LinksCrawler
 from crawler.store.ljekarna_sdz import LjekarnaSdzCrawler
 from crawler.store.ljekarnesmz import LjekarnesmzCrawler
 from crawler.store.ljekarne_srce import LjekarneSrceCrawler
+from crawler.store.ljzz import LjzzCrawler
 from crawler.store.mandis import MandisPharmCrawler
 from crawler.store.pevex import PevexCrawler
 from crawler.store.prima_pharme import PrimaPharmeCrawler
@@ -171,6 +172,10 @@ CRAWLERS = {
     # registered per cjena-hr#663 pattern; the adapter file merges with
     # this change.
     IstarskeCrawler.CHAIN: IstarskeCrawler,
+    # Ljekarne Zagrebačke županije price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#430), registered with the
+    # adapter file in the same change.
+    LjzzCrawler.CHAIN: LjzzCrawler,
 }
 
 
