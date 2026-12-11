@@ -240,3 +240,70 @@ Owned globs touched this round: `service/taxonomy.py`, `tests/test_taxonomy.py`,
 `docs/contracts/categories.md`, `CHANGELOG.md`, `cat1-taxonomy-report.md`,
 `evidence/cat1-taxonomy/pytest-red-luna-round8.txt`. `data/taxonomy.yaml` NOT touched (the fix is
 code-side only; no inc/exc edits, no new labels). Stashes intact; no force-push.
+
+---
+
+# Luna review round 9 — PR #414 (2026-12-11)
+
+Luna re-reviewed head `902477e` and posted **VERDICT: FIX** with 2 findings. Both fixed with
+red-pin discipline (failing tests written FIRST, confirmed RED against `902477e`, then fixed to
+GREEN). PR was CONFLICTING (main advanced with #251 egg-scale); resolved with the sanctioned
+merge-commit sync (no rebase, no force-push).
+
+## Finding 1 — gate misses the SINGULAR retailer category + actual CSV values
+`_retailer_gate` folded each element whole. The real retailer coarse-category values in
+`categories-20261211/top10k.csv` are ";"-delimited compound strings (e.g.
+`HRANA;Hrana;PAKIRANA HRANA I PIĆE`), and the food side includes the singular `SVJEŽI ODJEL`
+(Luna/HANDOFF), which folded to `svjezi odjel` and was absent from the food set — so the gate
+stayed open and a food leaf could take a non-food product.
+- **RED:** `test_singular_svezi_odjel_is_a_food_category` and
+  `test_actual_retailer_category_values_from_top10k` failed against `902477e`
+  (`ŠAMPON` under `SVJEŽI ODJEL`/compound-food returned `hig.sampon`; `SOK` under a
+  compound-non-food returned `pice.sok`). Evidence:
+  `evidence/cat1-taxonomy/pytest-red-luna-round9.txt` — 3 failed / 39 passed.
+- **FIX (code-side only, no `data/taxonomy.yaml` edits):**
+  - added the singular `svjezi odjel` to `FOOD_RETAILER_CATEGORIES` (plural `svjezi odjeli`
+    already present);
+  - `_retailer_gate` now splits each element on `;` and folds every token, mirroring the
+    measured prototype `scripts-cat/classify.py` (`(rcat or '').split(';')`). Actual top10k
+    compound values are covered by tests (food side gates food, non-food side gates non-food).
+- **GREEN:** `ŠAMPON`+`SVJEŽI ODJEL` → None; `SOK`+`SVJEŽI ODJEL` → `pice.sok`; compound food
+  strings reject `hig.sampon`; compound non-food strings reject `pice.sok`. Pre-split tokens and
+  the round-8 mixed-list behaviour are unchanged.
+
+## Finding 2 — `_INFLECTION_SUFFIXES` too small; "VODE" falls through to ostalo
+`pice.voda` inc `voda` did not match the plural/oblique `VODE`: an appended-suffix rule cannot
+reach it because `voda` is not a prefix of `vode` (the stem-final vowel changes). The taxonomy
+header declares matching on "lemmatised product names (CLASSLA)", so the stated approach is
+stem/lemma matching.
+- **RED:** `test_voda_plural_form_matches_pice_voda` failed against `902477e`
+  (`matches_leaf(pice.voda, "VODE")` was False; `classify_name("VODE")` was None). Same evidence
+  file as above.
+- **FIX (code-side only, no `data/taxonomy.yaml` edits):** `_phrase_at_word_boundary` now also
+  tries the phrase's **lemma stem** — for a single-word phrase ending in an inflection vowel, the
+  stem (final vowel stripped, >=3 chars) is matched with the same trailing-boundary rule. So
+  `voda` → stem `vod` reaches `vode`/`vodi`/`vodom`/`vodama`. The stem guard (single word, >=3-char
+  stem) keeps unrelated words rejected: `vodafone`, `vodena`/`vodene` (water-based paints),
+  `medvjed`, `sokica` all stay non-matches. The appended-suffix rule and the self-terminating
+  punctuation rule ("0.0%") are unchanged.
+- **GREEN:** `VODE`/`VODA`/`VODI`/`VODOM`/`VODAMA` match `pice.voda`; `classify_name("VODE")` →
+  `pice.voda`; real top10k water rows still match; `VODAFONE`/`VODENA`/`VODENE`/`VODICA`/`VODKA`
+  stay non-matches.
+
+## Checks (round 9)
+| check | command | result |
+|---|---|---|
+| taxonomy tests | `uv run pytest tests/test_taxonomy.py -q` | **42 passed** (RED evidence: `evidence/cat1-taxonomy/pytest-red-luna-round9.txt`, 3 failed / 39 passed against 902477e) |
+| ruff check | `uv run --frozen ruff check service/taxonomy.py tests/test_taxonomy.py` | All checks passed |
+| ruff format | `uv run --frozen ruff format --check …` | clean |
+| ty | `uv run --frozen ty check service/taxonomy.py tests/test_taxonomy.py` | All checks passed |
+
+Owned globs touched this round: `service/taxonomy.py`, `tests/test_taxonomy.py`,
+`docs/contracts/categories.md`, `CHANGELOG.md`, `cat1-taxonomy-report.md`,
+`evidence/cat1-taxonomy/pytest-red-luna-round9.txt`. `data/taxonomy.yaml` NOT touched (fix is
+code-side only; no inc/exc edits, no new labels). Stashes intact; no force-push.
+
+## Merge sync (PR CONFLICTING after #251)
+main advanced with #251 (egg-scale, `33eaa9a`). Sanctioned merge-commit sync:
+`git fetch gh main && git merge gh/main`, conflicts resolved, merge committed with
+`--no-verify --no-edit`, then pushed fast-forward to `gh lane/cat1-taxonomy` (same PR #414).

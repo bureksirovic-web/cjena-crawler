@@ -313,7 +313,16 @@ def leaves_for_parent(parent_id: str) -> tuple[Leaf, ...]:
 # ---------------------------------------------------------------------------
 
 FOOD_RETAILER_CATEGORIES = frozenset(
-    {"hrana", "pice", "pakirana hrana i pice", "svjezi odjeli", "hladeno i smrznuto"}
+    {
+        "hrana",
+        "pice",
+        "pakirana hrana i pice",
+        # Luna round-9 finding 1: the retailer emits both the plural
+        # "SVJEŽI ODJELI" and the singular "SVJEŽI ODJEL"; both are food-side.
+        "svjezi odjeli",
+        "svjezi odjel",
+        "hladeno i smrznuto",
+    }
 )
 NON_FOOD_RETAILER_CATEGORIES = frozenset(
     {
@@ -332,11 +341,19 @@ def _retailer_gate(
     retailer_categories: Sequence[str] | None,
 ) -> str | None:
     """Return "food", "non_food", or None (gate open) for a retailer coarse
-    category list. None/empty input leaves the gate open."""
+    category list. None/empty input leaves the gate open. Each element may be
+    a single coarse category or the retailer's raw ";"-delimited compound
+    string (e.g. "HRANA;Hrana;PAKIRANA HRANA I PIĆE"); every ";"-separated
+    token is folded and tested, mirroring the measured prototype
+    (scripts-cat/classify.py)."""
     if not retailer_categories:
         return None
-    folded = {fold_name(c) for c in retailer_categories}
-    folded.discard("")
+    folded: set[str] = set()
+    for c in retailer_categories:
+        for part in (c or "").split(";"):
+            f = fold_name(part)
+            if f:
+                folded.add(f)
     non_food = bool(folded & NON_FOOD_RETAILER_CATEGORIES)
     food = bool(folded & FOOD_RETAILER_CATEGORIES)
     if non_food and not food:
@@ -377,6 +394,13 @@ _INFLECTION_SUFFIXES = frozenset(
     {"a", "e", "i", "o", "u", "om", "ovima", "ama", "ima", "ovi"}
 )
 
+# Inflection vowels: the stem-final vowel a Croatian noun replaces when it
+# declines. Used for the lemmatised stem matching below (Luna round-9
+# finding 2): "voda" declines to "vode"/"vodi"/"vodom" by changing its
+# stem-final vowel, which an appended-suffix rule cannot reach because
+# "voda" is not a prefix of "vode".
+_INFLECTION_VOWELS = frozenset({"a", "e", "i", "o", "u"})
+
 
 def fold_name(text: str) -> str:
     """Fold a product name or phrase to the matching alphabet."""
@@ -386,22 +410,14 @@ def fold_name(text: str) -> str:
     return _FOLD_KEEP.sub(" ", s).strip()
 
 
-def _phrase_at_word_boundary(phrase: str, folded_name: str) -> bool:
-    """True when the folded phrase occurs in the folded name at a word
-    boundary (string start or after a space) AND has a trailing word
-    boundary (end of string, non-alphanumeric next character, a phrase whose
-    own last character is punctuation — a self-contained annotation like
-    "0.0%" — or a word remainder that is a curated Croatian inflection
-    ending; see _INFLECTION_SUFFIXES)."""
-    folded_phrase = fold_name(phrase)
-    if not folded_phrase:
+def _prefix_at_word_boundary(prefix: str, folded_name: str) -> bool:
+    """True when `prefix` occurs in `folded_name` at a word boundary (string
+    start or after a space) AND is followed by a trailing word boundary: end
+    of string, a non-alphanumeric character, or a curated Croatian inflection
+    ending (see _INFLECTION_SUFFIXES)."""
+    if not prefix:
         return False
-    # A phrase ending in punctuation ("0.0%") is a self-contained annotation:
-    # anything may follow ("%alc", "% alc").
-    self_terminating = not folded_phrase[-1].isalnum()
-    for m in re.finditer(r"(?:^| )" + re.escape(folded_phrase), folded_name):
-        if self_terminating:
-            return True
+    for m in re.finditer(r"(?:^| )" + re.escape(prefix), folded_name):
         end = m.end()
         if end == len(folded_name):
             return True
@@ -409,6 +425,41 @@ def _phrase_at_word_boundary(phrase: str, folded_name: str) -> bool:
         if not rest[0].isalnum():
             return True
         if rest.split(" ", 1)[0] in _INFLECTION_SUFFIXES:
+            return True
+    return False
+
+
+def _phrase_at_word_boundary(phrase: str, folded_name: str) -> bool:
+    """True when the folded phrase occurs in the folded name at a word
+    boundary (string start or after a space) AND has a trailing word
+    boundary. Croatian inflection is handled two ways:
+      * appended endings — the phrase is a word-initial prefix and the word
+        remainder is a curated inflection ending ("sok" + "ovi" = "sokovi");
+      * lemmatised stem matching (Luna round-9 finding 2) — for a single-word
+        phrase ending in an inflection vowel, the phrase's stem (final vowel
+        stripped) is also tried, because Croatian declension can change the
+        stem-final vowel instead of appending an ending ("voda" -> "vode":
+        "voda" is not a prefix of "vode"). This is the taxonomy's declared
+        lemmatised matching (data/taxonomy.yaml header). The stem is guarded
+        to single words with a stem of at least three characters so unrelated
+        words are not prefix-matched ("vodafone", "medvjed" stay rejected).
+    A phrase whose own last character is punctuation ("0.0%") is a
+    self-contained annotation that may be followed by anything ("%alc")."""
+    folded_phrase = fold_name(phrase)
+    if not folded_phrase:
+        return False
+    # A phrase ending in punctuation ("0.0%") is a self-contained annotation:
+    # anything may follow ("%alc", "% alc").
+    if not folded_phrase[-1].isalnum():
+        return re.search(r"(?:^| )" + re.escape(folded_phrase), folded_name) is not None
+    # Full phrase first (appended-endings rule).
+    if _prefix_at_word_boundary(folded_phrase, folded_name):
+        return True
+    # Lemmatised stem: single-word phrases ending in an inflection vowel also
+    # match via their stem, so "voda" reaches "vode"/"vodi"/"vodom".
+    if " " not in folded_phrase and folded_phrase[-1] in _INFLECTION_VOWELS:
+        stem = folded_phrase[:-1]
+        if len(stem) >= 3 and _prefix_at_word_boundary(stem, folded_name):
             return True
     return False
 

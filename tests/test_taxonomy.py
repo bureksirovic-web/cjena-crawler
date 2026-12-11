@@ -405,3 +405,80 @@ def test_no_retailer_categories_keeps_ungated_behavior() -> None:
     # Backward compatibility: without retailer categories the gate is open.
     assert tx.classify_name("SOK") == "pice.sok"
     assert tx.classify_name("ŠAMPON") == "hig.sampon"
+
+
+# ---------------------------------------------------------------------------
+# Luna review round 9 on PR #414 (head 902477e) — findings 1-2, red-pin
+# discipline: each failing test was written FIRST against the pre-fix head.
+# ---------------------------------------------------------------------------
+
+# --- Finding 1: singular retailer category + the ACTUAL top10k values ------
+
+
+def test_singular_svezi_odjel_is_a_food_category() -> None:
+    # Luna round-9 finding 1: "SVJEŽI ODJEL" (singular) is a real retailer
+    # coarse category on the food side. The gate must close to food so a
+    # non-food leaf is rejected. RED against 902477e: the singular folded to
+    # "svjezi odjel", which was absent from the food set, so the gate stayed
+    # open and hig.sampon was wrongly allowed.
+    assert tx.classify_name("ŠAMPON", ("SVJEŽI ODJEL",)) is None
+    # positive control: a food leaf is still reachable under this food category
+    assert tx.classify_name("SOK", ("SVJEŽI ODJEL",)) == "pice.sok"
+
+
+def test_actual_retailer_category_values_from_top10k() -> None:
+    # Luna round-9 finding 1: cover the ACTUAL retailer category values from
+    # categories-20261211/top10k.csv (compound ";"-delimited strings), not
+    # guesses. Food-side compounds gate food; non-food compounds gate non-food.
+    # RED against 902477e: the gate did not split on ";" so these stayed open.
+    # Food side (verbatim top10k values):
+    assert tx.classify_name("ŠAMPON", ("HRANA;Hrana;PAKIRANA HRANA I PIĆE",)) is None
+    assert tx.classify_name("ŠAMPON", ("HRANA;Hrana;SVJEŽI ODJELI",)) is None
+    assert tx.classify_name("SOK", ("HLAĐENO I SMRZNUTO;HRANA;Hrana",)) == "pice.sok"
+    # Non-food side (verbatim top10k values):
+    assert tx.classify_name("SOK", ("KOZMETIKA;Kozmetika;NEPREHRANA",)) is None
+    assert (
+        tx.classify_name(
+            "SOK", ("NEPREHRANA;SREDSTVA ZA ČIŠĆENJE;Sredstva za čišćenje",)
+        )
+        is None
+    )
+
+
+# --- Finding 2: Croatian inflection / the taxonomy's declared lemmatisation -
+
+
+def test_voda_plural_form_matches_pice_voda() -> None:
+    # Luna round-9 finding 2: "VODE" (plural/lemma of "voda") must match
+    # pice.voda. A suffix-append rule cannot reach it because "voda" is not a
+    # prefix of "vode"; the taxonomy's declared lemmatised matching (stem) is
+    # required. RED against 902477e: no match -> falls through to ostalo.
+    leaf = get_leaf("pice.voda")
+    assert leaf is not None
+    assert tx.matches_leaf(leaf, "VODE") is True
+    assert tx.classify_name("VODE") == "pice.voda"
+
+
+def test_real_water_product_names_still_match_pice_voda() -> None:
+    # Regression: real top10k.csv water product rows still match pice.voda.
+    assert (
+        tx.classify_name(
+            "VODA GAZIRANA PRIRODNA MINERALNA SARAJEVSKI KISELJAK 1,5 L PET"
+        )
+        == "pice.voda"
+    )
+    assert (
+        tx.classify_name("JAMNIČKA KISELICA GAZIRANA VODA PET 0.5L (12), JAMNICA")
+        == "pice.voda"
+    )
+
+
+def test_voda_lemma_does_not_over_match_unrelated_words() -> None:
+    # Guard: the lemma/stem tolerance must not prefix-match unrelated words.
+    # "vodena"/"vodene" (water-based paints) and "vodafone" are not drinking
+    # water and must not match pice.voda.
+    leaf = get_leaf("pice.voda")
+    assert leaf is not None
+    assert tx.matches_leaf(leaf, "VODAFONE") is False
+    assert tx.matches_leaf(leaf, "VODENA BOJA") is False
+    assert tx.matches_leaf(leaf, "VODENE BOJE") is False
