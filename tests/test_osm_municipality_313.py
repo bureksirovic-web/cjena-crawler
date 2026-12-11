@@ -134,6 +134,44 @@ def test_non_dict_assignment_member_is_treated_as_empty():
         assert osm_municipality.municipality_store_groups(art) == {}
 
 
+def test_non_object_root_degrades_to_empty_artifact(tmp_path, monkeypatch):
+    """Luna FIX (PR #371, round 7): a VALID JSON artifact whose root is not an
+    object (``[]``, ``null``, a bare string/number) must not raise
+    ``AttributeError`` when a reader calls ``.get`` on it — the nearby route
+    does not catch it, so it would 500. The root is validated: a non-object
+    root degrades to an empty artifact (empty adjacency, no stores), never a
+    raise. A MISSING artifact still fails loudly (separate test)."""
+    for i, bad_root in enumerate(("[]", "null", '"oops"', "42")):
+        p = tmp_path / f"root_{i}.json"
+        p.write_text(bad_root)
+        osm_municipality._load_cached.cache_clear()
+        monkeypatch.setattr(osm_municipality, "_DEFAULT_ARTIFACT", p)
+        monkeypatch.delenv(osm_municipality.ARTIFACT_ENV_VAR, raising=False)
+        # load_artifact degrades to an empty dict — no AttributeError.
+        assert osm_municipality.load_artifact() == {}
+        # The nearby route's widening input degrades to an empty set.
+        assert osm_municipality.adjacent_store_keys("A") == set()
+        # The other readers degrade gracefully too.
+        assert osm_municipality.store_municipality("s1") is None
+        assert osm_municipality.adjacent_municipalities("A") == set()
+        assert osm_municipality.stores_in_municipality("A") == set()
+        assert osm_municipality.municipality_store_groups() == {}
+
+
+def test_non_object_root_passed_explicitly_is_empty():
+    """The same fail-soft rule when a non-object root is passed EXPLICITLY to
+    a reader (Luna FIX PR #371 round 7): treated as an empty artifact, no
+    raise. (``None`` is the readers' sentinel for "load from the default
+    path", not a null root, so it is not in this list; the disk-path test
+    above covers a JSON ``null`` root.)"""
+    for bad in ([], "oops", 42):
+        assert osm_municipality.adjacent_store_keys("A", bad) == set()
+        assert osm_municipality.store_municipality("s1", bad) is None
+        assert osm_municipality.adjacent_municipalities("A", bad) == set()
+        assert osm_municipality.stores_in_municipality("A", bad) == set()
+        assert osm_municipality.municipality_store_groups(bad) == {}
+
+
 def test_default_artifact_missing_fails_loudly(tmp_path, monkeypatch):
     """The artifact is deploy-time generated (``data/`` is gitignored) and not
     committed; the zero-arg default path must raise ``FileNotFoundError``

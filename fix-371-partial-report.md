@@ -3,6 +3,46 @@
 Branch `lane/rc1-osm-313`, worktree `~/worktrees/cjena-crawler/fix-371-partial`
 (detached at base `6790b7db`, pushed to remote `gh` only).
 
+## Luna VERDICT FIX #7 at head `5828823` (PR #371)
+
+> service/osm_municipality.py:245 — A valid JSON artifact with a non-object
+> root (`[]` or `null`) makes `adjacent_store_keys()` call `.get` and raise
+> `AttributeError`; the nearby route does not catch it, so requests can return
+> 500. Validate the artifact root in `load_artifact()` or make the reader
+> return an empty set for non-dict roots, and add a regression test.
+
+### Fix #7 — `service/osm_municipality.py` root validation
+
+New private helper `_root(art)`: returns the artifact root as a dict, or an
+empty dict when the root is not an object (`[]`, `null`, a bare string/number).
+Applied at the single parse site `_load_cached` (so `load_artifact()` always
+returns a dict) AND at every reader's artifact resolution (so an explicit
+non-dict artifact also degrades). Same fail-soft family as round 4 (malformed
+rows): a bad root degrades to an empty artifact — empty adjacency, no stores,
+no raise — never a 500. A MISSING artifact still fails loudly
+(`FileNotFoundError`); only a present-but-non-object root degrades. The five
+reader signatures' `artifact` parameter widened to `Any` to reflect that they
+now accept any root (ty-clean).
+
+### Tests #7
+
+* `test_non_object_root_degrades_to_empty_artifact`
+  (tests/test_osm_municipality_313.py): a file whose root is `[]` / `null` /
+  `"oops"` / `42` — `load_artifact()` returns `{}`, `adjacent_store_keys`
+  returns `set()`, the other readers degrade; no raise.
+* `test_non_object_root_passed_explicitly_is_empty` (same file): a non-dict
+  root passed EXPLICITLY to each reader degrades to empty; no raise.
+* `test_non_object_root_does_not_500_the_nearby_lookup`
+  (tests/test_osm_wiring_313.py): end-to-end through
+  `v2._nearby_prices_for_missing` — a `[]`/`null` root artifact; the radius
+  result is returned unchanged, the widened path short-circuits (no adjacent
+  stores), no AttributeError / 500.
+
+Pin proof (stash-compare): with only the test files applied and the code fix
+stashed, all three FAIL at base `5828823` with
+`AttributeError: 'list' object has no attribute 'get'` — exactly the finding.
+With the fix applied: 33 passed across the two touched test files.
+
 ## Luna VERDICT FIX #6 at head `60dec16` (PR #371) — TWO findings
 
 > 1. service/routers/v2.py:2581 — The radius scan and widened scan both run
@@ -268,18 +308,19 @@ keeping the radius results".
 
 ## Verification
 
-* `pytest tests/test_osm_wiring_313.py` → `18 passed in 0.33s` (after fix #6;
-  prior rounds: `16 passed` after #5, `14 passed` after #2, `61 passed` across
+* `pytest tests/test_osm_municipality_313.py tests/test_osm_wiring_313.py` →
+  `33 passed in 0.32s` (after fix #7; prior rounds: `18 passed` in the wiring
+  file after #6, `16 passed` after #5, `14 passed` after #2, `61 passed` across
   the four #313 files after #3, `27 passed` across the two reader/wiring files
   after #4).
-* Full suite `pytest` → `1 failed, 2408 passed, 386 skipped, 5 warnings in
-  85.77s (0:01:25)` (after fix #6). The single failure is the KNOWN PRE-EXISTING
+* Full suite `pytest` → `1 failed, 2411 passed, 386 skipped, 5 warnings in
+  85.62s (0:01:25)` (after fix #7). The single failure is the KNOWN PRE-EXISTING
   `tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original`:
   `AssertionError: live register gained unexpected columns ['non_spatial',
   'status'] beyond the known additive 'non_spatial' (cjena-hr#747 /
   ce32b538); re-evaluate the towns-117 snapshot instead of silently
   tolerating them` — proven pre-existing by stash-compare (identical
-  failure at base `60dec16` with all touched files stashed). Not fixed
+  failure at base `5828823` with all touched files stashed). Not fixed
   here, per lane scope.
 * The 386 skips are the DB-backed tests: agents on this rig have no
   createdb, so they skip with the documented named reason (existing

@@ -632,6 +632,47 @@ def test_malformed_assignment_row_does_not_500_the_nearby_lookup(tmp_path, monke
     assert db.widened_row_counts == [1]
 
 
+def test_non_object_root_does_not_500_the_nearby_lookup(tmp_path, monkeypatch):
+    """Luna FIX (PR #371, round 7): a VALID JSON artifact whose root is not an
+    object (``[]`` or ``null``) must not raise AttributeError when a reader
+    calls ``.get`` on it — the nearby route does not catch it, so it would
+    500. The root is validated: a non-object root degrades to an empty
+    artifact, the widened path is skipped, and the radius result is returned
+    — no 500."""
+    for bad_root in ("[]", "null"):
+        osm_municipality._load_cached.cache_clear()
+        artifact_path = tmp_path / "osm_municipality.json"
+        artifact_path.write_text(bad_root)
+        monkeypatch.setattr(osm_municipality, "_DEFAULT_ARTIFACT", artifact_path)
+        monkeypatch.delenv(osm_municipality.ARTIFACT_ENV_VAR, raising=False)
+
+        radius_store = {
+            "store_id": 303,
+            "distance_m": 4_000.0,
+            "town_name": "Near",
+            "chain_code": "spar",
+            "store_code": "9",
+            "nearby": True,
+            "outside_town_scope": True,
+        }
+        db = FakeDb(prices=[_price(101, 303, 1.5)])
+        monkeypatch.setattr(v2mod, "_v2db", lambda: db)
+
+        scope = v2mod._TownOfferScope(TOWN, {}, None, nearby={303: radius_store})
+        # No AttributeError, no 500: the radius result is returned unchanged.
+        rows = _run(
+            v2mod._nearby_prices_for_missing(scope, {101: "ean-x"}, [], TODAY, False)
+        )
+        assert [(r["store_id"], r["eff_price"]) for r in rows] == [(303, 1.5)]
+        # The empty root short-circuits the widened path: no adjacent stores,
+        # so the widened-store query never runs and 303 is not re-scanned.
+        assert db.widened_row_counts == []
+        scans_of_303 = [
+            q for q in db.queries if "chain_products listing" in q[0] and 303 in q[1][2]
+        ]
+        assert len(scans_of_303) == 1
+
+
 # ---------------------------------------------------------------------------
 # unit pins for the new helpers
 # ---------------------------------------------------------------------------

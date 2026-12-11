@@ -101,6 +101,22 @@ def resolve_artifact_path(path: str | Path | None = None) -> Path:
     return _DEFAULT_ARTIFACT
 
 
+def _root(art: Any) -> dict[str, Any]:
+    """Artifact root as a dict; a non-object root degrades to an empty artifact.
+
+    Luna FIX (PR #371, round 7): a VALID JSON artifact whose root is not an
+    object (``[]``, ``null``, a bare string/number) used to make the readers
+    call ``.get`` on it and raise ``AttributeError`` — the nearby route does
+    not catch it (its fail-open tuple is ``(OSError, ValueError, KeyError,
+    TypeError)``), so requests 500'd. Same fail-soft family as round 4
+    (malformed assignment rows): a bad root degrades to an empty artifact —
+    empty adjacency, no stores, no raise — never a 500. A MISSING artifact
+    still fails loudly (``FileNotFoundError``); only a present-but-non-object
+    root degrades.
+    """
+    return art if isinstance(art, dict) else {}
+
+
 @lru_cache(maxsize=4)
 def _load_cached(p: str) -> dict[str, Any]:
     path = Path(p)
@@ -111,7 +127,7 @@ def _load_cached(p: str) -> dict[str, Any]:
             f"--stores <csv> --out {path} to regenerate it "
             f"(or set {ARTIFACT_ENV_VAR} to an existing artifact path)"
         )
-    return json.loads(path.read_text())
+    return _root(json.loads(path.read_text()))
 
 
 def load_artifact(path: str | Path | None = None) -> dict[str, Any]:
@@ -125,7 +141,10 @@ def load_artifact(path: str | Path | None = None) -> dict[str, Any]:
     (repo root). When the resolved path is missing this raises
     ``FileNotFoundError`` naming the generator and its command line, so a
     missing artifact fails loudly instead of silently behaving as "no
-    municipality data".
+    municipality data". A VALID JSON file whose root is not an object (e.g.
+    ``[]`` or ``null``) degrades to an empty artifact rather than raising
+    (Luna FIX PR #371 round 7 — :func:`_root`), so the nearby route never
+    500s on a non-object root.
     """
     return _load_cached(str(resolve_artifact_path(path)))
 
@@ -146,9 +165,7 @@ def _assignment_rows(art: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
     return [(key, row) for key, row in assignment.items() if isinstance(row, dict)]
 
 
-def store_municipality(
-    store_key: str, artifact: dict[str, Any] | None = None
-) -> str | None:
+def store_municipality(store_key: str, artifact: Any = None) -> str | None:
     """Municipality assigned to a store, or None when unassigned.
 
     The artifact's ``assignment`` maps each store key to
@@ -157,7 +174,7 @@ def store_municipality(
     A malformed row (non-dict value, Luna FIX PR #371 round 4) reads as
     unassigned — never an exception.
     """
-    art = artifact if artifact is not None else load_artifact()
+    art = _root(artifact if artifact is not None else load_artifact())
     assignment = art.get("assignment")
     if not isinstance(assignment, dict):
         return None
@@ -168,16 +185,14 @@ def store_municipality(
     return muni if isinstance(muni, str) else None
 
 
-def adjacent_municipalities(
-    municipality: str, artifact: dict[str, Any] | None = None
-) -> set[str]:
+def adjacent_municipalities(municipality: str, artifact: Any = None) -> set[str]:
     """Municipalities whose boundary is polygon-adjacent to ``municipality``.
 
     Symmetric closure of the artifact's adjacency list. Returns the empty set
     for an unknown municipality (the caller then falls back to the unchanged
     ring behaviour).
     """
-    art = artifact if artifact is not None else load_artifact()
+    art = _root(artifact if artifact is not None else load_artifact())
     out: set[str] = set()
     for pair in art.get("adjacency", []):
         if len(pair) != 2:
@@ -190,15 +205,13 @@ def adjacent_municipalities(
     return out
 
 
-def stores_in_municipality(
-    municipality: str, artifact: dict[str, Any] | None = None
-) -> set[str]:
+def stores_in_municipality(municipality: str, artifact: Any = None) -> set[str]:
     """Store keys assigned to ``municipality`` (successful assignments only).
 
     Malformed assignment rows are skipped, not raised (Luna FIX PR #371
     round 4 — :func:`_assignment_rows`).
     """
-    art = artifact if artifact is not None else load_artifact()
+    art = _root(artifact if artifact is not None else load_artifact())
     out = set()
     for key, row in _assignment_rows(art):
         if row.get("municipality") == municipality:
@@ -206,9 +219,7 @@ def stores_in_municipality(
     return out
 
 
-def adjacent_store_keys(
-    municipality: str, artifact: dict[str, Any] | None = None
-) -> set[str]:
+def adjacent_store_keys(municipality: str, artifact: Any = None) -> set[str]:
     """Store keys assigned to municipalities polygon-adjacent to ``municipality``.
 
     The nearby lookup's widening input (cjena-crawler#313 part 2): the union
@@ -226,7 +237,7 @@ def adjacent_store_keys(
     6,789 towns with a municipality value (93.4 %) resolve to an OSM name
     after normalization; the rest resolve to the empty set and fail open.
     """
-    art = artifact if artifact is not None else load_artifact()
+    art = _root(artifact if artifact is not None else load_artifact())
     target = normalize_municipality_name(municipality)
     if target is None:
         return set()
@@ -258,14 +269,14 @@ def adjacent_store_keys(
 
 
 def municipality_store_groups(
-    artifact: dict[str, Any] | None = None,
+    artifact: Any = None,
 ) -> dict[str, set[str]]:
     """Municipality -> set of store keys, for the nearby lookup's scope build.
 
     Malformed assignment rows are skipped, not raised (Luna FIX PR #371
     round 4 — :func:`_assignment_rows`).
     """
-    art = artifact if artifact is not None else load_artifact()
+    art = _root(artifact if artifact is not None else load_artifact())
     groups: dict[str, set[str]] = defaultdict(set)
     for key, row in _assignment_rows(art):
         muni = row.get("municipality")
