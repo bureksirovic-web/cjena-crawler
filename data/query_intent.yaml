@@ -34,13 +34,13 @@ queries:
   kava:
     leaf_ids: [kava.mljevena, kava.zrno, kava.kapsule, kava.instant]
   kava to go:
-    leaf_ids: [kava.mljevena, kava.zrno, kava.kapsule, kava.instant, kava.napitak]
+    leaf_ids: [kava.napitak]
   to go kava:
-    leaf_ids: [kava.mljevena, kava.zrno, kava.kapsule, kava.instant, kava.napitak]
+    leaf_ids: [kava.napitak]
   ledena kava:
-    leaf_ids: [kava.mljevena, kava.zrno, kava.kapsule, kava.instant, kava.napitak]
+    leaf_ids: [kava.napitak]
   kava ledena:
-    leaf_ids: [kava.mljevena, kava.zrno, kava.kapsule, kava.instant, kava.napitak]
+    leaf_ids: [kava.napitak]
   toaletni papir:
     leaf_ids: [hig.toaletni_papir]
   skyr borovnica:

@@ -59,7 +59,7 @@ def test_kava_napitak_is_reachable_for_exact_to_go_and_iced_queries() -> None:
 
     assert _leaf_ids(table, "kava") == dry_coffee
     for query in ("kava to go", "to go kava", "ledena kava", "kava ledena"):
-        assert _leaf_ids(table, query) == [*dry_coffee, "kava.napitak"]
+        assert _leaf_ids(table, query) == ["kava.napitak"]
     assert table["queries"]["skyr borovnica"]["variant"] == "borovnica"
 
 
