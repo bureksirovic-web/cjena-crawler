@@ -740,11 +740,14 @@ async def _ean_line_prices(
     store_ids: list[int],
     today: dt.date,
     chain_by_store: dict[int, str],
-) -> tuple[dict[int, dict[str, Any]], bool]:
+) -> tuple[dict[int, dict[str, Any]], bool, dict[str, list[int]]]:
     """Per-store price for one exact EAN line (bypasses the relevance guard).
 
     Returns ({store_id: {"chosen": payload|None, "price": float|None}},
-    product_found). The chosen price row is the deterministic cheapest per
+    product_found, listings). ``listings`` maps the line's EAN to its
+    chain_product ids so the caller can run the nearby fallback
+    (``_nearby_prices_for_missing``, cjena-crawler#275) without re-querying
+    the catalog. The chosen price row is the deterministic cheapest per
     (store, ean) (``_cheapest_price_rows``, cjena-crawler#36), priced at
     eff × qty.
     """
@@ -754,7 +757,7 @@ async def _ean_line_prices(
         sid: {"chosen": None, "price": None} for sid in store_ids
     }
     if not store_ids:
-        return out, False
+        return out, False, {}
     db = v2mod._v2db()
     prod_rows = await db.fetch(
         "SELECT id, ean, brand, name, quantity, unit FROM public.products "
@@ -762,7 +765,7 @@ async def _ean_line_prices(
         [line.ean],
     )
     if not prod_rows:
-        return out, False
+        return out, False, {}
     product = dict(prod_rows[0])
     cp_rows = await db.fetch(
         """
@@ -774,7 +777,8 @@ async def _ean_line_prices(
     )
     cp_rows = [dict(r) for r in cp_rows]
     if not cp_rows:
-        return out, True
+        return out, True, {}
+    listings = {line.ean: [r["id"] for r in cp_rows]}
     price_rows = await v2mod._latest_prices(
         [r["id"] for r in cp_rows], today, store_ids
     )
@@ -805,7 +809,66 @@ async def _ean_line_prices(
             "price": float(price),
         }
 
-    return out, True
+    return out, True, listings
+
+
+async def _nearby_line_prices(
+    town_slug: str,
+    stores: list[dict[str, Any]],
+    listings_by_ean: dict[str, list[int]],
+    today: dt.date,
+) -> dict[str, dict[str, Any]]:
+    """Nearest ≤20 km offer for EAN lines no in-scope store priced (#275).
+
+    Astra B5 override: the nearby store is NOT added to the list's store
+    set — this is a per-line suggestion, priced by the caller as
+    eff × qty. Reuses ``v2._TownOfferScope`` and
+    ``v2._nearby_prices_for_missing`` (same candidate scan, radius and
+    200-store ceiling as the product/search/basket routes).
+
+    Returns {ean: {"eff_price": float, "chain": str, "store_code": str,
+    "town_name": str|None, "distance_km": float|None}}.
+    """
+    from service.routers import v2 as v2mod
+
+    town = await v2mod._resolve_town_with_mapping(town_slug)
+    if town is None:
+        return {}
+    # The list's own stores define the scope that nearby candidates must
+    # stay outside of; no chain filter applies to a shopping list.
+    scope = v2mod._TownOfferScope(
+        town, {s["store_id"]: s for s in stores if "store_id" in s}, None
+    )
+    key_by_listing = {
+        cp_id: ean for ean, cp_ids in listings_by_ean.items() for cp_id in cp_ids
+    }
+    if not key_by_listing:
+        return {}
+    # `latest` is empty on purpose: every EAN in listings_by_ean was
+    # resolved as having no in-scope price, so nothing is priced yet.
+    nearby_rows = await v2mod._nearby_prices_for_missing(
+        scope, key_by_listing, [], today, False
+    )
+    nearby_stores = await scope.nearby_stores()
+    out: dict[str, dict[str, Any]] = {}
+    for row in nearby_rows:
+        ean = key_by_listing[row["chain_product_id"]]
+        if ean in out or row.get("eff_price") is None:
+            continue
+        store = nearby_stores.get(row["store_id"]) or scope.stores.get(row["store_id"])
+        if store is None:
+            continue
+        meters = store.get("distance_m")
+        out[ean] = {
+            "eff_price": float(row["eff_price"]),
+            "chain": store.get("chain_code"),
+            "store_code": store.get("store_code"),
+            "town_name": store.get("town_name"),
+            "distance_km": round(float(meters) / 1000, 2)
+            if meters is not None
+            else None,
+        }
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -938,11 +1001,23 @@ async def basket_lines_response(
 
     ean_by_line: dict[int, dict[int, dict[str, Any]]] = {}
     unknown_eans: list[str] = []
+    # cjena-crawler#275: EAN lines with no in-scope price get a per-line
+    # `nearby` suggestion (Astra B5: the nearby store is NOT added to the
+    # list's store set; store set, totals and ranking stay unchanged).
+    unresolved_listings: dict[str, list[int]] = {}
     for line, key in zip(ean_lines, ean_keys):
-        result, found = ean_tasks[key].result()
+        result, found, listings = ean_tasks[key].result()
         ean_by_line[line.index] = result
         if not found:
             unknown_eans.append(line.ean)
+        elif result and all(hit["chosen"] is None for hit in result.values()):
+            unresolved_listings.setdefault(line.ean, listings.get(line.ean, []))
+
+    nearby_offers: dict[str, dict[str, Any]] = {}
+    if unresolved_listings:
+        nearby_offers = await _nearby_line_prices(
+            town, stores, unresolved_listings, today
+        )
 
     # Per-store line payloads + totals (F7: incomplete stores never rank).
     stores_out: list[dict[str, Any]] = []
@@ -999,6 +1074,24 @@ async def basket_lines_response(
                     payload_line.update(
                         {"chosen": None, "price": None, "missing": True}
                     )
+                    # cjena-crawler#275: unresolved EAN lines carry the
+                    # separate `nearby` suggestion (Astra B5). It never
+                    # enters `price`/`missing`/totals — the store set is
+                    # unchanged.
+                    offer = nearby_offers.get(line.ean)
+                    if offer is not None:
+                        payload_line["nearby"] = {
+                            "chain": offer["chain"],
+                            "store_code": offer["store_code"],
+                            "town_name": offer["town_name"],
+                            "distance_km": offer["distance_km"],
+                            "price": float(
+                                (Decimal(str(offer["eff_price"])) * line.qty).quantize(
+                                    _PRICE_QUANT, rounding=ROUND_HALF_UP
+                                )
+                            ),
+                            "offer_scope": "nearby",
+                        }
                 else:
                     store_prices[line.index] = hit["price"]
                     payload_line.update(
@@ -1084,6 +1177,10 @@ async def basket_lines_response(
             "stores carry missing:true. Ranking = complete stores only, total "
             "asc (F7). Split = F8 familiarity threshold (#147): offered only "
             "when it saves >= max(€2.00, 5 % of the best single total), else "
-            "null. Ambiguous and unknown queries carry up to three suggestions."
+            "null. Ambiguous and unknown queries carry up to three "
+            "suggestions. Exact EAN lines with no in-scope price carry a "
+            "separate 'nearby' suggestion (nearest offer within 20 km, "
+            "priced at pack price × qty); the store set, totals and "
+            "ranking are unchanged by it (#275)."
         ),
     }
