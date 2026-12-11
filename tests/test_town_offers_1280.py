@@ -1,7 +1,6 @@
 """Exercise the same municipality scope across the public shopping routes."""
 
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
@@ -9,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from service.db.ro import ReadOnlyDatabase
 from service.routers import v2
-from tests._db_provision import _pg, deprovision, provision_scratch
+from tests._db_provision import _pg, deprovision, provision_scratch, reload_cjena_schema
 
 PAPRIKA = "3859890104117"
 COFFEE = "1234567890128"
@@ -21,10 +20,7 @@ OIL = "3858882210010"
 def town_client(monkeypatch):
     provision = provision_scratch(with_schema=True)
     try:
-        _pg(
-            Path("service/db/cjena_schema.sql").read_text(),
-            database=provision.database,
-        )
+        reload_cjena_schema(provision)
         _pg(
             f"""
             INSERT INTO cjena.towns (slug, name, municipality, county, lat, lon)

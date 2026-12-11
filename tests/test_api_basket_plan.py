@@ -540,9 +540,9 @@ def test_price_extraction_is_coalesce_path(api):
     assert body["recommendation"] == "single"
     assert body["single"]["store_id"] == "1"
     assert body["single"]["total"] == 2.50
-    price_sql = [q for q in pool.queries if "FROM public.prices" in q]
+    price_sql = [q for q in pool.queries if "FROM cjena.current_store_prices" in q]
     assert price_sql, "endpoint must look prices up via the shared _latest_prices path"
-    assert "COALESCE(p.special_price, p.regular_price)" in price_sql[0]
+    assert "p.eff_price" in price_sql[0]
     assert "LEAST(" in price_sql[0]
 
 

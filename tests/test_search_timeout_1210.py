@@ -13,7 +13,6 @@ this file pins the same convention for the two previously unguarded steps.
 from __future__ import annotations
 
 from contextlib import asynccontextmanager, contextmanager
-from pathlib import Path
 
 import pytest
 from asyncpg import PostgresError
@@ -26,6 +25,7 @@ from tests._db_provision import (
     _pg,
     deprovision,
     provision_scratch,
+    reload_cjena_schema,
     require_local_postgres,
 )
 
@@ -42,11 +42,19 @@ SEED_PRICE_DATE = "2026-01-01"  # strictly in the past => always <= any run date
 #   "cjena.towns WHERE slug"  -> _resolve_town / _resolve_town_with_mapping
 #                                (fetchrow, the 13:57:36 prod frame)
 #   "cjena.v_store_town"      -> _town_store_ids (fetch, the 13:59:04 frame)
-#   "AS listing(id)"          -> _scoped_latest_prices_sql, i.e. _latest_prices
-#                                (fetch, the 14:15:31 frame)
+#   "p.chain_product_id = ANY($1::int[])" -> _latest_prices (fetch, the
+#                                14:15:31 frame). PR #237 / #180 S2 switched
+#                                _latest_prices from the "AS listing(id)"
+#                                history probe to the materialised
+#                                cjena.current_store_prices projection, whose
+#                                WHERE clause is p.chain_product_id =
+#                                ANY($1::int[]). The search SQL correlates
+#                                (p.chain_product_id = cp.id) and the nearby
+#                                probe keys on listing.id, so this fragment is
+#                                unique to the _latest_prices fetch.
 TOWN_LOOKUP_MARKER = "cjena.towns WHERE slug"
 TOWN_STORES_MARKER = "cjena.v_store_town"
-LATEST_PRICES_MARKER = "AS listing(id)"
+LATEST_PRICES_MARKER = "p.chain_product_id = ANY($1::int[])"
 
 
 class InjectTimeoutDB:
@@ -113,8 +121,7 @@ class InjectTimeoutDB:
 
 def _seed_1210(provision) -> None:
     """Seed the cjena schema, the Djakovo town mapping and one priced product."""
-    schema = Path(__file__).resolve().parents[1] / "service" / "db" / "cjena_schema.sql"
-    _pg(schema.read_text(), database=provision.database)
+    reload_cjena_schema(provision)
     _pg(
         f"""
 INSERT INTO cjena.towns (slug, name) VALUES ('{TOWN}', 'Đakovo');

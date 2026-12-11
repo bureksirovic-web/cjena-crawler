@@ -11,7 +11,12 @@ from service import basket_lines
 from service.db.ro import ReadOnlyDatabase
 from service.ratelimit import SlidingWindowRateLimiter
 from service.routers import v2
-from tests._db_provision import _pg, deprovision, provision_scratch
+from tests._db_provision import (
+    _pg,
+    deprovision,
+    load_current_store_prices,
+    provision_scratch,
+)
 
 DATE = "2026-12-06"
 
@@ -94,6 +99,7 @@ def search_db():
     try:
         schema = Path(__file__).parents[1] / "service/db/cjena_schema.sql"
         _pg(schema.read_text(), database=provision.database)
+        load_current_store_prices(provision.database)
         _pg(_SEED, database=provision.database)
         _pg(
             f"GRANT USAGE ON SCHEMA public, cjena TO {provision.role};"
