@@ -60,27 +60,39 @@ already filed as **#413** (S3). Outside this lane's globs — not touched.
 
 ## PR / CI
 
-- **PR:** https://github.com/bureksirovic-web/necesrazbojnice-crawler/pull/414 — head `a7ef76f` (this lane's only commit), base `main`.
+- **PR:** https://github.com/bureksirovic-web/necesrazbojnice-crawler/pull/414 — base `main`.
+  Head advances with each docs-only report commit; the code content is identical from a7ef76f on.
   Body (fixed by orchestrator, correct repo refs): starts `Fixes #403` (bare number resolves in the
   PR's own repo = bureksirovic-web/necesrazbojnice-crawler) + `Part of #305` (AI-0 epic) + `Refs #265`
   (RC2), with the commit list and the proving command `pytest tests/test_taxonomy.py`.
-- **CI run:** 48835672357 on head a7ef76f3 — gitleaks **pass** (17 s), pip-audit **pass** (58 s),
-  build (3.13, ubuntu-24.04) _in progress at report time_. Local replication of the CI jobs before
-  push: ruff check + ruff format --check + ty all green on owned files; gitleaks 8.30.1 (CI pin,
+- **CI run:** 48836858614 on head 5118f47c — **GREEN** (build 3.13/ubuntu-24.04 success,
+  gitleaks success, pip-audit success). The first run 48835672357 on head a7ef76f3 also finished
+  **success**. Local replication of the CI jobs before push: ruff check + ruff format --check + ty
+  all green on owned files and repo-wide on the committed tree; gitleaks 8.30.1 (CI pin,
   checksum-verified) with the CI's ref-pruning + ignore file exits 0 on this head; the DB-backed
-  suite passes except the pre-existing #413 failure above (skips in CI).
+  suite passes except the pre-existing #413 failure above (skips in CI — the test's absolute job
+  checkout path is absent on GitHub runners).
+- **lane-done:** the PR was opened by the orchestrator (PR #414 exists with the correct body);
+  `lane-done` itself is gated by the rig-local `lane-check` (full suite incl. #413), which cannot
+  pass on this rig until #413 is resolved — see Blockers.
 
-### Note: orchestrator stash-pop left conflicts in this worktree (not lane damage)
+### Note: orchestrator stash-pop left conflicts in this worktree (resolved, not lane damage)
 
 After the lane commit, a `git stash pop` was attempted in this worktree (orchestrator action; not
 part of this lane) and conflicted on 5 files outside this lane's globs
 (`.github/workflows/gitleaksignore`, `CHANGELOG.md`, `service/routers/v2.py`,
-`tests/test_search_relevance_rc2.py`, `tests/test_town_offers_264.py` — index status UU/AA,
-`AUTO_MERGE` present). The lane commit `a7ef76f` and the pushed PR are unaffected (the conflicts
-are working-tree/index state only). Both stash entries remain intact in the shared ref
-(`stash@{0}` WIP on rc7-t2-296, `stash@{1}` WIP on sol-986). The lane report update below was
-committed path-spec-only over that state.
+`tests/test_search_relevance_rc2.py`, `tests/test_town_offers_264.py` — index status UU/AA).
+The lane commit `a7ef76f` and the pushed PR were unaffected (working-tree/index state only).
+Cleanup: all 5 files were verified present in HEAD and reset to HEAD
+(`git restore --source=HEAD --staged --worktree`), leaving the worktree clean and matching the
+committed tree. Both stash entries remain intact in the shared ref (`stash@{0}` WIP on rc7-t2-296,
+`stash@{1}` WIP on sol-986) — a conflicted pop preserves the stash, so nothing was lost; the
+orchestrator can re-pop whenever it needs those WIP changes.
 
 ## Blockers
 
-None.
+- **lane-check gate (rig-only, pre-existing):** `lane-done`'s project check runs the full suite,
+  which includes the #413 towns-117 failure (rig-local live-register drift; skips in CI; already
+  filed, no open PR fixing it yet). Until #413 is resolved, `lane-done` cannot print DONE on this
+  rig even with a green PR. This lane's own checks and the PR's CI are green.
+- No other blockers.
