@@ -380,9 +380,14 @@ def test_missing_ean_falls_to_other_chain_or_empty(rc1272_api):
 # is CHEAPER (1.00). The chain representative must be the NEAREST priced
 # branch (6 km), not the cheapest (10 km): the 'nearest' label has to point
 # at the branch the label claims. min_price stays the chain minimum (1.00).
-# Tie-test fixture: two towns at the IDENTICAL coordinates 5 km from the seat
-# (exact distance tie), both branches priced identically, so the tie-break
-# chain (cheaper, then store_code) decides the representative's town.
+# Tie-test fixtures — both dimensions of the tie-break chain are exercised:
+# - PRICE tie (store_code dimension): tie-zzz/tie-aaa at the IDENTICAL
+#   coordinates 5 km from the seat, priced identically — store_code decides.
+# - EQUAL distance with DIFFERENT prices (price dimension): aa-dear/zz-cheap
+#   at the same coordinates — the cheaper branch must win even though its
+#   store_code sorts LAST and its serial id is larger, so only the price
+#   dimension can pick it (a store_code- or store_id-only tie-break would
+#   answer the dearer branch).
 # Unknown-distance fixture: a store without coordinates in a town without
 # coordinates — its distance is unknowable and must publish distance_km: null
 # (never 0). A DEARER known-distance branch must still win the representative
@@ -398,6 +403,7 @@ UNK_BOTH_EAN = "3859890104925"
 UNK_ONLY_EAN = "3859890104932"
 PAR_P1 = "3859890104949"
 PAR_P2 = "3859890104956"
+TIE_PRICE_EAN = "3859890104963"
 
 
 @pytest.fixture(scope="module")
@@ -417,24 +423,38 @@ def rc1274_db():
               ('tiewseat', 'Tiewseat', 'Općina Tiewseat', 'OBŽ', 45.00, 16.50),
               ('tie-east', 'Tie East', 'Općina Tiewseat', 'OBŽ', 45.045, 16.50),
               ('tie-west', 'Tie West', 'Općina Tiewseat', 'OBŽ', 45.045, 16.50),
+              ('tie-dear', 'Tie Dear', 'Općina Tiewseat', 'OBŽ', 45.045, 16.50),
+              ('tie-cheap', 'Tie Cheap', 'Općina Tiewseat', 'OBŽ', 45.045, 16.50),
               ('hollowseat', 'Hollowseat', 'Općina Hollowseat', 'OBŽ', 46.00, 17.50),
               ('nulltown', 'Nulltown', 'Općina Hollowseat', 'OBŽ', NULL, NULL),
               ('knownville', 'Knownville', 'Općina Hollowseat', 'OBŽ', 46.045, 17.50),
               ('paritytown', 'Paritytown', 'Općina Paritytown', 'OBŽ', 47.00, 17.50);
             INSERT INTO public.chains (code) VALUES ('boso'), ('spar');
-            -- The two tie stores are inserted as SEQUENTIAL single rows so
-            -- their serial ids are pinned deterministically: tie-zzz gets the
-            -- SMALLER id, tie-aaa the LARGER one — the OPPOSITE of their
-            -- store_code order ('tie-aaa' < 'tie-zzz'). A bulk INSERT...SELECT
-            -- with a JOIN does not preserve VALUES order (measured: the join
-            -- reordered the rows), so the single-row inserts are deliberate.
-            -- With equal price and equal distance, a store_id tie-break would
-            -- answer Tie East while the store_code tie-break answers Tie West.
+            -- The tie stores are inserted as SEQUENTIAL single rows so
+            -- their serial ids are pinned deterministically. tie-zzz gets
+            -- the SMALLER id, tie-aaa the LARGER one — the OPPOSITE of
+            -- their store_code order ('tie-aaa' < 'tie-zzz'). A bulk
+            -- INSERT...SELECT with a JOIN does not preserve VALUES order
+            -- (measured: the join reordered the rows), so the single-row
+            -- inserts are deliberate. With equal price and equal distance,
+            -- a store_id tie-break would answer Tie East while the
+            -- store_code tie-break answers Tie West.
+            -- The price-tie pair mirrors the trick: aa-dear (DEARER, 8.88)
+            -- is inserted FIRST, so it holds the SMALLER serial id AND the
+            -- SMALLER store_code ('aa-dear' < 'zz-cheap'). zz-cheap (1.11)
+            -- can only win via the price dimension — any store_code- or
+            -- store_id-only tie-break answers Tie Dear.
             INSERT INTO public.stores (chain_id, code, city, lat, lon)
             SELECT c.id, 'tie-zzz', 'Tie East', 45.045, 16.50
             FROM public.chains c WHERE c.code = 'boso';
             INSERT INTO public.stores (chain_id, code, city, lat, lon)
             SELECT c.id, 'tie-aaa', 'Tie West', 45.045, 16.50
+            FROM public.chains c WHERE c.code = 'boso';
+            INSERT INTO public.stores (chain_id, code, city, lat, lon)
+            SELECT c.id, 'aa-dear', 'Tie Dear', 45.045, 16.50
+            FROM public.chains c WHERE c.code = 'boso';
+            INSERT INTO public.stores (chain_id, code, city, lat, lon)
+            SELECT c.id, 'zz-cheap', 'Tie Cheap', 45.045, 16.50
             FROM public.chains c WHERE c.code = 'boso';
             INSERT INTO public.stores (chain_id, code, city, lat, lon)
             SELECT c.id, r.code, r.city, r.lat, r.lon
@@ -454,6 +474,8 @@ def rc1274_db():
               ('boso:near-cheap',      'boso', 'near-cheap',      'near-b',     'manual', 1),
               ('boso:tie-zzz',         'boso', 'tie-zzz',         'tie-east',   'manual', 1),
               ('boso:tie-aaa',         'boso', 'tie-aaa',         'tie-west',   'manual', 1),
+              ('boso:aa-dear',         'boso', 'aa-dear',         'tie-dear',   'manual', 1),
+              ('boso:zz-cheap',        'boso', 'zz-cheap',        'tie-cheap',  'manual', 1),
               ('boso:no-coords-store', 'boso', 'no-coords-store', 'nulltown',   'manual', 1),
               ('boso:known-store',     'boso', 'known-store',     'knownville', 'manual', 1),
               ('boso:real-one',        'boso', 'real-one',        'paritytown', 'manual', 1),
@@ -469,7 +491,8 @@ def rc1274_db():
               ('{UNK_BOTH_EAN}', 'Blisko both test'),
               ('{UNK_ONLY_EAN}', 'Blisko only test'),
               ('{PAR_P1}', 'Pariteta first'),
-              ('{PAR_P2}', 'Pariteta second');
+              ('{PAR_P2}', 'Pariteta second'),
+              ('{TIE_PRICE_EAN}', 'Blisko tie price test');
             INSERT INTO public.chain_products (chain_id, product_id, code, name)
             SELECT c.id, p.id, p.ean, p.name
             FROM public.products p CROSS JOIN public.chains c;
@@ -481,6 +504,8 @@ def rc1274_db():
                 ('{NEAR_EAN}',    'near-cheap',      1.00),
                 ('{TIE_EAN}',     'tie-zzz',         3.33),
                 ('{TIE_EAN}',     'tie-aaa',         3.33),
+                ('{TIE_PRICE_EAN}','aa-dear',        8.88),
+                ('{TIE_PRICE_EAN}','zz-cheap',       1.11),
                 ('{UNK_BOTH_EAN}','no-coords-store', 1.00),
                 ('{UNK_BOTH_EAN}','known-store',     9.00),
                 ('{UNK_ONLY_EAN}','no-coords-store', 2.00),
@@ -536,19 +561,38 @@ def test_nearest_priced_branch_represents_nearby_offer(rc1274_api):
     assert offer["distance_km"] == pytest.approx(6.0, abs=0.3)
 
 
-def test_nearest_ties_break_by_cheaper_then_store_code(rc1274_api):
-    # Tie-break chain: equal distance, equal price → the smaller store_code
-    # wins. tie-zzz (Tie East) and tie-aaa (Tie West) sit at IDENTICAL
-    # coordinates 5 km from Tiewseat and price TIE_EAN identically (3.33), so
-    # the distance and price tie-breaks are exact ties and store_code decides:
-    # 'tie-aaa' < 'tie-zzz' → the representative is Tie West. (The serial ids
-    # run the OTHER way — tie-zzz was inserted first — so a store_id tie-break
-    # would answer Tie East.)
+def test_nearest_price_tie_breaks_by_store_code(rc1274_api):
+    # Tie-break chain, store_code dimension: equal distance AND equal price →
+    # the smaller store_code wins. tie-zzz (Tie East) and tie-aaa (Tie West)
+    # sit at IDENTICAL coordinates 5 km from Tiewseat and price TIE_EAN
+    # identically (3.33), so the distance and price tie-breaks are exact ties
+    # and store_code decides: 'tie-aaa' < 'tie-zzz' → the representative is
+    # Tie West. (The serial ids run the OTHER way — tie-zzz was inserted
+    # first — so a store_id tie-break would answer Tie East.) The cheaper-
+    # price dimension is covered by test_nearest_equal_distance_cheaper_wins.
     (offer,) = get(rc1274_api, f"products/{TIE_EAN}", town="tiewseat")["chains"]
     assert offer["min_price"] == pytest.approx(3.33)
     assert offer["n_stores"] == 2
     assert offer["offer_scope"] == "nearby"
     assert offer["town_name"] == "Tie West"
+    assert offer["distance_km"] == pytest.approx(5.0, abs=0.3)
+
+
+def test_nearest_equal_distance_cheaper_wins(rc1274_api):
+    # Tie-break chain, price dimension (cjena-crawler#274, Luna BLOCK on
+    # PR #363): equal distance, DIFFERENT prices → the cheaper branch wins,
+    # even though its store_code sorts LAST. aa-dear (Tie Dear, 8.88) and
+    # zz-cheap (Tie Cheap, 1.11) sit at the IDENTICAL coordinates 5 km from
+    # Tiewseat. A store_code-only tie-break would answer Tie Dear
+    # ('aa-dear' < 'zz-cheap'), and a store_id-only tie-break would too
+    # (aa-dear was inserted first, so it holds the smaller serial id) — only
+    # the price dimension picks the representative: Tie Cheap.
+    (offer,) = get(rc1274_api, f"products/{TIE_PRICE_EAN}", town="tiewseat")["chains"]
+    assert offer["chain"] == "boso"
+    assert offer["min_price"] == pytest.approx(1.11)
+    assert offer["n_stores"] == 2
+    assert offer["offer_scope"] == "nearby"
+    assert offer["town_name"] == "Tie Cheap"
     assert offer["distance_km"] == pytest.approx(5.0, abs=0.3)
 
 
