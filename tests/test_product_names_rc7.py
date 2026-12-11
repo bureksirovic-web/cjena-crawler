@@ -216,6 +216,23 @@ def test_listing_majority_beats_alphabetical_name_when_quality_is_equal():
     assert canonical_name(list(reversed(listings))) == result
 
 
+def test_unknown_dotted_token_does_not_outrank_a_cleaner_name():
+    # Luna FIX on PR #365: 'MA.' is an UNKNOWN dotted token (an unexpanded
+    # abbreviation). The dotted-token penalty is the FIRST element of the
+    # quality key, so it must still see the trailing dot — otherwise the
+    # noisier, LONGER name wins on word count and the cleaner name loses.
+    # 'SOK JAFFA' (clean, no dotted token) must beat 'SOK JAFFA MA.' even
+    # though the latter is longer and has more words.
+    listings = [
+        NameSource("SOK JAFFA MA.", None, "dukat"),
+        NameSource("SOK JAFFA", None, "konzum"),
+    ]
+    result = canonical_name(listings)
+    assert result.name == "Sok jaffa"
+    # Deterministic under reordering.
+    assert canonical_name(list(reversed(listings))) == result
+
+
 def test_listing_majority_counts_only_listings_with_usable_names():
     # Luna FIX on PR #365 (finding 1): the majority layer counts listings
     # that actually supply a candidate name. Chain "spar" has 3 listings

@@ -248,7 +248,17 @@ def _normalise_source_name(
             continue
         brand_pattern = r"(?<!\w)" + re.escape(brand).replace(r"\ ", r"\s+") + r"(?!\w)"
         name = re.sub(brand_pattern, " ", name, flags=re.IGNORECASE)
-    name = " ".join(name.split()).strip(" ,.;:_/–-*")
+    name = " ".join(name.split())
+    # Luna FIX on PR #365: a trailing dot that completes a dotted token marks
+    # an unexpanded abbreviation. The dotted-token penalty is the FIRST
+    # element of the quality key, so stripping that dot would hide the token
+    # from _score_name and let a noisier, longer name win on word count —
+    # the RC7 goal is that cleaner names win. Keep that dot (honest
+    # degradation, matching expand_abbreviations); strip the rest as before.
+    if re.search(r"[^\W\d_]{2,12}\.$", name):
+        name = name.strip(" ,;:_/–-*")
+    else:
+        name = name.strip(" ,.;:_/–-*")
     if not name:
         return ""
     if raw_upper_ratio >= _RAW_UPPER_RATIO:
