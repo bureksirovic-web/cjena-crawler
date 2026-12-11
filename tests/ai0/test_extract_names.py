@@ -1,0 +1,522 @@
+"""Tests for scripts/ai0/extract_names.py — cjena-crawler#329 (AI0-ENRICH#1).
+
+Ticket fixture contract: a scratch DB with 3 chains, duplicate names and a
+NULL ean; expected JSONL rows and stable keys. Keys and hashes are computed
+here INDEPENDENTLY (hashlib/json), so the tests pin the key formulas rather
+than echoing the implementation.
+
+Read-only proof (design decision #3): the scratch role's write privileges
+are revoked — extract() must still succeed. Negative controls prove the
+revocation is real (INSERT denied) and that the read-only transaction
+extract() runs in genuinely rejects writes.
+
+Store-queue caveat (design decision #2): public.stores has NO name column;
+the raw store identifier is stores.code + address/city. The expected store
+rows below pin that mapping loudly.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import asyncpg
+import pytest
+from asyncpg.exceptions import (
+    InsufficientPrivilegeError,
+    ReadOnlySQLTransactionError,
+)
+
+from scripts.ai0.extract_names import (
+    MODEL_ID,
+    PROMPT_VERSION,
+    VALIDATOR_VERSION,
+    extract,
+    row_key,
+    work_key,
+)
+from tests._db_provision import (
+    _pg,
+    deprovision,
+    provision_scratch,
+    require_local_postgres,
+)
+
+# --- Key formulas, computed independently of the implementation ----------
+
+
+def expected_row_key(chain: str, raw_name: str) -> str:
+    """The ticket formula: key = sha256(chain|raw_name)."""
+    return hashlib.sha256(f"{chain}|{raw_name}".encode("utf-8")).hexdigest()
+
+
+def expected_work_key(
+    *,
+    chain: str,
+    ean: str | None,
+    raw_name: str,
+    quantity: str | None,
+    unit: str | None,
+    source_row_hash: str,
+    prompt_version: str = PROMPT_VERSION,
+    validator_version: str = VALIDATOR_VERSION,
+    model_id: str = MODEL_ID,
+) -> str:
+    """The amendment formula: sha256 over the ordered 9 parts.
+
+    The pipe notation of the amendment is rendered as canonical JSON of the
+    ordered parts (collision-free; a literal pipe join would conflate names
+    containing "|" — pinned by test_work_key_is_pipe_collision_free).
+    """
+    parts = [
+        chain,
+        ean,
+        raw_name,
+        quantity,
+        unit,
+        source_row_hash,
+        prompt_version,
+        validator_version,
+        model_id,
+    ]
+    canonical = json.dumps(parts, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def expected_source_row_hash(rows: list[list[Any]]) -> str:
+    """sha256 over the sorted canonical JSON of the group's source rows."""
+    canonical = sorted(
+        json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in rows
+    )
+    return hashlib.sha256("\n".join(canonical).encode("utf-8")).hexdigest()
+
+
+# --- Scratch fixture: 3 chains, duplicate names, NULL ean -----------------
+
+SEED_SQL = """
+INSERT INTO chains (code, category) VALUES
+    ('konzum', 'grocery'), ('lidl', 'grocery'), ('spar', NULL);
+INSERT INTO products (ean, brand, name, quantity, unit) VALUES
+    ('111', 'Podravka', 'Mlijeko', 1.000, 'L'),
+    ('222', 'Dali+', 'Mlijeko', 1.000, 'L');
+INSERT INTO chain_products (chain_id, product_id, code, name, brand, category, unit, quantity) VALUES
+    ((SELECT id FROM chains WHERE code = 'konzum'),
+     (SELECT id FROM products WHERE ean = '111'), 'k1', 'Mlijeko', NULL, NULL, 'L', '1'),
+    ((SELECT id FROM chains WHERE code = 'konzum'),
+     (SELECT id FROM products WHERE ean = '222'), 'k2', 'Mlijeko', 'Dali+', NULL, 'kom', '2'),
+    ((SELECT id FROM chains WHERE code = 'lidl'),
+     NULL, 'l1', 'Mlijeko', 'no brand', NULL, NULL, NULL),
+    ((SELECT id FROM chains WHERE code = 'spar'),
+     (SELECT id FROM products WHERE ean = '111'), 's1', 'Mlijeko', NULL, NULL, 'L', '1');
+INSERT INTO stores (chain_id, code, address, city) VALUES
+    ((SELECT id FROM chains WHERE code = 'konzum'), 'K01', 'Ilica 1', 'Zagreb'),
+    ((SELECT id FROM chains WHERE code = 'lidl'), 'L02', NULL, NULL),
+    ((SELECT id FROM chains WHERE code = 'spar'), 'S03', 'Obala 3', 'Split'),
+    ((SELECT id FROM chains WHERE code = 'spar'), '', 'Bez šifre 9', 'Rijeka');
+"""
+
+
+@pytest.fixture
+def scratch_db(tmp_path: Path):
+    """A scratch DB with the ticket fixture, connected as a READ-ONLY role.
+
+    The role gets SELECT only (write privileges revoked): extract() must
+    succeed against it (design decision #3). Seeds as the superuser.
+    """
+    require_local_postgres()
+    prov = provision_scratch(with_schema=True)
+    try:
+        _pg(SEED_SQL, database=prov.database)
+        # SELECT only — NO INSERT/UPDATE/DELETE grants on purpose.
+        _pg(
+            f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {prov.role}",
+            database=prov.database,
+        )
+        yield prov
+    finally:
+        deprovision(prov)
+
+
+@pytest.fixture
+def scratch_db_no_chains_category():
+    """Scratch DB shaped like the LIVE db: ``chains`` has NO category column.
+
+    The repo schema adds ``chains.category`` via ALTER, but live has not
+    applied it (verified read-only 2026-12-11). extract() must probe the
+    column read-only and fall back to a NULL placeholder instead of failing.
+    """
+    require_local_postgres()
+    prov = provision_scratch(with_schema=True)
+    try:
+        _pg(SEED_SQL, database=prov.database)
+        # Drop the column to reproduce the live schema, then read-only role.
+        _pg("ALTER TABLE public.chains DROP COLUMN category", database=prov.database)
+        _pg(
+            f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {prov.role}",
+            database=prov.database,
+        )
+        yield prov
+    finally:
+        deprovision(prov)
+
+
+def run_extract(dsn: str, out_path: Path) -> dict[str, Any]:
+    async def go() -> dict[str, Any]:
+        conn = await asyncpg.connect(dsn)
+        try:
+            return await extract(conn, out_path)
+        finally:
+            await conn.close()
+
+    return asyncio.run(go())
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    text = path.read_text(encoding="utf-8")
+    assert text.endswith("\n"), "JSONL must end with a newline"
+    return [json.loads(line) for line in text.splitlines()]
+
+
+# --- Product queue: expected rows, stable keys ----------------------------
+
+
+def test_product_rows(scratch_db, tmp_path: Path) -> None:
+    out_path = tmp_path / "queue.jsonl"
+    result = run_extract(scratch_db.dsn, out_path)
+    rows = read_jsonl(out_path)
+    assert result["products"] == 3
+
+    konzum_srh = expected_source_row_hash(
+        [
+            ["k1", None, None, "L", "1", "111", "Podravka"],
+            ["k2", "Dali+", None, "kom", "2", "222", "Dali+"],
+        ]
+    )
+    lidl_srh = expected_source_row_hash(
+        [["l1", "no brand", None, None, None, None, None]]
+    )
+    spar_srh = expected_source_row_hash(
+        [["s1", None, None, "L", "1", "111", "Podravka"]]
+    )
+
+    assert rows == [
+        {
+            "chain": "konzum",
+            "raw_name": "Mlijeko",
+            # duplicate names within the chain: deterministic aggregate of
+            # the distinct non-null values, sorted and comma-joined.
+            "ean": "111,222",
+            "unit": "L,kom",
+            "quantity": "1,2",
+            # brand: COALESCE(chain_products.brand, products.brand),
+            # placeholder brands ("no brand"/"nema brend"/""/"-") treated
+            # as absent; sorted distinct values joined.
+            "brand": "Dali+,Podravka",
+            "category": "grocery",
+            "key": expected_row_key("konzum", "Mlijeko"),
+            "work_key": expected_work_key(
+                chain="konzum",
+                ean="111,222",
+                raw_name="Mlijeko",
+                quantity="1,2",
+                unit="L,kom",
+                source_row_hash=konzum_srh,
+            ),
+            "source_row_hash": konzum_srh,
+            "prompt_version": PROMPT_VERSION,
+            "validator_version": VALIDATOR_VERSION,
+            "model_id": MODEL_ID,
+        },
+        {
+            "chain": "lidl",
+            "raw_name": "Mlijeko",
+            # NULL ean: chain_products.product_id is NULL -> no products row.
+            "ean": None,
+            "unit": None,
+            "quantity": None,
+            # "no brand" is a placeholder -> brand absent.
+            "brand": None,
+            "category": "grocery",
+            "key": expected_row_key("lidl", "Mlijeko"),
+            "work_key": expected_work_key(
+                chain="lidl",
+                ean=None,
+                raw_name="Mlijeko",
+                quantity=None,
+                unit=None,
+                source_row_hash=lidl_srh,
+            ),
+            "source_row_hash": lidl_srh,
+            "prompt_version": PROMPT_VERSION,
+            "validator_version": VALIDATOR_VERSION,
+            "model_id": MODEL_ID,
+        },
+        {
+            "chain": "spar",
+            "raw_name": "Mlijeko",
+            "ean": "111",
+            "unit": "L",
+            "quantity": "1",
+            "brand": "Podravka",
+            # chains.category is NULL for spar -> category absent.
+            "category": None,
+            "key": expected_row_key("spar", "Mlijeko"),
+            "work_key": expected_work_key(
+                chain="spar",
+                ean="111",
+                raw_name="Mlijeko",
+                quantity="1",
+                unit="L",
+                source_row_hash=spar_srh,
+            ),
+            "source_row_hash": spar_srh,
+            "prompt_version": PROMPT_VERSION,
+            "validator_version": VALIDATOR_VERSION,
+            "model_id": MODEL_ID,
+        },
+    ]
+
+
+def test_extract_tolerates_missing_chains_category_column(
+    scratch_db_no_chains_category, tmp_path: Path
+) -> None:
+    # Live-DB shape: chains has NO category column. extract() must not fail;
+    # every row's category falls back to None (the ticket's "if present").
+    out_path = tmp_path / "queue.jsonl"
+    result = run_extract(scratch_db_no_chains_category.dsn, out_path)
+    assert result["products"] == 3
+    rows = read_jsonl(out_path)
+    assert all(r["category"] is None for r in rows)
+    # The rest of the row is unchanged from the category-present case.
+    by_chain = {r["chain"]: r for r in rows}
+    assert by_chain["konzum"]["ean"] == "111,222"
+    assert by_chain["konzum"]["key"] == expected_row_key("konzum", "Mlijeko")
+
+
+def test_store_rows_match_expected_jsonl(scratch_db, tmp_path: Path) -> None:
+    out_path = tmp_path / "queue.jsonl"
+    result = run_extract(scratch_db.dsn, out_path)
+    store_path = Path(result["store_path"])
+    rows = read_jsonl(store_path)
+    assert result["stores"] == 3
+    # The empty-code store carries no name to clean: skipped, not silent.
+    assert result["stores_skipped_no_code"] == 1
+    # public.stores has NO name column: the raw store identifier is
+    # stores.code, with address/city as context (design decision #2).
+    assert rows == [
+        {
+            "chain": "konzum",
+            "store": "K01",
+            "address": "Ilica 1",
+            "city": "Zagreb",
+            "key": expected_row_key("konzum", "K01"),
+        },
+        {
+            "chain": "lidl",
+            "store": "L02",
+            "address": None,
+            "city": None,
+            "key": expected_row_key("lidl", "L02"),
+        },
+        {
+            "chain": "spar",
+            "store": "S03",
+            "address": "Obala 3",
+            "city": "Split",
+            "key": expected_row_key("spar", "S03"),
+        },
+    ]
+
+
+def test_idempotent_same_bytes_on_rerun(scratch_db, tmp_path: Path) -> None:
+    out_path = tmp_path / "queue.jsonl"
+    run_extract(scratch_db.dsn, out_path)
+    first = out_path.read_bytes()
+    run_extract(scratch_db.dsn, out_path)
+    second = out_path.read_bytes()
+    assert first == second, "extract() must be idempotent: same DB -> same bytes"
+
+
+def test_keys_stable_across_runs(scratch_db, tmp_path: Path) -> None:
+    out_path = tmp_path / "queue.jsonl"
+    run_extract(scratch_db.dsn, out_path)
+    keys_first = {r["key"] for r in read_jsonl(out_path)}
+    run_extract(scratch_db.dsn, out_path)
+    keys_second = {r["key"] for r in read_jsonl(out_path)}
+    assert keys_first == keys_second
+    assert keys_first == {
+        expected_row_key("konzum", "Mlijeko"),
+        expected_row_key("lidl", "Mlijeko"),
+        expected_row_key("spar", "Mlijeko"),
+    }
+
+
+# --- row_key: the ticket formula ------------------------------------------
+
+
+def test_row_key_matches_ticket_formula() -> None:
+    # Signature is row_key(raw_name, chain) — name FIRST, per the ticket.
+    assert row_key("Mlijeko", "konzum") == expected_row_key("konzum", "Mlijeko")
+    # Stable across calls.
+    assert row_key("Mlijeko", "konzum") == row_key("Mlijeko", "konzum")
+    # Argument order matters: (raw_name, chain) not (chain, raw_name).
+    assert row_key("a", "b") != row_key("b", "a")
+    # Duplicate names in different chains get different row identities.
+    assert row_key("Mlijeko", "konzum") != row_key("Mlijeko", "lidl")
+
+
+# --- work_key: the amendment's 9-part cache key ---------------------------
+
+
+BASE_PARTS = {
+    "chain": "konzum",
+    "ean": "111",
+    "raw_name": "Mlijeko",
+    "quantity": "1",
+    "unit": "L",
+    "source_row_hash": "a" * 64,
+    "prompt_version": "v1",
+    "validator_version": "v1",
+    "model_id": "qwen",
+}
+
+
+def test_work_key_matches_amendment_formula() -> None:
+    assert work_key(**BASE_PARTS) == expected_work_key(**BASE_PARTS)
+    # Stable across calls.
+    assert work_key(**BASE_PARTS) == work_key(**BASE_PARTS)
+
+
+@pytest.mark.parametrize("part", sorted(BASE_PARTS))
+def test_work_key_changes_when_any_part_changes(part: str) -> None:
+    base = work_key(**BASE_PARTS)
+    changed = dict(BASE_PARTS)
+    original = changed[part]
+    changed[part] = (original or "") + "-changed"
+    assert work_key(**changed) != base, (
+        f"a change in {part!r} must invalidate the cached proposal"
+    )
+
+
+def test_work_key_null_and_empty_string_differ() -> None:
+    # None and "" are different inputs: both must be representable and
+    # distinct in the key (JSON encoding keeps them distinct). The shared
+    # parts stay a homogeneous str dict so **unpacking type-checks; ean is
+    # passed explicitly to vary it.
+    common = dict(BASE_PARTS)
+    del common["ean"]
+    assert work_key(ean=None, **common) != work_key(ean="", **common)
+
+
+def test_work_key_is_pipe_collision_free() -> None:
+    # A literal "chain|ean|raw_name|..." join would conflate these two
+    # inputs (both render as "x|1|a|b|2|3|4|5|6|7"); canonical JSON does not.
+    left = {
+        **BASE_PARTS,
+        "chain": "x",
+        "ean": "1",
+        "raw_name": "a|b",
+        "quantity": "2",
+        "unit": "3",
+        "source_row_hash": "4",
+        "prompt_version": "5",
+        "validator_version": "6",
+        "model_id": "7",
+    }
+    right = {
+        **BASE_PARTS,
+        "chain": "x",
+        "ean": "1",
+        "raw_name": "a",
+        "quantity": "b|2",
+        "unit": "3",
+        "source_row_hash": "4",
+        "prompt_version": "5",
+        "validator_version": "6",
+        "model_id": "7",
+    }
+    assert work_key(**left) != work_key(**right)
+
+
+def test_row_and_work_key_disagree_on_purpose(scratch_db, tmp_path: Path) -> None:
+    # Design decision #1: row identity (key) groups/dedups; work_key is the
+    # cache key. Two rows with the SAME raw_name in different chains share
+    # nothing but the name: keys differ AND work_keys differ.
+    out_path = tmp_path / "queue.jsonl"
+    run_extract(scratch_db.dsn, out_path)
+    rows = read_jsonl(out_path)
+    by_chain = {r["chain"]: r for r in rows}
+    assert by_chain["konzum"]["key"] != by_chain["lidl"]["key"]
+    assert by_chain["konzum"]["work_key"] != by_chain["lidl"]["work_key"]
+    # Every row's work_key is recomputable from the row's own fields
+    # (self-describing rows).
+    for r in rows:
+        assert r["work_key"] == expected_work_key(
+            chain=r["chain"],
+            ean=r["ean"],
+            raw_name=r["raw_name"],
+            quantity=r["quantity"],
+            unit=r["unit"],
+            source_row_hash=r["source_row_hash"],
+            prompt_version=r["prompt_version"],
+            validator_version=r["validator_version"],
+            model_id=r["model_id"],
+        )
+
+
+# --- Read-only proof + negative controls ----------------------------------
+
+
+def test_extract_succeeds_with_write_privileges_revoked(
+    scratch_db, tmp_path: Path
+) -> None:
+    # The scratch_db role has SELECT only. extract() runs in a read-only
+    # transaction and only issues SELECTs, so it must succeed.
+    out_path = tmp_path / "queue.jsonl"
+    result = run_extract(scratch_db.dsn, out_path)
+    assert result["products"] == 3
+
+
+def test_negative_control_insert_denied_for_readonly_role(scratch_db) -> None:
+    # The revocation is real: the same role cannot INSERT. Without this
+    # control, the read-only proof above would be vacuous.
+    async def go() -> None:
+        conn = await asyncpg.connect(scratch_db.dsn)
+        try:
+            async with conn.transaction():
+                await conn.execute("INSERT INTO chains (code) VALUES ('zzz')")
+        finally:
+            await conn.close()
+
+    with pytest.raises(InsufficientPrivilegeError):
+        asyncio.run(go())
+
+
+def test_negative_control_readonly_transaction_rejects_writes(tmp_path: Path) -> None:
+    # extract()'s read-only transaction genuinely rejects writes, even for
+    # a role that HAS write privileges (the readonly=True flag is what
+    # enforces it, not the grants alone).
+    require_local_postgres()
+    prov = provision_scratch(with_schema=True)
+    try:
+        _pg(
+            f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES "
+            f"IN SCHEMA public TO {prov.role}",
+            database=prov.database,
+        )
+
+        async def go() -> None:
+            conn = await asyncpg.connect(prov.dsn)
+            try:
+                async with conn.transaction(isolation="repeatable_read", readonly=True):
+                    await conn.execute("INSERT INTO chains (code) VALUES ('zzz')")
+            finally:
+                await conn.close()
+
+        with pytest.raises(ReadOnlySQLTransactionError):
+            asyncio.run(go())
+    finally:
+        deprovision(prov)

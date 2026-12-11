@@ -1,0 +1,368 @@
+"""AI0-ENRICH#1 (cjena-crawler#329): raw retailer name extract — READ-ONLY.
+
+Writes two JSONL work queues for the AI-0 overnight enrichment pipeline
+(epic #305). The database is only ever read: every statement is a SELECT,
+executed inside a repeatable-read READ ONLY transaction.
+
+Queues
+------
+1. Product queue (``out_path``): one row per (chain, raw_name) with the
+   distinct aggregated ``ean``/``unit``/``quantity``, the ``brand`` and
+   ``category`` when present, the two keys (below) and the provenance
+   stamps (``source_row_hash``, ``prompt_version``, ``validator_version``,
+   ``model_id``).
+2. Store queue (``<out stem>.stores.jsonl``): one row per distinct store —
+   ``chain``, ``store``, ``address``, ``city`` — for the later clean-branch
+   work. Stores whose ``code`` is NULL/empty carry no name to clean: they
+   are skipped and counted in the return value (``stores_skipped_no_code``),
+   never dropped silently.
+
+CAVEAT (verified read-only on the live DB): ``public.stores`` has NO name
+column. The raw store identifier is therefore ``stores.code``, with
+address/city as context. RC6-OPS reloads and the clean-branch work must
+use this mapping. A second live-DB caveat: the live ``chains`` table has
+NO ``category`` column (the repo schema adds it via an ALTER that live has
+not applied). The column is probed read-only at runtime and a NULL
+placeholder is selected when absent, so the ticket's "category IF PRESENT"
+is literally honored on both the migrated scratch schema and live.
+
+Keys — which key invalidates what
+---------------------------------
+- Row identity ``key`` = sha256(``chain|raw_name``) (ticket formula,
+  :func:`row_key`): dedup/grouping identity of a (chain, raw_name) pair.
+  Store rows reuse the same formula with the store code as the raw name.
+- Cache key ``work_key`` (amendment [B24], :func:`work_key`) = sha256 over
+  the ordered nine parts: ``chain``, ``ean``, ``raw_name``, ``quantity``,
+  ``unit``, ``source_row_hash``, ``prompt_version``, ``validator_version``,
+  ``model_id``. A change in ANY part invalidates the cached proposal. The
+  pipe notation is rendered as canonical JSON of the ordered parts: a
+  literal pipe join would conflate values containing "|" (pinned by
+  ``test_work_key_is_pipe_collision_free``).
+
+Aggregation semantics
+---------------------
+Per (chain, raw_name) group the output fields are deterministic aggregates
+of the group's source rows: ``ean``/``unit``/``quantity``/``brand`` are the
+sorted distinct non-empty values joined with ","; ``unit``/``quantity``
+fall back from the chain listing (``chain_products``) to the product master
+(``products``); placeholder brands ("no brand"/"nema brend"/""/"-") count
+as absent; ``category`` is the chain's ``chains.category``.
+``source_row_hash`` fingerprints the RAW source rows (code, brand,
+category, unit, quantity, ean, product brand) so any source change
+invalidates the group even when the aggregates happen to stay equal.
+
+Run (from the repository root) with a READ-ONLY DSN::
+
+    CJENA_AI0_EXTRACT_DSN=postgresql://cjena_ro:...@host/db \
+        uv run python -m scripts.ai0.extract_names --out queue.jsonl
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import json
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import asyncpg
+
+# Batch version stamps (amendment [B24]): a change in any one of them — or
+# of any other work_key part — invalidates cached proposals. Bump them via
+# code review so invalidation is always a reviewed change.
+PROMPT_VERSION = "1"
+VALIDATOR_VERSION = "1"
+MODEL_ID = "qwen"
+
+# Placeholder brand text that must not count as a real brand (same set as
+# scripts/product_display_names.py).
+_PLACEHOLDER_BRANDS = frozenset({"", "-", "no brand", "nema brend"})
+
+# Raw source fields per chain_products row; the product master contributes
+# ean/brand/unit/quantity. All SELECT-only. ``{category_expr}`` is filled at
+# runtime: the live DB's ``chains`` table has NO ``category`` column (the
+# repo schema adds it via ALTER, which live has not applied yet), so the
+# column existence is probed read-only and a NULL placeholder is selected
+# when absent — the ticket's "category IF PRESENT" is literally true.
+_PRODUCT_QUERY_TEMPLATE = """
+SELECT c.code AS chain,
+       cp.name AS raw_name,
+       cp.code AS source_code,
+       cp.brand AS source_brand,
+       cp.category AS source_category,
+       cp.unit AS source_unit,
+       cp.quantity AS source_quantity,
+       p.ean AS ean,
+       p.brand AS product_brand,
+       p.unit AS product_unit,
+       p.quantity AS product_quantity,
+       {category_expr} AS chain_category
+FROM public.chain_products cp
+JOIN public.chains c ON c.id = cp.chain_id
+LEFT JOIN public.products p ON p.id = cp.product_id
+"""
+
+# public.stores has NO name column: the raw store identifier is stores.code
+# (see module docstring). All SELECT-only. Stores whose code is NULL/empty
+# carry no name to clean, so they are skipped and counted (never silent).
+_STORE_QUERY = """
+SELECT c.code AS chain, s.code AS store, s.address, s.city
+FROM public.stores s
+JOIN public.chains c ON c.id = s.chain_id
+ORDER BY chain, store
+"""
+
+
+async def _chains_has_category(conn: asyncpg.Connection) -> bool:
+    """READ-ONLY probe: does ``public.chains`` have a ``category`` column?"""
+    return bool(
+        await conn.fetchval(
+            "SELECT EXISTS ("
+            "  SELECT 1 FROM information_schema.columns"
+            "  WHERE table_schema = 'public' AND table_name = 'chains'"
+            "  AND column_name = 'category')"
+        )
+    )
+
+
+def row_key(raw_name: str, chain: str) -> str:
+    """Row identity (ticket formula): sha256 of ``chain|raw_name``.
+
+    Note the argument order — (raw_name, chain) — per the ticket signature.
+    """
+    return hashlib.sha256(f"{chain}|{raw_name}".encode("utf-8")).hexdigest()
+
+
+def work_key(
+    *,
+    chain: str,
+    ean: str | None,
+    raw_name: str,
+    quantity: str | None,
+    unit: str | None,
+    source_row_hash: str,
+    prompt_version: str,
+    validator_version: str,
+    model_id: str,
+) -> str:
+    """Cache key (amendment [B24]): sha256 over the ordered nine parts.
+
+    The pipe notation of the amendment is rendered as canonical JSON of the
+    ordered parts — collision-free, because a literal pipe join would
+    conflate values containing "|". A change in ANY part invalidates the
+    cached proposal.
+    """
+    parts: list[Any] = [
+        chain,
+        ean,
+        raw_name,
+        quantity,
+        unit,
+        source_row_hash,
+        prompt_version,
+        validator_version,
+        model_id,
+    ]
+    canonical = json.dumps(parts, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+@dataclass
+class _ProductGroup:
+    """Deterministic aggregates accumulated for one (chain, raw_name)."""
+
+    source_rows: list[list[Any]] = field(default_factory=list)
+    eans: set[str] = field(default_factory=set)
+    units: set[str] = field(default_factory=set)
+    quantities: set[str] = field(default_factory=set)
+    brands: set[str] = field(default_factory=set)
+    # chains.category is constant per chain; the first row's value is it.
+    category: str | None = None
+
+
+def _clean(value: Any) -> str | None:
+    """Empty/whitespace-only values are absent; everything else is stripped."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _real_brand(value: Any) -> str | None:
+    """A brand only counts when it is not placeholder text."""
+    cleaned = _clean(value)
+    if cleaned is None or cleaned.casefold() in _PLACEHOLDER_BRANDS:
+        return None
+    return cleaned
+
+
+def _add_row(group: _ProductGroup, row: Any) -> None:
+    """Fold one source row into the group's aggregates."""
+    group.source_rows.append(
+        [
+            row["source_code"],
+            row["source_brand"],
+            row["source_category"],
+            row["source_unit"],
+            row["source_quantity"],
+            row["ean"],
+            row["product_brand"],
+        ]
+    )
+    ean = _clean(row["ean"])
+    if ean is not None:
+        group.eans.add(ean)
+    unit = _clean(row["source_unit"]) or _clean(row["product_unit"])
+    if unit is not None:
+        group.units.add(unit)
+    quantity = _clean(row["source_quantity"])
+    if quantity is None and row["product_quantity"] is not None:
+        quantity = _clean(row["product_quantity"])
+    if quantity is not None:
+        group.quantities.add(quantity)
+    brand = _real_brand(row["source_brand"]) or _real_brand(row["product_brand"])
+    if brand is not None:
+        group.brands.add(brand)
+    if group.category is None:
+        group.category = _clean(row["chain_category"])
+
+
+def _source_row_hash(rows: list[list[Any]]) -> str:
+    """sha256 over the sorted canonical JSON of the group's raw source rows."""
+    canonical = sorted(
+        json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in rows
+    )
+    return hashlib.sha256("\n".join(canonical).encode("utf-8")).hexdigest()
+
+
+def _joined(values: set[str]) -> str | None:
+    """Sorted distinct values joined with ","; None when the set is empty."""
+    return ",".join(sorted(values)) if values else None
+
+
+async def extract(conn: asyncpg.Connection, out_path: Path) -> dict[str, Any]:
+    """Write both work queues; READ-ONLY, idempotent.
+
+    Returns ``{"products": <rows>, "stores": <rows>, "store_path": <path>}``.
+    Running twice against the same database produces byte-identical files
+    (groups and aggregate sets are sorted; files are truncated, not
+    appended).
+    """
+    out_path = Path(out_path)
+    store_path = out_path.with_name(f"{out_path.stem}.stores.jsonl")
+
+    async with conn.transaction(isolation="repeatable_read", readonly=True):
+        category_expr = (
+            "c.category" if await _chains_has_category(conn) else "NULL::text"
+        )
+        product_query = _PRODUCT_QUERY_TEMPLATE.format(category_expr=category_expr)
+        groups: dict[tuple[str, str], _ProductGroup] = {}
+        async for row in conn.cursor(product_query):
+            group_id = (row["chain"], row["raw_name"])
+            group = groups.get(group_id)
+            if group is None:
+                group = groups[group_id] = _ProductGroup()
+            _add_row(group, row)
+        stores: list[dict[str, Any]] = []
+        stores_skipped = 0
+        async for row in conn.cursor(_STORE_QUERY):
+            store = _clean(row["store"])
+            if store is None:
+                # No code -> no raw store name to clean; counted, not silent.
+                stores_skipped += 1
+                continue
+            stores.append(
+                {
+                    "chain": row["chain"],
+                    "store": store,
+                    "address": row["address"],
+                    "city": row["city"],
+                }
+            )
+
+    product_rows: list[dict[str, Any]] = []
+    for chain, raw_name in sorted(groups):
+        group = groups[(chain, raw_name)]
+        row_hash = _source_row_hash(group.source_rows)
+        ean = _joined(group.eans)
+        unit = _joined(group.units)
+        quantity = _joined(group.quantities)
+        brand = _joined(group.brands)
+        product_rows.append(
+            {
+                "chain": chain,
+                "raw_name": raw_name,
+                "ean": ean,
+                "unit": unit,
+                "quantity": quantity,
+                "brand": brand,
+                "category": group.category,
+                "key": row_key(raw_name, chain),
+                "work_key": work_key(
+                    chain=chain,
+                    ean=ean,
+                    raw_name=raw_name,
+                    quantity=quantity,
+                    unit=unit,
+                    source_row_hash=row_hash,
+                    prompt_version=PROMPT_VERSION,
+                    validator_version=VALIDATOR_VERSION,
+                    model_id=MODEL_ID,
+                ),
+                "source_row_hash": row_hash,
+                "prompt_version": PROMPT_VERSION,
+                "validator_version": VALIDATOR_VERSION,
+                "model_id": MODEL_ID,
+            }
+        )
+
+    _write_jsonl(out_path, product_rows)
+    _write_jsonl(
+        store_path,
+        [{**store, "key": row_key(store["store"], store["chain"])} for store in stores],
+    )
+    return {
+        "products": len(product_rows),
+        "stores": len(stores),
+        "stores_skipped_no_code": stores_skipped,
+        "store_path": str(store_path),
+    }
+
+
+def _write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--out",
+        type=Path,
+        required=True,
+        help="product queue JSONL path; the store queue is written beside it",
+    )
+    args = parser.parse_args()
+    dsn = os.getenv("CJENA_AI0_EXTRACT_DSN")
+    if not dsn:
+        parser.error("set CJENA_AI0_EXTRACT_DSN (a read-only DSN)")
+
+    async def go() -> dict[str, Any]:
+        conn = await asyncpg.connect(dsn)
+        try:
+            return await extract(conn, args.out)
+        finally:
+            await conn.close()
+
+    result = asyncio.run(go())
+    print(f"products: {result['products']} -> {args.out}")
+    print(f"stores: {result['stores']} -> {result['store_path']}")
+
+
+if __name__ == "__main__":
+    main()
