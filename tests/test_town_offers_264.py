@@ -174,8 +174,17 @@ def test_search_and_basket_preserve_offer_provenance(offers_api):
         "nearby",
         "Punitovci",
     )
-    assert by_store["punitovci"]["items"][1]["price"] is None
-    assert basket["ranking"] == []
+    # cjena-crawler#273 (RC1-T1b): a nearby store that joined stores[] is
+    # priced for EVERY requested EAN, not only the globally missing ones.
+    # Punitovci carries both oils (OIL 1.99 + LOCAL_OIL 0.49), so it is
+    # complete, totals 2.48 and wins the ranking.
+    local = by_store["punitovci"]["items"][1]
+    assert local["price"] == pytest.approx(0.49)
+    assert (local["offer_scope"], local["town_name"]) == ("nearby", "Punitovci")
+    assert by_store["punitovci"]["complete"] is True
+    assert by_store["punitovci"]["total"] == pytest.approx(2.48)
+    assert [row["store_code"] for row in basket["ranking"]] == ["punitovci"]
+    assert basket["cheapest"]["store_code"] == "punitovci"
 
 
 def test_legacy_storeless_ring_remains(offers_api):
@@ -361,3 +370,275 @@ def test_missing_ean_falls_to_other_chain_or_empty(rc1272_api):
         ]
         == []
     )
+
+
+# --- cjena-crawler#274 (RC1-T1c): 'nearest' semantics, unknown distance,
+# --- parity over imported, deduplicated stores (Astra B4 + D) ---------------
+#
+# Nearest-test fixture: two Boso branches of the SAME chain price one EAN at
+# different distances — the 6 km branch is DEARER (9.99) and the 10 km branch
+# is CHEAPER (1.00). The chain representative must be the NEAREST priced
+# branch (6 km), not the cheapest (10 km): the 'nearest' label has to point
+# at the branch the label claims. min_price stays the chain minimum (1.00).
+# Tie-test fixtures — both dimensions of the tie-break chain are exercised:
+# - PRICE tie (store_code dimension): tie-zzz/tie-aaa at the IDENTICAL
+#   coordinates 5 km from the seat, priced identically — store_code decides.
+# - EQUAL distance with DIFFERENT prices (price dimension): aa-dear/zz-cheap
+#   at the same coordinates — the cheaper branch must win even though its
+#   store_code sorts LAST and its serial id is larger, so only the price
+#   dimension can pick it (a store_code- or store_id-only tie-break would
+#   answer the dearer branch).
+# Unknown-distance fixture: a store without coordinates in a town without
+# coordinates — its distance is unknowable and must publish distance_km: null
+# (never 0). A DEARER known-distance branch must still win the representative
+# over the unknown-distance cheap branch (unknown sorts LAST, never as 0 km).
+# Parity fixture (Astra D): a listed-but-unimported store (store_town row with
+# no public.stores counterpart) plus a DUPLICATE mapping row for an imported
+# store. Parity is defined over imported, deduplicated stores: the unimported
+# store is excluded from both list parity and prices.
+
+NEAR_EAN = "3859890104901"
+TIE_EAN = "3859890104918"
+UNK_BOTH_EAN = "3859890104925"
+UNK_ONLY_EAN = "3859890104932"
+PAR_P1 = "3859890104949"
+PAR_P2 = "3859890104956"
+TIE_PRICE_EAN = "3859890104963"
+
+
+@pytest.fixture(scope="module")
+def rc1274_db():
+    require_local_postgres()
+    provision = provision_scratch(with_schema=True)
+    try:
+        _pg(
+            Path("service/db/cjena_schema.sql").read_text(), database=provision.database
+        )
+        _pg(
+            f"""
+            INSERT INTO cjena.towns (slug, name, municipality, county, lat, lon) VALUES
+              ('nearseat', 'Nearseat', 'Općina Nearseat', 'OBŽ', 45.00, 17.50),
+              ('near-a', 'Near A', 'Općina Nearseat', 'OBŽ', 45.054, 17.50),
+              ('near-b', 'Near B', 'Općina Nearseat', 'OBŽ', 45.090, 17.50),
+              ('tiewseat', 'Tiewseat', 'Općina Tiewseat', 'OBŽ', 45.00, 16.50),
+              ('tie-east', 'Tie East', 'Općina Tiewseat', 'OBŽ', 45.045, 16.50),
+              ('tie-west', 'Tie West', 'Općina Tiewseat', 'OBŽ', 45.045, 16.50),
+              ('tie-dear', 'Tie Dear', 'Općina Tiewseat', 'OBŽ', 45.045, 16.50),
+              ('tie-cheap', 'Tie Cheap', 'Općina Tiewseat', 'OBŽ', 45.045, 16.50),
+              ('hollowseat', 'Hollowseat', 'Općina Hollowseat', 'OBŽ', 46.00, 17.50),
+              ('nulltown', 'Nulltown', 'Općina Hollowseat', 'OBŽ', NULL, NULL),
+              ('knownville', 'Knownville', 'Općina Hollowseat', 'OBŽ', 46.045, 17.50),
+              ('paritytown', 'Paritytown', 'Općina Paritytown', 'OBŽ', 47.00, 17.50);
+            INSERT INTO public.chains (code) VALUES ('boso'), ('spar');
+            -- The tie stores are inserted as SEQUENTIAL single rows so
+            -- their serial ids are pinned deterministically. tie-zzz gets
+            -- the SMALLER id, tie-aaa the LARGER one — the OPPOSITE of
+            -- their store_code order ('tie-aaa' < 'tie-zzz'). A bulk
+            -- INSERT...SELECT with a JOIN does not preserve VALUES order
+            -- (measured: the join reordered the rows), so the single-row
+            -- inserts are deliberate. With equal price and equal distance,
+            -- a store_id tie-break would answer Tie East while the
+            -- store_code tie-break answers Tie West.
+            -- The price-tie pair mirrors the trick: aa-dear (DEARER, 8.88)
+            -- is inserted FIRST, so it holds the SMALLER serial id AND the
+            -- SMALLER store_code ('aa-dear' < 'zz-cheap'). zz-cheap (1.11)
+            -- can only win via the price dimension — any store_code- or
+            -- store_id-only tie-break answers Tie Dear.
+            INSERT INTO public.stores (chain_id, code, city, lat, lon)
+            SELECT c.id, 'tie-zzz', 'Tie East', 45.045, 16.50
+            FROM public.chains c WHERE c.code = 'boso';
+            INSERT INTO public.stores (chain_id, code, city, lat, lon)
+            SELECT c.id, 'tie-aaa', 'Tie West', 45.045, 16.50
+            FROM public.chains c WHERE c.code = 'boso';
+            INSERT INTO public.stores (chain_id, code, city, lat, lon)
+            SELECT c.id, 'aa-dear', 'Tie Dear', 45.045, 16.50
+            FROM public.chains c WHERE c.code = 'boso';
+            INSERT INTO public.stores (chain_id, code, city, lat, lon)
+            SELECT c.id, 'zz-cheap', 'Tie Cheap', 45.045, 16.50
+            FROM public.chains c WHERE c.code = 'boso';
+            INSERT INTO public.stores (chain_id, code, city, lat, lon)
+            SELECT c.id, r.code, r.city, r.lat, r.lon
+            FROM (VALUES
+                ('boso', 'near-dear',        'Near A',      45.054, 17.50),
+                ('boso', 'near-cheap',       'Near B',      45.090, 17.50),
+                ('boso', 'no-coords-store',  'Nulltown',    NULL,   NULL),
+                ('boso', 'known-store',      'Knownville',  46.045, 17.50),
+                ('boso', 'real-one',         'Paritytown',  47.00,  17.50),
+                ('spar', 'real-two',         'Paritytown',  47.005, 17.50)
+            ) r(chain, code, city, lat, lon)
+            JOIN public.chains c ON c.code = r.chain;
+            INSERT INTO cjena.store_town
+              (store_key, chain_code, store_code, town_slug, method, confidence)
+            VALUES
+              ('boso:near-dear',       'boso', 'near-dear',       'near-a',     'manual', 1),
+              ('boso:near-cheap',      'boso', 'near-cheap',      'near-b',     'manual', 1),
+              ('boso:tie-zzz',         'boso', 'tie-zzz',         'tie-east',   'manual', 1),
+              ('boso:tie-aaa',         'boso', 'tie-aaa',         'tie-west',   'manual', 1),
+              ('boso:aa-dear',         'boso', 'aa-dear',         'tie-dear',   'manual', 1),
+              ('boso:zz-cheap',        'boso', 'zz-cheap',        'tie-cheap',  'manual', 1),
+              ('boso:no-coords-store', 'boso', 'no-coords-store', 'nulltown',   'manual', 1),
+              ('boso:known-store',     'boso', 'known-store',     'knownville', 'manual', 1),
+              ('boso:real-one',        'boso', 'real-one',        'paritytown', 'manual', 1),
+              ('spar:real-two',        'spar', 'real-two',        'paritytown', 'manual', 1),
+              -- Astra D fixtures: an UNIMPORTED store (store_town row with no
+              -- public.stores counterpart) and a DUPLICATE mapping row for the
+              -- already-imported real-two (the #113 store_key "#2" shape).
+              ('boso:ghost-store',     'boso', 'ghost-store',     'paritytown', 'manual', 1),
+              ('spar:real-two#2',      'spar', 'real-two',        'paritytown', 'manual', 1);
+            INSERT INTO public.products (ean, name) VALUES
+              ('{NEAR_EAN}', 'Blisko near test'),
+              ('{TIE_EAN}', 'Blisko tie test'),
+              ('{UNK_BOTH_EAN}', 'Blisko both test'),
+              ('{UNK_ONLY_EAN}', 'Blisko only test'),
+              ('{PAR_P1}', 'Pariteta first'),
+              ('{PAR_P2}', 'Pariteta second'),
+              ('{TIE_PRICE_EAN}', 'Blisko tie price test');
+            INSERT INTO public.chain_products (chain_id, product_id, code, name)
+            SELECT c.id, p.id, p.ean, p.name
+            FROM public.products p CROSS JOIN public.chains c;
+            INSERT INTO public.prices
+              (chain_product_id, store_id, price_date, regular_price, available)
+            SELECT cp.id, s.id, current_date, r.price, true
+            FROM (VALUES
+                ('{NEAR_EAN}',    'near-dear',       9.99),
+                ('{NEAR_EAN}',    'near-cheap',      1.00),
+                ('{TIE_EAN}',     'tie-zzz',         3.33),
+                ('{TIE_EAN}',     'tie-aaa',         3.33),
+                ('{TIE_PRICE_EAN}','aa-dear',        8.88),
+                ('{TIE_PRICE_EAN}','zz-cheap',       1.11),
+                ('{UNK_BOTH_EAN}','no-coords-store', 1.00),
+                ('{UNK_BOTH_EAN}','known-store',     9.00),
+                ('{UNK_ONLY_EAN}','no-coords-store', 2.00),
+                ('{PAR_P1}',      'real-one',        5.00),
+                ('{PAR_P1}',      'real-two',        6.00),
+                ('{PAR_P2}',      'real-one',        7.00),
+                ('{PAR_P2}',      'real-two',        8.00)
+            ) r(ean, store, price)
+            JOIN public.stores s ON s.code = r.store
+            JOIN public.chain_products cp ON cp.code = r.ean AND cp.chain_id = s.chain_id;
+            GRANT USAGE ON SCHEMA public, cjena TO {provision.role};
+            GRANT SELECT ON ALL TABLES IN SCHEMA public, cjena TO {provision.role};
+            """,
+            database=provision.database,
+        )
+        yield provision.dsn
+    finally:
+        deprovision(provision)
+
+
+@pytest.fixture
+def rc1274_api(rc1274_db, monkeypatch):
+    db = ReadOnlyDatabase(rc1274_db, min_size=1, max_size=2)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        await db.connect()
+        try:
+            yield
+        finally:
+            await db.close()
+
+    monkeypatch.setattr(settings, "get_v2_db", lambda: db)
+    monkeypatch.setattr(v2, "_limiter", SlidingWindowRateLimiter(10_000))
+    app = FastAPI(lifespan=lifespan)
+    app.include_router(v2.router, prefix="/v2")
+    with TestClient(app) as client:
+        yield client
+
+
+def test_nearest_priced_branch_represents_nearby_offer(rc1274_api):
+    # cjena-crawler#274 (Astra B4): the chain representative for a 'nearby'
+    # offer is the NEAREST priced branch, not the cheapest one. near-dear is
+    # the 6 km branch at 9.99; near-cheap is the 10 km branch at 1.00. The
+    # representative must be near-dear: offer_scope 'nearby', town_name
+    # 'Near A', distance ~6 km. min_price stays the chain minimum (1.00).
+    (offer,) = get(rc1274_api, f"products/{NEAR_EAN}", town="nearseat")["chains"]
+    assert offer["chain"] == "boso"
+    assert offer["min_price"] == pytest.approx(1.00)
+    assert offer["n_stores"] == 2
+    assert offer["offer_scope"] == "nearby"
+    assert offer["town_name"] == "Near A"
+    assert offer["distance_km"] == pytest.approx(6.0, abs=0.3)
+
+
+def test_nearest_price_tie_breaks_by_store_code(rc1274_api):
+    # Tie-break chain, store_code dimension: equal distance AND equal price →
+    # the smaller store_code wins. tie-zzz (Tie East) and tie-aaa (Tie West)
+    # sit at IDENTICAL coordinates 5 km from Tiewseat and price TIE_EAN
+    # identically (3.33), so the distance and price tie-breaks are exact ties
+    # and store_code decides: 'tie-aaa' < 'tie-zzz' → the representative is
+    # Tie West. (The serial ids run the OTHER way — tie-zzz was inserted
+    # first — so a store_id tie-break would answer Tie East.) The cheaper-
+    # price dimension is covered by test_nearest_equal_distance_cheaper_wins.
+    (offer,) = get(rc1274_api, f"products/{TIE_EAN}", town="tiewseat")["chains"]
+    assert offer["min_price"] == pytest.approx(3.33)
+    assert offer["n_stores"] == 2
+    assert offer["offer_scope"] == "nearby"
+    assert offer["town_name"] == "Tie West"
+    assert offer["distance_km"] == pytest.approx(5.0, abs=0.3)
+
+
+def test_nearest_equal_distance_cheaper_wins(rc1274_api):
+    # Tie-break chain, price dimension (cjena-crawler#274, Luna BLOCK on
+    # PR #363): equal distance, DIFFERENT prices → the cheaper branch wins,
+    # even though its store_code sorts LAST. aa-dear (Tie Dear, 8.88) and
+    # zz-cheap (Tie Cheap, 1.11) sit at the IDENTICAL coordinates 5 km from
+    # Tiewseat. A store_code-only tie-break would answer Tie Dear
+    # ('aa-dear' < 'zz-cheap'), and a store_id-only tie-break would too
+    # (aa-dear was inserted first, so it holds the smaller serial id) — only
+    # the price dimension picks the representative: Tie Cheap.
+    (offer,) = get(rc1274_api, f"products/{TIE_PRICE_EAN}", town="tiewseat")["chains"]
+    assert offer["chain"] == "boso"
+    assert offer["min_price"] == pytest.approx(1.11)
+    assert offer["n_stores"] == 2
+    assert offer["offer_scope"] == "nearby"
+    assert offer["town_name"] == "Tie Cheap"
+    assert offer["distance_km"] == pytest.approx(5.0, abs=0.3)
+
+
+def test_unknown_distance_is_null_never_zero(rc1274_api):
+    # cjena-crawler#274: a store without coordinates in a town without
+    # coordinates has an unknowable distance — distance_km must be null,
+    # never 0. Two assertions:
+    # 1) UNK_ONLY_EAN is priced ONLY at the coordinate-less store: the
+    #    representative is that store and its distance_km is null (not 0).
+    (only,) = get(rc1274_api, f"products/{UNK_ONLY_EAN}", town="hollowseat")["chains"]
+    assert only["offer_scope"] == "nearby"
+    assert only["town_name"] == "Nulltown"
+    assert only["distance_km"] is None
+    # 2) UNK_BOTH_EAN is priced at the coordinate-less store (1.00) AND at a
+    #    known-distance store 5 km away (9.00). The unknown distance sorts
+    #    LAST (never as 0 km), so the KNOWN-distance branch represents the
+    #    row — even though it is dearer.
+    (both,) = get(rc1274_api, f"products/{UNK_BOTH_EAN}", town="hollowseat")["chains"]
+    assert both["min_price"] == pytest.approx(1.00)
+    assert both["offer_scope"] == "nearby"
+    assert both["town_name"] == "Knownville"
+    assert both["distance_km"] == pytest.approx(5.0, abs=0.3)
+
+
+def test_unimported_store_excluded_from_parity_and_prices(rc1274_api):
+    # cjena-crawler#274 (Astra D): parity is defined over IMPORTED,
+    # DEDUPLICATED stores. The list endpoint keeps the unimported row
+    # (imported=false, the cjena-hr#808 contract) and the duplicate mapping
+    # row; BOTH are excluded from parity and from prices.
+    stores = get(rc1274_api, "towns/paritytown/stores")["stores"]
+    ghost = next(s for s in stores if s["store_code"] == "ghost-store")
+    assert ghost["imported"] is False
+    # The parity set: imported list rows only. The duplicate mapping row for
+    # real-two collapses (same chain_code + store_code).
+    parity_set = {(s["chain_code"], s["store_code"]) for s in stores if s["imported"]}
+    assert parity_set == {("boso", "real-one"), ("spar", "real-two")}
+    # Prices: the basket store set equals the parity set — the unimported
+    # ghost-store never appears, and the duplicate mapping never doubles a
+    # store row.
+    basket = get(rc1274_api, "basket", town="paritytown", eans=f"{PAR_P1},{PAR_P2}")
+    basket_set = {(s["chain"], s["store_code"]) for s in basket["stores"]}
+    assert basket_set == parity_set
+    assert len(basket["stores"]) == 2
+    # Prices: the product endpoint counts ONLY imported stores — ghost-store
+    # is a boso mapping row with no public.stores counterpart, so the boso
+    # chain row has exactly one store.
+    detail = get(rc1274_api, f"products/{PAR_P1}", town="paritytown")
+    counts = {(c["chain"], c["n_stores"]) for c in detail["chains"]}
+    assert counts == {("boso", 1), ("spar", 1)}

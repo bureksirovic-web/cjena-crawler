@@ -49,6 +49,7 @@ import asyncio
 import dataclasses
 import datetime as dt
 import hmac
+import logging
 import math
 import re
 import time
@@ -101,6 +102,7 @@ from service.search_relevance import (
     is_medicine_query,
     is_plain_butter_query,
     needs_medicine_fuzzy_filter,
+    staple_head_intent,
     staple_name_patterns,
     word_patterns,
 )
@@ -215,6 +217,43 @@ _lookup_cache = _LookupCache(
 # --------------------------------------------------------------------------
 
 _limiter = SlidingWindowRateLimiter(settings.v2_rate_limit_per_min)
+# Dedicated per-IP bucket for SIGNED SSR loopback calls (RC5-T1, issue #290).
+# The Next.js SSR proxy multiplexes many shoppers through one loopback peer,
+# so a verified signed-SSR call must NOT share the public per-IP budget with
+# the shopper's direct calls. Built at import from settings (like ``_limiter``);
+# tests monkeypatch it. ``enforce_rate_limit`` only routes here when the client
+# key came from a verified signed-SSR proof, so unsigned loopback and public
+# callers keep ``_limiter`` exactly as before.
+_ssr_limiter = SlidingWindowRateLimiter(settings.v2_ssr_rate_limit_per_min)
+
+_log = logging.getLogger(__name__)
+_ssr_secret_warning_emitted = False
+
+
+def _warn_ssr_secret_unset() -> None:
+    """Emit at most ONE startup warning when the SSR client-IP secret is unset.
+
+    Without ``CJENA_SSR_CLIENT_IP_SECRET`` the signed-SSR proof can never
+    validate, so the dedicated SSR bucket stays inert and every loopback SSR
+    call falls back to the shared public per-IP budget — byte-for-byte the
+    pre-#290 behaviour. This only tells the operator that the dedicated bucket
+    is unused; it changes no request behaviour. The module-level guard makes it
+    fire exactly once per process (not per request, not per Settings build).
+    """
+    global _ssr_secret_warning_emitted
+    if _ssr_secret_warning_emitted:
+        return
+    _ssr_secret_warning_emitted = True
+    if not settings.ssr_client_ip_secret.strip():
+        _log.warning(
+            "CJENA_SSR_CLIENT_IP_SECRET is not set: signed SSR client-IP proofs "
+            "are disabled, so loopback SSR calls share the public per-IP budget "
+            "(V2_RATE_LIMIT_PER_MIN) instead of the dedicated SSR bucket "
+            "(V2_SSR_RATE_LIMIT_PER_MIN). Set the secret to enable it."
+        )
+
+
+_warn_ssr_secret_unset()
 
 
 def _ip_address(value: str) -> IPv4Address | IPv6Address | None:
@@ -269,17 +308,28 @@ def _signed_ssr_ip(request: Request) -> IPv4Address | IPv6Address | None:
     )
 
 
-def _client_key(request: Request) -> str:
+def _client_key(
+    request: Request, *, trust_signed_ssr: bool = False
+) -> tuple[str, bool]:
+    """Resolve the rate-limit key for a request.
+
+    Returns ``(key, is_signed_ssr)``. ``is_signed_ssr`` is True only when the
+    key came from a VERIFIED signed-SSR client-IP proof (issue #290) — the
+    signal ``enforce_rate_limit`` uses to route the call to the dedicated SSR
+    bucket instead of the shared public per-IP budget. Every other key source
+    (cf-connecting-ip, x-cjena-client-ip, x-forwarded-for, peer) returns
+    ``False`` and keeps the public bucket.
+    """
     host = request.client.host if request.client else "unknown"
     peer = _ip_address(host)
-    local_proxy = (
-        settings.trust_client_ip_header and peer is not None and peer.is_loopback
-    )
-    if local_proxy and (address := _signed_ssr_ip(request)):
-        return _rate_limit_key(address)
+    loopback_peer = peer is not None and peer.is_loopback
+    local_proxy = loopback_peer and settings.trust_client_ip_header
+    if local_proxy or (loopback_peer and trust_signed_ssr):
+        if address := _signed_ssr_ip(request):
+            return _rate_limit_key(address), True
     if settings.trust_cf_ip:
         if address := _header_ip(request, "cf-connecting-ip"):
-            return _rate_limit_key(address)
+            return _rate_limit_key(address), False
     # X-Cjena-Client-IP is trusted from a loopback peer ONLY when the
     # operator opts in with TRUST_CLIENT_IP_HEADER=1 (PR #83 review,
     # Hydrogen BLOCK — default off): the header is browser-spoofable, so
@@ -288,15 +338,15 @@ def _client_key(request: Request) -> str:
     # from its trusted edge input and discards any browser-supplied value.
     if local_proxy:
         if address := _header_ip(request, "x-cjena-client-ip"):
-            return _rate_limit_key(address)
+            return _rate_limit_key(address), False
     if settings.trust_x_forwarded_for:
         if address := _header_ip(request, "x-forwarded-for", last_hop=True):
-            return _rate_limit_key(address)
-    return _rate_limit_key(peer) if peer is not None else host
+            return _rate_limit_key(address), False
+    return (_rate_limit_key(peer) if peer is not None else host), False
 
 
-def check_rate_limit(request: Request, limiter: SlidingWindowRateLimiter) -> None:
-    allowed, retry_after = limiter.allow(_client_key(request))
+def _enforce_key(limiter: SlidingWindowRateLimiter, key: str) -> None:
+    allowed, retry_after = limiter.allow(key)
     if not allowed:
         raise HTTPException(
             status_code=429,
@@ -305,8 +355,25 @@ def check_rate_limit(request: Request, limiter: SlidingWindowRateLimiter) -> Non
         )
 
 
+def check_rate_limit(
+    request: Request,
+    limiter: SlidingWindowRateLimiter,
+    *,
+    trust_signed_ssr: bool = False,
+) -> None:
+    key, _ = _client_key(request, trust_signed_ssr=trust_signed_ssr)
+    _enforce_key(limiter, key)
+
+
 async def enforce_rate_limit(request: Request) -> None:
-    check_rate_limit(request, _limiter)
+    # RC5-T1 (issue #290): a VERIFIED signed-SSR proof gets the dedicated SSR
+    # bucket; everything else (unsigned loopback, public, direct shoppers) keeps
+    # the shared public per-IP budget. The two budgets are independent, so a
+    # shopper's SSR traffic can never exhaust their direct-call budget or vice
+    # versa. When the SSR secret is unset, is_signed_ssr is always False and
+    # this collapses to the pre-#290 single-bucket behaviour.
+    key, signed_ssr = _client_key(request, trust_signed_ssr=True)
+    _enforce_key(_ssr_limiter if signed_ssr else _limiter, key)
 
 
 router = APIRouter(
@@ -475,6 +542,10 @@ async def _town_store_rows(town_id: int) -> list[dict[str, Any]]:
         SELECT DISTINCT ON (mapping.store_id)
                mapping.store_id, (mapping.town_id <> $1) AS nearby,
                member.name AS town_name,
+               -- cjena-crawler#274: store_code is the final tie-break of the
+               -- chain-representative selection (nearest, then cheaper, then
+               -- store_code). Additive key; consumers read it defensively.
+               s.code AS store_code,
                CASE WHEN mapping.town_id <> $1 THEN earth_distance(
                    COALESCE(s.earth_point, ll_to_earth(member.lat, member.lon)),
                    ll_to_earth(picked.lat, picked.lon)
@@ -1124,6 +1195,19 @@ def _per_piece_evidence(rows: list[dict[str, Any]]) -> tuple[bool, bool]:
     return independent, seen_signature
 
 
+def _representative_distance(
+    store_id: int, locations: dict[int, dict[str, Any]]
+) -> float:
+    """Sort distance for the chain representative (cjena-crawler#274).
+
+    Unknown distance — a store without coordinates whose town has no centroid
+    either — sorts LAST (math.inf), never 0: an unknown distance must not read
+    as "nearest". Known distances pass through unchanged.
+    """
+    meters = locations.get(store_id, {}).get("distance_m")
+    return float(meters) if meters is not None else math.inf
+
+
 def _aggregate_chains(
     cps: list[dict[str, Any]],
     latest_rows: list[dict[str, Any]],
@@ -1329,15 +1413,41 @@ def _aggregate_chains(
             "reference_price_date": ref_date.isoformat() if ref_date else None,
         }
         if locations is not None:
-            representative = min(
-                (r for r in rows if r["eff_price"] is not None),
-                key=lambda r: (
-                    r["eff_price"],
-                    bool(locations.get(r["store_id"], {}).get("nearby")),
-                    r["store_id"],
-                ),
-                default=rows[0],
-            )
+            # cjena-crawler#274 (RC1-T1c, Astra B4): the representative must
+            # keep the 'nearest' label honest. When any priced branch is a
+            # fellow-settlement (nearby) store, the representative is the
+            # NEAREST priced branch — not the cheapest one, which is what the
+            # pre-#274 rule picked and could mislabel the offer. Tie-breaks:
+            # cheaper price first, then store_code (deterministic across
+            # chains). A branch whose distance is unknown (no store
+            # coordinates and no town centroid) sorts LAST — an unknown
+            # distance must never read as 0 km ("nearest"). With no priced
+            # nearby branch, the historical cheapest-representative rule
+            # stands unchanged (towns win price ties).
+            priced = [r for r in rows if r["eff_price"] is not None]
+            nearby_priced = [
+                r for r in priced if locations.get(r["store_id"], {}).get("nearby")
+            ]
+            if nearby_priced:
+                representative = min(
+                    nearby_priced,
+                    key=lambda r: (
+                        _representative_distance(r["store_id"], locations),
+                        r["eff_price"],
+                        str(locations.get(r["store_id"], {}).get("store_code") or ""),
+                        r["store_id"],
+                    ),
+                )
+            else:
+                representative = min(
+                    priced,
+                    key=lambda r: (
+                        r["eff_price"],
+                        bool(locations.get(r["store_id"], {}).get("nearby")),
+                        r["store_id"],
+                    ),
+                    default=rows[0],
+                )
             row.update(_offer_location(locations.get(representative["store_id"], {})))
         if history_by_cp is not None:
             row["akcija"] = _chain_akcija(rows, history_by_cp)
@@ -1865,6 +1975,9 @@ def _search_match_sql(
     expr = MATCH_EXPR_SQL
     rules = listing_rules(q, basket=basket_patterns is not None)
     args: list[Any] = [q, chain_ids, limit]
+    # Issue #278 (RC2-T2b): placeholder index of the query's derived/composite
+    # pattern, set for staple queries. None when the query has no composite.
+    derived_param: int | None = None
     folded_q = "lower(immutable_unaccent($1))"
     name_expr = "lower(immutable_unaccent(cp.name))"
     category_expr = "lower(immutable_unaccent(COALESCE(cp.category, '')))"
@@ -1895,15 +2008,23 @@ def _search_match_sql(
             name_matches = []
             category_matches = []
             indexed_matches = []
+            # Issue #354: a multi-word staple-head query ("skyr borovnica")
+            # must keep the head noun's own listings as candidates; an AND
+            # across all words drops every plain skyr listing and lets the
+            # secondary word's cheaper products (borovnica) win outright.
+            staple_head = len(patterns) > 1 and staple_head_intent(q)
             for pattern in patterns:
                 args.append(pattern)
                 param = f"${len(args)}"
                 name_matches.append(f"{name_expr} ~ {param}")
                 category_matches.append(f"{category_expr} ~ {param}")
                 indexed_matches.append(f"{expr} ~ {param}")
+            head_param = f"${len(args) - len(patterns) + 1}"
             name_match = "(" + " AND ".join(name_matches) + ")"
             category_match = "(" + " AND ".join(category_matches) + ")"
-            indexed_match = "(" + " AND ".join(indexed_matches) + ")"
+            indexed_match = (
+                "(" + (" OR " if staple_head else " AND ").join(indexed_matches) + ")"
+            )
             predicate = f"({predicate} OR {indexed_match} OR {category_match})"
             preferred = name_match
             if query_folded in _TOMATO_FORMS:
@@ -1932,6 +2053,7 @@ def _search_match_sql(
             if staple_patterns is not None:
                 composite, qualifier = staple_patterns
                 args.append(composite)
+                derived_param = len(args)
                 preferred += f" AND {name_expr} !~ ${len(args)}"
                 term = patterns[0]
                 # A leading noun or a noun ending the label before pack details
@@ -1947,10 +2069,13 @@ def _search_match_sql(
                 preferred_tier = (
                     f"CASE WHEN {head} OR {category_match} THEN 4 ELSE 3 END"
                 )
-            tier = (
-                f"CASE WHEN {preferred} THEN {preferred_tier}"
-                f" WHEN {name_match} OR {category_match} THEN 2 ELSE 1 END"
-            )
+            tier = f"CASE WHEN {preferred} THEN {preferred_tier}"
+            if staple_head:
+                # Issue #354: a name matching ONLY the head noun (plain
+                # "SKYR PRIRODNI") outranks secondary-word-only matches
+                # ("BOROVNICA ...") but not the full-phrase preferred tier.
+                tier += f" WHEN {name_expr} ~ {head_param} THEN 3"
+            tier += f" WHEN {name_match} OR {category_match} THEN 2 ELSE 1 END"
             if is_plain_butter_query(q):
                 args.append(PEANUT_BUTTER)
                 tier = f"CASE WHEN {name_expr} ~ ${len(args)} THEN 1 ELSE {tier} END"
@@ -2036,9 +2161,29 @@ def _search_match_sql(
     """
     if basket_patterns is None:
         with_scope = f"WITH {scope_cte}" if scope_cte else ""
+        product_tier = f"MAX({tier})"
+        if derived_param is not None:
+            # Issue #278 (RC2-T2b): the tier above is per LISTING, and the
+            # aggregate took MAX across a product's retailer listings, so one
+            # plain name ("KAVA 150g") lifted a product another chain names
+            # as derived ("KAVA JOGURT 150 g") — the web demotes on ANY
+            # alternative name for the same product (web/lib/search-relevance.ts
+            # relevanceTier, altNames #1128). Compute the product's tier over
+            # ALL its listing names instead: when ANY listing name matches the
+            # query's derived/composite pattern, the product demotes to the
+            # derived tier (2) — demote only, never filter. The EXISTS runs
+            # over every chain_products row of the product (product_id index),
+            # so the demotion is decided before ORDER BY/LIMIT truncate.
+            product_tier = (
+                "CASE WHEN EXISTS ("
+                "SELECT 1 FROM public.chain_products d"
+                " WHERE d.product_id = cp.product_id"
+                f" AND lower(immutable_unaccent(d.name)) ~ ${derived_param}"
+                f") THEN LEAST({product_tier}, 2) ELSE {product_tier} END"
+            )
         sql = f"""
             {with_scope}
-            SELECT cp.product_id, MAX({score}) AS score, MAX({tier}) AS tier
+            SELECT cp.product_id, MAX({score}) AS score, {product_tier} AS tier
             {eligible}
             GROUP BY cp.product_id
             ORDER BY {group_order}
@@ -4242,8 +4387,22 @@ async def basket(
     )
     nearby = scope.nearby or {}
     nearby_ids = dict.fromkeys(row["store_id"] for row in nearby_prices)
+    if nearby_ids:
+        # cjena-crawler#273 (RC1-T1b): the gap scan above prices nearby stores
+        # ONLY for the globally missing EANs, so a nearby store that carries
+        # the whole basket joined stores[] looking incomplete. Once a nearby
+        # store joins, fetch the latest price for ALL requested EANs there in
+        # ONE batched query; complete/total/ranking are computed from that
+        # full set. The partial gap-scan rows for these stores are a subset
+        # of the full fetch, so they are replaced, not appended.
+        joined_ids = list(nearby_ids)
+        full_nearby_prices = await _latest_prices(
+            list(ean_by_cp.keys()), today, joined_ids, include_unavailable
+        )
+        price_rows = [
+            row for row in price_rows if row["store_id"] not in nearby_ids
+        ] + full_nearby_prices
     store_rows.extend(nearby[sid] for sid in nearby_ids)
-    price_rows.extend(nearby_prices)
     locations = nearby | scope.stores
     if not store_rows:
         return {
