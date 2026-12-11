@@ -37,7 +37,9 @@ from test_search_groups_410 import (  # noqa: E402
 def main() -> None:
     settings.v2_rate_limit_per_min = 100_000
     data = json.loads(FIXTURE_PATH.read_text(encoding="utf-8"))
-    v2._v2db = lambda: _basket_db(data)
+    # setattr with a string name (same pattern as monkeypatch.setattr in the
+    # test) — the direct `v2._v2db = lambda: ...` form is rejected by ty.
+    setattr(v2, "_v2db", lambda: _basket_db(data))
     out = asyncio.run(
         v2.basket(
             town="djakovo",

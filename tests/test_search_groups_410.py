@@ -197,7 +197,7 @@ def test_fixture_grouping_golden_is_reproducible():
     # against — an engineer running this test sees the precise expected output.
     groups = group_search_cards(_fixture_products())
     assert len(groups) == 6
-    golden = {
+    golden: dict[str, dict[str, Any]] = {
         "barcaffe": {
             "members": [
                 "3838975531628",
