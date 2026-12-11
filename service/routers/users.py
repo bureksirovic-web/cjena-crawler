@@ -36,7 +36,9 @@ D1/D2):
 - **Fail-closed DB path (#66/#54 pattern).** Writes go through
   RegisterDatabase (service/db/reg.py): INSERT-only pool, ``cjena_reg``
   role, post-connect ``current_user`` guard, and NO fallback to the writer
-  ``DB_DSN``. Registration errors return a generic 503.
+  ``DB_DSN``. Registration errors return a generic 503; the failure
+  details (exception type, SQLSTATE, message) are logged server-side
+  only — never in the public JSON (#614).
 - **Header-only key posture kept.** The response carries the key; clients
   send it as an Authorization bearer header. Nothing here accepts or echoes
   a key from a query parameter.
@@ -96,7 +98,7 @@ MAX_PHONE_DIGITS = 15
 _PHONE_SEPARATORS = re.compile(r"[ \-().]")
 
 router = APIRouter(
-    tags=["Registration (Cjena.hr)"],
+    tags=["Registration"],
     # Per-IP limiter accounting happens INSIDE the handler, after body
     # validation (#132): a malformed POST (422) must not consume the
     # budget, so the check cannot be a route dependency evaluated before
@@ -232,7 +234,7 @@ def _validate_phone(phone: str | None) -> str | None:
     response_model=RegisterResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Register a display name (+ optional email/phone); returns a "
-    "one-time api_key (Cjena.hr)",
+    "one-time api_key",
 )
 async def register_user(request: Request, payload: RegisterRequest) -> RegisterResponse:
     name = payload.name.strip()
@@ -296,11 +298,16 @@ async def register_user(request: Request, payload: RegisterRequest) -> RegisterR
         asyncpg.PostgresError,
         asyncpg.InterfaceError,
     ) as exc:
-        # Exception messages may contain credentials or submitted values.
+        # Issue #614 (S2): the public 503 body is ALWAYS the generic
+        # _UNAVAILABLE string — exception messages may name internal env
+        # vars (REG_DB_DSN/DB_DSN), the cjena_reg role, or even carry a
+        # DSN, so they must never reach the client. Full details are
+        # logged server-side only (log files stay on the host).
         logger.error(
-            "Registration database failure: %s (SQLSTATE %s)",
+            "Registration database failure: %s (SQLSTATE %s): %s",
             type(exc).__name__,
             getattr(exc, "sqlstate", None),
+            exc,
         )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_UNAVAILABLE

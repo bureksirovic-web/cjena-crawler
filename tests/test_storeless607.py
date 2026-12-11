@@ -138,7 +138,7 @@ class FakePool:
     async def fetch(self, sql: str, *args: Any, set_config=()):
         self.seen_sql.append(sql)
         # --- #607 geospatial fallback (earth_box ring) ---
-        if "earth_box" in sql:
+        if "earth_box" in sql and "LIMIT $5" in sql:
             radius_m = args[0]
             rows = [dict(r) for r in self.radius_stores.get(radius_m, [])]
             chains = args[3]
@@ -146,6 +146,8 @@ class FakePool:
             if chains is not None:
                 rows = [r for r in rows if r["chain_code"] in chains]
             return rows
+        if "outside_town_scope" in sql:
+            return []
         # --- basket mapping join (chains filter applied, like the SQL) ---
         if "FROM cjena.store_town st" in sql:
             rows = [dict(r) for r in self.mapped_stores]
@@ -262,7 +264,7 @@ def api(monkeypatch):
 
 
 def _saw_widen_sql(pool: FakePool) -> bool:
-    return any("earth_box" in s for s in pool.seen_sql)
+    return any("earth_box" in s and "LIMIT $5" in s for s in pool.seen_sql)
 
 
 # ---------------------------------------------------------------------------
@@ -587,7 +589,7 @@ def test_search_fallback_chains_filter_widens_past_excluded_ring(api):
 
 
 def test_search_mapped_town_unchanged(api):
-    # Regression guard: mapped town → v_store_town scope, no fallback SQL.
+    # Regression guard: mapped town keeps its prices and skips legacy widening.
     pool = _product_pool(
         MAPPED_TOWN,
         store_ids=[7],
@@ -601,7 +603,7 @@ def test_search_mapped_town_unchanged(api):
     chains = {c["chain"]: c for c in payload["chains"]}
     assert chains["krk"]["min_price"] == 2.50
     assert not _saw_widen_sql(pool)
-    # Mapped town: defaults, no widen SQL, keys still present.
+    # Mapped town keeps the default legacy provenance.
     body = r.json()
     assert body["store_source"] == "store_town"
     assert body["radius_km"] is None

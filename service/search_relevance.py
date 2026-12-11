@@ -17,8 +17,15 @@ _FORMS = (
     "brasno brasna brasnu brasnom",
     "ulje ulja ulju uljem uljima",
     "rajcica rajcice rajcici rajcicu rajcicom rajcicama",
+    # Issue #277: riža had no inflection group, so "rižom/riže" listings
+    # only entered via another chain's "RIŽA" spelling of the same product.
+    "riza rize rizi rizu rizom rizin",
     "banana banane banani bananu bananom bananama",
     "piletina piletine piletini piletinu piletinom",
+    "kecap kecapa kecapu kecapom",
+    # Issue #354: skyr is an invariant loanword; the group exists so the
+    # word resolves as a staple intent in the staple tables below.
+    "skyr",
     "kava kave kavi kavu kavom kavama",
     "kikiriki kikirikija kikirikiju kikirikijem",
     "maslac maslaca maslacu maslacem",
@@ -109,6 +116,7 @@ PEANUT_BUTTER = (
 # Catalog terms describe product classes, preparations and common label
 # abbreviations. Keep these scoped to the corresponding single-noun intent.
 _STAPLE_COMPOSITES = {
+    "jaje": (r"\m(?:majonez\w*|majo|cokolad\w*|tijest\w*|tjestenin\w*|rezac|drzac)\M"),
     "kava": (
         r"\m(?:tort|kolac|liker|jogurt|bombon|cokol|keks|napit|mlijek|frappe|"
         r"cappuccino|kapucino|latte)\w*"
@@ -124,6 +132,43 @@ _STAPLE_COMPOSITES = {
         r"\m(?:des\.|desert\w*|cokol\w*|kav[aeiou]\w*|puding\w*|namaz\w*|"
         r"kasica\w*|vafel\w*|body|maska|krema|u[[:space:]]+prahu)"
     ),
+    # Issue #227: pet food, snack flavours and wet wipes must not outrank the
+    # plain staple. Markers are stem-based and query-scoped by the staple gate.
+    "piletina": (
+        r"\m(?:hrana[[:space:]]+za|poslastica|pasteta|pastic\w*|ljubim\w*|"
+        r"sheba|friskies|felix|dreamies|pedigr\w*|whisk\w*|wisk\w*|kitek\w*|"
+        r"dorty|dotty|loki|simba|purina|chappi\w*|rima|wise|proof|voli|hobby|"
+        r"macj\w*|mack\w*|za[[:space:]]+ps\w*|cat|dog|"
+        r"cips\w*|chip\w*|flip\w*|clip\w*)\M"
+    ),
+    "kecap": r"\m(?:cips\w*|chip\w*|flip\w*|clip\w*|grickalic\w*)\M",
+    "toaletni papir": r"\m(?:vlazn\w*|maramic\w*|drzac\w*|sapun\w*)\M",
+    # Issue #277 (RC2-T2): vanilla/rum sugar sachets, chocolate/cracker/
+    # milk-rice preparations and banana-flavour products are derived from
+    # the plain staple and tie with 1 kg packs on tier, then win on price.
+    # Demote only, never filter: a deliberate "vanilin šećer" query must
+    # still return vanilin šećer first. "u prahu" and "smeđi" stay plain.
+    "secer": (
+        r"\m(?:vanil\w*|rum\w*|bombon\w*|sladil\w*|napit\w*|keks\w*|"
+        r"cokolad\w*|sok\w*)\M"
+        r"|\mu[[:space:]]+prahu[[:space:]]+za\M"
+    ),
+    "riza": (
+        r"\m(?:cokolad\w*|kreker\w*|galet\w*|krispi\w*|pahulj\w*|napit\w*|"
+        r"puding\w*|cips\w*|kolac\w*)\M"
+        r"|\mna[[:space:]]+mlije\w*\M"
+    ),
+    "banana": (
+        r"\m(?:cokolad\w*|desert\w*|banank\w*|kiflic\w*|sok\w*|napit\w*|"
+        r"jogurt\w*|cips\w*|kasic\w*|keks\w*|smoothie\w*|puding\w*)\M"
+    ),
+    # Issue #354 (RC2-T2d): the #354 sweep returned fruit (borovnica),
+    # blueberry cleaner, nectar and tea for skyr-adjacent queries. These
+    # derived classes demote below plain skyr; demote only, never filter.
+    "skyr": (
+        r"\m(?:borovnic\w*|blueberr\w*|voce|sredstv\w*|cistac\w*|nektar\w*|"
+        r"sok\w*|caj\w*)\M"
+    ),
 }
 _STAPLE_QUALIFIERS = {
     "ulje": (
@@ -131,7 +176,36 @@ _STAPLE_QUALIFIERS = {
         r"salatn\w*|jestiv\w*|przenje)\M"
     ),
     "mlijeko": r"\m(?:uht|trajno|svjeze|punomasno|za[[:space:]]+djecu)\M|[0-9][[:space:]]*%",
+    # Issue #277: plain variants of the new staples keep the head tier;
+    # "šećer u prahu" and "smeđi šećer" stay relevant (design §7).
+    "secer": r"\m(?:bijel\w*|crven\w*|trsk\w*|smedi\w*|krist\w*|prahu)\M",
+    "riza": r"\m(?:basmati|dugo|zrno|jasmin|rio|integral\w*)\M",
 }
+
+
+def staple_head_intent(query: str) -> bool:
+    """True when a MULTI-WORD query leads with a staple noun plus a
+    secondary CONTENT word.
+
+    Issue #354: "skyr borovnica" folds to a two-word query that never hits
+    the single-noun staple gate (staple_name_patterns), so the head noun
+    gets no protection: the cheaper secondary word's products (borovnica)
+    outrank plain skyr. The v2 tier logic uses this flag to keep the head
+    word's own listings as candidates and above secondary-word-only
+    matches. Demote-only design: the flag never filters, it only re-tiers.
+
+    Pack-size/quantity modifiers ("mlijeko 1 l") do NOT qualify: plain
+    staple names already contain the full phrase, so the LIKE substring
+    path matches them without widening, and widening there let derived
+    milk products (DES.MLIJEKO) in as candidates.
+    """
+    words = fold_name(query).split()
+    if len(words) < 2:
+        return False
+    staple = _INFLECTIONS.get(words[0], [words[0]])[0]
+    if staple not in _STAPLE_COMPOSITES:
+        return False
+    return any(word.isalpha() and len(word) >= 3 for word in words[1:])
 
 
 def staple_name_patterns(query: str) -> tuple[str, str | None] | None:

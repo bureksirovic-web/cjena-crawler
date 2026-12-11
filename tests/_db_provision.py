@@ -194,6 +194,27 @@ def load_current_store_prices(database: str) -> None:
     _pg(migration.read_text(), database=database)
 
 
+def reload_cjena_schema(provision: ScratchProvision) -> None:
+    """Apply service/db/cjena_schema.sql, then restore the #180 projection.
+
+    cjena_schema.sql starts with ``DROP SCHEMA IF EXISTS cjena CASCADE``,
+    which wipes ``cjena.current_store_prices`` (and its maintenance
+    triggers) that ``provision_scratch(with_schema=True)`` created, plus
+    the schema/table ACLs the private role was granted. Re-apply the
+    projection migration and re-grant the role so the fixture's later
+    price inserts fire the triggers without permission errors.
+    """
+    schema = Path(__file__).resolve().parents[1] / "service/db/cjena_schema.sql"
+    _pg(schema.read_text(), database=provision.database)
+    load_current_store_prices(provision.database)
+    _pg(
+        f"GRANT USAGE ON SCHEMA cjena TO {provision.role};"
+        f"GRANT SELECT, INSERT, UPDATE, DELETE "
+        f"ON cjena.current_store_prices TO {provision.role}",
+        database=provision.database,
+    )
+
+
 def _new_password() -> str:
     pw = secrets.token_hex(16)
     assert _PASSWORD_RE.match(pw), "password must be lowercase hex (DDL-safe)"
