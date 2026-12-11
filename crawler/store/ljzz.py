@@ -76,10 +76,9 @@ class LjzzCrawler(BaseCrawler):
     Branch identity comes from the file names, not the page layout and
     not the census count: every fixed-pharmacy file carries a stable
     "P<nn>-PODRUZNICA-<town>" branch code (P01 to P23, P17 absent as of
-    2026-12-11). The store ID is the code's numeric form ("001" to
-    "023"), the branch number the chain's own file names carry in the
-    segment after the address — the binding decision for #430 is to use
-    these stable published identifiers; the census count (22) alone
+    2026-12-11). The store ID is the code's published "Pxx" form ("P01"
+    to "P23") — the binding decision for #430 is to use these stable
+    published identifiers; the census count (22) alone
     cannot establish branch identity: the census holds the Zagreb
     headquarters (no published branch) and a "Zagrebačka 9" address that
     matches no published file, while the published set holds P23 Križ
