@@ -131,7 +131,31 @@ def test_packet_groups_by_chain_and_category() -> None:
         make_entry("spar", "mliječni proizvodi", 0.95, "s-1"),
     ]
     packet = make_packet(validated, rate=1.0, seed=3)
-    assert packet.strata == ("konzum|mliječni proizvodi", "spar|mliječni proizvodi")
+    assert packet.strata == (
+        '["konzum","mliječni proizvodi"]',
+        '["spar","mliječni proizvodi"]',
+    )
+
+
+def test_packet_strata_do_not_collide_when_chain_or_category_contains_pipe() -> None:
+    """Luna round-6 finding on #394 (head 889e7891): the stratum key was
+    built as the ``chain|category`` join, so two DISTINCT strata can
+    produce the SAME key when either value contains ``|`` — chain
+    ``spar|zagreb`` + category ``centar`` and chain ``spar`` + category
+    ``zagreb|centar`` both yield ``spar|zagreb|centar`` — merging the two
+    strata into one and mixing their review decisions. The key encoding
+    must be unambiguous (a JSON tuple), so distinct (chain, category)
+    pairs always get distinct keys in the packet output."""
+    entries = [
+        make_entry("spar|zagreb", "centar", 0.95, "k-1"),
+        make_entry("spar", "zagreb|centar", 0.95, "s-1"),
+    ]
+    packet = make_packet(entries, rate=1.0, seed=1)
+    # RED on head 889e7891: both strata collapse to the single key
+    # "spar|zagreb|centar" -> len(packet.strata) == 1.
+    assert len(packet.strata) == 2
+    records = {record["identity"]: record for record in _jsonl_records(packet)}
+    assert records["k-1"]["stratum"] != records["s-1"]["stratum"]
 
 
 def test_packet_projection_drops_free_text() -> None:
@@ -503,7 +527,7 @@ def test_packet_has_version_stamp() -> None:
 
 
 def decisions_for(
-    accepted: int, rejected: int, st: str = "konzum|x", digest: str | None = None
+    accepted: int, rejected: int, st: str = '["konzum","x"]', digest: str | None = None
 ) -> list[dict]:
     """Decisions for a stratum. ``digest`` binds every decision to a
     trusted artifact digest (required by the tightened [B25] contract:
@@ -552,8 +576,8 @@ def test_gate_boundary_980_percent_publishes() -> None:
     identity coverage the gate still publishes at the boundary."""
     dec = decisions_for(98, 2, digest="d" * 64)
     result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
-    assert list(result) == ["konzum|x"]
-    assert len(result["konzum|x"]) == 98
+    assert list(result) == ['["konzum","x"]']
+    assert len(result['["konzum","x"]']) == 98
 
 
 def test_gate_rejected_items_never_publish() -> None:
@@ -561,7 +585,7 @@ def test_gate_rejected_items_never_publish() -> None:
     the 2 rejected items are excluded."""
     dec = decisions_for(98, 2, digest="d" * 64)
     result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
-    published = result["konzum|x"]
+    published = result['["konzum","x"]']
     assert len(published) == 98
     assert all(d["accepted"] for d in published)
 
@@ -570,26 +594,26 @@ def test_gate_keeps_publishable_and_nonpublishable_strata_apart() -> None:
     """One stratum at 100 %, one at 50 %: only the first publishes."""
     dec = [
         {
-            "stratum": "konzum|x",
+            "stratum": '["konzum","x"]',
             "accepted": True,
             "identity": "k-1",
             "bound_sha256": "d" * 64,
         },
         {
-            "stratum": "spar|y",
+            "stratum": '["spar","y"]',
             "accepted": True,
             "identity": "s-1",
             "bound_sha256": "d" * 64,
         },
         {
-            "stratum": "spar|y",
+            "stratum": '["spar","y"]',
             "accepted": False,
             "identity": "s-2",
             "bound_sha256": "d" * 64,
         },
     ]
     result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
-    assert list(result) == ["konzum|x"]
+    assert list(result) == ['["konzum","x"]']
 
 
 def test_gate_voids_approval_when_artifact_bytes_changed() -> None:
@@ -604,7 +628,7 @@ def test_gate_voids_approval_when_artifact_bytes_changed() -> None:
     output either way)."""
     dec = [
         {
-            "stratum": "konzum|x",
+            "stratum": '["konzum","x"]',
             "accepted": True,
             "identity": f"acc-{i}",
             "bound_sha256": "b" * 64,  # bound to the trusted digest
@@ -613,13 +637,13 @@ def test_gate_voids_approval_when_artifact_bytes_changed() -> None:
     ]
     dec.append(
         {
-            "stratum": "konzum|x",
+            "stratum": '["konzum","x"]',
             "accepted": True,
             "identity": "voided-1",
             "bound_sha256": "a" * 64,  # approved against old bytes
         }
     )
-    dec.append({"stratum": "konzum|x", "accepted": False, "identity": "rej-1"})
+    dec.append({"stratum": '["konzum","x"]', "accepted": False, "identity": "rej-1"})
     # 98 valid accepts + 1 voided + 1 unbound rejection: the two
     # never-validly-reviewed items void the stratum (Luna finding on
     # #394, head 33694d9) — no publish, even at the old 98/100 count.
@@ -635,7 +659,7 @@ def test_gate_voids_self_reported_digest_pair() -> None:
     supplying the new digest in both fields."""
     dec = [
         {
-            "stratum": "konzum|x",
+            "stratum": '["konzum","x"]',
             "accepted": True,
             "identity": f"acc-{i}",
             "bound_sha256": "b" * 64,  # bound to the trusted digest
@@ -644,7 +668,7 @@ def test_gate_voids_self_reported_digest_pair() -> None:
     ]
     dec.append(
         {
-            "stratum": "konzum|x",
+            "stratum": '["konzum","x"]',
             "accepted": True,
             "identity": "selfreport-1",
             "bound_sha256": "a" * 64,  # self-reported pair, matches itself
@@ -653,7 +677,7 @@ def test_gate_voids_self_reported_digest_pair() -> None:
     )
     dec.append(
         {
-            "stratum": "konzum|x",
+            "stratum": '["konzum","x"]',
             "accepted": False,
             "identity": "rej-1",
             "bound_sha256": "b" * 64,
@@ -661,7 +685,7 @@ def test_gate_voids_self_reported_digest_pair() -> None:
     )
     dec.append(
         {
-            "stratum": "konzum|x",
+            "stratum": '["konzum","x"]',
             "accepted": False,
             "identity": "rej-2",
             "bound_sha256": "b" * 64,
@@ -677,8 +701,8 @@ def test_gate_voids_self_reported_digest_pair() -> None:
     dec[97]["bound_sha256"] = "b" * 64
     dec[97]["artifact_sha256"] = "b" * 64
     result = gate(dec, packet_sha256="b" * 64, packet_items=items)
-    assert list(result) == ["konzum|x"]
-    assert len(result["konzum|x"]) == 98
+    assert list(result) == ['["konzum","x"]']
+    assert len(result['["konzum","x"]']) == 98
 
 
 def test_gate_bound_approval_without_trusted_digest_voids() -> None:
@@ -686,18 +710,19 @@ def test_gate_bound_approval_without_trusted_digest_voids() -> None:
     was never supplied to ``gate`` cannot be verified -> VOID (the
     operator must pass the packet's sha256)."""
     dec = [
-        {"stratum": "s|x", "accepted": True, "identity": f"acc-{i}"} for i in range(97)
+        {"stratum": '["s","x"]', "accepted": True, "identity": f"acc-{i}"}
+        for i in range(97)
     ]
     dec.append(
         {
-            "stratum": "s|x",
+            "stratum": '["s","x"]',
             "accepted": True,
             "identity": "bound-1",
             "bound_sha256": "c" * 64,
         }
     )
-    dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
-    dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-2"})
+    dec.append({"stratum": '["s","x"]', "accepted": False, "identity": "rej-1"})
+    dec.append({"stratum": '["s","x"]', "accepted": False, "identity": "rej-2"})
     # no packet_sha256 -> the bound approval voids
     assert gate(dec, packet_items=trusted_items_for(dec)) == {}
 
@@ -714,9 +739,10 @@ def test_gate_voids_unbound_approvals() -> None:
     this test plus the positive control below.
     """
     dec = [
-        {"stratum": "s|x", "accepted": True, "identity": f"acc-{i}"} for i in range(98)
+        {"stratum": '["s","x"]', "accepted": True, "identity": f"acc-{i}"}
+        for i in range(98)
     ]
-    dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
+    dec.append({"stratum": '["s","x"]', "accepted": False, "identity": "rej-1"})
     # Under the old contract this published (98/100 = 98 %). Under the
     # tightened contract every unbound decision voids -> 0/100 -> no.
     assert gate(dec, packet_sha256="b" * 64, packet_items=trusted_items_for(dec)) == {}
@@ -728,7 +754,7 @@ def test_gate_publishes_when_every_decision_is_bound_to_trusted_digest() -> None
     publishes at exactly 98 % as before."""
     dec = [
         {
-            "stratum": "s|x",
+            "stratum": '["s","x"]',
             "accepted": True,
             "identity": f"acc-{i}",
             "bound_sha256": "b" * 64,
@@ -737,7 +763,7 @@ def test_gate_publishes_when_every_decision_is_bound_to_trusted_digest() -> None
     ]
     dec.append(
         {
-            "stratum": "s|x",
+            "stratum": '["s","x"]',
             "accepted": False,
             "identity": "rej-1",
             "bound_sha256": "b" * 64,  # every decision bound — per this
@@ -746,17 +772,18 @@ def test_gate_publishes_when_every_decision_is_bound_to_trusted_digest() -> None
         }
     )
     result = gate(dec, packet_sha256="b" * 64, packet_items=trusted_items_for(dec))
-    assert list(result) == ["s|x"]
-    assert len(result["s|x"]) == 98
+    assert list(result) == ['["s","x"]']
+    assert len(result['["s","x"]']) == 98
 
 
 def test_gate_voids_unbound_approvals_even_without_trusted_digest() -> None:
     """Fail-closed: no ``packet_sha256`` supplied at all -> nothing can
     be verified as bound -> every decision voids -> nothing publishes."""
     dec = [
-        {"stratum": "s|x", "accepted": True, "identity": f"acc-{i}"} for i in range(98)
+        {"stratum": '["s","x"]', "accepted": True, "identity": f"acc-{i}"}
+        for i in range(98)
     ]
-    dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
+    dec.append({"stratum": '["s","x"]', "accepted": False, "identity": "rej-1"})
     assert gate(dec, packet_items=trusted_items_for(dec)) == {}
 
 
@@ -776,7 +803,7 @@ def test_gate_voided_decision_blocks_whole_stratum_publish() -> None:
     reviewed items as if they were)."""
     dec = [
         {
-            "stratum": "konzum|x",
+            "stratum": '["konzum","x"]',
             "accepted": True,
             "identity": f"acc-{i}",
             "bound_sha256": "b" * 64,  # bound to the trusted digest
@@ -785,13 +812,13 @@ def test_gate_voided_decision_blocks_whole_stratum_publish() -> None:
     ]
     dec.append(
         {
-            "stratum": "konzum|x",
+            "stratum": '["konzum","x"]',
             "accepted": True,
             "identity": "voided-1",
             "bound_sha256": "a" * 64,  # approved against old bytes — void
         }
     )
-    dec.append({"stratum": "konzum|x", "accepted": False, "identity": "rej-1"})
+    dec.append({"stratum": '["konzum","x"]', "accepted": False, "identity": "rej-1"})
     assert gate(dec, packet_sha256="b" * 64, packet_items=trusted_items_for(dec)) == {}
 
 
@@ -806,7 +833,7 @@ def test_gate_invalid_binding_not_rescued_by_exclusion() -> None:
     publishes."""
     dec = [
         {
-            "stratum": "s|x",
+            "stratum": '["s","x"]',
             "accepted": True,
             "identity": f"acc-{i}",
             "bound_sha256": "b" * 64,
@@ -815,7 +842,7 @@ def test_gate_invalid_binding_not_rescued_by_exclusion() -> None:
     ]
     dec.append(
         {
-            "stratum": "s|x",
+            "stratum": '["s","x"]',
             "accepted": True,
             "identity": "voided-1",
             "bound_sha256": "a" * 64,  # old bytes — invalidly bound
@@ -826,8 +853,8 @@ def test_gate_invalid_binding_not_rescued_by_exclusion() -> None:
     # Positive control: re-bound to the trusted digest -> 100/100 publishes.
     dec[-1]["bound_sha256"] = "b" * 64
     result = gate(dec, packet_sha256="b" * 64, packet_items=items)
-    assert list(result) == ["s|x"]
-    assert len(result["s|x"]) == 100
+    assert list(result) == ['["s","x"]']
+    assert len(result['["s","x"]']) == 100
 
 
 def test_gate_unbound_rejection_blocks_stratum_publish() -> None:
@@ -839,21 +866,21 @@ def test_gate_unbound_rejection_blocks_stratum_publish() -> None:
     = 99 % -> publishes."""
     dec = [
         {
-            "stratum": "s|x",
+            "stratum": '["s","x"]',
             "accepted": True,
             "identity": f"acc-{i}",
             "bound_sha256": "b" * 64,
         }
         for i in range(99)
     ]
-    dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
+    dec.append({"stratum": '["s","x"]', "accepted": False, "identity": "rej-1"})
     items = trusted_items_for(dec)
     assert gate(dec, packet_sha256="b" * 64, packet_items=items) == {}
     # A bound rejection is a VALID negative review — it does not void.
     dec[-1]["bound_sha256"] = "b" * 64
     result = gate(dec, packet_sha256="b" * 64, packet_items=items)
-    assert list(result) == ["s|x"]
-    assert len(result["s|x"]) == 99
+    assert list(result) == ['["s","x"]']
+    assert len(result['["s","x"]']) == 99
 
 
 def test_gate_strips_unapproved_fields_from_published_decisions() -> None:
@@ -863,7 +890,7 @@ def test_gate_strips_unapproved_fields_from_published_decisions() -> None:
     carry ONLY the explicitly approved fields."""
     dec = [
         {
-            "stratum": "s|x",
+            "stratum": '["s","x"]',
             "accepted": True,
             "identity": f"a-{i}",
             "bound_sha256": "d" * 64,
@@ -874,7 +901,7 @@ def test_gate_strips_unapproved_fields_from_published_decisions() -> None:
     ]
     dec += [
         {
-            "stratum": "s|x",
+            "stratum": '["s","x"]',
             "accepted": False,
             "identity": f"r-{i}",
             "bound_sha256": "d" * 64,
@@ -882,7 +909,7 @@ def test_gate_strips_unapproved_fields_from_published_decisions() -> None:
         for i in range(2)
     ]
     result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
-    published = result["s|x"][0]
+    published = result['["s","x"]'][0]
     assert set(published) == {"stratum", "identity", "accepted", "bound_sha256"}
     assert "odličan" not in json.dumps(published, ensure_ascii=False)
     assert "luna" not in json.dumps(published, ensure_ascii=False)
@@ -894,7 +921,7 @@ def test_gate_projects_a_decision_proposal_through_the_closed_allowlist() -> Non
     fields survive as ``publishable``, prose nested inside is dropped."""
     dec = [
         {
-            "stratum": "s|x",
+            "stratum": '["s","x"]',
             "accepted": True,
             "identity": f"a-{i}",
             "bound_sha256": "d" * 64,
@@ -909,7 +936,7 @@ def test_gate_projects_a_decision_proposal_through_the_closed_allowlist() -> Non
     ]
     dec += [
         {
-            "stratum": "s|x",
+            "stratum": '["s","x"]',
             "accepted": False,
             "identity": f"r-{i}",
             "bound_sha256": "d" * 64,
@@ -917,7 +944,7 @@ def test_gate_projects_a_decision_proposal_through_the_closed_allowlist() -> Non
         for i in range(2)
     ]
     result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
-    published = result["s|x"][0]
+    published = result['["s","x"]'][0]
     assert set(published) == {
         "stratum",
         "identity",
@@ -936,7 +963,14 @@ def test_gate_projects_a_decision_proposal_through_the_closed_allowlist() -> Non
 def test_gate_rejects_malformed_decision_proposal() -> None:
     """Fail-closed: a decision whose ``proposal`` is not a mapping raises
     ValueError rather than silently bypassing the projection."""
-    dec = [{"stratum": "s|x", "accepted": True, "identity": "a-1", "proposal": "tekst"}]
+    dec = [
+        {
+            "stratum": '["s","x"]',
+            "accepted": True,
+            "identity": "a-1",
+            "proposal": "tekst",
+        }
+    ]
     with pytest.raises(ValueError):
         gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
 
@@ -953,12 +987,14 @@ def test_gate_rejects_duplicate_item_identity() -> None:
     reviewed (48 accepted / 49 distinct = 97.96 % < 98 %). Duplicates
     must be rejected before the rate is calculated."""
     dec = [
-        {"stratum": "s|x", "accepted": True, "identity": "dup-item"} for _ in range(2)
+        {"stratum": '["s","x"]', "accepted": True, "identity": "dup-item"}
+        for _ in range(2)
     ]
     dec += [
-        {"stratum": "s|x", "accepted": True, "identity": f"item-{i}"} for i in range(47)
+        {"stratum": '["s","x"]', "accepted": True, "identity": f"item-{i}"}
+        for i in range(47)
     ]
-    dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
+    dec.append({"stratum": '["s","x"]', "accepted": False, "identity": "rej-1"})
     # Naive count would be 49/50 = 98 % -> publish. With distinct-item
     # checking: ValueError (duplicate identity), never a publish.
     with pytest.raises(ValueError):
@@ -969,11 +1005,14 @@ def test_gate_requires_item_identity_on_every_decision() -> None:
     """A decision without an item identity cannot be checked for
     distinctness — fail-closed: ValueError, never a silent count."""
     with pytest.raises(ValueError):
-        gate([{"stratum": "s|x", "accepted": True}], packet_items={"s|x": {"a-1"}})
+        gate(
+            [{"stratum": '["s","x"]', "accepted": True}],
+            packet_items={'["s","x"]': {"a-1"}},
+        )
     with pytest.raises(ValueError):
         gate(
-            [{"stratum": "s|x", "accepted": True, "identity": "  "}],
-            packet_items={"s|x": {"a-1"}},
+            [{"stratum": '["s","x"]', "accepted": True, "identity": "  "}],
+            packet_items={'["s","x"]': {"a-1"}},
         )
 
 
@@ -983,20 +1022,20 @@ def test_gate_duplicate_across_strata_is_allowed() -> None:
     100 % accepted publish)."""
     dec = [
         {
-            "stratum": "a|x",
+            "stratum": '["a","x"]',
             "accepted": True,
             "identity": "shared",
             "bound_sha256": "d" * 64,
         },
         {
-            "stratum": "b|y",
+            "stratum": '["b","y"]',
             "accepted": True,
             "identity": "shared",
             "bound_sha256": "d" * 64,
         },
     ]
     result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
-    assert list(result) == ["a|x", "b|y"]
+    assert list(result) == ['["a","x"]', '["b","y"]']
     assert all(len(v) == 1 for v in result.values())
 
 
@@ -1010,10 +1049,12 @@ def test_gate_partial_decisions_do_not_publish() -> None:
     decisions do not cover EVERY packet item must NOT publish
     (fail-closed), whatever the rate of the partial set is."""
     trusted = "d" * 64
-    packet_items = {"konzum|mliječni proizvodi": {f"key-{i:04d}" for i in range(100)}}
+    packet_items = {
+        '["konzum","mliječni proizvodi"]': {f"key-{i:04d}" for i in range(100)}
+    }
     decisions = [
         {
-            "stratum": "konzum|mliječni proizvodi",
+            "stratum": '["konzum","mliječni proizvodi"]',
             "accepted": True,
             "identity": "key-0000",
             "bound_sha256": trusted,
@@ -1028,20 +1069,20 @@ def test_gate_publishes_when_decisions_cover_every_packet_item() -> None:
     packet's items and ≥98 % are accepted, the stratum publishes (the
     coverage check must not blanket-block)."""
     trusted = "d" * 64
-    packet_items = {"konzum|x": {f"item-{i}" for i in range(100)}}
+    packet_items = {'["konzum","x"]': {f"item-{i}" for i in range(100)}}
     decisions = [
-        {"stratum": "konzum|x", "accepted": True, "identity": f"item-{i}"}
+        {"stratum": '["konzum","x"]', "accepted": True, "identity": f"item-{i}"}
         for i in range(98)
     ]
     decisions += [
-        {"stratum": "konzum|x", "accepted": False, "identity": f"item-{i}"}
+        {"stratum": '["konzum","x"]', "accepted": False, "identity": f"item-{i}"}
         for i in range(98, 100)
     ]
     for decision in decisions:
         decision["bound_sha256"] = trusted
     result = gate(decisions, packet_sha256=trusted, packet_items=packet_items)
-    assert list(result) == ["konzum|x"]
-    assert len(result["konzum|x"]) == 98
+    assert list(result) == ['["konzum","x"]']
+    assert len(result['["konzum","x"]']) == 98
 
 
 def test_gate_stratum_with_identity_outside_packet_does_not_publish() -> None:
@@ -1049,14 +1090,14 @@ def test_gate_stratum_with_identity_outside_packet_does_not_publish() -> None:
     does not carry (or a stratum missing from the map) fails closed —
     the stratum does not publish."""
     trusted = "d" * 64
-    packet_items = {"konzum|x": {f"item-{i}" for i in range(100)}}
+    packet_items = {'["konzum","x"]': {f"item-{i}" for i in range(100)}}
     decisions = [
-        {"stratum": "konzum|x", "accepted": True, "identity": f"item-{i}"}
+        {"stratum": '["konzum","x"]', "accepted": True, "identity": f"item-{i}"}
         for i in range(99)
     ]
     # One extra identity the packet does not carry.
     decisions.append(
-        {"stratum": "konzum|x", "accepted": True, "identity": "ghost-item"}
+        {"stratum": '["konzum","x"]', "accepted": True, "identity": "ghost-item"}
     )
     for decision in decisions:
         decision["bound_sha256"] = trusted
@@ -1065,7 +1106,7 @@ def test_gate_stratum_with_identity_outside_packet_does_not_publish() -> None:
     # And a stratum absent from the trusted map never publishes.
     dec2 = [
         {
-            "stratum": "other|y",
+            "stratum": '["other","y"]',
             "accepted": True,
             "identity": "item-0",
             "bound_sha256": trusted,
@@ -1081,7 +1122,7 @@ def test_gate_malformed_packet_items_fails_closed() -> None:
     trusted = "d" * 64
     dec = [
         {
-            "stratum": "s|x",
+            "stratum": '["s","x"]',
             "accepted": True,
             "identity": "item-0",
             "bound_sha256": trusted,
@@ -1091,20 +1132,22 @@ def test_gate_malformed_packet_items_fails_closed() -> None:
         gate(
             dec,
             packet_sha256=trusted,
-            packet_items=cast(Mapping[str, Iterable[str]], ["s|x"]),
+            packet_items=cast(Mapping[str, Iterable[str]], ['["s","x"]']),
         )
     with pytest.raises(ValueError):
         gate(dec, packet_sha256=trusted, packet_items={"": {"item-0"}})
     with pytest.raises(ValueError):
-        gate(dec, packet_sha256=trusted, packet_items={"s|x": "item-0"})
+        gate(dec, packet_sha256=trusted, packet_items={'["s","x"]': "item-0"})
     with pytest.raises(ValueError):
         gate(
             dec,
             packet_sha256=trusted,
-            packet_items=cast(Mapping[str, Iterable[str]], {"s|x": {"item-0", 42}}),
+            packet_items=cast(
+                Mapping[str, Iterable[str]], {'["s","x"]': {"item-0", 42}}
+            ),
         )
     with pytest.raises(ValueError):
-        gate(dec, packet_sha256=trusted, packet_items={"s|x": {"  "}})
+        gate(dec, packet_sha256=trusted, packet_items={'["s","x"]': {"  "}})
 
 
 def test_gate_without_packet_items_fails_closed() -> None:
@@ -1119,7 +1162,7 @@ def test_gate_without_packet_items_fails_closed() -> None:
     # A single bound acceptance: under the old contract this published.
     dec = [
         {
-            "stratum": "konzum|x",
+            "stratum": '["konzum","x"]',
             "accepted": True,
             "identity": "acc-0",
             "bound_sha256": trusted,

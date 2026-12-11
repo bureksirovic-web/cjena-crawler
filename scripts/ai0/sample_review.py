@@ -69,7 +69,8 @@ Malformed entries raise ``ValueError`` — fail-closed, never silently
 dropped.
 
 ``decisions`` is an iterable of mappings with ``stratum`` (the
-``"chain|category"`` key :func:`make_packet` emits), a boolean
+unambiguous JSON-tuple key ``[chain, category]`` :func:`make_packet`
+emits — Luna round-6 finding on #394, head 889e7891), a boolean
 ``accepted``, a non-empty ``identity`` (the reviewed item's key, unique
 within a stratum — Luna finding on #394) and a ``bound_sha256`` — the
 digest of the packet artifact the approval was granted against. Amendment
@@ -127,7 +128,16 @@ __all__ = [
 #: publish without exact identity coverage of the trusted packet; a
 #: missing map fails closed at the signature, ``None`` fails closed
 #: with ``ValueError`` (Luna round-5 finding on #394, head 192911b).
-SAMPLE_REVIEW_VERSION = "7"
+#: v8: the stratum key is an unambiguous JSON tuple ``[chain, category]``
+#: instead of the ``chain|category`` join — when either value contained
+#: ``|`` two DISTINCT strata produced the SAME key and merged, mixing
+#: their review decisions (Luna round-6 finding on #394, head 889e7891).
+#: The SAME encoding is used consistently in BOTH directions: the packet
+#: output (JSONL ``stratum`` field, ``Packet.strata``, markdown summary)
+#: and the gate input (decision ``stratum`` and ``packet_items`` keys
+#: are compared against the packet's keys — the operator copies them
+#: verbatim, so both sides share one encoding).
+SAMPLE_REVIEW_VERSION = "8"
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
@@ -205,7 +215,23 @@ class Packet:
 
 
 def _stratum_key(chain: str, category: str | None) -> str:
-    return f"{chain}|{category or ''}"
+    """The stratum key as an unambiguous JSON tuple ``[chain, category]``
+    (Luna round-6 finding on #394, head 889e7891): the former
+    ``chain|category`` join collided when either value contained ``|`` —
+    chain ``spar|zagreb`` + category ``centar`` and chain ``spar`` +
+    category ``zagreb|centar`` both yielded ``spar|zagreb|centar``,
+    merging two DISTINCT strata into one and mixing their review
+    decisions. A JSON tuple is injective over (chain, category): distinct
+    pairs always produce distinct keys, and quotes/newlines/control
+    characters inside a value are escaped by ``json.dumps``, so the key
+    stays a single unambiguous token. The SAME encoding flows into the
+    packet output (JSONL ``stratum`` field, ``Packet.strata``, markdown
+    summary) and the gate input (decision ``stratum`` and ``packet_items``
+    keys are compared against these keys). ``ensure_ascii=False`` and the
+    compact separators match the JSONL record serialization."""
+    return json.dumps(
+        [chain, category or ""], ensure_ascii=False, separators=(",", ":")
+    )
 
 
 def _markdown_escape(text: str) -> str:
