@@ -18,7 +18,7 @@ from zipfile import ZipFile
 import httpx
 from bs4 import BeautifulSoup
 
-from common.barcodes import synthesize_chain_code
+from common.barcodes import is_valid_ean, synthesize_chain_code
 
 from .models import Product, Store
 from .utils import load_store_map
@@ -68,6 +68,7 @@ class BaseCrawler:
     TIMEOUT = 30.0
     USER_AGENT = None
     VERIFY_TLS_CERT = True
+    USE_CHAIN_ID_FOR_INVALID_GTIN = False
 
     MAX_RETRIES = 6
     """Total attempts per request, not retries after the first; 3 recovers ~96%."""
@@ -810,6 +811,15 @@ class BaseCrawler:
                     f"({data['barcode']!r}), using the chain product ID instead"
                 )
             data["barcode"] = ""
+
+        if self.USE_CHAIN_ID_FOR_INVALID_GTIN:
+            # These feeds put pharmacy-internal identifiers in the barcode
+            # column. Export their existing chain SKU when there is no GTIN.
+            barcode = data["barcode"].replace('"', "").replace("'", "").strip()
+            if len(barcode) not in (8, 12, 13, 14) or not (
+                barcode.isascii() and is_valid_ean(barcode)
+            ):
+                data["barcode"] = ""
 
         if data["barcode"] == "":
             # cjena-hr#719: validated against the web parseId charset at

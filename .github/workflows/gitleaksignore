@@ -50,3 +50,10 @@ eaf93bed19afccdfdd269161c692b5343743e0c0:evidence/adapter-hocu-knjigu/cjenici_in
 # but the historical blob is immutable. Same reasoning as the entry above:
 # file path + endpoint operation_id in prose, not a credential.
 33226c99ac4d258bb3b0035479c03d6cd08d2778:.github/workflows/gitleaksignore:generic-api-key:28
+
+# Verified false positive (2026-12-11, upstream Bakmaz adapter history): this
+# historical test fixture's API label is matched by the generic-api-key rule.
+# It is a public endpoint label, not a credential; the fixture is no longer in
+# the checked-out tree. Keep this commit- and line-scoped so any new match
+# remains a CI failure.
+1bf930c628bc67ab26898fddd2b76b0a726c09dd:tests/crawler/store/test_bakmaz.py:generic-api-key:127
