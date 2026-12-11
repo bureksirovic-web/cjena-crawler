@@ -10,6 +10,11 @@ Covers the Luna FIX findings on PR #371 round 2:
     path as an explicit ``--artifact`` argument (the generated artifact is not
     committed) and fails loudly naming the generator when it is absent.
 
+Also covers the Luna FIX on PR #371 round 3: ``scripts/osm_municipality_assign.py``
+generates adjacency for ALL municipality polygons, including those without any
+assigned store, so a town in a store-less municipality resolves neighbouring
+municipality stores (test_adjacency_covers_storeless_municipalities).
+
 No database, no network, no sudo: everything is built in ``tmp_path``.
 """
 
@@ -133,6 +138,67 @@ def test_main_records_invalid_coordinate_reason(tmp_path, monkeypatch, capsys):
     assert art["counts"]["invalid_coordinate"] == 1
     assert art["assignment"]["bad"]["reason"] == "invalid_coordinate"
     assert art["assignment"]["ok"]["municipality"] == "M"
+
+
+def test_adjacency_covers_storeless_municipalities(tmp_path, monkeypatch):
+    """Luna FIX (PR #371, round 3): adjacency is generated for ALL municipality
+    polygons, including those without any assigned store. A town sitting in a
+    store-less municipality used to get no adjacency entries, so the live
+    lookup could not reach stores in neighbouring municipalities.
+
+    Geometry: A and B each hold one store; C is polygon-adjacent to B (shared
+    edge) and to A (shared corner) and has NO store. Pre-fix the adjacency
+    list covers only the municipalities stores fall into ({A, B}), so C is
+    absent from it and ``adjacent_store_keys("C")`` is empty. Post-fix C has
+    adjacency entries and the town in C resolves the neighbouring stores.
+    """
+    osm = {
+        "admins": [
+            {"level": "7", "name": "A", "wkt": "POLYGON ((0 0, 1 0, 1 1, 0 1, 0 0))"},
+            {"level": "7", "name": "B", "wkt": "POLYGON ((1 0, 2 0, 2 1, 1 1, 1 0))"},
+            # C: polygon-adjacent to B (shared edge y=1) and to A (shared
+            # corner (1,1)); NO store is assigned to it.
+            {"level": "7", "name": "C", "wkt": "POLYGON ((1 1, 2 1, 2 2, 1 2, 1 1))"},
+        ]
+    }
+    osm_path = tmp_path / "extract.json"
+    osm_path.write_text(json.dumps(osm))
+    stores_csv = _write_stores_csv(
+        tmp_path,
+        [
+            # Polygons are in (lon, lat) space: sA inside A, sB inside B.
+            {"store": "sA", "lat": "0.5", "lon": "0.5"},
+            {"store": "sB", "lat": "0.5", "lon": "1.5"},
+        ],
+    )
+    out = tmp_path / "artifact.json"
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "osm_municipality_assign.py",
+            "--osm",
+            str(osm_path),
+            "--stores",
+            str(stores_csv),
+            "--out",
+            str(out),
+        ],
+    )
+    rc = assign.main()
+    assert rc == 0
+    art = json.loads(out.read_text())
+    # The store-less municipality C HAS adjacency entries ...
+    pairs = {frozenset(p) for p in art["adjacency"]}
+    assert frozenset({"B", "C"}) in pairs, (
+        "the store-less municipality must appear in the adjacency list"
+    )
+    # ... so a town in C resolves the stores in the neighbouring
+    # municipalities (the reader excludes C's own municipality, which has
+    # none anyway). The repo root is already on sys.path (the script loader
+    # inserts it); the reader is standalone and takes the artifact explicitly.
+    from service import osm_municipality
+
+    assert osm_municipality.adjacent_store_keys("C", art) == {"sA", "sB"}
 
 
 # ---------------------------------------------------------------------------

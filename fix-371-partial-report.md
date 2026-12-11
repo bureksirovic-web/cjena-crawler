@@ -3,6 +3,39 @@
 Branch `lane/rc1-osm-313`, worktree `~/worktrees/cjena-crawler/fix-371-partial`
 (detached at base `6790b7db`, pushed to remote `gh` only).
 
+## Luna VERDICT FIX #3 at head `9629f5a` (PR #371)
+
+> scripts/osm_municipality_assign.py:166 — Adjacency is generated only for
+> municipalities that have assigned stores. A town in a municipality with no
+> assigned store therefore gets no adjacency entries, so the live lookup
+> misses stores in neighboring municipalities. Generate adjacency for all
+> municipality polygons, including those without stores.
+
+### Fix #3 — `scripts/osm_municipality_assign.py`
+
+The adjacency was computed only over `present_polys` (municipalities that
+stores actually fall into). It now runs over ALL municipality polygons from
+the extract (`osm_geo.polygon_adjacency(polygons, ...)`); `polygon_adjacency`
+is bbox pre-filtered and scales to the ~556 admin_level=7 polygons, so the
+full set is cheap. `present` is kept for the `municipalities_present` count.
+A store-less municipality now appears in the artifact's adjacency list, so a
+town there resolves neighbouring-municipality store keys through the reader
+(`adjacent_store_keys` — store-less neighbours simply contribute no keys).
+The reader's docstring design note is updated to the new contract (doc-only).
+
+### Test #3 — `test_adjacency_covers_storeless_municipalities`
+
+Three admin_level=7 polygons: A and B each hold one store; C is
+polygon-adjacent to B (shared edge) and has NO store. Asserts the artifact's
+adjacency contains the {B, C} pair and that
+`osm_municipality.adjacent_store_keys("C", artifact) == {"sA", "sB"}`.
+
+Pin proof (stash-compare): with only the test file applied and the fix
+stashed, the test FAILS at base `9629f5a` with
+`AssertionError: the store-less municipality must appear in the adjacency
+list — assert frozenset({'B', 'C'}) in {frozenset({'A', 'B'})}`. With the
+fix applied: 61 passed across the four #313 test files.
+
 ## Luna VERDICT FIX #2 at head `2310ed6` (PR #371)
 
 > service/routers/v2.py:2635 — Widened rows are added to `stores` before the
@@ -96,15 +129,16 @@ keeping the radius results".
 
 ## Verification
 
-* `pytest tests/test_osm_wiring_313.py` → `14 passed in 0.30s` (after fix #2).
-* Full suite `pytest` → `1 failed, 2401 passed, 386 skipped, 5 warnings in
-  87.11s (0:01:27)` (after fix #2). The single failure is the KNOWN PRE-EXISTING
+* `pytest tests/test_osm_wiring_313.py` → `14 passed in 0.30s` (after fix #2);
+  the four #313 test files → `61 passed in 0.41s` (after fix #3).
+* Full suite `pytest` → `1 failed, 2402 passed, 386 skipped, 5 warnings in
+  84.44s (0:01:24)` (after fix #3). The single failure is the KNOWN PRE-EXISTING
   `tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original`:
   `AssertionError: live register gained unexpected columns ['non_spatial',
   'status'] beyond the known additive 'non_spatial' (cjena-hr#747 /
   ce32b538); re-evaluate the towns-117 snapshot instead of silently
   tolerating them` — proven pre-existing by stash-compare (identical
-  failure at base `6790b7db` with both touched files stashed). Not fixed
+  failure at base `9629f5a` with all touched files stashed). Not fixed
   here, per lane scope.
 * The 386 skips are the DB-backed tests: agents on this rig have no
   createdb, so they skip with the documented named reason (existing

@@ -157,10 +157,15 @@ def main() -> int:
         }
         print(f"warning: store {key!r} skipped: {detail}", file=sys.stderr)
 
-    # Adjacency between the municipalities that actually appear (bounded set).
+    # Luna FIX (PR #371, round 3): adjacency is generated for ALL municipality
+    # polygons, not only those with assigned stores. A town sitting in a
+    # municipality with no assigned store used to get no adjacency entries, so
+    # the live lookup could not reach stores in neighbouring municipalities.
+    # `present` is kept for the counts block (how many municipalities stores
+    # actually fall into); `polygon_adjacency` runs on the full polygon set
+    # (bbox pre-filtered, scales to the ~556 admin_level=7 polygons).
     present = {a["municipality"] for a in assignment.values() if a["municipality"]}
-    present_polys = [p for p in polygons if p["name"] in present]
-    adjacency = osm_geo.polygon_adjacency(present_polys, tol=args.adjacency_tol_deg)
+    adjacency = osm_geo.polygon_adjacency(polygons, tol=args.adjacency_tol_deg)
 
     reasons = Counter(a["reason"] or "assigned" for a in assignment.values())
     n = len(assignment)

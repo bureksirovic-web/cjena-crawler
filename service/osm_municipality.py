@@ -22,10 +22,11 @@ lookup; the geometry and the counts are already proven here and in
 ``tests/test_osm_geo_313.py`` / ``tests/test_osm_municipality_313.py``.
 
 Design notes:
-  * The artifact's adjacency covers the municipalities that stores actually
-    fall into. A town that owns stores has its own municipality in that set, so
-    ``adjacent_municipalities`` resolves for every town the nearby lookup can
-    price. Storeless towns keep the unchanged 15/30 km ring behaviour.
+  * The artifact's adjacency covers ALL municipality polygons, including
+    those without any assigned store (Luna FIX, PR #371 round 3). A town in
+    a store-less municipality still resolves its adjacent municipalities, so
+    the nearby lookup can reach stores there; storeless municipalities simply
+    contribute no store keys to the widened set.
   * Loading is lazy and cached per path; the artifact is small (a few hundred
     KB) so a single read per worker is cheap.
   * The artifact is deploy-time generated (``data/`` is gitignored, the file is
