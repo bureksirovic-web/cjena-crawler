@@ -78,7 +78,9 @@ class CanonicalName:
     listing; ``source_chain`` is the chain the winning name came from.
     ``name_source`` (RC7-T1b, #295) names the source of the winning name:
     a chain code, ``"enrichment"`` when the enrichment row supplied it, or
-    None when no name exists. ``canonical_display_name`` leaves it None
+    None when no name exists. A winning name from a chain-less listing
+    reports the normalized chain ``""`` (the same value the tie-break keys
+    on), not the raw ``None``. ``canonical_display_name`` leaves it None
     (part-1 contract); ``canonical_name`` fills it.
     """
 
@@ -379,6 +381,10 @@ def canonical_name(
     * the brand is fixed by listing majority; conflicting brands with no
       majority resolve to ``None`` (Astra E ruling);
     * source ties break on listing majority first, then alphabetically.
+      The majority counts only listings that supply a usable candidate
+      name (a chain cannot win on its nameless listings), and the
+      reported ``source_chain``/``name_source`` use the normalized chain
+      (``""`` when a listing has none), consistent with the tie-break key.
       The chain-priority layer activates when ``chain_tags.tsv`` lands
       (a later epic part); until then majority and alphabetical decide,
       deterministically and independent of input order.
@@ -410,10 +416,11 @@ def canonical_name(
                 name=name, brand=brand, source_chain=None, name_source="enrichment"
             )
 
-    # Listing counts per chain: the majority layer of the source tie-break.
-    chain_listings: Counter[str] = Counter(source.chain or "" for source in listings)
-    # (quality, chain listing count, name, chain, source chain)
-    best: tuple[tuple[int, int, int, int], int, str, str, str | None] | None = None
+    # Candidate names: only listings with a usable name contribute one
+    # (Luna FIX on PR #365, finding 1). The majority layer counts these
+    # usable names per chain, so a chain with more nameless listings than
+    # usable ones cannot win by the empties.
+    candidates: list[tuple[tuple[int, int, int, int], str, str]] = []
     for source in listings:
         if not source.name or not source.name.strip():
             continue
@@ -428,7 +435,6 @@ def canonical_name(
         )
         if not name:
             continue
-        chain = source.chain or ""
         # Quality EXCLUDES the name and the chain (Luna FIX on PR #365):
         # only the first four elements of the part-1 score (leftover dotted
         # tokens, distinct-word count, own-brand flag, length) form the
@@ -436,6 +442,13 @@ def canonical_name(
         # listing-majority layer is reached. Name and chain act solely as
         # the documented tie-breaks below.
         quality = _score_name(name, own_brand, source.chain)[:4]
+        # The normalized chain ("" when missing) is what the tie-break keys
+        # on AND what the result reports (Luna FIX, finding 2).
+        candidates.append((quality, source.chain or "", name))
+    chain_listings: Counter[str] = Counter(chain for _, chain, _ in candidates)
+    # (quality, chain listing count, name, chain)
+    best: tuple[tuple[int, int, int, int], int, str, str] | None = None
+    for quality, chain, name in candidates:
         if (
             best is None
             or quality > best[0]
@@ -456,9 +469,9 @@ def canonical_name(
                 )
             )
         ):
-            best = (quality, chain_listings[chain], name, chain, source.chain)
+            best = (quality, chain_listings[chain], name, chain)
     if best is None:
         return CanonicalName(name=None, brand=brand, source_chain=None)
     return CanonicalName(
-        name=best[2], brand=brand, source_chain=best[4], name_source=best[4]
+        name=best[2], brand=brand, source_chain=best[3], name_source=best[3]
     )

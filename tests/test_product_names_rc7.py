@@ -216,6 +216,39 @@ def test_listing_majority_beats_alphabetical_name_when_quality_is_equal():
     assert canonical_name(list(reversed(listings))) == result
 
 
+def test_listing_majority_counts_only_listings_with_usable_names():
+    # Luna FIX on PR #365 (finding 1): the majority layer counts listings
+    # that actually supply a candidate name. Chain "spar" has 3 listings
+    # but only ONE usable name; chain "plodine" has 2 listings, BOTH with
+    # usable names of equal true quality (same distinct-word count, same
+    # length, no dotted tokens, same own-brand flag). Counting nameless
+    # listings hands the win to spar (3 > 2); counting usable names gives
+    # plodine the majority (2 > 1).
+    listings = [
+        NameSource("Paprika crvena 100 g", "Šafran", "spar"),
+        NameSource(None, "Šafran", "spar"),
+        NameSource("   ", "Šafran", "spar"),
+        NameSource("Paprika slatka 100 g", "Šafran", "plodine"),
+        NameSource("Paprika slatka 100 g", "Šafran", "plodine"),
+    ]
+    result = canonical_name(listings)
+    assert result.name == "Paprika slatka 100 g"
+    assert result.name_source == "plodine"
+    # Deterministic under reordering.
+    assert canonical_name(list(reversed(listings))) == result
+
+
+def test_chainless_listing_reports_the_normalized_empty_chain():
+    # Luna FIX on PR #365 (finding 2): the tie-break key normalizes a
+    # missing chain to "". The returned source_chain/name_source use the
+    # SAME normalized value (consistent with the tie-break key), never the
+    # raw None — a winning name from a chain-less listing reports "".
+    result = canonical_name([NameSource("Paprika slatka 100 g", "Šafran", None)])
+    assert result.name == "Paprika slatka 100 g"
+    assert result.source_chain == ""
+    assert result.name_source == ""
+
+
 # --- the NEW tables drive this function (not scripts/abbrev_hr.tsv) ----------
 
 
