@@ -1,0 +1,2793 @@
+{
+ "version": 1,
+ "source": "categories-20261211/taxonomy.yaml (taxonomy v1 prototype, 2026-12-11)",
+ "leaves": [
+  {
+   "id": "mlijeko.svjeze",
+   "parent": "mlijecni",
+   "unit": "l",
+   "inc": [
+    "svjeze mlijeko",
+    "mlijeko svjeze",
+    "pasterizirano mlijeko",
+    "mlijeko"
+   ],
+   "exc": [
+    "cokolad",
+    "cok",
+    "kakao",
+    "prah",
+    "kava",
+    "biljn",
+    "zob",
+    "soj",
+    "badem",
+    "kokos",
+    "napitak",
+    "keks",
+    "puding",
+    "sapun",
+    "maramice"
+   ],
+   "flags": []
+  },
+  {
+   "id": "mlijeko.trajno",
+   "parent": "mlijecni",
+   "unit": "l",
+   "inc": [
+    "trajno mlijeko",
+    "mlijeko trajno",
+    "uht mlijeko",
+    "mlijeko 2.8",
+    "mlijeko 2,8",
+    "mlijeko 3.2",
+    "mlijeko 3,2",
+    "mlijeko 0.9",
+    "mlijeko 0,9",
+    "mlijeko 1.5",
+    "mlijeko 1,5"
+   ],
+   "exc": [
+    "cokolad",
+    "kakao",
+    "prah",
+    "kava",
+    "biljn",
+    "zob",
+    "soj",
+    "badem",
+    "riz",
+    "kokos",
+    "kondenz",
+    "keks",
+    "puding",
+    "sapun",
+    "gel",
+    "krema"
+   ],
+   "flags": []
+  },
+  {
+   "id": "mlijeko.bez_laktoze",
+   "parent": "mlijecni",
+   "unit": "l",
+   "inc": [
+    "mlijeko bez laktoze",
+    "lactose free mlijeko",
+    "z bregov bez laktoze"
+   ],
+   "exc": [
+    "cokolad",
+    "kakao",
+    "biljn",
+    "zob",
+    "soj",
+    "badem"
+   ],
+   "flags": []
+  },
+  {
+   "id": "mlijeko.okusi",
+   "parent": "mlijecni",
+   "unit": "l",
+   "inc": [
+    "cokoladno mlijeko",
+    "mlijeko cokolada",
+    "mlijeko vanilija",
+    "mlijeko jagoda",
+    "kakao mlijeko"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "mlijeko.biljno",
+   "parent": "mlijecni",
+   "unit": "l",
+   "inc": [
+    "zobeni napitak",
+    "napitak zob",
+    "sojin napitak",
+    "napitak soja",
+    "bademov napitak",
+    "napitak badem",
+    "rizin napitak",
+    "kokosov napitak",
+    "biljni napitak",
+    "oat drink"
+   ],
+   "exc": [
+    "jogurt",
+    "desert",
+    "krema"
+   ],
+   "flags": []
+  },
+  {
+   "id": "mlijeko.kondenzirano",
+   "parent": "mlijecni",
+   "unit": "kg",
+   "inc": [
+    "kondenzirano mlijeko",
+    "mlijeko u prahu"
+   ],
+   "exc": [
+    "djecj",
+    "formula",
+    "pocetna"
+   ],
+   "flags": []
+  },
+  {
+   "id": "jogurt.tekuci",
+   "parent": "mlijecni",
+   "unit": "kg",
+   "inc": [
+    "tekuci jogurt",
+    "jogurt 2.8",
+    "jogurt 3.2",
+    "jogurt 1l",
+    "jogurt 1 l"
+   ],
+   "exc": [
+    "cvrsti",
+    "vocni",
+    "skyr",
+    "grcki",
+    "kefir",
+    "sapun",
+    "maska",
+    "krema"
+   ],
+   "flags": []
+  },
+  {
+   "id": "jogurt.cvrsti",
+   "parent": "mlijecni",
+   "unit": "kg",
+   "inc": [
+    "cvrsti jogurt",
+    "grcki jogurt",
+    "jogurt grcki",
+    "jogurt cvrsti"
+   ],
+   "exc": [
+    "vocni",
+    "skyr",
+    "maska",
+    "krema"
+   ],
+   "flags": []
+  },
+  {
+   "id": "jogurt.vocni",
+   "parent": "mlijecni",
+   "unit": "kg",
+   "inc": [
+    "vocni jogurt",
+    "jogurt jagoda",
+    "jogurt breskva",
+    "jogurt borovnica",
+    "jogurt sumsko voce",
+    "jogurt vanilija"
+   ],
+   "exc": [
+    "skyr",
+    "napitak",
+    "sapun",
+    "gel"
+   ],
+   "flags": []
+  },
+  {
+   "id": "skyr",
+   "parent": "mlijecni",
+   "unit": "kg",
+   "inc": [
+    "skyr"
+   ],
+   "exc": [
+    "sapun",
+    "gel",
+    "krema za"
+   ],
+   "flags": []
+  },
+  {
+   "id": "kefir",
+   "parent": "mlijecni",
+   "unit": "kg",
+   "inc": [
+    "kefir",
+    "acidofil",
+    "kiselo mlijeko",
+    "b aktiv",
+    "lgg"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "vrhnje.kiselo",
+   "parent": "mlijecni",
+   "unit": "kg",
+   "inc": [
+    "kiselo vrhnje",
+    "vrhnje kiselo",
+    "mileram"
+   ],
+   "exc": [
+    "umak",
+    "cips"
+   ],
+   "flags": []
+  },
+  {
+   "id": "vrhnje.slatko",
+   "parent": "mlijecni",
+   "unit": "l",
+   "inc": [
+    "slatko vrhnje",
+    "vrhnje za kuhanje",
+    "vrhnje za sladoled",
+    "vrhnje za slag",
+    "kuhinjsko vrhnje"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "maslac",
+   "parent": "mlijecni",
+   "unit": "kg",
+   "inc": [
+    "maslac",
+    "puter"
+   ],
+   "exc": [
+    "kikiriki",
+    "bademov",
+    "kakao",
+    "keks",
+    "croissant",
+    "kroasan",
+    "biskvit",
+    "kolac"
+   ],
+   "flags": []
+  },
+  {
+   "id": "margarin",
+   "parent": "mlijecni",
+   "unit": "kg",
+   "inc": [
+    "margarin",
+    "biljni namaz",
+    "omekšani namaz"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "sir.svjezi",
+   "parent": "mlijecni",
+   "unit": "kg",
+   "inc": [
+    "svjezi sir",
+    "sir svjezi",
+    "posni sir",
+    "cottage",
+    "ricotta",
+    "sirni namaz"
+   ],
+   "exc": [
+    "burek",
+    "pita",
+    "strudla",
+    "struk",
+    "kolac",
+    "stapic"
+   ],
+   "flags": []
+  },
+  {
+   "id": "sir.tvrdi",
+   "parent": "mlijecni",
+   "unit": "kg",
+   "inc": [
+    "gauda",
+    "gouda",
+    "edamer",
+    "trapist",
+    "ementaler",
+    "parmezan",
+    "grana padano",
+    "tilzit",
+    "paski sir",
+    "sir polutvrdi",
+    "sir tvrdi",
+    "sir u kriskama",
+    "sir narezani",
+    "sir naribani"
+   ],
+   "exc": [
+    "cips",
+    "kreker",
+    "pizza",
+    "umak",
+    "burek"
+   ],
+   "flags": []
+  },
+  {
+   "id": "sir.meki",
+   "parent": "mlijecni",
+   "unit": "kg",
+   "inc": [
+    "mozzarella",
+    "feta",
+    "topljeni sir",
+    "sirni trokut",
+    "camembert",
+    "brie",
+    "mascarpone",
+    "sir za pizzu",
+    "halloumi"
+   ],
+   "exc": [
+    "pizza",
+    "umak",
+    "cips"
+   ],
+   "flags": []
+  },
+  {
+   "id": "jaja",
+   "parent": "mlijecni",
+   "unit": "kom",
+   "inc": [
+    "jaja",
+    "jaje",
+    "kokosja jaja",
+    "jaja m",
+    "jaja l",
+    "jaja s"
+   ],
+   "exc": [
+    "cokoladn",
+    "kinder",
+    "tjestenina",
+    "rezanci",
+    "liker",
+    "uskrsn boj",
+    "boja za jaja"
+   ],
+   "flags": []
+  },
+  {
+   "id": "meso.piletina",
+   "parent": "meso",
+   "unit": "kg",
+   "inc": [
+    "pileci file",
+    "pileca prsa",
+    "pilece meso",
+    "piletina",
+    "pileci batak",
+    "pilece krilce",
+    "cijelo pile"
+   ],
+   "exc": [
+    "pasteta",
+    "juha",
+    "kocka",
+    "hrana za",
+    "nuggets",
+    "hrenovk",
+    "salama",
+    "posip"
+   ],
+   "flags": []
+  },
+  {
+   "id": "meso.puretina",
+   "parent": "meso",
+   "unit": "kg",
+   "inc": [
+    "pureci file",
+    "pureca prsa",
+    "puretina",
+    "pureci odrezak"
+   ],
+   "exc": [
+    "salama",
+    "sunka",
+    "hrenovk",
+    "pasteta"
+   ],
+   "flags": []
+  },
+  {
+   "id": "meso.svinjetina",
+   "parent": "meso",
+   "unit": "kg",
+   "inc": [
+    "svinjski vrat",
+    "svinjski but",
+    "svinjetina",
+    "svinjska rebra",
+    "svinjski karee",
+    "svinjski odrezak",
+    "krmenadl"
+   ],
+   "exc": [
+    "mast",
+    "salama",
+    "kobasica",
+    "pasteta",
+    "cvarci"
+   ],
+   "flags": []
+  },
+  {
+   "id": "meso.junetina",
+   "parent": "meso",
+   "unit": "kg",
+   "inc": [
+    "junetina",
+    "junece meso",
+    "teletina",
+    "telece meso",
+    "goveđina",
+    "govedina",
+    "biftek",
+    "junece mljeveno"
+   ],
+   "exc": [
+    "juha",
+    "kocka",
+    "pasteta",
+    "gulas konzerva"
+   ],
+   "flags": []
+  },
+  {
+   "id": "meso.mljeveno",
+   "parent": "meso",
+   "unit": "kg",
+   "inc": [
+    "mljeveno meso",
+    "mljevena junetina",
+    "mljevena svinjetina",
+    "mjesano mljeveno",
+    "cevapi",
+    "pljeskavica"
+   ],
+   "exc": [
+    "konzerva",
+    "hrana za"
+   ],
+   "flags": []
+  },
+  {
+   "id": "riba.svjeza",
+   "parent": "meso",
+   "unit": "kg",
+   "inc": [
+    "svjeza riba",
+    "srdela",
+    "oslic",
+    "losos file",
+    "pastrva",
+    "orada",
+    "brancin",
+    "lignje",
+    "kozice",
+    "dagnje"
+   ],
+   "exc": [
+    "konzerva",
+    "pasteta",
+    "hrana za",
+    "ulje",
+    "stapici"
+   ],
+   "flags": []
+  },
+  {
+   "id": "riba.konzerva",
+   "parent": "meso",
+   "unit": "kg",
+   "inc": [
+    "tuna",
+    "sardine",
+    "srdele u ulju",
+    "skusa",
+    "riblja pasteta",
+    "losos konzerva"
+   ],
+   "exc": [
+    "hrana za"
+   ],
+   "flags": []
+  },
+  {
+   "id": "suho.sunka",
+   "parent": "suhomesnato",
+   "unit": "kg",
+   "inc": [
+    "sunka",
+    "sunkarica",
+    "pecenica",
+    "dimljena sunka",
+    "kuhana sunka",
+    "prsut"
+   ],
+   "exc": [
+    "pizza",
+    "sendvic",
+    "tost",
+    "pasteta",
+    "hrana za"
+   ],
+   "flags": []
+  },
+  {
+   "id": "suho.salama",
+   "parent": "suhomesnato",
+   "unit": "kg",
+   "inc": [
+    "salama",
+    "kulen",
+    "kobasica",
+    "cajna",
+    "zimska salama",
+    "slavonska kobasica",
+    "cobanac"
+   ],
+   "exc": [
+    "pizza",
+    "cips",
+    "hrana za"
+   ],
+   "flags": []
+  },
+  {
+   "id": "suho.hrenovke",
+   "parent": "suhomesnato",
+   "unit": "kg",
+   "inc": [
+    "hrenovke",
+    "hrenovka",
+    "safalada",
+    "frankfurter"
+   ],
+   "exc": [
+    "hrana za"
+   ],
+   "flags": []
+  },
+  {
+   "id": "suho.slanina",
+   "parent": "suhomesnato",
+   "unit": "kg",
+   "inc": [
+    "slanina",
+    "panceta",
+    "spek",
+    "bacon"
+   ],
+   "exc": [
+    "cips",
+    "aroma"
+   ],
+   "flags": []
+  },
+  {
+   "id": "suho.pasteta",
+   "parent": "suhomesnato",
+   "unit": "kg",
+   "inc": [
+    "pasteta",
+    "pasteta od",
+    "jetrena",
+    "mesni narezak",
+    "lancmeat",
+    "luncheon"
+   ],
+   "exc": [
+    "riblja",
+    "hrana za"
+   ],
+   "flags": []
+  },
+  {
+   "id": "voce.jabuke",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "jabuka",
+    "jabuke"
+   ],
+   "exc": [
+    "sok",
+    "nektar",
+    "ocat",
+    "kasa",
+    "pire",
+    "cips",
+    "sapun",
+    "gel",
+    "sampon",
+    "caj",
+    "okus",
+    "dzem",
+    "kolac",
+    "strudla",
+    "pita",
+    "sirup",
+    "cider",
+    "rakija",
+    "liker",
+    "bombon",
+    "jogurt",
+    "osvjezivac"
+   ],
+   "flags": []
+  },
+  {
+   "id": "voce.banane",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "banana",
+    "banane"
+   ],
+   "exc": [
+    "cips",
+    "sok",
+    "jogurt",
+    "kasa",
+    "pire",
+    "okus",
+    "sapun",
+    "napitak",
+    "cokolad",
+    "bombon"
+   ],
+   "flags": []
+  },
+  {
+   "id": "voce.agrumi",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "naranca",
+    "narance",
+    "mandarina",
+    "mandarine",
+    "limun",
+    "limuni",
+    "grejp",
+    "limeta",
+    "klementina"
+   ],
+   "exc": [
+    "sok",
+    "nektar",
+    "sirup",
+    "cokolad",
+    "okus",
+    "sapun",
+    "gel",
+    "sampon",
+    "osvjezivac",
+    "deterdzent",
+    "ulje eteri",
+    "caj",
+    "liker",
+    "bombon",
+    "dzem",
+    "marmelada",
+    "korica",
+    "aroma",
+    "jogurt",
+    "sladoled",
+    "napitak",
+    "kolac",
+    "keks",
+    "sredstvo",
+    "tablete",
+    "kapsule",
+    "deo",
+    "kupka",
+    "mirisn",
+    "svijeca",
+    "losion",
+    "pice",
+    "negazirano",
+    "fruc"
+   ],
+   "flags": []
+  },
+  {
+   "id": "voce.bobicasto",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "borovnica",
+    "borovnice",
+    "jagoda",
+    "jagode",
+    "malina",
+    "maline",
+    "kupina",
+    "ribiz",
+    "brusnica"
+   ],
+   "exc": [
+    "sok",
+    "nektar",
+    "jogurt",
+    "skyr",
+    "caj",
+    "dzem",
+    "sirup",
+    "okus",
+    "cokolad",
+    "sapun",
+    "sredstvo",
+    "osvjezivac",
+    "sladoled",
+    "liker",
+    "bombon",
+    "musli",
+    "zitarice",
+    "smrznut",
+    "suseno",
+    "cips",
+    "kolac"
+   ],
+   "flags": []
+  },
+  {
+   "id": "voce.ostalo",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "kruska",
+    "kruske",
+    "grozde",
+    "kivi",
+    "ananas",
+    "mango",
+    "avokado",
+    "breskva",
+    "nektarina",
+    "sljiva",
+    "tresnja",
+    "visnja",
+    "lubenica",
+    "dinja",
+    "smokva",
+    "sipak",
+    "nar",
+    "kaki"
+   ],
+   "exc": [
+    "sok",
+    "dzem",
+    "sirup",
+    "okus",
+    "konzerva",
+    "kompot",
+    "susen",
+    "sapun",
+    "sladoled",
+    "liker",
+    "rakija",
+    "jogurt",
+    "pice",
+    "negazirano",
+    "fruc"
+   ],
+   "flags": []
+  },
+  {
+   "id": "voce.suho",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "suhe sljive",
+    "suhe smokve",
+    "groždice",
+    "grozdice",
+    "susene marelice",
+    "orasi",
+    "ljesnjaci",
+    "bademi",
+    "kikiriki",
+    "indijski orascic",
+    "pistacio",
+    "brazilski orah",
+    "mjesavina orasastih"
+   ],
+   "exc": [
+    "cokolad",
+    "namaz",
+    "maslac",
+    "ulje",
+    "cips"
+   ],
+   "flags": []
+  },
+  {
+   "id": "povrce.krumpir",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "krumpir",
+    "mladi krumpir"
+   ],
+   "exc": [
+    "cips",
+    "pire u prahu",
+    "smrznut",
+    "pomfrit",
+    "kroketi",
+    "njoki",
+    "salata"
+   ],
+   "flags": []
+  },
+  {
+   "id": "povrce.luk",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "crveni luk",
+    "luk crveni",
+    "bijeli luk",
+    "cesnjak",
+    "mladi luk",
+    "poriluk",
+    "ljutika"
+   ],
+   "exc": [
+    "granulirani",
+    "u prahu",
+    "cips",
+    "umak",
+    "prsut",
+    "posip"
+   ],
+   "flags": []
+  },
+  {
+   "id": "povrce.rajcica",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "rajcica",
+    "rajcice",
+    "cherry rajcica",
+    "paradajz"
+   ],
+   "exc": [
+    "pire",
+    "koncentrat",
+    "sok",
+    "umak",
+    "konzerva",
+    "pasirana",
+    "kecap",
+    "susena"
+   ],
+   "flags": []
+  },
+  {
+   "id": "povrce.paprika_svj",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "paprika babura",
+    "paprika svjeza",
+    "crvena paprika svjeza",
+    "zuta paprika",
+    "zelena paprika",
+    "paprika rog"
+   ],
+   "exc": [
+    "mljevena",
+    "slatka mljevena",
+    "ljuta mljevena",
+    "safran",
+    "ajvar",
+    "cips",
+    "umak",
+    "pasta",
+    "punjena",
+    "konzerva",
+    "kiselo"
+   ],
+   "flags": []
+  },
+  {
+   "id": "povrce.krastavci",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "krastavac",
+    "krastavci",
+    "tikvica",
+    "tikvice"
+   ],
+   "exc": [
+    "kiseli",
+    "salata konzerva",
+    "sapun",
+    "maska"
+   ],
+   "flags": []
+  },
+  {
+   "id": "povrce.mrkva",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "mrkva",
+    "cikla",
+    "celer",
+    "persin korijen",
+    "pastrnjak",
+    "rotkvica"
+   ],
+   "exc": [
+    "sok",
+    "juha",
+    "kasa",
+    "pire",
+    "konzerva",
+    "salata",
+    "krem juha"
+   ],
+   "flags": []
+  },
+  {
+   "id": "povrce.lisnato",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "zelena salata",
+    "matovilac",
+    "rikola",
+    "spinat svjezi",
+    "kupus",
+    "kelj",
+    "blitva",
+    "brokula",
+    "cvjetaca",
+    "iceberg"
+   ],
+   "exc": [
+    "kiseli kupus",
+    "smrznut",
+    "konzerva",
+    "salata od tune",
+    "majoneza"
+   ],
+   "flags": []
+  },
+  {
+   "id": "povrce.gljive",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "sampinjoni",
+    "gljive svjeze",
+    "bukovace",
+    "vrganji svjezi"
+   ],
+   "exc": [
+    "konzerva",
+    "juha",
+    "umak",
+    "pasta",
+    "pizza",
+    "kocka",
+    "susene",
+    "mariniran",
+    "tjestenina",
+    "rizoto"
+   ],
+   "flags": []
+  },
+  {
+   "id": "povrce.ostalo",
+   "parent": "voce_povrce",
+   "unit": "kg",
+   "inc": [
+    "patlidzan",
+    "mahune",
+    "grasak svjezi",
+    "kukuruz klip",
+    "bundeva",
+    "djumbir",
+    "cili"
+   ],
+   "exc": [
+    "konzerva",
+    "smrznut",
+    "juha",
+    "krem juha",
+    "umak",
+    "cips",
+    "kasa"
+   ],
+   "flags": []
+  },
+  {
+   "id": "kruh.kruh",
+   "parent": "kruh",
+   "unit": "kg",
+   "inc": [
+    "kruh",
+    "polubijeli kruh",
+    "bijeli kruh",
+    "crni kruh",
+    "integralni kruh",
+    "kukuruzni kruh",
+    "raženi kruh",
+    "kruh tost",
+    "tost kruh",
+    "baguette",
+    "bagel"
+   ],
+   "exc": [
+    "mrvice",
+    "prezle",
+    "krusne mrvice",
+    "sendvic gotov"
+   ],
+   "flags": []
+  },
+  {
+   "id": "kruh.peciva",
+   "parent": "kruh",
+   "unit": "kom",
+   "inc": [
+    "pecivo",
+    "kifla",
+    "kroasan",
+    "croissant",
+    "burek",
+    "pita sa",
+    "strudla",
+    "lisnato tijesto",
+    "perec"
+   ],
+   "exc": [
+    "smrznuto tijesto"
+   ],
+   "flags": []
+  },
+  {
+   "id": "kruh.mrvice",
+   "parent": "kruh",
+   "unit": "kg",
+   "inc": [
+    "krusne mrvice",
+    "prezle",
+    "dvopek",
+    "prepeceni kruh"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "osn.brasno",
+   "parent": "osnovne",
+   "unit": "kg",
+   "inc": [
+    "brasno",
+    "psenicno brasno",
+    "glatko brasno",
+    "ostro brasno",
+    "krupica",
+    "griz"
+   ],
+   "exc": [
+    "mjesavina za kolac",
+    "pizza smjesa",
+    "palacinke smjesa"
+   ],
+   "flags": []
+  },
+  {
+   "id": "osn.secer",
+   "parent": "osnovne",
+   "unit": "kg",
+   "inc": [
+    "secer",
+    "kristal secer",
+    "smedi secer",
+    "secer u prahu",
+    "vanilin secer"
+   ],
+   "exc": [
+    "bez secera",
+    "kocka bombon",
+    "sladilo"
+   ],
+   "flags": []
+  },
+  {
+   "id": "osn.sol",
+   "parent": "osnovne",
+   "unit": "kg",
+   "inc": [
+    "sol morska",
+    "kuhinjska sol",
+    "sol jodirana",
+    "morska sol"
+   ],
+   "exc": [
+    "za perilicu",
+    "za pranje",
+    "za kupanje",
+    "kupka",
+    "sapun",
+    "solarij",
+    "solju",
+    "bez soli",
+    "slani",
+    "soljen"
+   ],
+   "flags": []
+  },
+  {
+   "id": "osn.ulje",
+   "parent": "osnovne",
+   "unit": "l",
+   "inc": [
+    "suncokretovo ulje",
+    "ulje suncokret",
+    "jestivo ulje",
+    "repicino ulje",
+    "ulje za kuhanje",
+    "biljno ulje"
+   ],
+   "exc": [
+    "maslinovo",
+    "motorno",
+    "ulje za tijelo",
+    "ulje za kosu",
+    "eterično",
+    "eterično ulje",
+    "masazu",
+    "sapun",
+    "tuna u ulju",
+    "sardine u ulju",
+    "sonax",
+    "wd-40",
+    "lak"
+   ],
+   "flags": []
+  },
+  {
+   "id": "osn.maslinovo",
+   "parent": "osnovne",
+   "unit": "l",
+   "inc": [
+    "maslinovo ulje",
+    "ekstra djevicansko"
+   ],
+   "exc": [
+    "sapun",
+    "krema",
+    "kozmetik",
+    "tuna",
+    "sardine"
+   ],
+   "flags": []
+  },
+  {
+   "id": "osn.ocat",
+   "parent": "osnovne",
+   "unit": "l",
+   "inc": [
+    "ocat",
+    "aceto",
+    "balzamicni"
+   ],
+   "exc": [
+    "sredstvo za ciscenje",
+    "odstranjivac"
+   ],
+   "flags": []
+  },
+  {
+   "id": "osn.kvasac",
+   "parent": "osnovne",
+   "unit": "kg",
+   "inc": [
+    "kvasac",
+    "prasak za pecivo",
+    "soda bikarbona"
+   ],
+   "exc": [
+    "kozmetik"
+   ],
+   "flags": []
+  },
+  {
+   "id": "osn.mast",
+   "parent": "osnovne",
+   "unit": "kg",
+   "inc": [
+    "svinjska mast",
+    "mast za kuhanje",
+    "kokosova mast",
+    "ghee"
+   ],
+   "exc": [
+    "krema",
+    "kozmetik",
+    "tijelo"
+   ],
+   "flags": []
+  },
+  {
+   "id": "tj.tjestenina",
+   "parent": "tjestenina_riza",
+   "unit": "kg",
+   "inc": [
+    "tjestenina",
+    "spageti",
+    "spaghetti",
+    "penne",
+    "fusilli",
+    "makaroni",
+    "lazanje",
+    "njoki",
+    "tortellini",
+    "rezanci",
+    "svrdlici",
+    "pasta"
+   ],
+   "exc": [
+    "umak za",
+    "pesto",
+    "zubna pasta",
+    "pasta za zube",
+    "pasta za cipele",
+    "gotovo jelo",
+    "salata",
+    "cips",
+    "pasta od paprike",
+    "pasta od rajcice"
+   ],
+   "flags": []
+  },
+  {
+   "id": "tj.riza",
+   "parent": "tjestenina_riza",
+   "unit": "kg",
+   "inc": [
+    "riza",
+    "basmati",
+    "jasmin riza",
+    "riza dugog zrna",
+    "riza okruglog zrna",
+    "arborio",
+    "parboiled"
+   ],
+   "exc": [
+    "cokolad",
+    "napitak",
+    "kreker",
+    "vafl",
+    "puding",
+    "mlijecna riza",
+    "pahuljice",
+    "cips",
+    "krekeri",
+    "mlijeko",
+    "sapun",
+    "krema",
+    "gotovo jelo",
+    "rizoto gotov"
+   ],
+   "flags": []
+  },
+  {
+   "id": "tj.zitarice",
+   "parent": "tjestenina_riza",
+   "unit": "kg",
+   "inc": [
+    "pahuljice",
+    "zobene pahuljice",
+    "musli",
+    "muesli",
+    "corn flakes",
+    "cornflakes",
+    "zitarice za dorucak",
+    "granola",
+    "cokolino"
+   ],
+   "exc": [
+    "pločica",
+    "ploci",
+    "keks",
+    "sapun"
+   ],
+   "flags": []
+  },
+  {
+   "id": "tj.mahunarke",
+   "parent": "tjestenina_riza",
+   "unit": "kg",
+   "inc": [
+    "grah",
+    "leca",
+    "slanutak",
+    "kus kus",
+    "kuskus",
+    "bulgur",
+    "kvinoja",
+    "palenta",
+    "kukuruzna krupica",
+    "heljda",
+    "proso"
+   ],
+   "exc": [
+    "konzerva",
+    "juha",
+    "salata",
+    "cips"
+   ],
+   "flags": []
+  },
+  {
+   "id": "kon.povrce",
+   "parent": "konzerve",
+   "unit": "kg",
+   "inc": [
+    "grah konzerva",
+    "kukuruz konzerva",
+    "grasak konzerva",
+    "kiseli krastavci",
+    "kiseli kupus",
+    "ciklu salata",
+    "cikla salata",
+    "masline",
+    "ajvar",
+    "pelati",
+    "pasirana rajcica",
+    "koncentrat rajcice",
+    "rajcica pire"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "kon.juhe",
+   "parent": "konzerve",
+   "unit": "kg",
+   "inc": [
+    "juha",
+    "krem juha",
+    "temeljac",
+    "kocka za juhu",
+    "juha iz vrecice",
+    "instant juha",
+    "goveđa juha",
+    "pileca juha"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "kon.gotova",
+   "parent": "konzerve",
+   "unit": "kg",
+   "inc": [
+    "gotovo jelo",
+    "gulas",
+    "grah s kobasicom",
+    "sarma",
+    "cufte",
+    "rizoto gotov",
+    "gotova pizza"
+   ],
+   "exc": [
+    "hrana za"
+   ],
+   "flags": []
+  },
+  {
+   "id": "zac.zacini",
+   "parent": "zacini",
+   "unit": "kg",
+   "inc": [
+    "papar",
+    "mljevena paprika",
+    "slatka paprika mljevena",
+    "ljuta paprika mljevena",
+    "paprika mljevena",
+    "safran paprika",
+    "safram",
+    "origano",
+    "bosiljak susen",
+    "lovor",
+    "cimet",
+    "vegeta",
+    "dodatak jelima",
+    "kurkuma",
+    "kumin",
+    "muskatni orascic",
+    "cili u prahu",
+    "granulirani cesnjak",
+    "zacin"
+   ],
+   "exc": [
+    "cips",
+    "kobasica",
+    "salama"
+   ],
+   "flags": []
+  },
+  {
+   "id": "zac.umaci",
+   "parent": "zacini",
+   "unit": "kg",
+   "inc": [
+    "kecap",
+    "ketchup",
+    "majoneza",
+    "senf",
+    "umak",
+    "preljev",
+    "pesto",
+    "tartar",
+    "barbecue",
+    "bbq umak",
+    "soja umak",
+    "sojin umak",
+    "chilli umak",
+    "salsa"
+   ],
+   "exc": [
+    "cips",
+    "sendvic"
+   ],
+   "flags": []
+  },
+  {
+   "id": "zac.pecenje",
+   "parent": "zacini",
+   "unit": "kg",
+   "inc": [
+    "puding",
+    "krema prasak",
+    "slag u prahu",
+    "cokolada za kuhanje",
+    "kakao prah",
+    "kakao za kolace",
+    "vanilija aroma",
+    "aroma za kolace",
+    "posip",
+    "mjesavina za kolac"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "sl.cokolada",
+   "parent": "slatko",
+   "unit": "kg",
+   "inc": [
+    "cokolada",
+    "mlijecna cokolada",
+    "tamna cokolada",
+    "cokoladica"
+   ],
+   "exc": [
+    "cokoladno mlijeko",
+    "napitak",
+    "sapun",
+    "gel",
+    "mirisna",
+    "kolac",
+    "keks"
+   ],
+   "flags": []
+  },
+  {
+   "id": "sl.keksi",
+   "parent": "slatko",
+   "unit": "kg",
+   "inc": [
+    "keks",
+    "keksi",
+    "vafl",
+    "napolitanke",
+    "petit beurre",
+    "kolacici",
+    "biskvit",
+    "cajni kolutici"
+   ],
+   "exc": [
+    "hrana za"
+   ],
+   "flags": []
+  },
+  {
+   "id": "sl.bomboni",
+   "parent": "slatko",
+   "unit": "kg",
+   "inc": [
+    "bomboni",
+    "bombon",
+    "lizalica",
+    "gumeni bomboni",
+    "zvakaca",
+    "zvake",
+    "mentol bomboni"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "sl.cips",
+   "parent": "slatko",
+   "unit": "kg",
+   "inc": [
+    "cips",
+    "smoki",
+    "flips",
+    "stapici",
+    "perece",
+    "kokice",
+    "krekeri",
+    "tortilja cips",
+    "nachos"
+   ],
+   "exc": [
+    "krumpir svjezi",
+    "hrana za"
+   ],
+   "flags": []
+  },
+  {
+   "id": "sl.ploce",
+   "parent": "slatko",
+   "unit": "kg",
+   "inc": [
+    "pločica",
+    "plocica",
+    "proteinska plocica",
+    "musli plocica",
+    "energetska plocica"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "sl.sladoled",
+   "parent": "slatko",
+   "unit": "l",
+   "inc": [
+    "sladoled",
+    "ice cream",
+    "kornet",
+    "sladoledna torta"
+   ],
+   "exc": [
+    "vrhnje za sladoled",
+    "okus sladoleda"
+   ],
+   "flags": []
+  },
+  {
+   "id": "dor.namazi",
+   "parent": "dorucak",
+   "unit": "kg",
+   "inc": [
+    "nutella",
+    "cokoladni namaz",
+    "lino lada",
+    "kikiriki maslac",
+    "ljesnjak namaz",
+    "nocciolata"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "dor.dzem",
+   "parent": "dorucak",
+   "unit": "kg",
+   "inc": [
+    "dzem",
+    "marmelada",
+    "pekmez",
+    "med",
+    "livadni med",
+    "bagremov med"
+   ],
+   "exc": [
+    "medvjed",
+    "medvjedici",
+    "medeni kolac",
+    "sampon",
+    "krema",
+    "sapun",
+    "balzam"
+   ],
+   "flags": []
+  },
+  {
+   "id": "kava.mljevena",
+   "parent": "kava_caj",
+   "unit": "kg",
+   "inc": [
+    "mljevena kava",
+    "kava mljevena",
+    "kava mlj",
+    "kava",
+    "kava za tursku",
+    "turska kava",
+    "kava za dzezvu",
+    "zlatna dzezva",
+    "barcaffe classic",
+    "barcaffe kava",
+    "franck jubilarna",
+    "anamaria kava",
+    "gloria kava",
+    "franck kava",
+    "kava klasik",
+    "crema mljevena"
+   ],
+   "exc": [
+    "zrn",
+    "kapsul",
+    "kapsula",
+    "instant",
+    "3in1",
+    "3 u 1",
+    "cappuccino vrecice",
+    "&go",
+    "ready",
+    "napitak",
+    "to go",
+    "ledena",
+    "sprej",
+    "sonax",
+    "osvjezivac",
+    "miris",
+    "sapun",
+    "gel",
+    "krema",
+    "piling",
+    "svijeca",
+    "liker",
+    "cokolad",
+    "bombon",
+    "keks",
+    "sladoled",
+    "jogurt",
+    "juha"
+   ],
+   "flags": []
+  },
+  {
+   "id": "kava.zrno",
+   "parent": "kava_caj",
+   "unit": "kg",
+   "inc": [
+    "kava u zrnu",
+    "kava zrno",
+    "zrno kava",
+    "espresso zrno",
+    "beans"
+   ],
+   "exc": [
+    "mljevena",
+    "kapsul",
+    "cokolad",
+    "sprej",
+    "sonax",
+    "prelivena"
+   ],
+   "flags": []
+  },
+  {
+   "id": "kava.kapsule",
+   "parent": "kava_caj",
+   "unit": "kom",
+   "inc": [
+    "kapsule",
+    "kapsula",
+    "nespresso",
+    "dolce gusto",
+    "tassimo",
+    "caffitaly",
+    "jastucici kava",
+    "pods"
+   ],
+   "exc": [
+    "deterdzent",
+    "perilica",
+    "tablete za",
+    "pranje"
+   ],
+   "flags": []
+  },
+  {
+   "id": "kava.instant",
+   "parent": "kava_caj",
+   "unit": "kg",
+   "inc": [
+    "instant kava",
+    "nescafe",
+    "3in1",
+    "3 u 1",
+    "cappuccino",
+    "kavni napitak prah",
+    "frapé",
+    "frape",
+    "kava vrecice"
+   ],
+   "exc": [
+    "kapsul",
+    "&go",
+    "to go boca",
+    "limenka"
+   ],
+   "flags": []
+  },
+  {
+   "id": "kava.napitak",
+   "parent": "kava_caj",
+   "unit": "l",
+   "inc": [
+    "&go",
+    "kava to go",
+    "ledena kava",
+    "iced coffee",
+    "kava napitak",
+    "cold brew",
+    "kavni napitak boca",
+    "kava limenka"
+   ],
+   "exc": [
+    "prah",
+    "instant",
+    "kapsul"
+   ],
+   "flags": []
+  },
+  {
+   "id": "kava.zamjena",
+   "parent": "kava_caj",
+   "unit": "kg",
+   "inc": [
+    "divka",
+    "cikorija",
+    "kavovina",
+    "zitna kava",
+    "inka"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "caj.caj",
+   "parent": "kava_caj",
+   "unit": "kom",
+   "inc": [
+    "caj",
+    "cajevi",
+    "vrecice caja",
+    "sumsko voce caj",
+    "kamilica",
+    "menta caj",
+    "crni caj",
+    "zeleni caj",
+    "ledeni caj prah"
+   ],
+   "exc": [
+    "ledeni caj napitak",
+    "ice tea boca",
+    "cajni kolutici",
+    "sapun",
+    "sampon",
+    "drvo cajevca"
+   ],
+   "flags": []
+  },
+  {
+   "id": "pice.voda",
+   "parent": "pica",
+   "unit": "l",
+   "inc": [
+    "voda",
+    "prirodna mineralna voda",
+    "izvorska voda",
+    "gazirana voda",
+    "negazirana voda",
+    "jamnica",
+    "jana",
+    "studena"
+   ],
+   "exc": [
+    "tonik",
+    "sok",
+    "okus",
+    "toaletna voda",
+    "micelarna",
+    "voda za glacanje",
+    "destilirana",
+    "kolonjska",
+    "voda za usta",
+    "vodica"
+   ],
+   "flags": []
+  },
+  {
+   "id": "pice.sok",
+   "parent": "pica",
+   "unit": "l",
+   "inc": [
+    "sok",
+    "nektar",
+    "100% sok",
+    "sok od naranca",
+    "sok od naranče",
+    "sok jabuka",
+    "multivitamin sok",
+    "cijedeni sok"
+   ],
+   "exc": [
+    "sok za kosu",
+    "sapun",
+    "nektarina"
+   ],
+   "flags": []
+  },
+  {
+   "id": "pice.gazirano",
+   "parent": "pica",
+   "unit": "l",
+   "inc": [
+    "coca-cola",
+    "coca cola",
+    "pepsi",
+    "fanta",
+    "sprite",
+    "cockta",
+    "gazirani sok",
+    "tonik",
+    "gazirano pice",
+    "schweppes",
+    "ora"
+   ],
+   "exc": [
+    "okus",
+    "bombon"
+   ],
+   "flags": []
+  },
+  {
+   "id": "pice.ledeni_caj",
+   "parent": "pica",
+   "unit": "l",
+   "inc": [
+    "ledeni caj",
+    "ice tea",
+    "nestea",
+    "fuze tea"
+   ],
+   "exc": [
+    "prah",
+    "vrecice"
+   ],
+   "flags": []
+  },
+  {
+   "id": "pice.energetska",
+   "parent": "pica",
+   "unit": "l",
+   "inc": [
+    "energetsko pice",
+    "red bull",
+    "monster",
+    "burn",
+    "powerade",
+    "isostar",
+    "izotonik"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "pice.sirup",
+   "parent": "pica",
+   "unit": "l",
+   "inc": [
+    "sirup",
+    "sirup za razrjedivanje",
+    "bazga sirup"
+   ],
+   "exc": [
+    "za kasalj",
+    "ljekovit",
+    "kasalj"
+   ],
+   "flags": []
+  },
+  {
+   "id": "alk.pivo",
+   "parent": "alkohol",
+   "unit": "l",
+   "inc": [
+    "pivo",
+    "lager",
+    "ozujsko",
+    "karlovacko",
+    "pan pivo",
+    "radler",
+    "svijetlo pivo",
+    "tamno pivo",
+    "craft beer"
+   ],
+   "exc": [
+    "bezalkoholno pivo",
+    "sampon"
+   ],
+   "flags": []
+  },
+  {
+   "id": "alk.pivo_bez",
+   "parent": "alkohol",
+   "unit": "l",
+   "inc": [
+    "bezalkoholno pivo",
+    "pivo 0.0",
+    "alcohol free"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "alk.vino",
+   "parent": "alkohol",
+   "unit": "l",
+   "inc": [
+    "vino",
+    "grasevina",
+    "malvazija",
+    "plavac",
+    "merlot",
+    "cabernet",
+    "frankovka",
+    "pjenusac",
+    "prosek",
+    "rose vino",
+    "crno vino",
+    "bijelo vino"
+   ],
+   "exc": [
+    "ocat",
+    "sapun",
+    "vinski ocat"
+   ],
+   "flags": []
+  },
+  {
+   "id": "alk.zestoko",
+   "parent": "alkohol",
+   "unit": "l",
+   "inc": [
+    "rakija",
+    "travarica",
+    "sljivovica",
+    "viljamovka",
+    "vodka",
+    "votka",
+    "gin",
+    "rum",
+    "whisky",
+    "viski",
+    "liker",
+    "pelinkovac",
+    "jägermeister",
+    "jagermeister",
+    "konjak",
+    "brandy"
+   ],
+   "exc": [
+    "bombon",
+    "cokolad",
+    "aroma"
+   ],
+   "flags": []
+  },
+  {
+   "id": "smr.povrce",
+   "parent": "smrznuto",
+   "unit": "kg",
+   "inc": [
+    "smrznut grasak",
+    "smrznuto povrce",
+    "smrznuta mjesavina",
+    "smrznuto voce",
+    "smrznute jagode",
+    "smrznuti spinat"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "smr.krumpir",
+   "parent": "smrznuto",
+   "unit": "kg",
+   "inc": [
+    "pomfrit",
+    "kroketi",
+    "smrznuti krumpir",
+    "wedges"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "smr.pizza",
+   "parent": "smrznuto",
+   "unit": "kg",
+   "inc": [
+    "smrznuta pizza",
+    "pizza smrznuta",
+    "smrznuto tijesto",
+    "lisnato tijesto smrznuto",
+    "smrznuti burek",
+    "smrznute palacinke"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "smr.riba_meso",
+   "parent": "smrznuto",
+   "unit": "kg",
+   "inc": [
+    "riblji stapici",
+    "smrznuti oslic",
+    "smrznute lignje",
+    "smrznute kozice",
+    "smrznuti pileci",
+    "nuggets",
+    "smrznuti cevapi"
+   ],
+   "exc": [
+    "hrana za"
+   ],
+   "flags": []
+  },
+  {
+   "id": "dj.pelene",
+   "parent": "djeca",
+   "unit": "kom",
+   "inc": [
+    "pelene",
+    "pelena",
+    "pampers",
+    "huggies",
+    "babylove pelene",
+    "gaćice pelene",
+    "pants"
+   ],
+   "exc": [
+    "ulosci",
+    "inkontinencij",
+    "za odrasle"
+   ],
+   "flags": []
+  },
+  {
+   "id": "dj.maramice",
+   "parent": "djeca",
+   "unit": "kom",
+   "inc": [
+    "vlazne maramice",
+    "vlazne maramice za bebe",
+    "baby wipes",
+    "maramice za bebe"
+   ],
+   "exc": [
+    "toaletni papir",
+    "papirnate maramice"
+   ],
+   "flags": []
+  },
+  {
+   "id": "dj.hrana",
+   "parent": "djeca",
+   "unit": "kg",
+   "inc": [
+    "djecja hrana",
+    "kasica",
+    "djecja kasica",
+    "pocetna formula",
+    "mlijeko za dojencad",
+    "adaptirano mlijeko",
+    "bebi",
+    "hipp",
+    "frutek",
+    "aptamil",
+    "bebivita",
+    "nutrilon",
+    "humana"
+   ],
+   "exc": [
+    "sampon",
+    "kupka",
+    "krema",
+    "pelene"
+   ],
+   "flags": []
+  },
+  {
+   "id": "dj.njega",
+   "parent": "djeca",
+   "unit": "kom",
+   "inc": [
+    "djecji sampon",
+    "djecja kupka",
+    "krema za bebe",
+    "krema protiv pelenskog",
+    "bebi ulje",
+    "bebi puder"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "hig.toaletni_papir",
+   "parent": "higijena",
+   "unit": "kom",
+   "inc": [
+    "toaletni papir",
+    "wc papir",
+    "toalet papir",
+    "toal. papir",
+    "toal papir"
+   ],
+   "exc": [
+    "vlazni",
+    "vlazan",
+    "vlazni toaletni",
+    "moist",
+    "maramice",
+    "za kemijski",
+    "kemijski wc",
+    "campingaz",
+    "spremnik",
+    "drzac",
+    "stalak",
+    "osvjezivac"
+   ],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "hig.vlazni_tp",
+   "parent": "higijena",
+   "unit": "kom",
+   "inc": [
+    "vlazni toaletni papir",
+    "vlazni toalet papir",
+    "vlazni toal",
+    "vlažni toaletni",
+    "toaletni papir vlazni",
+    "moist toilet"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "hig.maramice",
+   "parent": "higijena",
+   "unit": "kom",
+   "inc": [
+    "papirnate maramice",
+    "maramice za nos",
+    "kuhinjski rucnici",
+    "papirnati rucnici",
+    "ubrus",
+    "salvete"
+   ],
+   "exc": [
+    "vlazne"
+   ],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "hig.sapun",
+   "parent": "higijena",
+   "unit": "l",
+   "inc": [
+    "sapun",
+    "tekuci sapun",
+    "gel za tusiranje",
+    "kupka",
+    "tusiranje"
+   ],
+   "exc": [
+    "sapunica za perilicu"
+   ],
+   "flags": [
+    "non_food",
+    "scented"
+   ]
+  },
+  {
+   "id": "hig.sampon",
+   "parent": "higijena",
+   "unit": "l",
+   "inc": [
+    "sampon",
+    "regenerator",
+    "balzam za kosu",
+    "maska za kosu"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food",
+    "scented"
+   ]
+  },
+  {
+   "id": "hig.zubi",
+   "parent": "higijena",
+   "unit": "kom",
+   "inc": [
+    "pasta za zube",
+    "zubna pasta",
+    "cetkica za zube",
+    "vodica za usta",
+    "konac za zube"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "hig.deo",
+   "parent": "higijena",
+   "unit": "kom",
+   "inc": [
+    "dezodorans",
+    "deo sprej",
+    "deo roll",
+    "antiperspirant"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food",
+    "scented"
+   ]
+  },
+  {
+   "id": "hig.brijanje",
+   "parent": "higijena",
+   "unit": "kom",
+   "inc": [
+    "brijac",
+    "britvice",
+    "pjena za brijanje",
+    "gel za brijanje",
+    "depilacij",
+    "vosak trake"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "hig.ulosci",
+   "parent": "higijena",
+   "unit": "kom",
+   "inc": [
+    "ulosci",
+    "dnevni ulosci",
+    "tamponi",
+    "higijenski ulosci",
+    "inkontinencij"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "koz.lice",
+   "parent": "kozmetika",
+   "unit": "kom",
+   "inc": [
+    "krema za lice",
+    "micelarna voda",
+    "tonik za lice",
+    "serum",
+    "maska za lice",
+    "cistac lica"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food",
+    "scented"
+   ]
+  },
+  {
+   "id": "koz.tijelo",
+   "parent": "kozmetika",
+   "unit": "kom",
+   "inc": [
+    "losion za tijelo",
+    "krema za ruke",
+    "krema za tijelo",
+    "ulje za tijelo",
+    "piling"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food",
+    "scented"
+   ]
+  },
+  {
+   "id": "koz.sunce",
+   "parent": "kozmetika",
+   "unit": "kom",
+   "inc": [
+    "zastita od sunca",
+    "spf",
+    "krema za suncanje",
+    "nakon suncanja"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "koz.makeup",
+   "parent": "kozmetika",
+   "unit": "kom",
+   "inc": [
+    "ruz",
+    "maskara",
+    "puder",
+    "lak za nokte",
+    "boja za kosu",
+    "lak za kosu",
+    "gel za kosu",
+    "pjena za kosu"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "cis.deterdzent_rublje",
+   "parent": "ciscenje",
+   "unit": "pranje",
+   "inc": [
+    "deterdzent za rublje",
+    "prasak za ves",
+    "prasak za pranje",
+    "tekuci deterdzent",
+    "gel za pranje rublja",
+    "kapsule za pranje",
+    "ariel",
+    "persil",
+    "faks",
+    "bonux",
+    "tide",
+    "rubel"
+   ],
+   "exc": [
+    "posude",
+    "sudje",
+    "suđe",
+    "perilicu posuđa"
+   ],
+   "flags": [
+    "non_food",
+    "scented"
+   ]
+  },
+  {
+   "id": "cis.omeksivac",
+   "parent": "ciscenje",
+   "unit": "pranje",
+   "inc": [
+    "omeksivac",
+    "lenor",
+    "silan",
+    "ornel"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food",
+    "scented"
+   ]
+  },
+  {
+   "id": "cis.posude_rucno",
+   "parent": "ciscenje",
+   "unit": "l",
+   "inc": [
+    "deterdzent za posude",
+    "deterdzent za suđe",
+    "sredstvo za pranje posuda",
+    "jar",
+    "pur",
+    "fairy"
+   ],
+   "exc": [
+    "perilic",
+    "tablete",
+    "kapsule"
+   ],
+   "flags": [
+    "non_food",
+    "scented"
+   ]
+  },
+  {
+   "id": "cis.posude_stroj",
+   "parent": "ciscenje",
+   "unit": "kom",
+   "inc": [
+    "tablete za perilicu posuda",
+    "tablete za suđericu",
+    "tablete za sudjericu",
+    "kapsule za perilicu posuda",
+    "finish",
+    "somat",
+    "sol za perilicu",
+    "sjajilo za perilicu"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "cis.kupaonica",
+   "parent": "ciscenje",
+   "unit": "l",
+   "inc": [
+    "wc sredstvo",
+    "sredstvo za wc",
+    "domestos",
+    "odstranjivac kamenca",
+    "sredstvo za kupaonicu",
+    "wc gel",
+    "wc blok",
+    "wc osvjezivac"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food",
+    "scented"
+   ]
+  },
+  {
+   "id": "cis.univerzalno",
+   "parent": "ciscenje",
+   "unit": "l",
+   "inc": [
+    "univerzalno sredstvo",
+    "sredstvo za ciscenje",
+    "sredstvo za podove",
+    "sredstvo za staklo",
+    "ajax",
+    "cif",
+    "krema za ciscenje",
+    "izbjeljivac",
+    "varikina",
+    "dezinficijens"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food",
+    "scented"
+   ]
+  },
+  {
+   "id": "cis.osvjezivaci",
+   "parent": "ciscenje",
+   "unit": "kom",
+   "inc": [
+    "osvjezivac",
+    "osvjezivac prostora",
+    "mirisni stapici",
+    "mirisna svijeca",
+    "osvjezivac za auto",
+    "sonax",
+    "auto miris",
+    "mirisna jelka"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food",
+    "scented"
+   ]
+  },
+  {
+   "id": "cis.pribor",
+   "parent": "ciscenje",
+   "unit": "kom",
+   "inc": [
+    "spuzva",
+    "spuzvice",
+    "krpa",
+    "krpe",
+    "mop",
+    "metla",
+    "rukavice gumene",
+    "vrece za smece",
+    "vrećice za smeće"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "kuc.folije",
+   "parent": "kucanstvo",
+   "unit": "m",
+   "inc": [
+    "alu folija",
+    "aluminijska folija",
+    "prozirna folija",
+    "papir za pecenje",
+    "vrecice za zamrzavanje",
+    "vrecice za sendvic"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "kuc.baterije",
+   "parent": "kucanstvo",
+   "unit": "kom",
+   "inc": [
+    "baterije",
+    "baterija aa",
+    "baterija aaa",
+    "zarulja",
+    "led zarulja"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "kuc.auto",
+   "parent": "kucanstvo",
+   "unit": "kom",
+   "inc": [
+    "auto kozmetika",
+    "tekucina za staklo",
+    "antifriz",
+    "motorno ulje",
+    "sampon za auto",
+    "wd-40"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "kuc.ostalo",
+   "parent": "kucanstvo",
+   "unit": "kom",
+   "inc": [
+    "svijece",
+    "cacakalice",
+    "upaljac",
+    "sibice",
+    "vrecice",
+    "tanjuri jednokratni",
+    "case jednokratne"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "ljub.psi",
+   "parent": "ljubimci",
+   "unit": "kg",
+   "inc": [
+    "hrana za pse",
+    "pas hrana",
+    "pedigree",
+    "dog food",
+    "pseci"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "ljub.macke",
+   "parent": "ljubimci",
+   "unit": "kg",
+   "inc": [
+    "hrana za macke",
+    "macja hrana",
+    "whiskas",
+    "felix",
+    "cat food",
+    "posip za macke"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "ljub.ostalo",
+   "parent": "ljubimci",
+   "unit": "kom",
+   "inc": [
+    "hrana za ptice",
+    "hrana za ribice",
+    "glodavce",
+    "igracka za psa"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "ostalo.duhan",
+   "parent": "ostalo",
+   "unit": "kom",
+   "inc": [
+    "cigarete",
+    "cigareta",
+    "duhan",
+    "cigarice"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "ostalo.tisak",
+   "parent": "ostalo",
+   "unit": "kom",
+   "inc": [
+    "novine",
+    "casopis",
+    "tisak",
+    "knjiga",
+    "cestitke"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "ostalo.bonovi",
+   "parent": "ostalo",
+   "unit": "kom",
+   "inc": [
+    "bon",
+    "bonovi",
+    "voucher",
+    "poklon kartica"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "ostalo.igracke",
+   "parent": "ostalo",
+   "unit": "kom",
+   "inc": [
+    "igracka",
+    "igracke",
+    "lego",
+    "playmobil"
+   ],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "ostalo",
+   "parent": "ostalo",
+   "unit": "kom",
+   "inc": [],
+   "exc": [],
+   "flags": [
+    "non_food"
+   ]
+  },
+  {
+   "id": "osn.sladila",
+   "parent": "osnovne",
+   "unit": "kg",
+   "inc": [
+    "sladilo",
+    "aspartam",
+    "stevia",
+    "sacharim"
+   ],
+   "exc": [],
+   "flags": []
+  },
+  {
+   "id": "osn.vitamini",
+   "parent": "osnovne",
+   "unit": "kom",
+   "inc": [
+    "vitamini",
+    "vitamin",
+    "dodaci prehrani",
+    "suplementi"
+   ],
+   "exc": [],
+   "flags": []
+  }
+ ]
+}
