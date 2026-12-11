@@ -1,0 +1,38 @@
+# Croatian diacritic restoration table for display names (RC7-C1, cjena-crawler#293).
+# Core rows ported from web lib/display-name.ts DIACRITIC_RESTORE (production-proven).
+# Additional high-confidence food/grocery words reviewed by a Claude lane + Terra (2026-12-11).
+# ASCII spelling -> correct diacritic form. Uncertain rows omitted (no invention).
+ascii	correct
+leca	leća
+lece	leće
+rajcica	rajčica
+rajcice	rajčice
+secer	šećer
+prsut	pršut
+cips	čips
+voce	voće
+cokolada	čokolada
+cokoladni	čokoladni
+cokoladica	čokoladica
+sunka	šunka
+brasno	brašno
+riza	riža
+caj	čaj
+kolac	kolač
+kolaci	kolači
+grasak	grašak
+sljiva	šljiva
+sljive	šljive
+kruska	kruška
+kruske	kruške
+zitarice	žitarice
+zacin	začin
+zacini	začini
+dzem	džem
+mlijecni	mliječni
+sampon	šampon
+deterdzent	deterdžent
+omeksivac	omekšivač
+ljesnjak	lješnjak
+cesnjak	češnjak
+grozdje	grožđe
