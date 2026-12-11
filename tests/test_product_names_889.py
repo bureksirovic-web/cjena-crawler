@@ -14,6 +14,7 @@ from scripts.product_display_names import (
     build_display_names,
     load_abbreviations,
 )
+from service.product_names_tables import DEFAULT_DATA_DIR, load_tables
 from service.routers import v2
 
 
@@ -24,9 +25,20 @@ async def _stream(rows):
 
 @pytest.fixture
 def dictionary():
+    # Re-pinned for RC7-T1b (#295): the reviewed tables live in
+    # service/data/hr/ now (loaded by service.product_names_tables). The
+    # content is identical to the old scripts/abbrev_hr.tsv, so every #889
+    # expectation below is a behavior pin that the new tables are drop-in.
     return load_abbreviations(
-        Path(__file__).resolve().parents[1] / "scripts/abbrev_hr.tsv"
+        Path(__file__).resolve().parents[1] / "service/data/hr/abbrev_hr.tsv"
     )
+
+
+def test_889_dictionary_is_exactly_the_reviewed_service_table(dictionary):
+    # Re-pin guard (#295): the fixture dictionary equals the table the
+    # service loader reads — any divergence between the old script path and
+    # the reviewed service tables fails here, not silently in output.
+    assert dictionary == dict(load_tables(DEFAULT_DATA_DIR).abbrev)
 
 
 def _listing(product_id, name, *, ean=None, brand=None, chain="spar"):
