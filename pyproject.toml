@@ -16,6 +16,13 @@ dependencies = [
     # dep-bump-report.md for the measured 403->401 blocker at >=0.122.
     "fastapi[standard]>=0.133,<0.137",
     "httpx>=0.28.1",
+    # #314: hunspell zero-result spelling suggestions. A C extension linking
+    # the system libhunspell, so the image/CI need libhunspell-dev at build
+    # and libhunspell at runtime (added to Dockerfile + ci.yml). The binding
+    # is imported lazily (service/spelling_suggestions.py) and degrades to
+    # "no suggestions" if the dictionary/binding is absent, so a missing
+    # libhunspell never breaks a search request.
+    "hunspell>=0.5.5",
     "lxml>=5.4.0",
     "openpyxl>=3.1.5",
     # issue #388 (epic #306): thumbnail generation for the photo store
@@ -26,6 +33,17 @@ dependencies = [
     "pydantic>=2.11.4",
     "python-dotenv>=1.1.0",
     "uvicorn>=0.34.2",
+]
+
+[project.optional-dependencies]
+# #314: CLASSLA is the OFFLINE lemmatiser used only by the nightly batch
+# (scripts/backfill_name_lemmas.py); it is NEVER imported in the request
+# path, so the API image stays lean (no torch). Install with:
+#   uv sync --extra lemmas
+# Models live outside the repo (rig: /mnt/e/cjena/opendata/wordtools/
+# classla_resources/); point CLASSLA_RESOURCES_DIR at them.
+lemmas = [
+    "classla>=2.2.3,<3",
 ]
 
 [dependency-groups]
@@ -61,6 +79,16 @@ testpaths = ["tests", "ops"]
 # Found 2026-12-07 while PR #15 CI failed on formatting only.
 line-length = 88
 target-version = "py313"
+
+[tool.ty.rules]
+# The #314 backfill script imports the optional heavy lemmatisers (torch,
+# classla) behind the `lemmas` extra. CI lints with `uv sync --dev` (no
+# extra), so those imports are genuinely unresolved there and the blanket
+# `# type: ignore` does real work; a dev box with `--extra lemmas` resolves
+# them, making the same ignore look "unused". The rule only misfires for
+# this optional-import pattern, so suppress it repo-wide rather than drop
+# ignores CI needs. Found 2026-12-11 while getting `ty check` green locally.
+unused-type-ignore-comment = "ignore"
 
 [tool.uv]
 # Supply-chain hardening (cjena-hr#587): rolling 7-day cooling-off window —

@@ -107,7 +107,14 @@ jobs:
         shell: powershell
 
       - name: Install dependencies
-        run: uv sync --dev
+        # #314: hunspell is a C extension linking the system libhunspell; it
+        # builds from sdist (no cp313 wheel), so the runner needs the dev
+        # headers before `uv sync --dev` compiles it. Verified 2026-12-11 that
+        # a clean python:3.13-slim + libhunspell-dev builds hunspell==0.5.5.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libhunspell-dev
+          uv sync --dev
 
       - name: Lint with ruff
         run: uv run ruff check --output-format github

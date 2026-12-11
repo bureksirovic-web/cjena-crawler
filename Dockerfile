@@ -19,12 +19,17 @@ ENV PYTHONUNBUFFERED=1 \
     LC_ALL=C.UTF-8
 
 # Install system dependencies
+# libhunspell-dev (#314): the hunspell C extension builds against it and the
+# runtime needs libhunspell.so. build-essential is already present for the
+# extension's compile step.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     curl \
     unzip \
     ca-certificates \
     tzdata \
+    libhunspell-dev \
+    libhunspell-1.7-0 \
     && ln -snf /usr/share/zoneinfo/$TZ /etc/localtime \
     && echo $TZ > /etc/timezone \
     && rm -rf /var/lib/apt/lists/* \

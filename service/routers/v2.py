@@ -54,6 +54,7 @@ import math
 import re
 import time
 from collections import OrderedDict
+from collections.abc import Mapping, Sequence
 from ipaddress import IPv4Address, IPv6Address, ip_address
 import unicodedata
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
@@ -118,6 +119,8 @@ from service.search_relevance import (
     staple_name_patterns,
     word_patterns,
 )
+from service import lemma_lookup as _lemma_lookup
+from service.spelling_suggestions import suggestions as _spelling_suggestions
 
 # cjena-crawler #45: the unit-price semantics ("EUR per base unit of the family"),
 # the unit-token -> family table and the per-family plausible pack-size range
@@ -2313,6 +2316,8 @@ def _search_match_sql(
     basket_patterns: tuple[str, str] | None,
     ranked: bool,
     exclude_products: bool = False,
+    lemma_lookup: Mapping[str, Sequence[str]] | None = None,
+    listing_lemmas: bool = False,
     intent: CategoryIntent | None = None,
 ) -> tuple[str, list[Any]]:
     """Build the candidate query shared by single and batched search."""
@@ -2367,7 +2372,7 @@ def _search_match_sql(
             if rules.anchor == "napitak":
                 args[0] = f"{rules.anchor} {fold_name(q.split()[0])}"
             tier = "3"
-        elif ranked and (patterns := word_patterns(q)):
+        elif ranked and (patterns := word_patterns(q, lemma_lookup=lemma_lookup)):
             name_matches = []
             category_matches = []
             indexed_matches = []
@@ -2389,6 +2394,33 @@ def _search_match_sql(
                 "(" + (" OR " if staple_head else " AND ").join(indexed_matches) + ")"
             )
             predicate = f"({predicate} OR {indexed_match} OR {category_match})"
+            # #314: listing-side lemma match via the stored name_lemmas (GIN).
+            # The offline CLASSLA run lemmatised every listing name; a query
+            # then also finds listings whose name lemmatises to the same lemma
+            # (query "jogurt" finds "JOGURTA"). Additive OR branch, skipped
+            # entirely when the listing table is absent or no query token
+            # resolves to a lemma, so those queries keep the byte-identical
+            # pre-#314 predicate.
+            if lemma_lookup and listing_lemmas:
+                # A surface may carry MULTIPLE lemmas (Luna review FIX
+                # round 8, PR #396): collect every lemma of every query
+                # token, not just one.
+                query_lemmas = sorted(
+                    {
+                        lemma
+                        for w in fold_name(q).split()
+                        if w.isalpha() and w in lemma_lookup
+                        for lemma in lemma_lookup[w]
+                    }
+                )
+                if query_lemmas:
+                    args.append(query_lemmas)
+                    predicate = (
+                        f"({predicate} OR EXISTS ("
+                        f"SELECT 1 FROM public.product_name_lemmas l"
+                        f" WHERE l.chain_product_id = cp.id"
+                        f" AND l.name_lemmas @> ${len(args)}::text[]))"
+                    )
             preferred = name_match
             if query_folded in _TOMATO_FORMS:
                 preferred += f" AND {name_expr} !~ '\\m({_TOMATO_OTHER_WORDS})'"
@@ -2594,6 +2626,8 @@ async def _search_matched_product_ids(
     basket_patterns: tuple[str, str] | None = None,
     exclude_product_ids: list[int] | None = None,
     relevance: dict[int, int] | None = None,
+    lemma_lookup: Mapping[str, Sequence[str]] | None = None,
+    listing_lemmas: bool = False,
     intent: CategoryIntent | None = None,
 ) -> list[tuple[int, float]]:
     """Rank one match mode, using only eligible chain listings in a store scope."""
@@ -2608,6 +2642,8 @@ async def _search_matched_product_ids(
         basket_patterns=basket_patterns,
         ranked=relevance is not None,
         exclude_products=bool(exclude_product_ids),
+        lemma_lookup=lemma_lookup,
+        listing_lemmas=listing_lemmas,
         intent=intent,
     )
     if store_ids is not None:
@@ -3851,6 +3887,12 @@ async def search_products(
         )
         chain_ids = [r["id"] for r in rows]
     query = q.strip()
+    # #314: resolve query tokens to lemmas through the offline CLASSLA run's
+    # lookup table. Cached per process; degrades to the repo's reviewed
+    # inflection pairs when the table is absent, so a search never fails on
+    # a missing table and keeps the pre-#314 behaviour.
+    lemma_lookup = await _lemma_lookup.ensure_loaded(_v2db())
+    listing_lemmas = _lemma_lookup.listings_ready()
     intent = category_intent(query) if settings.search_category_intent else None
     rules = intent.rules if intent else listing_rules(query)
     intent_options = {"intent": intent} if intent else {}
@@ -3908,6 +3950,8 @@ async def search_products(
                 price_date=effective_date,
                 include_unavailable=include_unavailable,
                 relevance=relevance,
+                lemma_lookup=lemma_lookup,
+                listing_lemmas=listing_lemmas,
                 **intent_options,
             )
         except QueryCanceledError:
@@ -3931,6 +3975,8 @@ async def search_products(
                         include_unavailable=include_unavailable,
                         exclude_product_ids=list(local_ids),
                         relevance=relevance,
+                        lemma_lookup=lemma_lookup,
+                        listing_lemmas=listing_lemmas,
                         **intent_options,
                     )
             except QueryCanceledError:
@@ -3994,6 +4040,15 @@ async def search_products(
         # Additive key, present ONLY on a degraded search (cjena-hr#822):
         # normal responses stay byte-identical to the pre-#822 shape.
         body["degraded"] = True
+    if not products:
+        # #314: spelling suggestions ONLY on the zero-result path — never a
+        # silent rewrite, and never consulted when results exist (so real
+        # searches pay no dictionary latency). Additive key: a client that
+        # does not know it is unaffected; the UI renders "Jeste li mislili"
+        # from these candidate strings (labels stay in the web repo).
+        spelling = _spelling_suggestions(query)
+        if spelling:
+            body["suggestions"] = spelling
     if town is not None:
         body.update(store_meta)
     return body
