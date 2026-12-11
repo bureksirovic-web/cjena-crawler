@@ -207,8 +207,14 @@ def test_packet_has_version_stamp() -> None:
 
 
 def decisions_for(accepted: int, rejected: int, st: str = "konzum|x") -> list[dict]:
-    out = [{"stratum": st, "accepted": True} for _ in range(accepted)]
-    out += [{"stratum": st, "accepted": False} for _ in range(rejected)]
+    out = [
+        {"stratum": st, "accepted": True, "identity": f"acc-{i}"}
+        for i in range(accepted)
+    ]
+    out += [
+        {"stratum": st, "accepted": False, "identity": f"rej-{i}"}
+        for i in range(rejected)
+    ]
     return out
 
 
@@ -241,9 +247,9 @@ def test_gate_rejected_items_never_publish() -> None:
 def test_gate_keeps_publishable_and_nonpublishable_strata_apart() -> None:
     """One stratum at 100 %, one at 50 %: only the first publishes."""
     dec = [
-        {"stratum": "konzum|x", "accepted": True},
-        {"stratum": "spar|y", "accepted": True},
-        {"stratum": "spar|y", "accepted": False},
+        {"stratum": "konzum|x", "accepted": True, "identity": "k-1"},
+        {"stratum": "spar|y", "accepted": True, "identity": "s-1"},
+        {"stratum": "spar|y", "accepted": False, "identity": "s-2"},
     ]
     result = gate(dec)
     assert list(result) == ["konzum|x"]
@@ -255,15 +261,19 @@ def test_gate_voids_approval_when_artifact_bytes_changed() -> None:
     VOID — it counts as not accepted (98 accepted but 1 voided approval
     in a 100-item stratum = 98 % → publishes; the voided item is not in
     the publishable output)."""
-    dec = [{"stratum": "konzum|x", "accepted": True} for _ in range(98)]
+    dec = [
+        {"stratum": "konzum|x", "accepted": True, "identity": f"acc-{i}"}
+        for i in range(98)
+    ]
     dec.append(
         {
             "stratum": "konzum|x",
             "accepted": True,
+            "identity": "voided-1",
             "bound_sha256": "a" * 64,  # approved against old bytes
         }
     )
-    dec.append({"stratum": "konzum|x", "accepted": False})
+    dec.append({"stratum": "konzum|x", "accepted": False, "identity": "rej-1"})
     # 98 valid accepts + 1 voided + 1 rejected = 98/100 reviewed with a
     # VALID approval -> exactly 98 % -> publishes, and the voided item is
     # not in the publishable output.
@@ -278,17 +288,21 @@ def test_gate_voids_self_reported_digest_pair() -> None:
     match EACH OTHER but differ from the trusted packet digest must be
     VOIDED — otherwise an approval survives a changed artifact by simply
     supplying the new digest in both fields."""
-    dec = [{"stratum": "konzum|x", "accepted": True} for _ in range(97)]
+    dec = [
+        {"stratum": "konzum|x", "accepted": True, "identity": f"acc-{i}"}
+        for i in range(97)
+    ]
     dec.append(
         {
             "stratum": "konzum|x",
             "accepted": True,
+            "identity": "selfreport-1",
             "bound_sha256": "a" * 64,  # self-reported pair, matches itself
             "artifact_sha256": "a" * 64,  # but NOT the trusted packet digest
         }
     )
-    dec.append({"stratum": "konzum|x", "accepted": False})
-    dec.append({"stratum": "konzum|x", "accepted": False})
+    dec.append({"stratum": "konzum|x", "accepted": False, "identity": "rej-1"})
+    dec.append({"stratum": "konzum|x", "accepted": False, "identity": "rej-2"})
     # 97 valid + 1 voided self-report + 2 rejected = 97/100 < 98 % -> no publish.
     assert gate(dec, packet_sha256="b" * 64) == {}
     # Positive control: the SAME bound decision with bound == trusted
@@ -304,20 +318,73 @@ def test_gate_bound_approval_without_trusted_digest_voids() -> None:
     """[B25] fail-closed: a bound approval whose trusted packet digest
     was never supplied to ``gate`` cannot be verified -> VOID (the
     operator must pass the packet's sha256)."""
-    dec = [{"stratum": "s|x", "accepted": True} for _ in range(97)]
-    dec.append({"stratum": "s|x", "accepted": True, "bound_sha256": "c" * 64})
-    dec.append({"stratum": "s|x", "accepted": False})
-    dec.append({"stratum": "s|x", "accepted": False})
+    dec = [
+        {"stratum": "s|x", "accepted": True, "identity": f"acc-{i}"} for i in range(97)
+    ]
+    dec.append(
+        {
+            "stratum": "s|x",
+            "accepted": True,
+            "identity": "bound-1",
+            "bound_sha256": "c" * 64,
+        }
+    )
+    dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
+    dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-2"})
     assert gate(dec) == {}  # no packet_sha256 -> the bound approval voids
 
 
 def test_gate_unbound_legacy_approvals_still_stand() -> None:
     """Decisions with NO binding fields at all (legacy) are not voided —
     only a bound-but-unverifiable or bound-and-mismatched approval is."""
-    dec = [{"stratum": "s|x", "accepted": True} for _ in range(98)]
-    dec.append({"stratum": "s|x", "accepted": False})
+    dec = [
+        {"stratum": "s|x", "accepted": True, "identity": f"acc-{i}"} for i in range(98)
+    ]
+    dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
     assert list(gate(dec)) == ["s|x"]
 
 
 def test_gate_empty_input_publishes_nothing() -> None:
     assert gate([]) == {}
+
+
+def test_gate_rejects_duplicate_item_identity() -> None:
+    """Luna finding on #394 (head cf32138): ``gate`` must require DISTINCT
+    reviewed items. A duplicated accepted decision inflates the rate:
+    49 accepted decisions of which TWO are the same item + 1 rejected =
+    49/50 = 98 % under a naive count — but only 48 distinct items were
+    reviewed (48 accepted / 49 distinct = 97.96 % < 98 %). Duplicates
+    must be rejected before the rate is calculated."""
+    dec = [
+        {"stratum": "s|x", "accepted": True, "identity": "dup-item"} for _ in range(2)
+    ]
+    dec += [
+        {"stratum": "s|x", "accepted": True, "identity": f"item-{i}"} for i in range(47)
+    ]
+    dec.append({"stratum": "s|x", "accepted": False, "identity": "rej-1"})
+    # Naive count would be 49/50 = 98 % -> publish. With distinct-item
+    # checking: ValueError (duplicate identity), never a publish.
+    with pytest.raises(ValueError):
+        gate(dec)
+
+
+def test_gate_requires_item_identity_on_every_decision() -> None:
+    """A decision without an item identity cannot be checked for
+    distinctness — fail-closed: ValueError, never a silent count."""
+    with pytest.raises(ValueError):
+        gate([{"stratum": "s|x", "accepted": True}])
+    with pytest.raises(ValueError):
+        gate([{"stratum": "s|x", "accepted": True, "identity": "  "}])
+
+
+def test_gate_duplicate_across_strata_is_allowed() -> None:
+    """Uniqueness is per stratum: the same identity in two DIFFERENT
+    strata is two distinct reviews and must not raise (both strata at
+    100 % accepted publish)."""
+    dec = [
+        {"stratum": "a|x", "accepted": True, "identity": "shared"},
+        {"stratum": "b|y", "accepted": True, "identity": "shared"},
+    ]
+    result = gate(dec)
+    assert list(result) == ["a|x", "b|y"]
+    assert all(len(v) == 1 for v in result.values())

@@ -54,13 +54,15 @@ Malformed entries raise ``ValueError`` — fail-closed, never silently
 dropped.
 
 ``decisions`` is an iterable of mappings with ``stratum`` (the
-``"chain|category"`` key :func:`make_packet` emits) and a boolean
-``accepted``. Amendment [B25] binding (Luna finding 1 on #394): a
-decision may carry ``bound_sha256`` — the digest of the packet artifact
-its approval was granted against. :func:`gate` takes the TRUSTED packet
-digest (``packet_sha256``) and voids any bound decision whose digest
-differs from it, or when no trusted digest was supplied (fail-closed).
-The decision's own fields are never trusted as the binding target.
+``"chain|category"`` key :func:`make_packet` emits), a boolean
+``accepted`` and a non-empty ``identity`` (the reviewed item's key,
+unique within a stratum — Luna finding on #394). Amendment [B25] binding
+(Luna finding 1 on #394): a decision may carry ``bound_sha256`` — the
+digest of the packet artifact its approval was granted against.
+:func:`gate` takes the TRUSTED packet digest (``packet_sha256``) and
+voids any bound decision whose digest differs from it, or when no
+trusted digest was supplied (fail-closed). The decision's own fields are
+never trusted as the binding target.
 """
 
 from __future__ import annotations
@@ -414,6 +416,17 @@ def gate(
 ) -> dict[str, list[dict[str, Any]]]:
     """The ≥98 % stratum publish gate.
 
+    Every decision MUST carry a non-empty ``identity`` (the reviewed
+    item's key) and identities MUST be unique WITHIN a stratum (Luna
+    finding on #394, head cf32138): a duplicated accepted decision would
+    otherwise inflate the rate — e.g. 49 accepted decisions of which two
+    are the same item plus 1 rejected reads as 49/50 = 98 % under a naive
+    count, while only 48 distinct items were reviewed (97.96 % < 98 %).
+    A missing identity or a duplicate inside one stratum raises
+    ``ValueError`` — duplicates are rejected BEFORE the rate is
+    calculated, never silently counted. The same identity in two
+    DIFFERENT strata is two distinct reviews and is allowed.
+
     ``packet_sha256`` is the TRUSTED digest of the review packet the
     decisions were made against (``Packet.sha256``). Amendment [B25]
     (Luna finding 1 on #394): every ``bound_sha256`` decision is compared
@@ -438,17 +451,32 @@ def gate(
             f"packet_sha256 must be a non-empty string or null, got {packet_sha256!r}"
         )
     grouped: dict[str, list[dict[str, Any]]] = {}
+    seen: dict[str, set[str]] = {}
     for index, decision in enumerate(decisions):
         if not isinstance(decision, Mapping):
             raise ValueError(f"decision #{index} is not a mapping: {decision!r}")
         stratum = decision.get("stratum")
         if not isinstance(stratum, str) or not stratum.strip():
             raise ValueError(f"decision #{index}: stratum must be a non-empty string")
+        identity = decision.get("identity")
+        if not isinstance(identity, str) or not identity.strip():
+            raise ValueError(
+                f"decision #{index}: identity must be a non-empty string — "
+                "every decision must identify the reviewed item"
+            )
         accepted = decision.get("accepted")
         if not isinstance(accepted, bool):
             raise ValueError(
                 f"decision #{index}: accepted must be a boolean, got {accepted!r}"
             )
+        identities = seen.setdefault(stratum, set())
+        if identity in identities:
+            raise ValueError(
+                f"decision #{index}: duplicate identity {identity!r} in "
+                f"stratum {stratum!r} — decisions must be DISTINCT reviewed "
+                "items; duplicates are rejected before the rate is calculated"
+            )
+        identities.add(identity)
         grouped.setdefault(stratum, []).append(dict(decision))
 
     publishable: dict[str, list[dict[str, Any]]] = {}
