@@ -60,8 +60,26 @@ already filed as **#413** (S3). Outside this lane's globs — not touched.
 
 ## PR / CI
 
-- PR: _pending lane-done_
-- CI: _pending_
+- **PR:** https://github.com/bureksirovic-web/necesrazbojnice-crawler/pull/414 — head `a7ef76f` (this lane's only commit), base `main`.
+  Body (fixed by orchestrator, correct repo refs): starts `Fixes #403` (bare number resolves in the
+  PR's own repo = bureksirovic-web/necesrazbojnice-crawler) + `Part of #305` (AI-0 epic) + `Refs #265`
+  (RC2), with the commit list and the proving command `pytest tests/test_taxonomy.py`.
+- **CI run:** 48835672357 on head a7ef76f3 — gitleaks **pass** (17 s), pip-audit **pass** (58 s),
+  build (3.13, ubuntu-24.04) _in progress at report time_. Local replication of the CI jobs before
+  push: ruff check + ruff format --check + ty all green on owned files; gitleaks 8.30.1 (CI pin,
+  checksum-verified) with the CI's ref-pruning + ignore file exits 0 on this head; the DB-backed
+  suite passes except the pre-existing #413 failure above (skips in CI).
+
+### Note: orchestrator stash-pop left conflicts in this worktree (not lane damage)
+
+After the lane commit, a `git stash pop` was attempted in this worktree (orchestrator action; not
+part of this lane) and conflicted on 5 files outside this lane's globs
+(`.github/workflows/gitleaksignore`, `CHANGELOG.md`, `service/routers/v2.py`,
+`tests/test_search_relevance_rc2.py`, `tests/test_town_offers_264.py` — index status UU/AA,
+`AUTO_MERGE` present). The lane commit `a7ef76f` and the pushed PR are unaffected (the conflicts
+are working-tree/index state only). Both stash entries remain intact in the shared ref
+(`stash@{0}` WIP on rc7-t2-296, `stash@{1}` WIP on sol-986). The lane report update below was
+committed path-spec-only over that state.
 
 ## Blockers
 
