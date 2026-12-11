@@ -1,0 +1,97 @@
+# CAT-6 (#408): folded query -> reviewed taxonomy leaf intent.
+#
+# This is data only. CAT-7 owns applying an intent to search results. Query
+# keys and taxonomy phrases are lower-case and diacritic-folded so consumers
+# can use the same lookup after normalising user input.
+version: 1
+provenance:
+  taxonomy:
+    source: categories-20261211/taxonomy.yaml
+    sha256: 480ea1b79631ef66a554c23283d9b767de6bc5838bca3a4bc949add4a65d3125
+    version: 1
+    derivation: lemma_to_leaf is the checked-in audited snapshot of reviewed taxonomy inc phrases
+  available_query_sources:
+    - artifact: real-user-sweep-20261210/cohort-rc2.json
+      query_count: 14
+    - artifact: evidence/search-golden-225/golden.py
+      query_count: 23
+    - artifact: real-user-sweep-20261210/fixtures-hr1502-dakovo.json
+      query_count: 3
+    - artifact: real-user-sweep-20261210/fixtures-hr1568-dakovo.json
+      query_count: 1
+  top_500_status: blocked_missing_source_export
+  follow_up_issue: "#415"
+
+queries:
+  kava:
+    leaf_ids: [kava.mljevena, kava.zrno, kava.kapsule, kava.instant]
+  kava to go:
+    leaf_ids: [kava.mljevena, kava.zrno, kava.kapsule, kava.instant, kava.napitak]
+  to go kava:
+    leaf_ids: [kava.mljevena, kava.zrno, kava.kapsule, kava.instant, kava.napitak]
+  ledena kava:
+    leaf_ids: [kava.mljevena, kava.zrno, kava.kapsule, kava.instant, kava.napitak]
+  kava ledena:
+    leaf_ids: [kava.mljevena, kava.zrno, kava.kapsule, kava.instant, kava.napitak]
+  toaletni papir:
+    leaf_ids: [hig.toaletni_papir]
+  skyr borovnica:
+    leaf_ids: [skyr]
+    variant: borovnica
+  zobeni napitak:
+    leaf_ids: [mlijeko.biljno]
+  riza:
+    leaf_ids: [tj.riza]
+  naranca:
+    leaf_ids: [voce.agrumi]
+  narance:
+    leaf_ids: [voce.agrumi]
+  mlijeko:
+    leaf_ids: [mlijeko.svjeze, mlijeko.trajno, mlijeko.bez_laktoze]
+
+# Each key is a folded phrase from taxonomy.yaml's `inc` list. Retaining the
+# source phrase makes the generated mapping auditable until CAT-1's taxonomy
+# loader becomes available on this branch.
+lemma_to_leaf:
+  kava:
+    leaf_id: kava.mljevena
+    taxonomy_include: kava
+  kava u zrnu:
+    leaf_id: kava.zrno
+    taxonomy_include: kava u zrnu
+  kapsule:
+    leaf_id: kava.kapsule
+    taxonomy_include: kapsule
+  kapsula:
+    leaf_id: kava.kapsule
+    taxonomy_include: kapsula
+  instant kava:
+    leaf_id: kava.instant
+    taxonomy_include: instant kava
+  toaletni papir:
+    leaf_id: hig.toaletni_papir
+    taxonomy_include: toaletni papir
+  skyr:
+    leaf_id: skyr
+    taxonomy_include: skyr
+  zobeni napitak:
+    leaf_id: mlijeko.biljno
+    taxonomy_include: zobeni napitak
+  riza:
+    leaf_id: tj.riza
+    taxonomy_include: riza
+  naranca:
+    leaf_id: voce.agrumi
+    taxonomy_include: naranca
+  narance:
+    leaf_id: voce.agrumi
+    taxonomy_include: narance
+  mlijeko:
+    leaf_id: mlijeko.svjeze
+    taxonomy_include: mlijeko
+  trajno mlijeko:
+    leaf_id: mlijeko.trajno
+    taxonomy_include: trajno mlijeko
+  mlijeko bez laktoze:
+    leaf_id: mlijeko.bez_laktoze
+    taxonomy_include: mlijeko bez laktoze
