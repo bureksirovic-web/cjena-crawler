@@ -20,9 +20,7 @@ from crawler.store.primapharme import PrimapharmeCrawler
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "primapharme" / "brodarice.xml"
 
 # The real file name as linked from the index page (?prikazi=<file>)
-FILE_NAME = (
-    "28285339387_Ljekarna_Put-Brodarice-6_10_Roba_001_20261211_0757.xml"
-)
+FILE_NAME = "28285339387_Ljekarna_Put-Brodarice-6_10_Roba_001_20261211_0757.xml"
 # The file itself is served at the plain path, not through ?prikazi=
 FILE_URL = f"https://primapharme.hr/sidrene_cijene/{FILE_NAME}"
 
@@ -163,9 +161,11 @@ def test_barcode_precedence_and_chain_fallback(crawler):
     # Barkod "03859891468027" is a valid 14-digit code and is kept as published
     assert product.barcode == "03859891468027"
 
-    xml2 = FIXTURE.read_bytes().replace(
-        b"<Barkod>03859891468027</Barkod>", b"<Barkod>12345</Barkod>"
-    ).replace(b"<EanBarkod>3859891468027</EanBarkod>", b"")
+    xml2 = (
+        FIXTURE.read_bytes()
+        .replace(b"<Barkod>03859891468027</Barkod>", b"<Barkod>12345</Barkod>")
+        .replace(b"<EanBarkod>3859891468027</EanBarkod>", b"")
+    )
     parsed2 = crawler.parse_xml(xml2, store)
     assert parsed2 is not None
     assert parsed2.items[0].barcode == "primapharme:1114913"
