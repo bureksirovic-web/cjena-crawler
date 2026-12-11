@@ -58,6 +58,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import math
 import re
 import subprocess
 import uuid
@@ -329,6 +330,71 @@ def _validate_product(proposal: Any) -> str | None:
         return "pack must be an object"
     if not isinstance(proposal["variant"], dict):
         return "variant must be an object"
+    # Luna FIX (#330 follow-up): validate the INNER pack/variant fields
+    # against the schema — required keys present, no extra keys
+    # (additionalProperties: false), and value types per the schema.
+    # Without this, pack={"qty": "abc"} (wrong type), pack={} (missing
+    # required key) or pack={..., "extra": 1} (extra key) would pass as
+    # "proposed". Same for variant.
+    reason = _validate_nested("pack", proposal["pack"], _SCHEMA["properties"]["pack"])
+    if reason is not None:
+        return reason
+    return _validate_nested(
+        "variant", proposal["variant"], _SCHEMA["properties"]["variant"]
+    )
+
+
+def _type_ok(value: Any, allowed: list[str]) -> bool:
+    """JSON-Schema type check for one value. ``bool`` is never an ``integer``
+    (JSON Schema treats booleans as distinct from numbers), and a finite
+    number satisfies ``number`` but never ``integer`` unless integral."""
+    for t in allowed:
+        if t == "string" and isinstance(value, str):
+            return True
+        if t == "boolean" and isinstance(value, bool):
+            return True
+        if t == "integer":
+            if isinstance(value, bool):
+                return False
+            if isinstance(value, int):
+                return True
+            if isinstance(value, float) and value.is_integer():
+                return True
+        if t == "number":
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                continue
+            if not math.isfinite(float(value)):
+                continue
+            return True
+        if t == "null" and value is None:
+            return True
+    return False
+
+
+def _validate_nested(field: str, obj: Any, subschema: dict[str, Any]) -> str | None:
+    """Validate one nested object against its subschema: required keys,
+    no extra keys, and per-key value types. Returns the quarantine reason
+    or None."""
+    required = subschema.get("required", [])
+    props = subschema.get("properties", {})
+    missing = [key for key in required if key not in obj]
+    if missing:
+        return f"{field}: missing required keys: {missing}"
+    extra = [key for key in obj if key not in props]
+    if extra:
+        return f"{field}: unexpected keys: {extra}"
+    for key, value in obj.items():
+        sub = props[key]
+        allowed = sub.get("type", [])
+        if isinstance(allowed, str):
+            allowed = [allowed]
+        if "enum" in sub and value not in sub["enum"]:
+            return f"{field}.{key}: value {value!r} not in enum {sub['enum']!r}"
+        if not _type_ok(value, allowed):
+            return (
+                f"{field}.{key}: value {value!r} has type "
+                f"{type(value).__name__}, expected one of {allowed}"
+            )
     return None
 
 

@@ -542,6 +542,90 @@ def test_confidence_out_of_range_is_quarantined(
     assert summary["quarantined"] == 1
 
 
+# Luna FIX (#330 follow-up): pack/variant inner fields must be validated
+# against the schema, not just "is this a dict".
+@pytest.mark.parametrize(
+    ("pack", "variant", "reason_part"),
+    [
+        # pack.qty wrongly typed (string instead of number|null).
+        ({"qty": "abc", "unit": "l", "multipack": None}, None, "qty"),
+        # pack missing a required key.
+        ({"qty": 1.0, "unit": "l"}, None, "missing"),
+        # pack with an extra key (additionalProperties: false).
+        ({"qty": 1.0, "unit": "l", "multipack": None, "extra": 1}, None, "extra"),
+        # pack.unit wrongly typed (number instead of string|null).
+        ({"qty": 1.0, "unit": 5, "multipack": None}, None, "unit"),
+        # pack.multipack wrongly typed (bool is not an int).
+        ({"qty": 1.0, "unit": "l", "multipack": True}, None, "multipack"),
+        # variant with a wrong type (fat_pct as string).
+        (
+            None,
+            {
+                "fat_pct": "2.8",
+                "uht": True,
+                "size": None,
+                "count": None,
+                "washes": None,
+                "sheets": None,
+                "pieces": None,
+            },
+            "fat_pct",
+        ),
+        # variant missing a required key.
+        (
+            None,
+            {
+                "fat_pct": 2.8,
+                "uht": True,
+                "size": None,
+                "count": None,
+                "washes": None,
+                "sheets": None,
+            },
+            "missing",
+        ),
+        # variant with an extra key.
+        (
+            None,
+            {
+                "fat_pct": 2.8,
+                "uht": True,
+                "size": None,
+                "count": None,
+                "washes": None,
+                "sheets": None,
+                "pieces": None,
+                "extra": 1,
+            },
+            "extra",
+        ),
+    ],
+)
+def test_invalid_pack_or_variant_is_quarantined(
+    engine: FakeEngine,
+    tmp_path: Path,
+    open_gate: None,
+    pack: dict[str, Any] | None,
+    variant: dict[str, Any] | None,
+    reason_part: str,
+) -> None:
+    proposal = dict(VALID_PROPOSAL)
+    if pack is not None:
+        proposal["pack"] = pack
+    if variant is not None:
+        proposal["variant"] = variant
+    engine.content = json.dumps(proposal, ensure_ascii=False)
+    summary = asyncio.run(
+        enrich_batch.run([make_row()], tmp_path / "cache", 4, base_url=engine.base_url)
+    )
+    assert summary["quarantined"] == 1
+    assert summary["proposed"] == 0
+    rec = read_cache(tmp_path / "cache")[0]
+    assert rec["status"] == "quarantined"
+    assert rec["review_status"] == "quarantined"
+    assert reason_part in rec["reason"]
+
+
 def test_search_exclusions_preserved_on_valid_proposal(
     engine: FakeEngine, open_gate: None
 ) -> None:
