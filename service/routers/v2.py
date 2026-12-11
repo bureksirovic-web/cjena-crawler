@@ -4242,8 +4242,22 @@ async def basket(
     )
     nearby = scope.nearby or {}
     nearby_ids = dict.fromkeys(row["store_id"] for row in nearby_prices)
+    if nearby_ids:
+        # cjena-crawler#273 (RC1-T1b): the gap scan above prices nearby stores
+        # ONLY for the globally missing EANs, so a nearby store that carries
+        # the whole basket joined stores[] looking incomplete. Once a nearby
+        # store joins, fetch the latest price for ALL requested EANs there in
+        # ONE batched query; complete/total/ranking are computed from that
+        # full set. The partial gap-scan rows for these stores are a subset
+        # of the full fetch, so they are replaced, not appended.
+        joined_ids = list(nearby_ids)
+        full_nearby_prices = await _latest_prices(
+            list(ean_by_cp.keys()), today, joined_ids, include_unavailable
+        )
+        price_rows = [
+            row for row in price_rows if row["store_id"] not in nearby_ids
+        ] + full_nearby_prices
     store_rows.extend(nearby[sid] for sid in nearby_ids)
-    price_rows.extend(nearby_prices)
     locations = nearby | scope.stores
     if not store_rows:
         return {
