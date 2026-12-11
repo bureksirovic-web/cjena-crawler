@@ -228,7 +228,10 @@ def test_signature_with_placeholder_neto_keeps_name_division(client_factory):
     # same signature and are PINNED to divide by the name token
     # (test_pack_size_482.py::test_pivac_egg_card_245). The feed's
     # ONE-PIECE statement is the discriminator — a placeholder fraction is
-    # not one.
+    # not one. This is a RETAIL (konzum) measured row: the #482/#173
+    # name-first doctrine trusts the name token, so the division stands and
+    # unit_price_min publishes. (#801's placeholder fail-closed is scoped to
+    # the pivac supplier feed, not retail rows — see _scale_unproven.)
     db = _egg_db(unit_price=RAW_PRICE, quantity="0,2")
     row = _detail(client_factory(db), EAN)["chains"][0]
     assert row["base_quantity"] == pytest.approx(10)
