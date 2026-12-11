@@ -174,8 +174,17 @@ def test_search_and_basket_preserve_offer_provenance(offers_api):
         "nearby",
         "Punitovci",
     )
-    assert by_store["punitovci"]["items"][1]["price"] is None
-    assert basket["ranking"] == []
+    # cjena-crawler#273 (RC1-T1b): a nearby store that joined stores[] is
+    # priced for EVERY requested EAN, not only the globally missing ones.
+    # Punitovci carries both oils (OIL 1.99 + LOCAL_OIL 0.49), so it is
+    # complete, totals 2.48 and wins the ranking.
+    local = by_store["punitovci"]["items"][1]
+    assert local["price"] == pytest.approx(0.49)
+    assert (local["offer_scope"], local["town_name"]) == ("nearby", "Punitovci")
+    assert by_store["punitovci"]["complete"] is True
+    assert by_store["punitovci"]["total"] == pytest.approx(2.48)
+    assert [row["store_code"] for row in basket["ranking"]] == ["punitovci"]
+    assert basket["cheapest"]["store_code"] == "punitovci"
 
 
 def test_legacy_storeless_ring_remains(offers_api):
