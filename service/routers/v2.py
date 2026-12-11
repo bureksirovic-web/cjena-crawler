@@ -4206,15 +4206,17 @@ _PHOTO_MEDIA_TYPES = {
 }
 
 
-async def _photo_licence(ean: str, source: str) -> str:
-    """Attribution string for a stored photo, read from product_photo.
+async def _photo_licence(ean: str, source: str) -> str | None:
+    """Attribution string for a stored photo, or None when it is not indexed.
 
-    The photo route streams the file from PHOTO_ROOT, but the licence (and
-    its version) lives in the product_photo row written at fetch time from
-    the image's ACTUAL source metadata. Falls back to :func:`license_for` —
-    the versionless base for OFF — when there is no row or the DB is
-    unreachable, so a photo always serves with a correct attribution and
-    never a fabricated version (Luna FIX round 5, PR #395 finding 1).
+    The photo route streams the file from PHOTO_ROOT, but a file on disk is
+    not provenance: product_photo must have a row for (ean, source) — the
+    row is written at fetch time from the image's ACTUAL source metadata
+    (Luna FIX round 8, PR #395 finding 1). No row, or the DB unreachable so
+    provenance cannot be confirmed, returns None and the route 404s. When
+    the row EXISTS but carries no licence, fall back to :func:`license_for`
+    — the versionless base for OFF — never a fabricated version (Luna FIX
+    round 5, PR #395 finding 1).
     """
     try:
         row = await _v2db().fetchrow(
@@ -4222,11 +4224,11 @@ async def _photo_licence(ean: str, source: str) -> str:
             ean,
             source,
         )
-        if row is not None and row["licence"]:
-            return row["licence"]
-    except Exception:  # noqa: BLE001 - attribution must never break the photo
-        pass
-    return license_for(source)
+    except Exception:  # noqa: BLE001 - no confirmed row, no serve
+        return None
+    if row is None:
+        return None
+    return row["licence"] or license_for(source)
 
 
 @router.get(
@@ -4247,10 +4249,13 @@ async def product_photo(
     size (Luna FIX round 3, PR #395 finding 1): size=thumb uses
     crawler.store.photo_store.find_stored_thumb (per-source thumbs, OFF
     preferred) and size=full uses find_stored_photo (OFF preferred). 404
-    when no photo is stored for the EAN. The attribution (X-Photo-Licence)
-    is read from the product_photo row, so the licence version stored from
-    the image's actual metadata travels with the photo (Luna FIX round 5,
-    PR #395 finding 1). Photos are fetched and indexed by the shared helper
+    when no photo is stored for the EAN. A file on disk alone is not enough
+    to serve (Luna FIX round 8, PR #395 finding 1): product_photo must have
+    a row for the selected source — the indexed provenance written at fetch
+    time — or the route 404s. The attribution (X-Photo-Licence) is read
+    from that row, so the licence version stored from the image's actual
+    metadata travels with the photo (Luna FIX round 5, PR #395 finding 1).
+    Photos are fetched and indexed by the shared helper
     (crawler/store/photo_store.py); the web display on cards/search rows is
     hr#1392.
     """
@@ -4272,6 +4277,11 @@ async def product_photo(
     # BOTH sizes.
     source = path.parent.name
     licence = await _photo_licence(key, source)
+    if licence is None:
+        # Luna FIX round 8: file on disk but no product_photo row (or the DB
+        # is unreachable, so the row cannot be confirmed) — not indexed
+        # provenance, do not serve it publicly.
+        raise HTTPException(status_code=404, detail=f"No indexed photo for EAN {ean}")
     media_type = _PHOTO_MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
     return FileResponse(
         path,

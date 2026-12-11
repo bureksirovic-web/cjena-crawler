@@ -548,8 +548,9 @@ def test_ddl_in_psql_module_and_migration_agree():
 
 class _StubPhotoDB:
     """Minimal async stand-in for the v2 pool used by the photo route's
-    licence lookup. ``licence`` is what a product_photo row would return;
-    None means "no row" (the route then falls back to license_for(source))."""
+    product_photo lookup. ``licence`` is what a product_photo row would
+    return; None means "no row" (Luna round 8: the route 404s), "" means a
+    row with no licence (the route falls back to license_for(source))."""
 
     def __init__(self, licence: str | None = None):
         self.licence = licence
@@ -566,8 +567,9 @@ def api_client(monkeypatch, tmp_path):
 
     Follows tests/test_api_basket_plan.py: the limiter is patched for
     headroom and settings are patched before the router is mounted. The
-    photo route streams files from PHOTO_ROOT but reads the licence string
-    from product_photo, so the v2 pool is stubbed (no real DB needed).
+    photo route streams files from PHOTO_ROOT but serves them only with an
+    indexed product_photo row (Luna round 8), so the v2 pool is stubbed
+    with a default row (no real DB needed).
     """
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
@@ -578,7 +580,7 @@ def api_client(monkeypatch, tmp_path):
 
     monkeypatch.setattr(v2mod, "_limiter", SlidingWindowRateLimiter(1_000_000))
     monkeypatch.setattr(settings, "photo_root", str(tmp_path))
-    monkeypatch.setattr(v2mod, "_v2db", lambda: _StubPhotoDB())
+    monkeypatch.setattr(v2mod, "_v2db", lambda: _StubPhotoDB(OFF_IMAGE_LICENSE))
     app = FastAPI()
     app.include_router(v2mod.router, prefix="/v2")
     return TestClient(app)
@@ -1058,11 +1060,17 @@ def test_photo_api_exposes_licence_header(api_client, tmp_path, monkeypatch):
     assert r.headers.get("x-photo-licence") == custom
 
 
-def test_photo_api_licence_header_falls_back_without_db_row(api_client, tmp_path):
-    """No product_photo row (or DB unreachable) -> the route still serves the
-    photo and falls back to the versionless base licence, never a fabricated
-    version."""
+def test_photo_api_licence_header_falls_back_when_row_has_no_licence(
+    api_client, tmp_path, monkeypatch
+):
+    """The round-5 fallback still works when the DB row EXISTS: a row with
+    no licence falls back to the versionless base licence, never a
+    fabricated version. (Round 8: no row at all is now a 404 — see
+    test_photo_api_404_when_no_db_row.)"""
+    import service.routers.v2 as v2mod
+
     _seed_thumb(tmp_path, EAN)
+    monkeypatch.setattr(v2mod, "_v2db", lambda: _StubPhotoDB(""))  # row, no licence
     r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "thumb"})
     assert r.status_code == 200, r.text
     assert r.headers.get("x-photo-licence") == OFF_IMAGE_LICENSE
@@ -1151,3 +1159,38 @@ def test_fetch_replace_prunes_only_same_ean_and_source(tmp_path):
     assert not (tmp_path / OFF_SOURCE / f"{EAN}.jpg").exists()
     assert other_file.is_file(), "pruned another EAN's file"
     assert chain_file.is_file(), "pruned another source's file"
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX round 8 (PR #395): a file on disk is not provenance. The photo
+# route served ANY file matching the EAN under PHOTO_ROOT even with no
+# product_photo row — no indexed provenance, no licence. The route must
+# require a matching DB row for the selected source before serving and
+# return 404 when it is absent.
+# ---------------------------------------------------------------------------
+
+
+def test_photo_api_404_when_no_db_row(api_client, tmp_path, monkeypatch):
+    """A stored file with NO product_photo row has no indexed provenance:
+    the route returns 404, not 200 (Luna round-8 finding)."""
+    import service.routers.v2 as v2mod
+
+    _seed_thumb(tmp_path, EAN)
+    monkeypatch.setattr(v2mod, "_v2db", lambda: _StubPhotoDB(None))  # no row
+    r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "thumb"})
+    assert r.status_code == 404, r.text
+
+
+def test_photo_api_404_when_db_unreachable(api_client, tmp_path, monkeypatch):
+    """DB unreachable -> the route cannot confirm a row, so it fails closed
+    with 404 instead of serving an unindexed file."""
+    import service.routers.v2 as v2mod
+
+    class _BoomDB:
+        async def fetchrow(self, query: str, *args: object) -> None:
+            raise RuntimeError("db unreachable")
+
+    _seed_thumb(tmp_path, EAN)
+    monkeypatch.setattr(v2mod, "_v2db", lambda: _BoomDB())
+    r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "thumb"})
+    assert r.status_code == 404, r.text
