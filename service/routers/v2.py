@@ -2556,6 +2556,29 @@ def _nearby_row_rank(
     )
 
 
+def _nearby_merge_rank(
+    stores: dict[int, dict[str, Any]], row: dict[str, Any]
+) -> tuple[Any, ...]:
+    """The endpoint's price-selection rule for the radius/widened MERGE.
+
+    Luna FIX (PR #371, round 6, finding 1): the merge of the radius and the
+    municipality-widened hits must select the CHEAPER price — the endpoint's
+    price-selection rule (cjena-crawler#36 ``_cheapest_price_rows`` ranks by
+    ``eff_price``) — NOT the #272 distance-first scan order that
+    :func:`_nearby_row_rank` uses. A farther adjacent store with a lower
+    price must win over a nearer radius store with a higher price. Ties on
+    price fall back to the existing #272 order (distance, then ids) so the
+    result stays deterministic. ``_nearby_row_rank`` is left as-is (it still
+    drives the per-batch scan); this rule is only used for the merge.
+    """
+    return (
+        row["eff_price"],
+        stores[row["store_id"]]["distance_m"],
+        row["store_id"],
+        row["chain_product_id"],
+    )
+
+
 async def _scan_missing_price_batches(
     candidates: list[dict[str, Any]],
     pending: list[Any],
@@ -2654,12 +2677,15 @@ async def _nearby_prices_for_missing(
     # candidates are scanned for the SAME requested listings as the radius
     # scan (Luna FIX round 5: a product that already carries a radius offer
     # must still be compared against adjacent-municipality prices, so a
-    # better nearby price is not missed), and the two result sets are merged
-    # under the EXISTING price-selection rule (:func:`_nearby_row_rank`, the
-    # #272 distance-first rank) — no ranking semantics change. When the
-    # artifact is absent/unreadable/malformed the widened list is empty and
-    # this is today's behaviour exactly (no regression — pinned by
-    # tests/test_osm_wiring_313.py).
+    # better nearby price is not missed). The two result sets are merged
+    # under the endpoint's price-selection rule (:func:`_nearby_merge_rank`,
+    # cheapest price wins — Luna FIX round 6, finding 1), so a farther
+    # adjacent store with a lower price is not kept behind a nearer, more
+    # expensive radius offer. Widened stores already in the radius cache are
+    # dropped before registration/scanning (Luna FIX round 6, finding 2) so
+    # no store is scanned twice. When the artifact is absent/unreadable/
+    # malformed the widened list is empty and this is today's behaviour
+    # exactly (no regression — pinned by tests/test_osm_wiring_313.py).
     widened = await _municipality_widened_candidates(scope)
     # Luna FIX (PR #371, second verdict): filter the widened rows by the
     # town's own scope stores and the request's chain codes BEFORE they
@@ -2668,11 +2694,15 @@ async def _nearby_prices_for_missing(
     # would use: if the DB returns other-chain rows (the in-SQL chain
     # filter ignored, or the candidate guard regressed), an other-chain
     # (or town-scope) row could otherwise supply a wrong chain's price.
-    # Same filter the radius path applies to its candidates.
+    # Same filter the radius path applies to its candidates. Luna FIX round
+    # 6, finding 2: ALSO drop rows whose store_id is already in the radius
+    # cache (`stores`) — otherwise such a store is registered twice and
+    # scanned twice, duplicating/distorting the candidate set.
     widened = [
         row
         for row in widened
         if row["store_id"] not in scope.stores
+        and row["store_id"] not in stores
         and (scope.chain_codes is None or row["chain_code"] in scope.chain_codes)
     ]
     if widened:
@@ -2692,15 +2722,18 @@ async def _nearby_prices_for_missing(
             stores,
         )
         if widened_hits:
-            # Merge under the existing selection rule: per EAN key the
-            # better-ranked row wins (distance first, #272); the radius hit
-            # is kept unless the widened set ranks better.
+            # Merge under the endpoint's price-selection rule
+            # (:func:`_nearby_merge_rank`): per EAN key the CHEAPER row wins
+            # (Luna FIX round 6, finding 1 — distance is only a tie-break),
+            # so a farther adjacent store with a lower price replaces a
+            # nearer, more expensive radius offer.
             best: dict[Any, dict[str, Any]] = {}
             for row in nearest + widened_hits:
                 key = key_by_listing[row["chain_product_id"]]
                 current = best.get(key)
                 if current is None or (
-                    _nearby_row_rank(stores, row) < _nearby_row_rank(stores, current)
+                    _nearby_merge_rank(stores, row)
+                    < _nearby_merge_rank(stores, current)
                 ):
                     best[key] = row
             nearest = list(best.values())

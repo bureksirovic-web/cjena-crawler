@@ -3,6 +3,58 @@
 Branch `lane/rc1-osm-313`, worktree `~/worktrees/cjena-crawler/fix-371-partial`
 (detached at base `6790b7db`, pushed to remote `gh` only).
 
+## Luna VERDICT FIX #6 at head `60dec16` (PR #371) — TWO findings
+
+> 1. service/routers/v2.py:2581 — The radius scan and widened scan both run
+> against `scope.chain_codes`, but the final merge ranks by distance before
+> price. That preserves the farther radius offer even when an adjacent store
+> has a lower price, contrary to the request's cheaper-price comparison. Fix:
+> merge using the endpoint's intended price-selection rule, and add a
+> regression test where a farther offer is more expensive.
+>
+> 2. service/routers/v2.py:2566 — Widened candidates are appended to `stores`
+> before the widened scan. If the artifact includes a store already present in
+> the radius cache, that store can be scanned twice and duplicate or distort
+> candidates. Fix: exclude store IDs already in `stores` before registration
+> and scanning.
+
+### Fix #6a — merge ranks by the endpoint's price-selection rule
+
+New helper `_nearby_merge_rank(stores, row)` ranks `(eff_price, distance_m,
+store_id, chain_product_id)`: the CHEAPER price wins (the endpoint's
+price-selection rule, cjena-crawler#36 `_cheapest_price_rows` ranks by
+`eff_price`); distance is only a deterministic tie-break. The merge in
+`_nearby_prices_for_missing` now compares with `_nearby_merge_rank` instead
+of `_nearby_row_rank`. `_nearby_row_rank` (the #272 distance-first scan
+order) is untouched — it still drives the per-batch scan; only the MERGE
+rule changed. A farther adjacent store with a lower price now replaces a
+nearer, pricier radius offer.
+
+### Fix #6b — widened stores already in the radius cache are dropped
+
+The widened filter now also requires `row["store_id"] not in stores` (the
+radius nearby cache), in addition to the existing `scope.stores` /
+`scope.chain_codes` filters. A store that is both radius-nearby and
+artifact-assigned is no longer registered twice nor price-scanned twice.
+
+### Tests #6
+
+* NEW `test_farther_cheaper_adjacent_offer_beats_nearer_pricier_radius_offer`:
+  radius store NEARER but pricier (3 km @ 2.50), adjacent store FARTHER but
+  cheaper (9.5 km @ 1.99); the cheaper (farther) offer is selected.
+* NEW `test_widened_store_already_in_radius_cache_is_not_double_scanned`:
+  the artifact's adjacent store resolves to a store_id already in the radius
+  cache; asserts the store is still priced (via radius) and appears in
+  EXACTLY ONE price-scan batch.
+* Updated docstrings/comments that referenced the old distance-first merge.
+
+Pin proof (stash-compare): with only the test file applied and the code fix
+stashed, BOTH new tests FAIL at base `60dec16` — finding 1 with
+`assert [(303, 2.5)] == [(202, 1.99)]` (distance-first kept the nearer,
+pricier radius offer) and finding 2 with
+`AssertionError: store 303 must be price-scanned once, got 2`. With the fix
+applied: 18 passed in tests/test_osm_wiring_313.py.
+
 ## Luna VERDICT FIX #5 at head `47d613c` (PR #371)
 
 > service/routers/v2.py — Adjacent municipality stores are only scanned when
@@ -216,17 +268,18 @@ keeping the radius results".
 
 ## Verification
 
-* `pytest tests/test_osm_wiring_313.py` → `16 passed in 0.30s` (after fix #5;
-  prior rounds: `14 passed` after #2, `61 passed` across the four #313 files
-  after #3, `27 passed` across the two reader/wiring files after #4).
-* Full suite `pytest` → `1 failed, 2406 passed, 386 skipped, 5 warnings in
-  84.02s (0:01:24)` (after fix #5). The single failure is the KNOWN PRE-EXISTING
+* `pytest tests/test_osm_wiring_313.py` → `18 passed in 0.33s` (after fix #6;
+  prior rounds: `16 passed` after #5, `14 passed` after #2, `61 passed` across
+  the four #313 files after #3, `27 passed` across the two reader/wiring files
+  after #4).
+* Full suite `pytest` → `1 failed, 2408 passed, 386 skipped, 5 warnings in
+  85.77s (0:01:25)` (after fix #6). The single failure is the KNOWN PRE-EXISTING
   `tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original`:
   `AssertionError: live register gained unexpected columns ['non_spatial',
   'status'] beyond the known additive 'non_spatial' (cjena-hr#747 /
   ce32b538); re-evaluate the towns-117 snapshot instead of silently
   tolerating them` — proven pre-existing by stash-compare (identical
-  failure at base `e3fd523` with all touched files stashed). Not fixed
+  failure at base `60dec16` with all touched files stashed). Not fixed
   here, per lane scope.
 * The 386 skips are the DB-backed tests: agents on this rig have no
   createdb, so they skip with the documented named reason (existing

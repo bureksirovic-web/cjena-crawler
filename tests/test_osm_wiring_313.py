@@ -19,10 +19,12 @@ The three required proofs (per the finding):
       (test_malformed_artifact_is_logged_and_does_not_crash).
 
 Plus contract pins: the widening runs for ALL requested listings and its
-hits are merged with the radius hits under the existing #272 rank rule (a
-resolved product is re-compared against adjacent-municipality prices, so a
-better nearby price is never missed), an unknown town municipality keeps the
-ring behaviour, and the municipality-key prefix strip matches the SQL-side
+hits are merged with the radius hits under the endpoint's price-selection
+rule (cheapest wins — a resolved product is re-compared against
+adjacent-municipality prices, so a better nearby price is never missed; Luna
+FIX round 6), widened stores already in the radius cache are dropped so no
+store is scanned twice (Luna FIX round 6), an unknown town municipality keeps
+the ring behaviour, and the municipality-key prefix strip matches the SQL-side
 rule. The Luna FIX (PR #371) chain-filter tests pin that the widening query
 applies the chain filter IN SQL before ORDER BY/ceiling, with the Python
 filter kept as a guard. A second Luna FIX (PR #371) pins that the widened
@@ -267,9 +269,9 @@ def test_partial_radius_resolution_widens_unresolved_and_merges(tmp_path, monkey
     ALL requested listings (it is not skipped just because the radius scan
     found something — round 5: a resolved product must still be compared
     against adjacent-municipality prices), and its hits are MERGED with the
-    radius hits under the existing rank rule: the radius result is kept when
-    nothing better exists, the unresolved product is filled by the
-    adjacent-municipality store.
+    radius hits under the endpoint's price-selection rule (cheapest wins):
+    the radius result is kept when nothing cheaper exists, the unresolved
+    product is filled by the adjacent-municipality store.
     """
     artifact_path = tmp_path / "osm_municipality.json"
     artifact_path.write_text(json.dumps(ARTIFACT))
@@ -331,7 +333,7 @@ def test_cheaper_adjacent_price_beats_existing_radius_offer(tmp_path, monkeypatc
     adjacent-municipality store (closer, 5 km) sells it at 1.99. Pre-round-5
     the widening never ran once the radius scan resolved something, so the
     radius result won unconditionally; post-fix the merged candidates are
-    ranked under the EXISTING rule (#272 distance-first rank) and the
+    ranked under the endpoint's price-selection rule (cheapest wins) and the
     better nearby price is selected.
     """
     artifact_path = tmp_path / "osm_municipality.json"
@@ -361,14 +363,107 @@ def test_cheaper_adjacent_price_beats_existing_radius_offer(tmp_path, monkeypatc
         v2mod._nearby_prices_for_missing(scope, {101: "ean-x"}, [], TODAY, False)
     )
 
-    # The better nearby price is selected under the existing rank rule
-    # (distance first: 5 km beats 18 km), NOT the radius offer unconditionally.
+    # The better nearby price is selected under the endpoint's price-selection
+    # rule (cheapest wins), NOT the radius offer unconditionally.
     assert [(r["store_id"], r["eff_price"]) for r in rows] == [(202, 1.99)]
     # The widened candidate was registered for downstream consumers
     # (the radius store stays registered too).
     nearby = scope.nearby
     assert nearby is not None
     assert set(nearby) == {303, 202}
+
+
+def test_farther_cheaper_adjacent_offer_beats_nearer_pricier_radius_offer(
+    tmp_path, monkeypatch
+):
+    """Luna FIX (PR #371, round 6, finding 1): the radius + widened merge must
+    rank by the endpoint's price-selection rule (CHEAPER price wins), not by
+    distance. The radius store is NEARER but MORE expensive (3 km @ 2.50);
+    the adjacent-municipality store is FARTHER but CHEAPER (9.5 km @ 1.99).
+    Pre-fix the distance-first merge kept the nearer, pricier radius offer;
+    post-fix the cheaper (farther) adjacent offer is selected.
+    """
+    artifact_path = tmp_path / "osm_municipality.json"
+    artifact_path.write_text(json.dumps(ARTIFACT))
+    monkeypatch.setattr(osm_municipality, "_DEFAULT_ARTIFACT", artifact_path)
+    monkeypatch.delenv(osm_municipality.ARTIFACT_ENV_VAR, raising=False)
+
+    radius_store = {
+        "store_id": 303,
+        "distance_m": 3_000.0,  # NEARER ...
+        "town_name": "Near",
+        "chain_code": "spar",
+        "store_code": "9",
+        "nearby": True,
+        "outside_town_scope": True,
+    }
+    # ... but the adjacent store is FARTHER and CHEAPER for the same listing.
+    db = FakeDb(
+        store_rows=[_store_row(202, "bipB:2", 9_500.0)],
+        prices=[_price(101, 303, 2.5), _price(101, 202, 1.99)],
+    )
+    monkeypatch.setattr(v2mod, "_v2db", lambda: db)
+
+    scope = v2mod._TownOfferScope(TOWN, {}, None, nearby={303: radius_store})
+    rows = _run(
+        v2mod._nearby_prices_for_missing(scope, {101: "ean-x"}, [], TODAY, False)
+    )
+
+    # The CHEAPER price wins even though its store is farther: cheapest-first
+    # merge selects the adjacent store, not the nearer radius offer.
+    assert [(r["store_id"], r["eff_price"]) for r in rows] == [(202, 1.99)]
+
+
+def test_widened_store_already_in_radius_cache_is_not_double_scanned(
+    tmp_path, monkeypatch
+):
+    """Luna FIX (PR #371, round 6, finding 2): a widened store whose store_id
+    is ALREADY in the radius cache must be dropped before registration and
+    scanning — otherwise it is scanned twice (radius batch + widened batch),
+    duplicating/distorting the candidate set. The store here is both a
+    radius-nearby store (303) and the adjacent-municipality store the artifact
+    resolves to (store_id 303); it must be price-scanned exactly once.
+    """
+    artifact_path = tmp_path / "osm_municipality.json"
+    artifact_path.write_text(json.dumps(ARTIFACT))
+    monkeypatch.setattr(osm_municipality, "_DEFAULT_ARTIFACT", artifact_path)
+    monkeypatch.delenv(osm_municipality.ARTIFACT_ENV_VAR, raising=False)
+
+    radius_store = {
+        "store_id": 303,
+        "distance_m": 4_000.0,
+        "town_name": "Near",
+        "chain_code": "bip",
+        "store_code": "9",
+        "nearby": True,
+        "outside_town_scope": True,
+    }
+    # The artifact's adjacent-municipality store resolves to the SAME store_id
+    # (303) that is already in the radius cache.
+    db = FakeDb(
+        store_rows=[_store_row(303, "bipB:2", 9_500.0)],
+        prices=[_price(101, 303, 1.5)],
+    )
+    monkeypatch.setattr(v2mod, "_v2db", lambda: db)
+
+    scope = v2mod._TownOfferScope(TOWN, {}, None, nearby={303: radius_store})
+    rows = _run(
+        v2mod._nearby_prices_for_missing(scope, {101: "ean-x"}, [], TODAY, False)
+    )
+
+    # The store is still priced (via the radius scan) — dedup did not drop it.
+    assert [(r["store_id"], r["eff_price"]) for r in rows] == [(303, 1.5)]
+    # The widened candidate query ran and found the store ...
+    assert db.widened_row_counts == [1]
+    # ... but store 303 appears in EXACTLY ONE price-scan batch (the radius
+    # scan), not two: the widened set dropped it because it is already in the
+    # radius cache.
+    scans_of_303 = [
+        q for q in db.queries if "chain_products listing" in q[0] and 303 in q[1][2]
+    ]
+    assert len(scans_of_303) == 1, (
+        f"store 303 must be price-scanned once, got {len(scans_of_303)}"
+    )
 
 
 def test_widened_rows_are_filtered_before_registration_and_scan(tmp_path, monkeypatch):
