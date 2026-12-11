@@ -9,6 +9,11 @@ Provenance of every count below (measured, not asserted from memory):
 - abbrev_hr.tsv: 35 data rows (2 comment lines + header + 35 rows = 38 lines;
   ``awk``/``grep``/loader-length all agree). Luna's "34 rows" claim on PR #356
   was refuted 2026-12-11 with three independent counts.
+- A second Luna claim on PR #356 — that this test file is absent from the PR
+  diff, so "the claimed regression pin will not ship" — was also refuted
+  2026-12-11: ``gh pr diff 356 --name-only`` lists ``tests/test_rc7_tables_293.py``
+  (new file, blob d8434b9), and the file's full content is in the diff. The pin
+  ships with this PR.
 - diacritics_hr.tsv: 33 data rows (header + 33 rows).
 - keep_case.tsv: 5 tokens (UHT, PET, BIO, XL, XXL). Single-letter S/M/L are
   deliberately OMITTED (ambiguous with the Croatian preposition "s"); this pin

@@ -64,6 +64,8 @@ requires, so a database without the migration is reported not-current.
 
 from __future__ import annotations
 
+import logging
+
 import asyncpg
 
 # Tables created by psql.sql.
@@ -138,6 +140,25 @@ REQUIRED_FUNCTIONS: tuple[str, ...] = ("immutable_unaccent",)
 # ops/apply_schema.sh step 2; checked here so a schema that was applied without
 # the workaround is reported as not current rather than silently accepted.
 REQUIRED_FUNCTION_PROCONFIG: tuple[str, str] = ("immutable_unaccent", "search_path")
+
+_log = logging.getLogger(__name__)
+
+# RC5-T7 (issue #291): the freshness summary table. NOT part of
+# REQUIRED_TABLES — its absence does not make the schema not-current
+# (assert_schema_current must stay non-raising for it; the endpoint serves
+# an honest empty shape instead) — but a startup hook logs ERROR when it is
+# missing or empty, so an un-migrated or un-seeded database fails loud at
+# boot. Migration: service/db/migrations/2026-12-08_chain_latest_price.sql;
+# seed/repair: scripts/backfill_freshness.py.
+SUMMARY_SCHEMA = "cjena"
+SUMMARY_TABLE = "chain_latest_price"
+
+# The freshness summary read is bounded to ~1 s (service/routers/v2.py,
+# _FRESHNESS_SUMMARY_TIMEOUT_MS). The startup probe reads at most one row
+# (existence or emptiness), so it cannot plausibly exceed a few ms; 5 s is
+# pure headroom for a pathologically loaded catalog, and a probe that
+# itself errors must not crash startup (the endpoint already degrades).
+_FRESHNESS_PROBE_TIMEOUT_MS = "5000"
 
 
 class SchemaNotCurrent(RuntimeError):
@@ -215,6 +236,63 @@ async def missing_schema_items(conn: asyncpg.Connection) -> list[str]:
     return [row["missing"] for row in await conn.fetch(MISSING_SQL)]
 
 
+async def warn_chain_latest_price_startup(conn: asyncpg.Connection) -> str:
+    """Log ERROR at startup when cjena.chain_latest_price is missing/empty.
+
+    RC5-T7 (issue #291): the freshness endpoint no longer falls back to the
+    legacy grouped scan — it serves an honest empty shape while this table
+    is missing or unseeded. That silent degradation is only acceptable if
+    the operator hears about it, so this explicit startup hook logs an
+    ERROR when the table is absent or has zero rows. Returns the observed
+    state ("ok" | "missing" | "empty" | "error") for callers/tests; it
+    never raises — a startup probe must not take the app down, and a
+    failing probe still leaves the endpoint's honest-empty degradation
+    intact.
+
+    The probe reads at most one row under a short statement_timeout so it
+    cannot hang boot on a loaded catalog.
+    """
+    try:
+        exists = await conn.fetchval(
+            "SELECT 1 FROM pg_class c JOIN pg_namespace n "
+            "ON n.oid = c.relnamespace "
+            "WHERE n.nspname = $1 AND c.relname = $2 "
+            "AND c.relkind IN ('r', 'p')",
+            SUMMARY_SCHEMA,
+            SUMMARY_TABLE,
+        )
+        if not exists:
+            _log.error(
+                "cjena.chain_latest_price is MISSING: the freshness summary "
+                "table has not been migrated. GET /v2/freshness/ serves the "
+                "honest empty shape (chains: []) until it lands. Apply "
+                "service/db/migrations/2026-12-08_chain_latest_price.sql "
+                "and seed it (scripts/backfill_freshness.py)."
+            )
+            return "missing"
+        rows = await conn.fetch(
+            "SELECT 1 FROM cjena.chain_latest_price LIMIT 1",
+            timeout=float(_FRESHNESS_PROBE_TIMEOUT_MS) / 1000.0,
+        )
+        if not rows:
+            _log.error(
+                "cjena.chain_latest_price is EMPTY: the freshness summary "
+                "table exists but has zero rows. GET /v2/freshness/ serves "
+                "the honest empty shape (chains: []) until it is seeded. "
+                "Run scripts/backfill_freshness.py to seed/repair it."
+            )
+            return "empty"
+        return "ok"
+    except Exception:  # best-effort probe: never crash startup on it
+        _log.error(
+            "Could not probe cjena.chain_latest_price at startup; the "
+            "freshness summary state is unknown. GET /v2/freshness/ degrades "
+            "to the honest empty shape if the table is unreadable.",
+            exc_info=True,
+        )
+        return "error"
+
+
 async def missing_function_proconfig(conn: asyncpg.Connection) -> list[str]:
     """Required functions whose ``search_path`` proconfig was not pinned."""
     rows = await conn.fetch(
@@ -243,7 +321,18 @@ async def assert_schema_current(
     happy path never calls it, so upstream behaviour is unchanged whenever the
     connecting role does hold DDL rights. ``cause`` is chained so the original
     ``InsufficientPrivilegeError`` stays visible in the traceback.
+
+    RC5-T7 (issue #291): the freshness summary hook runs here on the
+    PRIVILEGE-REFUSED path — ``warn_chain_latest_price_startup`` logs ERROR
+    when cjena.chain_latest_price is missing or empty, BEFORE the
+    completeness check, so the ERROR is emitted even when this function goes
+    on to raise SchemaNotCurrent. The hook never raises itself. The hook is
+    deliberately kept here (not moved) AND also called from the happy-path
+    branch of ``create_tables()``: the two call sites are mutually exclusive
+    (the privilege-refused branch returns before the happy path is reached),
+    so a boot logs the hook exactly once regardless of which path it takes.
     """
+    await warn_chain_latest_price_startup(conn)
     missing: list[str] = await missing_schema_items(conn)
     unstamped = await missing_function_proconfig(conn)
     if not missing and not unstamped:

@@ -99,6 +99,7 @@ from service.search_relevance import (
     PARACETAMOL_PATTERN,
     PEANUT_BUTTER,
     PEANUT_SWEETS,
+    _WORD_STEMS,
     is_medicine_query,
     is_plain_butter_query,
     needs_medicine_fuzzy_filter,
@@ -116,10 +117,7 @@ from service.pack_size import (
     QuantityFamily,
     _PLAUSIBLE_QUANTITY_RANGE,
     _UNIT_ALIASES as _PACK_SIZE_UNITS,
-    _normalise_unit,
-    _parse_quantity,
     canonicalise_pack,
-    is_missing_or_fallback_unit_price,
     is_notebook,
     is_piece_goods,
 )
@@ -917,26 +915,6 @@ def _quantity_unit_family(quantity: str | None) -> QuantityFamily | None:
     return entry[0]
 
 
-def _retailer_pack(
-    quantity: str | None, raw_unit: str | None, unit: str | None
-) -> tuple[str | None, Decimal | None]:
-    """Use a positive retailer quantity when its unit can be established."""
-    parsed = _parse_quantity(quantity or "")
-    declared = _normalise_unit(raw_unit) or _normalise_unit(unit)
-    if parsed is None or parsed[0] <= 0 or declared is None:
-        return unit, None
-    value, suffix = parsed
-    measure = _normalise_unit(suffix) if suffix else declared
-    if measure is None or measure[0] != declared[0]:
-        return unit, None
-    family, multiplier = measure
-    size = value * multiplier
-    low, high = _PLAUSIBLE_QUANTITY_RANGE[family]
-    if not low <= size <= high or (family is QuantityFamily.PIECE and size % 1):
-        return unit, None
-    return _FAMILY_BASE_UNIT[family], size
-
-
 def _unit_price_base_unit(
     rows: list[dict[str, Any]],
     cp_by_id: dict[int, dict[str, Any]],
@@ -1213,6 +1191,8 @@ def _aggregate_chains(
     latest_rows: list[dict[str, Any]],
     chain_id_to_code: dict[int, str],
     history_by_cp: dict[int, list[tuple[int | None, HistoryRow]]] | None = None,
+    *,
+    product_name: str | None = None,
     locations: dict[int, dict[str, Any]] | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Group per-chain-product latest-price rows into per-chain response rows.
@@ -1230,19 +1210,9 @@ def _aggregate_chains(
     pairs — the store attribution lets _chain_akcija keep only the claimed
     branch's own history (cjena-crawler #38, F07).
 
-    `unit` (cjena-crawler #45): the sales unit, UNLESS the chain's unit_price
-    values are proven to be per the base unit of the quantity's family and
-    that family differs — then the base unit is published instead, so the
-    price and the unit it is per travel together. See _unit_price_base_unit.
-
-    `unit`/`base_quantity`/`unit_price_min` (cjena-hr #482): the canonical
-    pack comes first — the product name's own size token ("330 G") is the
-    trusted evidence; when it proves the pack, the row publishes that
-    family's base unit, the canonical size as base_quantity, and
-    unit_price_min = min price / canonical size (the issue's formula, so
-    label and value are consistent by construction). When the name proves
-    nothing, a compatible retailer quantity or the #45 evidence gate
-    supplies the pack size.
+    The listing that supplies the minimum positive price also supplies the
+    canonical pack. The response's legacy size and unit fields are projections
+    of that record.
     """
     cp_by_id = {cp["id"]: cp for cp in cps}
     by_chain: dict[int, list[dict[str, Any]]] = {}
@@ -1255,13 +1225,20 @@ def _aggregate_chains(
     out: dict[str, list[dict[str, Any]]] = {}
     for chain_id, rows in by_chain.items():
         code = chain_id_to_code.get(chain_id, "unknown")
-        effs = [r["eff_price"] for r in rows if r["eff_price"] is not None]
-        min_price = min(effs) if effs else None
-        unit_prices = [
-            r["unit_price"]
-            for r in rows
-            if r["unit_price"] is not None and r["unit_price"] > 0
+        priced = [
+            row for row in rows if row["eff_price"] is not None and row["eff_price"] > 0
         ]
+        cheapest = min(
+            priced,
+            key=lambda row: (
+                row["eff_price"],
+                row["chain_product_id"],
+                row["store_id"],
+            ),
+            default=None,
+        )
+        effs = [row["eff_price"] for row in priced]
+        min_price = cheapest["eff_price"] if cheapest is not None else None
         dates = [r["price_date"] for r in rows if r["price_date"] is not None]
         stores = {r["store_id"] for r in rows}
         # reference_price (demand 4): the sidrena/bazna cijena — the anchor of
@@ -1275,134 +1252,75 @@ def _aggregate_chains(
             )
             ref_price = best["anchor_price"]
             ref_date = best["anchor_price_date"]
-        # Display fields from the longest chain-product name (upstream heuristic).
-        chain_cps = [cp for cp in cps if cp["chain_id"] == chain_id]
-        head = max(chain_cps, key=lambda cp: len(cp["name"] or ""))
-        base_unit, _, raw_unit = parse_base_unit(head["unit"], name=head["name"])
-        published_unit = base_unit or head["unit"]
-        # #245: the crawler copies the selling price into an omitted unit
-        # price. Check each observation against its own price, and only
-        # use this evidence when the displayed listing supplies the prices.
-        unit_price_missing_or_fallback = code == "pivac" and all(
-            row["chain_product_id"] == head["id"]
-            and is_missing_or_fallback_unit_price(row)
-            for row in rows
-        )
+        head = cp_by_id[
+            (cheapest if cheapest is not None else rows[0])["chain_product_id"]
+        ]
         canonical = canonicalise_pack(
             name=head["name"],
             quantity=head["quantity"],
             unit=head["unit"],
-            context=code,
             chain_code=code,
-            unit_price_missing_or_fallback=unit_price_missing_or_fallback,
+            price_row=cheapest,
+            product_name=product_name,
         )
-        if (
-            canonical.trusted
-            and canonical.family is not None
-            and canonical.size is not None
-        ):
-            unit = _FAMILY_BASE_UNIT[canonical.family]
-            base_quantity = canonical.size
-        else:
-            unit, base_quantity = _retailer_pack(
-                head["quantity"], raw_unit, published_unit
+        base_quantity = canonical.size
+        unit = canonical.unit_base
+        if unit == "l":
+            unit = "L"  # Legacy API spelling
+        if unit is None:
+            unit = (
+                "kom"
+                if is_piece_goods(head["name"])
+                else parse_base_unit(head["unit"])[0] or head["unit"]
             )
-        piece_goods = is_piece_goods(head["name"])
-        if piece_goods and unit != "kom":
-            unit, base_quantity = "kom", None
-        # cjena-crawler #253: per-piece canonicalisation guard. A name-
-        # derived pack token (base_quantity > 1, feed did NOT corroborate
-        # it — source "name") must not divide the price when the row's
-        # arithmetic proves per-piece pricing. The proof is the FEED: the
-        # retailer quantity resolving to exactly one piece ("1.00 ko")
-        # publishes the feed's quantity (base_quantity 1) with
-        # unit_price_min = min_price. The #45 signature (unit_price ==
-        # price) alone is NOT a trigger: the #245/#228 pack-total rows
-        # carry the same signature with a placeholder NETO fraction
-        # ("0,01" = 10/100, "0,2" = 20/100) and are pinned to divide by
-        # the name token (tests/test_pack_size_482.py::test_pivac_egg_card_245)
-        # — the feed's ONE-PIECE statement is the discriminator. A chain
-        # row carrying an independent (differing) unit price keeps the
-        # division: that unit price is a scale statement outranking the
-        # per-piece reading. Rows whose feed quantity AGREES with the
-        # name token (source "name+quantity") are untouched.
-        feed_one_piece = _feed_piece_quantity(head["quantity"])
-        independent_up, _ = _per_piece_evidence(rows)
+        unit_price_value = (
+            min_price / base_quantity
+            if base_quantity is not None and min_price is not None
+            else None
+        )
+        has_outer_pack = canonical.pack_count > 1
+        raw_name = head["name"]
+        name = raw_name
         if (
-            feed_one_piece is not None
-            and base_quantity is not None
-            and base_quantity > 1
-            and canonical.family is QuantityFamily.PIECE
-            and canonical.source == "name"
-            and not independent_up
+            name
+            and canonical.wholesale_case
+            and has_outer_pack
+            and canonical.source == "quantity"
+            and canonical.inner_quantity is not None
         ):
-            base_quantity = feed_one_piece
-            unit = _FAMILY_BASE_UNIT[QuantityFamily.PIECE]
-            # Re-stamp the canonical pack as feed-derived: the feed's
-            # one-piece statement IS the pack now (source "quantity",
-            # no disagreement), so downstream consumers — and the
-            # #801 scale gate of open PR #251, which reads
-            # canonical.disagreement/source at this same division —
-            # see a corroborated pack, not a quarantined name token.
-            canonical = dataclasses.replace(
-                canonical,
-                family=QuantityFamily.PIECE,
-                size=feed_one_piece,
-                inner_family=None,
-                inner_size=None,
-                trusted=True,
-                source="quantity",
-                disagreement=False,
-            )
-        unit_price_value = None
-        if base_quantity is not None and min_price is not None:
-            unit_price_value = min_price / base_quantity
-        elif not piece_goods and unit_prices and min_price is not None:
-            # #45 and #610: a valid crawler unit price can still supply a
-            # quote when the retailer quantity does not establish a pack.
-            head_family = _quantity_unit_family(head["quantity"])
-            if head_family is not None and _PUBLISHED_FAMILY.get(unit) == head_family:
-                unit_price_value = min(unit_prices)
-            elif relabeled := _unit_price_base_unit(
-                rows, cp_by_id, head["quantity"], published_unit
-            ):
-                unit = relabeled
-                unit_price_value = min(unit_prices)
-                if min_price > 0:
-                    base_quantity = min_price / unit_price_value
-        outer_pack_count = None
-        if (
-            base_quantity is not None
-            and canonical.inner_size is not None
-            and canonical.inner_family is not None
-            and _FAMILY_BASE_UNIT[canonical.inner_family] == unit
-            and canonical.inner_size > 0
-        ):
-            count = base_quantity / canonical.inner_size
-            if count >= 2 and count == count.to_integral_value():
-                outer_pack_count = count
+            inner = _format_case_number(canonical.inner_quantity)
+            name = f"{name} ({canonical.pack_count} × {inner} {unit})"
         row: dict[str, Any] = {
             "chain": code,
             "chain_name": chain_display_name(code),
             "code": head["code"],
-            "name": head["name"],
+            "name": name,
+            "raw_name": raw_name,
             "brand": head["brand"],
             "category": head["category"],
             "unit": unit,
-            "raw_unit": raw_unit,
+            "raw_unit": head["unit"].strip() if head["unit"] else None,
             "quantity": (
                 None
-                if (piece_goods and base_quantity is None) or is_notebook(head["name"])
+                if (is_piece_goods(head["name"]) and base_quantity is None)
+                or is_notebook(head["name"])
                 else _s(head["quantity"])
             ),
             "base_quantity": _f(base_quantity),
-            # #222: ``base_quantity`` is always the sellable outer amount.
-            # Case-only fields retain the named/base inner pack separately;
-            # they are absent for ordinary single packs.
-            "inner_pack_quantity": _f(canonical.inner_size)
-            if outer_pack_count is not None
+            "canonical_pack": {
+                "pack_count": canonical.pack_count,
+                "inner_quantity": _f(canonical.inner_quantity),
+                "unit_base": canonical.unit_base,
+                "evidence": canonical.source,
+            }
+            if canonical.trusted
             else None,
-            "outer_pack_count": _f(outer_pack_count),
+            "pack_quantity_conflict": canonical.disagreement,
+            "wholesale_case": canonical.wholesale_case,
+            "inner_pack_quantity": _f(canonical.inner_quantity)
+            if has_outer_pack
+            else None,
+            "outer_pack_count": canonical.pack_count if has_outer_pack else None,
             "min_price": _f(min_price),
             "max_price": _f(max(effs)) if effs else None,
             "avg_price": (_f(sum(effs) / len(effs)) if effs else None),
@@ -1639,7 +1557,7 @@ def _product_payload(
     }
 
 
-def _format_case_number(value: float | int) -> str:
+def _format_case_number(value: Decimal) -> str:
     return str(int(value)) if float(value).is_integer() else str(value)
 
 
@@ -1649,23 +1567,7 @@ def _case_annotated_name(
     """Annotate a raw inner-pack title when the offer is a larger case (#222)."""
     if not name:
         return name
-    named = canonicalise_pack(name=name, quantity=None, unit=None)
-    if not named.trusted or named.family is None or named.size is None:
-        return name
-    for row in chains_rows:
-        inner = row.get("inner_pack_quantity")
-        count = row.get("outer_pack_count")
-        if (
-            inner is not None
-            and count is not None
-            and row.get("unit") == _FAMILY_BASE_UNIT[named.family]
-            and float(inner) == float(named.size)
-        ):
-            return (
-                f"{name} ({_format_case_number(count)} × "
-                f"{_format_case_number(inner)} {row['unit']})"
-            )
-    return name
+    return next((row["name"] for row in chains_rows if row["raw_name"] == name), name)
 
 
 # --------------------------------------------------------------------------
@@ -1959,6 +1861,45 @@ def _escape_like(s: str) -> str:
     return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+# Issue #280 (RC2-T3b): "prah" (powder) is a fuzzy-only alternative for the
+# ground qualifier — "paprika u prahu" is ground paprika. It is not a lexical
+# stem (#279 keeps those whole-word/dotted), so it lives here.
+_FUZZY_QUALIFIER_EXTRA = {"mljevena": r"\mprah\w*"}
+
+
+def fuzzy_required_pattern(query: str) -> str | None:
+    """Full-intent regex a fuzzy candidate must match, else None (#280).
+
+    The trigram fallback matches on similarity alone, so "paprika
+    mljevena" returned ground coffees in Bizovac (sweep 20261210): the
+    coffees share "mljevena" but lack the paprika head. For a guarded
+    staple intent a fuzzy candidate must carry the FULL intent — every
+    word — so a similarity-only name is rejected.
+
+    Gate: the query is multi-word AND at least one word carries a
+    ``_WORD_STEMS`` entry (currently only "mljevena"). Single-word staples
+    (the home grid) and queries without a stem qualifier are untouched, so
+    their fuzzy suggestions stay byte-identical. The paracetamol guard is
+    separate and unchanged.
+    """
+    words = fold_name(query).split()
+    if len(words) < 2:
+        return None
+    if not any(word in _WORD_STEMS for word in words):
+        return None
+    patterns = word_patterns(query)
+    if len(patterns) != len(words):
+        return None
+    parts = []
+    for word, pattern in zip(words, patterns):
+        extra = _FUZZY_QUALIFIER_EXTRA.get(word)
+        if extra and pattern.startswith("(?:") and pattern.endswith(")"):
+            # Widen the qualifier with the fuzzy-only "prah" alternative.
+            pattern = f"{pattern[:-1]}|{extra})"
+        parts.append(f"(?=.*{pattern})")
+    return "".join(parts)
+
+
 def _search_match_sql(
     q: str,
     limit: int,
@@ -1993,6 +1934,13 @@ def _search_match_sql(
         score = f"strict_word_similarity({folded_q}, {expr})"
         if needs_medicine_fuzzy_filter(q):
             args.append(PARACETAMOL_PATTERN)
+            predicate += f" AND {name_expr} ~ ${len(args)}"
+        # Issue #280 (RC2-T3b): separate staple-intent guard — a fuzzy
+        # candidate must carry the FULL intent, so the fallback can never
+        # return ground coffee for paprika. The paracetamol branch above
+        # stays byte-identical (Astra blocker); the two are independent.
+        if (required := fuzzy_required_pattern(q)) is not None:
+            args.append(required)
             predicate += f" AND {name_expr} ~ ${len(args)}"
     else:
         args.append(rules.anchor or _escape_like(q))
@@ -2696,7 +2644,12 @@ def _assemble_products(
         cps = [cp for pid in pids for cp in listings_by_product[pid]]
         prices = [row for pid in pids for row in latest_by_product.get(pid, ())]
         grouped = _aggregate_chains(
-            cps, prices, chain_id_to_code, history_by_cp, locations
+            cps,
+            prices,
+            chain_id_to_code,
+            history_by_cp,
+            product_name=product["name"],
+            locations=locations,
         )
         chains_rows = [row for code in sorted(grouped) for row in grouped[code]]
         payload = _product_payload(product, chains_rows)
@@ -2736,13 +2689,21 @@ def _assemble_products(
             raw_name, chains_rows
         )
         payload.update(name=display_name, display_name=display_name, raw_name=raw_name)
-        # product-level base unit/quantity: first chain row that has one
-        for row in chains_rows:
-            if row.get("base_quantity") is not None:
-                payload["base_quantity"] = row["base_quantity"]
-                if not payload.get("unit"):
-                    payload["unit"] = row["unit"]
-                break
+        # Keep the legacy product-level quantity and unit on the same
+        # retail offer. Consumers can use each chain's record directly.
+        canonical_rows = [row for row in chains_rows if row["canonical_pack"]]
+        if canonical_rows:
+            row = min(
+                canonical_rows,
+                key=lambda row: (
+                    row["wholesale_case"],
+                    row["min_price"] is None,
+                    row["min_price"] or 0,
+                    row["chain"],
+                ),
+            )
+            payload["base_quantity"] = row["base_quantity"]
+            payload["unit"] = row["unit"]
         out.append(payload)
     return out
 
@@ -4033,99 +3994,51 @@ async def price_history(
 # Demand 6 — freshness (newest price date per chain)
 # --------------------------------------------------------------------------
 
-# cjena-hr#860 (S2): the freshness prices subquery is a full grouped pass
-# over public.prices — measured 4443 ms (issue) / 5597 ms (re-measured
-# 2026-12-08, EXPLAIN ANALYZE, Parallel Seq Scan, 45.7M rows) against the
-# pool's 2000 ms statement_timeout default -> QueryCanceledError -> 500.
-# Freshness is a low-frequency aggregate (UI staleness badges), not a hot
-# path, so instead of raising the pool-wide default (which would weaken the
-# plan-v2 §11 protection for every endpoint) or adding a covering index
-# (permanent write amplification on the continuously-ingested prices table),
-# this endpoint gets a transaction-local statement_timeout override via the
-# ro.py set_config mechanism (same pattern as the #166/#619 pg_trgm
-# overrides): 10 s, the measured worst case plus margin. The override is
-# applied inside an always-rolled-back transaction, so it cannot leak to
-# the next query on the pooled connection.
-_FRESHNESS_STATEMENT_TIMEOUT_MS = "10000"
+# RC5-T7 (issue #291): the freshness summary read is BOUNDED and has NO
+# fallback. The read runs under a transaction-local statement_timeout of
+# ~1 s via the ro.py set_config mechanism (same pattern as the #166/#619
+# pg_trgm overrides; applied inside an always-rolled-back transaction, so
+# it cannot leak to the next query on the pooled connection). The failure
+# modes are explicit:
+#   - canceled (QueryCanceledError) -> 503 + ``Retry-After: 60``;
+#   - cjena.chain_latest_price missing or unreadable (UndefinedTableError /
+#     InsufficientPrivilegeError), or present-but-empty -> 200 with the
+#     honest empty shape (generated_at today, latest_price_date null,
+#     chains []);
+#   - otherwise the summary rows are served.
+# History: cjena-hr#860 measured the legacy grouped scan of public.prices
+# at 4443-5597 ms (45.7M rows, EXPLAIN ANALYZE) against the pool's 2000 ms
+# default; #168 added the O(1) summary table (measured 4887 ms -> sub-100 ms)
+# and kept the grouped scan as a fallback while the migration/seed landed.
+# RC5-T7 removes that fallback: a staleness badge must never trigger a full
+# scan of the continuously-ingested prices table. The startup hook
+# service.db.schema_ready.warn_chain_latest_price_startup logs ERROR when
+# the summary table is missing or empty, so an un-migrated or un-seeded
+# database fails loud at boot instead of per request.
+_FRESHNESS_SUMMARY_TIMEOUT_MS = "1000"
+_FRESHNESS_RETRY_AFTER_SECONDS = "60"
 
-# Issue #168 (cjena-hr, S2 Speed): the grouped-scan query below is the
-# LEGACY path, kept verbatim as the fallback for as long as
-# cjena.chain_latest_price is missing or empty (migration
-# service/db/migrations/2026-12-08_chain_latest_price.sql). The fast path
-# (_FRESHNESS_SUMMARY_SQL) reads the one-row-per-chain summary table — a PK
-# lookup instead of a parallel sequential scan of public.prices (measured
-# 4887 ms -> sub-100 ms). Both queries return the SAME columns
-# (code, latest_date, gate_verified) and the SAME GREATEST(folded fold_runs
-# day, newest price day) semantics, so the served output is identical; only
-# the cost to serve it changes. The legacy query is retained (not deleted)
-# so the endpoint degrades gracefully and the rollback is a pure revert.
-_FRESHNESS_LEGACY_SQL = """
--- #763: latest_price_date is the newest date the chain ACTUALLY
--- published: GREATEST(newest folded fold_runs day, newest public.prices
--- day). fold_runs alone (the pre-#763 source) reported null for chains
--- whose newest fold was verdict='blocked' (gate rule 7; lidl,
--- studenac, tommy on the demo DB) even though public.prices held their
--- real prices — the same source /v2/search/ and /v2/products/ read.
--- GREATEST ignores NULLs, so a chain with only one of the two sources
--- still gets its date. The prices side is ONE non-correlated grouped
--- pass: a per-chain LATERAL would rescan public.prices once per chain
--- and times out on the 13.8M-row test DB (measured).
--- #61: gate_verified is the verification status of the SERVED date.
--- 'A1 NOT enforced' is the token cjena_etl/fold.py writes into
--- fold_runs.gate_reason for every allow_missing_checks=True run; the
--- ETL docstring makes that label a contract. PK (chain_id, price_date)
--- => at most one row per date => ORDER BY ... LIMIT 1 has no ties.
--- A gated fold that passed with advisory reasons still has gate_reason
--- without the token => verified.
-SELECT c.code,
-       GREATEST(lr.price_date, px.latest_price) AS latest_date,
-       CASE
-           WHEN lr.price_date IS NULL AND px.latest_price IS NULL
-               THEN NULL
-           WHEN lr.price_date IS NOT NULL
-                AND (px.latest_price IS NULL
-                     OR lr.price_date >= px.latest_price)
-               THEN lr.gate_reason IS NULL
-                    OR lr.gate_reason NOT LIKE '%A1 NOT enforced%'
-           ELSE false
-       END AS gate_verified
-FROM public.chains c
-LEFT JOIN LATERAL (
-    SELECT fr.price_date, fr.gate_reason
-    FROM cjena.fold_runs fr
-    WHERE fr.chain_id = c.id
-      AND fr.verdict = 'folded'
-    ORDER BY fr.price_date DESC
-    LIMIT 1
-) lr ON true
-LEFT JOIN (
-    SELECT cp.chain_id, max(p.price_date) AS latest_price
-    FROM public.prices p
-    JOIN public.chain_products cp ON cp.id = p.chain_product_id
-    GROUP BY cp.chain_id
-) px ON px.chain_id = c.id
-ORDER BY c.code
-"""
-
-# Fast path (issue #168): identical shape and semantics to the legacy query
-# above, but the prices side is the O(1) cjena.chain_latest_price summary
-# (maintained by service.db.import.update_chain_latest_price at import time
-# and seeded/repaired by scripts/backfill_freshness.py) instead of a grouped
-# scan of public.prices. The fold_runs LATERAL is unchanged — it is already
-# cheap (PK/index lookup over a small table) and is what gate_verified and
-# the folded-day half of GREATEST come from.
+# The summary path (issue #168, RC5-T7 #291): the prices side is the O(1)
+# cjena.chain_latest_price summary (maintained by
+# service.db.import.update_chain_latest_price at import time and
+# seeded/repaired by scripts/backfill_freshness.py) instead of the legacy
+# grouped scan of public.prices — which RC5-T7 removed as a fallback. The
+# fold_runs LATERAL is unchanged — it is already cheap (PK/index lookup over
+# a small table) and is what gate_verified and the folded-day half of
+# GREATEST come from. #763 (GREATEST(folded fold day, newest price day)) and
+# #61 (gate_verified) semantics are preserved here verbatim.
 #
 # ``summary_price`` is the RAW cjena.chain_latest_price.latest_price for the
 # chain (NULL when the chain has no summary row). The endpoint needs it to
 # tell "summary table is empty/unseeded" from "summary table has data": this
 # query is FROM public.chains LEFT JOIN ..., so it returns one row per chain
 # EVEN when the summary table is empty — and in that case the prices side is
-# NULL for every chain, which would silently drop the #763 prices-only dates.
-# The endpoint falls back to the legacy query when no row carries a
-# summary_price (see freshness()). summary_price is not part of the response;
-# it is a detection column only.
+# NULL for every chain. When no row carries a summary_price the endpoint
+# serves the honest empty shape (RC5-T7 contract item 3; see freshness()).
+# summary_price is not part of the response; it is a detection column only.
 _FRESHNESS_SUMMARY_SQL = """
-SELECT c.code,
+SELECT c.id AS chain_id,
+       c.code,
        GREATEST(lr.price_date, clp.latest_price) AS latest_date,
        clp.latest_price AS summary_price,
        CASE
@@ -4150,6 +4063,47 @@ LEFT JOIN LATERAL (
 LEFT JOIN cjena.chain_latest_price clp ON clp.chain_id = c.id
 ORDER BY c.code
 """
+
+# Bounded completeness probe (Luna FIX on PR #366, issue #291): the summary
+# read returns one row per chain, so a PARTIALLY seeded summary table (some
+# chains seeded, a prices-bearing chain missing its row) would pass the
+# "any summary_price is not None" empty check and silently drop the missing
+# chain's prices-only date. This probe answers, for the chains the summary
+# read reports WITHOUT a summary row, whether ANY of them carries prices —
+# i.e. whether the summary is incomplete. It is BOUNDED and never a grouped
+# scan of public.prices:
+#   * it runs only for the chain_ids the summary read flagged as missing
+#     (empty set -> the probe is skipped entirely);
+#   * EXISTS short-circuits on the first price row found;
+#   * chain_products is reached through UNIQUE (chain_id, code) and prices
+#     through UNIQUE (chain_product_id, store_id, price_date) — index probes,
+#     no sequential scan;
+#   * it runs under the same ~1 s transaction-local statement_timeout as the
+#     summary read; a canceled probe answers 503 + Retry-After: 60 like the
+#     summary read (no fallback query).
+_FRESHNESS_COMPLETENESS_SQL = """
+SELECT EXISTS(
+    SELECT 1
+    FROM public.prices p
+    JOIN public.chain_products cp ON cp.id = p.chain_product_id
+    WHERE cp.chain_id = ANY($1::int[])
+) AS has_prices_without_summary
+"""
+
+
+def _empty_freshness_payload() -> dict[str, Any]:
+    """The honest empty shape (RC5-T7 / issue #291 contract item 3): 200
+    with no chains. Served when cjena.chain_latest_price is missing or
+    unreadable, or present-but-empty — never a 503, never the legacy
+    grouped scan. The startup hook
+    service.db.schema_ready.warn_chain_latest_price_startup logs ERROR for
+    the same condition at boot."""
+    today = dt.date.today()
+    return {
+        "generated_at": today.isoformat(),
+        "latest_price_date": None,
+        "chains": [],
+    }
 
 
 @router.get(
@@ -4200,34 +4154,86 @@ async def freshness() -> dict[str, Any]:
     scan of public.prices (45.7M rows, measured ~4.9 s per call). It now
     reads the one-row-per-chain summary cjena.chain_latest_price (a PK
     lookup), which service.db.import keeps current at import time and
-    scripts/backfill_freshness.py seeds/repairs. The summary is used only
-    when the table exists AND is non-empty; otherwise (table missing, no
-    SELECT grant, or empty) the endpoint falls back to the legacy grouped
-    scan verbatim, so the served output is unchanged while the migration
-    and seed have not landed yet. The GREATEST(folded fold day, newest
-    price day) semantics of #763 and the gate_verified logic of #61 are
-    identical on both paths.
+    scripts/backfill_freshness.py seeds/repairs.
+
+    RC5-T7 (issue #291) removed the legacy grouped-scan fallback: the
+    summary read is bounded by a ~1 s transaction-local statement_timeout
+    and the failure modes are explicit — a canceled read answers 503 with
+    ``Retry-After: 60``; a missing/unreadable or empty summary table
+    answers 200 with the honest empty shape (``chains: []``). The startup
+    hook ``service.db.schema_ready.warn_chain_latest_price_startup`` logs
+    ERROR when the summary table is missing or empty, so an un-migrated or
+    un-seeded database fails loud at boot instead of per request. A
+    PARTIALLY seeded summary (Luna FIX on PR #366) is caught by a bounded
+    completeness probe — an index-driven EXISTS over ONLY the chains the
+    summary read reports without a summary row, under the same ~1 s
+    timeout: if any of them carries prices, the summary is incomplete and
+    the endpoint answers the honest empty shape instead of silently
+    dropping those chains' prices-only dates. The GREATEST(folded fold day,
+    newest price day) semantics of #763 and the gate_verified logic of #61
+    are unchanged on this path.
     """
     db = _v2db()
-    rows: list[Any] | None = None
     try:
-        rows = await db.fetch(_FRESHNESS_SUMMARY_SQL)
+        rows = await db.fetch(
+            _FRESHNESS_SUMMARY_SQL,
+            set_config=[("statement_timeout", _FRESHNESS_SUMMARY_TIMEOUT_MS)],
+        )
+    except QueryCanceledError as exc:
+        # RC5-T7: the bounded summary read was canceled -> 503 with a
+        # Retry-After hint (same header pattern as the 429 limiter and the
+        # staple-search timeout 503). NO legacy grouped-scan fallback: a
+        # staleness badge must never trigger a full scan of public.prices.
+        raise HTTPException(
+            status_code=503,
+            detail="Freshness summary read timed out",
+            headers={"Retry-After": _FRESHNESS_RETRY_AFTER_SECONDS},
+        ) from exc
     except (UndefinedTableError, InsufficientPrivilegeError):
         # Summary table not migrated yet, or this role cannot read it:
-        # degrade to the legacy query rather than 500.
-        rows = None
-    if rows is None or not any(r["summary_price"] is not None for r in rows):
+        # honest empty shape (200), not 503 and not a legacy fallback. The
+        # startup hook in service/db/schema_ready.py logs ERROR for this
+        # condition at boot, so the gap fails loud without a request.
+        return _empty_freshness_payload()
+    if not any(r["summary_price"] is not None for r in rows):
         # The summary query is FROM public.chains LEFT JOIN ..., so it
         # returns one row per chain EVEN when cjena.chain_latest_price is
-        # empty — and then every summary_price is NULL (the prices side is
-        # absent). Fall back to the legacy grouped scan in that case (and
-        # when the table is missing), so a freshly-migrated-but-unseeded DB
-        # serves exactly the dates it served before. cjena-hr#860: the
-        # legacy path keeps the per-endpoint statement_timeout override.
-        rows = await db.fetch(
-            _FRESHNESS_LEGACY_SQL,
-            set_config=[("statement_timeout", _FRESHNESS_STATEMENT_TIMEOUT_MS)],
-        )
+        # empty — and then every summary_price is NULL. Present-but-empty
+        # is the same honest condition as missing: serve the empty shape
+        # (RC5-T7 contract item 3), never the legacy grouped scan.
+        return _empty_freshness_payload()
+    # Bounded completeness check (Luna FIX on PR #366, issue #291): a
+    # PARTIALLY seeded summary — some chains seeded, a prices-bearing chain
+    # missing its row — would pass the check above and silently drop the
+    # missing chain's prices-only date. Probe ONLY the chains this read
+    # reports without a summary row (index-driven EXISTS, same ~1 s
+    # statement_timeout — never a grouped scan): if any of them carries
+    # prices, the summary is incomplete and the honest answer is the empty
+    # shape. Chains legitimately without prices (no summary row) do not
+    # trip it.
+    missing_ids = [r["chain_id"] for r in rows if r["summary_price"] is None]
+    if missing_ids:
+        try:
+            probe = await db.fetch(
+                _FRESHNESS_COMPLETENESS_SQL,
+                missing_ids,
+                set_config=[("statement_timeout", _FRESHNESS_SUMMARY_TIMEOUT_MS)],
+            )
+        except QueryCanceledError as exc:
+            # The bounded completeness read was canceled -> 503 with a
+            # Retry-After hint, same as the summary read. NO fallback.
+            raise HTTPException(
+                status_code=503,
+                detail="Freshness summary read timed out",
+                headers={"Retry-After": _FRESHNESS_RETRY_AFTER_SECONDS},
+            ) from exc
+        except (UndefinedTableError, InsufficientPrivilegeError):
+            # public.prices/chain_products unreadable: completeness cannot
+            # be verified -> the honest empty shape (never a per-chain guess
+            # that could drop a prices-only date).
+            return _empty_freshness_payload()
+        if probe and probe[0]["has_prices_without_summary"]:
+            return _empty_freshness_payload()
     chains_out = []
     global_latest: dt.date | None = None
     today = dt.date.today()
