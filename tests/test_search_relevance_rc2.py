@@ -42,7 +42,12 @@ from service.db.ro import ReadOnlyDatabase
 from service.ratelimit import SlidingWindowRateLimiter
 from service.routers import v2
 from service.search_relevance import staple_name_patterns
-from tests._db_provision import _pg, deprovision, provision_scratch
+from tests._db_provision import (
+    _pg,
+    deprovision,
+    provision_scratch,
+    reload_cjena_schema,
+)
 
 # (name, category, price): the plain staples of #277 plus the derived
 # products reported in the sweep. Junk prices are deliberately lower than
@@ -121,10 +126,7 @@ _JUNK = {
 def relevance_db():
     provision = provision_scratch(with_schema=True)
     try:
-        from pathlib import Path
-
-        schema_sql = Path(__file__).parents[1] / "service/db/cjena_schema.sql"
-        _pg(schema_sql.read_text(), database=provision.database)
+        reload_cjena_schema(provision)
         values = ", ".join(
             f"({idx}, '{name}', "
             + (f"'{category}'" if category else "NULL")
@@ -316,10 +318,7 @@ _T2B_DERIVED_EAN = "8888888880102"
 def t2b_db():
     provision = provision_scratch(with_schema=True)
     try:
-        from pathlib import Path
-
-        schema_sql = Path(__file__).parents[1] / "service/db/cjena_schema.sql"
-        _pg(schema_sql.read_text(), database=provision.database)
+        reload_cjena_schema(provision)
         _pg(
             f"""
             INSERT INTO cjena.towns(slug, name) VALUES ('djakovo', 'Đakovo');
@@ -551,10 +550,7 @@ _T3B_PRAHU = "PAPRIKA U PRAHU 50 G"
 def t3b_db():
     provision = provision_scratch(with_schema=True)
     try:
-        from pathlib import Path
-
-        schema_sql = Path(__file__).parents[1] / "service/db/cjena_schema.sql"
-        _pg(schema_sql.read_text(), database=provision.database)
+        reload_cjena_schema(provision)
         values = ", ".join(
             f"({idx}, '{name}', "
             + (f"'{category}'" if category else "NULL")

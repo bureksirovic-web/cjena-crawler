@@ -14,7 +14,12 @@ from service.db.ro import ReadOnlyDatabase
 from service.ratelimit import SlidingWindowRateLimiter
 from service.routers import v2
 from service.search_relevance import staple_name_patterns
-from tests._db_provision import _pg, deprovision, provision_scratch
+from tests._db_provision import (
+    _pg,
+    deprovision,
+    provision_scratch,
+    reload_cjena_schema,
+)
 
 # (name, category, price): one true staple per query plus the junk classes
 # reported in #227. Junk prices are deliberately lower so a plain price
@@ -93,10 +98,7 @@ _TRUE_TOP1 = {
 def relevance_db():
     provision = provision_scratch(with_schema=True)
     try:
-        from pathlib import Path
-
-        schema_sql = Path(__file__).parents[1] / "service/db/cjena_schema.sql"
-        _pg(schema_sql.read_text(), database=provision.database)
+        reload_cjena_schema(provision)
         values = ", ".join(
             f"({idx}, '{name}', "
             + (f"'{category}'" if category else "NULL")
