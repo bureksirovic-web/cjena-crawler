@@ -371,6 +371,125 @@ def test_parity_holds_for_a_pricier_store_in_the_same_chain(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
+# The multi-listing case (Luna FIX #5 on PR #383, head 1602bdd): ONE chain,
+# ONE EAN, TWO listings with different packs. Luna's concern: the basket's
+# (chain_code, ean) grouping key could diverge from /v2/search when an EAN
+# has several listings in one chain. Measured refutation: every listing of an
+# EAN belongs to that EAN's (unique) product, so the key covers ALL of them;
+# the tie-break (eff, chain_product_id, store_id) and the pack source (the
+# cheapest row's listing) are identical to _aggregate_chains. Pinned here in
+# the DISCRIMINATING direction: the chain minimum comes from a DIFFERENT
+# listing (the 6-pack at store 904) than store 903's own row (the per-piece
+# listing) — a basket that fell back to the item's own listing would quote
+# base_quantity 1 / 0.99 for store 903, not the chain-min 6 / 0.05.
+# ---------------------------------------------------------------------------
+
+
+def _multi_listing_db() -> BasketDB:
+    """One chain (28/konzum), one EAN, two listings: per-piece + 6-pack.
+
+    Store 903 carries only the dear per-piece listing (0.99); store 904
+    carries the cheap 6-pack (0.30). The chain minimum is the 6-pack's row
+    (0.30 -> 0.05 per egg, base_quantity 6) — a DIFFERENT listing than store
+    903's own row, so the test discriminates the chain-min selection.
+    """
+    product = dict(PRODUCT, id=105777, ean=EAN)
+    cp_rows = [
+        {
+            "id": 105777,
+            "chain_id": 28,
+            "product_id": 105777,
+            "code": "02000043",
+            "name": NAME,  # "JAJA K PLUS M 10/1 GASTRO" (per-piece)
+            "brand": None,
+            "category": None,
+            "unit": "ko",
+            "quantity": "1.00 ko",
+        },
+        {
+            "id": 200001,
+            "chain_id": 28,
+            "product_id": 105777,
+            "code": "02000099",
+            "name": "JAJA K PLUS M 6/1 GASTRO",
+            "brand": None,
+            "category": None,
+            "unit": "kom",
+            "quantity": "6 kom",
+        },
+    ]
+    db = BasketDB(
+        product=product,
+        cp_rows=cp_rows,
+        latest_rows=[
+            _latest_row(
+                105777,
+                unit_price=Decimal("0.99"),
+                regular=Decimal("0.99"),
+                eff=Decimal("0.99"),
+                store_id=903,
+            ),
+            _latest_row(
+                200001,
+                unit_price=Decimal("0.30"),
+                regular=Decimal("0.30"),
+                eff=Decimal("0.30"),
+                store_id=904,
+            ),
+        ],
+        chain_rows=CHAIN_ROWS,
+    )
+    db.store_rows = [
+        {
+            "store_id": 903,
+            "chain_code": "konzum",
+            "store_code": "0903",
+            "address": None,
+            "store_type": None,
+        },
+        {
+            "store_id": 904,
+            "chain_code": "konzum",
+            "store_code": "0904",
+            "address": None,
+            "store_type": None,
+        },
+    ]
+    return db
+
+
+def test_parity_holds_for_multiple_listings_of_one_ean(monkeypatch):
+    # Luna FIX #5 (refuted by measurement, see the section comment): an EAN
+    # with several listings in one chain does NOT make the basket diverge
+    # from /v2/search. The (chain_code, ean) key groups every listing of the
+    # EAN, and the basket quotes the chain-minimum listing's pack — here the
+    # 6-pack at store 904, NOT store 903's own per-piece listing.
+    db = _multi_listing_db()
+    v2 = _load_v2()
+    monkeypatch.setattr(v2, "_v2db", lambda: db)
+    out = asyncio.run(v2.basket(town="osijek", eans=EAN, chains=None))
+    search_row = _search_row(db)
+    by_code = {s["store_code"]: s for s in out["stores"]}
+    dear_store = by_code["0903"]["items"][0]  # own row is the per-piece 0.99
+    cheap_store = by_code["0904"]["items"][0]
+    # Per-store price keeps its meaning: 0.99 at 903, 0.30 at 904.
+    assert dear_store["price"] == pytest.approx(0.99)
+    assert cheap_store["price"] == pytest.approx(0.30)
+    # The parity fields are the chain minimum for BOTH stores and identical
+    # to the search row (the invariant Luna questioned in FIX #5).
+    assert dear_store["base_quantity"] == pytest.approx(search_row["base_quantity"])
+    assert dear_store["unit_price_min"] == pytest.approx(search_row["unit_price_min"])
+    assert cheap_store["base_quantity"] == pytest.approx(search_row["base_quantity"])
+    assert cheap_store["unit_price_min"] == pytest.approx(search_row["unit_price_min"])
+    # Absolute pins (guard against both sides moving together): the chain
+    # minimum is the 6-pack at 0.30 -> 0.05 per egg, base_quantity 6.
+    assert search_row["base_quantity"] == pytest.approx(6)
+    assert search_row["unit_price_min"] == pytest.approx(0.05)
+    assert dear_store["base_quantity"] == pytest.approx(6)
+    assert dear_store["unit_price_min"] == pytest.approx(0.05)
+
+
+# ---------------------------------------------------------------------------
 # The pure projection contract: ``_pack_parity_fields`` divides the QUOTED
 # row's effective price by ``base_quantity``. The endpoint quotes the
 # chain-minimum row (same selection as ``_aggregate_chains``) — pinned
