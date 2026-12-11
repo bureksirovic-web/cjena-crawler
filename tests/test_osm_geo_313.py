@@ -158,7 +158,9 @@ def test_settlement_centroid_finds_named_place():
 
 
 def test_settlement_centroid_prefers_exact_case_insensitive():
-    places: list[dict[str, object]] = [{"name": "zagreb", "lat": 45.8, "lon": 15.9, "place": "city"}]
+    places: list[dict[str, object]] = [
+        {"name": "zagreb", "lat": 45.8, "lon": 15.9, "place": "city"}
+    ]
     assert osm_geo.settlement_centroid("Zagreb", places) == (15.9, 45.8)
 
 
@@ -194,7 +196,9 @@ def test_assignment_with_settlements():
     # A settlement polygon nested inside the municipality polygon.
     stores = [store("s1", 0.5, 0.5)]
     polygons = [poly("M", SQUARE)]
-    settlements = [poly("Town", "POLYGON ((0.2 0.2, 0.8 0.2, 0.8 0.8, 0.2 0.8, 0.2 0.2))")]
+    settlements = [
+        poly("Town", "POLYGON ((0.2 0.2, 0.8 0.2, 0.8 0.8, 0.2 0.8, 0.2 0.2))")
+    ]
     out = osm_geo.assign_stores(stores, polygons, settlements)
     assert out["s1"]["municipality"] == "M"
     assert out["s1"]["settlement"] == "Town"
