@@ -17,6 +17,9 @@ _FORMS = (
     "brasno brasna brasnu brasnom",
     "ulje ulja ulju uljem uljima",
     "rajcica rajcice rajcici rajcicu rajcicom rajcicama",
+    # Issue #277: riža had no inflection group, so "rižom/riže" listings
+    # only entered via another chain's "RIŽA" spelling of the same product.
+    "riza rize rizi rizu rizom rizin",
     "banana banane banani bananu bananom bananama",
     "piletina piletine piletini piletinu piletinom",
     "kecap kecapa kecapu kecapom",
@@ -137,6 +140,25 @@ _STAPLE_COMPOSITES = {
     ),
     "kecap": r"\m(?:cips\w*|chip\w*|flip\w*|clip\w*|grickalic\w*)\M",
     "toaletni papir": r"\m(?:vlazn\w*|maramic\w*|drzac\w*|sapun\w*)\M",
+    # Issue #277 (RC2-T2): vanilla/rum sugar sachets, chocolate/cracker/
+    # milk-rice preparations and banana-flavour products are derived from
+    # the plain staple and tie with 1 kg packs on tier, then win on price.
+    # Demote only, never filter: a deliberate "vanilin šećer" query must
+    # still return vanilin šećer first. "u prahu" and "smeđi" stay plain.
+    "secer": (
+        r"\m(?:vanil\w*|rum\w*|bombon\w*|sladil\w*|napit\w*|keks\w*|"
+        r"cokolad\w*|sok\w*)\M"
+        r"|\mu[[:space:]]+prahu[[:space:]]+za\M"
+    ),
+    "riza": (
+        r"\m(?:cokolad\w*|kreker\w*|galet\w*|krispi\w*|pahulj\w*|napit\w*|"
+        r"puding\w*|cips\w*|kolac\w*)\M"
+        r"|\mna[[:space:]]+mlije\w*\M"
+    ),
+    "banana": (
+        r"\m(?:cokolad\w*|desert\w*|banank\w*|kiflic\w*|sok\w*|napit\w*|"
+        r"jogurt\w*|cips\w*|kasic\w*|keks\w*|smoothie\w*|puding\w*)\M"
+    ),
 }
 _STAPLE_QUALIFIERS = {
     "ulje": (
@@ -144,6 +166,10 @@ _STAPLE_QUALIFIERS = {
         r"salatn\w*|jestiv\w*|przenje)\M"
     ),
     "mlijeko": r"\m(?:uht|trajno|svjeze|punomasno|za[[:space:]]+djecu)\M|[0-9][[:space:]]*%",
+    # Issue #277: plain variants of the new staples keep the head tier;
+    # "šećer u prahu" and "smeđi šećer" stay relevant (design §7).
+    "secer": r"\m(?:bijel\w*|crven\w*|trsk\w*|smedi\w*|krist\w*|prahu)\M",
+    "riza": r"\m(?:basmati|dugo|zrno|jasmin|rio|integral\w*)\M",
 }
 
 
