@@ -166,6 +166,40 @@ def scratch_db_no_chains_category():
 
 
 @pytest.fixture
+def scratch_db_listing_categories_no_chain_category():
+    """Live-DB shape WITH populated ``chain_products.category``.
+
+    Luna FIX (#357) finding 8: when ``chains.category`` is absent (the live
+    DB shape), the old code discarded every ``chain_products.category`` value
+    and emitted category null for all rows. This fixture seeds listing
+    categories and drops ``chains.category``, so extract() must aggregate the
+    listing categories into the emitted ``category`` instead.
+    """
+    require_local_postgres()
+    prov = provision_scratch(with_schema=True)
+    try:
+        _pg(SEED_SQL, database=prov.database)
+        # Populate listing categories, then drop chains.category (live shape).
+        _pg(
+            """
+            UPDATE chain_products SET category = 'mlecni proizvodi'
+            WHERE code IN ('k1', 'l1');
+            UPDATE chain_products SET category = 'mlecni napitci'
+            WHERE code = 'k2';
+            """,
+            database=prov.database,
+        )
+        _pg("ALTER TABLE public.chains DROP COLUMN category", database=prov.database)
+        _pg(
+            f"GRANT SELECT ON ALL TABLES IN SCHEMA public TO {prov.role}",
+            database=prov.database,
+        )
+        yield prov
+    finally:
+        deprovision(prov)
+
+
+@pytest.fixture
 def scratch_db_duplicate_stores():
     """Scratch DB whose ``stores`` table can hold DUPLICATE (chain, code).
 
@@ -418,8 +452,9 @@ def test_product_rows(scratch_db, tmp_path: Path) -> None:
     assert result["products"] == 3
 
     # Luna FIX (#357): chain_category is part of the hashed source fields
-    # (the emitted category comes from chains.category), so it must appear
-    # in every expected raw source row.
+    # (the emitted category aggregates chains.category AND
+    # chain_products.category), so it must appear in every expected raw
+    # source row.
     konzum_srh = expected_source_row_hash(
         [
             ["k1", None, None, "L", "1", "111", "Podravka", "grocery"],
@@ -522,11 +557,12 @@ def test_product_rows(scratch_db, tmp_path: Path) -> None:
 
 
 def test_chain_category_change_invalidates_work_key(scratch_db, tmp_path: Path) -> None:
-    # Luna FIX (#357): the emitted category comes from chains.category, so a
-    # change to it must change work_key (via source_row_hash) — otherwise a
-    # stale cached proposal would survive the change. The scratch role stays
-    # SELECT-only for extract(); the category change is applied as superuser
-    # on the scratch DB only.
+    # Luna FIX (#357): the emitted category aggregates chains.category AND
+    # chain_products.category (both hashed source fields), so a change to
+    # chains.category must change work_key (via source_row_hash) — otherwise
+    # a stale cached proposal would survive the change. The scratch role
+    # stays SELECT-only for extract(); the category change is applied as
+    # superuser on the scratch DB only.
     out_path = tmp_path / "queue.jsonl"
     run_extract(scratch_db.dsn, out_path)
     before = {r["key"]: r["work_key"] for r in read_jsonl(out_path)}
@@ -680,7 +716,9 @@ def test_extract_tolerates_missing_chains_category_column(
     scratch_db_no_chains_category, tmp_path: Path
 ) -> None:
     # Live-DB shape: chains has NO category column. extract() must not fail;
-    # every row's category falls back to None (the ticket's "if present").
+    # with no listing categories either, every row's category is None (the
+    # ticket's "if present"). Populated-listing-category fallback is pinned
+    # by test_listing_categories_aggregated_when_chains_category_absent.
     out_path = tmp_path / "queue.jsonl"
     result = run_extract(scratch_db_no_chains_category.dsn, out_path)
     assert result["products"] == 3
@@ -690,6 +728,50 @@ def test_extract_tolerates_missing_chains_category_column(
     by_chain = {r["chain"]: r for r in rows}
     assert by_chain["konzum"]["ean"] == "111,222"
     assert by_chain["konzum"]["key"] == expected_row_key("konzum", "Mlijeko")
+
+
+def test_listing_categories_aggregated_when_chains_category_absent(
+    scratch_db_listing_categories_no_chain_category, tmp_path: Path
+) -> None:
+    # Luna FIX (#357) finding 8: when chains.category is absent (live-DB
+    # shape), chain_products.category values must NOT be discarded — they are
+    # aggregated into the emitted category (sorted distinct, comma-joined),
+    # mirroring the brand aggregation.
+    out_path = tmp_path / "queue.jsonl"
+    run_extract(scratch_db_listing_categories_no_chain_category.dsn, out_path)
+    rows = read_jsonl(out_path)
+    by_chain = {r["chain"]: r for r in rows}
+    # konzum group: k1 'mlecni proizvodi' + k2 'mlecni napitci' -> sorted join.
+    assert by_chain["konzum"]["category"] == "mlecni napitci,mlecni proizvodi"
+    # lidl group: single listing category, emitted as-is.
+    assert by_chain["lidl"]["category"] == "mlecni proizvodi"
+    # spar group: no category anywhere -> absent (ticket's "if present").
+    assert by_chain["spar"]["category"] is None
+
+
+def test_listing_category_change_invalidates_work_key(
+    scratch_db_listing_categories_no_chain_category, tmp_path: Path
+) -> None:
+    # Luna FIX (#357) finding 8, second half: the category aggregate must be
+    # covered by work_key invalidation. chain_products.category is a hashed
+    # source field (source_row_hash), so changing it changes work_key and a
+    # stale cached proposal cannot survive. The scratch role stays SELECT-only
+    # for extract(); the change is applied as superuser on the scratch DB.
+    out_path = tmp_path / "queue.jsonl"
+    run_extract(scratch_db_listing_categories_no_chain_category.dsn, out_path)
+    before = {r["key"]: r["work_key"] for r in read_jsonl(out_path)}
+
+    _pg(
+        "UPDATE chain_products SET category = 'novi-kategoriji' WHERE code = 'k1'",
+        database=scratch_db_listing_categories_no_chain_category.database,
+    )
+    out_path2 = tmp_path / "queue2.jsonl"
+    run_extract(scratch_db_listing_categories_no_chain_category.dsn, out_path2)
+    after = {r["key"]: r["work_key"] for r in read_jsonl(out_path2)}
+
+    assert before != after
+    changed = sorted(k for k in before if before[k] != after[k])
+    assert changed == [expected_row_key("konzum", "Mlijeko")]
 
 
 def test_store_rows_match_expected_jsonl(scratch_db, tmp_path: Path) -> None:

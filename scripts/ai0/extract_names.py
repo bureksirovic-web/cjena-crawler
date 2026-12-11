@@ -62,7 +62,9 @@ so no unit/quantity combination that never existed is ever suggested and
 no listing lacking a pair is hidden. ``brand`` aggregates BOTH the chain listing's brand and the
 product-master brand (placeholder brands "no brand"/"nema brend"/""/"-"
 count as absent), so a master brand is never discarded just because a
-source brand is present; ``category`` is the chain's ``chains.category``.
+source brand is present; ``category`` aggregates BOTH ``chains.category``
+and ``chain_products.category`` (sorted, comma-joined) so listing categories
+are never discarded when ``chains.category`` is absent.
 ``source_row_hash`` fingerprints the RAW source rows (code, brand,
 category, unit, quantity, ean, product brand, chain category) so any
 source change invalidates the group even when the aggregates happen to
@@ -211,8 +213,10 @@ class _ProductGroup:
     # and (None, quantity), and the (None, None) pair for rows lacking both.
     pairs: set[tuple[str | None, str | None]] = field(default_factory=set)
     brands: set[str] = field(default_factory=set)
-    # chains.category is constant per chain; the first row's value is it.
-    category: str | None = None
+    # Luna FIX (#357): aggregate ALL available category sources — the chain's
+    # ``chains.category`` AND each listing's ``chain_products.category`` — so
+    # listing categories are never discarded when chains.category is absent.
+    categories: set[str] = field(default_factory=set)
 
 
 def _clean(value: Any) -> str | None:
@@ -242,12 +246,11 @@ def _add_row(group: _ProductGroup, row: Any) -> None:
             row["source_quantity"],
             row["ean"],
             row["product_brand"],
-            # Luna FIX (#357): the emitted ``category`` comes from
-            # chains.category (``chain_category``), so the RAW
-            # chain_category must be part of the hashed source fields too.
-            # Otherwise a chains.category change could change the queued
-            # category without changing work_key, leaving a stale cached
-            # proposal.
+            # Luna FIX (#357): the emitted ``category`` aggregates BOTH
+            # chains.category (``chain_category``) and chain_products.category
+            # (``source_category``, field 3). Both raw values are hashed here,
+            # so a change in EITHER source changes source_row_hash -> work_key,
+            # invalidating the cached proposal.
             row["chain_category"],
         ]
     )
@@ -283,8 +286,17 @@ def _add_row(group: _ProductGroup, row: Any) -> None:
     product_brand = _real_brand(row["product_brand"])
     if product_brand is not None:
         group.brands.add(product_brand)
-    if group.category is None:
-        group.category = _clean(row["chain_category"])
+    # Luna FIX (#357): aggregate BOTH category sources per row — the chain's
+    # ``chains.category`` AND the listing's ``chain_products.category`` — so
+    # listing categories survive when chains.category is absent (the live DB
+    # case). The old code took only the FIRST row's chain_category and left
+    # every product category null when that column did not exist.
+    chain_category = _clean(row["chain_category"])
+    if chain_category is not None:
+        group.categories.add(chain_category)
+    source_category = _clean(row["source_category"])
+    if source_category is not None:
+        group.categories.add(source_category)
 
 
 def _source_row_hash(rows: list[list[Any]]) -> str:
@@ -364,6 +376,11 @@ async def extract(conn: asyncpg.Connection, out_path: Path) -> dict[str, Any]:
         row_hash = _source_row_hash(group.source_rows)
         ean = _joined(group.eans)
         brand = _joined(group.brands)
+        # Luna FIX (#357): category aggregates BOTH chains.category and
+        # chain_products.category (sorted, comma-joined), so listing
+        # categories are never discarded when chains.category is absent.
+        # Deterministic: same input rows -> same output.
+        category = _joined(group.categories)
         # Luna FIX (#357): the flat unit/quantity fields are emitted ONLY
         # when every row of the group agrees on one (unit, quantity) pair
         # (rows lacking both contribute a (null, null) pair, so a group with
@@ -385,7 +402,7 @@ async def extract(conn: asyncpg.Connection, out_path: Path) -> dict[str, Any]:
                 "quantity": quantity,
                 "unit_quantity_pairs": [[u, q] for u, q in pairs] or None,
                 "brand": brand,
-                "category": group.category,
+                "category": category,
                 "key": row_key(raw_name, chain),
                 "work_key": work_key(
                     chain=chain,
