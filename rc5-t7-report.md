@@ -172,3 +172,81 @@ FINDING is now fixed inside this PR:
 - `uv run ty check`: All checks passed.
 - Full suite with CI fail-closed flags (`CJENA_REQUIRE_DB=1
   CJENA_REQUIRE_V2_DB=1 CJENA_REQUIRE_REG_DB=1`): see below.
+
+---
+
+## §3 — Luna FIX verdict on PR #366 head 6d742835: partial-seed completeness (2026-12-11)
+
+Luna issued a FIX verdict: when the summary table has ≥1 row but a
+prices-bearing chain is missing its row, the global nonempty check passes and
+that chain's prices-only date is silently dropped (latest_date NULL despite
+prices). Chosen direction: **option (b)** — detect the incomplete summary and
+serve the honest empty shape, consistent with the existing present-but-empty
+→ empty logic (contract item 3).
+
+### Why (b) and not (a)
+(a) would preserve GREATEST for partially seeded chains by computing their
+prices side on the fly — either N per-chain MAX lookups or a grouped query
+restricted to the missing chain ids. That adds latency and, worse, could
+serve a fold-derived date that UNDER-reports the true newest price day (prices
+newer than the fold, summary row missing). (b) refuses to guess: if the
+summary cannot vouch for completeness, the honest answer is the empty shape.
+It also extends the contract with ONE shape instead of a mix of "serve some
+chains, null others".
+
+### The bounded detection signal and why it is bounded and correct
+Signal: an `EXISTS` probe (`_FRESHNESS_COMPLETENESS_SQL`) over ONLY the chain
+ids the summary read already reports WITHOUT a summary row
+(`summary_price IS NULL`), asking whether ANY of them carries prices
+(`public.prices` joined to `public.chain_products` on `chain_id = ANY($1)`).
+Bounded because:
+* it runs only when `missing_ids` is non-empty — the healthy all-seeded case
+  skips it entirely (zero extra queries);
+* `EXISTS` short-circuits on the first price row;
+* index-driven, no sequential scan of `public.prices`: `chain_products` is
+  reached through `UNIQUE (chain_id, code)` and `prices` through
+  `UNIQUE (chain_product_id, store_id, price_date)`;
+* it runs under the same ~1 s transaction-local `statement_timeout` as the
+  summary read; a canceled probe → 503 + `Retry-After: 60` (no fallback), and
+  an unreadable `public.prices`/`chain_products` → honest empty shape.
+Correct because `missing_ids` is exactly the set of chains whose price side the
+summary read cannot vouch for; if any of them has prices, the migration's
+invariant (a summary row for every prices-bearing chain — the importer
+maintains it, the backfill seeds it) is violated, so per-chain dates are not
+trustworthy and the empty shape is served. Chains legitimately without prices
+(no summary row by design) do not trip it — pinned by
+`test_complete_summary_serves_without_emptying`.
+
+The summary SQL now also selects `c.id AS chain_id` so the endpoint can build
+the probe's input list; the served response shape is unchanged.
+
+### Known, accepted transient
+During a normal import race (prices committed before the importer's monotone
+clp upsert lands), one request can briefly see a prices-bearing chain without
+a summary row and answer the empty shape. That is the honest "summary is
+momentarily incomplete" answer and self-heals on the next import; the
+alternative (serving the chain with a null date) is the dishonest drop Luna
+flagged.
+
+### TDD trail and check results
+* RED (against head 6d742835 code, before this fix): 2 failed / 15 passed —
+  `evidence/rc5-t7/red2-run.txt` (the two partial-seed tests; the two guard
+  tests passed both ways, as intended).
+* GREEN after the fix: proving command
+  `CJENA_REQUIRE_DB=1 uv run --frozen pytest tests/test_freshness_summary.py`
+  → **17 passed** (`evidence/rc5-t7/green2-run.txt`).
+* Cross-file: `test_freshness_36of36.py`, `test_fold_visibility.py`,
+  `test_v2_public.py`, `test_freshness_import.py` → **54 passed**.
+* `ruff check` + `ruff format --check` on the owned files: clean.
+* `ty check`: All checks passed.
+* Full suite (CI fail-closed flags): **2716 passed, 6 skipped, 1 failed** —
+  the single failure is the pre-existing cr#234 data drift
+  (`test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original`,
+  verified failing on base `4fb43c7`), outside this lane's ownership.
+
+### Files changed (owned)
+`service/routers/v2.py` (summary SQL exposes chain_id; new
+`_FRESHNESS_COMPLETENESS_SQL`; endpoint probe + docstring),
+`tests/test_freshness_summary.py` (partial-seed honest-empty test replaces the
+old per-chain-serving partial-seed test; two guard tests; two injected tests),
+`CHANGELOG.md` (one appended Unreleased line), this report.

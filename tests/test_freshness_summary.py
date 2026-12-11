@@ -584,27 +584,133 @@ def test_seeded_summary_preserves_763_and_61_semantics(scratch_db):
     assert not any("GROUP BY" in q and "public.prices" in q for q in db.succeeded)
 
 
-def test_partial_seed_serves_per_chain_without_fallback(scratch_db):
-    """Falsification edge: a PARTIALLY seeded summary must serve each chain
-    from what the summary path has — no fallback, no empty shape. sum291b's
-    summary row is removed; it falls back to its folded day (gate true),
-    while sum291a keeps its summary date."""
+def test_partial_seed_with_prices_but_no_summary_row_is_honest_empty(scratch_db):
+    """Luna FIX verdict on PR #366 (head 6d742835): a PARTIALLY seeded
+    summary — at least one row, but a PRICES-bearing chain missing its
+    summary row — must NOT silently drop that chain's prices-only date.
+    The global nonempty check passes on the other chains' rows, so the
+    endpoint must detect the incomplete seed with a BOUNDED probe and
+    serve the honest empty shape (contract item 3 extended to partial
+    seeds). sum291a has prices (2026-12-01) but its summary row is removed;
+    sum291b keeps its row, so the old `any(summary_price is not None)`
+    check passes and the current code serves sum291a with a null date."""
     _su(
         "DELETE FROM cjena.chain_latest_price "
-        "WHERE chain_id = (SELECT id FROM public.chains WHERE code = 'sum291b')",
+        "WHERE chain_id = (SELECT id FROM public.chains WHERE code = 'sum291a')",
         scratch_db.database,
     )
     outcome, db = _call_endpoint(scratch_db.dsn)
+    assert outcome == _empty_shape(), (
+        f"partially seeded summary (prices-bearing chain missing its row) "
+        f"did not serve the honest empty shape: {outcome!r}"
+    )
+    # The probe ran (bounded) and found the incomplete state; no fallback.
+    assert db.succeeded, "the summary query should have run (table exists)"
+    assert not db.failed
+
+
+def test_complete_summary_serves_without_emptying(scratch_db):
+    """Guard against the fix over-reaching: a COMPLETE summary (every
+    prices-bearing chain has its row) must still serve, not empty. sum291c
+    has no prices and no summary row — legitimately absent, so the probe
+    must not flag it."""
+    outcome, db = _call_endpoint(scratch_db.dsn)
     assert isinstance(outcome, dict), f"endpoint did not serve: {outcome!r}"
     by_chain = {c["chain"]: c for c in outcome["chains"]}
-    # sum291b: no summary row => GREATEST(folded 2026-11-18, NULL) =
-    # 2026-11-18; the gated fold => gate_verified true.
-    assert by_chain["sum291b"]["latest_price_date"] == "2026-11-18"
-    assert by_chain["sum291b"]["gate_verified"] is True
-    # sum291a unchanged: its summary row is still there.
     assert by_chain["sum291a"]["latest_price_date"] == "2026-12-05"
-    # And the response is NOT the empty shape: at least one chain carries
-    # data, so the endpoint serves (the honest-empty contract is for
-    # missing/EMPTY tables only).
-    assert outcome["chains"], "partially seeded summary served an empty shape"
+    assert by_chain["sum291b"]["latest_price_date"] == "2026-11-20"
+    assert by_chain["sum291c"]["latest_price_date"] == "2026-12-02"
+    assert outcome["chains"], "a complete summary served an empty shape"
     assert not db.failed
+
+
+def test_injected_incomplete_summary_is_honest_empty():
+    """No-DB proof of the partial-seed contract: when the summary rows show
+    a chain whose summary_price is NULL but which carries prices (the
+    endpoint's bounded completeness probe reports has_prices_without_summary
+    true), the endpoint must serve the honest empty shape — never silently
+    drop that chain's prices-only date."""
+    rows = [
+        {
+            "chain_id": 1,
+            "code": "inc-a",
+            "latest_date": None,
+            "summary_price": None,
+            "gate_verified": None,
+        },
+        {
+            "chain_id": 2,
+            "code": "inc-b",
+            "latest_date": date(2026, 12, 5),
+            "summary_price": date(2026, 12, 5),
+            "gate_verified": False,
+        },
+    ]
+
+    class _IncompleteDB:
+        def __init__(self):
+            self.calls: list[str] = []
+
+        async def fetch(self, sql, *args, set_config=()):
+            self.calls.append(sql)
+            if "chain_latest_price" in sql and "has_prices_without_summary" not in sql:
+                return rows  # the summary read
+            # The bounded completeness probe.
+            return [{"has_prices_without_summary": True}]
+
+    stub = _IncompleteDB()
+    with mock.patch.object(v2, "_v2db", lambda: stub):
+        result = asyncio.run(v2.freshness())
+    assert result == _empty_shape(), (
+        f"an incomplete summary (prices-bearing chain missing its row) did "
+        f"not serve the honest empty shape: {result!r}"
+    )
+    # Exactly two bounded queries: the summary read + the completeness probe.
+    assert len(stub.calls) == 2, (
+        f"expected the summary read + one bounded probe, got {stub.calls}"
+    )
+    assert any("has_prices_without_summary" in c for c in stub.calls), (
+        "no bounded completeness probe ran for the partial seed"
+    )
+
+
+def test_injected_complete_summary_serves_without_probe_emptying():
+    """Guard against the probe over-reaching (no-DB): when the completeness
+    probe reports NO prices-bearing chain missing its summary row, the
+    endpoint serves the summary rows unchanged."""
+    rows = [
+        {
+            "chain_id": 1,
+            "code": "ok-a",
+            "latest_date": date(2026, 12, 5),
+            "summary_price": date(2026, 12, 5),
+            "gate_verified": False,
+        },
+        {
+            "chain_id": 2,
+            "code": "ok-b",
+            "latest_date": None,
+            "summary_price": None,
+            "gate_verified": None,
+        },
+    ]
+
+    class _CompleteDB:
+        def __init__(self):
+            self.calls: list[str] = []
+
+        async def fetch(self, sql, *args, set_config=()):
+            self.calls.append(sql)
+            if "chain_latest_price" in sql and "has_prices_without_summary" not in sql:
+                return rows
+            return [{"has_prices_without_summary": False}]
+
+    stub = _CompleteDB()
+    with mock.patch.object(v2, "_v2db", lambda: stub):
+        result = asyncio.run(v2.freshness())
+    assert isinstance(result, dict) and result.get("chains"), (
+        f"a complete summary was emptied: {result!r}"
+    )
+    by_chain = {c["chain"]: c for c in result["chains"]}
+    assert by_chain["ok-a"]["latest_price_date"] == "2026-12-05"
+    assert by_chain["ok-b"]["latest_price_date"] is None

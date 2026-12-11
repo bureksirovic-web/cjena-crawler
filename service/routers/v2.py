@@ -3997,7 +3997,8 @@ _FRESHNESS_RETRY_AFTER_SECONDS = "60"
 # serves the honest empty shape (RC5-T7 contract item 3; see freshness()).
 # summary_price is not part of the response; it is a detection column only.
 _FRESHNESS_SUMMARY_SQL = """
-SELECT c.code,
+SELECT c.id AS chain_id,
+       c.code,
        GREATEST(lr.price_date, clp.latest_price) AS latest_date,
        clp.latest_price AS summary_price,
        CASE
@@ -4021,6 +4022,32 @@ LEFT JOIN LATERAL (
 ) lr ON true
 LEFT JOIN cjena.chain_latest_price clp ON clp.chain_id = c.id
 ORDER BY c.code
+"""
+
+# Bounded completeness probe (Luna FIX on PR #366, issue #291): the summary
+# read returns one row per chain, so a PARTIALLY seeded summary table (some
+# chains seeded, a prices-bearing chain missing its row) would pass the
+# "any summary_price is not None" empty check and silently drop the missing
+# chain's prices-only date. This probe answers, for the chains the summary
+# read reports WITHOUT a summary row, whether ANY of them carries prices —
+# i.e. whether the summary is incomplete. It is BOUNDED and never a grouped
+# scan of public.prices:
+#   * it runs only for the chain_ids the summary read flagged as missing
+#     (empty set -> the probe is skipped entirely);
+#   * EXISTS short-circuits on the first price row found;
+#   * chain_products is reached through UNIQUE (chain_id, code) and prices
+#     through UNIQUE (chain_product_id, store_id, price_date) — index probes,
+#     no sequential scan;
+#   * it runs under the same ~1 s transaction-local statement_timeout as the
+#     summary read; a canceled probe answers 503 + Retry-After: 60 like the
+#     summary read (no fallback query).
+_FRESHNESS_COMPLETENESS_SQL = """
+SELECT EXISTS(
+    SELECT 1
+    FROM public.prices p
+    JOIN public.chain_products cp ON cp.id = p.chain_product_id
+    WHERE cp.chain_id = ANY($1::int[])
+) AS has_prices_without_summary
 """
 
 
@@ -4096,9 +4123,15 @@ async def freshness() -> dict[str, Any]:
     answers 200 with the honest empty shape (``chains: []``). The startup
     hook ``service.db.schema_ready.warn_chain_latest_price_startup`` logs
     ERROR when the summary table is missing or empty, so an un-migrated or
-    un-seeded database fails loud at boot instead of per request. The
-    GREATEST(folded fold day, newest price day) semantics of #763 and the
-    gate_verified logic of #61 are unchanged on this path.
+    un-seeded database fails loud at boot instead of per request. A
+    PARTIALLY seeded summary (Luna FIX on PR #366) is caught by a bounded
+    completeness probe — an index-driven EXISTS over ONLY the chains the
+    summary read reports without a summary row, under the same ~1 s
+    timeout: if any of them carries prices, the summary is incomplete and
+    the endpoint answers the honest empty shape instead of silently
+    dropping those chains' prices-only dates. The GREATEST(folded fold day,
+    newest price day) semantics of #763 and the gate_verified logic of #61
+    are unchanged on this path.
     """
     db = _v2db()
     try:
@@ -4129,6 +4162,38 @@ async def freshness() -> dict[str, Any]:
         # is the same honest condition as missing: serve the empty shape
         # (RC5-T7 contract item 3), never the legacy grouped scan.
         return _empty_freshness_payload()
+    # Bounded completeness check (Luna FIX on PR #366, issue #291): a
+    # PARTIALLY seeded summary — some chains seeded, a prices-bearing chain
+    # missing its row — would pass the check above and silently drop the
+    # missing chain's prices-only date. Probe ONLY the chains this read
+    # reports without a summary row (index-driven EXISTS, same ~1 s
+    # statement_timeout — never a grouped scan): if any of them carries
+    # prices, the summary is incomplete and the honest answer is the empty
+    # shape. Chains legitimately without prices (no summary row) do not
+    # trip it.
+    missing_ids = [r["chain_id"] for r in rows if r["summary_price"] is None]
+    if missing_ids:
+        try:
+            probe = await db.fetch(
+                _FRESHNESS_COMPLETENESS_SQL,
+                missing_ids,
+                set_config=[("statement_timeout", _FRESHNESS_SUMMARY_TIMEOUT_MS)],
+            )
+        except QueryCanceledError as exc:
+            # The bounded completeness read was canceled -> 503 with a
+            # Retry-After hint, same as the summary read. NO fallback.
+            raise HTTPException(
+                status_code=503,
+                detail="Freshness summary read timed out",
+                headers={"Retry-After": _FRESHNESS_RETRY_AFTER_SECONDS},
+            ) from exc
+        except (UndefinedTableError, InsufficientPrivilegeError):
+            # public.prices/chain_products unreadable: completeness cannot
+            # be verified -> the honest empty shape (never a per-chain guess
+            # that could drop a prices-only date).
+            return _empty_freshness_payload()
+        if probe and probe[0]["has_prices_without_summary"]:
+            return _empty_freshness_payload()
     chains_out = []
     global_latest: dt.date | None = None
     today = dt.date.today()
