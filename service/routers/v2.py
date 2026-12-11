@@ -5497,9 +5497,251 @@ def _compare_trip_cap_stores(
     return (complete + incomplete)[:MAX_PLAN_STORES]
 
 
+# ---------------------------------------------------------------------------
+# Response models for GET /basket/compare-trip (Luna BLOCK, cjena-hr PR
+# #1522 finding 2): the generated client schema was a bare
+# `{ [key: string]: unknown }`, so hr clients could not type-check the trip
+# totals, missing items, travel cost or savings. These models declare the
+# ACTUAL response shape of ``basket_compare_trip`` — every field the
+# endpoint returns, typed as it really is (EUR/km floats via _f, None stays
+# None, never fabricated). Inline here, matching the file's existing style
+# (OfferLocation and friends).
+# ---------------------------------------------------------------------------
+
+
+class CompareTripStoreRef(BaseModel):
+    """One store named in the response (the reference half of a single or
+    pair option)."""
+
+    store_id: str = Field(description="Internal store id.")
+    store_code: str | None = Field(
+        default=None, description="Store code, when the catalog knows it."
+    )
+    address: str | None = Field(
+        default=None, description="Store address, when the catalog knows it."
+    )
+    chain: str = Field(description="Chain code of the store.")
+    chain_name: str = Field(description="Human-readable chain display name.")
+    store_type: str | None = Field(
+        default=None,
+        description="The REAL public.stores.type (cjena-hr#800: null stays "
+        "null, never invented).",
+    )
+
+
+class CompareTripSingleStore(CompareTripStoreRef):
+    """The best store that carries the ENTIRE basket, plus its total."""
+
+    total: float = Field(description="Basket total in EUR at this store.")
+
+
+class CompareTripMissingItem(BaseModel):
+    """A basket item NO store of the town carries — reported BY NAME
+    (#893), never silently dropped."""
+
+    ean: str = Field(description="EAN barcode of the missing item.")
+    name: str | None = Field(
+        default=None, description="Product name, when the catalog knows it."
+    )
+
+
+class CompareTripTownCoverage(BaseModel):
+    """Store-coverage counts for one town (stores with vs without coords)."""
+
+    stores_considered: int = Field(description="Stores considered for this town.")
+    stores_with_coords: int = Field(
+        description="Of those, the stores that HAVE coordinates."
+    )
+
+
+class CompareTripSplitLine(BaseModel):
+    """Where one basket item is bought in the best two-store visit."""
+
+    ean: str = Field(description="EAN barcode of the item.")
+    store_id: str = Field(description="Store of the pair that supplies this item.")
+    store_name: str = Field(description="Name/address of that store.")
+    unit_price: float = Field(description="Unit price in EUR.")
+    qty: int = Field(description="Quantity from the basket.")
+    line_total: float = Field(description="qty × unit_price, in EUR.")
+
+
+class CompareTripPair(BaseModel):
+    """The best eligible two-store visit for a city, if one exists."""
+
+    store_a: CompareTripStoreRef = Field(description="First store of the pair.")
+    store_b: CompareTripStoreRef = Field(description="Second store of the pair.")
+    total: float = Field(description="Pair total in EUR (exact arithmetic).")
+    trustworthy: bool = Field(
+        description="False when basket coverage is too thin for the saving "
+        "claim to mean anything."
+    )
+    untrustworthy_reason: str | None = Field(
+        default=None, description="Why the pair is untrustworthy, when it is."
+    )
+    split: list[CompareTripSplitLine] = Field(
+        description="Which store buys which item, in basket order."
+    )
+
+
+class CompareTripLocalTown(BaseModel):
+    """The local town — the baseline of the comparison, never an option."""
+
+    slug: str = Field(description="Town slug.")
+    name: str = Field(description="Town name.")
+    centroid: list[float] = Field(
+        description="[lat, lon] centroid: the mean of the stores that HAVE "
+        "coordinates, falling back to the town row's coordinates."
+    )
+    store_source: Literal["store_town", "town_radius"] = Field(
+        description="How the local stores were resolved: the store_town "
+        "mapping, or the geospatial radius widening (storeless town, #607)."
+    )
+    stores_considered: int = Field(description="Local stores considered.")
+    stores_with_coords: int = Field(
+        description="Of those, the stores that HAVE coordinates."
+    )
+
+
+class CompareTripLocalOption(BaseModel):
+    """The local (village) side of the comparison."""
+
+    single: CompareTripSingleStore | None = Field(
+        default=None,
+        description="Best single local store carrying the ENTIRE basket, with "
+        "its total; None when no local store is complete (never fabricated).",
+    )
+    single_reason: str | None = Field(
+        default=None, description="Why there is no local single option."
+    )
+    missing_items: list[CompareTripMissingItem] = Field(
+        description="Basket items NO local store carries, by name."
+    )
+    coverage: CompareTripTownCoverage = Field(
+        description="Local store coverage (stores with vs without coords)."
+    )
+
+
+class CompareTripOptionTown(BaseModel):
+    """The candidate (city) town of one option."""
+
+    slug: str = Field(description="Town slug.")
+    name: str = Field(description="Town name.")
+    store_count: int = Field(description="Stores mapped to this town.")
+    stores_with_coords: int = Field(
+        description="Of those, the stores that HAVE coordinates."
+    )
+
+
+class CompareTripOption(BaseModel):
+    """One candidate-city option: what the trip there costs and saves."""
+
+    town: CompareTripOptionTown = Field(description="The candidate town.")
+    straight_km: float = Field(
+        description="Straight-line distance from the local centroid, km."
+    )
+    road_km: float = Field(
+        description="Road distance (straight-line × 1.3 road factor), km."
+    )
+    travel_km: float = Field(
+        description="Driven distance for this visit (× 2 when round_trip)."
+    )
+    travel_cost: float = Field(
+        description="EUR cost of the drive: travel_km × km_cost."
+    )
+    single: CompareTripSingleStore | None = Field(
+        default=None,
+        description="Best single store in this town carrying the ENTIRE "
+        "basket, with its total; None when none is complete.",
+    )
+    single_reason: str | None = Field(
+        default=None, description="Why there is no single option in this town."
+    )
+    pair: CompareTripPair | None = Field(
+        default=None,
+        description="Best two-store visit in this town, if one exists.",
+    )
+    pair_reason: str | None = Field(
+        default=None, description="Why there is no pair option in this town."
+    )
+    best_total: float | None = Field(
+        default=None,
+        description="Best total in this town (single or pair, whichever is "
+        "cheaper); None when the town cannot supply the basket.",
+    )
+    net_saving: float | None = Field(
+        default=None,
+        description="NET SAVING = local_total - city_total - travel_cost, in "
+        "EUR; None whenever a total is unknown (never a fabricated claim). "
+        "Negative means the trip does not pay.",
+    )
+    missing_items: list[CompareTripMissingItem] = Field(
+        description="Basket items NO store of this town carries, by name."
+    )
+    coverage: CompareTripTownCoverage = Field(
+        description="Town store coverage (stores with vs without coords)."
+    )
+
+
+class CompareTripExcludedTown(BaseModel):
+    """A town WITH stores but NO coordinates anywhere: signalled, never
+    given a wrong distance (acceptance criterion 2 of #893)."""
+
+    slug: str = Field(description="Town slug.")
+    name: str = Field(description="Town name.")
+    store_count: int = Field(description="Stores mapped to this town.")
+
+
+class CompareTripSummaryCoverage(BaseModel):
+    """Coverage counts for the whole comparison."""
+
+    basket_size: int = Field(description="Number of basket items (deduped EANs).")
+    towns_considered: int = Field(
+        description="Towns considered: the local town plus every option."
+    )
+    towns_without_coords: int = Field(
+        description="Towns signalled in excluded_towns_without_coords."
+    )
+    stores_considered: int = Field(
+        description="Distinct stores across every town considered."
+    )
+
+
+class CompareTripResponse(BaseModel):
+    """Response of GET /v2/basket/compare-trip (#893): is the drive to a
+    bigger town's supermarkets worth it? Concrete types for the totals,
+    missing items, travel cost and savings (Luna BLOCK, cjena-hr#1522)."""
+
+    local_town: CompareTripLocalTown = Field(description="The local baseline town.")
+    local: CompareTripLocalOption = Field(
+        description="The local side: best single store, missing items, coverage."
+    )
+    options: list[CompareTripOption] = Field(
+        description="Candidate-city options, ranked by store count (top "
+        "MAX_COMPARE_TOWNS), each with travel cost and net saving."
+    )
+    excluded_towns_without_coords: list[CompareTripExcludedTown] = Field(
+        description="Towns with stores but no coordinates: signalled, never "
+        "given a wrong distance (the UI hides their card)."
+    )
+    unknown_eans: list[str] = Field(
+        description="Basket EANs the catalog does not know (missing "
+        "everywhere, reported not fatal)."
+    )
+    radius_km: float = Field(description="Candidate-town radius used, road km.")
+    km_cost: float = Field(description="EUR per km driven used.")
+    round_trip: bool = Field(description="Whether the driven distance is doubled.")
+    coverage: CompareTripSummaryCoverage = Field(
+        description="Coverage counts for the whole comparison."
+    )
+    rule: str = Field(
+        description="Plain-language statement of the comparison rule (#893)."
+    )
+
+
 @router.get(
     "/basket/compare-trip",
     summary="Village vs city: is the trip to the nearest town worth it? (public)",
+    response_model=CompareTripResponse,
 )
 async def basket_compare_trip(
     town: str = Query(..., description="Local town slug (required)"),
