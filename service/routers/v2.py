@@ -2366,8 +2366,121 @@ _OFFER_LOCATION_SCHEMA = {
     "properties": OfferLocation.model_json_schema()["properties"],
 }
 _PRODUCT_OFFERS = {"type": "array", "items": _OFFER_LOCATION_SCHEMA}
+
+# cjena-crawler#399 (RC3): the canonical pack / unit-price fields the
+# responses ALREADY carry (#270 RC3-T2 chain rows, #285 RC3-T3a basket
+# parity) were runtime-only — app.openapi() declared zero of them, so the
+# contract regeneration (docs/openapi.json -> web/lib/api-schema.ts) could
+# not see them and the web could not feature-detect canonical_pack.
+# Declared here, additive only. Types follow the runtime expressions in
+# _aggregate_chains / _pack_parity_fields and docs/contracts/pack-unit-price.md
+# rule 1: canonical_pack is null exactly when CanonicalPack.trusted is
+# false (no measurable size); pack_quantity_conflict = CanonicalPack.
+# disagreement; wholesale_case = CanonicalPack.wholesale_case; raw_name =
+# the listing's raw name (chain_products.name, NOT NULL).
+_CANONICAL_PACK_PROPERTIES = {
+    "canonical_pack": {
+        "anyOf": [
+            {
+                "type": "object",
+                "description": (
+                    "The canonical sellable pack (CanonicalPack) — null when "
+                    "the pack is untrusted (no measurable size)."
+                ),
+                "properties": {
+                    "pack_count": {
+                        "type": "integer",
+                        "description": (
+                            "Number of inner packs in the sellable pack "
+                            "(1 = single retail pack)."
+                        ),
+                    },
+                    "inner_quantity": {
+                        "anyOf": [{"type": "number"}, {"type": "null"}],
+                        "description": (
+                            "Size of one inner pack in unit_base; present "
+                            "when the pack is trusted."
+                        ),
+                    },
+                    "unit_base": {
+                        "anyOf": [{"type": "string"}, {"type": "null"}],
+                        "description": "Base unit family: kg, l or kom.",
+                    },
+                    "evidence": {
+                        "anyOf": [{"type": "string"}, {"type": "null"}],
+                        "description": (
+                            "Which input established the pack: name, "
+                            "quantity, name-slash, case-marker, "
+                            "product-name, published-unit-price or "
+                            "sales-unit."
+                        ),
+                    },
+                },
+            },
+            {"type": "null"},
+        ],
+        "description": (
+            "Canonical pack record (docs/contracts/pack-unit-price.md rule 1)."
+        ),
+    },
+    "pack_quantity_conflict": {
+        "type": "boolean",
+        "description": (
+            "True when the feed quantity contradicts the name, or is "
+            "unreadable or implausible (CanonicalPack.disagreement)."
+        ),
+    },
+    "wholesale_case": {
+        "type": "boolean",
+        "description": "True when the listing is a wholesale case.",
+    },
+    "raw_name": {
+        "type": "string",
+        "description": (
+            "The listing's raw product name, before any case-annotation suffix."
+        ),
+    },
+    "unit_price_min": {
+        "anyOf": [{"type": "number"}, {"type": "null"}],
+        "description": (
+            "Minimum price per base unit (min_price / base_quantity); "
+            "null when no measurable size exists."
+        ),
+    },
+    "unit": {
+        "anyOf": [{"type": "string"}, {"type": "null"}],
+        "description": (
+            'Base unit of the offer (kg, l, kom; legacy "L" spelling for litres).'
+        ),
+    },
+    "base_quantity": {
+        "anyOf": [{"type": "number"}, {"type": "null"}],
+        "description": (
+            "Pack size in base units (pack_count x inner_quantity); "
+            "null when untrusted."
+        ),
+    },
+}
+
+# Chain rows (/v2/search/, /v2/products/{ean}/) and basket items
+# (/v2/basket/) are ONE object type across the three routes — pinned by
+# tests/test_town_offers_264.py::test_openapi_documents_offer_locations —
+# so the shared item object carries the offer-location fields plus the
+# canonical pack fields. The canonical fields are optional properties: a
+# basket item simply omits the chain-only ones (pack_quantity_conflict,
+# wholesale_case, raw_name). The basket `ranking` array keeps the plain
+# offer-location rows (store-level rows, no pack fields).
+_PRODUCT_OFFER_ITEM_SCHEMA = {
+    "type": "object",
+    "properties": {
+        **_OFFER_LOCATION_SCHEMA["properties"],
+        **_CANONICAL_PACK_PROPERTIES,
+    },
+}
+_CHAIN_ROW_OFFERS = {"type": "array", "items": _PRODUCT_OFFER_ITEM_SCHEMA}
+
 _PRODUCT_OFFER_PROPERTIES = {
-    "chains": _PRODUCT_OFFERS,
+    "chains": _CHAIN_ROW_OFFERS,
     "has_town_offer": {
         "type": "boolean",
         "description": "At least one priced store in the selected settlement itself.",
@@ -2380,7 +2493,7 @@ _BASKET_STORES = {
         "type": "object",
         "properties": {
             **_OFFER_LOCATION_SCHEMA["properties"],
-            "items": _PRODUCT_OFFERS,
+            "items": _CHAIN_ROW_OFFERS,
         },
     },
 }
