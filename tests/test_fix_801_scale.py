@@ -77,35 +77,36 @@ def _run(aggregate, cp, row):
 # ---------------------------------------------------------------------------
 
 
-def test_piece_sold_pivac_row_publishes_per_egg_price(aggregate):
-    # The #229-normalised shape: quantity "1" (one purchasable piece), no
-    # published unit price (unit_price falls back to the price). Superseded
-    # on main by #245/#248: the row is priced PER EGG, so base_quantity is
-    # the retailer's own quantity 1 and unit_price_min = 0,18 € (the row's
-    # own price) is the intended publication — not the pre-#248 fabrication
-    # 0,18 / 10 = 0,018. The #801 gate still fails the placeholder and
-    # disagreement shapes closed (the tests below).
+def test_piece_sold_pivac_row_fails_closed_without_proof(aggregate):
+    # The #229-normalised shape: quantity "1" (the adapter's per-piece
+    # marker), no published unit price (unit_price falls back to the
+    # price). cjena-hr #801 round 2 (PR #251, Luna finding 1): the
+    # normalised "1" states NO pack size — publishing price / 1 would
+    # preserve the misleading per-unit figure the issue is about (and
+    # price / 10 off the name token the pre-fix fabrication). The egg
+    # family fails closed unless a supplier row's own unit price proves
+    # the scale; with only the fallback signature, unit_price_min = null.
     cp = _cp(60071, "JAJA M 10/1", "1", "KOM")
     row = _run(aggregate, cp, _row(60071, "0.18"))
     assert row["min_price"] == pytest.approx(0.18)
     assert row["base_quantity"] == pytest.approx(1)
     assert row["unit"] == "kom"
-    assert row["unit_price_min"] == pytest.approx(0.18)
+    assert row["unit_price_min"] is None
 
 
-def test_raw_placeholder_pivac_row_publishes_no_division(aggregate):
+def test_raw_placeholder_pivac_row_fails_closed(aggregate):
     # The pre-#229 / raw source shape: NETO_KOLIČINA "0,01" verbatim — a
-    # placeholder fraction, not a size. Under main's #245/#248
-    # canonicalisation a pivac placeholder row resolves to base_quantity 1
-    # (the row is priced per piece), so the division is the identity:
-    # unit_price_min is the row's OWN price — nothing fabricated, nothing
-    # divided (#801's identity rule; the placeholder still fails closed
-    # wherever base_quantity > 1, the tests below).
+    # placeholder fraction, not a size. Canonicalisation still resolves
+    # the row to base_quantity 1 (the legacy per-piece identity), but
+    # cjena-hr #801 round 2 (PR #251) extends the fail-closed rule to the
+    # egg family BEFORE the identity exemption: the fraction states no
+    # scale, so unit_price_min = null — no identity division, no
+    # fabricated per-egg division.
     cp = _cp(60071, "JAJA M 10/1", "0,01", "KOM")
     row = _run(aggregate, cp, _row(60071, "0.18"))
     assert row["min_price"] == pytest.approx(0.18)
     assert row["base_quantity"] == pytest.approx(1)
-    assert row["unit_price_min"] == pytest.approx(0.18)
+    assert row["unit_price_min"] is None
 
 
 def test_pack_row_with_count_over_100_neto_publishes_no_unit_price(aggregate):
@@ -162,10 +163,11 @@ def test_other_store_unit_price_cannot_prove_cheapest_row_scale(aggregate):
     # (1,80 €) publishes an independent unit price 0,018 that matches
     # 0,18 / 10. Store 2's unit price says nothing about how store 1 prices
     # the row (store 1 may be per-egg while store 2 is per-pack), so it
-    # must NOT prove or alter the cheapest row's scale. Under main's
-    # #245/#248 canonicalisation the cheapest row resolves to base_quantity
-    # 1 (priced per piece): the identity division publishes store 1's OWN
-    # price 0,18 — store 2's 0,018 cannot leak into it.
+    # must NOT prove or alter the cheapest row's scale. The cheapest row
+    # resolves to base_quantity 1 (the normalised per-piece marker), and
+    # the #801 round-2 egg rule fails it closed: unit_price_min = null —
+    # store 2's 0,018 cannot leak into it, and neither can the identity
+    # division that would preserve store 1's misleading per-unit figure.
     cp = _cp(60071, "JAJA M 10/1", "1", "KOM")
     rows = [
         _row(60071, "0.18", store_id=1),
@@ -175,7 +177,7 @@ def test_other_store_unit_price_cannot_prove_cheapest_row_scale(aggregate):
     row = out["pivac"][0]
     assert row["min_price"] == pytest.approx(0.18)
     assert row["base_quantity"] == pytest.approx(1)
-    assert row["unit_price_min"] == pytest.approx(0.18)
+    assert row["unit_price_min"] is None
 
 
 def test_supplier_row_own_unit_price_still_proves_scale(aggregate):
