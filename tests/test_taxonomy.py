@@ -289,8 +289,14 @@ def test_zero_alcohol_beer_is_not_plain_pivo(name: str) -> None:
     leaf = get_leaf("alk.pivo")
     assert leaf is not None
     assert tx.matches_leaf(leaf, name) is False, f"{name!r} must not match alk.pivo"
-    assert tx.classify_name(name) == "alk.pivo_bez", (
-        f"{name!r} must classify as alk.pivo_bez"
+    # Updated for the bare-"pivo" removal from alk.pivo_bez's inc (Luna
+    # finding #1 on head 8c98c54b): these names previously relied on the
+    # bare "pivo" inc of alk.pivo_bez. Marker-only names (no explicit
+    # zero-alcohol signal) now fall to the residue bucket `ostalo` (owner
+    # ruling 1); names carrying an explicit signal ("BEZALKOHOLNO") still
+    # go to alk.pivo_bez. Either way they must never land in alk.pivo.
+    assert tx.classify_name(name) != "alk.pivo", (
+        f"{name!r} must not classify as alk.pivo"
     )
 
 
@@ -562,3 +568,61 @@ def test_vitamins_stay_food_side_under_food_categories() -> None:
     # non_food flag, no new gate class) — regression pin.
     assert tx.classify_name("VITAMINI", ("HRANA",)) == "osn.vitamini"
     assert tx.classify_name("DODACI PREHRANI", ("HRANA",)) == "osn.vitamini"
+
+
+# ---------------------------------------------------------------------------
+# Luna finding #1 on PR #414 (head 8c98c54b): the bare "pivo" inc on
+# alk.pivo_bez made ordinary beer land in alk.pivo ONLY by file order
+# (classify_name ties break to file order). Red-pin discipline: these tests
+# were written FIRST and confirmed RED against 8c98c54b (the pre-fix head),
+# then fixed to GREEN by removing the bare "pivo" token from alk.pivo_bez's
+# inc. No product logic changed; no new Croatian labels added.
+# ---------------------------------------------------------------------------
+
+ZERO_ALC_SIGNAL_NAMES = [
+    "BEZALKOHOLNO PIVO",
+    "PIVO 0,0",
+    "PIVO 0.0",
+    "ALCOHOL FREE",
+    "BEZALKOHOLNO",
+]
+
+
+def test_bare_pivo_not_an_inc_of_pivo_bez() -> None:
+    # Finding 1: "pivo" must not be an inc of alk.pivo_bez. With the bare
+    # token present, "Pivo" matches BOTH leaves and lands in alk.pivo only
+    # because alk.pivo precedes alk.pivo_bez in file order.
+    leaf = get_leaf("alk.pivo_bez")
+    assert leaf is not None
+    assert "pivo" not in leaf.inc, (
+        "bare 'pivo' must not be an inc of alk.pivo_bez (Luna finding #1)"
+    )
+    assert tx.matches_leaf(leaf, "Pivo") is False
+
+
+def test_bare_pivo_classifies_to_alk_pivo() -> None:
+    # A bare "pivo" product classifies to alk.pivo, NOT alk.pivo_bez.
+    assert tx.classify_name("Pivo") == "alk.pivo"
+    assert tx.classify_name("Pivo") != "alk.pivo_bez"
+
+
+@pytest.mark.parametrize("name", ZERO_ALC_SIGNAL_NAMES)
+def test_zero_alcohol_signals_still_classify_to_pivo_bez(name: str) -> None:
+    # Every explicit zero-alcohol signal must still classify to alk.pivo_bez
+    # after the bare "pivo" token leaves the inc.
+    assert tx.classify_name(name) == "alk.pivo_bez", (
+        f"{name!r} must still classify as alk.pivo_bez"
+    )
+
+
+def test_zero_alc_measured_rows_after_bare_pivo_removal() -> None:
+    # Exact outcomes after the bare-"pivo" removal (Luna finding #1): the
+    # measured row carrying an explicit signal ("BEZALKOHOLNO", index 0)
+    # still classifies to alk.pivo_bez; the marker-only rows (their only
+    # zero-alcohol markers are "0,0%"/"0.0%") fall to the residue bucket
+    # `ostalo` (owner ruling 1) instead of relying on alk.pivo_bez's bare
+    # "pivo" claim. The old exact pin was updated accordingly in
+    # test_zero_alcohol_beer_is_not_plain_pivo.
+    assert tx.classify_name(ZERO_ALC_BEER_NAMES[0]) == "alk.pivo_bez"
+    for name in ZERO_ALC_BEER_NAMES[1:]:
+        assert tx.classify_name(name) == "ostalo", f"{name!r} must fall to ostalo"
