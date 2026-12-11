@@ -7,13 +7,20 @@ database (cjena_ro, SELECT-only) for:
      piece-family and whose quantity ends in a base-unit token, what does
      the router now publish for that (product, chain) row?
 
-Usage: uv run python evidence/unit-headline-45/verify_live.py
+Usage: uv run python evidence/unit-headline-45/verify_live.py <db> [--allow-live]
+
+The target database is REQUIRED and never defaults to live (fleet rule from
+incident hr#1528, issue hr#1541): pass a plain database name explicitly; the
+live ``cjena`` additionally requires the explicit ``--allow-live`` opt-in.
+Any guard failure exits 2 with a FATAL message BEFORE any credential
+decryption or connection (mirrors ops/check_fn_resolution.sh in cjena-hr).
 """
 
 from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -37,7 +44,82 @@ _LATEST_SQL = _LATEST_PRICES_SQL.format(eff=_EFF.format(a="p"))
 _QTY_TOKENS = "|".join(sorted(_UNIT_ALIASES))
 
 
-def ro_dsn(db: str = "cjena") -> str:
+# Fail-closed DB gate (issue hr#1541, incident hr#1528 fleet rule): the target
+# database is REQUIRED (never defaults to live) and the live `cjena` is opt-in
+# via --allow-live — the same contract as ops/check_fn_resolution.sh in
+# cjena-hr. Every guard failure exits 2 before any credential decryption or
+# connection.
+USAGE = (
+    "usage: uv run python evidence/unit-headline-45/verify_live.py <db> [--allow-live]"
+)
+_PLAIN_DB_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def _require_db(argv: list[str]) -> str:
+    """Parse argv under the fail-closed DB gate; return the target DB name."""
+    allow_live = False
+    db: str | None = None
+    for a in argv:
+        if a == "--allow-live":
+            allow_live = True
+        elif a in ("-h", "--help"):
+            print(USAGE)
+            raise SystemExit(0)
+        elif a.startswith("-"):
+            print(f"FATAL: unknown option: {a}\n{USAGE}", file=sys.stderr)
+            raise SystemExit(2)
+        elif db is None:
+            db = a
+        else:
+            print(f"FATAL: unexpected extra argument: {a}\n{USAGE}", file=sys.stderr)
+            raise SystemExit(2)
+    if db is None:
+        print(
+            f"FATAL: a target database is required (never defaults to live).\n{USAGE}",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    if not _PLAIN_DB_RE.fullmatch(db):
+        # A conninfo/URI-style target can hide the real database behind a
+        # libpq keyword; refuse it (fail closed) and require a plain name.
+        print(
+            f"FATAL: '{db}' is not a plain database name — a conninfo/URI "
+            "target can hide the real database, so it is refused (fail "
+            "closed). Pass a plain name such as cjena_scratchdb_1.\n"
+            f"{USAGE}",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    if db == "cjena" and not allow_live:
+        print(
+            f"FATAL: '{db}' is the live database. This verification is "
+            "read-only (cjena_ro, SELECT-only), but live access is opt-in "
+            "per the fleet rule (incident hr#1528). Re-run with "
+            f"--allow-live to opt in, or point it at a scratch/staging DB.\n"
+            f"{USAGE}",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    if allow_live and db != "cjena":
+        # The opt-in applies to production only (hr#1541 contract, same rule
+        # as scripts/check_accuracy.py in cjena-hr).
+        print(
+            f"FATAL: --allow-live applies only to the live database "
+            f"'cjena' (got '{db}'); drop the flag, or re-run it with "
+            f"--allow-live against 'cjena'.\n{USAGE}",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    return db
+
+
+def ro_dsn(argv: list[str]) -> str:
+    """Return a cjena_ro DSN for the gated, explicitly named DB.
+
+    ``argv`` must carry the explicit target database (fail-closed gate,
+    hr#1541); the guard fires before any credential decryption or connection.
+    """
+    db = _require_db(argv)
     pw = subprocess.run(
         ["sudo", "-n", "systemd-creds", "decrypt", "/etc/cjena/ro-db-password.cred"],
         capture_output=True,
@@ -47,8 +129,8 @@ def ro_dsn(db: str = "cjena") -> str:
     return f"postgresql://cjena_ro:{pw}@127.0.0.1:5432/{db}"
 
 
-async def main() -> None:
-    conn = await asyncpg.connect(ro_dsn())
+async def main(argv: list[str]) -> None:
+    conn = await asyncpg.connect(ro_dsn(argv))
     try:
         chains = {
             r["id"]: r["code"]
@@ -179,4 +261,6 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    # SystemExit(2) from the DB gate propagates through asyncio.run: the
+    # script fails closed before any connection (hr#1541).
+    asyncio.run(main(sys.argv[1:]))
