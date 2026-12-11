@@ -62,6 +62,5 @@ with tempfile.TemporaryDirectory() as td:
     print(f"n_products = {w.n_products}")
     print(f"n_prices   = {w.n_prices}  (prices.csv rows, after dedupe)")
     print(
-        f"dups dropped: identical={w.n_dups_identical} "
-        f"differing={w.n_dups_differing}"
+        f"dups dropped: identical={w.n_dups_identical} differing={w.n_dups_differing}"
     )
