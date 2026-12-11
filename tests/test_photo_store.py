@@ -1096,3 +1096,58 @@ def test_store_rejects_repo_root():
     repo_root = Path(__file__).resolve().parents[1]
     with pytest.raises(PhotoStoreError):
         PhotoStore(root=repo_root)
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX round 7 (PR #395): when a photo's URL extension changes, the
+# fetch must not leave the OLD original behind — find_stored_photo globs
+# <root>/<source>/<ean>.* and could return either file, so the API could
+# serve a stale photo.
+# ---------------------------------------------------------------------------
+
+
+def test_fetch_replaces_original_when_url_extension_changes(tmp_path):
+    """Store .jpg, then re-fetch the same (ean, source) with a URL whose
+    extension is .png: the old .jpg must be gone and the lookup must
+    deterministically return the new .png."""
+    old_url = "https://stale.example/img/photo.jpg"
+    new_url = "https://stale.example/img/photo.png"
+    store = _store(
+        tmp_path, _mock_transport({old_url: _jpeg_bytes(), new_url: _png_bytes()})
+    )
+    store.fetch(EAN, OFF_SOURCE, old_url)
+    old_file = tmp_path / OFF_SOURCE / f"{EAN}.jpg"
+    assert old_file.is_file(), "precondition: the .jpg original was stored"
+    store.fetch(EAN, OFF_SOURCE, new_url)
+    new_file = tmp_path / OFF_SOURCE / f"{EAN}.png"
+    assert new_file.is_file(), "the .png original was not written"
+    assert not old_file.exists(), "stale .jpg left behind after the .png replace"
+    assert find_stored_photo(tmp_path, EAN) == new_file
+
+
+def test_fetch_replace_prunes_only_same_ean_and_source(tmp_path):
+    """The stale-file cleanup is scoped to (ean, source): other EANs and
+    other sources keep their files."""
+    chain = "chainstore"
+    old_url = f"https://scope.example/img/{EAN}.jpg"
+    new_url = f"https://scope.example/img/{EAN}.png"
+    other_url = f"https://scope.example/img/{OTHER_EAN}.jpg"
+    store = _store(
+        tmp_path,
+        _mock_transport(
+            {
+                old_url: _jpeg_bytes(),
+                new_url: _png_bytes(),
+                other_url: _jpeg_bytes(),
+            }
+        ),
+    )
+    store.fetch(EAN, OFF_SOURCE, old_url)
+    store.fetch(OTHER_EAN, OFF_SOURCE, other_url)
+    store.fetch(EAN, chain, old_url)
+    other_file = tmp_path / OFF_SOURCE / f"{OTHER_EAN}.jpg"
+    chain_file = tmp_path / chain / f"{EAN}.jpg"
+    store.fetch(EAN, OFF_SOURCE, new_url)
+    assert not (tmp_path / OFF_SOURCE / f"{EAN}.jpg").exists()
+    assert other_file.is_file(), "pruned another EAN's file"
+    assert chain_file.is_file(), "pruned another source's file"

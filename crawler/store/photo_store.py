@@ -450,6 +450,7 @@ class PhotoStore:
             # Still no network request.
             if not self._thumb_is_valid(thumb):
                 self._write_thumb_from_file(path, thumb)
+            self._prune_stale_originals(ean, source, path)
             self._append_progress(
                 ean, source, url, existing_sha, path, thumb, cached=True
             )
@@ -466,6 +467,7 @@ class PhotoStore:
             # regenerate the thumb only if it is missing or corrupt.
             if not self._thumb_is_valid(thumb):
                 self._write_thumb_from_file(path, thumb)
+            self._prune_stale_originals(ean, source, path)
             self._append_progress(ean, source, url, sha, path, thumb, cached=True)
             return self._record_from_file(
                 ean, source, url, path, thumb, cached=True, licence=resolved_licence
@@ -477,6 +479,12 @@ class PhotoStore:
         # fetch (which would serve a record without a usable thumb).
         width, height = self._write_thumb(data, thumb)
         self._write_original(path, data)
+        # Luna FIX round 7 (PR #395): the URL extension may have changed
+        # since the previous fetch; remove the stale same-(ean, source)
+        # original so find_stored_photo's glob (<root>/<source>/<ean>.*)
+        # can no longer return either file. Only after the new original is
+        # committed, so a failed write never loses the old photo.
+        self._prune_stale_originals(ean, source, path)
         self._append_progress(ean, source, url, sha, path, thumb, cached=False)
         return PhotoRecord(
             ean=ean,
@@ -537,6 +545,41 @@ class PhotoStore:
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_bytes(data)
         tmp.replace(path)  # atomic: no partial file under a concurrent read
+
+    def _prune_stale_originals(self, ean: str, source: str, keep: Path) -> None:
+        """Remove other stored originals for the SAME (ean, source).
+
+        Luna FIX round 7 (PR #395): when the photo URL's extension changes
+        (``photo.jpg`` -> ``photo.png``), the new original is written under
+        the new extension while the old file stayed behind; find_stored_photo
+        globs ``<root>/<source>/<ean>.*`` and could return EITHER file, so
+        the API could serve a stale photo. Deleting the stale file (only
+        after the replacement is committed) keeps the lookup deterministic.
+
+        Scope: only files under ``<root>/<source>/`` matching ``<ean>.*``
+        with a valid image extension are removed — other EANs, other
+        sources, non-image files and in-flight ``.tmp`` writes are left
+        alone. ``ean``/``source`` are validated by fetch() before this runs,
+        so the glob pattern cannot escape the source directory. An unlink
+        failure is logged, not raised: the photo itself is already stored.
+        """
+        keep_resolved = keep.resolve()
+        for stale in self.root.glob(f"{source}/{ean}.*"):
+            if (
+                not stale.is_file()
+                or stale.suffix.lower() not in _VALID_EXTENSIONS
+                or stale.resolve() == keep_resolved
+            ):
+                continue
+            try:
+                stale.unlink()
+            except OSError as exc:
+                logger.warning(
+                    "photo: could not remove stale original %s (%s); "
+                    "the lookup may still see it until the next fetch",
+                    stale,
+                    exc,
+                )
 
     def _write_thumb(self, data: bytes, thumb: Path) -> tuple[int, int]:
         # Broad except on purpose (Luna FIX round 3, PR #395 finding 2):
