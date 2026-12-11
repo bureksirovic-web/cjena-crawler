@@ -2356,8 +2356,12 @@ async def _municipality_widened_candidates(
     same rule the #1280 product-detail nearby fallback states explicitly:
     coordinate-less stores stay covered by the town/store_town mappings on
     the town-scoped routes. Candidates exclude the town's own scope stores
-    and honour the request's chain filter; the list is distance-ordered and
-    capped at NEARBY_STORE_CEILING, exactly like the radius candidates.
+    and honour the request's chain filter — applied IN SQL before ordering
+    and the cap (Luna FIX PR #371), so adjacent stores of other chains
+    cannot fill NEARBY_STORE_CEILING and push the requested chain's stores
+    out; the Python chain check is kept as a belt-and-braces guard. The
+    list is distance-ordered and capped at NEARBY_STORE_CEILING, exactly
+    like the radius candidates.
     """
     muni = _municipality_key(scope.town.get("municipality"))
     if muni is None:
@@ -2405,12 +2409,22 @@ async def _municipality_widened_candidates(
         ) mapped ON TRUE
         WHERE c.code || ':' || s.code = ANY($1::text[])
           AND s.earth_point IS NOT NULL
+          -- Luna FIX (PR #371): the chain filter is applied IN SQL, before
+          -- ORDER BY and the NEARBY_STORE_CEILING cap, so adjacent stores
+          -- of OTHER chains cannot fill the ceiling and push the requested
+          -- chain's stores out before any filtering (same optional-filter
+          -- form as _radius_widen_stores, #607).
+          AND ($4::text[] IS NULL OR c.code = ANY($4::text[]))
         ORDER BY distance_m, s.id
         """,
         sorted(store_keys),
         _f(lat),
         _f(lon),
+        scope.chain_codes,
     )
+    # Belt-and-braces guard: the SQL above filters by chain too (Luna FIX
+    # PR #371); this stays so the contract holds even if that filter is
+    # ever dropped, and it also excludes the town's own scope stores.
     out = [
         dict(row)
         for row in rows

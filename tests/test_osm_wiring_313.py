@@ -20,7 +20,10 @@ The three required proofs (per the finding):
 
 Plus contract pins: the widening only runs when the radius scan resolved
 nothing, an unknown town municipality keeps the ring behaviour, and the
-municipality-key prefix strip matches the SQL-side rule.
+municipality-key prefix strip matches the SQL-side rule. The Luna FIX
+(PR #371) chain-filter tests pin that the widening query applies the
+chain filter IN SQL before ORDER BY/ceiling, with the Python filter kept
+as a guard.
 """
 
 from __future__ import annotations
@@ -65,9 +68,15 @@ class FakeDb:
     Dispatches on SQL text:
     * the widened-store query (``c.code || ':' || s.code = ANY($1::text[])``)
       is answered from ``store_rows`` filtered by the passed store keys;
+      when the query text carries the Luna FIX (PR #371) chain-filter
+      clause AND a non-NULL chain parameter is passed, the chain filter is
+      simulated the way the database applies it — other-chain rows are
+      never returned (set ``ignore_sql_chain_filter`` to simulate a DB
+      that ignores the parameter, i.e. the pre-fix behaviour);
     * the batched price scan (``chain_products listing``) is answered from
       ``prices`` filtered by the requested listing ids and store ids.
-    Records every (sql, args) pair for assertions.
+    Records every (sql, args) pair and the widened query's returned-row
+    count for assertions.
     """
 
     def __init__(
@@ -75,16 +84,29 @@ class FakeDb:
         *,
         store_rows: list[dict[str, Any]] | None = None,
         prices: list[dict[str, Any]] | None = None,
+        ignore_sql_chain_filter: bool = False,
     ) -> None:
         self.store_rows = store_rows or []
         self.prices = prices or []
+        self.ignore_sql_chain_filter = ignore_sql_chain_filter
         self.queries: list[tuple[str, tuple[Any, ...]]] = []
+        self.widened_row_counts: list[int] = []
 
     async def fetch(self, sql: str, *args: Any) -> list[dict[str, Any]]:
         self.queries.append((sql, args))
         if "ANY($1::text[])" in sql and "FROM public.stores" in sql:
             keys = set(args[0])
-            return [dict(r) for r in self.store_rows if r["key"] in keys]
+            rows = [dict(r) for r in self.store_rows if r["key"] in keys]
+            if (
+                not self.ignore_sql_chain_filter
+                and SQL_CHAIN_FILTER in sql
+                and len(args) >= 4
+                and args[3] is not None
+            ):
+                chains = set(args[3])
+                rows = [r for r in rows if r["chain_code"] in chains]
+            self.widened_row_counts.append(len(rows))
+            return rows
         if "chain_products listing" in sql:
             listing_ids = set(args[0])
             store_ids = set(args[2])
@@ -94,6 +116,11 @@ class FakeDb:
                 if r["chain_product_id"] in listing_ids and r["store_id"] in store_ids
             ]
         return []
+
+
+# The chain-filter clause the Luna FIX (PR #371) added to the widening
+# query — the same optional-filter form _radius_widen_stores (#607) uses.
+SQL_CHAIN_FILTER = "$4::text[] IS NULL OR c.code = ANY($4::text[])"
 
 
 def _store_row(store_id: int, key: str, distance_m: float) -> dict[str, Any]:
@@ -408,3 +435,120 @@ def test_empty_scope_includes_adjacent_store_with_prefixed_osm_names(
     assert [r["store_id"] for r in rows] == [202]
     widened = [q for q in db.queries if "ANY($1::text[])" in q[0]]
     assert widened and list(widened[0][1][0]) == ["bipB:2"]
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX (PR #371): the chain filter is applied IN SQL, before
+# ORDER BY/NEARBY_STORE_CEILING — not only in Python after the LIMIT
+# ---------------------------------------------------------------------------
+
+
+def test_widening_chain_filter_applied_in_sql_before_ceiling(tmp_path, monkeypatch):
+    """The finding's scenario: the adjacent municipality holds MORE stores
+    of OTHER chains than NEARBY_STORE_CEILING, all CLOSER than the only
+    requested-chain store. If the chain filter ran only in Python after the
+    ceiling, the other-chain stores would fill the ceiling and push the
+    eligible store out — missing the requested chain's price.
+
+    Pinned: the widening SQL text carries the chain-filter clause, the
+    parameter carries the requested chain codes, the DB-side filter (as the
+    real database applies it) returns ONLY requested-chain rows, and the
+    eligible store's price survives end-to-end.
+    """
+    n_other = v2mod.NEARBY_STORE_CEILING + 50  # more than the ceiling
+    assignment: dict[str, Any] = {"bipB:2": {"municipality": "B", "reason": None}}
+    for i in range(n_other):
+        assignment[f"spar:{i}"] = {"municipality": "B", "reason": None}
+    art = {
+        "counts": {"stores_total": n_other + 1, "assigned": n_other + 1},
+        "assignment": assignment,
+        "adjacency": [["A", "B"]],
+    }
+    artifact_path = tmp_path / "osm_municipality.json"
+    artifact_path.write_text(json.dumps(art))
+    monkeypatch.setattr(osm_municipality, "_DEFAULT_ARTIFACT", artifact_path)
+    monkeypatch.delenv(osm_municipality.ARTIFACT_ENV_VAR, raising=False)
+
+    # The other-chain stores are all CLOSER than the eligible one, so any
+    # pre-filter cap would push "bipB:2" (the farthest row) out.
+    store_rows = [
+        _store_row(1_000 + i, f"spar:{i}", 1_000.0 + i) for i in range(n_other)
+    ]
+    store_rows.append(_store_row(202, "bipB:2", 9_500.0))
+    db = FakeDb(store_rows=store_rows, prices=[_price(101, 202, 2.39)])
+    monkeypatch.setattr(v2mod, "_v2db", lambda: db)
+
+    scope = v2mod._TownOfferScope(
+        TOWN, {101: {"store_id": 101, "distance_m": 0.0}}, ["bipB"], nearby={}
+    )
+    rows = _run(
+        v2mod._nearby_prices_for_missing(scope, {101: "ean-x"}, [], TODAY, False)
+    )
+
+    # The widening query ran WITH the chain filter in its SQL text ...
+    widened = [q for q in db.queries if "ANY($1::text[])" in q[0]]
+    assert widened, "the municipality widening query must run"
+    assert SQL_CHAIN_FILTER in widened[0][0], (
+        "the chain filter must be applied IN SQL, before ORDER BY/ceiling"
+    )
+    # ... and the query parameter carries the requested chain codes.
+    assert list(widened[0][1][3]) == ["bipB"]
+    # The DB-side filter returned ONLY the requested chain's rows: the
+    # other-chain stores never entered the candidate set, so they could
+    # not fill NEARBY_STORE_CEILING and push the eligible store out.
+    assert db.widened_row_counts == [1]
+    # The eligible chain store's price survives end-to-end.
+    assert [r["chain_product_id"] for r in rows] == [101]
+    assert rows[0]["store_id"] == 202
+    assert rows[0]["eff_price"] == 2.39
+
+
+def test_widening_python_chain_filter_remains_a_guard(tmp_path, monkeypatch):
+    """Belt-and-braces: the Python chain filter stays in place. Even when
+    the DB ignores the SQL chain parameter and returns other-chain rows
+    (the pre-fix behaviour), the widened candidate list must remain
+    chain-correct — the other-chain rows are dropped by the Python guard
+    and the eligible chain store's price is still found."""
+    assignment: dict[str, Any] = {"bipB:2": {"municipality": "B", "reason": None}}
+    for i in range(3):
+        assignment[f"spar:{i}"] = {"municipality": "B", "reason": None}
+    art = {
+        "counts": {"stores_total": 4, "assigned": 4},
+        "assignment": assignment,
+        "adjacency": [["A", "B"]],
+    }
+    artifact_path = tmp_path / "osm_municipality.json"
+    artifact_path.write_text(json.dumps(art))
+    monkeypatch.setattr(osm_municipality, "_DEFAULT_ARTIFACT", artifact_path)
+    monkeypatch.delenv(osm_municipality.ARTIFACT_ENV_VAR, raising=False)
+
+    db = FakeDb(
+        store_rows=[
+            _store_row(401, "spar:0", 500.0),
+            _store_row(402, "spar:1", 600.0),
+            _store_row(403, "spar:2", 700.0),
+            _store_row(202, "bipB:2", 9_500.0),
+        ],
+        prices=[_price(101, 202, 2.39)],
+        ignore_sql_chain_filter=True,
+    )
+    monkeypatch.setattr(v2mod, "_v2db", lambda: db)
+
+    scope = v2mod._TownOfferScope(
+        TOWN, {101: {"store_id": 101, "distance_m": 0.0}}, ["bipB"], nearby={}
+    )
+    rows = _run(
+        v2mod._nearby_prices_for_missing(scope, {101: "ean-x"}, [], TODAY, False)
+    )
+
+    # The DB returned every keyed row (it ignored the chain parameter) ...
+    assert db.widened_row_counts == [4]
+    # ... but the Python guard kept only the requested chain: the widened
+    # candidates registered in the scope's nearby cache are chain-correct.
+    nearby = scope.nearby
+    assert nearby is not None
+    assert set(nearby) == {202}
+    assert nearby[202]["chain_code"] == "bipB"
+    # The eligible store's price is still found.
+    assert [r["store_id"] for r in rows] == [202]
+    assert rows[0]["eff_price"] == 2.39
