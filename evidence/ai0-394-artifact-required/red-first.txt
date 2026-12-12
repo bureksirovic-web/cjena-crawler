@@ -1,0 +1,45 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________________ test_gate_without_packet_jsonl_fails_closed __________________
+
+    def test_gate_without_packet_jsonl_fails_closed() -> None:
+        """Luna finding on #394 (head e0fb58fd): ``packet_jsonl`` was
+        OPTIONAL, so ``gate`` could only TRUST the caller-supplied
+        ``packet_items`` stratum→identity map (shape-validated, exact-match
+        enforced) but never VERIFY it against a real artifact. A caller could
+        omit ``packet_jsonl``, supply a minimal one-item map plus one matching
+        accepted decision, and ``gate()`` would publish that stratum even
+        though the REAL packet carries more unreviewed items. ``packet_jsonl``
+        is now MANDATORY: the artifact must be supplied and its digest and
+        identity map verified before publishing. A call that omits it fails
+        closed (the missing required argument — never a publishable stratum),
+        and an explicit ``None`` fails closed too (ValueError — nothing
+        publishes). This is the RED-FIRST pin for the artifact-required
+        contract: against a head where ``packet_jsonl`` is still optional the
+        omitted call would publish (no TypeError) and this test fails."""
+        trusted = "d" * 64
+        # A single bound acceptance with a one-item map: under the old
+        # (optional-artifact) contract this published on UNVERIFIED trust —
+        # exactly the gap Luna flagged.
+        dec = [
+            {
+                "stratum": '["konzum","x"]',
+                "accepted": True,
+                "identity": "acc-0",
+                "bound_sha256": trusted,
+            }
+        ]
+        # Omitted entirely -> the call itself fails closed (TypeError: the
+        # mandatory argument is missing); a stratum can never publish
+        # without the artifact's verification. The omission is deliberate —
+        # the type error IS the pinned contract — so the call is cast away
+        # from the type checker on purpose.
+        gate_untyped = cast(Any, gate)
+>       with pytest.raises(TypeError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE TypeError
+
+tests/ai0/test_sample_review.py:1468: Failed
+=========================== short test summary info ============================
+FAILED tests/ai0/test_sample_review.py::test_gate_without_packet_jsonl_fails_closed
+1 failed in 0.07s

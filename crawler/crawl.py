@@ -67,6 +67,7 @@ from crawler.store.istarske import IstarskeCrawler
 from crawler.store.jysk import JyskCrawler
 from crawler.store.joukhadar import JoukhadarCrawler
 from crawler.store.links import LinksCrawler
+from crawler.store.ljekarna_rijeka import LjekarnaRijekaCrawler
 from crawler.store.ljekarna_sdz import LjekarnaSdzCrawler
 from crawler.store.ljekarnesmz import LjekarnesmzCrawler
 from crawler.store.ljekarne_srce import LjekarneSrceCrawler
@@ -81,6 +82,7 @@ from crawler.store.sportvision import SportVisionCrawler
 from crawler.store.tokic import TokicCrawler
 from crawler.store.vasezdravlje import VasezdravljeCrawler
 from crawler.store.vzz import VzzCrawler
+from crawler.store.zadar import ZadarCrawler
 
 logger = logging.getLogger(__name__)
 
@@ -191,6 +193,14 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#431), registered with the
     # adapter file in the same change.
     VzzCrawler.CHAIN: VzzCrawler,
+    # Ljekarna Zadar price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#433), registered per the
+    # chain census of 2026-12-11 with the adapter file in the same change.
+    ZadarCrawler.CHAIN: ZadarCrawler,
+    # Ljekarna Rijeka price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#440), registered with the
+    # adapter file in the same change.
+    LjekarnaRijekaCrawler.CHAIN: LjekarnaRijekaCrawler,
 }
 
 
