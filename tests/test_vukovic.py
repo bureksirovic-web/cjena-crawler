@@ -255,6 +255,37 @@ def test_robots_unavailable_allows_all(monkeypatch):
     assert len(stores) == 2
 
 
+def test_robots_fetch_failure_is_retryable(monkeypatch):
+    """Luna r1 (PR #477): a failed robots.txt fetch must not lock out later
+    runs. The first run proceeds without rules (the site was unreachable);
+    the second run re-attempts robots.txt and must honour a Disallow rule
+    that appeared in the meantime — not proceed unchecked."""
+    crawler = make_crawler()
+    attempts = []
+
+    def fake_fetch(url, **kwargs):
+        if url == ROBOTS_URL:
+            attempts.append(url)
+            if len(attempts) == 1:
+                raise OSError("connection refused")  # first attempt fails
+            return "User-agent: *\nDisallow: /cjenici/\n"  # later: rules
+        return CSV_SAMPLE
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+
+    # First run: robots.txt unavailable -> proceeds, stores yielded.
+    stores = list(crawler.iter_stores(datetime.date(2026, 12, 12)))
+    assert len(stores) == 2
+    assert crawler.blocked is False
+
+    # Second run: robots.txt now reachable with a disallow -> the chain is
+    # blocked; a cached "unavailable" result would let it through unchecked.
+    with pytest.raises(CrawlerBlocked):
+        list(crawler.iter_stores(datetime.date(2026, 12, 12)))
+    assert crawler.blocked is True
+    assert len(attempts) == 2, "robots.txt must be re-attempted, not cached"
+
+
 def test_request_spacing_constant():
     """Politeness: at least one second between requests (ticket)."""
     assert VukovicCrawler.REQUEST_DELAY >= 1.0

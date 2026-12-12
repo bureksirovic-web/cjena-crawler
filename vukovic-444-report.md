@@ -7,3 +7,14 @@ Red→green: tests/test_vukovic.py written first, confirmed red (ModuleNotFoundE
 Measured staging counts: live crawl_chain 2026-12-12 — 2 stores, 5711 products, 7994 prices (evidence/vukovic-444/scratch_counts_output.txt).
 
 Deviations: none; gitleaks clean (no ignore entry needed).
+
+## Luna r1 fix (PR #477)
+
+`_ensure_robots` set `_robots_loaded = True` before the fetch, so a failed
+robots.txt fetch was cached as "unavailable" and later runs on the same
+instance skipped the robots check. Fixed: the flag is set only after a
+successful fetch, so a failed fetch stays retryable. New test
+`test_robots_fetch_failure_is_retryable` (red against the old code —
+DID NOT RAISE CrawlerBlocked — green after). Note: zadar.py and skupnjak.py
+share the same latent bug (`_robots_loaded = True` before the try); noted
+here, not fixed, per scope.
