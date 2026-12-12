@@ -1,0 +1,10 @@
+proizvodi-011-latest.csv: rows=3784 parsed=3784
+proizvodi-019-latest.csv: rows=3845 parsed=3845
+proizvodi-021-latest.csv: rows=2705 parsed=2705
+proizvodi-027-latest.csv: rows=2968 parsed=2968
+proizvodi-035-latest.csv: rows=3456 parsed=3456
+proizvodi-051-latest.csv: rows=2801 parsed=2801
+proizvodi-060-latest.csv: rows=1685 parsed=1685
+proizvodi-078-latest.csv: rows=2127 parsed=2127
+proizvodi-094-latest.csv: rows=2974 parsed=2974
+n_stores=9 n_products(distinct sifra)=7350 n_prices(rows kept)=26345 total_rows=26345
