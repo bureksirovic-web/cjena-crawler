@@ -85,6 +85,7 @@ from crawler.store.ljzz import LjzzCrawler
 from crawler.store.mandis import MandisPharmCrawler
 from crawler.store.marusic import MarusicCrawler
 from crawler.store.pevex import PevexCrawler
+from crawler.store.pharmad import PharmadCrawler
 from crawler.store.prima_pharme import PrimaPharmeCrawler
 from crawler.store.primapharme import PrimapharmeCrawler
 from crawler.store.salus import SalusCrawler
@@ -277,6 +278,13 @@ CRAWLERS = {
     # change. The census's third Zagreb row (Hodlova 2) is the company's
     # registered office, not a retail unit, and fails closed (#93).
     DiabpharmCrawler.CHAIN: DiabpharmCrawler,
+    # Ljekarne PharmAD price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#442), registered per the
+    # chain census of 2026-12-11 with the adapter file in the same change.
+    # One shared webshop price list applies to the four census-confirmed
+    # outlets (the DECISION ruling); the OSM-only Donji Laduč record is
+    # excluded.
+    PharmadCrawler.CHAIN: PharmadCrawler,
 }
 
 

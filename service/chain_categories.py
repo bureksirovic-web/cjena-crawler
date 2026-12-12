@@ -131,6 +131,7 @@ CHAIN_CATEGORIES: dict[str, str] = {
     # one shared CSV for all retail units; the census's third Zagreb row
     # (Hodlova 2) is the company's registered office and fails closed.
     "diabpharm": "pharmacy",
+    "pharmad": "pharmacy",
     "tokic": "auto",
     "auto_hrvatska": "auto",
     "hocu_knjigu": "books",

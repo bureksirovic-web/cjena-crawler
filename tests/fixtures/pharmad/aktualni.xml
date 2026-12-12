@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cjenik verzija="1.0">
+ <oblik_objekta>webshop</oblik_objekta>
+ <adresa>Zagrebačka 99, 10291 Prigorje Brdovečko</adresa>
+ <oznaka_objekta>WEB-01</oznaka_objekta>
+ <broj_pohrane>73</broj_pohrane>
+ <generirano>2026-12-12T07:00:06+01:00</generirano>
+ <proizvodi>
+  <proizvod>
+   <naziv>Abela pharm bulardi kapsule 10 kom</naziv>
+   <sku>C008938</sku>
+   <marka>ABELA PHARM</marka>
+   <aktualna_cijena>11.98</aktualna_cijena>
+   <posebni_oblik_prodaje>ne</posebni_oblik_prodaje>
+   <naziv_posebnog_oblika_prodaje></naziv_posebnog_oblika_prodaje>
+   <sidrena_cijena>11.98</sidrena_cijena>
+   <referentni_datum>2026-09-10</referentni_datum>
+   <barkod>1255</barkod>
+   <dostupnost>dostupno</dostupnost>
+  </proizvod>
+ </proizvodi>
+</cjenik>
