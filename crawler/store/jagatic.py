@@ -411,11 +411,14 @@ class JagaticCrawler(BaseCrawler):
         The stem is the published address: the tokens before the first
         five-digit token are the street, the first five-digit token is
         the postcode, and the last token is the publisher's stable branch
-        code (the store ID). The city is the last token when it is not
-        the postcode itself. A stem without a postcode (Bedenica)
-        publishes no postcode: the empty value stays empty rather than
-        guessed. Coordinates are never invented (#93): lat/lon stay None
-        and geocoding belongs to the deferred enrichment step (#464).
+        code (the store ID). When a postcode is present, the city is
+        every token after the postcode up to the branch code, so a
+        multiword city (e.g. "Gornja Rijeka") keeps all of its tokens.
+        A stem without a postcode (Bedenica) publishes no postcode: the
+        city stays the last token when it is not the postcode itself,
+        and the empty value stays empty rather than guessed. Coordinates
+        are never invented (#93): lat/lon stay None and geocoding belongs
+        to the deferred enrichment step (#464).
 
         Returns:
             The store, or None when the stem carries no branch code.
@@ -439,7 +442,12 @@ class JagaticCrawler(BaseCrawler):
                 break
 
         city = ""
-        if rest and not self.ZIPCODE_PATTERN.match(rest[-1]) and rest[-1] != zipcode:
+        if zip_idx is not None:
+            # A postcode is present: the city is every token after the
+            # postcode up to (not including) the branch code, so a
+            # multiword city keeps all of its tokens.
+            city = " ".join(rest[zip_idx + 1 :])
+        elif rest and not self.ZIPCODE_PATTERN.match(rest[-1]) and rest[-1] != zipcode:
             city = rest[-1]
 
         if zip_idx is not None:

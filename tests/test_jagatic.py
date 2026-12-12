@@ -445,6 +445,23 @@ def test_real_index_page_fixture():
     )
 
 
+def test_multiword_city_keeps_every_token_after_the_postcode(crawler):
+    """A multiword city keeps every token after the postcode, not just the
+    last one: the real Gornja Rijeka stem (evidence/jagatic-434/index.html,
+    href /cjenici/47025616118_prodavaonica_Trg_S._Rubido_3_48268__Gornja_
+    Rijeka_380930609_ROBA_67_20261211_0745.csv) ends in the two tokens
+    "Gornja" and "Rijeka"; the city is their join, and the street and
+    postcode parsing are unchanged by the fix."""
+    stem = "prodavaonica_Trg_S._Rubido_3_48268__Gornja_Rijeka_380930609"
+    store = crawler._make_store(stem, "GORNJA RIJEKA")
+    assert store is not None
+    assert store.city == "Gornja Rijeka"
+    # The street and postcode behaviour is untouched by the fix.
+    assert store.street_address == "Trg S. Rubido 3"
+    assert store.zipcode == "48268"
+    assert store.store_id == "380930609"
+
+
 # --- robots.txt -----------------------------------------------------------
 
 

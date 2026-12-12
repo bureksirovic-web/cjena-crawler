@@ -47,3 +47,21 @@ The census (`pharmacies-20261211/pharmacies.csv`) lists 10 Jagatić rows, but on
 4. **gitleaks CI job red on main (filed #475).** The required `gitleaks` job fails on current main (`5248c8f`, run 48926021335) and every PR branched from it. It is a false positive: 3 public client-side keys in other lanes' evidence captures (2 Google reCAPTCHA site keys from Rijeka #470; 1 Azure App Insights instrumentation key from hocu-knjigu whose fingerprint shifted on re-commit). This lane's own evidence captures are gitleaks-clean (0 findings, verified with the CI pin 8.30.1). The fix is 3 fingerprint lines in `.github/workflows/gitleaksignore`, which is not in this lane's owned globs — filed as #475 with the verified lines (adding them makes `gitleaks git . -i …` report no leaks over the full history). CI on PR #474: build (ruff + format + ty + pytest) **passed**, pip-audit **passed**, gitleaks **failed** (inherited).
 
 Data clearance: public price-list data only (NN 132/2026); class public. No client/member data anywhere.
+
+## Fix round (2026-12-12): multiword city parse — Gornja Rijeka
+
+**Bug (verified real by measurement before the fix, per the ticket).** `_make_store` in `crawler/store/jagatic.py` took the city as only the LAST token before the branch code (`rest[-1]`). For the real Gornja Rijeka file (`evidence/jagatic-434/index.html`, href `/cjenici/47025616118_prodavaonica_Trg_S._Rubido_3_48268__Gornja_Rijeka_380930609_ROBA_67_20261211_0745.csv`) the stem tokens are `['Trg','S.','Rubido','3','48268','Gornja','Rijeka','380930609']` → store_id `380930609`, rest `['Trg','S.','Rubido','3','48268','Gornja','Rijeka']`, zipcode `48268` at index 4, and `rest[-1]` = `'Rijeka'` — the city lost `"Gornja"`. Measured on the pre-fix code: `'Rijeka'`; expected `'Gornja Rijeka'`.
+
+**Fix.** When a postcode IS present (`zip_idx is not None`), the city is `" ".join(rest[zip_idx + 1:])` — every token after the postcode up to (not including) the branch code. The no-postcode case (Bedenica) keeps the previous behavior (last token when it is not the postcode itself; empty stays empty). Street parsing (`street_tokens = rest[:zip_idx]`), `ZIPCODE_PATTERN`, store-ID handling and the no-invented-coordinates rule (#93) are unchanged. No new Croatian strings in code — the city value comes from the file name.
+
+**Red-first proof.** New test `tests/test_jagatic.py::test_multiword_city_keeps_every_token_after_the_postcode` feeds the real Gornja Rijeka stem to `_make_store` and asserts `store.city == "Gornja Rijeka"` (plus unchanged street `Trg S. Rubido 3`, zipcode `48268`, store_id `380930609`).
+- RED on the pre-fix code: `uv run pytest tests/test_jagatic.py::test_multiword_city_keeps_every_token_after_the_postcode -q` → `AssertionError: assert 'Rijeka' == 'Gornja Rijeka'` — evidence `evidence/jagatic-434/red-city-fix.log` (exit 1).
+- GREEN after the fix: same command → `1 passed` — evidence `evidence/jagatic-434/green-city-fix.log` (exit 0).
+
+**Gates after the fix.**
+- `uv run pytest tests/test_jagatic.py -q` → **32 passed** (31 existing + 1 new), exit 0 — evidence `evidence/jagatic-434/gate-suite-postfix.log`.
+- `uv run ruff check crawler/store/jagatic.py tests/test_jagatic.py` → `All checks passed!` — evidence `evidence/jagatic-434/gate-ruff-check-postfix.log`.
+- `uv run ruff format --check` on the same files → `2 files already formatted` — evidence `evidence/jagatic-434/gate-ruff-format-postfix.log`.
+- Pre-commit hook (ruff, ruff-format, ty) ran on the fix commit; no hook failures on owned files.
+
+**Scope.** Only `crawler/store/jagatic.py` and `tests/test_jagatic.py` changed in code; CHANGELOG.md gained an Unreleased bullet; evidence logs added under `evidence/jagatic-434/`. No prod config, no DB, no coordinates, no pattern changes.
