@@ -1,0 +1,51 @@
+Sitemap: https://ljekarnaonline.hr/sitemap.xml
+User-agent: *
+Disallow: /index.php/
+Disallow: /cgi-bin/
+Disallow: /application/
+Disallow: /modules/
+Disallow: /system/
+Disallow: /media_slice/
+Disallow: /korisnik/hybridauth
+Disallow: /user/hybridauth
+Disallow: /en/user/hybridauth
+Disallow: /no-permission/
+Disallow: /no_permission/
+Disallow: /en/no-permission/
+Disallow: /en/no_permission/
+Disallow: /gdpr/user/
+Disallow: /api/
+Disallow: /data/
+Disallow: /upload_data/d_
+Disallow: /upload_data/f_
+Disallow: /upload_data/import
+Disallow: /upload_data/export
+Disallow: /upload_importdata/
+Disallow: /upload_importfiles/
+Disallow: /admin/
+Disallow: /*.php$
+Disallow: /*.gz$
+Disallow: /*.wmv$
+Disallow: /*.cgi$
+Disallow: /*.xhtml$
+Disallow: /*.xlsx$
+Disallow: /*.zip$
+Disallow: /*?SID=
+Disallow: /proizvodi/set-currency/
+Disallow: /products/set-currency/
+Disallow: /en/products/set-currency/
+Disallow: /de/produkte/set-currency/
+Disallow: /si/izdelki/set-currency/
+
+
+
+User-agent: Linker Fetcher
+Allow: /
+
+User-agent: Googlebot-Image
+Disallow: /
+Allow: /favicon.ico
+Allow: /favicon.svg
+Allow: /favicon.png
+Allow: /upload/
+Allow: /media/

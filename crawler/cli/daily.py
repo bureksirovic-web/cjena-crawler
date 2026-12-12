@@ -333,6 +333,17 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # all 3 are crawled. Hand-update after the first full run (#23, #643
     # pattern).
     "krizevci": (3, 8_269, 14_376),
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/salus-436/scratch_counts_output.txt): all 9 goods files
+    # the /cjenici-poslovnica/ index publishes for the newest published
+    # date (2026-12-11; the 2026-12-12 files are generated at 08:00 and
+    # were not up yet at measurement time) downloaded and parsed (131,286
+    # price rows, 0 dropped by keep_row, 0 failed downloads); products
+    # counts distinct product_id (38,459) since ChainWriter dedupes by
+    # product_id. The census lists 9 pharmacy rows; the site publishes 9
+    # goods files (8 pharmacies + the central warehouse, branch 999).
+    # Hand-update after the first full run (#23, #643 pattern).
+    "salus": (9, 38_459, 131_286),
     # Ljekarna Dubrovnik (bureksirovic-web/necesrazbojnice-crawler#438).
     # Full-chain counts measured on the live site 2026-12-12
     # (evidence/dubrovnik-438/scratch_counts_output.txt): all 7 store files
@@ -348,7 +359,6 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "dubrovnik": (7, 11_903, 39_003),
 }
 
-# Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 
 LOG_FORMAT = "%(asctime)s:%(name)s:%(levelname)s:%(message)s"

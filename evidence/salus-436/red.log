@@ -1,0 +1,16 @@
+
+==================================== ERRORS ====================================
+_____________________ ERROR collecting tests/test_salus.py _____________________
+ImportError while importing test module '/home/tomi/worktrees/necesrazbojnice-crawler/salus-436/tests/test_salus.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_salus.py:44: in <module>
+    from crawler.store.salus import SalusCrawler
+E   ModuleNotFoundError: No module named 'crawler.store.salus'
+=========================== short test summary info ============================
+ERROR tests/test_salus.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.57s
