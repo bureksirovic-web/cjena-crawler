@@ -1,0 +1,20 @@
+INFO:httpx:HTTP Request: GET https://www.ljekarna-krizevci.hr/robots.txt "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://www.ljekarna-krizevci.hr/objava-cjenika/ "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://www.ljekarna-krizevci.hr/wp-content/uploads/kt_bazna_cijena/50560357007_LJEKARNA-PETRA-ZRINSKOG_001_ROBA_001_20261209_2141.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:Unknown krizevci store 001, add it to enrichment/stores.csv
+INFO:crawler.store.krizevci:krizevci 001: 6290 products
+INFO:httpx:HTTP Request: GET https://www.ljekarna-krizevci.hr/wp-content/uploads/kt_bazna_cijena/50560357007_LJEKARNA-IVANA-ZAKMARDIJA_002_ROBA_001_20261209_2141.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:Unknown krizevci store 002, add it to enrichment/stores.csv
+INFO:crawler.store.krizevci:krizevci 002: 5052 products
+INFO:httpx:HTTP Request: GET https://www.ljekarna-krizevci.hr/wp-content/uploads/kt_bazna_cijena/50560357007_LJEKARNA-SV-IVAN-ZABNO_003_ROBA_001_20261209_2141.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:Unknown krizevci store 003, add it to enrichment/stores.csv
+INFO:crawler.store.krizevci:krizevci 003: 3034 products
+crawl date: 2026-12-12
+n_stores: 3
+  store 001: 6290 products
+  store 002: 5052 products
+  store 003: 3034 products
+n_products (distinct product_id): 8269
+n_prices (rows after (store_id, product_id) dedupe): 14376
+blocked flag: False
+exit 0

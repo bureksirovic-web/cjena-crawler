@@ -1,0 +1,29 @@
+# Live probe 2026-12-12 (polite, 1 s delay, UA cjena-crawler-research/1.0).
+# Full store CSVs re-fetchable; heads + sizes + hashes recorded here.
+
+=== store 001 ===
+445538 /tmp/krizevci_001.csv
+9702c848329adcbfa990a065cce4e7e1b681351c782367ebbd4d2e800ca6f410  /tmp/krizevci_001.csv
+lines: 6291
+naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;poseban_oblik_prodaje;cijena_za_jedinicu_mjere;barkod;ean_barkod;bazna_cijena
+ABENA AKTIV GEL 250 ML;C004640;;250;ML;5.20;;0.02;5703538933097;5703538933097;5.20
+ABENA FILM FLAST. S OKVIROM 10X12  A100;C014044;;;;0.48;;;;;0.48
+ABILAR 10% MAST ZA RANE 20 G;C011773;;;;17.75;;;;;17.75
+
+=== store 002 ===
+350226 /tmp/krizevci_002.csv
+9811d031005513aef49a4e3bb0e1384c8ff2bb95c05c7050c091e33a27b4f296  /tmp/krizevci_002.csv
+lines: 5054
+naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;poseban_oblik_prodaje;cijena_za_jedinicu_mjere;barkod;ean_barkod;bazna_cijena
+ABENA AKTIV GEL 250 ML;C004640;;250;ML;5.20;;0.02;5703538933097;5703538933097;5.20
+ABILAR 10% MAST ZA RANE 20 G;C011773;;;;17.75;;;;;17.75
+ABOCA FITONASAL SPRAY DJEČJI;C009328;;;;16.97;;;;;16.97
+
+=== store 003 ===
+210139 /tmp/krizevci_003.csv
+65a17888097547f96c2aeff3dfaed345ebdd4bde863e9d632057893b208d0e3c  /tmp/krizevci_003.csv
+lines: 3035
+naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;poseban_oblik_prodaje;cijena_za_jedinicu_mjere;barkod;ean_barkod;bazna_cijena
+ABENA AKTIV GEL 250 ML;C004640;;250;ML;5.20;;0.02;5703538933097;5703538933097;5.20
+ABILAR 10% MAST ZA RANE 20 G;C011773;;;;17.75;;;;;17.75
+ABOCA FITONASAL SPRAY DJEČJI;C009328;;;;16.97;;;;;16.97

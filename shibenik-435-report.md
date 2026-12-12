@@ -6,7 +6,10 @@ rows, Šibenik + Pirovac + Primošten + Skradin + Tisno + Vodice).
 
 **Branch:** `lane/shibenik-435` (base `main` @ `c04e0089bee24c817834dcffc9ed400962139efc`,
 i.e. DVORŽAK #443 merged; the lane was aligned with main before the first commit —
-see "Git note" below).
+see "Git note" below). Main then moved again (KRIZEVCI #439, `59d98ca6f8d1f9bf9027934ce0380a1e4926feaa`)
+and was merged into the lane the same way siblings do (`git merge main`); both diffs
+are purely additive, the three shared-file conflicts were parallel insertions
+resolved keeping both entries, and all gates were re-run on the merged tree.
 
 ## What was built
 
@@ -182,11 +185,13 @@ after the first full run (#23, #643 pattern).
 | Gate | Command | Result | Log |
 |---|---|---|---|
 | deps | `uv sync --frozen` | exit 0 | `gate-uv-sync.log` |
-| format | `uv run ruff format --check .` | 448 files already formatted | `gate-ruff-format.log` |
+| format | `uv run ruff format --check .` | 452 files already formatted | `gate-ruff-format.log` |
 | lint | `uv run ruff check .` | All checks passed | `gate-ruff-check.log` |
 | types | `uv run ty check` | All checks passed | `gate-ty.log` |
 | targeted | `uv run pytest -q tests/test_shibenik.py tests/test_registry.py` | 39 passed | `gate-targeted.log` |
-| full suite | `uv run pytest -q` | **3502 passed, 471 skipped** | `gate-full.log` |
+| full suite | `uv run pytest -q` | **3535 passed, 471 skipped** | `gate-full.log` |
+
+(All gate logs are from the final post-merge tree.)
 
 Red-first proven: `evidence/shibenik-435/red-first.log` — with the adapter
 absent, collection fails with `ModuleNotFoundError: No module named
@@ -220,3 +225,10 @@ re-applied with a three-way merge against base `ec55c732` (clean for four
 files; CHANGELOG.md conflicted at the Unreleased heading — resolved keeping both
 entries, newest first). The resulting diff vs main is this lane's work only,
 purely additive.
+
+After the commit, main moved again (KRIZEVCI #439, `59d98ca6`). Merged with
+`git merge main` (the sibling pattern): both diffs are purely additive; the
+three conflicts (`crawler/crawl.py`, `crawler/cli/daily.py`,
+`service/chain_categories.py`) were parallel insertions of `krizevci` vs
+`shibenik` entries, resolved keeping both. CHANGELOG.md auto-merged. All six
+gates re-run on the merged tree: green (full suite 3535 passed, 471 skipped).
