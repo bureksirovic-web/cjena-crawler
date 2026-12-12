@@ -83,6 +83,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "stanic": "Diskont Stanić",
     "stridon": "Stridon",
     "studenac": "Studenac",
+    "talan": "Ljekarne Talan",
     "tisak": "Tisak",
     "tokic": "Tokić",
     "tommy": "Tommy",
