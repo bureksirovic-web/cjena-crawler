@@ -174,6 +174,22 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # ChainWriter dedupes by product_id. Hand-update after the first full
     # run (#23, #643 pattern).
     "istarske": (13, 27_033, 131_362),
+    # Ljekarne LEPEŠ (bureksirovic-web/necesrazbojnice-crawler#448). The
+    # census (2026-12-11) records 3 pharmacy rows at 2 addresses — a
+    # duplicate HQ row plus 2 dispensing units — so 2 stores are the
+    # verified dispensing locations. Product/price counts are lower bounds
+    # from the census sample (evidence/lepes/sample.csv, a truncated range
+    # fetch — 300 bytes stored of the 2 KB requested, cut mid-row);
+    # hand-update after the first full run establishes a
+    # baseline (#23, #643 pattern).
+    "lepes": (2, 2, 2),
+    # Ljekarne Talan (bureksirovic-web/necesrazbojnice-crawler#449). The
+    # rig cannot resolve the host (no DNS), so no full-chain counts could
+    # be measured; 0 = not documented, ungated until the first full run
+    # establishes a baseline (#23 pattern). The census (2026-12-11) records
+    # 3 pharmacy records at 2 distinct addresses, which is the expected
+    # upper bound of stores after address deduplication.
+    "talan": (0, 0, 0),
     # Ljekarne Skupnjak (bureksirovic-web/necesrazbojnice-crawler#445).
     # Stores: census-verified — the /cjenici page lists 3 daily goods
     # files (Varaždin, Supila, Šemovec); the census's 4 pharmacy rows
@@ -234,6 +250,17 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # no feed); all 6 are crawled. Hand-update after the first full run
     # (#23, #643 pattern).
     "ljekarna_rijeka": (6, 36_846, 111_810),
+    # Ljekarne Vuković (bureksirovic-web/necesrazbojnice-crawler#444).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/vukovic-444/scratch_counts_output.txt): both verified
+    # priced branch files (makarska.csv 5,363 rows, tucepi.csv 2,631 rows)
+    # downloaded and parsed (7,994 price rows, every row carries a valid
+    # positive price, 0 dropped); products counts distinct product_id
+    # (5,711) since ChainWriter dedupes by product_id. The census lists 4
+    # pharmacy rows for the chain but exactly two branches have verified
+    # price lists; exactly those two are crawled. Hand-update after the
+    # first full run (#23, #643 pattern).
+    "vukovic": (2, 5_711, 7_994),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
