@@ -1,0 +1,509 @@
+#!/usr/bin/env python3
+"""Chain product-photo crawl (issue #310, epic #306).
+
+Downloads product photos from chain websites that publish JSON-LD
+``Product`` metadata (``sku`` + ``image``) on their product pages, and
+stores them through the shared helper (crawler/store/photo_store.py,
+foundation #388 / PR #395) keyed by the chain's own EAN:
+
+1. ``load_sku_map`` reads the chain's SKU -> EAN map from the crawler DB
+   (``chain_products`` joined to ``products``, scoped by ``chains.code``).
+   Codes and EANs stay STRINGS: leading zeros are never stripped.
+2. ``iter_product_urls`` reads the chain sitemap (robots-checked) and
+   yields product page URLs; one level of sitemap-index expansion is
+   supported (real chain sitemaps are indexes).
+3. Each product page is fetched, its JSON-LD ``Product`` parsed
+   (``parse_zoocity_product``), and the ``sku`` matched against the
+   chain-scoped map. Missing SKU, null product link or an invalid EAN
+   skips the download (counted ``unmatched``).
+4. Matched images are stored via ``PhotoStore.fetch`` (original + 320 px
+   WebP thumbnail, progress.jsonl, resumable) under
+   ``<root>/<source>/<ean>.<ext>`` with the chain's proprietary licence.
+5. ``product_photo`` rows are written to the STAGING database
+   (default cjena_facts_konzum), same additive pattern as
+   scripts/photo_store_dryrun.py.
+
+Network etiquette (binding decisions on #310):
+
+* ONE strict :class:`~crawler.store.locator.LocatorHttp` is shared with
+  ``PhotoStore.fetch``: ``strict_403=True`` makes a robots.txt 403 fail
+  closed and marks the host blocked for the run, so a robots or content
+  403 STOPS further requests to that host (run-level tracking).
+* Redirects and CDN images get independent robots checks: LocatorHttp
+  re-checks every hop and every new host, so an image CDN host needs its
+  own robots.txt before any of its bytes are fetched.
+* dm is only probed through robots-permitted public access (this runner
+  uses the public sitemap + product pages); undocumented endpoints are
+  skipped. Spar and Kaufland are skipped entirely: their sitemaps carry
+  no deterministic SKU/EAN match (ticket evidence, 2026-12-10 photo
+  inventory: "EAN on page no" for both) — see photo-chains-310-report.md.
+
+Safety (issue #388 constraints): writes ONLY under ``--root`` (validated
+outside the repo and /tmp) and ONLY to the staging DB; the SKU-map
+lookup is a read-only SELECT against the crawler DB (never prod writes).
+
+Usage:
+    uv run python scripts/photo_store_chains.py --chain zoocity
+    uv run python scripts/photo_store_chains.py --chain zoocity --dry-db
+    uv run python scripts/photo_store_chains.py --sku-map-file map.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import logging
+import re
+import sys
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+import asyncpg  # noqa: E402
+
+from crawler.store.locator import (  # noqa: E402
+    LocatorBlocked,
+    LocatorError,
+    LocatorHttp,
+)
+from crawler.store.photo_store import (  # noqa: E402
+    CHAIN_IMAGE_LICENSE,
+    PhotoRecord,
+    PhotoStore,
+    PhotoStoreError,
+    is_valid_ean,
+    validate_photo_root,
+)
+from scripts.photo_store_dryrun import write_staging_rows  # noqa: E402
+
+logger = logging.getLogger(__name__)
+
+#: The chain this runner implements (issue #310). Spar/Kaufland are
+#: excluded (no deterministic SKU matching); dm is probe-only through
+#: robots-permitted public access.
+CHAIN_CODE = "zoocity"
+
+#: ``source`` label for stored files and product_photo rows.
+CHAIN_SOURCE = CHAIN_CODE
+
+#: Zoocity publishes its product URLs through a sitemap index.
+ZOOCITY_SITEMAP_URL = "https://www.zoocity.hr/sitemap.xml"
+
+#: Read-only SKU map query: chain_products.code -> products.ean, scoped
+#: by the chain code. Both columns are VARCHAR: values are used as
+#: strings, so leading zeros survive. ``product_id IS NULL`` rows drop
+#: out through the INNER JOIN (a null product link means no EAN).
+SKU_MAP_SQL = """
+SELECT cp.code AS code, p.ean AS ean
+FROM chain_products cp
+JOIN chains c ON c.id = cp.chain_id
+JOIN products p ON p.id = cp.product_id
+WHERE c.code = $1
+"""
+
+#: Chains this runner supports. Others exit with a clear message instead
+#: of a silent empty run (binding decision: no deterministic matcher).
+SUPPORTED_CHAINS = frozenset({CHAIN_CODE})
+
+
+# -- SKU map ------------------------------------------------------------------
+
+
+async def load_sku_map(conn, chain_code: str) -> dict[str, str]:
+    """Return the chain's SKU -> EAN map, scoped by ``chain_code``.
+
+    ``conn`` is an asyncpg connection (the crawler DB; read-only). Keys
+    and values are STRINGS exactly as stored: a SKU ``'00123'`` keeps its
+    leading zeros, and the same code under a different chain maps to a
+    different EAN (the lookup is chain-scoped). Rows with a null product
+    link drop out via the SQL INNER JOIN; invalid EANs are filtered here
+    so a bad link can never reach ``PhotoStore.fetch``.
+    """
+    rows = await conn.fetch(SKU_MAP_SQL, chain_code)
+    mapping: dict[str, str] = {}
+    for row in rows:
+        code = row["code"]
+        ean = row["ean"]
+        if not code or not is_valid_ean(ean):
+            continue
+        mapping[str(code)] = str(ean)
+    return mapping
+
+
+async def _load_sku_map_from_dsn(dsn: str, chain_code: str) -> dict[str, str]:
+    conn = await asyncpg.connect(dsn)
+    try:
+        return await load_sku_map(conn, chain_code)
+    finally:
+        await conn.close()
+
+
+# -- sitemap ------------------------------------------------------------------
+
+
+_LOC_RE = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
+
+
+def iter_product_urls(http: LocatorHttp, sitemap_url: str) -> list[str]:
+    """Product page URLs from a sitemap, deduped, in document order.
+
+    Every fetch (including sitemap-index sub-sitemaps) goes through
+    ``LocatorHttp.get``: robots-checked per host, throttled, strict-403
+    aware. One level of sitemap-index expansion is supported — real chain
+    sitemaps (e.g. zoocity's sitemap.xml) are indexes over product
+    sub-sitemaps; sub-sitemap entries are fetched and their locs yielded.
+    """
+    top_locs = _locs_of(http.get_text(sitemap_url))
+    urls: list[str] = []
+    for loc in top_locs:
+        if loc.lower().endswith(".xml"):
+            # Sitemap-index entry: expand one level (robots-checked).
+            for sub in _locs_of(http.get_text(loc)):
+                if not sub.lower().endswith(".xml"):
+                    urls.append(sub)
+        else:
+            urls.append(loc)
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for url in urls:
+        if url not in seen:
+            seen.add(url)
+            ordered.append(url)
+    return ordered
+
+
+def _locs_of(body: str) -> list[str]:
+    return [m for m in _LOC_RE.findall(body) if urlsplit(m).netloc]
+
+
+# -- product page parsing ----------------------------------------------------
+
+_SCRIPT_RE = re.compile(r"<script\b([^>]*)>(.*?)</script>", re.DOTALL | re.IGNORECASE)
+_LD_JSON_TYPE_RE = re.compile(
+    r"""type\s*=\s*["']?\s*application/ld\+json\s*["']?""", re.IGNORECASE
+)
+
+
+def parse_zoocity_product(
+    html: str, base_url: str | None = None
+) -> tuple[str | None, str | None]:
+    """Return ``(sku, image_url)`` from the page's JSON-LD Product.
+
+    Either value is None when absent; the function NEVER raises on
+    malformed metadata — a broken JSON-LD block is skipped like a missing
+    one, so the caller counts the page as safely unmatched instead of
+    failing. ``sku`` is kept as the published string (leading zeros are
+    preserved; a JSON number loses them at the source, which is the
+    chain's own data loss, not ours). ``image`` may be a string, a list
+    (schema.org allows arrays and ImageObject entries) or an ImageObject
+    dict; relative URLs are resolved against ``base_url``.
+    """
+    sku: str | None = None
+    image: str | None = None
+    for attrs, content in _SCRIPT_RE.findall(html):
+        if not _LD_JSON_TYPE_RE.search(attrs):
+            continue
+        try:
+            data = json.loads(content)
+        except ValueError:
+            # Malformed JSON-LD: skip this block, keep scanning.
+            continue
+        for obj in _product_objects(data):
+            if sku is None:
+                sku = _string_field(obj.get("sku"))
+            if image is None:
+                image = _image_url(obj.get("image"))
+            if sku is not None and image is not None:
+                break
+        if sku is not None and image is not None:
+            break
+    if image is not None and base_url:
+        image = urljoin(base_url, image)
+    return sku, image
+
+
+def _product_objects(data: object) -> list[dict]:
+    """Dicts with ``@type`` Product from a decoded JSON-LD document."""
+    if isinstance(data, dict):
+        candidates: list[object] = [data]
+        graph = data.get("@graph")
+        if isinstance(graph, list):
+            candidates.extend(graph)
+    elif isinstance(data, list):
+        candidates = list(data)
+    else:
+        return []
+    products: list[dict] = []
+    for cand in candidates:
+        if not isinstance(cand, dict):
+            continue
+        declared = cand.get("@type")
+        types = declared if isinstance(declared, list) else [declared]
+        if any(isinstance(t, str) and t.lower() == "product" for t in types):
+            products.append(cand)
+    return products
+
+
+def _string_field(value: object) -> str | None:
+    """String form of a scalar JSON field (bool excluded); None if unusable."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (str, int)):
+        text = str(value).strip()
+        return text or None
+    return None
+
+
+def _image_url(value: object) -> str | None:
+    """First usable image URL from a schema.org ``image`` field."""
+    if isinstance(value, str):
+        return value.strip() or None
+    if isinstance(value, dict):
+        return _string_field(value.get("url")) or _string_field(
+            value.get("contentUrl")
+        )
+    if isinstance(value, list):
+        for item in value:
+            found = _image_url(item)
+            if found is not None:
+                return found
+    return None
+
+
+# -- run ----------------------------------------------------------------------
+
+
+@dataclass
+class ChainRunResult:
+    """Counts and stored records for one chain run.
+
+    Counting rules:
+
+    * ``stored``: photos whose bytes were written on this run.
+    * ``cached``: photos already on disk (resumability: never re-downloaded).
+    * ``unmatched``: page fetched but no usable (sku, image) pair, or the
+      SKU is not in the chain's map, or its EAN is invalid.
+    * ``blocked``: robots.txt disallow or HTTP 403 (strict mode also stops
+      further requests to that host entirely).
+    * ``failed``: any other fetch or store error (HTTP status, network,
+      unparsable image bytes).
+    """
+
+    stored: int = 0
+    cached: int = 0
+    unmatched: int = 0
+    blocked: int = 0
+    failed: int = 0
+    records: list[PhotoRecord] = field(default_factory=list)
+
+
+def run_zoocity(
+    http: LocatorHttp,
+    store: PhotoStore,
+    sku_map: Mapping[str, str],
+    sitemap_url: str = ZOOCITY_SITEMAP_URL,
+    *,
+    limit: int | None = None,
+) -> ChainRunResult:
+    """Crawl the chain sitemap and store photos for matched SKUs.
+
+    ``http`` MUST be the same (strict) LocatorHttp shared with ``store``
+    — the binding decision on #310: one client enforces robots, pacing,
+    retries and run-level 403 host blocking for page fetches AND image
+    downloads alike. ``limit`` caps the run at ``limit`` collected photos
+    (stored + cached); None means no cap.
+    """
+    result = ChainRunResult()
+    for url in iter_product_urls(http, sitemap_url):
+        if limit is not None and result.stored + result.cached >= limit:
+            break
+        try:
+            html = http.get_text(url)
+        except LocatorBlocked:
+            result.blocked += 1
+            continue
+        except LocatorError as exc:
+            print(f"  {url}: fetch failed ({exc})", file=sys.stderr)
+            result.failed += 1
+            continue
+
+        sku, image_url = parse_zoocity_product(html, base_url=url)
+        ean = sku_map.get(sku) if sku is not None else None
+        if image_url is None or ean is None or not is_valid_ean(ean):
+            # Missing SKU / null product link / invalid EAN / missing
+            # image: skip the download safely.
+            result.unmatched += 1
+            continue
+
+        try:
+            record = store.fetch(
+                ean, CHAIN_SOURCE, image_url, licence=CHAIN_IMAGE_LICENSE
+            )
+        except LocatorBlocked:
+            result.blocked += 1
+            continue
+        except (LocatorError, PhotoStoreError) as exc:
+            # CLI logging default is WARNING, so the operator needs this
+            # on stdout (the dry-run prints per-EAN failures the same way).
+            print(f"  {url}: store failed ({exc})", file=sys.stderr)
+            result.failed += 1
+            continue
+
+        if record.cached:
+            result.cached += 1
+        else:
+            result.stored += 1
+        result.records.append(record)
+    return result
+
+
+# -- CLI ----------------------------------------------------------------------
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        prog="photo_store_chains",
+        description=__doc__.splitlines()[0],
+    )
+    ap.add_argument(
+        "--chain",
+        default=CHAIN_CODE,
+        help="chain code (only 'zoocity' has a runner; Spar/Kaufland "
+        "are excluded without deterministic matching)",
+    )
+    ap.add_argument(
+        "--sitemap-url",
+        default=ZOOCITY_SITEMAP_URL,
+        help="chain sitemap URL (robots-checked)",
+    )
+    ap.add_argument(
+        "--root",
+        default="/mnt/e/cjena/photos",
+        help="photo store root (never the repo, never inside /tmp)",
+    )
+    ap.add_argument(
+        "--sku-dsn",
+        default="postgresql:///cjena",
+        help="READ-ONLY DSN for the SKU map lookup (chain_products/products)",
+    )
+    ap.add_argument(
+        "--sku-map-file",
+        default=None,
+        help="JSON file {sku: ean}; skips the DB lookup (rehearsals)",
+    )
+    ap.add_argument(
+        "--staging-dsn",
+        default="postgresql:///cjena_facts_konzum",
+        help="staging DB DSN for product_photo rows (default: our staging DB)",
+    )
+    ap.add_argument(
+        "--dry-db",
+        action="store_true",
+        help="fetch + store files but skip the staging DB write",
+    )
+    ap.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="stop after this many photos (stored + cached)",
+    )
+    ap.add_argument(
+        "--allow-tmp-root",
+        action="store_true",
+        help="TEST-ONLY opt-in: allow a --root inside /tmp (mirrors "
+        "PhotoStore.allow_tmp_root; production roots stay outside /tmp)",
+    )
+    args = ap.parse_args(argv)
+
+    if args.chain not in SUPPORTED_CHAINS:
+        print(
+            f"ERROR: no photo runner for chain {args.chain!r}; supported: "
+            f"{sorted(SUPPORTED_CHAINS)}. Spar/Kaufland have no deterministic "
+            "SKU matching; dm is probe-only via robots-permitted public "
+            "access. See photo-chains-310-report.md.",
+            file=sys.stderr,
+        )
+        return 2
+
+    try:
+        root = validate_photo_root(args.root, allow_tmp_root=args.allow_tmp_root)
+    except PhotoStoreError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    # One STRICT LocatorHttp, shared with PhotoStore.fetch (binding
+    # decision on #310): robots/content 403 mark the host blocked for the
+    # run, so a refusal stops further requests to that host.
+    http = LocatorHttp(
+        strict_403=True,
+        log_path=_REPO_ROOT / "evidence" / "photo-chains-310" / "fetch-log.txt",
+    )
+    store = PhotoStore(root=root, http=http, allow_tmp_root=args.allow_tmp_root)
+    try:
+        try:
+            if args.sku_map_file:
+                try:
+                    loaded = json.loads(
+                        Path(args.sku_map_file).read_text(encoding="utf-8")
+                    )
+                except (OSError, ValueError) as exc:
+                    print(
+                        f"ERROR: could not read --sku-map-file: {exc}",
+                        file=sys.stderr,
+                    )
+                    return 2
+                if not isinstance(loaded, dict):
+                    print(
+                        "ERROR: --sku-map-file must contain a JSON object",
+                        file=sys.stderr,
+                    )
+                    return 2
+                sku_map: dict[str, str] = {str(k): str(v) for k, v in loaded.items()}
+            else:
+                sku_map = asyncio.run(
+                    _load_sku_map_from_dsn(args.sku_dsn, args.chain)
+                )
+        except Exception as exc:  # noqa: BLE001 - CLI reports, never aborts
+            print(f"ERROR: SKU map lookup failed: {exc}", file=sys.stderr)
+            return 1
+
+        try:
+            result = run_zoocity(
+                http, store, sku_map, args.sitemap_url, limit=args.limit
+            )
+        except LocatorError as exc:
+            print(f"ERROR: sitemap fetch failed: {exc}", file=sys.stderr)
+            return 1
+    finally:
+        http.close()  # store does not own the shared client
+
+    print(
+        f"\nRun complete: stored={result.stored} cached={result.cached} "
+        f"unmatched={result.unmatched} blocked={result.blocked} "
+        f"failed={result.failed}"
+    )
+    blocked = http.blocked_hosts
+    if blocked:
+        print(f"Blocked hosts (strict mode): {sorted(blocked)}")
+    print(f"Photos root: {root}")
+
+    if args.dry_db:
+        print("--dry-db: skipped staging DB write.")
+        return 0
+    if not result.records:
+        print("No records: nothing to write to staging.")
+        return 0
+
+    written = asyncio.run(write_staging_rows(args.staging_dsn, result.records))
+    print(f"\nWrote {written} rows to staging ({args.staging_dsn}).")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

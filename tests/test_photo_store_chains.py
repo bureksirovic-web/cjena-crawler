@@ -695,23 +695,23 @@ def test_main_dry_db_stores_without_db_write(tmp_path, monkeypatch):
         "https://www.zoocity.hr/product/a": ZOOCITY_PAGE_A,
         "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
     }
-    transport = httpx.MockTransport(
-        lambda request: (
-            httpx.Response(200, text="User-agent: *\nDisallow:\n")
-            if request.url.path == "/robots.txt"
-            else (
-                httpx.Response(200, text=routes[str(request.url)])
-                if str(request.url) in routes
-                else httpx.Response(404, text="not found")
-            )
-        )
-    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        payload = routes.get(str(request.url))
+        if payload is None:
+            return httpx.Response(404, text="not found")
+        if isinstance(payload, str):
+            return httpx.Response(200, text=payload)
+        return httpx.Response(200, content=payload)
+
     monkeypatch.setattr(
         chains,
         "LocatorHttp",
         lambda **kwargs: LocatorHttp(
             log_path=None,
-            transport=transport,
+            transport=httpx.MockTransport(handler),
             min_interval=0,
             strict_403=True,
         ),
@@ -722,6 +722,7 @@ def test_main_dry_db_stores_without_db_write(tmp_path, monkeypatch):
         [
             "--root",
             str(tmp_path / "photos"),
+            "--allow-tmp-root",
             "--sku-map-file",
             str(sku_file),
             "--dry-db",
