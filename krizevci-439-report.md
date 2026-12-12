@@ -126,11 +126,29 @@ surviving; the test was added and the mutant re-verified (killed).
 ## Check results (all green)
 
 - `uv sync --frozen` — OK.
-- `uv run pytest -q -o addopts=` — 3445 passed, 471 skipped, 0 failed
-  (evidence/krizevci-439/pytest-full.log).
-- `uv run ruff check` — All checks passed.
-- `uv run ruff format --check` — 444 files already formatted.
-- `uv run ty check` — All checks passed.
+- `uv run pytest -q -o addopts=` — pre-merge: 3445 passed, 471 skipped,
+  0 failed (evidence/krizevci-439/pytest-full.log); post-merge gate:
+  3478 passed, 471 skipped, 0 failed
+  (evidence/krizevci-439/gate-full-postmerge.log; the +33 are jagatic's
+  tests arriving with the gh/main merge).
+- `uv run ruff check` — All checks passed (pre- and post-merge).
+- `uv run ruff format --check` — all files formatted (444 pre-merge,
+  447 post-merge).
+- `uv run ty check` — All checks passed (pre- and post-merge).
+
+## gh/main merge (fleet convention)
+
+gh/main advanced by one commit after this lane's base: ec55c732 (Ljekarne
+Jagatić #434), which touched the same four shared files at the same spots
+(end of CRAWLERS, end of EXPECTED). Following the lepes/talan/jagatic
+fleet convention, `gh/main` was merged into the lane (merge commit e29e4ea5).
+Git auto-resolved with no conflicts; both chains were verified present in
+all four shared files after the merge (jagatic imports/registrations
+intact, krizevci registrations intact), and the full check suite was
+re-run on the merged state (gate-full-postmerge.log: 3478 passed,
+471 skipped, 0 failed; ruff, ruff format --check, ty all green).
+The merge propagated main's CHANGELOG.md (jagatic entry) without editing
+it — the documented orchestrator exception from the lepes lane.
 
 ## Measured counts (EXPECTED baseline)
 
