@@ -219,6 +219,17 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # dedupes by product_id. Hand-update after the first full run (#23,
     # #643 pattern).
     "vzz": (20, 14_485, 63_256),
+    # Ljekarna Zadar (bureksirovic-web/necesrazbojnice-crawler#433).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/zadar-433/scratch_counts_output.txt): all 9 branch CSVs
+    # linked by the /cjenik page downloaded and parsed (26,345 rows, every
+    # row carries a price, 0 dropped); per-file row counts match the page's
+    # published "Stavaka" counts exactly. products counts distinct
+    # sifra_robe (7,350) since ChainWriter dedupes by product_id. The
+    # census lists 10 pharmacy rows but the page publishes 9 branches (the
+    # two "Brodska ljekarna" mobile lists share the Centar address); all 9
+    # are crawled. Hand-update after the first full run (#23, #643 pattern).
+    "zadar": (9, 7_350, 26_345),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
