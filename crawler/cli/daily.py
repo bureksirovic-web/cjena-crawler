@@ -413,6 +413,18 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # (684) since ChainWriter dedupes by product_id. Hand-update after
     # the first full run (#23, #643 pattern).
     "pharmad": (4, 684, 2_736),
+    # Ljekarna Bjelovar (bureksirovic-web/necesrazbojnice-crawler#437).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/impl-437-bjelovar/staging-run-output.txt): the single
+    # anchor price list /sidrena-cijena-robe.csv (4048 data rows) minus 31
+    # rows with no price and 11 zero-price rows (keep_row) minus 33 rows
+    # with an empty sifra (the product identity gap, rejected logged) =
+    # 3973 products, applied to the 7 census-confirmed branches (the
+    # DECISION ruling: the eight census records collapse to seven distinct
+    # locations) = 27,811 price rows, exit 0. products counts distinct
+    # product_id (3973) since ChainWriter dedupes by product_id.
+    # Hand-update after the first full run (#23, #643 pattern).
+    "bjelovar": (7, 3_973, 27_811),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.

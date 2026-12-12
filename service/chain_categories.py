@@ -133,6 +133,10 @@ CHAIN_CATEGORIES: dict[str, str] = {
     # (Hodlova 2) is the company's registered office and fails closed.
     "diabpharm": "pharmacy",
     "pharmad": "pharmacy",
+    # Ljekarna Bjelovar (bureksirovic-web/necesrazbojnice-crawler#437):
+    # one shared anchor CSV (sidrena-cijena-robe.csv) for all census
+    # branches; no per-branch pricing (the DECISION ruling).
+    "bjelovar": "pharmacy",
     "tokic": "auto",
     "auto_hrvatska": "auto",
     "hocu_knjigu": "books",

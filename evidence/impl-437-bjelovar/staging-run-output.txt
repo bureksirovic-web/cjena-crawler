@@ -1,0 +1,271 @@
+Created directory: /tmp/bjelovar-stage-437
+Fetching price data from bjelovar for 2026-12-11 ...
+2026-12-12 12:00:58,906:crawler.crawl:INFO:Starting crawl for bjelovar on 2026-12-11
+2026-12-12 12:01:00,544:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,544:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,544:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,544:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,549:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,549:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,549:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,553:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,553:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,554:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'BRIGHT THIS WAY 24/7 krema za područje oko očiju s retinolom', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '65,00', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963007419', 'ean_barkod': '', 'bazna_cijena': '65,00'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,555:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'BRIGHT THIS WAY Noćna krema za lice s retinolom', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '89,00', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963006429', 'ean_barkod': '', 'bazna_cijena': '89,00'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,555:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'BRIGHT THIS WAY Vitamin C', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '135,00', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963003503', 'ean_barkod': '', 'bazna_cijena': '135,00'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,555:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'BRIGHT THIS WAY Koncentrat protiv tamnih mrlja', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '79,01', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963004807', 'ean_barkod': '', 'bazna_cijena': '79,01'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,555:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Pores no more® krema za matiranje i sužavanje pora', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '59,01', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963002216', 'ean_barkod': '', 'bazna_cijena': '59,01'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,556:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Pores no more® primer za blistav izgled kože', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '49,01', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963002636', 'ean_barkod': '', 'bazna_cijena': '49,01'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,556:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Mikrodermoabrazija - piling za lice', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '100,85', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963008416', 'ean_barkod': '', 'bazna_cijena': '100,85'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,556:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Dr. Brandt needles no more gel protiv podbuhlosti i tamnih podočnjaka 15g', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '46,00', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963011102', 'ean_barkod': '', 'bazna_cijena': '46,00'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,556:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Dr. Brandt needles no more krema protiv bora- "botox u bočici"', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '102,80', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963011119', 'ean_barkod': '', 'bazna_cijena': '102,80'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,557:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'BIOTIC Gel krema za čišćenje lica s prebioticima', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '42,00', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963001400', 'ean_barkod': '', 'bazna_cijena': '42,00'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,557:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'BIOTIC Noćna maska za regeneraciju kože lica', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '65,00', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963001394', 'ean_barkod': '', 'bazna_cijena': '65,00'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,557:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'COOL BIOTIC krema za lice protiv crvenila s prebioticima', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '65,00', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '100000000145', 'ean_barkod': '', 'bazna_cijena': '65,00'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,558:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,558:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,558:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,562:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'LOLA RIBAR - Lola care Loligauze 5x5', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '2,24', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '3858881104136', 'bazna_cijena': '2,24'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,569:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,570:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Magnesium Top Efekt 20 šumećih tableta', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '7,23', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '8606107948263', 'bazna_cijena': '7,23'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,585:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,586:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,586:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,586:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,586:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,586:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,598:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Mikrodermoabrazija - piling za tijelo', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '49,01', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963008140', 'ean_barkod': '', 'bazna_cijena': '49,01'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,598:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'DR.BRANDT Pores no more® Hidratantna krema za matiranje i sužavanje pora', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '65,00', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963002216', 'ean_barkod': '', 'bazna_cijena': '65,00'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,598:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Dr. Brandt  Needles no more krema s hijaluronskom kiselinom 50g', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '75,01', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963011089', 'ean_barkod': '', 'bazna_cijena': '75,01'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,599:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'DR.BRANDT Serum za jačanje i obnovu kože lica', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '99,01', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '', 'bazna_cijena': '99,01'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,600:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Dr. Brandt iD-stress hidratantna energizirajuća gel krema', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '59,01', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963011133', 'ean_barkod': '', 'bazna_cijena': '59,01'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,600:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Dr. Brandt iD-stress hidratantna gel krema za područje oko očiju', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '45,01', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '663963011140', 'ean_barkod': '', 'bazna_cijena': '45,01'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,601:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,601:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,601:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,601:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,601:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,601:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,602:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,602:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,604:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,609:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,610:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,631:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Gaia naturelle Kolagen shot Tropical', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '32,80', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '3830999170661', 'bazna_cijena': '32,80'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,640:crawler.store.bjelovar:WARNING:Row has no valid price, skipping: ''
+2026-12-12 12:01:00,643:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Hamapharm Imuno Super Booster 30 kapsula', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '12,85', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '3858894480371', 'bazna_cijena': '12,85'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,646:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Braun Pulsni oksimetar YK-81CEU', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '47,23', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '4022167081018', 'bazna_cijena': '47,23'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,648:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'La Roche-Posay Lipikar (ulje/400ml + balzam/400ml)', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '40,07', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '5905076756538', 'bazna_cijena': '40,07'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,650:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Mediblink Digitalni termometar Patka M377', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '13,48', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '6942284611616', 'bazna_cijena': '13,48'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,651:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Mediblink Digitalni termometar Žaba M378', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '13,48', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '6942284611616', 'bazna_cijena': '13,48'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,651:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Mediblink Digitalni termometar Krava M379', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '13,48', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '6942284611616', 'bazna_cijena': '13,48'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,651:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Bepanthol Kapi za oči u bočici Promo pakiranje', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '26,24', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '3838944623705', 'bazna_cijena': '26,24'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,652:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Antirougeurs ROSAMED SPF50+ Zaštitni hidrirajući koncentrat', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '29,84', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '3282770395235', 'bazna_cijena': '29,84'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,654:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Lierac Sunissime The Sun Velvet Fluid SPF 50+ (lice i dekolte)', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '59,91', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '3701436917500', 'bazna_cijena': '59,91'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,654:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'Lierac Sunissime The Sun Velvet Fluid SPF 30 (lice i dekolte)', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '59,91', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '3701436917494', 'bazna_cijena': '59,91'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,657:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'A-Derma Epitheliale ULTRA REPAIR MASSAGE gel-ulje za masažu', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': '', 'maloprodajna_cijena': '21,63', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '3282770144246', 'bazna_cijena': '21,63'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,660:crawler.store.base:ERROR:Failed to parse row: {'naziv': 'VICHY CAPITAL SOLEIL  MATIRAJUĆA NJEGA 3 U 1 SPF50+ 50ML', 'sifra': '', 'marka': '', 'neto_kolicina': '', 'jedinica_mjere': 'ML', 'maloprodajna_cijena': '25,92', 'poseban_oblik': 'NE', 'cijena_jedinice_mjere': '', 'barkod': '', 'ean_barkod': '', 'bazna_cijena': '25,92'}
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 1028, in parse_csv
+    product = self.parse_csv_row(row)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/impl-437-bjelovar/crawler/store/base.py", line 917, in parse_csv_row
+    raise ValueError(f"Missing required field: {field}")
+ValueError: Missing required field: product_id
+2026-12-12 12:01:00,663:crawler.store.bjelovar:INFO:bjelovar: 3973 products on the shared anchor list, attaching to 7 branches
+2026-12-12 12:01:00,769:crawler.store.cities:INFO:Unmapped city 'Velika Pisanica' (key='velika pisanica') -> 'Velika Pisanica'
+2026-12-12 12:01:00,799:crawler.store.cities:INFO:Unmapped city 'Kapela' (key='kapela') -> 'Kapela'
+2026-12-12 12:01:00,830:crawler.store.cities:INFO:Unmapped city 'Nova Rača' (key='nova raca') -> 'Nova Rača'
+2026-12-12 12:01:01,018:crawler.crawl:INFO:Crawled bjelovar for 2026-12-11 in 2.11s
+2026-12-12 12:01:01,018:crawler.crawl:INFO:  * bjelovar: 7 stores, 3973 products, 27811 prices in 2.02s

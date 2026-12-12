@@ -87,6 +87,7 @@ from crawler.store.mandis import MandisPharmCrawler
 from crawler.store.marusic import MarusicCrawler
 from crawler.store.pevex import PevexCrawler
 from crawler.store.pharmad import PharmadCrawler
+from crawler.store.bjelovar import BjelovarCrawler
 from crawler.store.prima_pharme import PrimaPharmeCrawler
 from crawler.store.primapharme import PrimapharmeCrawler
 from crawler.store.salus import SalusCrawler
@@ -289,6 +290,13 @@ CRAWLERS = {
     # outlets (the DECISION ruling); the OSM-only Donji Laduč record is
     # excluded.
     PharmadCrawler.CHAIN: PharmadCrawler,
+    # Ljekarna Bjelovar price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#437), registered per the
+    # chain census of 2026-12-11 with the adapter file in the same change.
+    # One shared anchor price list (sidrena-cijena-robe.csv) applies to all
+    # census branches (the DECISION ruling); the eight census records
+    # collapse to seven distinct physical locations.
+    BjelovarCrawler.CHAIN: BjelovarCrawler,
 }
 
 
