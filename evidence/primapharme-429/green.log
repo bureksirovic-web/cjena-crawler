@@ -1,0 +1,38 @@
+GREEN run — verified commit: 2313379185a16331b315cbfe61884297dde8a649
+git rev-parse HEAD: 2313379185a16331b315cbfe61884297dde8a649
+date: 2026-12-12T01:01:46+01:00
+
+=== uv run pytest tests/test_primapharme.py -v ===
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/necesrazbojnice-crawler/primapharme-429/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/necesrazbojnice-crawler/primapharme-429
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 9 items
+
+tests/test_primapharme.py::test_brodarice_xml_branch_and_prices PASSED   [ 11%]
+tests/test_primapharme.py::test_parse_store_from_filename PASSED         [ 22%]
+tests/test_primapharme.py::test_parse_index_picks_latest_per_branch PASSED [ 33%]
+tests/test_primapharme.py::test_parse_index_no_files_for_date PASSED     [ 44%]
+tests/test_primapharme.py::test_parse_index_same_minute_later_timestamp_wins PASSED [ 55%]
+tests/test_primapharme.py::test_barcode_precedence_and_chain_fallback PASSED [ 66%]
+tests/test_primapharme.py::test_blocked_propagates PASSED                [ 77%]
+tests/test_primapharme.py::test_registered_everywhere PASSED             [ 88%]
+tests/test_primapharme.py::test_request_delay PASSED                     [100%]
+
+============================== 9 passed in 0.29s ===============================
+
+=== uv run pytest tests/test_istarske.py tests/test_cakovec.py tests/test_chain_categories.py tests/test_primapharme.py -q ===
+........................................................................ [ 93%]
+.....                                                                    [100%]
+77 passed in 9.17s
+
+=== uv run ruff check ===
+All checks passed!
+
+=== uv run ruff format --check ===
+410 files already formatted
+
+=== uv run ty check ===
+All checks passed!
