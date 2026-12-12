@@ -1,0 +1,62 @@
+# Red-first proof, Luna FIX round 4 (cr#484, finding #1): the new regression tests fail on the PRE-FIX _is_approved_url
+# command: uv run --frozen pytest -q tests/test_tommy_photos.py::test_ssrf_userinfo_and_nondefault_port_rejected tests/test_tommy_photos.py::test_ssrf_userinfo_and_port_images_rejected
+# (on commit dbb700e9, before the fix; the fix was applied only AFTER this red run)
+
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_______________ test_ssrf_userinfo_and_nondefault_port_rejected ________________
+
+    def test_ssrf_userinfo_and_nondefault_port_rejected():
+        """Luna FIX round 4 (cr#484, finding #1): the SSRF gate must also
+        reject userinfo (``user[:pass]@``) and any non-default port on an
+        approved host — otherwise the crawler connects to an unapproved
+        service on an approved host (krapina/shibenik ``_is_chain_url``
+        pattern). ``:443`` is the default HTTPS port and stays accepted,
+        as does no port at all; a malformed port is rejected."""
+        from scripts import tommy_photos as tp
+    
+        approved = tp.APPROVED_HOSTS
+        # Userinfo on an approved host must be rejected.
+>       assert not tp._is_approved_url("https://user@www.tommy.hr/a.jpg", approved)
+E       AssertionError: assert not True
+E        +  where True = <function _is_approved_url at 0x7fb015dcf2e0>('https://user@www.tommy.hr/a.jpg', frozenset({'spiza.tommy.hr', 'www.tommy.hr'}))
+E        +    where <function _is_approved_url at 0x7fb015dcf2e0> = <module 'scripts.tommy_photos' from '/home/tomi/worktrees/necesrazbojnice-crawler/tommy-308/scripts/tommy_photos.py'>._is_approved_url
+
+tests/test_tommy_photos.py:1149: AssertionError
+_________________ test_ssrf_userinfo_and_port_images_rejected __________________
+
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-mwohl08d/test_ssrf_userinfo_and_port_im0')
+
+    def test_ssrf_userinfo_and_port_images_rejected(tmp_path):
+        """End-to-end through the gate: an ``image`` URL on an approved
+        Tommy host carrying userinfo or a non-default port is rejected and
+        NEVER fetched — no download, no staging row (the bad URLs are
+        served here, so a regression that removed the check would fetch
+        and store them, failing the assertions below)."""
+        from scripts import tommy_photos
+    
+        bad_urls = [
+            "https://www.tommy.hr:8080/evil.jpg",  # non-default port
+            "https://user:pass@www.tommy.hr/evil2.jpg",  # userinfo
+        ]
+        for i, bad in enumerate(bad_urls):
+            requested: list[str] = []
+            page_url = f"https://www.tommy.hr/proizvodi/ssrfport{i}"
+            payload = f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":"{bad}"}}'
+            http = _ssrf_http(
+                requested, {page_url: _page_with_jsonld(payload)}, {bad: _jpeg_bytes()}
+            )
+            store = PhotoStore(root=tmp_path / f"ssrfport{i}", http=http, allow_tmp_root=True)
+            index = _RecordingIndex()
+            counters = tommy_photos.crawl(http, store, [page_url], index=index)
+            assert counters.pages == 1
+>           assert counters.stored == 0
+E           assert 1 == 0
+E            +  where 1 = CrawlCounters(pages=1, with_gtin=1, with_image=1, sku_resolved=0, stored=1, fetch_errors=0, store_errors=0, index_errors=0).stored
+
+tests/test_tommy_photos.py:1187: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_tommy_photos.py::test_ssrf_userinfo_and_nondefault_port_rejected
+FAILED tests/test_tommy_photos.py::test_ssrf_userinfo_and_port_images_rejected
+2 failed in 0.18s
+pytest exit: 1
