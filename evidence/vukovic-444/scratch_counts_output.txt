@@ -1,0 +1,25 @@
+Ljekarne Vuković (vukovic) full-chain counts, measured 2026-12-12 on the live site
+Command: crawl_chain('vukovic', datetime.date(2026, 12, 12), /tmp/vukovic-444-scratch)
+CrawlResult(elapsed_time=4.2005228996276855, n_stores=2, n_products=5711, n_prices=7994)
+CSV row counts (excluding headers): stores 2, products 5711, prices 7994
+
+Both verified priced branch files downloaded and parsed (makarska.csv 5,363 rows;
+tucepi.csv 2,631 rows; 7,994 price rows total, every row carries a valid positive
+price, 0 dropped, 0 failed downloads, exit 0). products counts distinct
+product_id (5,711) since ChainWriter dedupes by product_id.
+
+The census (2026-12-11) holds 4 pharmacy records for the chain, but exactly two
+branches have verified price lists (makarska: S. Radića 7, 21300 Makarska;
+tucepi: Donji Ratac 30, 21325 Tučepi); exactly those two are crawled. Makarska
+prices are never copied to another location.
+
+HTTP measurements (2026-12-12, browser User-Agent, -L):
+- https://www.ljekarne-vukovic.hr/robots.txt -> 308 to https://ljekarne-vukovic.hr/robots.txt -> 404 (no robots rules published; all requests allowed)
+- https://www.ljekarne-vukovic.hr/cjenici/makarska.csv -> 308 -> 200, 536,079 bytes, 5,364 lines (header + 5,363 rows)
+- https://www.ljekarne-vukovic.hr/cjenici/tucepi.csv -> 308 -> 200, 260,754 bytes, 2,632 lines (header + 2,631 rows)
+
+CSV shape (live makarska.csv, BOM-prefixed, ";" delimited, dot decimal prices):
+naziv_robe;sifra_robe;marka_robe;neto_kolicina;jedinica_mjere;maloprodajna_cijena;posebni_oblik_prodaje;cijena_za_jedinicu_mjere;barkod_robe;ean_barkod_robe;bazna_cijena_robe;datum_sidrene_cijene
+
+First data row (verbatim):
+"CARVELOL TBL 30X25 mg";"32";;;"pak";5.29;;;"3850343031820";"3850343031820";5.29;2026-09-10

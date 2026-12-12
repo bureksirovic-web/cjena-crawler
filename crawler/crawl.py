@@ -46,6 +46,7 @@ from crawler.store.tommy import TommyCrawler
 from crawler.store.trgocentar import TrgocentarCrawler
 from crawler.store.trgovina_krk import TrgovinaKrkCrawler
 from crawler.store.vrutak import VrutakCrawler
+from crawler.store.vukovic import VukovicCrawler
 from crawler.store.zoocity import ZooCityCrawler
 from crawler.store.zabac import ZabacCrawler
 from crawler.store.auto_hrvatska import AutoHrvatskaCrawler
@@ -201,6 +202,10 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#440), registered with the
     # adapter file in the same change.
     LjekarnaRijekaCrawler.CHAIN: LjekarnaRijekaCrawler,
+    # Ljekarne Vuković price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#444), registered per the
+    # chain census of 2026-12-11 with the adapter file in the same change.
+    VukovicCrawler.CHAIN: VukovicCrawler,
 }
 
 
