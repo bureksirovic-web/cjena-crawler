@@ -288,6 +288,32 @@ def test_get_index_page_skips_links_with_invalid_dates():
         )
 
 
+def test_invalid_date_link_is_skipped_not_fatal():
+    # Orchestrator-named red-first pin for the Luna finding (crawler#448,
+    # PR #467): PRICE_FILE_PATTERN accepts any 8 digits as a date, so a
+    # link like ..._20261301_1200.csv (month 13) matches the pattern but
+    # is not a real calendar date. Pre-fix, datetime.date(...) raised
+    # ValueError and the whole chain was marked incomplete. The bad link
+    # must be skipped, the valid link must still be selected, and
+    # get_index_page must not raise.
+    crawler = LepesCrawler()
+    html = (
+        "<html><body><ul>"
+        '<li><a href="/UserDocsImages/Webcjenici/051_X_101_ROBA_001_20261201_1200.csv">Valid date</a></li>'
+        '<li><a href="/UserDocsImages/Webcjenici/052_X_101_ROBA_001_20261301_1200.csv">Month 13</a></li>'
+        "</ul></body></html>"
+    )
+    entries = crawler.get_index_page(html, datetime.date(2026, 12, 10))
+    assert len(entries) == 1
+    url, branch, published = entries[0]
+    assert branch == "051"
+    assert published == datetime.date(2026, 12, 1)
+    assert url == (
+        "https://ljekarne-lepes.hr/UserDocsImages/Webcjenici/"
+        "051_X_101_ROBA_001_20261201_1200.csv"
+    )
+
+
 def test_get_index_downloads_the_cjenik_page(monkeypatch):
     crawler = LepesCrawler()
     fetched = []
