@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+    <meta charset="utf-8">
+    <meta name="generator" content="Arcadian CMS">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cjenik | Ljekarna Zadar</title>
+            <meta name="description" content="Cjenik proizvoda po ljekarnama za strojno čitanje (XML i CSV), s maloprodajnom i baznom cijenom">
+        <meta property="og:description" content="Cjenik proizvoda po ljekarnama za strojno čitanje (XML i CSV), s maloprodajnom i baznom cijenom">
+        <meta property="og:title" content="Cjenik | Ljekarna Zadar">
+    <meta property="og:site_name" content="Ljekarna Zadar">
+    <meta property="og:locale" content="hr_HR">
+    <meta property="og:type" content="website">
+            <meta property="og:image" content="https://ljekarna-zadar.hr/assets/brand/hero-brod.jpg">
+        <meta property="og:image:width" content="2000">
+        <meta property="og:image:height" content="1333">
+        <meta property="og:image:alt" content="Mobilna brodska ljekarna Ljekarne Zadar na moru">
+        <meta name="twitter:card" content="summary_large_image">
+    <meta name="geo.region" content="HR-13">
+    <meta name="geo.placename" content="Zadar">
+    <meta name="geo.position" content="44.1194;15.2314">
+    <meta name="ICBM" content="44.1194, 15.2314">
+    <link rel="canonical" href="https://ljekarna-zadar.hr/cjenik/">
+    <meta property="og:url" content="https://ljekarna-zadar.hr/cjenik/">
+        <link rel="icon" href="/assets/brand/logo.svg">
+    <link rel="preload" href="/assets/fonts/opensans-600.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/assets/fonts/opensans-400.woff2" as="font" type="font/woff2" crossorigin>
+            <link rel="alternate" type="application/rss+xml" title="Ljekarna Zadar - Obavijesti" href="/obavijesti/feed.xml">
+            <link rel="stylesheet" href="/assets/style.css?v=718444a0">
+    <link rel="stylesheet" href="/assets/ljekarna-theme.css?v=718444a0">
+    <script type="application/ld+json">{"\u003C?php $__contextArgs = [];\nif (context()-\u003Ehas($__contextArgs[0])) :\nif (isset($value)) { $__contextPrevious[] = $value; }\n$value = context()-\u003Eget($__contextArgs[0]); ?\u003E":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Naslovnica","item":"https://ljekarna-zadar.hr/"},{"@type":"ListItem","position":2,"name":"Cjenik"}]}</script>
+    <link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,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">
+    <!-- Matomo -->
+<script>
+  var _paq = window._paq = window._paq || [];
+  _paq.push(['disableCookies']);
+  _paq.push(['trackPageView']);
+  _paq.push(['enableLinkTracking']);
+  (function() {
+    var u="//analytics.arcadian.hr/";
+    _paq.push(['setTrackerUrl', u+'matomo.php']);
+    _paq.push(['setSiteId', 7]);
+    // matomo.js se dohvaća tek nakon učitavanja stranice - ne smeta prikazu; naredbe u _paq čekaju u redu
+    var ucitaj = function () {
+      var d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];
+      g.async=true; g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);
+    };
+    if (document.readyState === 'complete') { ucitaj(); } else { window.addEventListener('load', function () { setTimeout(ucitaj, 0); }); }
+  })();
+</script>
+<!-- End Matomo Code -->
+</head>
+<body class="">
+<a class="skip-link" href="#sadrzaj">Preskoči na sadržaj</a>
+
+<header class="lj-header">
+    <div class="lj-header-in">
+        <a class="lj-logo" href="/" title="Naslovnica">
+            <span class="lj-logo-mark" role="img" aria-label="Ljekarna Zadar"></span>
+            <span class="lj-logo-txt">Ljekarna Zadar<small>ZU LJEKARNA ZADAR</small></span>
+        </a>
+        <button type="button" class="lj-hamburger" id="lj-izbornik-gumb" aria-expanded="false" aria-controls="lj-nav">
+            <span class="crtice" aria-hidden="true"></span><span>Izbornik</span>
+        </button>
+
+        <nav class="lj-nav" id="lj-nav" aria-label="Glavni izbornik">
+            <ul>
+                                                        <li class="">
+                        <a href="/o-nama/">O nama</a>
+                                            </li>
+                                                        <li class="">
+                        <a href="/lokacije/">Lokacije</a>
+                                            </li>
+                                                        <li class="">
+                        <a href="/mobilna-brodska-ljekarna/">Mobilna brodska ljekarna</a>
+                                            </li>
+                                                        <li class="">
+                        <a href="/program-vjernosti/">Program vjernosti</a>
+                                            </li>
+                                                        <li class="">
+                        <a href="/ponude/">Trenutne ponude</a>
+                                            </li>
+                                                        <li class="ima-podizbornik">
+                        <a href="#">Važni dokumenti</a>
+                                                    <ul class="podizbornik">
+                                                                    <li><a href="/opci-akti/">Opći akti</a></li>
+                                                                    <li><a href="/javna-nabava/">Javna nabava</a></li>
+                                                                    <li><a href="/pristup-informacijama/">Pristup informacijama</a></li>
+                                                            </ul>
+                                            </li>
+                                                        <li class="">
+                        <a href="/kontakti/">Kontakti</a>
+                                            </li>
+                                <li class="lj-info-mob"><a href="/info/">&#127760; Info for visitors (EN&middot;DE&middot;IT&middot;PL)</a></li>
+            </ul>
+        </nav>
+    </div>
+</header>
+
+    <section class="lj-str-hero">
+    <div class="lj-wrap">
+                <h1>Cjenik</h1>
+            </div>
+</section>
+<main id="sadrzaj" class="container">
+        <div class="lj-cjenik">
+        <p class="lj-cjenik-uvod">
+            Cjenik se objavljuje za svaku ljekarnu posebno, jer se ponuda i cijene razlikuju od ljekarne do ljekarne.
+            Uz svaku maloprodajnu cijenu navedena je i bazna cijena, a novi cjenik objavljuje se pri svakoj promjeni cijena.
+        </p>
+
+        <table class="lj-cjenik-tablica">
+            <thead>
+                <tr>
+                    <th scope="col">Ljekarna</th>
+                    <th scope="col">Vrsta</th>
+                    <th scope="col" class="lj-cj-broj">Stavaka</th>
+                    <th scope="col">Objavljeno</th>
+                    <th scope="col">Datoteke</th>
+                </tr>
+            </thead>
+            <tbody>
+                                                                                    <tr>
+                            <th scope="row">
+                                Ljekarna Centar
+                                                                    <small>Jurja Barakovića 2, Zadar</small>
+                                                            </th>
+                            <td>Proizvodi</td>
+                            <td class="lj-cj-broj">3.845</td>
+                            <td>17.11.2026. u 13:36</td>
+                            <td class="lj-cj-datoteke">
+                                <a href="/cjenik/feed/proizvodi-019-latest.xml" aria-label="XML, Ljekarna Centar, proizvodi">XML</a>
+                                <a href="/cjenik/feed/proizvodi-019-latest.csv" aria-label="CSV, Ljekarna Centar, proizvodi">CSV</a>
+                            </td>
+                        </tr>
+                                                                                                        <tr>
+                            <th scope="row">
+                                Ljekarna Donat
+                                                                    <small>Braće Vranjanina 14, Zadar</small>
+                                                            </th>
+                            <td>Proizvodi</td>
+                            <td class="lj-cj-broj">2.968</td>
+                            <td>17.11.2026. u 13:36</td>
+                            <td class="lj-cj-datoteke">
+                                <a href="/cjenik/feed/proizvodi-027-latest.xml" aria-label="XML, Ljekarna Donat, proizvodi">XML</a>
+                                <a href="/cjenik/feed/proizvodi-027-latest.csv" aria-label="CSV, Ljekarna Donat, proizvodi">CSV</a>
+                            </td>
+                        </tr>
+                                                                                                        <tr>
+                            <th scope="row">
+                                Ljekarna Jadran
+                                                                    <small>Put Murvice 2, Zadar</small>
+                                                            </th>
+                            <td>Proizvodi</td>
+                            <td class="lj-cj-broj">3.456</td>
+                            <td>17.11.2026. u 13:36</td>
+                            <td class="lj-cj-datoteke">
+                                <a href="/cjenik/feed/proizvodi-035-latest.xml" aria-label="XML, Ljekarna Jadran, proizvodi">XML</a>
+                                <a href="/cjenik/feed/proizvodi-035-latest.csv" aria-label="CSV, Ljekarna Jadran, proizvodi">CSV</a>
+                            </td>
+                        </tr>
+                                                                                                        <tr>
+                            <th scope="row">
+                                Ljekarna Varoš
+                                                                    <small>Borelli 1, Zadar</small>
+                                                            </th>
+                            <td>Proizvodi</td>
+                            <td class="lj-cj-broj">2.801</td>
+                            <td>17.11.2026. u 13:36</td>
+                            <td class="lj-cj-datoteke">
+                                <a href="/cjenik/feed/proizvodi-051-latest.xml" aria-label="XML, Ljekarna Varoš, proizvodi">XML</a>
+                                <a href="/cjenik/feed/proizvodi-051-latest.csv" aria-label="CSV, Ljekarna Varoš, proizvodi">CSV</a>
+                            </td>
+                        </tr>
+                                                                                                        <tr>
+                            <th scope="row">
+                                Ljekarna Preko
+                                                                    <small>Ive Mašine 4, Preko</small>
+                                                            </th>
+                            <td>Proizvodi</td>
+                            <td class="lj-cj-broj">1.685</td>
+                            <td>17.11.2026. u 13:36</td>
+                            <td class="lj-cj-datoteke">
+                                <a href="/cjenik/feed/proizvodi-060-latest.xml" aria-label="XML, Ljekarna Preko, proizvodi">XML</a>
+                                <a href="/cjenik/feed/proizvodi-060-latest.csv" aria-label="CSV, Ljekarna Preko, proizvodi">CSV</a>
+                            </td>
+                        </tr>
+                                                                                                        <tr>
+                            <th scope="row">
+                                Ljekarna Bokanjac
+                                                                    <small>Put vrela 2, Zadar</small>
+                                                            </th>
+                            <td>Proizvodi</td>
+                            <td class="lj-cj-broj">2.127</td>
+                            <td>17.11.2026. u 13:36</td>
+                            <td class="lj-cj-datoteke">
+                                <a href="/cjenik/feed/proizvodi-078-latest.xml" aria-label="XML, Ljekarna Bokanjac, proizvodi">XML</a>
+                                <a href="/cjenik/feed/proizvodi-078-latest.csv" aria-label="CSV, Ljekarna Bokanjac, proizvodi">CSV</a>
+                            </td>
+                        </tr>
+                                                                                                        <tr>
+                            <th scope="row">
+                                Ljekarna Dr. E. Andrović
+                                                                    <small>Put Petrića 34, Zadar</small>
+                                                            </th>
+                            <td>Proizvodi</td>
+                            <td class="lj-cj-broj">2.974</td>
+                            <td>17.11.2026. u 13:36</td>
+                            <td class="lj-cj-datoteke">
+                                <a href="/cjenik/feed/proizvodi-094-latest.xml" aria-label="XML, Ljekarna Dr. E. Andrović, proizvodi">XML</a>
+                                <a href="/cjenik/feed/proizvodi-094-latest.csv" aria-label="CSV, Ljekarna Dr. E. Andrović, proizvodi">CSV</a>
+                            </td>
+                        </tr>
+                                                                                                        <tr>
+                            <th scope="row">
+                                Brodska ljekarna 1
+                                                                    <small>Jurja Barakovića 2, Zadar</small>
+                                                            </th>
+                            <td>Proizvodi</td>
+                            <td class="lj-cj-broj">3.784</td>
+                            <td>17.11.2026. u 13:36</td>
+                            <td class="lj-cj-datoteke">
+                                <a href="/cjenik/feed/proizvodi-011-latest.xml" aria-label="XML, Brodska ljekarna 1, proizvodi">XML</a>
+                                <a href="/cjenik/feed/proizvodi-011-latest.csv" aria-label="CSV, Brodska ljekarna 1, proizvodi">CSV</a>
+                            </td>
+                        </tr>
+                                                                                                        <tr>
+                            <th scope="row">
+                                Brodska ljekarna 2
+                                                                    <small>Jurja Barakovića 2, Zadar</small>
+                                                            </th>
+                            <td>Proizvodi</td>
+                            <td class="lj-cj-broj">2.705</td>
+                            <td>17.11.2026. u 13:36</td>
+                            <td class="lj-cj-datoteke">
+                                <a href="/cjenik/feed/proizvodi-021-latest.xml" aria-label="XML, Brodska ljekarna 2, proizvodi">XML</a>
+                                <a href="/cjenik/feed/proizvodi-021-latest.csv" aria-label="CSV, Brodska ljekarna 2, proizvodi">CSV</a>
+                            </td>
+                        </tr>
+                                                </tbody>
+        </table>
+
+        <p class="lj-cjenik-napomena">
+            Datoteke su u obliku za strojno čitanje: CSV se otvara u programu za tablice, a stupci su odvojeni točkom sa zarezom.
+            Bazna cijena je cijena na dan 2. svibnja 2025. za kozmetiku, sredstva za čišćenje i toaletne potrepštine, 10. rujna 2026.
+            za ostalu robu, odnosno na dan kada je proizvod uveden u ponudu.
+        </p>
+
+                    <p><a href="/cjenik/arhiva/">Arhiva objava cjenika</a></p>
+            </div>
+</main>
+
+<footer class="lj-footer">
+    <div class="lj-foot-in">
+        <div class="lj-foot-brand">
+            <a class="lj-logo" href="/"><span class="lj-logo-mark" role="img" aria-label="Ljekarna Zadar"></span><span class="lj-logo-txt">Ljekarna Zadar</span></a>
+            <p>Zdravstvena ustanova sa sedam ljekarni u Zadru i Preku te jedinstvenom mobilnom brodskom ljekarnom za otoke zadarskog arhipelaga.</p>
+            <p>Jurja Barakovića 2, 23000 Zadar</p>            <p>OIB: 64742990556</p>        </div>
+
+        <nav aria-label="Poveznice">
+            <h2 class="lj-foot-h">Poveznice</h2>
+            <ul>
+                <li><a href="/lokacije/">Lokacije</a></li>
+                <li><a href="/mobilna-brodska-ljekarna/">Mobilna ljekarna</a></li>
+                <li><a href="/program-vjernosti/">Program vjernosti</a></li>
+                <li><a href="/javna-nabava/">Javna nabava</a></li>
+                <li><a href="/opci-akti/">Opći akti</a></li>
+                <li><a href="/cesta-pitanja/">Česta pitanja</a></li>
+                <li><a href="/kontakti/">Kontakti</a></li>
+            </ul>
+        </nav>
+
+        <div class="lj-foot-kont">
+            <h2 class="lj-foot-h">Dežurna ljekarna 0-24</h2>
+            <p><strong>Ljekarna Jadran</strong></p>
+            <p>Put Murvice 2, Zadar</p>
+            <p><strong><a href="tel:023211743">023/211-743</a></strong></p>
+            <p><a href="mailto:jadran@ljekarna-zadar.hr">jadran@ljekarna-zadar.hr</a></p>
+        </div>
+    </div>
+    <div class="lj-foot-bottom">
+        <span>&copy; 2026 Zdravstvena ustanova Ljekarna Zadar. Sva prava pridržana.</span>
+        <span class="lj-foot-links">
+            <span><a href="/info/">Info for visitors</a></span>
+            <span>Pokreće <a href="https://arcadiancms.hr" rel="noopener">Arcadian CMS</a></span>
+            <span><a href="/izjava-o-pristupacnosti/">Izjava o pristupačnosti</a></span>
+                            <span><a href="/cjenik/">Cjenik</a></span>
+                    </span>
+    </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var nav = document.getElementById('lj-nav');
+  var toggle = document.getElementById('lj-izbornik-gumb');
+  if (!nav || !toggle) { return; }
+  document.documentElement.classList.add('js-nav');
+
+  var mobile = window.matchMedia('(max-width: 60rem)');
+
+  function setExpanded(expanded) {
+    toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    nav.classList.toggle('otvoren', expanded);
+    document.body.classList.toggle('nav-zakljucan', expanded && mobile.matches);
+  }
+  toggle.addEventListener('click', function () {
+    setExpanded(toggle.getAttribute('aria-expanded') !== 'true');
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+      setExpanded(false); toggle.focus();
+    }
+  });
+
+  var parents = nav.querySelectorAll('.ima-podizbornik');
+  Array.prototype.forEach.call(parents, function (parent) {
+    var link = parent.querySelector(':scope > a');
+    var sub = parent.querySelector(':scope > .podizbornik');
+    if (!link || !sub) { return; }
+    var subToggle = document.createElement('button');
+    subToggle.type = 'button';
+    subToggle.className = 'pod-gumb';
+    subToggle.setAttribute('aria-expanded', 'false');
+    subToggle.setAttribute('aria-label', 'Prikaži podizbornik: ' + link.textContent.trim());
+    subToggle.innerHTML = '<span class="caret" aria-hidden="true"></span>';
+    subToggle.addEventListener('click', function () {
+      var open = subToggle.getAttribute('aria-expanded') === 'true';
+      Array.prototype.forEach.call(parents, function (other) {
+        if (other !== parent) {
+          var ot = other.querySelector('.pod-gumb');
+          if (ot) { ot.setAttribute('aria-expanded', 'false'); other.classList.remove('pod-otvoren'); }
+        }
+      });
+      subToggle.setAttribute('aria-expanded', open ? 'false' : 'true');
+      parent.classList.toggle('pod-otvoren', !open);
+    });
+    parent.insertBefore(subToggle, sub);
+  });
+
+  function reset() {
+    if (!mobile.matches) {
+      setExpanded(false);
+      Array.prototype.forEach.call(parents, function (parent) {
+        parent.classList.remove('pod-otvoren');
+        var st = parent.querySelector('.pod-gumb');
+        if (st) { st.setAttribute('aria-expanded', 'false'); }
+      });
+    }
+  }
+  if (mobile.addEventListener) { mobile.addEventListener('change', reset); }
+  else if (mobile.addListener) { mobile.addListener(reset); }
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') { return; }
+    if (nav.classList.contains('otvoren')) { return; }
+    var a = document.activeElement;
+    if (a && a.closest && a.closest('.lj-nav')) { a.blur(); }
+    nav.classList.add('pod-odbacen');
+  });
+  nav.addEventListener('mousemove', function () { nav.classList.remove('pod-odbacen'); });
+})();
+</script>
+</body>
+</html>
