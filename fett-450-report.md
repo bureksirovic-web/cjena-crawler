@@ -150,3 +150,46 @@ evidence/fett-450/*.
 ## Blockers
 
 None.
+## Luna FIX round — robots.txt retry (VERDICT: FIX on cf93e611)
+
+Luna review of PR cr#478 head `cf93e611` returned VERDICT: FIX. Finding
+(verified real by the orchestrator, not re-litigated here): `_ensure_robots`
+in `crawler/store/ljekarna_fett.py` set `self._robots_loaded = True` BEFORE
+the fetch. On a transient fetch error the `except Exception` branch logged
+the fail-open warning and returned, leaving `_robots = None` with
+`_robots_loaded` stuck True; `_robots_allow` then returned True forever
+(`if self._robots is None: return True`) — a permanent fail-open with NO
+retry on the next crawl.
+
+### Fix (surgical)
+
+Moved `self._robots_loaded = True` from before the fetch to AFTER the
+successful `parser.parse()` (alongside `self._robots = parser`), with a
+comment citing the diabpharm convention. On the transient-error path
+`_robots_loaded` stays False, so the next crawl retries. The
+`except CrawlerBlocked: raise` path (403 → CrawlerBlocked, Zadar/PR #468
+convention) is untouched and still propagates; the fail-open warning log
+is kept. No other behavior changed; no new Croatian strings; `service/
+basket_opt.py` and `.github/workflows/` untouched. Matches the merged
+diabpharm pattern ("State complete only now: mark loaded last, so a
+failure above leaves the next crawl eligible to retry") and the vukovic
+PR #477 / shibenik PR #493 robots-retry convention.
+
+### Red-first evidence
+
+- New test `tests/test_ljekarna_fett.py::test_robots_transient_failure_retries`:
+  simulates a transient fetch error on the first `_ensure_robots()` call and
+  asserts `_robots_loaded` is still False afterward (retry eligible), that a
+  second call retries (2 fetches), and that the Disallow rule then governs
+  instead of a permanent fail-open.
+- RED at cf93e611: `assert True is False` on `_robots_loaded` —
+  `evidence/fett-450/robots-retry-red.txt` (pytest exit 1, 1 failed).
+- GREEN after the fix: 1 passed — `evidence/fett-450/robots-retry-green.txt`
+  (pytest exit 0).
+
+### Gates (all green)
+
+- `uv run --frozen pytest tests/test_ljekarna_fett.py -q` → 24 passed.
+- `uv run --frozen pytest -q` (full suite) → 3666 passed, 471 skipped, 0 failed.
+- `ruff check` / `ruff format --check` / `ty check` on
+  `crawler/store/ljekarna_fett.py` + `tests/test_ljekarna_fett.py` → clean.

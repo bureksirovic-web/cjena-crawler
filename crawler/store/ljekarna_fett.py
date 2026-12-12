@@ -234,7 +234,6 @@ class FettCrawler(BaseCrawler):
         """
         if self._robots_loaded:
             return
-        self._robots_loaded = True
         url = f"{self.BASE_URL}/robots.txt"
         try:
             text = self.fetch_text(url)
@@ -245,7 +244,10 @@ class FettCrawler(BaseCrawler):
             return
         parser = RobotFileParser()
         parser.parse(text.splitlines())
+        # State complete only now: mark loaded last, so a failure above
+        # leaves the next crawl eligible to retry (diabpharm convention).
         self._robots = parser
+        self._robots_loaded = True
 
     def _robots_allow(self, url: str) -> bool:
         """Whether robots.txt (once loaded) allows this URL."""

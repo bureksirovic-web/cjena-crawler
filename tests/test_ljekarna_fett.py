@@ -286,6 +286,42 @@ def test_robots_missing_allows_all(monkeypatch):
     assert len(stores) == 2
 
 
+def test_robots_transient_failure_retries(monkeypatch):
+    """A transient robots.txt fetch failure leaves the crawler retry-eligible
+    on the next crawl (the diabpharm convention, PR #481: mark loaded only
+    after a successful fetch AND parse). The old bug set _robots_loaded
+    True BEFORE the fetch, so one hiccup left _robots None with loaded
+    stuck True — _robots_allow then failed open forever for the instance's
+    life. The fail-open-on-transient-fetch-failure behaviour itself is
+    kept; only the no-retry state was wrong."""
+    crawler = make_crawler()
+    calls: list[str] = []
+
+    def fake_fetch(url, **kwargs):
+        if url.endswith("/robots.txt"):
+            calls.append(url)
+            if len(calls) == 1:
+                raise OSError("transient robots.txt hiccup")
+            return robots_ok()
+        raise OSError(f"unexpected URL requested: {url}")
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+
+    crawler._ensure_robots()  # transient failure
+    # The failure must leave the crawler retry-eligible, not stuck loaded.
+    assert crawler._robots_loaded is False
+    assert crawler._robots is None
+
+    # The next crawl retries and the rules then apply.
+    crawler._ensure_robots()
+    assert len(calls) == 2  # retried, not cached-failed
+    assert crawler._robots_loaded is True
+    assert crawler._robots is not None
+    # The Disallow rule now governs instead of a permanent fail-open.
+    assert crawler._robots_allow("https://www.ljekarna-fett.hr/private/x") is False
+    assert crawler._robots_allow("https://www.ljekarna-fett.hr/otvoreno") is True
+
+
 # --- store crawl (the census decision) --------------------------------------
 
 
