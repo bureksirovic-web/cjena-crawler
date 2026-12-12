@@ -12,7 +12,7 @@ are purely additive, the three shared-file conflicts were parallel insertions
 resolved keeping both entries, and all gates were re-run on the merged tree. Main
 moved once more (CAT-8 wholesale #469, `6628036d`); that merge conflicted only in
 CHANGELOG.md, was resolved keeping both entries, and all gates were re-run again
-(merge commit `96436c411188493c8dada4e0d29a76e8815a84eb`; gate logs re-captured in the follow-up commit).
+(merge commit `96436c411188493c8dada4e0d29a76e8815a84eb`). Main moved once more (KRAPINA #441, `afda07a9`); that merge conflicted in CHANGELOG.md, daily.py, crawl.py and chain_categories.py — all parallel insertions, resolved keeping both entries — and all gates were re-run again green (full suite 3574 passed, 471 skipped; merge commit `de7307566040358d6896850fb215c4bd0ba7c6d4`).
 
 ## What was built
 
@@ -192,7 +192,7 @@ after the first full run (#23, #643 pattern).
 | lint | `uv run ruff check .` | All checks passed | `gate-ruff-check.log` |
 | types | `uv run ty check` | All checks passed | `gate-ty.log` |
 | targeted | `uv run pytest -q tests/test_shibenik.py tests/test_registry.py` | 39 passed | `gate-targeted.log` |
-| full suite | `uv run pytest -q` | **3538 passed, 471 skipped** | `gate-full.log` |
+| full suite | `uv run pytest -q` | **3574 passed, 471 skipped** | `gate-full.log` |
 
 (All gate logs are from the final post-merge tree.)
 
@@ -240,4 +240,9 @@ Main moved once more (CAT-8 wholesale #469, `6628036d`); the PR went CONFLICTING
 against it. Merged with `git merge gh/main`: the only conflict was CHANGELOG.md
 (parallel Unreleased insertions — shibenik #435 vs wholesale #469), resolved
 keeping both entries, shibenik on top. All six gates re-run on that tree and
-green (full suite 3538 passed, 471 skipped); merge commit `96436c411188493c8dada4e0d29a76e8815a84eb`, gate logs re-captured in the follow-up commit.
+green (full suite 3538 passed, 471 skipped); merge commit `96436c411188493c8dada4e0d29a76e8815a84eb`.
+Main moved once more (KRAPINA #441, `afda07a9`); that merge conflicted in
+CHANGELOG.md, daily.py, crawl.py and chain_categories.py — all parallel
+insertions, resolved keeping both entries, shibenik on top — and all six gates
+were re-run again green (full suite 3574 passed, 471 skipped); merge commit
+`de7307566040358d6896850fb215c4bd0ba7c6d4`.
