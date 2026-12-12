@@ -57,6 +57,7 @@ from crawler.store.bigbang import BigBangCrawler
 from crawler.store.cakovec import CakovecCrawler
 from crawler.store.centar_tehnike import CentarTehnikeCrawler
 from crawler.store.deichmann import DeichmannCrawler
+from crawler.store.diabpharm import DiabpharmCrawler
 from crawler.store.dvorzak import DvorzakCrawler
 from crawler.store.ekupi import EkupiCrawler
 from crawler.store.emmezeta import EmmezetaCrawler
@@ -236,6 +237,14 @@ CRAWLERS = {
     # 50560357007); registered per the chain census of 2026-12-11 with
     # the adapter file in the same change.
     KrizevciCrawler.CHAIN: KrizevciCrawler,
+    # Ljekarne Diabpharm price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#452). One shared CSV for
+    # all retail units; registered per the chain census of 2026-12-11
+    # with the adapter file, the two verified store rows in
+    # enrichment/stores.csv and the measured EXPECTED counts in the same
+    # change. The census's third Zagreb row (Hodlova 2) is the company's
+    # registered office, not a retail unit, and fails closed (#93).
+    DiabpharmCrawler.CHAIN: DiabpharmCrawler,
 }
 
 
