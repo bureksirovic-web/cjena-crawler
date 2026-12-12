@@ -140,29 +140,25 @@ def test_parse_index_filters_and_dedupes():
     assert any(url.endswith(CENTRALA_ROBA) for url in urls)
 
 
-def test_get_index_fetches_pages_until_date_found(monkeypatch):
-    # The 2026-12-09 section spans two pages (6 branches on page 1, 14 on
-    # page 2). The date is found on page 1, so pagination must stop there:
-    # exactly one index fetch.
-    crawler = make_crawler()
-    page1 = INDEX_HTML_FILE.read_text(encoding="utf-8")
-    fetched = []
-
-    def fake_fetch(url, *args, **kwargs):
-        fetched.append(url)
-        return page1
-
-    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
-    urls = crawler.get_index(datetime.date(2026, 12, 9))
-    assert fetched == [VzzCrawler.INDEX_URL]
-    codes = branch_codes(urls)
-    assert len(codes) == 6  # only page 1's branches
-    assert len(codes) == len(set(codes))
+# Synthetic page that carries no date section at all but still offers a
+# "Starije" link: a walk that fails to stop when the requested date
+# disappears would keep fetching and the fetch assertions catch it.
+PAGE_NO_DATE_HTML = """
+<html><body>
+<h3 id="d-2026-12-06">Subota</h3>
+<nav aria-label="Stranice"><a href="https://cjenik.ljekarna-vzz.hr?page=4">
+Starije</a></nav>
+</body></html>
+"""
 
 
-def test_get_index_walks_pagination(monkeypatch):
-    # 2026-12-08 is published on page 2 only, so the walk must fetch page
-    # 2 and stop there: exactly two index fetches.
+def test_get_index_merges_date_across_pages(monkeypatch):
+    # Regression (Luna review round 1 on PR #462): the 2026-12-09 section
+    # straddles the page-1/page-2 boundary — 6 branches on page 1, 14 on
+    # page 2 (measured on the 2026-12-12 captures). The walk must merge
+    # the date's files across EVERY page carrying it and stop only at the
+    # first page that no longer carries the date: all 20 branches, and
+    # exactly three index fetches.
     crawler = make_crawler()
     page1 = INDEX_HTML_FILE.read_text(encoding="utf-8")
     page2 = INDEX_PAGE2_FILE.read_text(encoding="utf-8")
@@ -173,13 +169,42 @@ def test_get_index_walks_pagination(monkeypatch):
         fetched.append(url)
         # URL carries the page number; page 1 has no ?page= suffix.
         page = int(url.split("page=")[1]) if "page=" in url else 1
-        return pages[page]
+        return pages.get(page, PAGE_NO_DATE_HTML)
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    urls = crawler.get_index(datetime.date(2026, 12, 9))
+    assert fetched == [
+        VzzCrawler.INDEX_URL,
+        "https://cjenik.ljekarna-vzz.hr?page=2",
+        "https://cjenik.ljekarna-vzz.hr?page=3",
+    ]
+    codes = branch_codes(urls)
+    assert len(codes) == 20  # every branch of the split date
+    assert len(codes) == len(set(codes))
+
+
+def test_get_index_walks_pagination(monkeypatch):
+    # 2026-12-08 is published on page 2 only, so the walk must fetch page
+    # 1 (date absent), then page 2 (date found), then page 3 (date gone)
+    # to know the section ended: exactly three index fetches.
+    crawler = make_crawler()
+    page1 = INDEX_HTML_FILE.read_text(encoding="utf-8")
+    page2 = INDEX_PAGE2_FILE.read_text(encoding="utf-8")
+    pages = {1: page1, 2: page2}
+    fetched = []
+
+    def fake_fetch(url, *args, **kwargs):
+        fetched.append(url)
+        # URL carries the page number; page 1 has no ?page= suffix.
+        page = int(url.split("page=")[1]) if "page=" in url else 1
+        return pages.get(page, PAGE_NO_DATE_HTML)
 
     monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
     urls = crawler.get_index(datetime.date(2026, 12, 8))
     assert fetched == [
         VzzCrawler.INDEX_URL,
         "https://cjenik.ljekarna-vzz.hr?page=2",
+        "https://cjenik.ljekarna-vzz.hr?page=3",
     ]
     codes = branch_codes(urls)
     assert len(codes) == 20  # page 2's ROBA branches for 2026-12-08

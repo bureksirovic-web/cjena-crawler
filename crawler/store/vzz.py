@@ -31,8 +31,12 @@ class VzzCrawler(BaseCrawler):
     from the date section whose heading id is ``d-<date>``. A date that no
     page carries is a format break and marks the chain incomplete
     (blocked flag + CrawlerBlocked), the Čakovec rule. The index is walked
-    page by page (the "Starije" link) until the date appears; the walk
-    stops at the first page carrying it, revisits nothing, and is capped
+    page by page (the "Starije" link) and the date's section is merged
+    across EVERY page carrying it — a date section can straddle a page
+    boundary (measured 2026-12-12: 2026-12-09 splits 6 links on page 1 and
+    14 on page 2), and stopping at the first page carrying the date would
+    silently omit the branches on later pages. The walk stops at the first
+    page that no longer carries the date, revisits nothing, and is capped
     at MAX_INDEX_PAGES.
 
     Two owners publish under the same chain (measured on the 2026-12-12
@@ -172,12 +176,15 @@ class VzzCrawler(BaseCrawler):
 
     def get_index(self, date: datetime.date) -> list[str]:
         """
-        Walk the paginated index until the date's files are found and
-        return their download URLs.
+        Walk the paginated index and return the download URLs of the
+        date's files, merged across EVERY page carrying the date.
 
         The archive is newest-first and paginated ("Stranica X od Y");
-        the walk follows the "Starije" (older) link and stops at the
-        first page carrying the date. A date on no page at all — or an
+        the walk follows the "Starije" (older) link. A date section can
+        straddle a page boundary (measured 2026-12-12: 2026-12-09 splits
+        6 links on page 1 and 14 on page 2), so the walk collects the
+        section from each page that carries the date and stops at the
+        first page that no longer does. A date on no page at all — or an
         index whose links are no longer recognized — is a format break:
         the blocked flag is set and CrawlerBlocked raised (the Čakovec
         rule), never a silent empty day.
@@ -186,6 +193,8 @@ class VzzCrawler(BaseCrawler):
             CrawlerBlocked: If the date's files are on no page of the
                 archive, or the index refuses us.
         """
+        collected: list[str] = []
+        seen: set[str] = set()
         visited: list[str] = []
         url: Optional[str] = self.INDEX_URL
         while (
@@ -195,16 +204,41 @@ class VzzCrawler(BaseCrawler):
         ):
             visited.append(url)
             content = self.fetch_text(url, encodings=["utf-8"])
-            try:
-                return self.parse_index(content, date)
-            except ValueError:
-                # Not on this page: follow the archive to older pages.
+            if not self._carries_date(content, date):
+                if collected:
+                    # The date's section ended on an earlier page.
+                    break
+                # Not on this page yet: follow the archive to older pages.
                 url = self._next_page_url(content)
-        self.blocked = True
-        raise CrawlerBlocked(
-            f"vzz: no price list published for {date} on any of the "
-            f"{len(visited)} index page(s) walked"
-        )
+                continue
+            try:
+                page_urls = self.parse_index(content, date)
+            except ValueError:
+                # The heading is present but this page's section carries
+                # no recognized ROBA file; the section may continue on
+                # the next page, so keep the walk going.
+                page_urls = []
+            for page_url in page_urls:
+                if page_url not in seen:
+                    seen.add(page_url)
+                    collected.append(page_url)
+            url = self._next_page_url(content)
+        if not collected:
+            self.blocked = True
+            raise CrawlerBlocked(
+                f"vzz: no price list published for {date} on any of the "
+                f"{len(visited)} index page(s) walked"
+            )
+        return collected
+
+    def _carries_date(self, html: str, date: datetime.date) -> bool:
+        """
+        Return True when the index page carries the date's section
+        heading (``h3#d-<date>``), even if the section's files are not
+        recognized ROBA links.
+        """
+        soup = BeautifulSoup(html, "html.parser")
+        return soup.select_one(f"h3#d-{date.isoformat()}") is not None
 
     def parse_index(self, html: str, date: datetime.date) -> list[str]:
         """
