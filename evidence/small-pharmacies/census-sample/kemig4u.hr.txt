@@ -1,0 +1,5 @@
+# index: https://kemig4u.hr/wp-content/uploads/kemig-cjenici/aktualni-cjenik-2026-12-11.csv
+# file: https://kemig4u.hr/wp-content/uploads/kemig-cjenici/aktualni-cjenik-2026-12-11.csv
+﻿SKU;Proizvod;Vrsta;"Varijacija / pakiranje";"Aktualna cijena s PDV-om (EUR)";"Sidrena cijena s PDV-om (EUR)";"Datum sidrene cijene";Dostupnost
+1000033;"Vitamin C (Acidum ascorbicum)";Varijacija;"Pakiranje: 5 kg";168,13;168,13;10.09.2026;"Na zalihi"
+1000034;"Vitamin C (Acidum ascorbicum)";Varijacija

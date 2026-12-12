@@ -1,0 +1,7 @@
+# index: https://www.ljekarna-dajkovic.hr/hr/cjenik
+# file: https://www.ljekarna-dajkovic.hr/hr/cjenik
+﻿"Naziv robe";"Šifra robe";"Jedinica mjere";"Cijena za jedinicu mjere na dan 11. 12. 2026.";"Bazna cijena na dan 10. 9. 2026."
+;1555;kom.;"0.00 €";"0.00 €"
+"5 Flower esencija ""rescue remedy"" dr. Bach";400;kom.;"25.67 €";"25.67 €"
+"A-Derma dermatološki sindet 100 g";572;kom.;"6.28 €";"6.28 €"
+"A-De

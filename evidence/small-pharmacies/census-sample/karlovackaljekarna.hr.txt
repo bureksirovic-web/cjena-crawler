@@ -1,0 +1,5 @@
+# index: https://karlovackaljekarna.hr/data/cjenici/webshop_Kralja%20Tomislava%2019-a%20Karlovac_WS_27_11.12.2026_02-45.csv
+# file: https://karlovackaljekarna.hr/data/cjenici/webshop_Kralja%20Tomislava%2019-a%20Karlovac_WS_27_11.12.2026_02-45.csv
+﻿Naziv;Šifra;Marka;Jedinica mjere;Cijena za jedinicu mjere;Maloprodajna cijena;Posebni oblik prodaje;Cijena na 10.9.2026.;Barkod;Raspoloživost
+3M - Opticlude 5,7x8,2;C009119;3M;kom;0.37;11.09;;11.09;8470001813688;dostupno
+4U PHARMA Babytol - D3 + DHA Omega;C018586;4U pharma;kom;0.51;15.15;;15.15;8

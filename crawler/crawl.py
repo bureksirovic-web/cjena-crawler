@@ -37,6 +37,17 @@ from crawler.store.pivac import PivacCrawler
 from crawler.store.plodine import PlodineCrawler
 from crawler.store.ribola import RibolaCrawler
 from crawler.store.roto import RotoCrawler
+from crawler.store.small_pharmacies import (
+    BiofarmCrawler,
+    DajkovicCrawler,
+    ElbiCrawler,
+    GalesicCrawler,
+    GradjevinskaCrawler,
+    KarlovacSvarcaCrawler,
+    Kemig4uCrawler,
+    NaturaCrawler,
+    PlantakCrawler,
+)
 from crawler.store.spar import SparCrawler
 from crawler.store.stanic import StanicCrawler
 from crawler.store.stridon import StridonCrawler
@@ -258,6 +269,19 @@ CRAWLERS = {
     # per the chain census of 2026-12-11 with the adapter file in the
     # same change.
     DubrovnikCrawler.CHAIN: DubrovnikCrawler,
+    # Nine single-site pharmacy adapters, batched in one shared module
+    # (bureksirovic-web/necesrazbojnice-crawler#453), registered per the
+    # chain census of 2026-12-11 with the adapter file in the same
+    # change. Geocoding and the staging load are deferred to #464.
+    BiofarmCrawler.CHAIN: BiofarmCrawler,
+    DajkovicCrawler.CHAIN: DajkovicCrawler,
+    PlantakCrawler.CHAIN: PlantakCrawler,
+    GalesicCrawler.CHAIN: GalesicCrawler,
+    Kemig4uCrawler.CHAIN: Kemig4uCrawler,
+    ElbiCrawler.CHAIN: ElbiCrawler,
+    NaturaCrawler.CHAIN: NaturaCrawler,
+    GradjevinskaCrawler.CHAIN: GradjevinskaCrawler,
+    KarlovacSvarcaCrawler.CHAIN: KarlovacSvarcaCrawler,
 }
 
 

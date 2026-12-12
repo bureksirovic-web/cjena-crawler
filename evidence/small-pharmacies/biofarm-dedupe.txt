@@ -1,0 +1,30 @@
+Biofarm dedupe evidence — DECISION ruling 2 (issue #453, 2026-12-12)
+
+Ruling: "Biofarm two nearby census points: DEDUPE to ONE store. The census
+lists Biofarm twice at near-identical OSM coordinates (45.803425,15.896698
+and 45.803507,15.896692 — ~10 m apart, same Lučko address). These are
+duplicate OSM points for one pharmacy; register a single store."
+
+Census rows (~/Research/jobs/2026-12-06-cjena-hr/pharmacies-20261211/pharmacies.csv):
+  row 1: ,Biofarm,,,,,,,3207,Lučko,Zagreb,Grad Zagreb,45.803425,15.896698,osm,n2125301254,...
+  row 2: ,Biofarm,,,,,,,3207,Lučko,Zagreb,Grad Zagreb,45.803507,15.896692,osm,n3887704958,...
+Same owner "Biofarm", same town (Lučko), same municipality (Zagreb), same
+price-list URL (https://www.biofarm.hr/sidrena-cijena-robe.xml). Distance
+between the two points: ~9 m (both on Trg Ivana Kukuljevića).
+
+Independent OSM confirmation (public Nominatim lookup, 2026-12-12, UA
+"cjena-crawler/small-pharmacies-453 (research)"):
+  node N2125301254: "Biofarm, Trg Ivana Kukuljevića, Mjesni odbor Špansko -
+    sjever, Gradska četvrt Stenjevec, Zagreb, Grad Zagreb, 10147, Hrvatska"
+    45.8034249 15.8966978
+  node N3887704958: identical display name and address
+    45.8035073 15.8966922
+Both nodes are named "Biofarm" at the same square — duplicate OSM points
+for one pharmacy, exactly as the ruling states.
+
+Action: the adapter (crawler/store/small_pharmacies.py, BiofarmCrawler)
+registers ONE store (store_id "biofarm") from the single published price
+file; the census count (2) is not a store count. Coordinates are left None
+in the adapter (issue #93: only the enrichment store map carries
+coordinates today); the enrichment map (#464) should pick ONE of the two
+published OSM points above — never their average (no interpolation, #93).

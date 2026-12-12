@@ -125,6 +125,17 @@ CHAIN_CATEGORIES: dict[str, str] = {
     "krizevci": "pharmacy",
     "salus": "pharmacy",
     "dubrovnik": "pharmacy",
+    # Nine single-site pharmacies batched in one shared module
+    # (bureksirovic-web/necesrazbojnice-crawler#453).
+    "biofarm": "pharmacy",
+    "dajkovic": "pharmacy",
+    "plantak": "pharmacy",
+    "galesic": "pharmacy",
+    "kemig4u": "pharmacy",
+    "elbi_medikal": "pharmacy",
+    "natura": "pharmacy",
+    "gradjevinska_apoteka": "pharmacy",
+    "karlovac_svarca": "pharmacy",
     "tokic": "auto",
     "auto_hrvatska": "auto",
     "hocu_knjigu": "books",

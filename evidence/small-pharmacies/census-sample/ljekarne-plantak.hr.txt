@@ -1,0 +1,9 @@
+# index: https://ljekarne-plantak.hr/sidrena-cijena.xml
+# file: https://ljekarne-plantak.hr/sidrena-cijena.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<cjenik generated="2026-12-11T08:05:07+00:00" count="7011" shop="https://www.ljekarne-plantak.hr/">
+	<proizvod>
+		<naziv>AVENE CLEANANCE HYDRA UMIRUJUĆA KREMA ZA ČIŠĆENJE 200ML</naziv>
+		<sifra>C004877</sifra>
+		<marka></marka>
+		<neto_kolicina></neto_kolicina>

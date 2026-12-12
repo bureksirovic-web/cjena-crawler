@@ -1,0 +1,5 @@
+# index: https://ljekarnanatura.hr/sidrena-cijena-robe.csv
+# file: https://ljekarnanatura.hr/sidrena-cijena-robe.csv
+﻿naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;poseban_oblik;cijena_jedinice_mjere;barkod;ean_barkod;bazna_cijena
+Thymuskin CLASSIC šampon 200ml;59244;Thymuskin;200;ml;39,00;NE;195,00;;4260170680075;39,00
+Thymuskin SENSITIVE šampon 200ml;59213;Thymuskin;200;ml;58,81;NE;294,05;
