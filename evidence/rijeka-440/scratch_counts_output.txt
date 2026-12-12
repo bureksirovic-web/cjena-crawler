@@ -1,0 +1,6 @@
+Ljekarna Rijeka (ljekarna_rijeka) full-chain counts, measured 2026-12-12 on the live site
+Command: crawl_chain('ljekarna_rijeka', datetime.date(2026, 12, 12), <scratch dir>)
+CrawlResult(elapsed_time=16.911139488220215, n_stores=6, n_products=36846, n_prices=111810)
+CSV row counts (excluding headers): stores 6, products 36846, prices 111810
+All 6 branch XML files for the newest published date (2026-11-17) downloaded
+and parsed (111,810 price rows, 0 failed downloads, exit 0).
