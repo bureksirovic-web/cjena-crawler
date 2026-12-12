@@ -18,6 +18,9 @@ point. Only .csv links on the publisher's own https host are accepted;
 a foreign host, a non-default port, userinfo or a path traversal is
 rejected. Missing or ambiguous discovery (no link, or two DIFFERENT
 links) blocks the run: which list is current cannot be established.
+Only links under the /cjenici/ directory are accepted, and the path is
+percent-decoded before the traversal check, so an encoded "/cjenici/%2e%2e/
+other.csv" cannot walk out of the directory (Luna FIX round 1, #446).
 
 Coverage decision (parent DECISION on #446, 2026-12-12): THREE retail
 outlets, not four. One shared CSV accompanies the three publisher-listed
@@ -36,8 +39,11 @@ not identity (census "Ante Starčevića 13A" Posedarje == publisher
 The requested date selects nothing: the page publishes the chain's
 CURRENT list at a stable URL (the PharmAD/Vuković "latest feed"
 pattern). The file name's publication timestamp (20261117T091918 ->
-2026-11-17) is read and stamped as each product's published_date; the
-sample file is never relabeled with the crawl date.
+2026-11-17) is the publisher's explicit date field (the page publishes
+no date of its own) and is stamped as each product's published_date;
+the sample file is never relabeled with the crawl date. A file name
+without a parsable timestamp fails the run closed (CrawlerBlocked)
+instead of silently stamping None (Luna FIX round 1, #446).
 
 Schema (measured byte-for-byte on the live file 2026-12-12,
 evidence/impl-446-kremic/sample.csv: 8,197 data rows, 8,197 unique
@@ -105,7 +111,7 @@ import logging
 import re
 from io import BytesIO
 from pathlib import PurePosixPath
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx
@@ -342,8 +348,16 @@ class KremicCrawler(BaseCrawler):
 
     def _is_chain_url(self, url: str) -> bool:
         """True only for an https URL on one of the publisher's own
-        hosts, with no userinfo, no non-default port and no path
-        traversal (restricting discovery to the publisher host)."""
+        hosts, with no userinfo, no non-default port, no path traversal
+        and a path under the price-list directory (restricting discovery
+        to the publisher host and its /cjenici/ files).
+
+        The path is percent-decoded before the traversal check: a link
+        like /cjenici/%2e%2e/other.csv carries no literal ".." segment,
+        but the server decodes it and walks out of the directory (Luna
+        FIX round 1, #446). The decoded path must also stay under
+        /cjenici/, the directory the publisher's own links use.
+        """
         parts = urlsplit(url)
         if parts.scheme != "https":
             return False
@@ -353,8 +367,12 @@ class KremicCrawler(BaseCrawler):
             return False
         if parts.port not in (None, 443):
             return False
+        path = unquote(parts.path)
         # Reject traversal before a join can erase a directory segment.
-        return not any(seg == ".." for seg in PurePosixPath(parts.path).parts)
+        if any(seg == ".." for seg in PurePosixPath(path).parts):
+            return False
+        # The final URL must stay under the price-list directory.
+        return path.startswith("/cjenici/")
 
     def _csv_links(self, html: str) -> list[str]:
         """
@@ -376,7 +394,11 @@ class KremicCrawler(BaseCrawler):
             if not href:
                 continue
             path = urlsplit(href).path
-            if not path.lower().endswith(".csv"):
+            # A percent-encoded ".CSV" extension still names a price
+            # list (Luna FIX round 1, #446): check the decoded path too.
+            if not (
+                path.lower().endswith(".csv") or unquote(path).lower().endswith(".csv")
+            ):
                 continue
             url = urljoin(self.PUBLISHER_PAGE, href)
             if not self._is_chain_url(url):
@@ -391,7 +413,13 @@ class KremicCrawler(BaseCrawler):
     def _published_date_from_file_name(file_name: str) -> datetime.date | None:
         """
         The publication date encoded in the file name, or None when the
-        name carries no parsable timestamp (never guessed).
+        name carries no parsable timestamp.
+
+        The file name timestamp is the publisher's explicit date field
+        (the publisher page publishes no date of its own, measured
+        2026-12-12). None is never a valid date on its own: the caller
+        fails closed when this returns None (Luna FIX round 1, #446),
+        so a guessed or absent date is never silently stamped.
         """
         match = KremicCrawler.FILENAME_DATE_PATTERN.search(file_name)
         if match is None:
@@ -470,10 +498,22 @@ class KremicCrawler(BaseCrawler):
                 raise CrawlerBlocked(f"{self.CHAIN}: no usable products in {url}")
 
             # Provenance (#581): the file name and the publication date
-            # encoded in it. The file name's timestamp is the publication
-            # date; it is never relabeled with the requested crawl date.
+            # encoded in it. The file name's timestamp is the publisher's
+            # explicit date field; it is never relabeled with the
+            # requested crawl date. When the name carries no parsable
+            # timestamp the date cannot be established: fail closed
+            # instead of silently stamping None (Luna FIX round 1, #446).
             file_name = PurePosixPath(urlsplit(url).path).name or url
-            published = self._published_date_from_file_name(file_name)
+            published = self._published_date_from_file_name(
+                PurePosixPath(unquote(urlsplit(url).path)).name or file_name
+            )
+            if published is None:
+                self.blocked = True
+                raise CrawlerBlocked(
+                    f"{self.CHAIN}: cannot establish the publication date "
+                    f"from the file name {file_name!r}; refusing to stamp "
+                    f"a guessed or absent date"
+                )
             for product in products:
                 product.source_file = file_name
                 product.source_url = url

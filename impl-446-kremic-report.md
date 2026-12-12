@@ -80,6 +80,29 @@ measured live, all checks green. 40/40 proving tests pass; full suite
   --basetemp=/tmp/kremic-$$ -q tests/test_kremic.py tests/test_registry.py
   tests/test_chain_categories.py` → 40 passed.
 
+## Luna FIX round 1 (2026-12-12)
+
+Two review findings fixed red-first (regression tests written first, failed
+against f97644ba, pass after; red evidence:
+evidence/impl-446-kremic/red-fix-round1.log):
+
+1. Publication date fail-closed: `_published_date_from_file_name` now
+   documents the file-name timestamp as the publisher's explicit date field
+   (the page publishes no date of its own, measured 2026-12-12), and the
+   caller fails closed (CrawlerBlocked) when no parsable timestamp exists
+   instead of silently stamping None. Query-string URLs keep their date
+   (path-only parsing); percent-encoded file names are decoded before the
+   date check.
+2. Discovery hardening: `_is_chain_url` percent-decodes the path before the
+   traversal check (a `/cjenici/%2e%2e/other.csv` link no longer evades it)
+   and requires the decoded path to stay under `/cjenici/`; the CSV
+   extension check also accepts percent-encoded extensions.
+
+New regression tests (5): missing-date blocks, query-string date kept,
+encoded extension discovered, `%2e%2e` traversal rejected, link outside
+/cjenici/ rejected. Proving command after the fix: 44 passed
+(test_kremic.py 31 + registry/categories).
+
 ## Deviations / notes
 
 - Owned-files scope: the brief listed only kremic.py + test_kremic.py +

@@ -416,19 +416,89 @@ def test_provenance_stamped_from_publication(monkeypatch):
             assert item.published_date == datetime.date(2026, 11, 17)
 
 
-def test_filename_without_timestamp_no_published_date(monkeypatch):
-    """A file name that carries no parsable publication timestamp keeps
-    published_date None rather than a guessed date."""
+def test_missing_publication_date_blocks(monkeypatch):
+    """Luna FIX #446: a file name that carries no parsable publication
+    timestamp fails closed — the run blocks instead of silently emitting
+    published_date None as a valid date. The publisher page publishes no
+    explicit date field (measured 2026-12-12), so the file name timestamp
+    is the only explicit date; when it is absent the date cannot be
+    established."""
     crawler = KremicCrawler()
     page = "<html><body><a href='/cjenici/CJENIK.CSV'>csv</a></body></html>"
     binary_urls, _ = mock_network(monkeypatch, crawler, page_html=page)
 
+    with pytest.raises(CrawlerBlocked):
+        list(crawler.iter_stores(datetime.date(2026, 12, 12)))
+    assert crawler.blocked is True
+
+
+def test_query_string_url_keeps_publication_date(monkeypatch):
+    """A CSV URL with a query string still yields its publication date:
+    the date comes from the path's file name, the query never erases it,
+    and the provenance stamps keep the full URL."""
+    crawler = KremicCrawler()
+    page = (
+        "<html><body><a href='/cjenici/"
+        "LJEKARNA-KREMIC_ZADAR_3_001_20261117T091918.CSV?v=2'>csv</a>"
+        "</body></html>"
+    )
+    binary_urls, _ = mock_network(monkeypatch, crawler, page_html=page)
+
     stores = list(crawler.iter_stores(datetime.date(2026, 12, 12)))
 
-    assert binary_urls == ["https://www.ljekarna-kremic.hr/cjenici/CJENIK.CSV"]
+    assert len(stores) == 3
+    assert binary_urls == [
+        "https://www.ljekarna-kremic.hr/cjenici/"
+        "LJEKARNA-KREMIC_ZADAR_3_001_20261117T091918.CSV?v=2"
+    ]
     for item in stores[0].items:
-        assert item.published_date is None
-        assert item.source_file == "CJENIK.CSV"
+        assert item.published_date == datetime.date(2026, 11, 17)
+        assert item.source_file == "LJEKARNA-KREMIC_ZADAR_3_001_20261117T091918.CSV"
+
+
+def test_encoded_extension_file_name_discovered(monkeypatch):
+    """Luna FIX #446: a percent-encoded file name (encoded ".CSV"
+    extension) is still recognised as a price list and its publication
+    date is still established from the decoded name."""
+    crawler = KremicCrawler()
+    page = (
+        "<html><body><a href='/cjenici/"
+        "LJEKARNA_20261117T091918%2ECSV'>csv</a></body></html>"
+    )
+    binary_urls, _ = mock_network(monkeypatch, crawler, page_html=page)
+
+    stores = list(crawler.iter_stores(datetime.date(2026, 12, 12)))
+
+    assert len(stores) == 3
+    for item in stores[0].items:
+        assert item.published_date == datetime.date(2026, 11, 17)
+
+
+def test_percent_encoded_traversal_rejected(monkeypatch):
+    """Luna FIX #446: a link like /cjenici/%2e%2e/other.csv evades a
+    literal ".." check; the path is percent-decoded before the traversal
+    check, so the decoded traversal is rejected and nothing is fetched."""
+    crawler = KremicCrawler()
+    page = "<html><body><a href='/cjenici/%2e%2e/other.csv'>csv</a></body></html>"
+    binary_urls, _ = mock_network(monkeypatch, crawler, page_html=page)
+
+    with pytest.raises(CrawlerBlocked):
+        list(crawler.iter_stores(datetime.date(2026, 12, 12)))
+    assert crawler.blocked is True
+    assert binary_urls == []
+
+
+def test_link_outside_cjenici_directory_rejected(monkeypatch):
+    """Luna FIX #446: the final URL must stay under /cjenici/; a link to
+    another directory on the publisher host is rejected (nothing fetched)."""
+    crawler = KremicCrawler()
+    page = "<html><body><a href='/drugi/cjenik.csv'>csv</a></body></html>"
+    binary_urls, _ = mock_network(monkeypatch, crawler, page_html=page)
+
+    with pytest.raises(CrawlerBlocked):
+        list(crawler.iter_stores(datetime.date(2026, 12, 12)))
+    assert crawler.blocked is True
+    assert binary_urls == []
 
 
 def test_missing_discovery_blocks(monkeypatch):
