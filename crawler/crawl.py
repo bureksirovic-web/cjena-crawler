@@ -14,6 +14,7 @@ from crawler.store.brodokomerc import BrodokomercCrawler
 from crawler.store.bure import BureCrawler
 from crawler.store.djelo_vodice import DjeloVodiceCrawler
 from crawler.store.dm import DmCrawler
+from crawler.store.dubrovnik import DubrovnikCrawler
 from crawler.store.farmacia import FarmaciaCrawler
 from crawler.store.dukat import DukatCrawler
 from crawler.store.eurospin import EurospinCrawler
@@ -241,6 +242,12 @@ CRAWLERS = {
     # 50560357007); registered per the chain census of 2026-12-11 with
     # the adapter file in the same change.
     KrizevciCrawler.CHAIN: KrizevciCrawler,
+    # Ljekarna Dubrovnik price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#438). One host publishes
+    # the chain's lists (census owner "Ljekarna Dubrovnik"); registered
+    # per the chain census of 2026-12-11 with the adapter file in the
+    # same change.
+    DubrovnikCrawler.CHAIN: DubrovnikCrawler,
 }
 
 
