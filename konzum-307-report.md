@@ -180,3 +180,30 @@ Regression tests added (4): `test_is_valid_image_url_rejects_malformed`,
 `test_fetch_photos_skips_invalid_url_without_get`. Suite: 89 passed, 1 skipped
 (pre-existing DB-provision skip); `ruff check`, `ruff format --check`, `ty check`
 clean on the touched files.
+
+## Red-first evidence + direct extract_og_image regression test (lane fix-483-og-scheme, 2026-12-12)
+
+The urlsplit fix above was already committed at HEAD `c3489752` when this lane
+started; what was missing was a direct regression test of `extract_og_image()`
+for Luna's exact scenario and red-first evidence. Added:
+
+- `tests/test_konzum_photos.py::test_extract_og_image_skips_malformed_and_returns_valid`
+  — HTML whose FIRST `og:image` is `httpx://broken/x.jpg` and whose second is
+  `https://ok/y.jpg`; asserts `extract_og_image` returns `https://ok/y.jpg`
+  (plus bare-`http`/`ftp://` skip and all-malformed → None). No caller logic,
+  `IMAGE_SOURCE_PRIORITY`, or other function changed; no new Croatian strings.
+
+RED proof: with `scripts/konzum_photos.py` temporarily restored to its pre-fix
+version (`git checkout HEAD~1 -- scripts/konzum_photos.py`, commit `03566243`,
+`startswith("http")`), the new test FAILS with exactly the Luna symptom:
+`AssertionError: assert 'httpx://broken/x.jpg' == 'https://ok/y.jpg'`
+(`evidence/konzum-307/pr483-red-first.log`).
+
+GREEN proof: fix restored; full offline suite `tests/test_konzum_photos.py`:
+**13 passed** (8 original + 4 previous Luna regression tests + the new test;
+`evidence/konzum-307/pr483-green-suite.log`). `ruff check` and
+`ruff format --check` clean on both touched files.
+
+Hook note: the pre-commit lane-owner hook refused a standalone report file
+(`fix-483-og-scheme-report.md`, outside owned globs); per instruction it was
+NOT bypassed — this section lives in the owned `konzum-307-report.md` instead.

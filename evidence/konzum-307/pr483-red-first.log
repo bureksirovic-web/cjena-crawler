@@ -1,0 +1,36 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/necesrazbojnice-crawler/konzum-307/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/necesrazbojnice-crawler/konzum-307
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 1 item
+
+tests/test_konzum_photos.py::test_extract_og_image_skips_malformed_and_returns_valid FAILED [100%]
+
+=================================== FAILURES ===================================
+___________ test_extract_og_image_skips_malformed_and_returns_valid ____________
+
+    def test_extract_og_image_skips_malformed_and_returns_valid():
+        """RED-FIRST proof for PR #483 (Luna finding): the FIRST ``og:image``
+        is malformed (``httpx://broken/x.jpg``) and a LATER one is valid
+        (``https://ok/y.jpg``). The old ``startswith("http")`` check accepted
+        the malformed value and stopped; the urlsplit-based fix must skip it
+        and return the first VALID http(s) URL with a hostname. "First match
+        wins" among accepted values is preserved."""
+        html = (
+            '<meta property="og:image" content="httpx://broken/x.jpg">'
+            '<meta property="og:image" content="https://ok/y.jpg">'
+        )
+>       assert kp.extract_og_image(html) == "https://ok/y.jpg"
+E       AssertionError: assert 'httpx://broken/x.jpg' == 'https://ok/y.jpg'
+E         
+E         - https://ok/y.jpg
+E         ?     ^      ^
+E         + httpx://broken/x.jpg
+E         ?     ^   ++  ++ ^
+
+tests/test_konzum_photos.py:474: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_konzum_photos.py::test_extract_og_image_skips_malformed_and_returns_valid
+============================== 1 failed in 0.19s ===============================

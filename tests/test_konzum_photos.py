@@ -460,6 +460,30 @@ def test_missing_staging_pointer_still_extracts_from_cached_html(tmp_path):
 # ---------------------------------------------------------------------------
 
 
+def test_extract_og_image_skips_malformed_and_returns_valid():
+    """RED-FIRST proof for PR #483 (Luna finding): the FIRST ``og:image``
+    is malformed (``httpx://broken/x.jpg``) and a LATER one is valid
+    (``https://ok/y.jpg``). The old ``startswith("http")`` check accepted
+    the malformed value and stopped; the urlsplit-based fix must skip it
+    and return the first VALID http(s) URL with a hostname. "First match
+    wins" among accepted values is preserved."""
+    html = (
+        '<meta property="og:image" content="httpx://broken/x.jpg">'
+        '<meta property="og:image" content="https://ok/y.jpg">'
+    )
+    assert kp.extract_og_image(html) == "https://ok/y.jpg"
+    # A bare "http" (no hostname) is malformed too: skipped the same way.
+    html2 = (
+        '<meta property="og:image" content="http">'
+        '<meta content="ftp://nope/z.jpg" property="og:image">'
+        '<meta property="og:image" content="http://ok2/w.jpg">'
+    )
+    assert kp.extract_og_image(html2) == "http://ok2/w.jpg"
+    # Every og:image malformed -> None (caller falls through, no candidate).
+    html3 = '<meta property="og:image" content="httpx://broken/x.jpg">'
+    assert kp.extract_og_image(html3) is None
+
+
 def test_is_valid_image_url_rejects_malformed():
     assert not kp.is_valid_image_url("httpx://nope")
     assert not kp.is_valid_image_url("http")
