@@ -32,8 +32,8 @@
 - Registrations (additive): `crawler/crawl.py`, `service/chain_names.py`
   ("Ljekarna Sl. Brod"), `service/chain_categories.py` ("pharmacy"),
   `crawler/cli/daily.py` EXPECTED.
-- `enrichment/stores.csv`: rows 10675–10684 (codes 01–10), above the
-  checked maximum 10674; revalidate after any rebase.
+- `enrichment/stores.csv`: rows 10677–10686 (codes 01–10), renumbered
+  above main's maximum 10676 after the #452 diabpharm rows merged; revalidate after any rebase.
 - `tests/test_ljekarna_sb.py` — 33 offline tests; HTTP mocked; fixture rows
   verbatim from the live capture plus the guide's synthetic optional-field
   variant; `tests/fixtures/ljekarna_sb/308-artikli-prefix.xml` is a
@@ -120,8 +120,8 @@ needed); the self-hosted geocoder was queried read-only on loopback.
 
 ## Notes for the orchestrator
 
-- Store ids 10675–10684 in `enrichment/stores.csv` were checked against the
-  file at commit time (max 10674); revalidate after any rebase (rule 7).
+- Store ids 10677–10686 in `enrichment/stores.csv` were renumbered above
+  main's maximum 10676 after the #452 diabpharm rows merged; revalidate after any rebase (rule 7).
 - gitleaks fingerprints scope to the squashed commit SHA on main; the
   re-pin happens after merge (rule 8) — no `.github/workflows/gitleaksignore`
   edit needed (no secret-scan allowlist entry added).

@@ -271,7 +271,6 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # no feed); all 6 are crawled. Hand-update after the first full run
     # (#23, #643 pattern).
     "ljekarna_rijeka": (6, 36_846, 111_810),
-    # Ljekarna Sl. Brod (bureksirovic-web/necesrazbojnice-crawler#432).
     # Full-chain counts measured on the live site 2026-12-12
     # (evidence/ljsb-432/scratch_counts_output.txt): the one shared XML
     # catalogue (308-artikli.xml) downloaded once and parsed (5,724 price
@@ -283,9 +282,16 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # the same physical location — so 10 outlets are crawled. Hand-update
     # after the first full run (#23, #643 pattern).
     "ljekarna_sb": (10, 5_724, 57_240),
+    # Ljekarna Fett (bureksirovic-web/necesrazbojnice-crawler#450). Counts
+    # (evidence/fett-450/price-list-current.csv): 2,633 data rows, one
+    # 0.00 "GRATIS" row not for sale (2,632 kept); products counts distinct
+    # Šifra (2,632, no duplicates) since ChainWriter dedupes by product_id;
+    # prices is 2 stores × 2,632 (the DECISION: one chain-wide list serves
+    # both physical stores, fetched once per run). Staging load deferred to
+    # the first production run; hand-update after it (#23, #643 pattern).
+    "fett": (2, 2_632, 5_264),
     # Ljekarne Vuković (bureksirovic-web/necesrazbojnice-crawler#444).
     # Full-chain counts measured on the live site 2026-12-12
-    # (evidence/vukovic-444/scratch_counts_output.txt): both verified
     # priced branch files (makarska.csv 5,363 rows, tucepi.csv 2,631 rows)
     # downloaded and parsed (7,994 price rows, every row carries a valid
     # positive price, 0 dropped); products counts distinct product_id
@@ -369,6 +375,18 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # (tokens 002/004/007/009/010/011/012) and exactly those are crawled.
     # Hand-update after the first full run (#23, #643 pattern).
     "dubrovnik": (7, 11_903, 39_003),
+    # Ljekarne Diabpharm (bureksirovic-web/necesrazbojnice-crawler#452).
+    # Measured on the live site 2026-12-12
+    # (evidence/diabpharm/live-measurement.txt): the one shared CSV
+    # (https://ljekarne-diabpharm.hr/?sidrena_cijena_file=csv) downloaded
+    # once and parsed with 15 products, all EUR and priced; 2 verified
+    # retail stores (dugi-dol, knin) each carry the shared list, so 30
+    # price rows. The census's third Zagreb row (Hodlova 2) is the
+    # company's registered office (sjedište), not a retail unit, and
+    # fails closed (#93); geocoding evidence in
+    # evidence/diabpharm/geocoding.md. Hand-update after the first
+    # full run (#23, #643 pattern).
+    "diabpharm": (2, 15, 30),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.

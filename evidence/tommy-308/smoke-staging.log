@@ -1,0 +1,4 @@
+ERROR: coverage gate failed: need nonzero pages and stored/pages >= 0.80
+pages=30 with_gtin=30 with_image=30 stored=8
+fetch_errors=0 store_errors=0 index_errors=0
+Photos root: /mnt/e/cjena/photos
