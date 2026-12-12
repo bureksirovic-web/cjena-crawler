@@ -295,6 +295,26 @@ def test_index_links_must_be_https_on_the_chain_host(crawler):
     ]
 
 
+def test_chain_url_rejects_non_default_ports_and_userinfo(crawler):
+    """Luna FIX on PR #466: the host/scheme check alone let a link reach a
+    non-default port or carry userinfo (user[:pass]@), so the crawler would
+    connect to an unexpected service on the chain's own host. Only the
+    default HTTPS port (443, or no port at all) is accepted; explicit :443
+    stays accepted."""
+    name = file_name("P-1", "20261210")
+    good = f"https://ljekarnatalan.hr/cjenici/{name}"
+    assert crawler._is_chain_url(good)
+    # 443 IS the default HTTPS port: explicitly written, still accepted.
+    assert crawler._is_chain_url(f"https://ljekarnatalan.hr:443/cjenici/{name}")
+    # A non-default port: a different service, rejected.
+    assert not crawler._is_chain_url(f"https://ljekarnatalan.hr:8443/cjenici/{name}")
+    # Userinfo: rejected whether a bare user or user:pass.
+    assert not crawler._is_chain_url(f"https://user@ljekarnatalan.hr/cjenici/{name}")
+    assert not crawler._is_chain_url(
+        f"https://user:pass@ljekarnatalan.hr/cjenici/{name}"
+    )
+
+
 def test_relative_links_resolve_against_the_index_url(crawler):
     """A relative href resolves against the index URL and stays on the
     chain's own host, so it is accepted."""
@@ -484,3 +504,57 @@ def test_talan_registered_everywhere():
     assert "talan" in EXPECTED
     assert CHAIN_DISPLAY_NAMES["talan"] == "Ljekarne Talan"
     assert CHAIN_CATEGORIES["talan"] == "pharmacy"
+
+
+def test_keep_row_price_lookup_survives_header_case_change(crawler):
+    """parse_csv calls keep_row on the raw DictReader row, before
+    parse_csv_row lowercases, while check_columns compares case-folded:
+    a header change in casing must not silently drop every row."""
+    assert crawler.keep_row({"Maloprodajna_cijena": "17.54"}) is True
+    assert crawler.keep_row({"MALOPRODAJNA_CIJENA": "0.00"}) is False
+
+
+def test_keep_row_rejects_non_positive_prices(crawler):
+    """A negative price is bad data, not for sale (the Skupnjak pattern):
+    parse_price accepts it, so the keep_row guard must reject <= 0."""
+    assert crawler.keep_row({"maloprodajna_cijena": "-5.00"}) is False
+
+
+def test_percent_encoded_file_names_are_decoded(crawler):
+    """Servers commonly percent-encode the non-ASCII street/city
+    characters (Vara%C5%BEdin); the encoded form must not reach the
+    store metadata or the address-dedup key."""
+    href = (
+        "/cjenici/22020665555_prodavaonica_Testna_cesta_1_Hr-42000_"
+        "Vara%C5%BEdin_P-9_ROBA_1_20261209_0700.csv"
+    )
+    entries = crawler.get_index_page(_page([href]), datetime.date(2026, 12, 11))
+    assert len(entries) == 1
+    _url, store = entries[0]
+    assert store.city == "Varaždin"
+
+
+def test_uppercase_csv_extension_is_accepted(crawler):
+    """The extension check lowercases before comparing, so a ".CSV" link
+    must parse too (Skupnjak publishes ".CSV" feeds)."""
+    name = REAL_FILE_NAME.replace(".csv", ".CSV")
+    entries = crawler.get_index_page(
+        _page([f"/cjenici/{name}"]), datetime.date(2026, 12, 11)
+    )
+    assert len(entries) == 1
+    _url, store = entries[0]
+    assert store.store_id == "P-6"
+
+
+def test_populated_ean_barkod_wins_over_blank_barkod(crawler):
+    """The base matches barcode columns on presence, not value: a blank
+    barkod with a populated ean_barkod must still read the EAN (the
+    Istarske/Skupnjak/Zadar pattern)."""
+    text = (
+        HEADER
+        + "\n"
+        + f'"Sintetika EanFallback";"99003";;" ";;"7.00";"ne";;"";"{VALID_EAN}";"7.00"\n'
+    )
+    products = crawler.parse_csv(text, delimiter=";")
+    assert len(products) == 1
+    assert products[0].barcode == VALID_EAN

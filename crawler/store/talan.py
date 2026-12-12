@@ -2,13 +2,13 @@ import datetime
 import logging
 import re
 from typing import Generator
-from urllib.parse import urljoin, urlparse
+from urllib.parse import unquote, urljoin, urlparse
 from urllib.robotparser import RobotFileParser
 
 import httpx
 from bs4 import BeautifulSoup
 
-from crawler.store.models import Store
+from crawler.store.models import Product, Store
 
 from .base import BaseCrawler, CrawlerBlocked
 
@@ -68,7 +68,10 @@ class TalanCrawler(BaseCrawler):
         r"(?P<street>.+?)_Hr-(?P<zipcode>\d{5})_"
         r"(?P<city>.+?)_"
         r"(?P<branch>[^_]+)_ROBA_"
-        r"(?P<seq>\d+)_(?P<date>\d{8})_(?P<time>\d{4})\.csv$"
+        r"(?P<seq>\d+)_(?P<date>\d{8})_(?P<time>\d{4})\.csv$",
+        # The extension check above lowercases before comparing, so a
+        # ".CSV" link must parse too (Skupnjak publishes ".CSV" feeds).
+        re.IGNORECASE,
     )
 
     # Only the chain's own host may serve the price lists; a compromised or
@@ -173,9 +176,12 @@ class TalanCrawler(BaseCrawler):
         rules and allows everything; 403/429/5xx/network failures fail
         closed, so a transient outage never turns into allow-all scraping.
         A 403 on robots.txt is an upstream refusal (the base block rule,
-        BLOCKED_STATUS), not a "no rules" 4xx: it fails closed like the
-        429/5xx branch, and the disallow-all parser makes fetch_text
-        raise CrawlerBlocked without fetching the URL.
+        BLOCKED_STATUS): _handle_request_error converts it to
+        CrawlerBlocked before it can surface as an HTTPStatusError here,
+        so the 403/429 check below is defence in depth for callers that
+        do surface status errors; either path fails closed, and the
+        disallow-all parser makes fetch_text raise CrawlerBlocked without
+        fetching the URL.
         """
         parts = urlparse(url)
         host = parts.netloc
@@ -287,7 +293,11 @@ class TalanCrawler(BaseCrawler):
                 continue
             seen_urls.add(resolved)
 
-            file_name = resolved.rsplit("/", 1)[-1]
+            # Percent-decode before parsing: servers commonly encode the
+            # non-ASCII street/city characters (Vara%C5%BEdin); parsing the
+            # encoded form would put literal percent-escapes into the store
+            # metadata and break address dedup against unencoded links.
+            file_name = unquote(resolved.rsplit("/", 1)[-1])
             parsed = self._parse_file_name(file_name)
             if parsed is None:
                 # Not a recognized goods price-list name (services,
@@ -362,10 +372,24 @@ class TalanCrawler(BaseCrawler):
         return published, m["time"], store
 
     def _is_chain_url(self, url: str) -> bool:
-        """True when the URL is HTTPS on the chain's own exact host."""
+        """True when the URL is HTTPS on the chain's own exact host, with
+        no userinfo and no port other than the default HTTPS port (443).
+
+        A userinfo (`user[:pass]@`) or a non-default port (`:8443`) would
+        make the crawler connect to an unexpected service even on the
+        chain's own host (Luna FIX, PR #466); `:443` is the default HTTPS
+        port and stays accepted, as does no port at all."""
         parts = urlparse(url)
         host = (parts.hostname or "").lower()
-        return parts.scheme == "https" and host in self.ALLOWED_HOSTS
+        if parts.scheme != "https" or host not in self.ALLOWED_HOSTS:
+            return False
+        if parts.username is not None or parts.password is not None:
+            return False
+        try:
+            port = parts.port
+        except ValueError:  # a malformed port is not the default port
+            return False
+        return port in (None, 443)
 
     # -- crawl ---------------------------------------------------------------
 
@@ -439,15 +463,40 @@ class TalanCrawler(BaseCrawler):
         # too (the Čakovec pattern): the price column is row-optional in
         # the parser, so a None price would otherwise slip past the
         # zero-price check.
-        price = self.parse_price(row.get("maloprodajna_cijena"), required=False)
+        # The row keys arrive in the chain's original casing: parse_csv
+        # calls this before parse_csv_row lowercases, while check_columns
+        # compares case-folded. Look the price column up case-insensitively
+        # so a header change in casing cannot silently drop every row.
+        price_value = next(
+            (v for k, v in row.items() if k and k.lower() == "maloprodajna_cijena"),
+            None,
+        )
+        price = self.parse_price(price_value, required=False)
         if price is None:
-            logger.warning(
-                f"Row has no valid price, skipping: {row.get('maloprodajna_cijena')!r}"
-            )
+            logger.warning(f"Row has no valid price, skipping: {price_value!r}")
             return False
-        if price == 0:
+        if price <= 0:
+            # Zero or negative: not for sale (the Skupnjak pattern).
             return False
         return True
+
+    def parse_csv_row(self, row: dict) -> Product:
+        """Parse one CSV row, applying the barcode preference.
+
+        The base spec list matches barcode columns on presence, not value:
+        if the chain ever populates ``ean_barkod`` while leaving ``barkod``
+        blank, the presence rule would stop at the blank column and never
+        read the EAN. A populated ``ean_barkod`` wins, else ``barkod`` (the
+        Istarske/Skupnjak/Zadar pattern).
+        """
+        data = dict(row)
+        ean = next(
+            (v for k, v in row.items() if k and k.lower() == "ean_barkod"),
+            "",
+        )
+        if (ean or "").strip():
+            data["barkod"] = ean
+        return super().parse_csv_row(data)
 
     def fix_product_data(self, data: dict) -> dict:
         on_special = data.pop("on_special", None)
