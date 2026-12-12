@@ -134,6 +134,28 @@ Red-first: `test_slash_strip_applies_only_to_unit_price` failed at cc4f030a
 Full suite: 3926 passed, 472 skipped. `ruff check`, `ruff format --check`,
 `ty check`, `git diff --check` all clean.
 
+### Luna BLOCK round 3 (defensive currency-strip hardening)
+
+Luna's BLOCK on PR #505 at 07ff9b2c flagged the unit-price rewrite: splitting
+`689.40 €/L` at "/" leaves `689.40 €`, which *may* not parse as a number. The
+orchestrator verified this is a FALSE POSITIVE on parseability today — base.py
+`parse_price` is currency-aware (`replace("€","").replace("EUR","")`) and all
+730 live "/" rows carry the € symbol (0 lack it), so `689.40 €` parses to
+689.40 correctly. But Luna's suggested fix — extract the numeric prefix before
+the currency marker — is a valid defensive improvement, so the rewrite now
+strips the currency markers (€ / EUR) itself: the rewritten `CijenaZaJedinicuMjere`
+text is the number ALONE ("689.40"), no longer relying on the base's currency
+handling. The embedded-unit extraction (`split("/",1)[1]`) and the conflict-logging
+comparison are unchanged; `MaloprodajnaCijena`/`SidrenaCijena` passthrough and
+`iter_stores` are untouched.
+
+Red-first: `test_unit_price_rewrite_is_numeric_only` failed at 07ff9b2c
+(`assert '689.40 €' == '689.40'` — the rewritten text still carried the currency
+symbol; `evidence/ljsb-432/currency-strip-red.txt`, exit 1) and passes after the
+fix (`evidence/ljsb-432/currency-strip-green.txt`, exit 0). Target file: 35
+passed (was 34). Full suite: 3927 passed, 472 skipped. `ruff check`,
+`ruff format --check`, `ty check`, `git diff --check` all clean.
+
 ## Deviations
 
 - None from the guide. Two measured adaptations: the WAF browser-UA

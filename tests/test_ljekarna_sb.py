@@ -23,6 +23,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from lxml import etree  # type: ignore
 
 from crawler.cli.daily import EXPECTED
 from crawler.crawl import CRAWLERS, crawl_chain
@@ -271,6 +272,32 @@ def test_slash_strip_applies_only_to_unit_price():
     assert item.price == Decimal("34.47")
 
 
+def test_unit_price_rewrite_is_numeric_only():
+    """PR #505 Luna BLOCK (defensive hardening): the rewritten
+    CijenaZaJedinicuMjere text must be the number ALONE. Today the base's
+    €-stripping makes "689.40 €" parse correctly (measured 2026-12-12: all
+    730 live "/" rows carry the € symbol, 0 lack it), but relying on the
+    base's currency handling is fragile — the rewrite strips the currency
+    marker (€ / EUR) itself, so the rewritten text is numeric-only
+    regardless of the base's behaviour."""
+    crawler = make_crawler()
+    for currency in ("€", "EUR"):
+        row = article(
+            "X",
+            "0001176047",
+            "34.47",
+            JedinicaMjere="L",
+            CijenaZaJedinicuMjere=f"689.40 {currency}/L",
+        )
+        elem = etree.fromstring(xml_doc(row)).find("Artikl")
+        item = crawler.parse_xml_product(elem)
+        rewritten = elem.findtext("CijenaZaJedinicuMjere")
+        assert rewritten == "689.40"
+        assert currency not in rewritten
+        # The parsed product is unchanged: the numeric part still lands.
+        assert item.unit_price == Decimal("689.40")
+
+
 def test_invalid_ean_falls_back_to_barkod():
     """An invalid/empty EanBarkod falls back to the published Barkod."""
     crawler = make_crawler()
@@ -364,8 +391,6 @@ def test_wrong_root_raises():
 
 
 def test_truncated_xml_raises():
-    from lxml import etree  # type: ignore
-
     crawler = make_crawler()
     with pytest.raises((ValueError, etree.XMLSyntaxError)):
         crawler.parse_xml(b"<Cjenik><Artikl><NazivArtikla>x")

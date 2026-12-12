@@ -299,9 +299,17 @@ class LjekarnaSbCrawler(BaseCrawler):
             # only here: the base then parses the numeric part for unit_price.
             # MaloprodajnaCijena/SidrenaCijena keep passing through to
             # BaseCrawler.parse_price unchanged (PR #505 Luna FIX, finding 1).
+            # Defensive hardening (PR #505 Luna BLOCK): the currency markers
+            # (€ / EUR) are stripped here too, so the rewritten text is the
+            # number alone — the base's own €-stripping is no longer relied
+            # on. The embedded_unit extraction and the conflict comparison
+            # above are unchanged.
             unit_price_elems = elem.xpath("CijenaZaJedinicuMjere")
             if unit_price_elems:
-                unit_price_elems[0].text = unit_price_text.split("/", 1)[0].strip()
+                numeric_part = unit_price_text.split("/", 1)[0]
+                for marker in ("€", "EUR"):
+                    numeric_part = numeric_part.replace(marker, "")
+                unit_price_elems[0].text = numeric_part.strip()
 
         return super().parse_xml_product(elem)
 
