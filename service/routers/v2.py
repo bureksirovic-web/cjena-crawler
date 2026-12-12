@@ -2581,9 +2581,16 @@ def _search_match_sql(
         # PR #237 x gh/main merge: the projection scope consumes {offer}
         # (#237's _offer_as_of snapshot/tombstone lateral) and {stores}; main's
         # town-chain narrowing rides in the predicate + search_stores CTE above.
+        eligible_stores = stores
+        if basket_patterns is not None:
+            # Keep the projection index probes inside the listing's chain.
+            eligible_stores = (
+                "(SELECT scoped.store_ids FROM search_stores AS scoped "
+                "WHERE scoped.chain_id = cp.chain_id)"
+            )
         price_scope = _SEARCH_PRICE_SCOPE_SQL.format(
             offer=_offer_as_of(date),
-            stores=stores,
+            stores=eligible_stores,
             date=date,
             eff=_EFF.format(a="p"),
             unavailable=f"${len(args) + 3}",
