@@ -60,12 +60,18 @@ eaf93bed19afccdfdd269161c692b5343743e0c0:evidence/adapter-hocu-knjigu/cjenici_in
 
 # Verified false positive (2026-12-12, PR #470 / Ljekarna Rijeka adapter): the
 # generic-api-key rule matches a Google reCAPTCHA v2 sitekey captured verbatim
-# in saved snapshots of ljekarna-rijeka.hr's public price-list pages
-# (evidence committed in 4072684). A sitekey ships in every visitor's browser
-# by design (public client-side widget key, not a credential): it identifies
-# the site to Google's reCAPTCHA service and can only trigger a challenge — it
-# cannot read data or authenticate. Same shape as the InstrumentationKey
-# precedent above. Keep these commit- and line-scoped so any new match remains
-# a CI failure.
-4072684b70df22b9dc0ec8775c8df1ff24a65bb3:evidence/ljekarna-rijeka/index.html:generic-api-key:3050
-4072684b70df22b9dc0ec8775c8df1ff24a65bb3:evidence/ljekarna-rijeka/archive-cjenici.html:generic-api-key:2974
+# in saved snapshots of ljekarna-rijeka.hr's public price-list pages. A sitekey
+# ships in every visitor's browser by design (public client-side widget key, not
+# a credential): it identifies the site to Google's reCAPTCHA service and can
+# only trigger a challenge — it cannot read data or authenticate. Same shape as
+# the InstrumentationKey precedent above. Keep these commit- and line-scoped so
+# any new match remains a CI failure.
+#
+# Re-pin (2026-12-12): PR #470 was squash-merged as commit 5248c8f, which
+# superseded the pre-merge 4072684 pin. gitleaks fingerprints are commit-scoped,
+# so the old entries no longer matched the squashed commit and the two findings
+# resurfaced on main (gitleaks job RED, blocking the merge loop). This mirrors
+# the #373 / drain-trip-model re-pin above (61f543c -> 0f2b851). Same false
+# positive, re-anchored to the commit that actually landed on main.
+5248c8fac8ffb4bd233e2f1ce18a84e227a1ab99:evidence/ljekarna-rijeka/index.html:generic-api-key:3050
+5248c8fac8ffb4bd233e2f1ce18a84e227a1ab99:evidence/ljekarna-rijeka/archive-cjenici.html:generic-api-key:2974
