@@ -152,6 +152,30 @@ def test_optional_fields_variant():
     assert item.anchor_price_date == "2025-05-02"
 
 
+def test_rows_without_optional_unit_tag_parse_cleanly(caplog):
+    """PR #505 Luna FIX (finding 2): the unit tag is row-optional — most goods
+    carry none. A file whose rows lack JedinicaMjere must parse cleanly: every
+    row parses, the unit stays empty, and the missing-optional-column notice is
+    emitted ONCE per file (check_xml_columns inspects only the first element),
+    never as a per-row flood, and never breaks the crawl."""
+    crawler = make_crawler()
+    rows = [
+        article("X", "0001176047", "2.35"),
+        article("Y", "0001176048", "3.10"),
+        article("Z", "0001176049", "1.99"),
+    ]
+    with caplog.at_level(logging.WARNING):
+        items = crawler.parse_xml(xml_doc(*rows))
+    assert len(items) == 3
+    assert all(item.unit == "" for item in items)
+    # The notice is per FILE, not per row: one occurrence for three rows.
+    notices = [
+        r for r in caplog.records if "expected column(s) missing" in r.getMessage()
+    ]
+    assert len(notices) == 1
+    assert "JedinicaMjere" in notices[0].getMessage()
+
+
 def test_unit_price_mapped_from_combined_string():
     """A row WITH CijenaZaJedinicuMjere gets the numeric part mapped as
     unit_price (the published value is a combined "price unit" string, e.g.
