@@ -719,3 +719,96 @@ unchanged and passing.
 ### Blockers
 
 None.
+
+## Luna fix round 7 (coder-310-r3 hardening on head 1b5ae94d)
+
+### Binding finding (round 7, PR #473 / #310)
+
+`scripts/photo_store_chains.py` — the DNS guard approved a hostname if ANY
+resolved address was public, but the HTTP client may connect to a PRIVATE
+address in the same DNS response (SSRF via mixed A-record set; DNS-rebinding
+TOCTOU). Required: reject if ANY answer is non-global (fail-closed) AND pin
+the validated address for the connection so DNS cannot change between
+validation and fetch.
+
+### State at lane start
+
+The worktree was clean at 176b3aa at handoff, but a parallel flush landed
+during this lane's session: commit `1b5ae94d` (fix + report Round 7 section +
+`evidence/photo-chains-310/dns-rebind-{red,green}.txt`) already contained
+parts (a) and (b): the `any()` -> `all()` inversion with empty-list rejection,
+the `_VALIDATED_ADDRESSES` pin cache, and `PinnedIPTransport` (rewrites the
+request to the validated IP; keeps Host + TLS SNI on the original hostname
+via httpcore's `sni_hostname` extension — verified in httpcore 1.0.9 that
+`server_hostname` drives BOTH the SNI value and cert verification, so no cert
+check is skipped). This lane reviewed that diff and hardened it.
+
+### This lane's fix (three gaps found in review of 1b5ae94d)
+
+1. **IDN hostname pinning silently missed.** The guard records the hostname
+   from the URL string (unicode form, e.g. `čevapi.hr`), but
+   `str(httpx.URL)` is punycode-encoded (`xn--evapi-gya.hr`): an IDN host
+   approved by the guard was never found by the transport at connect time and
+   silently fell back to re-resolving — the exact TOCTOU the fix closes.
+   Fixed with `_pin_cache_key()` (IDNA ASCII form; idempotent for ASCII and
+   already-punycode hosts; `UnicodeError` falls back to the raw form, so an
+   unencodable host degrades to pass-through, never to a wrong pin). Both
+   guard and transport now use the same canonical key.
+2. **Out-of-range port crashed the transport.** httpx accepts ports that
+   `urlsplit` rejects (`:99999999` -> `ValueError: Port out of range`);
+   `parts.port` is now guarded and the request passes through unchanged.
+3. **Connection-pool fd leak.** `PinnedIPTransport` did not delegate
+   `close()` to its inner `httpx.HTTPTransport`; `Client.close()` calls
+   `transport.close()` (BaseTransport default is a no-op), so the inner pool
+   leaked sockets/file descriptors. Added `close()` delegation.
+
+### Tests (tests/test_photo_store_chains.py)
+
+New this lane:
+- `test_idn_hostname_approved_and_pinned_under_canonical_key` — guard records
+  the punycode key for an IDN host; transport finds it and rewrites to the
+  validated IP with Host/SNI on the ASCII hostname.
+- `test_pinned_transport_out_of_range_port_passes_through` — out-of-range
+  port does not crash; request passes through.
+
+Already in 1b5ae94d (kept green): `test_mixed_public_private_dns_response_is_rejected`
+(mixed A-record set rejected, both orders; all-public still approved),
+`test_mixed_dns_response_never_fetched` (mixed-hostname sitemap entry never
+requested), `test_guard_records_validated_address_for_pinning`,
+`test_pinned_transport_connects_to_validated_ip` (pinning proven: connection
+uses the validated IP, Host + SNI preserved, unvalidated hosts untouched),
+and the round-5 `test_dns_failure_rejects_and_resolver_injection` (DNS
+failure -> fail-closed reject with log; mixed assertion flipped True -> False).
+
+### Checks (all green, 2026-12-12)
+
+- `uv run --frozen pytest -q tests/test_photo_store_chains.py` -> **47 passed**
+  (41 baseline + 6 round-7 tests).
+- `uv run --frozen pytest -q tests/` (full suite) -> **3724 passed, 471
+  skipped, 0 failed** (253 s).
+- `uv run --frozen ruff check` -> All checks passed.
+- `uv run --frozen ruff format --check` (owned files) -> already formatted.
+- `uv run --frozen ty check` (owned files) -> All checks passed.
+- RED evidence: `evidence/photo-chains-310/dns-rebind-r3-red.txt` — the two
+  new tests fail against pre-hardening head 1b5ae94d (IDN pin miss; port
+  ValueError). GREEN: `evidence/photo-chains-310/dns-rebind-r3-green.txt`.
+
+### Residual gaps (documented)
+
+- The pin cache records the FIRST validated address per hostname and reuses
+  it for later requests in the same run. That is the anti-rebinding guarantee
+  (the connect target is always an address validated as public at guard
+  time), but if a cloud host reassigns a validated public IP to an internal
+  target mid-run, the run keeps connecting to the old (public-validated) IP
+  until restart. Single-run script; negligible; no action.
+- `is_fetchable_public_url` re-resolves on each call (guard is called up to
+  three times per URL: sitemap filter, run recheck, LocatorHttp validator);
+  each approval refreshes the pin entry. Correct-but-slightly-wasteful; not
+  worth a cache layer in a one-shot runner.
+- Pinning is wired only into the production `LocatorHttp` in `main()`
+  (`transport=PinnedIPTransport()`); test transports are MockTransport and
+  pinning is exercised by the dedicated transport test above.
+
+### Blockers
+
+None.

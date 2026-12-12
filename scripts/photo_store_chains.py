@@ -296,7 +296,7 @@ def is_fetchable_public_url(url: str, *, resolver=None) -> bool:
             return False
         if not all(_is_global_addr(a) for a in addresses):
             return False
-        _VALIDATED_ADDRESSES[host] = addresses[0]
+        _VALIDATED_ADDRESSES[_pin_cache_key(host)] = addresses[0]
         return True
     return addr.is_global
 
@@ -305,9 +305,29 @@ def is_fetchable_public_url(url: str, *, resolver=None) -> bool:
 #: (Luna VERDICT FIX, DNS-rebinding round 7, PR #473 / #310). A hostname is
 #: recorded only when ALL its resolved addresses are globally routable;
 #: :class:`PinnedIPTransport` then connects to the recorded IP instead of
-#: re-resolving the hostname. Bounded by the number of distinct hosts in a
-#: run; single-threaded script, no locking needed.
+#: re-resolving the hostname. The key is the IDNA ASCII form of the
+#: hostname (:func:`_pin_cache_key`) so guard and transport agree on one
+#: canonical key for IDN hosts. Bounded by the number of distinct hosts in
+#: a run; single-threaded script, no locking needed.
 _VALIDATED_ADDRESSES: dict[str, str] = {}
+
+
+def _pin_cache_key(host: str) -> str:
+    """IDNA ASCII (punycode) form of ``host`` — the canonical pin-cache key.
+
+    The guard records hostnames from URL strings, where an IDN host keeps
+    its unicode form, while ``str(httpx.URL)`` is punycode-encoded: without
+    normalization an IDN hostname approved by the guard would not be found
+    at connect time and would silently fall back to re-resolving (the
+    TOCTOU this fix closes). The IDNA form is idempotent — plain-ASCII and
+    already-punycode hosts map to themselves — so both sides agree on one
+    key. A host the codec rejects (unencodable characters) falls back to
+    the raw form: pinning degrades to pass-through for it (still guarded
+    by the all-global rejection rule), never to a wrong pin."""
+    try:
+        return host.encode("idna").decode("ascii")
+    except UnicodeError:
+        return host
 
 
 class PinnedIPTransport(httpx.BaseTransport):
@@ -325,20 +345,32 @@ class PinnedIPTransport(httpx.BaseTransport):
     the server still sees the right virtual host and the certificate is
     verified against the hostname, not the IP. Hostnames without a
     recorded validation (IP literals, unvalidated hosts) pass through
-    unchanged."""
+    unchanged. The pin-cache key is the IDNA ASCII form of the hostname
+    (:func:`_pin_cache_key`) so guard and transport agree on one canonical
+    key for IDN hosts."""
 
     def __init__(self, inner: httpx.BaseTransport | None = None) -> None:
         self._inner = inner if inner is not None else httpx.HTTPTransport()
 
+    def close(self) -> None:
+        """Close the inner transport (and its connection pool)."""
+        self._inner.close()
+
     def handle_request(self, request: httpx.Request) -> httpx.Response:
-        host = (urlsplit(str(request.url)).hostname or "").rstrip(".")
-        pinned_ip = _VALIDATED_ADDRESSES.get(host) if host else None
+        parts = urlsplit(str(request.url))
+        host = (parts.hostname or "").rstrip(".")
+        pinned_ip = _VALIDATED_ADDRESSES.get(_pin_cache_key(host)) if host else None
         if pinned_ip is None:
             return self._inner.handle_request(request)
-        parts = urlsplit(str(request.url))
+        try:
+            port = parts.port
+        except ValueError:
+            # A port httpx accepts but urlsplit rejects (out of 0-65535):
+            # fall back to pass-through rather than crash the run.
+            return self._inner.handle_request(request)
         # IPv6 literals must be bracketed in a URL host component.
         host_literal = f"[{pinned_ip}]" if ":" in pinned_ip else pinned_ip
-        netloc = f"{host_literal}:{parts.port}" if parts.port else host_literal
+        netloc = f"{host_literal}:{port}" if port else host_literal
         request.url = httpx.URL(
             urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
         )

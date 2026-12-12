@@ -54,11 +54,14 @@ Coverage map (ticket acceptance criteria):
 * SSRF guard round 7 (Luna VERDICT FIX, DNS rebinding, PR #473 / #310): a
   mixed public+private DNS response is REJECTED (any non-global address
   fails the hostname) and an approved hostname is PINNED to its validated
-  address at connection time (Host + TLS SNI preserved)
+  address at connection time (Host + TLS SNI preserved; IDN hosts pinned
+  under one canonical IDNA key; out-of-range ports pass through)
                                   -> test_mixed_public_private_dns_response_is_rejected /
                                      test_mixed_dns_response_never_fetched /
                                      test_guard_records_validated_address_for_pinning /
-                                     test_pinned_transport_connects_to_validated_ip
+                                     test_pinned_transport_connects_to_validated_ip /
+                                     test_idn_hostname_approved_and_pinned_under_canonical_key /
+                                     test_pinned_transport_out_of_range_port_passes_through
 * live pages carry NO JSON-LD Product block (Luna finding, PR #473):
   sku + image must come from the live inline shape
                                   -> test_live_fixture_extracts_sku_and_image /
@@ -1384,6 +1387,64 @@ def test_pinned_transport_connects_to_validated_ip():
     third = recorded[2]
     assert str(third.url) == "https://other.example/z"
     assert "sni_hostname" not in third.extensions
+
+
+def test_idn_hostname_approved_and_pinned_under_canonical_key():
+    """(e) IDN hostnames are approved and pinned under ONE canonical (IDNA
+    ASCII) key: the guard records the punycode form even though the URL
+    string carries the unicode form, and PinnedIPTransport — which sees the
+    punycode URL httpx hands it — finds the pin and rewrites to the
+    validated IP (Host stays on the hostname's ASCII form)."""
+    from scripts import photo_store_chains as chains
+
+    chains._VALIDATED_ADDRESSES.clear()
+    url = "https://čevapi.hr/x"
+    assert (
+        chains.is_fetchable_public_url(url, resolver=lambda host: ["93.184.216.34"])
+        is True
+    )
+    # Recorded under the IDNA ASCII key, not the unicode form.
+    assert chains._VALIDATED_ADDRESSES["xn--evapi-gya.hr"] == "93.184.216.34"
+
+    recorded: list[httpx.Request] = []
+
+    def inner_handler(request: httpx.Request) -> httpx.Response:
+        recorded.append(request)
+        return httpx.Response(200, text="ok")
+
+    transport = chains.PinnedIPTransport(inner=httpx.MockTransport(inner_handler))
+    client = httpx.Client(transport=transport)
+    client.get(url)  # unicode input; httpx hands the transport the punycode URL
+    client.close()
+
+    assert len(recorded) == 1
+    assert str(recorded[0].url).startswith("https://93.184.216.34/x")
+    assert recorded[0].headers["Host"] == "xn--evapi-gya.hr"
+    assert recorded[0].extensions["sni_hostname"] == "xn--evapi-gya.hr"
+
+
+def test_pinned_transport_out_of_range_port_passes_through():
+    """A port httpx accepts but urlsplit rejects (out of 0-65535) must not
+    crash the pinned transport: the request passes through unchanged."""
+    from scripts import photo_store_chains as chains
+
+    recorded: list[httpx.Request] = []
+
+    def inner_handler(request: httpx.Request) -> httpx.Response:
+        recorded.append(request)
+        return httpx.Response(200, text="ok")
+
+    transport = chains.PinnedIPTransport(inner=httpx.MockTransport(inner_handler))
+    chains._VALIDATED_ADDRESSES.clear()
+    chains._VALIDATED_ADDRESSES["weird.example"] = "93.184.216.34"
+
+    client = httpx.Client(transport=transport)
+    client.get("https://weird.example:99999999/z")
+    client.close()
+
+    assert len(recorded) == 1
+    assert str(recorded[0].url) == "https://weird.example:99999999/z"
+    assert "sni_hostname" not in recorded[0].extensions
 
 
 def test_malformed_sitemap_loc_is_skipped(tmp_path, capsys):
