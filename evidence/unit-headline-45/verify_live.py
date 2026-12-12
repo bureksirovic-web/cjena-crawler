@@ -69,6 +69,17 @@ def _require_db(argv: list[str]) -> str:
     db: str | None = None
     for a in argv:
         if a == "--allow-live":
+            if allow_live:
+                # Luna FIX on PR #412 (head b5b0cdb): mirrors the
+                # live_demo.py fix (head 6a4dd37) — a repeated opt-in flag is
+                # ambiguous; reject it like any other extra argument (fail
+                # closed, exit 2).
+                print(
+                    f"FATAL: --allow-live given twice: duplicate opt-in flags "
+                    f"are ambiguous (pass it at most once).\n{USAGE}",
+                    file=sys.stderr,
+                )
+                raise SystemExit(2)
             allow_live = True
         elif a in ("-h", "--help"):
             print(USAGE)

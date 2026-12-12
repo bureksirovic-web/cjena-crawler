@@ -67,7 +67,10 @@ Luna FIX round on PR #412 (head 6a4dd37), two findings:
     probe on 6a4dd37: ``dbname=cjena host=evil.example`` was accepted while
     libpq would connect to evil.example), so it is refused fail-closed;
 20. ``--allow-live`` given twice -> SystemExit 2 (a duplicate opt-in flag is
-    ambiguous; the contract rejects unknown/extra arguments).
+    ambiguous; the contract rejects unknown/extra arguments);
+21. ``verify_live.py`` mirrors ``live_demo.py`` (Luna FIX on PR #412, head
+    b5b0cdb): ``--allow-live`` given twice -> SystemExit 2 (duplicate opt-in
+    rejected), and a SINGLE ``--allow-live`` still proceeds (no regression).
 
 All tests are offline: the credential decryption and the connection are
 monkeypatched, so the suite never touches the live ``cjena`` database.
@@ -676,3 +679,36 @@ def test_live_demo_duplicate_allow_live_exits_2(monkeypatch, capsys):
     err = capsys.readouterr().err
     assert "FATAL" in err
     assert "--allow-live" in err
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX on PR #412 (head b5b0cdb): verify_live.py was explicitly out of
+# scope in the round that fixed live_demo.py's duplicate --allow-live (finding
+# 20 above) and was flagged in the PR comment; Luna now requires the same
+# contract here. Both scripts must reject a repeated --allow-live identically.
+# ---------------------------------------------------------------------------
+
+
+def test_verify_live_duplicate_allow_live_exits_2(monkeypatch, capsys):
+    # RED-FIRST on b5b0cdb: the pre-fix flag simply overwrote itself, so
+    # `cjena --allow-live --allow-live` proceeded. A duplicate opt-in is
+    # ambiguous and must be rejected like any other extra argument: FATAL,
+    # exit 2, mirroring live_demo.py's fix (finding 20).
+    monkeypatch.setattr(
+        verify_live.subprocess,
+        "run",
+        lambda *a, **k: pytest.fail("cred decrypt ran despite duplicate flag"),
+    )
+    with pytest.raises(SystemExit) as exc:
+        verify_live.ro_dsn(["cjena", "--allow-live", "--allow-live"])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "FATAL" in err
+    assert "--allow-live" in err
+
+
+def test_verify_live_single_allow_live_still_accepted():
+    # No-regression pin: a SINGLE --allow-live against cjena is still accepted
+    # (the duplicate rejection must not regress the valid opt-in). Pure parse
+    # via _require_db: no credential decryption, no connection.
+    assert verify_live._require_db(["cjena", "--allow-live"]) == "cjena"
