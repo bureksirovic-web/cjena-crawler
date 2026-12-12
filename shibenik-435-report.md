@@ -192,7 +192,7 @@ after the first full run (#23, #643 pattern).
 | lint | `uv run ruff check .` | All checks passed | `gate-ruff-check.log` |
 | types | `uv run ty check` | All checks passed | `gate-ty.log` |
 | targeted | `uv run pytest -q tests/test_shibenik.py tests/test_registry.py` | 39 passed | `gate-targeted.log` |
-| full suite | `uv run pytest -q` | **3574 passed, 471 skipped** | `gate-full.log` |
+| full suite | `uv run pytest -q` | **3601 passed, 471 skipped** | `gate-full.log` |
 
 (All gate logs are from the final post-merge tree.)
 
@@ -245,4 +245,7 @@ Main moved once more (KRAPINA #441, `afda07a9`); that merge conflicted in
 CHANGELOG.md, daily.py, crawl.py and chain_categories.py — all parallel
 insertions, resolved keeping both entries, shibenik on top — and all six gates
 were re-run again green (full suite 3574 passed, 471 skipped); merge commit
-`de7307566040358d6896850fb215c4bd0ba7c6d4`.
+`de7307566040358d6896850fb215c4bd0ba7c6d4`. Main moved once more (MARUŠIĆ #447,
+`fce43e83`); same four parallel-insert conflicts, same resolution; all six
+gates re-run again green (full suite 3601 passed, 471 skipped; merge commit
+`51d7cde`).
