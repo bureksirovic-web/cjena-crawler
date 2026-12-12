@@ -1,0 +1,38 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________________ test_robots_fetch_failure_is_retryable ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7faced3c8d60>
+
+    def test_robots_fetch_failure_is_retryable(monkeypatch):
+        """Luna r1 for #435 (the vukovic pattern, PR #477): a transient
+        robots.txt fetch failure must not lock out later runs on the same
+        instance. The "loaded" flag is only set after a successful fetch and
+        parse, so the next _ensure_robots call re-attempts the fetch instead
+        of proceeding fail-open forever on a cached failure."""
+        crawler = SibenikCrawler()
+        attempts = []
+    
+        def fake_fetch(url, **kwargs):
+            if url.endswith("/robots.txt"):
+                attempts.append(url)
+                if len(attempts) == 1:
+                    raise OSError("connection refused")  # transient failure
+                return robots_ok()  # the retry succeeds
+            raise OSError(f"unexpected URL requested: {url}")
+    
+        monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    
+        # First call: transient failure -> fail-open (no exception raised,
+        # all requests proceed), but the flag stays False.
+        crawler._ensure_robots()
+>       assert crawler._robots_loaded is False
+E       assert True is False
+E        +  where True = <crawler.store.shibenik.SibenikCrawler object at 0x7faceed47e00>._robots_loaded
+
+tests/test_shibenik.py:471: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  crawler.store.shibenik:shibenik.py:213 shibenik: robots.txt unavailable, allowing all: connection refused
+=========================== short test summary info ============================
+FAILED tests/test_shibenik.py::test_robots_fetch_failure_is_retryable - asser...
+1 failed in 0.28s
