@@ -366,6 +366,18 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # (tokens 002/004/007/009/010/011/012) and exactly those are crawled.
     # Hand-update after the first full run (#23, #643 pattern).
     "dubrovnik": (7, 11_903, 39_003),
+    # Ljekarne Diabpharm (bureksirovic-web/necesrazbojnice-crawler#452).
+    # Measured on the live site 2026-12-12
+    # (evidence/diabpharm/live-measurement.txt): the one shared CSV
+    # (https://ljekarne-diabpharm.hr/?sidrena_cijena_file=csv) downloaded
+    # once and parsed with 15 products, all EUR and priced; 2 verified
+    # retail stores (dugi-dol, knin) each carry the shared list, so 30
+    # price rows. The census's third Zagreb row (Hodlova 2) is the
+    # company's registered office (sjedište), not a retail unit, and
+    # fails closed (#93); geocoding evidence in
+    # evidence/diabpharm/geocoding.md. Hand-update after the first
+    # full run (#23, #643 pattern).
+    "diabpharm": (2, 15, 30),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
