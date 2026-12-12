@@ -223,9 +223,11 @@ class LepesCrawler(BaseCrawler):
 
         Only https links on the chain's own host whose file name matches
         PRICE_FILE_PATTERN with a ROBA (goods) type are considered; USLUGE
-        (services) files, http:// links, off-host links and other documents
-        are skipped. Per branch, the newest file published on or before the
-        wanted date wins (date and time from the file name).
+        (services) files, http:// links, off-host links, other documents
+        and links whose date digits are not a real calendar date (skipped
+        with a warning, crawler#448 finding) are skipped. Per branch, the
+        newest file published on or before the wanted date wins (date and
+        time from the file name).
 
         Args:
             html: The index page content.
@@ -256,11 +258,25 @@ class LepesCrawler(BaseCrawler):
             if m.group("type").upper() != "ROBA":
                 # Services lists are not goods prices.
                 continue
-            published = datetime.date(
-                int(m.group("date")[:4]),
-                int(m.group("date")[4:6]),
-                int(m.group("date")[6:8]),
-            )
+            try:
+                published = datetime.date(
+                    int(m.group("date")[:4]),
+                    int(m.group("date")[4:6]),
+                    int(m.group("date")[6:8]),
+                )
+            except ValueError:
+                # Luna finding (crawler#448, PR #467): the pattern matches
+                # any 8 digits, but not every 8-digit string is a real
+                # calendar date (e.g. month 13). One bad link is skipped
+                # with a warning — the same fail-soft style the sibling
+                # adapters use for bad rows — so the chain's other valid
+                # files are still selected. If nothing valid remains, the
+                # ValueError below still marks the chain incomplete.
+                logger.warning(
+                    f"{self.CHAIN}: skipping {file_name!r}: "
+                    f"invalid date {m.group('date')}"
+                )
+                continue
             if published > date:
                 continue
             branch = m.group("branch")

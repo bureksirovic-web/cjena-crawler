@@ -255,6 +255,39 @@ def test_get_index_page_without_recognized_links_raises():
         )
 
 
+def test_get_index_page_skips_links_with_invalid_dates():
+    crawler = LepesCrawler()
+    # Luna finding (crawler#448, PR #467): the file-name pattern matches any
+    # 8 digits, but not every 8-digit string is a real calendar date. One
+    # link whose date digits are invalid (month 13) must be skipped with a
+    # warning; the chain's other valid files are still selected, so the
+    # chain is not marked incomplete because of a single bad link.
+    html = (
+        "<html><body><ul>"
+        '<li><a href="/UserDocsImages/Webcjenici/70300524887_X_101_ROBA_001_20261340_0815.CSV">Bad date</a></li>'
+        '<li><a href="/UserDocsImages/Webcjenici/88888_X_101_ROBA_001_20261209_0900.csv">Good date</a></li>'
+        "</ul></body></html>"
+    )
+    entries = crawler.get_index_page(html, datetime.date(2026, 12, 10))
+    assert [(url, branch, published) for url, branch, published in entries] == [
+        (
+            "https://ljekarne-lepes.hr/UserDocsImages/Webcjenici/"
+            "88888_X_101_ROBA_001_20261209_0900.csv",
+            "88888",
+            datetime.date(2026, 12, 9),
+        ),
+    ]
+    # When EVERY link carries an invalid date, nothing valid remains and the
+    # index still marks the chain incomplete (ValueError, as before).
+    with pytest.raises(ValueError):
+        crawler.get_index_page(
+            "<html><body><ul>"
+            '<li><a href="/UserDocsImages/Webcjenici/70300524887_X_101_ROBA_001_20261340_0815.CSV">Bad date</a></li>'
+            "</ul></body></html>",
+            datetime.date(2026, 12, 10),
+        )
+
+
 def test_get_index_downloads_the_cjenik_page(monkeypatch):
     crawler = LepesCrawler()
     fetched = []
