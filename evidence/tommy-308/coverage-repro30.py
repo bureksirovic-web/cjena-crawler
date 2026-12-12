@@ -1,4 +1,5 @@
 import sys
+
 sys.path.insert(0, ".")
 from pathlib import Path
 from crawler.store.photo_store import PhotoStore
@@ -16,7 +17,9 @@ try:
         http, cache_path=ROOT / "trusted_barcodes.json"
     )
     print(f"register: {len(trusted)}", flush=True)
-    c = tommy_photos.crawl(http, store, pages, index=lambda r: len(r), trusted_barcodes=trusted)
+    c = tommy_photos.crawl(
+        http, store, pages, index=lambda r: len(r), trusted_barcodes=trusted
+    )
     print(
         f"pages={c.pages} eligible={c.eligible} with_gtin={c.with_gtin} "
         f"with_image={c.with_image} sku_resolved={c.sku_resolved} "
