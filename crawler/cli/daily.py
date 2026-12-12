@@ -247,6 +247,19 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # two "Brodska ljekarna" mobile lists share the Centar address); all 9
     # are crawled. Hand-update after the first full run (#23, #643 pattern).
     "zadar": (9, 7_350, 26_345),
+    # Ljekarne Jagatić (bureksirovic-web/necesrazbojnice-crawler#434).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/jagatic-434/scratch_counts_output.txt): all 10 branch CSVs
+    # linked by the /cjenik page downloaded and parsed (74,180 rows, every
+    # row carries a price, 0 dropped; each branch publishes the same
+    # 7,418-row catalog). products counts distinct sifra (7,417) since
+    # ChainWriter dedupes by product_id (one duplicate sifra, C039337).
+    # The census lists 10 pharmacy rows but one is a duplicate
+    # sjedište/jedinica pair (A.Mihanovića 1 ×2 → 9 distinct addresses),
+    # and the page publishes 10 physical branches (Bedenica has no census
+    # row); all 10 are crawled. Hand-update after the first full run (#23,
+    # #643 pattern).
+    "jagatic": (10, 7_417, 74_180),
     # Ljekarna Rijeka (bureksirovic-web/necesrazbojnice-crawler#440).
     # Full-chain counts measured on the live site 2026-12-12
     # (evidence/rijeka-440/scratch_counts_output.txt): all 6 branch XML
@@ -258,6 +271,17 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # no feed); all 6 are crawled. Hand-update after the first full run
     # (#23, #643 pattern).
     "ljekarna_rijeka": (6, 36_846, 111_810),
+    # Ljekarne Vuković (bureksirovic-web/necesrazbojnice-crawler#444).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/vukovic-444/scratch_counts_output.txt): both verified
+    # priced branch files (makarska.csv 5,363 rows, tucepi.csv 2,631 rows)
+    # downloaded and parsed (7,994 price rows, every row carries a valid
+    # positive price, 0 dropped); products counts distinct product_id
+    # (5,711) since ChainWriter dedupes by product_id. The census lists 4
+    # pharmacy rows for the chain but exactly two branches have verified
+    # price lists; exactly those two are crawled. Hand-update after the
+    # first full run (#23, #643 pattern).
+    "vukovic": (2, 5_711, 7_994),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.

@@ -1,0 +1,12 @@
+requested date: 2026-12-12
+P-43: rows=7418 name='BEDENICA'
+311054501: rows=7418 name='SESVETE - Bjelovarska 48b'
+356530604: rows=7418 name='LOVREČAN (IVANEC)'
+360330606: rows=7418 name='SESVETE - Kraljevečki Novaki'
+000000001: rows=7418 name='ZAGREB - Srednjaci'
+369530608: rows=7418 name='SESVETE - Trakošćanska 28'
+306130602: rows=7418 name='ZAGREB - Dubec'
+380930609: rows=7418 name='GORNJA RIJEKA'
+396830609: rows=7418 name='KARLOVAC'
+344030601: rows=7418 name='BELOVAR (SESVETE)'
+n_stores=10 n_products(distinct sifra)=7417 n_prices(rows kept)=74180
