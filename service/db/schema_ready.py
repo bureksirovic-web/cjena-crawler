@@ -83,6 +83,12 @@ REQUIRED_TABLES: tuple[str, ...] = (
     # before the operator applies the migration) is reported not-current so
     # the gap fails loud instead of silently serving an empty product_info.
     "product_info",
+    # issue #388 (epic #306 item 2): stored product photos, one row per
+    # (ean, source). Same fail-loud rule as product_info: a database
+    # WITHOUT it (e.g. prod before the operator applies
+    # service/db/migrations/2026-12-11_product_photo.sql) is reported
+    # not-current instead of silently serving an empty photo index.
+    "product_photo",
 )
 
 # Columns psql.sql adds with ALTER TABLE ... ADD COLUMN IF NOT EXISTS. The

@@ -1,0 +1,6 @@
+FAILED tests/test_photo_store.py::test_photo_api_thumb_stays_off_after_later_chain_fetch
+FAILED tests/test_photo_store.py::test_find_stored_thumb_prefers_off_source
+FAILED tests/test_photo_store.py::test_decompression_bomb_raises_photo_store_error
+FAILED tests/test_photo_store.py::test_fetch_best_falls_past_decompression_bomb_candidate
+FAILED tests/test_photo_store.py::test_explicit_pixel_limit_enforced_even_when_pillow_allows
+5 failed, 30 deselected, 1 warning in 4.69s

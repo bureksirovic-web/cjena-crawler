@@ -1,0 +1,142 @@
+FFFFFF                                                                   [100%]
+=================================== FAILURES ===================================
+___________ test_off_licence_missing_metadata_never_claims_cc_by_sa ____________
+
+    def test_off_licence_missing_metadata_never_claims_cc_by_sa():
+        """Missing licence metadata -> an unknown/unconfirmed value, never a
+        CC-BY-SA claim (round 9: the old fallback labelled these CC-BY-SA)."""
+        from crawler.store.photo_store import off_licence_from_metadata
+    
+        for missing in (None, ""):
+            lic = off_licence_from_metadata(missing)
+>           assert "CC-BY-SA" not in lic, (
+                f"missing metadata still labelled CC-BY-SA: {lic!r}"
+            )
+E           AssertionError: missing metadata still labelled CC-BY-SA: 'CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data'
+E           assert 'CC-BY-SA' not in 'CC-BY-SA (O...cts.org/data'
+E             
+E             'CC-BY-SA' is contained here:
+E               CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data
+E             ? ++++++++
+
+tests/test_photo_store.py:1222: AssertionError
+__________ test_off_licence_unparsable_metadata_never_claims_cc_by_sa __________
+
+    def test_off_licence_unparsable_metadata_never_claims_cc_by_sa():
+        """Unparsable licence metadata -> the same unknown/unconfirmed value,
+        never a CC-BY-SA claim."""
+        from crawler.store.photo_store import off_licence_from_metadata
+    
+        lic = off_licence_from_metadata("https://example.com/whatever")
+>       assert "CC-BY-SA" not in lic, (
+            f"unparsable metadata still labelled CC-BY-SA: {lic!r}"
+        )
+E       AssertionError: unparsable metadata still labelled CC-BY-SA: 'CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data'
+E       assert 'CC-BY-SA' not in 'CC-BY-SA (O...cts.org/data'
+E         
+E         'CC-BY-SA' is contained here:
+E           CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data
+E         ? ++++++++
+
+tests/test_photo_store.py:1236: AssertionError
+____________ test_off_licence_other_named_licence_uses_actual_value ____________
+
+    def test_off_licence_other_named_licence_uses_actual_value():
+        """Metadata naming a DIFFERENT licence (CC-BY 4.0 here) must carry that
+        ACTUAL licence — not be relabelled CC-BY-SA (round 9)."""
+        from crawler.store.photo_store import off_licence_from_metadata
+    
+        url = "https://creativecommons.org/licenses/by/4.0/"
+        lic = off_licence_from_metadata(url)
+>       assert "CC-BY-SA" not in lic, f"CC-BY 4.0 metadata labelled CC-BY-SA: {lic!r}"
+E       AssertionError: CC-BY 4.0 metadata labelled CC-BY-SA: 'CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data'
+E       assert 'CC-BY-SA' not in 'CC-BY-SA (O...cts.org/data'
+E         
+E         'CC-BY-SA' is contained here:
+E           CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data
+E         ? ++++++++
+
+tests/test_photo_store.py:1251: AssertionError
+__________________ test_license_for_off_never_claims_cc_by_sa __________________
+
+    def test_license_for_off_never_claims_cc_by_sa():
+        """license_for(OFF) with no resolved attribution must not claim
+        CC-BY-SA (it backs the X-Photo-Licence fallback and fetch's default)."""
+        from crawler.store.photo_store import license_for
+    
+        lic = license_for(OFF_SOURCE)
+>       assert "CC-BY-SA" not in lic, f"license_for(OFF) claims CC-BY-SA: {lic!r}"
+E       AssertionError: license_for(OFF) claims CC-BY-SA: 'CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data'
+E       assert 'CC-BY-SA' not in 'CC-BY-SA (O...cts.org/data'
+E         
+E         'CC-BY-SA' is contained here:
+E           CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data
+E         ? ++++++++
+
+tests/test_photo_store.py:1262: AssertionError
+___________ test_fetch_default_licence_for_off_never_claims_cc_by_sa ___________
+
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-9k25c0yu/test_fetch_default_licence_for0')
+
+    def test_fetch_default_licence_for_off_never_claims_cc_by_sa(tmp_path):
+        """fetch() without a resolved licence must not record a CC-BY-SA claim
+        on the photo (the value lands in product_photo.licence)."""
+        routes = {"https://safe.example/x.png": _png_bytes()}
+        store = _store(tmp_path, _mock_transport(routes))
+        rec = store.fetch(EAN, OFF_SOURCE, "https://safe.example/x.png")
+>       assert "CC-BY-SA" not in rec.licence, (
+            f"default licence claims CC-BY-SA: {rec.licence!r}"
+        )
+E       AssertionError: default licence claims CC-BY-SA: 'CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data'
+E       assert 'CC-BY-SA' not in 'CC-BY-SA (O...cts.org/data'
+E         
+E         'CC-BY-SA' is contained here:
+E           CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data
+E         ? ++++++++
+
+tests/test_photo_store.py:1272: AssertionError
+_____ test_photo_api_licence_header_never_claims_cc_by_sa_when_unconfirmed _____
+
+api_client = <starlette.testclient.TestClient object at 0x7f3150d038c0>
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-9k25c0yu/test_photo_api_licence_header_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f31524dd350>
+
+    def test_photo_api_licence_header_never_claims_cc_by_sa_when_unconfirmed(
+        api_client, tmp_path, monkeypatch
+    ):
+        """X-Photo-Licence for a row with no resolved licence must not claim
+        CC-BY-SA — unconfirmed attribution is served visibly as unconfirmed."""
+        import service.routers.v2 as v2mod
+    
+        _seed_thumb(tmp_path, EAN)
+        monkeypatch.setattr(v2mod, "_v2db", lambda: _StubPhotoDB(""))  # row, no licence
+        r = api_client.get(f"/v2/products/{EAN}/photo", params={"size": "thumb"})
+        assert r.status_code == 200, r.text
+        header = r.headers.get("x-photo-licence", "")
+>       assert "CC-BY-SA" not in header, (
+            f"unconfirmed attribution served as CC-BY-SA: {header!r}"
+        )
+E       AssertionError: unconfirmed attribution served as CC-BY-SA: 'CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data'
+E       assert 'CC-BY-SA' not in 'CC-BY-SA (O...cts.org/data'
+E         
+E         'CC-BY-SA' is contained here:
+E           CC-BY-SA (Open Food Facts); see https://world.openfoodfacts.org/data
+E         ? ++++++++
+
+tests/test_photo_store.py:1292: AssertionError
+------------------------------ Captured log setup ------------------------------
+WARNING  service.routers.v2:v2.py:263 CJENA_SSR_CLIENT_IP_SECRET is not set: signed SSR client-IP proofs are disabled, so loopback SSR calls share the public per-IP budget (V2_RATE_LIMIT_PER_MIN) instead of the dedicated SSR bucket (V2_SSR_RATE_LIMIT_PER_MIN). Set the secret to enable it.
+=============================== warnings summary ===============================
+tests/test_photo_store.py::test_photo_api_licence_header_never_claims_cc_by_sa_when_unconfirmed
+  /home/tomi/worktrees/necesrazbojnice-crawler/photo-store-388/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_photo_store.py::test_off_licence_missing_metadata_never_claims_cc_by_sa
+FAILED tests/test_photo_store.py::test_off_licence_unparsable_metadata_never_claims_cc_by_sa
+FAILED tests/test_photo_store.py::test_off_licence_other_named_licence_uses_actual_value
+FAILED tests/test_photo_store.py::test_license_for_off_never_claims_cc_by_sa
+FAILED tests/test_photo_store.py::test_fetch_default_licence_for_off_never_claims_cc_by_sa
+FAILED tests/test_photo_store.py::test_photo_api_licence_header_never_claims_cc_by_sa_when_unconfirmed
+6 failed, 57 deselected, 1 warning in 1.52s
