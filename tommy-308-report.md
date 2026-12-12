@@ -19,6 +19,12 @@ feature could not populate photos. Fixed by resolving each page's SKU against
 a trusted source (Tommy's own price-list barcode register) before download;
 see "Luna fix round 2" below.
 
+**Fix round 3 (PR #484):** Luna returned VERDICT: FIX on `3b93bb3` — JSON-LD
+`image` URLs were fetched without a host/public-IP check (SSRF: a page
+response could make the crawler request internal services). Fixed with an SSRF
+gate on every request (approved HTTPS hosts + public addresses, redirect
+targets validated hop by hop); see "Luna fix round 3" below.
+
 ## What was built
 
 `scripts/tommy_photos.py` — crawler that, for every Tommy product page:
@@ -51,7 +57,7 @@ is cached under the photo root with a 7-day TTL). Exit 1 on gate failure,
 
 ## Tests
 
-`tests/test_tommy_photos.py` — 25 tests, all passing, covering the exact test
+`tests/test_tommy_photos.py` — 32 tests, all passing, covering the exact test
 contract plus every reviewer edge case:
 
 - contract test (`test_three_pages_store_only_valid_tommy_photo`):
@@ -80,7 +86,12 @@ contract plus every reviewer edge case:
   sku in register but failing `canonical_ean` is skipped; the register loader
   reads the price tables (off-host table refs never fetched), honors a fresh
   cache with zero network, falls back to a stale cache on fetch failure, and
-  returns the empty set when the source is unavailable.
+  returns the empty set when the source is unavailable;
+- **Luna fix-round-3 SSRF regressions** (see below): private/loopback/link-local
+  and non-approved-host `image` URLs are rejected and never fetched; an
+  approved-host image IS fetched; redirects to private/off-host targets are
+  blocked hop by hop while legitimate same-host redirects still work; unit
+  coverage for the `_is_public_host` / `_is_approved_url` helpers.
 
 Fixtures `tests/fixtures/tommy_photos/{present,missing,malformed}.html` exactly
 per spec.
@@ -88,7 +99,7 @@ per spec.
 ## Proving commands (all green)
 
 - `uv run --frozen pytest -q tests/test_tommy_photos.py tests/test_photo_store.py tests/test_locator.py`
-  → **122 passed, 1 skipped**
+  → **129 passed, 1 skipped**
 - `uv run --frozen ruff check` → **All checks passed!**
 - `uv run --frozen ruff format --check scripts/tommy_photos.py tests/test_tommy_photos.py`
   → **2 files already formatted**
@@ -160,6 +171,7 @@ allowlist):**
 
 ```
 - Add `scripts/tommy_photos.py`: Tommy product-photo crawler (JSON-LD GTIN fields only + image, exact-match EAN gate, sitemap host allowlist, resumable staging writes) for #308.
+- fix(#308): reject non-public JSON-LD image URLs incl. private/loopback/link-local and non-approved hosts; redirect targets validated hop by hop (SSRF gate, Luna fix round 3).
 ```
 
 ## Deviations from the original decisions (documented, all forced by live-site facts)
@@ -276,6 +288,50 @@ and returns the empty set when the source is unavailable.
 **Live impact:** see "Live smoke" below — the stratified run now stores
 photos via the resolved sku, with the coverage gate evaluated on real
 counters.
+
+## Luna fix round 3 (PR #484, verdict FIX on `3b93bb3`)
+
+**Finding.** JSON-LD `image` URLs were fetched without a host or public-IP
+check, so a page response could make the crawler request internal services
+(SSRF). The same applies to HTTP redirect targets. The existing `_is_tommy_url`
+host allowlist covered sitemap/product URLs but not the image path.
+
+**Fix (`scripts/tommy_photos.py` only).**
+
+- `APPROVED_HOSTS` = `{www.tommy.hr, spiza.tommy.hr}` — the hosts the live
+  fetch logs show pages/sitemap and images actually served from (images from
+  the chain's `spiza.tommy.hr` media cache). Anything else — sibling hosts,
+  plain HTTP, private/loopback/link-local literals — is rejected.
+- `_is_public_host(host)`: rejects literal private/loopback/link-local/
+  unspecified/reserved IP addresses (via `ipaddress`) and `localhost`. DNS
+  names are governed by the host allowlist.
+- `_is_approved_url(url, hosts)`: single implementation behind every host
+  check — HTTPS + exact approved host (case-insensitive) + public address.
+  `_is_tommy_url` and `_is_price_api_url` now delegate to it (no duplicated
+  logic).
+- `TommySafeHttp(LocatorHttp)`: overrides `get` (fail-fast on the initial URL)
+  and `_fetch` (the single chokepoint every LocatorHttp request passes
+  through — the initial URL, each redirect hop, and `robots.txt` incl. the
+  robots file's own redirects). Rejections raise `LocatorBlocked` BEFORE any
+  request, so callers already treat them as "skip, never count as stored".
+  `main()` now constructs `TommySafeHttp`.
+
+**Documented limitation (not fabricated):** DNS names that RESOLVE to a private
+address (DNS rebinding) are out of scope — resolving every name would add a
+live DNS lookup to every fetch, and the approved hosts are chain-controlled.
+IP literals and `localhost` are covered.
+
+**Regression tests (7 added; all existing tests green):** private/loopback/
+link-local `image` URLs rejected and never fetched; non-approved-host image
+rejected; approved-host image fetched and stored; redirect to a private IP
+blocked hop by hop; redirect to an off-host target blocked; legitimate
+same-host redirect still followed; unit coverage of the helpers.
+
+**Live probe:** the production `TommySafeHttp` path against the live site
+fetched only approved hosts (`www.tommy.hr`, `spiza.tommy.hr`) and stored
+photos normally (8/10 mainstream pages; zero fetch/store errors) — the gate
+does not over-block legitimate Tommy images. Evidence:
+`evidence/tommy-308/ssrf-gate-probe.log`.
 
 ## Blockers
 

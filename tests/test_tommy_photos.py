@@ -903,3 +903,233 @@ def test_load_trusted_barcodes_empty_set_when_source_unavailable():
     http = _price_api_http(requested, listing_fail=True)
     barcodes = tommy_photos.load_trusted_barcodes(http)
     assert barcodes == set()
+
+
+# ---------------------------------------------------------------------------
+# Luna fix round 3 (PR #484): SSRF gate on JSON-LD image URLs and redirects.
+# A page response can make the crawler request arbitrary URLs through its
+# ``image`` field and through HTTP redirects; only HTTPS on an approved
+# Tommy host with a public address may ever be fetched.
+# ---------------------------------------------------------------------------
+
+
+def _ssrf_http(
+    requested: list[str],
+    pages: dict[str, str],
+    images: dict[str, bytes],
+    redirects: dict[str, tuple[int, str]] | None = None,
+):
+    """TommySafeHttp over a recording handler. Every request URL is
+    appended to ``requested``; redirects are served as the given
+    (status, Location). The bad image URLs ARE served here, so a
+    regression that removed the gate would fetch and store them — the
+    assertions below then fail, proving the test guards the finding."""
+    from scripts import tommy_photos
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        requested.append(url)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if redirects and url in redirects:
+            status, location = redirects[url]
+            return httpx.Response(status, headers={"Location": location})
+        if url in pages:
+            return httpx.Response(200, text=pages[url])
+        if url in images:
+            return httpx.Response(200, content=images[url])
+        return httpx.Response(404, text="not found")
+
+    return tommy_photos.TommySafeHttp(
+        log_path=None,
+        transport=httpx.MockTransport(handler),
+        min_interval=0,
+    )
+
+
+def test_public_host_and_approved_url_helpers():
+    """Unit coverage for the SSRF address/allowlist helpers."""
+    from scripts import tommy_photos as tp
+
+    # Literal private / loopback / link-local / unspecified addresses
+    # are rejected by the address check.
+    for host in [
+        "127.0.0.1",
+        "127.5.5.5",
+        "10.0.0.1",
+        "192.168.1.5",
+        "172.16.0.1",
+        "169.254.1.1",
+        "0.0.0.0",
+        "::1",
+        "fe80::1",
+        "localhost",
+    ]:
+        assert tp._is_public_host(host) is False, host
+    # Public DNS names and public IPs pass the address check.
+    assert tp._is_public_host("www.tommy.hr") is True
+    assert tp._is_public_host("spiza.tommy.hr") is True
+    assert tp._is_public_host("8.8.8.8") is True
+
+    # The URL gate requires HTTPS + an approved host + a public address.
+    approved = tp.APPROVED_HOSTS
+    assert tp._is_approved_url("https://www.tommy.hr/a.jpg", approved)
+    assert tp._is_approved_url("https://spiza.tommy.hr/m/a.jpg", approved)
+    assert not tp._is_approved_url("http://www.tommy.hr/a.jpg", approved)
+    assert not tp._is_approved_url("https://other-host/a.jpg", approved)
+    assert not tp._is_approved_url("https://cdn.example/a.jpg", approved)
+    assert not tp._is_approved_url("http://127.0.0.1/x.jpg", approved)
+    assert not tp._is_approved_url("https://192.168.1.5/y.jpg", approved)
+    assert not tp._is_approved_url("https://169.254.1.1/z.jpg", approved)
+    assert not tp._is_approved_url("https://localhost/x.jpg", approved)
+
+
+def test_ssrf_private_loopback_link_local_images_rejected(tmp_path):
+    """JSON-LD ``image`` URLs pointing at private/loopback/link-local
+    addresses (or plain HTTP) are rejected and NEVER fetched — no
+    download, no staging row, no wrong-EAN attachment."""
+    from scripts import tommy_photos
+
+    bad_urls = [
+        "http://127.0.0.1/x.jpg",  # loopback over plain HTTP
+        "https://192.168.1.5/y.jpg",  # RFC1918 private
+        "https://169.254.1.1/z.jpg",  # link-local
+    ]
+    for i, bad in enumerate(bad_urls):
+        requested: list[str] = []
+        page_url = f"https://www.tommy.hr/proizvodi/ssrf{i}"
+        payload = f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":"{bad}"}}'
+        # Serve the bad image so a regression (gate removed) would fetch
+        # and store it; the gate must stop it before any request.
+        http = _ssrf_http(
+            requested, {page_url: _page_with_jsonld(payload)}, {bad: _jpeg_bytes()}
+        )
+        store = PhotoStore(root=tmp_path / f"ssrf{i}", http=http, allow_tmp_root=True)
+        index = _RecordingIndex()
+        counters = tommy_photos.crawl(http, store, [page_url], index=index)
+        assert counters.pages == 1
+        assert counters.stored == 0
+        assert counters.store_errors == 1  # rejected, counted apart
+        assert index.upserts == []
+        assert bad not in requested  # never fetched, not even robots.txt
+        store.close()
+
+
+def test_ssrf_non_tommy_host_image_rejected(tmp_path):
+    """A valid-HTTPS image on a host OUTSIDE the approved Tommy hosts
+    (e.g. a CDN a page could name) is rejected and never fetched."""
+    from scripts import tommy_photos
+
+    requested: list[str] = []
+    cdn_image = "https://cdn.example/img.jpg"
+    page_url = "https://www.tommy.hr/proizvodi/cdn"
+    payload = f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":"{cdn_image}"}}'
+    http = _ssrf_http(
+        requested, {page_url: _page_with_jsonld(payload)}, {cdn_image: _jpeg_bytes()}
+    )
+    store = PhotoStore(root=tmp_path / "cdn", http=http, allow_tmp_root=True)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(http, store, [page_url], index=index)
+    assert counters.stored == 0
+    assert index.upserts == []
+    assert cdn_image not in requested
+    store.close()
+
+
+def test_ssrf_approved_host_image_is_fetched_and_stored(tmp_path):
+    """The positive leg: a valid HTTPS image on an approved Tommy host
+    (the real live image host) IS fetched and stored — the gate does not
+    over-block legitimate images."""
+    from scripts import tommy_photos
+
+    requested: list[str] = []
+    image = "https://spiza.tommy.hr/media/cache/ok.jpg"
+    page_url = "https://www.tommy.hr/proizvodi/ok"
+    payload = f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":"{image}"}}'
+    http = _ssrf_http(
+        requested, {page_url: _page_with_jsonld(payload)}, {image: _jpeg_bytes()}
+    )
+    store = PhotoStore(root=tmp_path / "ok", http=http, allow_tmp_root=True)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(http, store, [page_url], index=index)
+    assert counters.stored == 1
+    assert index.upserts == [(VALID_EAN, "tommy", image, CHAIN_LICENCE)]
+    assert image in requested  # it WAS fetched
+    store.close()
+
+
+def test_ssrf_redirect_to_private_ip_is_blocked(tmp_path):
+    """A redirect from an approved host to a private IP is validated hop
+    by hop: the private target is blocked BEFORE it is fetched."""
+    from scripts import tommy_photos
+
+    requested: list[str] = []
+    redir_from = "https://www.tommy.hr/redir.jpg"
+    redir_to = "https://192.168.1.5/evil.jpg"
+    page_url = "https://www.tommy.hr/proizvodi/redir"
+    payload = f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":"{redir_from}"}}'
+    http = _ssrf_http(
+        requested,
+        {page_url: _page_with_jsonld(payload)},
+        {redir_from: _jpeg_bytes(), redir_to: _jpeg_bytes()},
+        redirects={redir_from: (302, redir_to)},
+    )
+    store = PhotoStore(root=tmp_path / "redir", http=http, allow_tmp_root=True)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(http, store, [page_url], index=index)
+    assert counters.stored == 0  # blocked at the hop
+    assert index.upserts == []
+    assert redir_to not in requested  # private target never fetched
+    store.close()
+
+
+def test_ssrf_redirect_to_off_host_is_blocked(tmp_path):
+    """A redirect from an approved host to a NON-approved host is blocked
+    before the off-host target is fetched."""
+    from scripts import tommy_photos
+
+    requested: list[str] = []
+    redir_from = "https://www.tommy.hr/redir2.jpg"
+    redir_to = "https://elsewhere.example/x.jpg"
+    page_url = "https://www.tommy.hr/proizvodi/redir2"
+    payload = f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":"{redir_from}"}}'
+    http = _ssrf_http(
+        requested,
+        {page_url: _page_with_jsonld(payload)},
+        {redir_from: _jpeg_bytes(), redir_to: _jpeg_bytes()},
+        redirects={redir_from: (302, redir_to)},
+    )
+    store = PhotoStore(root=tmp_path / "redir2", http=http, allow_tmp_root=True)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(http, store, [page_url], index=index)
+    assert counters.stored == 0
+    assert index.upserts == []
+    assert redir_to not in requested
+    store.close()
+
+
+def test_ssrf_legitimate_same_host_redirect_still_works(tmp_path):
+    """An approved-host redirect to another approved-host URL is followed
+    normally — the gate validates hops without over-blocking."""
+    from scripts import tommy_photos
+
+    requested: list[str] = []
+    redir_from = "https://www.tommy.hr/redir3.jpg"
+    redir_to = "https://www.tommy.hr/real3.jpg"
+    page_url = "https://www.tommy.hr/proizvodi/redir3"
+    payload = f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":"{redir_from}"}}'
+    http = _ssrf_http(
+        requested,
+        {page_url: _page_with_jsonld(payload)},
+        {redir_from: _jpeg_bytes(), redir_to: _jpeg_bytes()},
+        redirects={redir_from: (302, redir_to)},
+    )
+    store = PhotoStore(root=tmp_path / "redir3", http=http, allow_tmp_root=True)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(http, store, [page_url], index=index)
+    assert counters.stored == 1  # legitimate redirect followed
+    # source_url records the URL the PAGE published (the JSON-LD image
+    # URL), not the redirect target — consistent with round-1 behavior.
+    assert index.upserts == [(VALID_EAN, "tommy", redir_from, CHAIN_LICENCE)]
+    assert redir_to in requested  # the redirect target WAS fetched
+    store.close()

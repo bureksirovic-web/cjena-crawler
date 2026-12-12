@@ -47,6 +47,12 @@ Safety (same constraints as scripts/photo_store_dryrun.py):
 * Resumability: PhotoStore caches by sha256 under PHOTO_ROOT and never
   re-downloads a photo already on disk; progress appends to
   PHOTO_ROOT/progress.jsonl.
+* SSRF gate (Luna fix round 3): a page response can make the crawler
+  request arbitrary URLs through its JSON-LD ``image`` field and through
+  HTTP redirects. Every request goes through TommySafeHttp, which
+  rejects (before any request) any URL that is not HTTPS on an approved
+  Tommy host with a public address — private, loopback and link-local
+  literals included — and validates redirect targets hop by hop.
 
 Usage:
     uv run python scripts/tommy_photos.py --limit 50 --dry-db
@@ -63,6 +69,7 @@ import argparse
 import asyncio
 import csv
 import datetime as dt
+import ipaddress
 import io
 import json
 import sys
@@ -78,8 +85,13 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 import asyncpg  # noqa: E402
+import httpx  # noqa: E402
 
-from crawler.store.locator import LocatorError, LocatorHttp  # noqa: E402
+from crawler.store.locator import (  # noqa: E402
+    LocatorBlocked,
+    LocatorError,
+    LocatorHttp,
+)
 from crawler.store.photo_store import (  # noqa: E402
     PRODUCT_PHOTO_DDL,
     PHOTO_UPSERT_SQL,
@@ -112,6 +124,14 @@ PRICE_API_BASE_URL = "https://spiza.tommy.hr/api/v2"
 PRICE_API_HOST = "spiza.tommy.hr"
 PRICE_TABLES_PATH = "/shop/store-prices-tables"
 
+#: Every host this crawler may fetch from (SSRF gate, Luna fix round 3):
+#: the shop host (sitemap, product pages, product images) and the chain
+#: price API (barcode register + its image media cache — the hosts the
+#: live fetch logs show images actually served from). Anything else —
+#: sibling hosts, plain HTTP, private/loopback/link-local addresses —
+#: is rejected before any request is made.
+APPROVED_HOSTS = frozenset({TOMMY_HOST, PRICE_API_HOST})
+
 #: Pagination cap for the price-table listing (bound the fetch effort).
 MAX_PRICE_TABLE_PAGES = 10
 
@@ -133,6 +153,86 @@ MIN_COVERAGE = 0.80
 #: ``canonical_ean`` gate (check digit, restricted, all-zero) BEFORE
 #: any download.
 _GTIN_KEYS = ("gtin13", "gtin14", "gtin12", "gtin")
+
+
+# ---------------------------------------------------------------------------
+# SSRF gate: approved hosts + public addresses (Luna fix round 3)
+# ---------------------------------------------------------------------------
+
+
+def _is_public_host(host: str) -> bool:
+    """False when ``host`` is a literal private/loopback/link-local address.
+
+    Product pages are untrusted input, so a JSON-LD ``image`` URL (or a
+    redirect hop) could name an internal service. IP literals are
+    checked with :mod:`ipaddress`; ``localhost`` counts as loopback.
+    DNS names are governed by the host allowlist (:func:`_is_approved_url`)
+    — resolving every name to an address would add a live DNS lookup to
+    every fetch, and the approved hosts are chain-controlled. (A DNS
+    name that RESOLVES to a private address — DNS rebinding — is
+    therefore out of scope; documented in tommy-308-report.md.)
+    """
+    if not host:
+        return False
+    if host.lower() == "localhost":
+        return False
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return True  # a DNS name: the allowlist governs it
+    return not (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_unspecified
+        or ip.is_reserved
+    )
+
+
+def _is_approved_url(url: str, hosts: frozenset[str]) -> bool:
+    """True when ``url`` is HTTPS, on one of ``hosts`` (exact,
+    case-insensitive) and not a private/loopback/link-local address.
+    Single implementation behind every host check in this module."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    return parts.scheme == "https" and host in hosts and _is_public_host(host)
+
+
+class TommySafeHttp(LocatorHttp):
+    """LocatorHttp with an SSRF gate on EVERY request (Luna fix round 3).
+
+    A page response can make the crawler request arbitrary URLs through
+    its JSON-LD ``image`` field and through HTTP redirects. This client
+    rejects, before any request is made, any URL that is not HTTPS on an
+    approved Tommy host with a non-private address — private, loopback
+    and link-local literals included.
+
+    Every request in :class:`LocatorHttp` goes through :meth:`_fetch`
+    (the initial URL, each redirect hop, ``robots.txt`` and the robots
+    file's own redirects), so overriding :meth:`_fetch` validates
+    redirect targets too; :meth:`get` re-checks the initial URL for a
+    fail-fast, clearly-worded error. Rejections raise
+    :class:`LocatorBlocked`, which callers already treat as "skip this
+    URL, never count it as stored".
+    """
+
+    def _ssrf_reject(self, url: str) -> None:
+        if not _is_approved_url(url, APPROVED_HOSTS):
+            raise LocatorBlocked(
+                f"{url}: outside the approved Tommy hosts "
+                f"({', '.join(sorted(APPROVED_HOSTS))}) or not a public "
+                "HTTPS address (SSRF gate)"
+            )
+
+    def get(self, url: str) -> httpx.Response:
+        self._ssrf_reject(url)
+        return super().get(url)
+
+    def _fetch(self, url: str, method: str = "GET") -> httpx.Response:
+        # The single chokepoint: initial URL, every redirect hop, and
+        # robots.txt (including the robots file's own redirects).
+        self._ssrf_reject(url)
+        return super()._fetch(url, method)
 
 
 # ---------------------------------------------------------------------------
@@ -362,10 +462,10 @@ def _is_tommy_url(url: str) -> bool:
     outside ``https://www.tommy.hr`` is ever fetched — not a sibling
     host, not plain HTTP (which could reach internal services). Host
     comparison is exact and case-insensitive (DNS is case-insensitive);
-    the scheme must be ``https``.
+    the scheme must be ``https``. Delegates to the shared
+    :func:`_is_approved_url` (Luna fix round 3).
     """
-    parts = urlsplit(url)
-    return parts.scheme == "https" and (parts.hostname or "").lower() == TOMMY_HOST
+    return _is_approved_url(url, frozenset({TOMMY_HOST}))
 
 
 def _is_product_url(url: str) -> bool:
@@ -461,9 +561,9 @@ def discover_pages(http: LocatorHttp) -> list[str]:
 def _is_price_api_url(url: str) -> bool:
     """True when ``url`` is an HTTPS URL on the exact Tommy price-API
     host (``spiza.tommy.hr``). Same allowlist discipline as the sitemap
-    host check: nothing off-host or plain-HTTP is ever fetched."""
-    parts = urlsplit(url)
-    return parts.scheme == "https" and (parts.hostname or "").lower() == PRICE_API_HOST
+    host check: nothing off-host or plain-HTTP is ever fetched. Delegates
+    to the shared :func:`_is_approved_url` (Luna fix round 3)."""
+    return _is_approved_url(url, frozenset({PRICE_API_HOST}))
 
 
 def _price_table_urls(listing: object) -> list[str]:
@@ -815,10 +915,14 @@ def main() -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
 
-    # One shared LocatorHttp for sitemap, product pages and image
-    # downloads (issue #308 decision 1): robots + throttle + retries in
-    # exactly one place.
-    http = LocatorHttp(log_path=_REPO_ROOT / "evidence" / "tommy-308" / "fetch-log.txt")
+    # One shared client for sitemap, product pages, the barcode register
+    # and image downloads (issue #308 decision 1): robots + throttle +
+    # retries in exactly one place. TommySafeHttp adds the SSRF gate
+    # (Luna fix round 3): only HTTPS on an approved Tommy host with a
+    # public address is ever fetched.
+    http = TommySafeHttp(
+        log_path=_REPO_ROOT / "evidence" / "tommy-308" / "fetch-log.txt"
+    )
     store = PhotoStore(root=root, http=http)
 
     def index(records: list[PhotoRecord]) -> int:
