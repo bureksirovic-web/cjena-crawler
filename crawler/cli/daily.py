@@ -359,6 +359,7 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "dubrovnik": (7, 11_903, 39_003),
 }
 
+# Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 
 LOG_FORMAT = "%(asctime)s:%(name)s:%(levelname)s:%(message)s"
