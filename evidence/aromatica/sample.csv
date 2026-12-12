@@ -1,0 +1,4 @@
+﻿id;vrsta;naziv;sku;marka;url;jedinica_mjere;cijena_jedinice_mjere;maloprodajna_cijena;naziv_posebnog_oblika;sidrena_cijena;sidrena_datum;barkod;dostupnost
+3425;proizvod;Šampon sa sumporom - 260 ml (PET);1659;;https://www.aromatica.hr/kategorije-proizvoda/njega-tijela/samponi/sampon-sa-sumporom/?attribute_pa_pakiranje=260ml;;;10,90;;10,90;2.5.2025.;;dostupno
+3439;proizvod;Šampon za jačanje i rast - 250 ml (staklo);556;;https://www.aromatica.hr/kategorije-proizvoda/njega-tijela/samponi/sampon-za-jacanje-i-rast/?attribute_pa_pakiranje=250ml;;;9,80;;9,80;2.5.2025.;;nedostupno
+3440;proizvod;Šampon za jačanje i rast - 260 ml (PET);873;;https://www.aromatica.hr/kategorije-proizvoda/njega-tijela/samponi/sampon-za-jacanje-i-rast/?attribute_pa_pakiranje=260ml;;;9,80;;9,60;2.5.2025.;;dostupno
