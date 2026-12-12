@@ -119,8 +119,12 @@ CHAIN_CATEGORIES: dict[str, str] = {
     "jagatic": "pharmacy",
     "ljekarna_rijeka": "pharmacy",
     "vukovic": "pharmacy",
+    "shibenik": "pharmacy",
+    "marusic": "pharmacy",
     "krapina": "pharmacy",
     "krizevci": "pharmacy",
+    "salus": "pharmacy",
+    "dubrovnik": "pharmacy",
     # Ljekarne Diabpharm (bureksirovic-web/necesrazbojnice-crawler#452):
     # one shared CSV for all retail units; the census's third Zagreb row
     # (Hodlova 2) is the company's registered office and fails closed.

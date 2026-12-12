@@ -1,0 +1,95 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+____________________ test_robots_fetch_failure_is_retryable ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f69fef643e0>
+
+    def test_robots_fetch_failure_is_retryable(monkeypatch):
+        """Issue #481 (S2 robustness): a failed robots.txt fetch must not lock
+        out later runs. The first run proceeds without rules (the site was
+        unreachable) and leaves the loaded flag unset; the second run on the
+        same instance re-attempts robots.txt and must honour a Disallow rule
+        that appeared in the meantime — not proceed unchecked (the vukovic
+        pattern from PR #477, "Luna r1")."""
+        crawler = make_crawler()
+        robots_url = "https://ljekarna-zadar.hr/robots.txt"
+        csv_text = VAROS_CSV_FILE.read_text(encoding="utf-8").splitlines()
+        csv_text = "\n".join(csv_text[:4]) + "\n"
+        pages = {
+            ZadarCrawler.INDEX_URL: table_html(
+                row_html(
+                    "Varoš", "Borelli 1, Zadar", "/cjenik/feed/proizvodi-051-latest.csv"
+                )
+            ),
+            VAROS_URL: csv_text,
+        }
+    
+        attempts = []
+    
+        def fake_fetch(url, **kwargs):
+            if url == robots_url:
+                attempts.append(url)
+                if len(attempts) == 1:
+                    raise OSError("connection refused")
+                return "User-agent: *\nDisallow: /\n"
+            return pages[url]
+    
+        monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+        day = datetime.date(2026, 12, 12)
+    
+        stores = list(crawler.iter_stores(day))
+        assert len(stores) == 1
+        assert crawler.blocked is False
+>       assert crawler._robots_loaded is False
+E       assert True is False
+E        +  where True = <crawler.store.zadar.ZadarCrawler object at 0x7f6a00977e00>._robots_loaded
+
+tests/test_zadar.py:474: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  crawler.store.zadar:zadar.py:419 zadar: robots.txt unavailable, allowing all: connection refused
+____________________ test_robots_fetch_failure_is_retryable ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f69fef64770>
+
+    def test_robots_fetch_failure_is_retryable(monkeypatch):
+        """Issue #481 (S2 robustness): a failed robots.txt fetch must not lock
+        out later runs. The first run proceeds without rules (the site was
+        unreachable) and leaves the loaded flag unset; the second run on the
+        same instance re-attempts robots.txt and must honour a Disallow rule
+        that appeared in the meantime — not proceed unchecked (the vukovic
+        pattern from PR #477, "Luna r1")."""
+        crawler = SkupnjakCrawler()
+        robots_url = "https://ljekarne-skupnjak.hr/robots.txt"
+        pages = {
+            SkupnjakCrawler.INDEX_URL: index_html(PJ02_URL),
+            PJ02_URL: FIXTURE.read_text(encoding="utf-8-sig"),
+        }
+    
+        attempts = []
+    
+        def fake_fetch(url, **kwargs):
+            if url == robots_url:
+                attempts.append(url)
+                if len(attempts) == 1:
+                    raise OSError("connection refused")
+                return "User-agent: *\nDisallow: /\n"
+            return pages[url]
+    
+        monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+        day = datetime.date(2026, 12, 12)
+    
+        stores = list(crawler.iter_stores(day))
+        assert len(stores) == 1
+        assert crawler.blocked is False
+>       assert crawler._robots_loaded is False
+E       assert True is False
+E        +  where True = <crawler.store.skupnjak.SkupnjakCrawler object at 0x7f6a00a3c050>._robots_loaded
+
+tests/test_skupnjak.py:407: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  crawler.store.skupnjak:skupnjak.py:200 skupnjak: robots.txt unavailable, allowing all: connection refused
+=========================== short test summary info ============================
+FAILED tests/test_zadar.py::test_robots_fetch_failure_is_retryable - assert T...
+FAILED tests/test_skupnjak.py::test_robots_fetch_failure_is_retryable - asser...
+2 failed in 0.34s
+EXIT=1

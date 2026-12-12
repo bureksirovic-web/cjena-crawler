@@ -1,0 +1,69 @@
+baseline: rc=0
+39 passed in 0.52s
+restored baseline: rc=0 39 passed in 0.51s
+
+=== mutation matrix ===
+KILLED    M1: keep_row price guard disabled (zero/missing price accepted)
+          tests: tests/test_dubrovnik.py::test_keep_row_guard_directly_pins_the_price_gate
+          detail: E       TypeError: '<=' not supported between instances of 'NoneType' and 'int'
+KILLED    M1b: keep_row zero-price branch disabled
+          tests: tests/test_dubrovnik.py::test_keep_row_guard_directly_pins_the_price_gate
+          detail: E       AssertionError: assert True is False
+KILLED    M2: unit_price mapped to another column (bazna_cijena)
+          tests: tests/test_dubrovnik.py::test_unit_price_column_is_read_not_fallen_back
+          detail: E       AssertionError: assert Decimal('9.99') == Decimal('0.55')
+KILLED    M3: host rejection disabled
+          tests: tests/test_dubrovnik.py::test_get_index_page_rejects_foreign_hosts_and_traversal
+          detail: E       AssertionError: assert [('https://ev...026, 12, 12))] == [('https://lj...026, 12, 12))]
+KILLED    M4: date filter disabled (post-date files accepted)
+          tests: tests/test_dubrovnik.py::test_get_index_page_skips_files_published_after_the_date
+          detail: E       AssertionError: assert [('https://lj...026, 12, 20))] == [('https://lj...026, 12, 12))]
+KILLED    M5: robots 5xx/429 fail-open
+          tests: tests/test_dubrovnik.py::test_robots_5xx_fails_closed
+          detail:         err = httpx.HTTPStatusError(
+KILLED    M6: robots 403 dropped from the fail-closed status set
+          tests: tests/test_dubrovnik.py::test_robots_403_blocks_the_chain
+          detail:         err = httpx.HTTPStatusError(
+KILLED    M6b: robots 403 (CrawlerBlocked from base) fail-open
+          tests: tests/test_dubrovnik.py::test_robots_base_crawler_blocked_fails_closed
+          detail: FAILED tests/test_dubrovnik.py::test_robots_base_crawler_blocked_fails_closed
+KILLED    M7: robots network error fail-open
+          tests: tests/test_dubrovnik.py::test_robots_network_error_fails_closed
+          detail: ____________________ test_robots_network_error_fails_closed ____________________
+KILLED    M8: barcode preference: invalid ean exported as-is
+          tests: tests/test_dubrovnik.py::test_invalid_ean_barkod_falls_back_to_valid_barkod
+          detail: E       AssertionError: assert 'dubrovnik:C000001' == '9900000000523'
+KILLED    M9: USE_CHAIN_ID_FOR_INVALID_GTIN disabled (invalid GTIN exported as-is)
+          tests: tests/test_dubrovnik.py::test_invalid_gtin_replaced_by_chain_code_in_fix
+          detail: E       AssertionError: assert '1234567890123' == 'dubrovnik:C000001'
+KILLED    M10: raw traversal check disabled
+          tests: tests/test_dubrovnik.py::test_raw_traversal_href_rejected_before_folding
+          detail:         the page carries no price lists (ValueError). The raw ".." is rejected
+KILLED    M11: branch download failure swallowed
+          tests: tests/test_dubrovnik.py::test_iter_stores_keeps_stores_yielded_before_a_failed_branch
+          detail:                 raise httpx.ConnectError("boom")
+KILLED    M12: empty store file accepted
+          tests: tests/test_dubrovnik.py::test_iter_stores_empty_file_marks_chain_incomplete
+          detail: FAILED tests/test_dubrovnik.py::test_iter_stores_empty_file_marks_chain_incomplete
+KILLED    M13: index failure swallowed
+          tests: tests/test_dubrovnik.py::test_iter_stores_index_failure_blocks
+          detail: ERROR    crawler.store.dubrovnik:dubrovnik.py:527 dubrovnik: index unusable for 2026-12-12: dubrovnik: no price-list links for 2026-12-12 in https://ljekarna-du
+KILLED    M14: impossible date accepted (month 13)
+          tests: tests/test_dubrovnik.py::test_file_pattern_rejects_services_and_foreign_shapes
+          detail: E       AssertionError: assert (datetime.date(2026, 1, 1), '0600', '002') is None
+KILLED    M15: services (USLUGE) files accepted
+          tests: tests/test_dubrovnik.py::test_file_pattern_rejects_services_and_foreign_shapes
+          detail: E       AssertionError: assert (datetime.date(2026, 12, 12), '0600', '002') is None
+KILLED    M16: registration removed (CRAWLERS entry)
+          tests: tests/test_dubrovnik.py::test_dubrovnik_registered_everywhere
+          detail: E       KeyError: 'dubrovnik'
+KILLED    M17: same-day time tie-break disabled (date-only comparison)
+          tests: tests/test_dubrovnik.py::test_get_index_page_time_breaks_same_day_tie
+          detail: E       AssertionError: assert [('https://lj...026, 11, 25))] == [('https://lj...026, 11, 25))]
+KILLED    M18: store keyed by (OIB, token) instead of token (former-OIB duplicate)
+          tests: tests/test_dubrovnik.py::test_get_index_page_former_oib_file_loses_to_current_oib_same_store
+          detail: E       AssertionError: assert [('https://lj...026, 12, 12))] == [('https://lj...026, 12, 12))]
+KILLED    M19: case-insensitive price lookup disabled
+          tests: tests/test_dubrovnik.py::test_keep_row_case_insensitive_price_lookup
+          detail: E       AssertionError: assert False is True
+mutants killed: 21/21
