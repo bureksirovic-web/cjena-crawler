@@ -73,10 +73,13 @@ or parse → `CrawlerBlocked` with `blocked` set, stores yielded before it kept
 `fetch_text` is overridden to fetch and cache each host's robots.txt once
 before the first request (locator.py:235–293 pattern, adapted to the base
 retry machinery): 404/4xx-except-429 → no rules, allow all (logged);
-429/5xx/network failure → fail closed (disallow all); 403 propagates as
-`CrawlerBlocked` (base block rule). A Disallow rule for the URL stops the
-chain with `CrawlerBlocked` + `blocked`. Throttling: `REQUEST_DELAY = 2.0`
-(≥ 1s as the issue asks) enforced per host by the base `_throttle`.
+429/5xx/network failure → fail closed (disallow all). A 403 is an upstream
+refusal: the base block rule (BLOCKED_STATUS) converts it to
+`CrawlerBlocked` before it can surface as an HTTPStatusError in the
+robots path, so the explicit 403/429 check there is defence in depth;
+either path fails closed. A Disallow rule for the URL stops the chain with
+`CrawlerBlocked` + `blocked`. Throttling: `REQUEST_DELAY = 2.0` (≥ 1s as
+the issue asks) enforced per host by the base `_throttle`.
 
 ### Registrations (additive, minimal)
 
