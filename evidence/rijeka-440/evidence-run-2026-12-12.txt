@@ -1,0 +1,22 @@
+Ljekarna Rijeka (ljekarna_rijeka) evidence run, 2026-12-12 (live fetch, 1.0 s delay)
+Index: https://ljekarna-rijeka.hr/cjenik/ — 6 branch files, all published 17.11.2026.
+Headquarters (census: Cambierieva bb, sjedište) publishes no feed; P-1 absent, never manufactured.
+
+Per-branch product counts (//Proizvod; Usluga under //Usluge excluded, as the adapter does):
+  P-2 Ljekarna Rijeka Cambierijeva 11   26889 products    6 services  9,781,176 bytes
+  P-3 Ljekarna Rijeka Zametska 44       19178 products    3 services  7,010,177 bytes
+  P-4 Ljekarna Rijeka T. Strižića 5     17186 products    3 services  6,283,798 bytes
+  P-5 Ljekarna Rijeka Vukovarska 96a    15339 products    2 services  5,616,905 bytes
+  P-6 Ljekarna Rijeka Istarska 6        16130 products    0 services  5,908,599 bytes
+  P-7 Ljekarna Rijeka Jušići 111        17088 products    0 services  6,233,314 bytes
+  TOTAL                                 111810 products   14 services
+
+Census reconciliation (pharmacies-20261211/pharmacies.csv rows 476-482):
+  published authoritative where they differ:
+    P-4 census "M.Albahari 7a"  vs published "T. Strižića 5" (Sušak) -> published wins
+    P-7 census place "Jurdani"  vs published city "Jušići"           -> published wins
+    P-5 census "Vukovarska 96"  vs published "Vukovarska 96a"        -> published wins
+  zipcodes from census (verified source): 51000 (five Rijeka branches), 51213 (Jušići).
+  lat/lon left blank per cakovec precedent and issue #93 (no invention); census
+  coordinates for Vukovarska 96 conflict with the Nominatim reference by ~2.5 km,
+  so geocoding is deferred to the enrichment geocoding pass.
