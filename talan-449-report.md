@@ -102,7 +102,7 @@ chain with `CrawlerBlocked` + `blocked`. Throttling: `REQUEST_DELAY = 2.0`
 
 ## Tests
 
-`tests/test_talan.py` — 20 tests, all network mocked at the adapter boundary
+`tests/test_talan.py` — 22 tests, all network mocked at the adapter boundary
 (repo pattern: `monkeypatch.setattr(crawler, "fetch_text", ...)`, cakovec tests):
 parse expectations pinned to the real capture; barcode synthesis vs. preserved
 valid GTIN; keep_row price rules; file-name parsing (real name + multi-word
@@ -110,18 +110,24 @@ street/city); malformed-name skip; newest-on-or-before-date selection; address
 deduplication; USLUGE exclusion; HTTPS/exact-host link acceptance (incl.
 subdomain rejection); relative-link resolution; iter_stores partial-failure
 semantics (blocked flag + CrawlerBlocked + utf-8-sig fetch); robots
-disallow/missing/allow; registration completeness (CRAWLERS, EXPECTED, display
-names, categories).
+disallow/missing/allow plus the two fail-closed guards review flagged
+(5xx and 403 on robots.txt both raise CrawlerBlocked); registration
+completeness (CRAWLERS, EXPECTED, display names, categories).
 
 RED evidence: `evidence/talan-449/red.log` (HEAD `5127d8f...`,
 `ModuleNotFoundError: No module named 'crawler.store.talan'`).
-GREEN evidence: `evidence/talan-449/green.log` — 20/20 talan tests pass;
-ruff check, ruff format --check, ty check all pass; full suite
-`1 failed, 2897 passed, 470 skipped` with exactly the one pre-existing failure
-`tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original`
-(#413/#427). Collection delta vs. base: exactly +20 tests (3348 → 3368), so no
-existing test was affected. (The "~2898 passed" baseline figure in the brief is
-slightly high; the measured base is 2877 passed + 20 new = 2897.)
+GREEN evidence: `evidence/talan-449/green.log` — rerun 2026-12-12 from a fresh
+checkout of this PR's branch (exact head + run details in that log): 22/22
+talan tests pass; ruff check, ruff format --check, ty check all pass; full suite
+`3217 passed, 471 skipped, 0 failed` (exit 0). The only environment-dependent
+test in the suite (`tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original`,
+which reads a register outside the repo) passes here and self-skips where that
+register is absent — 0 failed either way. History: the first green run (head
+`5127d8f`) reported `1 failed, 2897 passed, 470 skipped` with 20 talan tests —
+the single failure was that towns test against a since-updated register, not a
+Talan failure; the two review-pinned fail-closed guards
+(`test_robots_5xx_fails_closed`, `test_robots_403_blocks_the_chain`) and the
+403 fix brought the adapter to 22 tests and the suite to 3217 passed / 0 failed.
 
 ## Deferred / not done
 

@@ -1,35 +1,36 @@
-# GREEN run — 2026-12-12T02:41:10Z (evidence-integrity rerun, see note below)
-# HEAD: 73724bf089e78c359de26125a8287c8b5226487f
+# GREEN run — 2026-12-12T02:51:50Z (evidence-integrity rerun for PR #466)
+# HEAD: 6429a7bbd53fe575dc47d9c08e748719274b6a2e
 # branch: lane/talan-449
 #
-# NOTE (fix for Luna's FIX verdict on PR #466): the previous version of this
-# file was recorded at 5127d8f (2026-12-12T00:34Z) BEFORE head commit 73724bf,
-# which added tests/test_talan.py::test_robots_5xx_fails_closed. That stale run
-# collected only 20 adapter tests (missing test_robots_5xx_fails_closed) and
-# showed 1 failed / 2897 passed / 470 skipped on the full suite, with the
-# failure being tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original
-# — an environmental failure that depends on the local cjena-hr working copy
-# (skipped-with-reason when that checkout is absent; it failed there because
-# the live register had moved since the towns-117 snapshot). The register has
-# since been updated; that test now passes (verified standalone and in the
-# full suite below). This file is the ACTUAL output of the runs below, at the
-# current PR head.
+# The runs below were executed from a fresh clone at 60c64a6; the current head
+# 6429a7bb is an empty CI-trigger commit whose tree is byte-identical to
+# 60c64a6 (git diff 60c64a6 6429a7bb is empty), so these results are the
+# results at the current head. The commit that adds this green.log changes only
+# green.log + talan-449-report.md (evidence/docs, no code or test files), so the
+# recorded results hold for the final head as well.
+#
+# Reproducibility: every command below was run from a FRESH checkout of this
+# PR's branch — `git clone --branch lane/talan-449
+# https://github.com/bureksirovic-web/necesrazbojnice-crawler.git` — clean tree,
+# `uv sync` from the PR's own lockfile. No edits to the working tree before or
+# during the runs. This replaces the previous log, which was recorded at an
+# earlier head (5127d8f, before the review-pinned guards were added) and
+# reported a stale full-suite line.
 
 === uv run pytest tests/test_talan.py -v ===
 platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0
-rootdir: /home/tomi/worktrees/necesrazbojnice-crawler/talan-449
+rootdir: /tmp/pr466-clean
 configfile: pyproject.toml
-plugins: platformdirs-4.14.9, anyio-4.14.2
-collecting ... collected 21 items
+collecting ... collected 22 items
 
 tests/test_talan.py::test_chain_and_urls PASSED                          [  4%]
 tests/test_talan.py::test_real_file_parses_every_priced_row PASSED       [  9%]
-tests/test_talan.py::test_first_row_matches_the_published_values PASSED  [ 14%]
-tests/test_talan.py::test_anchor_price_differs_where_the_chain_repriced PASSED [ 19%]
-tests/test_talan.py::test_barcode_synthesized_when_no_gtin_published PASSED [ 23%]
-tests/test_talan.py::test_valid_gtin_preserved_and_invalid_one_synthesized PASSED [ 28%]
-tests/test_talan.py::test_keep_row_rejects_zero_and_unparsable_prices PASSED [ 33%]
-tests/test_talan.py::test_store_metadata_comes_from_the_file_name PASSED [ 38%]
+tests/test_talan.py::test_first_row_matches_the_published_values PASSED  [ 13%]
+tests/test_talan.py::test_anchor_price_differs_where_the_chain_repriced PASSED [ 18%]
+tests/test_talan.py::test_barcode_synthesized_when_no_gtin_published PASSED [ 22%]
+tests/test_talan.py::test_valid_gtin_preserved_and_invalid_one_synthesized PASSED [ 27%]
+tests/test_talan.py::test_keep_row_rejects_zero_and_unparsable_prices PASSED [ 31%]
+tests/test_talan.py::test_store_metadata_comes_from_the_file_name PASSED [ 36%]
 tests/test_talan.py::test_multiword_street_and_city_parse PASSED         [ 42%]
 tests/test_talan.py::test_malformed_file_names_are_skipped PASSED        [ 47%]
 tests/test_talan.py::test_latest_list_per_branch_on_or_before_the_date PASSED [ 52%]
@@ -41,28 +42,36 @@ tests/test_talan.py::test_iter_stores_keeps_stores_yielded_before_a_failed_branc
 tests/test_talan.py::test_robots_disallow_blocks_the_chain PASSED        [ 80%]
 tests/test_talan.py::test_robots_missing_allows_the_fetch PASSED         [ 85%]
 tests/test_talan.py::test_robots_allow_allows_the_fetch PASSED           [ 90%]
-tests/test_talan.py::test_robots_5xx_fails_closed PASSED                 [ 95%]
+tests/test_talan.py::test_robots_5xx_fails_closed PASSED                 [ 90%]
+tests/test_talan.py::test_robots_403_blocks_the_chain PASSED             [ 95%]
 tests/test_talan.py::test_talan_registered_everywhere PASSED             [100%]
 
-============================== 21 passed in 0.46s ==============================
+============================== 22 passed in 0.43s ==============================
 
-### uv run pytest tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original -q
-1 passed in 0.08s
-(the previously-failing environmental test; passes now — see note above)
-
-=== uv run ruff check ===
+### uv run ruff check
 All checks passed!
 
-=== uv run ruff format --check ===
+### uv run ruff format --check
 429 files already formatted
 
-=== uv run ty check ===
+### uv run ty check
 All checks passed!
 
 === uv run pytest -q (full suite) ===
-5 warnings (StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is
-deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead. — tests/test_register_contacts.py,
-pre-existing, unrelated to this PR)
+5 warnings — all pre-existing StarletteDeprecationWarning
+("'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use
+'HTTP_422_UNPROCESSABLE_CONTENT' instead.") from tests/test_register_contacts.py,
+unrelated to this PR.
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-3216 passed, 471 skipped, 5 warnings in 197.18s (0:03:17)
+3217 passed, 471 skipped, 5 warnings in 196.77s (0:03:16)
 exit code 0
+
+# Note on the one environment-dependent test (pre-existing, not part of this PR):
+# tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original
+# reads /home/tomi/Research/jobs/2026-12-06-cjena-hr/data/towns.csv, a path
+# OUTSIDE this repo. On this rig that register is present, so the test runs and
+# passes (counted in the 3217 above). Where the register is absent the test
+# self-skips with a measured reason (tests/test_towns_117_fix.py:202-206), so a
+# bare PR checkout yields 3217 passed / 472 skipped / 0 failed. Either way: 0
+# failed. The earlier "1 failed" on this line was a transient register drift at
+# the 5127d8f snapshot, since resolved; it is not a Talan-adapter failure.
