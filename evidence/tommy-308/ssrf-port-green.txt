@@ -1,0 +1,6 @@
+# Green proof, Luna FIX round 4 (cr#484, finding #1): the regression tests pass after the _is_approved_url fix
+# command: uv run --frozen pytest -q tests/test_tommy_photos.py::test_ssrf_userinfo_and_nondefault_port_rejected tests/test_tommy_photos.py::test_ssrf_userinfo_and_port_images_rejected
+
+..                                                                       [100%]
+2 passed in 0.13s
+pytest exit: 0

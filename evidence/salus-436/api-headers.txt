@@ -1,0 +1,18 @@
+HTTP/2 200 
+date: Sat, 12 Dec 2026 06:14:07 GMT
+content-type: application/octet-stream
+server: cloudflare
+x-request-id: 73b97f43c447420396e4ce13a43acb52
+content-disposition: attachment; filename*=UTF-8''04020846922_LJEKARNA-BERETINEC_TRG-HRVATSKIH-BRANITELJA-1-42201-BERETINEC_002_ROBA_001_20261211_0800.CSV; filename="04020846922_LJEKARNA-BERETINEC_TRG-HRVATSKIH-BRANITELJA-1-42201-BERETINEC_002_ROBA_001_20261211_0800.CSV"
+x-content-type-options: nosniff
+x-content-type-options: nosniff
+cache-control: no-store
+content-security-policy: sandbox; default-src 'none'
+x-frame-options: SAMEORIGIN
+x-xss-protection: 1; mode=block
+strict-transport-security: max-age=31536000
+cf-cache-status: DYNAMIC
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=SNFDDcWNA9InBRjA5zZHXKdlSI60WKbxmYkWvfNHv8sCjRneD89Lk%2Frxw9%2Ff9Z28aiJXKWVwmHD1peKwAF5i%2FXD1gOMeUdFw%2B%2F1uhcsRgntXpdzkTs5LWgbJBs9iGCwocW1B"}]}
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+cf-ray: a68a96492bd938d7-ZAG
+

@@ -1,0 +1,4 @@
+﻿naziv;sifra;marka;jedinica_mjere;cijena_za_jedinicu_mjere;maloprodajna_cijena;poseban_oblik_prodaje;naziv_posebnog_oblika_prodaje;sidrena_cijena;barkod;dostupnost
+"Suban Vidac biljka 40 g";C008056;Suban;kom;;5.57;ne;;5.65;;dostupno
+"DIETPHARM KALCIJ+C VITAMIN ŠUMEĆE TABLETE A 20";C007550;Dietpharm;kom;;9.97;ne;;9.97;;dostupno
+"NATURAL WEALTH OMEGA-3 NEURO KAPSULE A60";C008117;"Natural Wealth";kom

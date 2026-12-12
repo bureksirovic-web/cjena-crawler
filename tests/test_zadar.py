@@ -435,6 +435,55 @@ def test_robots_missing_allows_all(monkeypatch):
     assert len(stores) == 1
 
 
+def test_robots_fetch_failure_is_retryable(monkeypatch):
+    """Issue #481 (S2 robustness): a failed robots.txt fetch must not lock
+    out later runs. The first run proceeds without rules (the site was
+    unreachable) and leaves the loaded flag unset; the second run on the
+    same instance re-attempts robots.txt and must honour a Disallow rule
+    that appeared in the meantime — not proceed unchecked (the vukovic
+    pattern from PR #477, "Luna r1")."""
+    crawler = make_crawler()
+    robots_url = "https://ljekarna-zadar.hr/robots.txt"
+    csv_text = VAROS_CSV_FILE.read_text(encoding="utf-8").splitlines()
+    csv_text = "\n".join(csv_text[:4]) + "\n"
+    pages = {
+        ZadarCrawler.INDEX_URL: table_html(
+            row_html(
+                "Varoš", "Borelli 1, Zadar", "/cjenik/feed/proizvodi-051-latest.csv"
+            )
+        ),
+        VAROS_URL: csv_text,
+    }
+
+    attempts = []
+
+    def fake_fetch(url, **kwargs):
+        if url == robots_url:
+            attempts.append(url)
+            if len(attempts) == 1:
+                raise OSError("connection refused")
+            return "User-agent: *\nDisallow: /\n"
+        return pages[url]
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    day = datetime.date(2026, 12, 12)
+
+    stores = list(crawler.iter_stores(day))
+    assert len(stores) == 1
+    assert crawler.blocked is False
+    assert crawler._robots_loaded is False
+    assert crawler._robots is None
+    assert attempts == [robots_url]
+
+    with pytest.raises(CrawlerBlocked):
+        list(crawler.iter_stores(day))
+
+    assert crawler.blocked is True
+    assert crawler._robots_loaded is True
+    assert crawler._robots is not None
+    assert attempts == [robots_url, robots_url]
+
+
 def test_failed_branch_download_marks_chain_incomplete(monkeypatch):
     crawler = make_crawler()
     pages = {

@@ -85,6 +85,7 @@ from crawler.store.marusic import MarusicCrawler
 from crawler.store.pevex import PevexCrawler
 from crawler.store.prima_pharme import PrimaPharmeCrawler
 from crawler.store.primapharme import PrimapharmeCrawler
+from crawler.store.salus import SalusCrawler
 from crawler.store.skolska_knjiga import SkolskaKnjigaCrawler
 from crawler.store.skupnjak import SkupnjakCrawler
 from crawler.store.sportvision import SportVisionCrawler
@@ -252,8 +253,12 @@ CRAWLERS = {
     # 50560357007); registered per the chain census of 2026-12-11 with
     # the adapter file in the same change.
     KrizevciCrawler.CHAIN: KrizevciCrawler,
+    # (bureksirovic-web/necesrazbojnice-crawler#436). One host publishes
+    # the whole chain (ljekarnaonline.hr); registered per the chain census
+    # of 2026-12-11 with the adapter file in the same change. Geocoding
+    # and the staging load are deferred to #464.
+    SalusCrawler.CHAIN: SalusCrawler,
     # Ljekarna Dubrovnik price-list adapter
-    # (bureksirovic-web/necesrazbojnice-crawler#438). One host publishes
     # the chain's lists (census owner "Ljekarna Dubrovnik"); registered
     # per the chain census of 2026-12-11 with the adapter file in the
     # same change.
