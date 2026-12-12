@@ -332,17 +332,22 @@ def _words(text: str) -> list[str]:
 # A1-BUCKETS#3 (crawler#309): retail names write percentages with a decimal
 # comma ("2,8") and some listings use a dot ("2.8"). Punctuation splitting
 # turns both into the tokens {"2", "8"}, so set-subset matching would let
-# "MLIJEKO 8,2% 1L" pass a "mlijeko 2,8" line (the digits reorder). Joining
-# digit-separator-digit into a single token makes "2,8" and "2.8" one
-# protected token, distinct from "8,2" and "3,2". Scope: the whitelist
-# predicate only — _words keeps its punctuation-splitting tokenization,
-# because the DB-side anchor patterns it feeds must still match the raw
-# "2,8" inside listing names ("28" never occurs there as a word).
-_DECIMAL_JOIN = re.compile(r"(?<=\d)[.,](?=\d)")
+# "MLIJEKO 8,2% 1L" pass a "mlijeko 2,8" line (the digits reorder). Fix:
+# normalise the comma to a dot ("2,8" -> "2.8") and keep a digit-dot-digit
+# as ONE token, so "2,8" and "2.8" are the protected token "2.8", distinct
+# from "8.2" (digits reorder), "3.2" and a bare "28" (fix round: stripping
+# the separator instead would collapse "28" onto "2,8" — over-match).
+# Non-digit dots stay separators as before ("T.P." -> {"t", "p"}), so the
+# existing abbreviations keep matching. Scope: the whitelist predicate only
+# — _words keeps its punctuation-splitting tokenization, because the DB-side
+# anchor patterns it feeds must still match the raw "2,8" inside listing
+# names.
+_DECIMAL_COMMA = re.compile(r"(?<=\d),(?=\d)")
+_WHITELIST_WORD = re.compile(r"\d+\.\d+|[^\W_]+")
 
 
 def _whitelist_words(text: str) -> list[str]:
-    return _words(_DECIMAL_JOIN.sub("", text))
+    return _WHITELIST_WORD.findall(_DECIMAL_COMMA.sub(".", _fold(text)))
 
 
 def _query_names(query: str) -> tuple[str, ...]:

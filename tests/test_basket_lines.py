@@ -142,6 +142,9 @@ def test_word_whitelist(name, expected):
         ("mlijeko 2,8", "MLIJEKO 2.8% 1L", True),  # dot-decimal spelling
         ("mlijeko 2,8", "MLIJEKO 3,2% 1L", False),
         ("mlijeko 2,8", "MLIJEKO 8,2% 1L", False),  # digits reordered
+        # Fix round (refuter): a bare "28%" must NOT satisfy "2,8" — the
+        # separator is normalised (comma -> dot), not stripped, so "28" != "2.8".
+        ("mlijeko 2,8", "MILBO 28% MLIJEKO", False),
         # "jaja m" — the size letter is a protected token
         ("jaja m", "JAJA L 10/1", False),
         ("jaja m", "JAJA VELIČINA M", True),
