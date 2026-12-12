@@ -307,5 +307,53 @@ COMMENT ON COLUMN product_info.image_url IS 'Open Food Facts image URL (CC-BY-SA
 COMMENT ON COLUMN product_info.image_license IS 'License of image_url, e.g. ''CC-BY-SA 4.0'' (Open Food Facts); required for attribution.';
 COMMENT ON COLUMN product_info.sources IS 'Per-field provenance: { field: { source, retrieved } }; source is ''off'' or a chain code (issue #178).';
 
+-- ---------------------------------------------------------------------------
+-- product_photo — stored product photos, one row per (EAN, source)
+-- (issue #388, epic #306 item 2).
+--
+-- WHAT
+--     The photo store (crawler/store/photo_store.py) downloads product
+--     images per EAN — Open Food Facts (CC-BY-SA) preferred over chain
+--     page photos — and records each stored photo here. The files live
+--     under PHOTO_ROOT/<source>/<ean>.<ext> with WebP thumbnails under
+--     PHOTO_ROOT/thumb/<ean>.webp; /v2/products/{ean}/photo streams them.
+--     licence carries the attribution that must be displayed with the
+--     image. Lanes never apply prod DDL: the same statement ships as
+--     service/db/migrations/2026-12-11_product_photo.sql for the normal
+--     release; a test keeps the three copies (psql.sql, migration,
+--     crawler.store.photo_store.PRODUCT_PHOTO_DDL) in sync.
+--
+-- IDEMPOTENCY
+--     CREATE TABLE IF NOT EXISTS: re-running is a no-op.
+--
+-- WHO APPLIES IT
+--     The OPERATOR applies it (hard rule: this lane never touches prod).
+--     schema_ready.REQUIRED_TABLES lists product_photo, so a database
+--     WITHOUT this table is reported not-current (fail loud) instead of
+--     being silently accepted.
+--
+-- ROLLBACK (additive; dropping is safe once nothing reads product_photo):
+--     DROP TABLE IF EXISTS public.product_photo;
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS product_photo (
+    ean        TEXT NOT NULL,
+    source     TEXT NOT NULL,
+    source_url TEXT,
+    fetched_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    sha256     TEXT NOT NULL,
+    width      INTEGER,
+    height     INTEGER,
+    licence    TEXT,
+    CONSTRAINT product_photo_pk PRIMARY KEY (ean, source),
+    CONSTRAINT product_photo_ean_shape CHECK (ean ~ '^[0-9]{8,14}$')
+);
+
+COMMENT ON TABLE product_photo IS 'Stored product photos, one row per (ean, source) (issue #388, epic #306). Files live under PHOTO_ROOT/<source>/<ean>.<ext> + PHOTO_ROOT/thumb/<ean>.webp; licence carries the attribution that must be displayed with the image.';
+COMMENT ON COLUMN product_photo.ean IS 'Exact valid EAN (GS1 check digit), normalized (leading-zero-stripped) form, same as public.products.ean and product_info.ean.';
+COMMENT ON COLUMN product_photo.source IS 'Photo source: ''off'' (Open Food Facts) or a chain code. Display priority: off > chain (issue #388 item 4).';
+COMMENT ON COLUMN product_photo.source_url IS 'URL the photo was fetched from (provenance).';
+COMMENT ON COLUMN product_photo.sha256 IS 'SHA-256 of the stored original bytes; identical sha256 means the file was not rewritten (issue #388 item 3).';
+COMMENT ON COLUMN product_photo.licence IS 'License/attribution string that must travel with the image (CC-BY-SA for OFF; proprietary/display-only for chain photos).';
+
 -- Existing large installations can create this index CONCURRENTLY.
 CREATE INDEX IF NOT EXISTS idx_chain_prices_price_date ON chain_prices (price_date);

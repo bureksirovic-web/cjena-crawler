@@ -80,6 +80,7 @@ from crawler.store.skupnjak import SkupnjakCrawler
 from crawler.store.sportvision import SportVisionCrawler
 from crawler.store.tokic import TokicCrawler
 from crawler.store.vasezdravlje import VasezdravljeCrawler
+from crawler.store.vzz import VzzCrawler
 
 logger = logging.getLogger(__name__)
 
@@ -186,6 +187,10 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#429), registered per the
     # chain census of 2026-12-11.
     PrimapharmeCrawler.CHAIN: PrimapharmeCrawler,
+    # Ljekarna Varaždinske županije price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#431), registered with the
+    # adapter file in the same change.
+    VzzCrawler.CHAIN: VzzCrawler,
 }
 
 
