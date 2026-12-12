@@ -245,6 +245,32 @@ def test_unit_price_parsed_from_feed_not_retail_fallback():
     assert item.unit_price != item.price
 
 
+def test_slash_strip_applies_only_to_unit_price():
+    """PR #505 Luna FIX (finding 1): parse_price used to strip everything
+    after "/" from EVERY price string, so an ordinary retail price written
+    as a fraction ("1/2") was silently truncated to 1. MaloprodajnaCijena
+    and SidrenaCijena now pass through to BaseCrawler.parse_price unchanged
+    (the base has no fraction handling, so "1/2" parses to None — never the
+    truncated 1). Only CijenaZaJedinicuMjere has its embedded unit stripped,
+    and that happens in parse_xml_product, so the unit-price field still
+    yields its numeric part."""
+    crawler = make_crawler()
+    # Finding 1: a fraction retail price is not truncated to its numerator.
+    assert crawler.parse_price("1/2", required=False) is None
+    # The unit-price field still yields the numeric part of its combined
+    # "price unit" string (stripped in parse_xml_product, not parse_price).
+    row = article(
+        "X",
+        "0001176047",
+        "34.47",
+        JedinicaMjere="L",
+        CijenaZaJedinicuMjere="689.40 €/L",
+    )
+    item = parse_one(crawler, xml_doc(row))
+    assert item.unit_price == Decimal("689.40")
+    assert item.price == Decimal("34.47")
+
+
 def test_invalid_ean_falls_back_to_barkod():
     """An invalid/empty EanBarkod falls back to the published Barkod."""
     crawler = make_crawler()

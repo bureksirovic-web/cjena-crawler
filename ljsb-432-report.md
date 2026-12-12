@@ -103,6 +103,35 @@ the same test pins that no conflict warning is logged). The full live
 capture re-validates offline: 5,724 rows parsed, all 730 tagged rows carry
 the parsed `unit_price`, zero conflict warnings.
 
+### Luna FIX round 2 (finding 1: field-blind "/"-strip)
+
+Luna's finding 1 on PR #505: `parse_price` stripped everything after "/" from
+EVERY price string, so an ordinary retail price written as a fraction ("1/2")
+was silently truncated to 1. Latent on the live file (measured 2026-12-12:
+0/5724 `MaloprodajnaCijena` and 0/5724 `SidrenaCijena` values contain "/";
+only the 730 `CijenaZaJedinicuMjere` rows do), but the base calls `parse_price`
+on ALL PRICE_MAP fields (base.py:906/973), making the field-blind strip a real
+hazard.
+
+Fix: dropped the `parse_price` override entirely, so `MaloprodajnaCijena` and
+`SidrenaCijena` pass through to `BaseCrawler.parse_price` unchanged (the base
+has no fraction handling, so "1/2" parses to None — never the truncated 1). The
+embedded unit is stripped ONLY for `CijenaZaJedinicuMjere`, in
+`parse_xml_product` where that field is already handled for the rule-5 conflict
+log: the tag's text is rewritten to the numeric part before `super()` parses
+it, so `unit_price` still yields 689.40 from "689.40 €/L". The conflict-logging
+behaviour (embedded-unit vs `JedinicaMjere`) is unchanged. Finding 2 (shared
+catalogue across 10 outlets) is a false positive per the parent ruling (issue
+comment 7647548705, posted on the PR as 7650138488): one price list applied to
+all 10 outlet rows is the decided design, so `iter_stores` is untouched.
+
+Red-first: `test_slash_strip_applies_only_to_unit_price` failed at cc4f030a
+(`assert Decimal('1.00') is None` — the override truncated "1/2" to 1;
+`evidence/ljsb-432/slash-strip-red.txt`) and passes after the fix
+(`evidence/ljsb-432/slash-strip-green.txt`). Target file: 34 passed (was 33).
+Full suite: 3926 passed, 472 skipped. `ruff check`, `ruff format --check`,
+`ty check`, `git diff --check` all clean.
+
 ## Deviations
 
 - None from the guide. Two measured adaptations: the WAF browser-UA

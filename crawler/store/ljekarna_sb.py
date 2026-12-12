@@ -245,15 +245,14 @@ class LjekarnaSbCrawler(BaseCrawler):
         return self._robots.can_fetch(self.USER_AGENT or "*", url)
 
     # --- XML parsing -----------------------------------------------------
-
-    @staticmethod
-    def parse_price(price_str: str | None, required: bool = True):
-        # Unit prices are published as a combined "price unit" string
-        # ("689.40 €/L"); keep the numeric part (the Marušić pattern). The
-        # unit itself is read separately from "JedinicaMjere".
-        if price_str and "/" in price_str:
-            price_str = price_str.split("/", 1)[0]
-        return BaseCrawler.parse_price(price_str, required=required)
+    #
+    # No parse_price override: the base is field-blind and calls it on every
+    # PRICE_MAP field (base.py parse_xml_product/parse_csv_row), so a "/"-strip
+    # here would also corrupt ordinary retail prices written as fractions
+    # ("1/2" -> 1). MaloprodajnaCijena and SidrenaCijena pass through to
+    # BaseCrawler.parse_price unchanged; only CijenaZaJedinicuMjere carries a
+    # combined "price unit" string, and its embedded unit is stripped in
+    # parse_xml_product below (PR #505 Luna FIX, finding 1).
 
     def parse_xml_product(self, elem) -> Product:
         # Barcode preference (the #416/istarske/marusic pattern): a valid
@@ -295,6 +294,14 @@ class LjekarnaSbCrawler(BaseCrawler):
                     f"price embeds {embedded_unit!r} but JedinicaMjere is "
                     f"{row_unit!r}; conflict logged, neither value resolved"
                 )
+            # CijenaZaJedinicuMjere is the ONLY field published as a combined
+            # "price unit" string, so the embedded unit is stripped here and
+            # only here: the base then parses the numeric part for unit_price.
+            # MaloprodajnaCijena/SidrenaCijena keep passing through to
+            # BaseCrawler.parse_price unchanged (PR #505 Luna FIX, finding 1).
+            unit_price_elems = elem.xpath("CijenaZaJedinicuMjere")
+            if unit_price_elems:
+                unit_price_elems[0].text = unit_price_text.split("/", 1)[0].strip()
 
         return super().parse_xml_product(elem)
 
