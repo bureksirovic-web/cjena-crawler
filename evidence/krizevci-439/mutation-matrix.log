@@ -1,0 +1,20 @@
+=== mutation matrix: each mutant must make a test FAIL ===
+PASS  M1 keep_row price guard (zero/missing price rejected): mutant killed by FAILED tests/test_krizevci.py::test_keep_row_rejects_zero_and_unparsable_prices; FAILED tests/test_krizevci.py::test_keep_row_rejects_missing_price_column_value
+PASS  M2 unit_price mapped to another column: mutant killed by FAILED tests/test_krizevci.py::test_unit_price_column_is_read_not_fallen_back
+PASS  M3 host rejection disabled: mutant killed by FAILED tests/test_krizevci.py::test_get_index_page_rejects_foreign_hosts_and_traversal
+PASS  M4 date filter disabled (postdate files accepted): mutant killed by FAILED tests/test_krizevci.py::test_get_index_page_skips_files_published_after_the_date
+PASS  M5 robots 5xx fail-open: mutant killed by FAILED tests/test_krizevci.py::test_robots_5xx_fails_closed - httpx.HTTPStatu...
+PASS  M6 robots 403 fail-open: mutant killed by FAILED tests/test_krizevci.py::test_robots_403_blocks_the_chain - Failed: DID...
+PASS  M7 robots network error fail-open: mutant killed by FAILED tests/test_krizevci.py::test_robots_network_error_fails_closed - httpx...
+PASS  M8 barcode preference: invalid ean exported as-is: mutant killed by FAILED tests/test_krizevci.py::test_invalid_ean_barkod_falls_back_to_valid_barkod
+PASS  M9 chain-code synthesis flag disabled (invalid GTIN exported as-is): mutant killed by FAILED tests/test_krizevci.py::test_invalid_gtin_replaced_by_chain_code_in_fix
+PASS  M10 raw traversal check disabled: mutant killed by FAILED tests/test_krizevci.py::test_get_index_page_rejects_foreign_hosts_and_traversal
+PASS  M11 branch download failure swallowed: mutant killed by ERROR    crawler.store.krizevci:krizevci.py:541 krizevci: store 002 unusable: boom; FAILED tests/test_krizevci.py::test_iter_stores_keeps_stores_yielded_before_a_failed_branch
+PASS  M12 empty store file accepted: mutant killed by FAILED tests/test_krizevci.py::test_iter_stores_empty_file_marks_chain_incomplete
+PASS  M13 index failure swallowed: mutant killed by ERROR    crawler.store.krizevci:krizevci.py:523 krizevci: index unusable for 2026-12-10: krizevci: no price-list links for 2026-12-10 in https://www.ljekarna-krizevci.hr/objava-cjenika/; FAILED tests/test_krizevci.py::test_iter_stores_index_failure_blocks - Failed...
+PASS  M14 impossible date accepted: mutant killed by FAILED tests/test_krizevci.py::test_file_pattern_rejects_services_and_foreign_shapes
+PASS  M15 services (USLUGE) files accepted: mutant killed by FAILED tests/test_krizevci.py::test_file_pattern_rejects_services_and_foreign_shapes
+PASS  M16 registration removed: mutant killed by FAILED tests/test_krizevci.py::test_krizevci_registered_everywhere - KeyError...
+
+restored baseline: GREEN — 33 passed in 0.49s
+mutants killed: 16/16
