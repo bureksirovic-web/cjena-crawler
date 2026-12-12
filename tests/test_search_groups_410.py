@@ -173,6 +173,42 @@ def test_capsule_descriptors_are_not_ground_coffee():
     assert classify_kava_leaf("KAPSULE ZA PRANJE KAVA 20 KOM", "kom") is None
 
 
+def test_bare_dg_without_coffee_context_is_not_a_capsule():
+    # Luna FIX round 2 on PR #426 (issue #410): the bare "dg" token in the
+    # capsule descriptor set over-matched — ANY listing containing "DG"
+    # classified as kava.kapsule without coffee context ("SOK DG" juice,
+    # "MLEKO DG" milk, a bare "DG"). "dg" only counts as a capsule descriptor
+    # when the SAME text also carries a coffee-context token (kava/caffe/
+    # latte — all attested by the very fixture chain listings that attest
+    # "dg"; no invented vocabulary).
+    assert classify_kava_leaf("SOK DG", "ml") is None
+    assert classify_kava_leaf("MLEKO DG", "ml") is None
+    assert classify_kava_leaf("DG", "kom") is None
+    # coffee context present — must NOT regress
+    assert classify_kava_leaf("KAVA DG", "kom") == "kava.kapsule"
+    # specific descriptor — must NOT regress
+    assert classify_kava_leaf("DOLCE GUSTO BARCAFFE", "kom") == "kava.kapsule"
+    # the fixture chain listings that attest "dg" both carry coffee context
+    # ("KAVA ..."): the BIJE. KAVA 160 g row must still be a capsule latte
+    assert (
+        classify_kava_leaf(
+            "KAVA BARCAFFE BIJE. KAVA 160 g",
+            "g",
+            [
+                "KAVA PERFETTO LATTE DG 10/1 160g",
+                "KAVA KAPS CAFFE LATTE 160 G PERFETTO DG",
+            ],
+        )
+        == "kava.kapsule"
+    )
+    # each fixture listing classifies as a capsule on its own as well
+    assert classify_kava_leaf("KAVA PERFETTO LATTE DG 10/1 160g", "g") == "kava.kapsule"
+    assert (
+        classify_kava_leaf("KAVA KAPS CAFFE LATTE 160 G PERFETTO DG", "g")
+        == "kava.kapsule"
+    )
+
+
 def test_genuine_ground_coffee_does_not_regress():
     # the flip side of the fix: a genuine ground-coffee row stays mljevena
     assert classify_kava_leaf("KAVA BARCAFFE MLJEVENA 250g", "kg") == "kava.mljevena"

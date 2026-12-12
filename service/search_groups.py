@@ -34,7 +34,11 @@ its "franck jubilarna" line marker are the prior art cited below):
   listings ("KAVA KAPS CAFFE LATTE 160 G PERFETTO DG", "KAVA PERFETTO LATTE
   DG 10/1 160g") plus the taxonomy leaf vocabulary (``kava.kapsule`` inc:
   kapsule/kapsula/nespresso/dolce gusto/tassimo/caffitaly/jastucici/pods).
-  Descriptors in the product name OR in any of its chain-listing names count
+  "dg" is context-gated (Luna FIX round 2 on PR #426): it counts only when
+  the same text also carries a coffee-context token (kava/caffe/latte — all
+  attested by the fixture listings that attest "dg"), so "SOK DG"/"MLEKO
+  DG"/bare "DG" are not capsules. Descriptors in the product name OR in any
+  of its chain-listing names count
   (the BIJE. KAVA 160 g row's own name carries no capsule token, but its
   chains do). Non-food capsule rows (laundry/dishwasher pods — taxonomy
   ``kava.kapsule`` exc: pranje/deterdzent/perilica/tablete) get no leaf.
@@ -121,8 +125,15 @@ _KAPSULA_TOKENS = {
     "tassimo",
     "caffitaly",
     "pods",
-    "dg",
 }
+# Luna FIX round 2 on PR #426 (issue #410): "dg" (Dolce Gusto) is NOT a
+# standalone descriptor — bare "dg" over-matched any row containing "DG"
+# ("SOK DG" juice, "MLEKO DG" milk, a bare "DG" all classified
+# kava.kapsule). "dg" counts only when the SAME text also carries a coffee-
+# context token; the context tokens are attested by the very fixture chain
+# listings that attest "dg" ("KAVA PERFETTO LATTE DG ...", "KAVA KAPS CAFFE
+# LATTE ... PERFETTO DG") — no invented vocabulary.
+_COFFEE_CONTEXT_TOKENS = {"kava", "caffe", "latte"}
 _KAPSULA_PHRASES = ("dolce gusto", "jastucici kava")
 # taxonomy kava.kapsule exc: non-food capsule rows are not beverage rows
 _NON_FOOD_CAPSULE_TOKENS = {"pranje", "deterdzent", "perilica", "tablete"}
@@ -156,9 +167,18 @@ def _chain_listing_names(chains: Any) -> list[str]:
 
 
 def _has_capsule_descriptor(texts: list[str]) -> bool:
-    """True when any folded text carries a capsule descriptor (token or phrase)."""
+    """True when any folded text carries a capsule descriptor (token or phrase).
+
+    "dg" is context-gated (Luna FIX round 2 on PR #426): it counts only when
+    the same text also carries a coffee-context token, so "SOK DG"/"MLEKO
+    DG"/bare "DG" are not capsules while "KAVA DG" and the fixture listings
+    ("KAVA PERFETTO LATTE DG ...", "KAVA KAPS CAFFE LATTE ... DG") are.
+    """
     for folded in texts:
-        if set(_tokens(folded)) & _KAPSULA_TOKENS:
+        tokens = set(_tokens(folded))
+        if tokens & _KAPSULA_TOKENS:
+            return True
+        if "dg" in tokens and tokens & _COFFEE_CONTEXT_TOKENS:
             return True
         if any(phrase in folded for phrase in _KAPSULA_PHRASES):
             return True
