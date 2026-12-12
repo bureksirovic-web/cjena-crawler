@@ -81,10 +81,15 @@ passed. Wider suite `tests/test_photo_store*.py tests/test_locator*.py`
 
 Not pushed (per brief).
 
-## CHANGELOG entry the merge will need (one line)
+## CHANGELOG entry the merge will need
+
+This lane's pre-commit hook REFUSED `CHANGELOG.md` (outside the lane's
+owned globs — reported, not bypassed); the entry text is recorded here
+for the lane that owns CHANGELOG.md (the original feature entry above
+plus the live-inline fix of the addendum below, as one entry):
 
 ```
-- feat(#310): chain product-photo runner (scripts/photo_store_chains.py) + opt-in strict LocatorHttp 403 host blocking
+- feat(#310): chain product-photo runner for zoocity (PR #473) — robots-checked sitemap crawl + strict LocatorHttp; stores matched photos keyed by the chain's own EAN via the shared PhotoStore (original + 320 px thumbnail, resumable, staging rows); read-only chain-scoped SKU→EAN map (string keys, leading zeros survive). parse_zoocity_product extracts sku+image from JSON-LD Product blocks and — after a live probe on 2026-12-12 showed real zoocity.hr product pages publish NO application/ld+json block (Luna finding, PR #473) — also from the live inline shape (x-magento-init/dataLayer item_id/sku JSON, og:image meta; malformed inline JSON skipped fail-soft), so the runner is no longer a no-op against live. Red-first proven on 66d3c935: 2 new tests failed 'assert None == FTN980' before the fix, 22 passed after; ruff/ty clean.
 ```
 
 ## Deviations / surprises
@@ -126,6 +131,186 @@ Not pushed (per brief).
 - Remaining ticket chains (konzum #307, tommy #308, lidl, studenac, boso,
   pevex) are out of #310 scope; statuses recorded in SOURCES.md.
 - `/mnt/e/cjena/photos/SOURCES.md` written (path exists; outside git).
+
+## Blockers
+
+None.
+---
+
+# Fix-lane addendum (2026-12-12): live inline extraction (Luna finding, PR #473)
+
+Lane: `fix-473-live-extract`, base `66d3c935` (= gh/lane/photo-chains-310,
+clean, main-synced). Scope: `scripts/photo_store_chains.py` only (plus the
+test, evidence, this report and CHANGELOG). `load_sku_map`, the robots/
+etiquette layer, `PhotoStore.fetch` and the counters are UNCHANGED.
+
+## The bug (VERIFIED REAL by this lane's own live probe)
+
+`parse_zoocity_product` extracted `sku` + `image` ONLY from
+`<script type="application/ld+json">` Product blocks. A fresh polite
+capture of a real zoocity.hr product page (2026-12-12, UA
+`cjena-research/1.0`, robots.txt honored, >=2 s between requests)
+confirms: `grep -c 'application/ld+json'` = **0**. Product images are
+real URLs under `/media/catalog/product/cache/<hash>/...` (`.webp`/`.jpg`/
+`.png`); the sku appears ONLY as inline page JSON:
+
+- `"sku":"FTN980"` inside two `<script type="text/x-magento-init">`
+  store-availability objects (flat objects);
+- `"item_id":"FTN980"` inside the dataLayer `view_item` event (ItemList
+  style: `item_id`, `item_name`, `price`, `currency`, `item_brand`) —
+  that script block carries NO type attribute (plain JS, not JSON);
+- the product image in `<meta property="og:image" content="...">`
+  (absolute URL, main product photo `ftn980.webp`).
+
+So the runner skipped every live product → `unmatched` for all → zero
+photos stored: the feature was a no-op against live.
+
+## Capture + fixture (requirement 1)
+
+Capture log: `evidence/photo-chains-310/live-capture-log.txt` (5 polite
+fetches: robots.txt → sitemap.xml → sitemap-1-1.xml → a category page →
+the product page; all HTTP 200).
+
+- Capture URL:
+  `https://www.zoocity.hr/select-gold-sensitive-senior-xs-patka-i-krumpir-1-kg.html`
+  (HTTP 200, 218078 bytes, 2026-12-12).
+- Trimmed fixture (test input):
+  `evidence/photo-chains-310/zoocity-product-FTN980-live.html` — 3911
+  bytes, verbatim regions only: the og:image meta tag + the 2
+  x-magento-init sku blocks + the dataLayer script block.
+- The pre-existing untracked `evidence/photo-chains-310/live-product-page.html`
+  (225 KB, Royal Canin page from an earlier probe) was left untouched and
+  NOT committed (untrimmed, superseded by this lane's fixture).
+
+## The fix
+
+`parse_zoocity_product` now extracts in this order:
+
+1. JSON-LD `Product` blocks — unchanged, still first (the guide's binding
+   fixture is the contract; existing tests pin it).
+2. Inline sku (`_inline_sku`): structured scan of
+   `text/x-magento-init` blocks (json.loads, fail-soft on ValueError)
+   looking for `item_id`/`sku` keys at any nesting depth
+   (`_iter_field_values`), then a regex fallback over ALL script blocks
+   for `"item_id"` / `"sku"` string fields — needed because the dataLayer
+   block is JavaScript, not pure JSON.
+3. Inline image (`_inline_image`): `og:image` meta content first, then a
+   `<img alt="main product photo">` src fallback.
+
+Relative image URLs resolve against `base_url` with the same final
+`urljoin` as the JSON-LD path. Malformed inline JSON never raises (skip
+and keep scanning, same fail-soft style). No new Croatian strings.
+
+## Red-first proof (requirement 2)
+
+- RED on base 66d3c935 (unfixed code):
+  `uv run pytest tests/test_photo_store_chains.py -q -k "live_fixture or malformed_inline"`
+  → **2 failed** — `AssertionError: assert None == 'FTN980'` for BOTH the
+  live-fixture test and the malformed-inline test (sku/image came back
+  None). Evidence: `evidence/photo-chains-310/red-first.txt`.
+- GREEN after the fix:
+  `uv run pytest tests/test_photo_store_chains.py -q` → **22 passed**
+  (20 existing + 2 new). Evidence:
+  `evidence/photo-chains-310/green-after-fix.txt`.
+
+New tests: `test_live_fixture_extracts_sku_and_image` (feeds the captured
+live fixture; asserts sku == `FTN980` and the resolved og:image URL) and
+`test_malformed_inline_json_skips_and_keeps_scanning` (fail-soft pin: a
+broken x-magento-init block is skipped, a valid later block still yields
+the sku).
+
+## Checks (requirements 3–4)
+
+- `uv run pytest tests/test_photo_store_chains.py -q` → 22 passed.
+- Related suites (no regressions): `uv run pytest tests/test_locator.py
+  tests/test_photo_store.py -q` → 97 passed, 1 skipped (the pre-existing
+  "no local postgres reachable" gate).
+- `uv run ruff check scripts/photo_store_chains.py tests/test_photo_store_chains.py`
+  → All checks passed.
+- `uv run ruff format --check` → both files formatted (one join applied
+  by `ruff format` before committing).
+- `uv run ty check scripts/photo_store_chains.py` → All checks passed.
+
+## CHANGELOG refusal (reported, not bypassed)
+
+The pre-commit hook refused `CHANGELOG.md` on the first commit attempt:
+it is outside this lane's owned globs (`lane-owners`:
+`crawler/store/locator.py`, `scripts/photo_store_chains.py`,
+`tests/test_photo_store_chains.py`, `photo-chains-310-report.md`,
+`evidence/photo-chains-310/*`). Per the brief the file was unstaged and
+reverted; the entry text is recorded in the "CHANGELOG entry the merge
+will need" section above for a lane that owns CHANGELOG.md.
+
+## Blockers
+
+None.
+
+---
+
+# Gitleaks history-leak fix (2026-12-12, PR #473 CI gitleaks RED)
+
+## The leak (verified by CI-exact reproduction)
+
+CI gitleaks (full-history scan, `fetch-depth: 0`) was RED on head
+`21693e4`. Root cause: commit `584e9c9` added
+`evidence/photo-chains-310/zoocity-product-FTN980-live.html` containing
+the site's **public** Google Maps `mapApiKey` verbatim (a client-side key
+that ships in every visitor's browser — not a rotation-grade credential,
+but a real key-shaped string). Commit `21693e4` redacted it at HEAD, but
+the CI scan walks the FULL git history, so the old commit still tripped:
+
+```
+584e9c9bc169a0b7c2d65ae692083e89aee64d7b:evidence/photo-chains-310/zoocity-product-FTN980-live.html:gcp-api-key:10
+584e9c9bc169a0b7c2d65ae692083e89aee64d7b:evidence/photo-chains-310/zoocity-product-FTN980-live.html:gcp-api-key:16
+```
+
+Reproduced locally on the old head with the CI-pinned gitleaks 8.30.1
+(`/tmp/gitleaks-8301`), CI prune, and the repo ignore file: **rc=1,
+exactly the 2 findings above** (602 commits scanned).
+
+## The fix (squash-redact: the key never enters history)
+
+Rather than pinning the finding in `.github/workflows/gitleaksignore` (the
+fixture only needs to pin the parser contract — sku/image extraction — not
+the key), the branch history was rewritten so the key appears in NO commit:
+
+- The branch had exactly 2 commits on top of merge commit `66d3c93`
+  (`21693e44`, `584e9c9b`). `git reset --soft 66d3c93` (the HEAD tree
+  already carried the redacted fixture), then a single `git commit`:
+  `fix(#310): extract sku/image from live inline shape (Luna); redact
+  public mapApiKey in live fixture`. The resulting ONE commit's diff adds
+  the already-redacted fixture (`REDACTED-public-google-maps-key`); the
+  key never enters any commit on the branch.
+- The old commits `584e9c9`/`21693e4` are now unreachable from the branch
+  (force-push updated PR #473 in place; no new PR). Local byproduct refs
+  pointing at the old head (`refs/heads/ci-gitleaks-scan`, stale
+  `refs/remotes/gh/lane/photo-chains-310`) were removed/updated so no ref
+  in the fork holds the leaky commit.
+- The untracked `evidence/photo-chains-310/live-product-page.html` (225 KB
+  Royal Canin capture, pre-existing) contained 2 key-shaped strings
+  (lines 1437, 1529); redacted in place to `REDACTED-public-google-maps-key`
+  (valid HTML/JSON kept). It stays UNTRACKED — `evidence/` is always
+  allowed; this report references it as pre-existing untracked evidence.
+
+## Verification (CI-exact, 0 findings)
+
+Replicated the ci.yml gitleaks job exactly (CI-pinned `/tmp/gitleaks-8301`
+= 8.30.1, NOT `/usr/bin/gitleaks`): clone the repo, check out the
+rewritten head, apply the CI prune (`git update-ref
+refs/heads/ci-gitleaks-scan HEAD`; delete every ref under
+`refs/heads refs/remotes refs/tags` that is not an ancestor of HEAD), then
+`gitleaks git . --no-banner --redact -i .github/workflows/gitleaksignore
+--report-format json` → **rc=0, "no leaks found", 0 findings** (601
+commits scanned). Re-verified after the force-push against the branch as
+pushed on GitHub (fetch `lane/photo-chains-310`, checkout FETCH_HEAD,
+same prune + scan) → again 0 findings. The report prose above names only
+fingerprints, never the key value, so it adds no finding of its own.
+
+## Checks after the rewrite
+
+- `uv run --frozen pytest -q tests/test_photo_store_chains.py tests/test_photo_store.py tests/test_locator.py` → **119 passed, 1 skipped** (the pre-existing "no local postgres reachable" gate, identical to baseline).
+- `uv run --frozen ruff check` → All checks passed.
+- `uv run --frozen ruff format --check scripts/photo_store_chains.py tests/test_photo_store_chains.py` → 2 files already formatted.
 
 ## Blockers
 

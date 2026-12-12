@@ -24,6 +24,10 @@ Coverage map (ticket acceptance criteria):
 * missing image / malformed metadata skips safely
                                   -> test_missing_image_skips /
                                      test_malformed_jsonld_skips_safely
+* live pages carry NO JSON-LD Product block (Luna finding, PR #473):
+  sku + image must come from the live inline shape
+                                  -> test_live_fixture_extracts_sku_and_image /
+                                     test_malformed_inline_json_skips_and_keeps_scanning
 * main() wiring (root guard, --dry-db, --sku-map-file)
                                   -> test_main_dry_db_stores_without_db_write /
                                      test_main_rejects_root_inside_tmp
@@ -845,3 +849,64 @@ def test_zero_limit_skips_sitemap_fetch(tmp_path):
         assert result.records == []
     # Zero requests of any kind: the sitemap was never fetched.
     assert seen == []
+
+
+# ---------------------------------------------------------------------------
+# Luna finding on PR #473: live zoocity pages carry NO JSON-LD Product block
+# ---------------------------------------------------------------------------
+
+# Trimmed capture of a real zoocity.hr product page (2026-12-12, UA
+# cjena-research/1.0; capture log: evidence/photo-chains-310/live-capture-log.txt).
+# The full page (218078 bytes) has 0 application/ld+json blocks: the sku
+# lives as inline page JSON ("sku" in type="text/x-magento-init" objects,
+# "item_id" in the dataLayer view_item event) and the product image in the
+# og:image meta tag.
+LIVE_FIXTURE = (
+    REPO_ROOT / "evidence" / "photo-chains-310" / "zoocity-product-FTN980-live.html"
+)
+LIVE_CAPTURE_URL = (
+    "https://www.zoocity.hr/select-gold-sensitive-senior-xs-patka-i-krumpir-1-kg.html"
+)
+LIVE_SKU = "FTN980"
+LIVE_IMAGE = (
+    "https://www.zoocity.hr/media/catalog/product/cache/"
+    "6517c62f5899ad6aa0ba23ceb3eeff97/f/t/ftn980.webp"
+)
+
+
+def test_live_fixture_extracts_sku_and_image():
+    """Red-first pin for the Luna finding on PR #473: the captured LIVE
+    zoocity.hr product page carries no application/ld+json Product block,
+    so a JSON-LD-only parser returns (None, None) and the whole photo
+    feature is a no-op against live. parse_zoocity_product must also
+    extract sku + image from the live inline shape (inline "sku" /
+    "item_id" JSON and the og:image meta), resolved against base_url."""
+    from scripts.photo_store_chains import parse_zoocity_product
+
+    html = LIVE_FIXTURE.read_text(encoding="utf-8")
+    # The premise of the finding, pinned on the fixture itself.
+    assert 'type="application/ld+json"' not in html
+    sku, image = parse_zoocity_product(html, base_url=LIVE_CAPTURE_URL)
+    assert sku == LIVE_SKU
+    assert image == LIVE_IMAGE
+
+
+def test_malformed_inline_json_skips_and_keeps_scanning():
+    """Malformed inline JSON never raises: a broken x-magento-init block
+    is skipped and the parser keeps scanning, so a valid inline sku later
+    in the page is still found (same fail-soft style as the JSON-LD path).
+    """
+    from scripts.photo_store_chains import parse_zoocity_product
+
+    html = (
+        "<html><body>"
+        '<script type="text/x-magento-init">{broken json'
+        "</script>"
+        '<script type="text/x-magento-init">'
+        '{"[data-role=x]": {"js/block": {"sku": "FTN980"}}}'
+        "</script>"
+        "</body></html>"
+    )
+    sku, image = parse_zoocity_product(html)
+    assert sku == LIVE_SKU
+    assert image is None

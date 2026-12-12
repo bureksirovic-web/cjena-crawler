@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Chain product-photo crawl (issue #310, epic #306).
 
-Downloads product photos from chain websites that publish JSON-LD
-``Product`` metadata (``sku`` + ``image``) on their product pages, and
-stores them through the shared helper (crawler/store/photo_store.py,
-foundation #388 / PR #395) keyed by the chain's own EAN:
+Downloads product photos from chain websites that publish product
+metadata (``sku`` + ``image``) on their product pages, and stores them
+through the shared helper (crawler/store/photo_store.py, foundation
+#388 / PR #395) keyed by the chain's own EAN. Extraction prefers JSON-LD
+``Product`` blocks; live chain pages may publish NO JSON-LD at all (Luna
+finding, PR #473: real zoocity.hr product pages carry zero
+``application/ld+json`` blocks), so the parser also reads the live inline
+shape — Magento ``x-magento-init`` / dataLayer inline JSON (``sku`` /
+``item_id``) and the ``og:image`` meta — before giving up:
 
 1. ``load_sku_map`` reads the chain's SKU -> EAN map from the crawler DB
    (``chain_products`` joined to ``products``, scoped by ``chains.code``).
@@ -12,10 +17,11 @@ foundation #388 / PR #395) keyed by the chain's own EAN:
 2. ``iter_product_urls`` reads the chain sitemap (robots-checked) and
    yields product page URLs; one level of sitemap-index expansion is
    supported (real chain sitemaps are indexes).
-3. Each product page is fetched, its JSON-LD ``Product`` parsed
-   (``parse_zoocity_product``), and the ``sku`` matched against the
-   chain-scoped map. Missing SKU, null product link or an invalid EAN
-   skips the download (counted ``unmatched``).
+3. Each product page is fetched, its ``sku``/``image`` extracted
+   (``parse_zoocity_product``: JSON-LD ``Product`` first, then the live
+   inline shape), and the ``sku`` matched against the chain-scoped map.
+   Missing SKU, null product link or an invalid EAN skips the download
+   (counted ``unmatched``).
 4. Matched images are stored via ``PhotoStore.fetch`` (original + 320 px
    WebP thumbnail, progress.jsonl, resumable) under
    ``<root>/<source>/<ean>.<ext>`` with the chain's proprietary licence.
@@ -56,7 +62,7 @@ import json
 import logging
 import re
 import sys
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
@@ -189,11 +195,30 @@ _LD_JSON_TYPE_RE = re.compile(
     r"""type\s*=\s*["']?\s*application/ld\+json\s*["']?""", re.IGNORECASE
 )
 
+# Live pages carry NO JSON-LD Product block (Luna finding, PR #473): the
+# sku appears as inline page JSON — flat "sku" objects inside
+# text/x-magento-init blocks and ItemList-style "item_id" in the
+# dataLayer view_item event — and the product image in the og:image meta.
+_XMAGINIT_TYPE_RE = re.compile(
+    r"""type\s*=\s*["']?\s*text/x-magento-init\s*["']?""", re.IGNORECASE
+)
+_INLINE_SKU_KEYS = ("item_id", "sku")
+_INLINE_ITEM_ID_RE = re.compile(r'"item_id"\s*:\s*"([^"]+)"')
+_INLINE_SKU_RE = re.compile(r'"sku"\s*:\s*"([^"]+)"')
+_META_TAG_RE = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
+_OG_IMAGE_ATTR_RE = re.compile(r"""property\s*=\s*["']?og:image["']?""", re.IGNORECASE)
+_META_CONTENT_RE = re.compile(r"""content\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+_IMG_TAG_RE = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
+_GALLERY_MAIN_ALT_RE = re.compile(
+    r"""alt\s*=\s*["']main product photo["']""", re.IGNORECASE
+)
+_IMG_SRC_RE = re.compile(r"""src\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+
 
 def parse_zoocity_product(
     html: str, base_url: str | None = None
 ) -> tuple[str | None, str | None]:
-    """Return ``(sku, image_url)`` from the page's JSON-LD Product.
+    """Return ``(sku, image_url)`` from the page's product metadata.
 
     Either value is None when absent; the function NEVER raises on
     malformed metadata — a broken JSON-LD block is skipped like a missing
@@ -203,6 +228,14 @@ def parse_zoocity_product(
     chain's own data loss, not ours). ``image`` may be a string, a list
     (schema.org allows arrays and ImageObject entries) or an ImageObject
     dict; relative URLs are resolved against ``base_url``.
+
+    Extraction order: the JSON-LD ``Product`` block first (the guide's
+    binding fixture is the contract), then the live inline shape for
+    pages that publish NO JSON-LD (Luna finding, PR #473): the sku from
+    inline ``x-magento-init`` / dataLayer JSON (``item_id`` / ``sku``
+    fields) and the image from the ``og:image`` meta (falling back to the
+    gallery's "main product photo" img). Malformed inline JSON is skipped
+    with the same fail-soft style as malformed JSON-LD.
     """
     sku: str | None = None
     image: str | None = None
@@ -223,9 +256,84 @@ def parse_zoocity_product(
                 break
         if sku is not None and image is not None:
             break
+    # Live pages publish no JSON-LD Product block: fall back to the
+    # inline shape (measured on live zoocity.hr, 2026-12-12).
+    if sku is None:
+        sku = _inline_sku(html)
+    if image is None:
+        image = _inline_image(html)
     if image is not None and base_url:
         image = urljoin(base_url, image)
     return sku, image
+
+
+def _inline_sku(html: str) -> str | None:
+    """First product sku from the live inline shape (Luna finding, #473).
+
+    Structured scan first: ``text/x-magento-init`` blocks are decoded
+    JSON; any nested dict carrying an ``item_id`` (ItemList-style) or
+    ``sku`` (flat Magento objects) key yields the sku, in document
+    order. A regex fallback then scans every script block for the same
+    string fields — the dataLayer ``view_item`` event is JavaScript, not
+    pure JSON, so json.loads cannot read it. Malformed inline JSON is
+    skipped; the function never raises.
+    """
+    for attrs, content in _SCRIPT_RE.findall(html):
+        if not _XMAGINIT_TYPE_RE.search(attrs):
+            continue
+        try:
+            data = json.loads(content)
+        except ValueError:
+            # Malformed inline JSON: skip this block, keep scanning.
+            continue
+        for value in _iter_field_values(data, _INLINE_SKU_KEYS):
+            text = _string_field(value)
+            if text is not None:
+                return text
+    for _attrs, content in _SCRIPT_RE.findall(html):
+        for pattern in (_INLINE_ITEM_ID_RE, _INLINE_SKU_RE):
+            match = pattern.search(content)
+            if match:
+                text = match.group(1).strip()
+                if text:
+                    return text
+    return None
+
+
+def _iter_field_values(data: object, keys: tuple[str, ...]) -> Iterator[object]:
+    """Yield values of ``keys`` found in any nested dict of decoded JSON,
+    direct matches before deeper ones (document order)."""
+    if isinstance(data, dict):
+        for key, value in data.items():
+            if key in keys:
+                yield value
+        for value in data.values():
+            yield from _iter_field_values(value, keys)
+    elif isinstance(data, list):
+        for item in data:
+            yield from _iter_field_values(item, keys)
+
+
+def _inline_image(html: str) -> str | None:
+    """Product image from the live page shape: the ``og:image`` meta tag
+    first, then the gallery's ``main product photo`` img. Never raises."""
+    for tag in _META_TAG_RE.findall(html):
+        if not _OG_IMAGE_ATTR_RE.search(tag):
+            continue
+        match = _META_CONTENT_RE.search(tag)
+        if match:
+            text = match.group(1).strip()
+            if text:
+                return text
+    for tag in _IMG_TAG_RE.findall(html):
+        if not _GALLERY_MAIN_ALT_RE.search(tag):
+            continue
+        match = _IMG_SRC_RE.search(tag)
+        if match:
+            text = match.group(1).strip()
+            if text:
+                return text
+    return None
 
 
 def _product_objects(data: object) -> list[dict]:
