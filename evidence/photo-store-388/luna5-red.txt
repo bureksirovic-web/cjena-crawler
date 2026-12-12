@@ -1,0 +1,15 @@
+FAILED tests/test_photo_store.py::test_off_image_license_has_no_hardcoded_version
+FAILED tests/test_photo_store.py::test_off_licence_from_metadata_parses_cc_version
+FAILED tests/test_photo_store.py::test_off_licence_from_metadata_without_url_is_versionless
+FAILED tests/test_photo_store.py::test_fetch_stores_caller_supplied_licence
+FAILED tests/test_photo_store.py::test_fetch_default_licence_is_versionless_base
+FAILED tests/test_photo_store.py::test_fetch_best_passes_per_source_licence
+FAILED tests/test_photo_store.py::test_photo_api_exposes_licence_header - ass...
+FAILED tests/test_photo_store.py::test_photo_api_licence_header_falls_back_without_db_row
+FAILED tests/test_photo_store_dryrun.py::test_single_quoted_x_image_is_found
+FAILED tests/test_photo_store_dryrun.py::test_uppercase_meta_tag_and_attrs_are_found
+FAILED tests/test_photo_store_dryrun.py::test_parse_off_meta_extracts_image_and_licence
+FAILED tests/test_photo_store_dryrun.py::test_parse_off_meta_case_insensitive_licence
+FAILED tests/test_photo_store_dryrun.py::test_parse_off_meta_missing_licence_is_none
+FAILED tests/test_photo_store_dryrun.py::test_resolve_off_metadata_returns_image_and_licence
+14 failed, 44 passed, 1 warning in 35.38s

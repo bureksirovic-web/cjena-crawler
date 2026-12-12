@@ -25,6 +25,11 @@ dependencies = [
     "hunspell>=0.5.5",
     "lxml>=5.4.0",
     "openpyxl>=3.1.5",
+    # issue #388 (epic #306): thumbnail generation for the photo store
+    # (max 320 px, WebP q75). Needed by the crawler-side fetch helper;
+    # Pillow ships cp313 musllinux wheels, so the Alpine crawler image
+    # builds without a compiler step for it.
+    "pillow>=12.0.0",
     "pydantic>=2.11.4",
     "python-dotenv>=1.1.0",
     "uvicorn>=0.34.2",

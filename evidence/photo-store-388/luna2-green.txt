@@ -1,0 +1,3 @@
+GREEN (Luna FIX round 2) — proving command: CJENA_CI_DSN=... uv run pytest tests/test_photo_store.py -q
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+30 passed, 1 warning in 24.68s
