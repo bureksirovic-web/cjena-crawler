@@ -18,6 +18,7 @@ Motivating case: PR necesrazbojnice#1533 needed 6 FIX review rounds because the 
    - `wholesale_case` rows show no retail €/unit and sort into the wholesale group.
 5. **Conflicts are visible, never silently resolved.** When the feed quantity contradicts the name, or is unreadable or implausible, the listing carries `disagreement=True` → API `pack_quantity_conflict`, and the web shows the conflict badge.
 6. **Like with like in baskets.** A basket compares items of the same comparable group: same family, same variant constraints. It never compares, for example, wet wipes against toilet-paper rolls, or a barista drink against a plain one (hr#1502).
+7. **A corroborated net mass beats the N/1 count (parent ruling 2026-12-12; crawler#506, hr#1222).** When a title holds one measured total mass that is corroborated by the listing's net quantity AND by the source €/kg — both within 3% — use that mass as the total and never multiply it by the N/1 count. All other N/1 cases are unchanged (rule 2 applies). This prevents a measured pack from being turned into N pieces, or an explicit mass from being multiplied by N.
 
 ## Worked examples (each becomes a test fixture)
 | Chain | Raw name | Feed qty / unit | Price | Expected canonical | Unit price |
@@ -28,6 +29,7 @@ Motivating case: PR necesrazbojnice#1533 needed 6 FIX review rounds because the 
 | (any) | MLIJEKO 0,2 ZB | none / kom | 0,63 | evidence sales-unit, no size | 0,63 €/kom, not ranked against €/l |
 | (any) | 15 × 1 L wholesale case | 15 / kom | — | wholesale_case True; name suffix "(15 × 1 L)" | no retail €/l |
 | "1/1" | … 1/1 | — | — | pack_count stays 1 | — |
+| konzum | Cortado 16/1 3PACK | "0,30" / kg | 12,87 (published €42,90/kg) | one measured total mass 0,30 kg, corroborated by the net quantity and the source €/kg (12,87 ÷ 0,30 = 42,90; a second 0,3024 kg observation → €42,56/kg; both within 3%) → use 0,30 kg, never ×16 (rule 7) | 42,90 €/kg |
 
 ## Deposit (povratna naknada): OPEN, decided under epic #303
 - **Status:** the per-chain decision (does the shelf price include the deposit?) is measured in A1-DEPOSIT#1–#3 (#315, #317, #318).
