@@ -1,0 +1,3 @@
+=== behavioral red (old code, pre-round-5 fix) ===
+old is_fetchable_public_url('https://loop.example/x') = True (loop.example actually resolves to 127.0.0.1 -> should be REJECTED)
+old _locs_of CRASHES on 'https://[bad/': ValueError: Invalid IPv6 URL

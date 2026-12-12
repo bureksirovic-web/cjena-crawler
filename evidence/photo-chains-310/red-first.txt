@@ -1,0 +1,48 @@
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+___________________ test_live_fixture_extracts_sku_and_image ___________________
+
+    def test_live_fixture_extracts_sku_and_image():
+        """Red-first pin for the Luna finding on PR #473: the captured LIVE
+        zoocity.hr product page carries no application/ld+json Product block,
+        so a JSON-LD-only parser returns (None, None) and the whole photo
+        feature is a no-op against live. parse_zoocity_product must also
+        extract sku + image from the live inline shape (inline "sku" /
+        "item_id" JSON and the og:image meta), resolved against base_url."""
+        from scripts.photo_store_chains import parse_zoocity_product
+    
+        html = LIVE_FIXTURE.read_text(encoding="utf-8")
+        # The premise of the finding, pinned on the fixture itself.
+        assert 'type="application/ld+json"' not in html
+        sku, image = parse_zoocity_product(html, base_url=LIVE_CAPTURE_URL)
+>       assert sku == LIVE_SKU
+E       AssertionError: assert None == 'FTN980'
+
+tests/test_photo_store_chains.py:890: AssertionError
+_____________ test_malformed_inline_json_skips_and_keeps_scanning ______________
+
+    def test_malformed_inline_json_skips_and_keeps_scanning():
+        """Malformed inline JSON never raises: a broken x-magento-init block
+        is skipped and the parser keeps scanning, so a valid inline sku later
+        in the page is still found (same fail-soft style as the JSON-LD path).
+        """
+        from scripts.photo_store_chains import parse_zoocity_product
+    
+        html = (
+            "<html><body>"
+            '<script type="text/x-magento-init">{broken json'
+            "</script>"
+            '<script type="text/x-magento-init">'
+            '{"[data-role=x]": {"js/block": {"sku": "FTN980"}}}'
+            "</script>"
+            "</body></html>"
+        )
+        sku, image = parse_zoocity_product(html)
+>       assert sku == LIVE_SKU
+E       AssertionError: assert None == 'FTN980'
+
+tests/test_photo_store_chains.py:911: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_photo_store_chains.py::test_live_fixture_extracts_sku_and_image
+FAILED tests/test_photo_store_chains.py::test_malformed_inline_json_skips_and_keeps_scanning
+2 failed, 20 deselected in 0.19s

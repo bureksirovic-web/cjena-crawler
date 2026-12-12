@@ -1,0 +1,7 @@
+ssrf-guard: skipped malformed sitemap entry (bad URL): https://[bad/
+  skipped malformed sitemap entry (bad URL): https://[bad/
+=== behavioral green (new code, post-round-5 fix) ===
+private-resolving hostname approved? False (expect False)
+public-resolving hostname approved? True (expect True)
+DNS-failure hostname approved? False (expect False, fail-closed)
+_locs_of returns (no crash): ['https://ok.example/x']

@@ -1,0 +1,17 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/necesrazbojnice-crawler/photo-chains-310/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/necesrazbojnice-crawler/photo-chains-310
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 31 items / 24 deselected / 7 selected
+
+tests/test_photo_store_chains.py::test_unapproved_urls_are_rejected PASSED [ 14%]
+tests/test_photo_store_chains.py::test_approved_public_urls_are_allowed PASSED [ 28%]
+tests/test_photo_store_chains.py::test_sitemap_private_locs_are_never_fetched PASSED [ 42%]
+tests/test_photo_store_chains.py::test_subsitemap_on_private_host_is_never_fetched PASSED [ 57%]
+tests/test_photo_store_chains.py::test_image_url_on_private_host_is_never_fetched PASSED [ 71%]
+tests/test_photo_store_chains.py::test_sitemap_url_on_private_host_is_rejected PASSED [ 85%]
+tests/test_photo_store_chains.py::test_run_zoocity_rejects_private_product_url PASSED [100%]
+
+======================= 7 passed, 24 deselected in 0.16s =======================

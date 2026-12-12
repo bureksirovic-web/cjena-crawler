@@ -1,0 +1,231 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/necesrazbojnice-crawler/photo-chains-310/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/necesrazbojnice-crawler/photo-chains-310
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 31 items / 24 deselected / 7 selected
+
+tests/test_photo_store_chains.py::test_unapproved_urls_are_rejected FAILED [ 14%]
+tests/test_photo_store_chains.py::test_approved_public_urls_are_allowed FAILED [ 28%]
+tests/test_photo_store_chains.py::test_sitemap_private_locs_are_never_fetched FAILED [ 42%]
+tests/test_photo_store_chains.py::test_subsitemap_on_private_host_is_never_fetched FAILED [ 57%]
+tests/test_photo_store_chains.py::test_image_url_on_private_host_is_never_fetched FAILED [ 71%]
+tests/test_photo_store_chains.py::test_sitemap_url_on_private_host_is_rejected FAILED [ 85%]
+tests/test_photo_store_chains.py::test_run_zoocity_rejects_private_product_url FAILED [100%]
+
+=================================== FAILURES ===================================
+______________________ test_unapproved_urls_are_rejected _______________________
+
+    def test_unapproved_urls_are_rejected():
+        """The SSRF guard predicate rejects every internal/unapproved target
+        (Luna finding, PR #473)."""
+>       from scripts.photo_store_chains import is_fetchable_public_url
+E       ImportError: cannot import name 'is_fetchable_public_url' from 'scripts.photo_store_chains' (/home/tomi/worktrees/necesrazbojnice-crawler/photo-chains-310/scripts/photo_store_chains.py)
+
+tests/test_photo_store_chains.py:1061: ImportError
+____________________ test_approved_public_urls_are_allowed _____________________
+
+    def test_approved_public_urls_are_allowed():
+        """The guard keeps every approved public URL usable (no false
+        positives on the chain's own hosts, CDNs or public IP literals)."""
+>       from scripts.photo_store_chains import is_fetchable_public_url
+E       ImportError: cannot import name 'is_fetchable_public_url' from 'scripts.photo_store_chains' (/home/tomi/worktrees/necesrazbojnice-crawler/photo-chains-310/scripts/photo_store_chains.py)
+
+tests/test_photo_store_chains.py:1070: ImportError
+_________________ test_sitemap_private_locs_are_never_fetched __________________
+
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-0dsm360k/test_sitemap_private_locs_are_0')
+capsys = <_pytest.capture.CaptureFixture object at 0x7f22d29cc830>
+
+    def test_sitemap_private_locs_are_never_fetched(tmp_path, capsys):
+        """Sitemap <loc> entries pointing at localhost / link-local / IPv6
+        loopback / a non-http scheme are skipped + logged and NEVER requested;
+        the one approved public entry is still processed normally."""
+        from scripts import photo_store_chains as chains
+    
+        seen: list[str] = []
+        routes = {
+            "https://www.zoocity.hr/sitemap.xml": (
+                "<urlset>"
+                "<url><loc>https://www.zoocity.hr/product/a</loc></url>"
+                "<url><loc>http://127.0.0.1:9/x</loc></url>"
+                "<url><loc>http://169.254.169.254/latest/meta-data/</loc></url>"
+                "<url><loc>http://[::1]/y</loc></url>"
+                "<url><loc>ftp://www.zoocity.hr/z</loc></url>"
+                "</urlset>"
+            ),
+            "https://www.zoocity.hr/product/a": ZOOCITY_PAGE_A,
+            "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+        }
+        http = _strict_http(_recording_transport(routes, seen=seen))
+        store = _store(tmp_path, http)
+    
+        result = chains.run_zoocity(
+            http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+        )
+        # The approved public entry still works; the private ones are skipped.
+>       assert (result.stored, result.failed) == (1, 0)
+E       AssertionError: assert (1, 4) == (1, 0)
+E         
+E         At index 1 diff: 4 != 0
+E         
+E         Full diff:
+E           (
+E               1,
+E         -     0,...
+E         
+E         ...Full output truncated (4 lines hidden), use '-vv' to show
+
+tests/test_photo_store_chains.py:1103: AssertionError
+----------------------------- Captured stderr call -----------------------------
+  http://127.0.0.1:9/x: fetch failed (http://127.0.0.1:9/x: HTTP 404)
+  http://169.254.169.254/latest/meta-data/: fetch failed (http://169.254.169.254/latest/meta-data/: HTTP 404)
+  http://[::1]/y: fetch failed (http://[::1]/y: HTTP 404)
+  ftp://www.zoocity.hr/z: fetch failed (ftp://www.zoocity.hr/z: HTTP 404)
+_______________ test_subsitemap_on_private_host_is_never_fetched _______________
+
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-0dsm360k/test_subsitemap_on_private_hos0')
+
+    def test_subsitemap_on_private_host_is_never_fetched(tmp_path):
+        """A sitemap-index entry whose sub-sitemap lives on a private host is
+        rejected BEFORE the sub-sitemap fetch; the public sub-sitemap still
+        expands normally."""
+        from scripts import photo_store_chains as chains
+    
+        seen: list[str] = []
+        routes = {
+            "https://www.zoocity.hr/sitemap.xml": (
+                "<sitemapindex>"
+                "<sitemap><loc>https://www.zoocity.hr/sub.xml</loc></sitemap>"
+                "<sitemap><loc>http://10.0.0.5/sub.xml</loc></sitemap>"
+                "</sitemapindex>"
+            ),
+            "https://www.zoocity.hr/sub.xml": (
+                "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+            ),
+            "https://www.zoocity.hr/product/a": ZOOCITY_PAGE_A,
+            "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+        }
+        http = _strict_http(_recording_transport(routes, seen=seen))
+        store = _store(tmp_path, http)
+    
+        result = chains.run_zoocity(
+            http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+        )
+>       assert result.stored == 1
+E       assert 0 == 1
+E        +  where 0 = ChainRunResult(stored=0, cached=0, unmatched=0, blocked=0, failed=1, records=[]).stored
+
+tests/test_photo_store_chains.py:1137: AssertionError
+----------------------------- Captured stderr call -----------------------------
+  sitemap fetch failed (http://10.0.0.5/sub.xml: HTTP 404)
+_______________ test_image_url_on_private_host_is_never_fetched ________________
+
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-0dsm360k/test_image_url_on_private_host0')
+
+    def test_image_url_on_private_host_is_never_fetched(tmp_path):
+        """A product page whose image URL points at the cloud-metadata address
+        (169.254.169.254) must NOT be fetched: the URL is rejected before
+        PhotoStore.fetch, counted rejected, and nothing is stored."""
+        from scripts import photo_store_chains as chains
+    
+        seen: list[str] = []
+        page = (
+            "<html><head>"
+            '<script type="application/ld+json">'
+            '{"@type":"Product","sku":"00123",'
+            '"image":"http://169.254.169.254/latest/meta-data/"}'
+            "</script></head><body>A</body></html>"
+        )
+        routes = {
+            "https://www.zoocity.hr/sitemap.xml": (
+                "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+            ),
+            "https://www.zoocity.hr/product/a": page,
+            # Registered so a leak WOULD be served (200) and caught by ``seen``.
+            "http://169.254.169.254/latest/meta-data/": _jpeg_bytes(),
+        }
+        http = _strict_http(_recording_transport(routes, seen=seen))
+        store = _store(tmp_path, http)
+    
+        result = chains.run_zoocity(
+            http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+        )
+>       assert result.stored == 0
+E       AssertionError: assert 1 == 0
+E        +  where 1 = ChainRunResult(stored=1, cached=0, unmatched=0, blocked=0, failed=0, records=[PhotoRecord(ean='3858881320017', source='zoocity', source_url='http://169.254.169.254/latest/meta-data/', sha256='f98ab29fcae7c87d8c8b75422095fb041aaf1640b480dc7fe6ef434ae04b59c3', width=80, height=60, licence='proprietary (chain website; display only)', path=PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-0dsm360k/test_image_url_on_private_host0/zoocity/3858881320017.jpg'), thumb_path=PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-0dsm360k/test_image_url_on_private_host0/thumb/zoocity/3858881320017.webp'), fetched_at=datetime.datetime(2026, 12, 12, 7, 35, 10, 319567, tzinfo=datetime.timezone(datetime.timedelta(seconds=3600), 'CET')), cached=False)]).stored
+
+tests/test_photo_store_chains.py:1170: AssertionError
+_________________ test_sitemap_url_on_private_host_is_rejected _________________
+
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-0dsm360k/test_sitemap_url_on_private_ho0')
+
+    def test_sitemap_url_on_private_host_is_rejected(tmp_path):
+        """Even the top-level --sitemap-url is guarded: a sitemap URL on a
+        private host is rejected before ANY request (no robots fetch either),
+        counted rejected, and the run ends cleanly."""
+        from scripts import photo_store_chains as chains
+    
+        seen: list[str] = []
+        routes = {"http://127.0.0.1:9/sitemap.xml": "<urlset></urlset>"}
+        http = _strict_http(_recording_transport(routes, seen=seen))
+        store = _store(tmp_path, http)
+    
+        result = chains.run_zoocity(
+            http, store, {SKU: EAN}, "http://127.0.0.1:9/sitemap.xml"
+        )
+>       assert seen == []  # nothing requested at all
+        ^^^^^^^^^^^^^^^^^
+E       AssertionError: assert ['http://127..../sitemap.xml'] == []
+E         
+E         Left contains 2 more items, first extra item: 'http://127.0.0.1:9/robots.txt'
+E         
+E         Full diff:
+E         - []
+E         + [
+E         +     'http://127.0.0.1:9/robots.txt',
+E         +     'http://127.0.0.1:9/sitemap.xml',
+E         + ]
+
+tests/test_photo_store_chains.py:1190: AssertionError
+_________________ test_run_zoocity_rejects_private_product_url _________________
+
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-0dsm360k/test_run_zoocity_rejects_priva0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f22d2756780>
+
+    def test_run_zoocity_rejects_private_product_url(tmp_path, monkeypatch):
+        """Defense in depth: a product URL that bypasses the sitemap filter
+        (e.g. a future caller of iter_product_urls) is still rejected before
+        its page fetch."""
+        from scripts import photo_store_chains as chains
+    
+        seen: list[str] = []
+        routes = {"https://www.zoocity.hr/sitemap.xml": "<urlset></urlset>"}
+        http = _strict_http(_recording_transport(routes, seen=seen))
+        store = _store(tmp_path, http)
+        monkeypatch.setattr(
+            chains,
+            "iter_product_urls",
+            lambda http_, url_: ["http://127.0.0.1:9/x"],
+        )
+    
+        result = chains.run_zoocity(
+            http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+        )
+>       assert result.rejected == 1
+               ^^^^^^^^^^^^^^^
+E       AttributeError: 'ChainRunResult' object has no attribute 'rejected'
+
+tests/test_photo_store_chains.py:1214: AttributeError
+----------------------------- Captured stderr call -----------------------------
+  http://127.0.0.1:9/x: fetch failed (http://127.0.0.1:9/x: HTTP 404)
+=========================== short test summary info ============================
+FAILED tests/test_photo_store_chains.py::test_unapproved_urls_are_rejected - ...
+FAILED tests/test_photo_store_chains.py::test_approved_public_urls_are_allowed
+FAILED tests/test_photo_store_chains.py::test_sitemap_private_locs_are_never_fetched
+FAILED tests/test_photo_store_chains.py::test_subsitemap_on_private_host_is_never_fetched
+FAILED tests/test_photo_store_chains.py::test_image_url_on_private_host_is_never_fetched
+FAILED tests/test_photo_store_chains.py::test_sitemap_url_on_private_host_is_rejected
+FAILED tests/test_photo_store_chains.py::test_run_zoocity_rejects_private_product_url
+======================= 7 failed, 24 deselected in 0.27s =======================

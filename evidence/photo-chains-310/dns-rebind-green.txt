@@ -1,0 +1,13 @@
+== GREEN run: DNS-rebinding tests after fix ==
+date: 2026-12-12T09:04:13Z
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/tomi/worktrees/necesrazbojnice-crawler/photo-chains-310
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collected 45 items / 40 deselected / 5 selected
+
+tests/test_photo_store_chains.py .....                                   [100%]
+
+======================= 5 passed, 40 deselected in 0.17s =======================
+exit: 0

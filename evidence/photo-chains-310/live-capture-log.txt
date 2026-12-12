@@ -1,0 +1,21 @@
+Live capture log — photo-chains-310 fix lane (2026-12-12)
+User-Agent: cjena-research/1.0; delay >= 2 s between requests; robots.txt honored.
+
+1. GET https://www.zoocity.hr/robots.txt            -> 200 (Sitemap: https://www.zoocity.hr/sitemap.xml; product pages under site root allowed)
+2. GET https://www.zoocity.hr/sitemap.xml           -> 200 (index: sitemap-1-1.xml, sitemap-1-2.xml)
+3. GET https://www.zoocity.hr/sitemap-1-1.xml       -> 200 (9735 locs, categories only)
+4. GET https://www.zoocity.hr/pas/hrana/suha-hrana.html -> 200 (731314 bytes; product links extracted)
+5. GET https://www.zoocity.hr/select-gold-sensitive-senior-xs-patka-i-krumpir-1-kg.html
+   -> HTTP 200, 218078 bytes (the captured product page; FTN980)
+
+Measurements on the captured page (grep -c):
+  application/ld+json : 0        (NO JSON-LD Product block — Luna finding confirmed)
+  text/x-magento-init : 41 script blocks
+  item_id             : 1  ("item_id":"FTN980" in the dataLayer view_item event)
+  "sku"               : 2  (both in type="text/x-magento-init" store-availability objects)
+  product images      : 8 URLs under /media/catalog/product/cache/... (main product
+                        photo ftn980.webp; og:image = .../cache/6517c62f5899ad6aa0ba23ceb3eeff97/f/t/ftn980.webp)
+
+Fixture: evidence/photo-chains-310/zoocity-product-FTN980-live.html
+  (trimmed to 3911 bytes: the og:image meta tag + the 2 x-magento-init sku blocks
+  + the dataLayer script block, all verbatim from the capture)
