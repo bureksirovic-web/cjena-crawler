@@ -1,0 +1,6 @@
+# GREEN — F2: host-guard mutant killed by the fixed (well-formed off-chain) test; guard restored
+# Date: 2026-12-12T06:20:44+01:00
+# Command: uv run pytest tests/test_dvorzak.py -q -o addopts=
+
+........................                                                 [100%]
+24 passed in 0.43s

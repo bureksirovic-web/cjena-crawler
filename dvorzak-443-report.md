@@ -23,7 +23,11 @@ Key implementation points (all per the binding ENRICHED guide):
   requested-date `ROBA` files from the linked `.xml` hrefs. Stale or duplicate
   editions are rejected: a branch with several files for the date keeps the one
   published last (by the file-name time). Off-chain hosts are skipped before fetch
-  (the `istarske.py` ALLOWED_HOSTS pattern, Luna review PR #210).
+  (the `istarske.py` ALLOWED_HOSTS pattern, Luna review PR #210; the guard is now
+  pinned by a test whose off-chain link carries a well-formed file name, PR #485
+  review S2-2). Links whose path carries ".." traversal segments are rejected before
+  fetching (the vzz.py pattern, PR #485 review S3-1): urljoin folds them onto the
+  chain host, and the folded form would otherwise pass the host and filename checks.
 - **Branch identifier and date parsed from the published file name.** The file name
   `21981372220_003_SLAVENSKOG610000ZAGREBHRVATSKA_002_ROBA_0009_20261211_0700.xml`
   is matched by `FILE_PATTERN`: company OIB, **branch code `"003"` preserved with
@@ -31,8 +35,12 @@ Key implementation points (all per the binding ENRICHED guide):
   sequence number, and the publication date + time. The address blob
   (`SLAVENSKOG610000ZAGREBHRVATSKA`) is split by `ADDRESS_PATTERN` into street,
   house number, five-digit postcode and city, cross-checked against the census
-  address "Slavenskog 6, 10000 Zagreb". Percent-encoded paths are decoded
-  (`3%20-%20Zagreb%20Pre%C4%8Dko` → `3 - Zagreb Prečko`).
+  address "Slavenskog 6, 10000 Zagreb". The adapter uses only the final file
+  name segment, which the site publishes un-encoded; the directory segment
+  (`3%20-%20Zagreb%20Pre%C4%8Dko`) is used as published — the adapter performs
+  **no percent-decoding** (PR #485 review S3-2: the earlier wording "percent-encoded
+  paths are decoded" overstated the code; the test `test_percent_encoded_path_is_decodable`
+  is a property assertion on the census URL string, not adapter behavior).
 - **Field mapping** (chain's own tag names): `ID`→product_id, `Barkod`→barcode,
   `Naziv`→product, `JedinicaMjere`→unit, `MPC`→price, `Raspolozivo`→available
   (DA/NE), `SidrenaMPC`→anchor_price, `DatumSidreneCijene`→anchor_price_date.
@@ -44,8 +52,11 @@ Key implementation points (all per the binding ENRICHED guide):
 - **`USE_CHAIN_ID_FOR_INVALID_GTIN = True`** per #416: a non-GTIN `Barkod` is
   replaced by the `dvorzak:<ID>` synthesis.
 - **Politeness.** `REQUEST_DELAY = 2.0` (≥1 s between every request, retries
-  included, via the base `_with_retry` pacing). robots.txt is respected by only
-  reading the published price-list files the site serves.
+  included, via the base `_with_retry` pacing). robots.txt is fetched before any
+  page or price list is fetched (RFC 9309, the lepes.py pattern, PR #485 review
+  F1/S2-1): a disallowed URL raises `CrawlerBlocked`; a 404 robots.txt means "no
+  rules" (allow all); 403, 429, 5xx and network errors fail closed. The
+  robots.txt is fetched once per host.
 - **Provenance (#581).** Each product carries `published_date` (from the file
   name), `source_url` and `source_file`. Never guessed.
 - **Census reconciliation.** The 5 census records are reconciliation candidates;
@@ -161,8 +172,104 @@ the branch but did NOT open a PR**:
   must be hand-updated after the first full run (#23, #643 pattern).
 - **Pre-existing towns_117 failure** (data drift, see above) keeps the full suite
   at 1 failure. Not this lane's regression; fix deferred (file not owned).
+- **Branch-code collapse is unobservable without DNS (PR #485 review F5).** The
+  `parse_index` "best file per branch" dict is keyed by the bare branch code; the
+  lepes #448 precedent (same base, PR #467 review S2-1) shows two physical
+  locations can share one branch id and collapse into one entry, silently dropping
+  one location's price list. The census maps all 5 dvorzak rows to distinct branch
+  codes, but the rig cannot resolve ljekarne-dvorzak.hr to confirm the live shape.
+  Watched after the first full run; the orchestrator files the tracker issue
+  separately (remedy if a branch id repeats at distinct addresses: key by
+  oib+branch+address blob, the lepes fix).
 
 ## Data clearance
 
 Public price-list data (NN 132/2026), class public, ruling owner Tomi 11.12
 (census request). No credentials, no client/member data.
+## Review round 1 fixes (PR #485 adversarial review, 2026-12-12)
+
+The separate-lane adversarial review of PR #485 (`/tmp/review-485/review-485-report.md`)
+returned REQUEST-CHANGES: 0 S1, 2 S2, 3 S3. All five findings are addressed below.
+Red-first evidence for each fix is in `evidence/dvorzak-443/`.
+
+### F1 (S2) — robots.txt fail-closed gate was absent
+
+- **Finding:** the gate claimed by the PR body AC1 and the CHANGELOG was absent from
+  `crawler/store/dvorzak.py` (`grep -c robots` = 0); the sibling `crawler/store/lepes.py`
+  (in this PR's own base) implements exactly that gate.
+- **Fix:** ported the lepes.py pattern into dvorzak.py: `_load_robots` (fetches
+  `<scheme>://<host>/robots.txt` once per host, cached), `_robots_allows`,
+  `fetch_polite` (text) and `fetch_binary_polite` (binary). Posture (RFC 9309):
+  403 (base `BLOCKED_STATUS` → `CrawlerBlocked`), 429 and 5xx → fail closed
+  (`CrawlerBlocked`); network errors → fail closed; 404 → "no rules", allow all;
+  a Disallow rule matching a URL → `CrawlerBlocked` and the file is skipped.
+  `get_index` and `iter_stores` now fetch through the gate; `iter_stores` sets the
+  blocked flag and re-raises `CrawlerBlocked` on a robots refusal (chain incomplete,
+  the lepes/base contract).
+- **Red:** `evidence/dvorzak-443/red-f1.log` — the 8 new robots tests fail with
+  `AttributeError` (gate absent); 16 pre-existing tests pass.
+- **Green:** `evidence/dvorzak-443/green-f1.log` — 24 passed.
+- **Mutation:** `_robots_allows` weakened to `return True` → **CAUGHT**: 7 of the 8
+  robots tests fail (`evidence/dvorzak-443/mutation-f1.log`). The 404 test passes
+  trivially (with or without the gate, "no rules" is the same posture); the other
+  seven pin the gate.
+
+### F2 (S2) — foreign-host guard survived mutation (untested claimed guard)
+
+- **Finding:** the existing off-chain test link had a MALFORMED filename
+  (`SOME_10000_SOMEHRVATSKA` breaks the `address_\d+_ROBA_` grammar), so `FILE_PATTERN`
+  rejected it before the host check ran; the `_is_chain_url` mutant survived.
+- **Fix (test only):** the off-chain sibling now carries a WELL-FORMED filename
+  (`21981372220_004_ZAGREB10000ZAGREBHRVATSKA_002_ROBA_0001_20261211_0700.xml`), so
+  the host check is the only reason it is skipped. No adapter change.
+- **Red:** `evidence/dvorzak-443/red-f2.log` — with the host check weakened to
+  `return True`, the full module still passes (24 passed): the mutant SURVIVES.
+- **Green + mutation:** `evidence/dvorzak-443/mutation-f2.log` — the SAME mutant, run
+  against the fixed test, now FAILS `test_parse_index_selects_requested_date_latest_per_branch`
+  (the off-chain link would be accepted as a second entry); restoring the guard →
+  `evidence/dvorzak-443/green-f2.log` — 24 passed.
+
+### F3 (S3) — "traversal rejection" claim overstated
+
+- **Finding:** `../../etc/<well-formed>.xml` hrefs are urljoin-folded onto the chain
+  host and ACCEPTED (probe: 2 entries), not rejected; no host escape, but the claim
+  overstated the bytes.
+- **Fix:** explicit `".."` rejection on the raw href path, the vzz.py idiom
+  (`crawler/store/vzz.py:319`): `if ".." in urlsplit(href).path.split("/")` → skip,
+  checked before the folded URL is trusted. The report wording above is corrected to
+  match (rejection, not folding-acceptance).
+- **Red:** `evidence/dvorzak-443/red-f3.log` — the probe shows the traversal link
+  accepted (2 entries); the new test fails before the fix.
+- **Green:** `evidence/dvorzak-443/green-f3.log` — 25 passed.
+- **Mutation:** the `".."` check removed (`if False`) → **CAUGHT**:
+  `test_parse_index_rejects_traversal_links` fails
+  (`evidence/dvorzak-443/mutation-f3.log`).
+
+### F4 (S3) — report wording "percent-encoded paths are decoded" corrected
+
+- **Finding:** the lane report claimed the adapter decodes percent-encoded paths; in
+  fact the adapter uses only the final, un-encoded filename segment and performs no
+  percent-decoding; the only test is a property assertion on the census URL string.
+- **Fix:** report wording corrected (see the address-blob bullet above); the test
+  comment in `tests/test_dvorzak.py` now states it is a property assertion on the URL
+  shape, not adapter behavior. No code change.
+
+### F5 (S3) — branch-code collapse: noted, code untouched
+
+- **Finding:** the `parse_index` "best file per branch" dict is keyed by bare branch
+  code; the lepes #448 precedent shows branch-id collapse is a real failure mode.
+  Unobservable without DNS.
+- **Fix:** none to the code (per the review). One sentence added to the Blockers
+  section above: watched after the first full run; the orchestrator files the tracker
+  issue separately.
+
+### Mutation matrix
+
+| Mutant | Change | Caught by |
+|---|---|---|
+| F1 gate bypass | `_robots_allows` → `return True` | 7 robots tests fail (disallow-blocks, 429, 500, 403, network-error, once-per-host, disallow-on-price-list); `evidence/dvorzak-443/mutation-f1.log` |
+| F2 host guard | `_is_chain_url` → `return True` | `test_parse_index_selects_requested_date_latest_per_branch` fails (with the fixed well-formed off-chain link); `evidence/dvorzak-443/mutation-f2.log` |
+| F3 traversal | `".."` check removed (`if False`) | `test_parse_index_rejects_traversal_links` fails; `evidence/dvorzak-443/mutation-f3.log` |
+
+Every mutant was restored and the module re-run green after each verification
+(`grep -c MUTANT crawler/store/dvorzak.py` = 0 at the end).

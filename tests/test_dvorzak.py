@@ -24,11 +24,13 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import httpx
 import pytest
 
 from common.barcodes import is_valid_ean
 from crawler.cli.daily import EXPECTED
 from crawler.crawl import CRAWLERS
+from crawler.store.base import CrawlerBlocked
 from crawler.store.dvorzak import DvorzakCrawler
 from service.chain_categories import CHAIN_CATEGORIES
 from service.chain_names import CHAIN_DISPLAY_NAMES
@@ -154,8 +156,11 @@ def test_parse_store_from_filename(crawler):
 
 
 def test_percent_encoded_path_is_decodable(crawler):
-    # Edge case: decode percent-encoded paths. The directory segment
-    # "3%20-%20Zagreb%20Pre%C4%8Dko" is "3 - Zagreb Prečko".
+    # Property assertion on the census URL (PR #485 review S3-2): the
+    # directory segment "3%20-%20Zagreb%20Pre%C4%8Dko" percent-decodes to
+    # "3 - Zagreb Prečko". The adapter itself performs no percent-decoding
+    # — it uses only the final, un-encoded file name segment — so this
+    # test pins the URL's shape, not adapter behavior.
     path = urlsplit(REAL_URL).path
     assert "Pre%C4%8Dko" in path
     assert unquote(path).endswith(
@@ -203,9 +208,13 @@ def test_parse_index_selects_requested_date_latest_per_branch(crawler):
             "ji-cjenici/3%20-%20Zagreb%20Pre%C4%8Dko/"
             "21981372220_003_SLAVENSKOG610000ZAGREBHRVATSKA_002_USLUGE_0007_"
             '20261211_0700.xml">services</a>',
-            # Off-chain link: must be ignored even though the file name fits.
+            # Off-chain link with a WELL-FORMED file name (PR #485 review
+            # S2-2): the host check is the ONLY reason it is skipped. The
+            # previous sibling name (SOME_10000_SOMEHRVATSKA) was malformed,
+            # so FILE_PATTERN rejected it before the host check ran and the
+            # host-guard mutant survived.
             '<a href="https://evil.example.com/x/'
-            "21981372220_004_SOME_10000_SOMEHRVATSKA_002_ROBA_0001_"
+            "21981372220_004_ZAGREB10000ZAGREBHRVATSKA_002_ROBA_0001_"
             '20261211_0700.xml">off chain</a>',
         ]
     )
@@ -222,6 +231,25 @@ def test_parse_index_raises_when_date_not_published(crawler):
         crawler.parse_index(html, datetime.date(2026, 12, 10))
 
 
+def test_parse_index_rejects_traversal_links(crawler):
+    """PR #485 review S3-1: a link whose path carries ".." segments is
+    rejected BEFORE fetching. urljoin folds "../../etc/x.xml" onto the
+    chain host, and the folded URL would then pass the host and filename
+    checks; the raw href's path segments are checked instead (the vzz.py
+    ".." idiom). The traversal sibling is scaffolding derived from the
+    real file-name grammar (well-formed, different branch) so that only
+    the traversal check can reject it."""
+    trav = (
+        "../../etc/21981372220_004_ZAGREB10000ZAGREBHRVATSKA_002_ROBA_0001_"
+        "20261211_0700.xml"
+    )
+    html = f'<a href="{REAL_URL}">real</a>\n<a href="{trav}">traversal</a>'
+    entries = crawler.parse_index(html, datetime.date(2026, 12, 11))
+    # Only the real link survives; the folded traversal URL is rejected.
+    assert len(entries) == 1
+    assert entries[0][0] == REAL_URL
+
+
 # --- end-to-end with mocked network ---------------------------------------
 
 
@@ -229,8 +257,13 @@ def test_iter_stores_yields_store_with_products_and_provenance(monkeypatch):
     crawler = DvorzakCrawler()
     index_html = f'<a href="{REAL_URL}">list</a>'
     fixture_bytes = FIXTURE.read_bytes()
+    fetched_text = []
 
     def fake_fetch_text(url, **kwargs):
+        fetched_text.append(url)
+        if url.endswith("/robots.txt"):
+            # No rules: allow all (the gate's 404-equivalent posture).
+            return ROBOTS_ALLOW
         assert url == DvorzakCrawler.INDEX_URL
         return index_html
 
@@ -254,6 +287,8 @@ def test_iter_stores_yields_store_with_products_and_provenance(monkeypatch):
     assert product.published_date == datetime.date(2026, 12, 11)
     assert product.source_url == REAL_URL
     assert product.source_file == REAL_URL.rsplit("/", 1)[-1]
+    # The robots gate ran before the index page was fetched (PR #485 F1).
+    assert fetched_text[0] == ROBOTS_URL
 
 
 def test_iter_stores_failed_download_skips_file_not_chain(monkeypatch, caplog):
@@ -261,6 +296,9 @@ def test_iter_stores_failed_download_skips_file_not_chain(monkeypatch, caplog):
     index_html = f'<a href="{REAL_URL}">list</a>'
 
     def fake_fetch_text(url, **kwargs):
+        if url.endswith("/robots.txt"):
+            # No rules: allow all (the gate's 404-equivalent posture).
+            return ROBOTS_ALLOW
         return index_html
 
     def broken_fetch_binary(url, fp, **kwargs):
@@ -272,6 +310,126 @@ def test_iter_stores_failed_download_skips_file_not_chain(monkeypatch, caplog):
     stores = list(crawler.iter_stores(datetime.date(2026, 12, 11)))
     assert stores == []
     assert crawler.blocked is False
+
+
+# --- robots.txt (RFC 9309, fail-closed gate — the lepes.py pattern) --------
+# PR #485 review F1: the gate claimed by the PR body/CHANGELOG was absent
+# from dvorzak.py. Ported from crawler/store/lepes.py: robots.txt is
+# fetched before any page or price list; 403/429/5xx/network errors fail
+# closed (CrawlerBlocked via the base-class contract); 404 means "no
+# rules" (allow all); a Disallow rule that matches a URL skips it.
+
+# robots.txt content that allows everything (no Disallow line).
+ROBOTS_ALLOW = "User-agent: *\n"
+
+# The robots.txt URL the gate fetches for the chain's host.
+ROBOTS_URL = "https://www.ljekarne-dvorzak.hr/robots.txt"
+
+
+def robots_crawler(monkeypatch, robots_response):
+    """A crawler whose robots.txt fetch returns/raises robots_response;
+    every other URL fetches as "price,data"."""
+    crawler = DvorzakCrawler()
+    calls = []
+
+    def fake_fetch(url, **kwargs):
+        calls.append(url)
+        if url.endswith("/robots.txt"):
+            if isinstance(robots_response, Exception):
+                raise robots_response
+            return robots_response
+        return "price,data"
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    return crawler, calls
+
+
+def test_robots_disallow_blocks_the_fetch(monkeypatch):
+    crawler, calls = robots_crawler(monkeypatch, "User-agent: *\nDisallow: /")
+    with pytest.raises(CrawlerBlocked):
+        crawler.fetch_polite(DvorzakCrawler.INDEX_URL)
+    # The disallowed page itself was never fetched.
+    assert calls == [ROBOTS_URL]
+
+
+def test_robots_404_allows_everything(monkeypatch):
+    request = httpx.Request("GET", ROBOTS_URL)
+    crawler, _ = robots_crawler(
+        monkeypatch,
+        httpx.HTTPStatusError("404", request=request, response=httpx.Response(404)),
+    )
+    # RFC 9309: 4xx except 429 is treated as "no rules" — allow all.
+    assert crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/x.xml") == "price,data"
+
+
+def test_robots_429_fails_closed(monkeypatch):
+    request = httpx.Request("GET", ROBOTS_URL)
+    crawler, _ = robots_crawler(
+        monkeypatch,
+        httpx.HTTPStatusError("429", request=request, response=httpx.Response(429)),
+    )
+    with pytest.raises(CrawlerBlocked):
+        crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/x.xml")
+
+
+def test_robots_500_fails_closed(monkeypatch):
+    request = httpx.Request("GET", ROBOTS_URL)
+    crawler, _ = robots_crawler(
+        monkeypatch,
+        httpx.HTTPStatusError("500", request=request, response=httpx.Response(500)),
+    )
+    with pytest.raises(CrawlerBlocked):
+        crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/x.xml")
+
+
+def test_robots_403_fails_closed(monkeypatch):
+    # The base reads a 403 as a ban (BLOCKED_STATUS): fail closed rather
+    # than allow all for a site that refuses robots.txt.
+    crawler, _ = robots_crawler(monkeypatch, CrawlerBlocked("403"))
+    with pytest.raises(CrawlerBlocked):
+        crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/x.xml")
+
+
+def test_robots_network_error_fails_closed(monkeypatch):
+    crawler, _ = robots_crawler(monkeypatch, httpx.ConnectError("down"))
+    with pytest.raises(CrawlerBlocked):
+        crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/x.xml")
+
+
+def test_robots_is_fetched_once_per_host(monkeypatch):
+    crawler, calls = robots_crawler(monkeypatch, ROBOTS_ALLOW)
+    crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/a.xml")
+    crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/b.xml")
+    assert calls.count(ROBOTS_URL) == 1
+
+
+def test_robots_disallow_on_price_list_skips_the_file(monkeypatch):
+    """A Disallow rule that matches a price-list path: the file is skipped
+    — never downloaded — and the chain fails closed (CrawlerBlocked), the
+    lepes/base contract: a policy refusal is not a per-store error."""
+    crawler = DvorzakCrawler()
+    fetched = []
+
+    def fake_fetch_text(url, **kwargs):
+        if url.endswith("/robots.txt"):
+            return "User-agent: *\nDisallow: /wp-content/uploads/ji-cjenici/\n"
+        assert url == DvorzakCrawler.INDEX_URL
+        return f'<a href="{REAL_URL}">list</a>'
+
+    def fake_fetch_binary(url, fp, **kwargs):
+        fetched.append(url)
+        fp.write(FIXTURE.read_bytes())
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch_text)
+    monkeypatch.setattr(crawler, "fetch_binary", fake_fetch_binary)
+
+    with pytest.raises(CrawlerBlocked):
+        list(crawler.iter_stores(datetime.date(2026, 12, 11)))
+    # The disallowed file was skipped: no download was attempted.
+    assert fetched == []
+    # The chain is marked incomplete (blocked), and robots.txt was read
+    # before any price list was fetched.
+    assert crawler.blocked is True
 
 
 # --- registration ----------------------------------------------------------

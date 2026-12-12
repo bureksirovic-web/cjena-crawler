@@ -1,0 +1,6 @@
+# GREEN — F1 (PR #485 review, S2-1): robots.txt fail-closed gate implemented
+# Date: 2026-12-12T06:19:55+01:00  HEAD: f5758822 + working-tree fix (lepes.py gate ported into dvorzak.py)
+# Command: uv run pytest tests/test_dvorzak.py -q -o addopts=
+
+........................                                                 [100%]
+24 passed in 0.41s

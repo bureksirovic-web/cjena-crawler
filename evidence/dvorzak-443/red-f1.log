@@ -1,0 +1,146 @@
+# RED — F1 (PR #485 review, S2-1): robots.txt fail-closed gate ABSENT
+# Date: 2026-12-12T06:19:01+01:00  HEAD: f5758822 (gate absent: grep -c robots crawler/store/dvorzak.py = 0)
+# The 8 new robots tests below fail: fetch_polite/_load_robots do not exist on
+# DvorzakCrawler (AttributeError) — red for the right reason (gate not implemented).
+# Command: uv run pytest tests/test_dvorzak.py -q -o addopts=
+
+...............FFFFFFFF.                                                 [100%]
+=================================== FAILURES ===================================
+____________________ test_robots_disallow_blocks_the_fetch _____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f42d92b4dd0>
+
+    def test_robots_disallow_blocks_the_fetch(monkeypatch):
+        crawler, calls = robots_crawler(monkeypatch, "User-agent: *\nDisallow: /")
+        with pytest.raises(CrawlerBlocked):
+>           crawler.fetch_polite(DvorzakCrawler.INDEX_URL)
+            ^^^^^^^^^^^^^^^^^^^^
+E           AttributeError: 'DvorzakCrawler' object has no attribute 'fetch_polite'
+
+tests/test_dvorzak.py:314: AttributeError
+______________________ test_robots_404_allows_everything _______________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f42d9118160>
+
+    def test_robots_404_allows_everything(monkeypatch):
+        request = httpx.Request("GET", ROBOTS_URL)
+        crawler, _ = robots_crawler(
+            monkeypatch,
+            httpx.HTTPStatusError("404", request=request, response=httpx.Response(404)),
+        )
+        # RFC 9309: 4xx except 429 is treated as "no rules" — allow all.
+        assert (
+>           crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/x.xml") == "price,data"
+            ^^^^^^^^^^^^^^^^^^^^
+        )
+E       AttributeError: 'DvorzakCrawler' object has no attribute 'fetch_polite'
+
+tests/test_dvorzak.py:327: AttributeError
+_________________________ test_robots_429_fails_closed _________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f42d9118380>
+
+    def test_robots_429_fails_closed(monkeypatch):
+        request = httpx.Request("GET", ROBOTS_URL)
+        crawler, _ = robots_crawler(
+            monkeypatch,
+            httpx.HTTPStatusError("429", request=request, response=httpx.Response(429)),
+        )
+        with pytest.raises(CrawlerBlocked):
+>           crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/x.xml")
+            ^^^^^^^^^^^^^^^^^^^^
+E           AttributeError: 'DvorzakCrawler' object has no attribute 'fetch_polite'
+
+tests/test_dvorzak.py:338: AttributeError
+_________________________ test_robots_500_fails_closed _________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f42d92ae550>
+
+    def test_robots_500_fails_closed(monkeypatch):
+        request = httpx.Request("GET", ROBOTS_URL)
+        crawler, _ = robots_crawler(
+            monkeypatch,
+            httpx.HTTPStatusError("500", request=request, response=httpx.Response(500)),
+        )
+        with pytest.raises(CrawlerBlocked):
+>           crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/x.xml")
+            ^^^^^^^^^^^^^^^^^^^^
+E           AttributeError: 'DvorzakCrawler' object has no attribute 'fetch_polite'
+
+tests/test_dvorzak.py:348: AttributeError
+_________________________ test_robots_403_fails_closed _________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f42d92aeb50>
+
+    def test_robots_403_fails_closed(monkeypatch):
+        # The base reads a 403 as a ban (BLOCKED_STATUS): fail closed rather
+        # than allow all for a site that refuses robots.txt.
+        crawler, _ = robots_crawler(monkeypatch, CrawlerBlocked("403"))
+        with pytest.raises(CrawlerBlocked):
+>           crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/x.xml")
+            ^^^^^^^^^^^^^^^^^^^^
+E           AttributeError: 'DvorzakCrawler' object has no attribute 'fetch_polite'
+
+tests/test_dvorzak.py:356: AttributeError
+____________________ test_robots_network_error_fails_closed ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f42d92aa5d0>
+
+    def test_robots_network_error_fails_closed(monkeypatch):
+        crawler, _ = robots_crawler(monkeypatch, httpx.ConnectError("down"))
+        with pytest.raises(CrawlerBlocked):
+>           crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/x.xml")
+            ^^^^^^^^^^^^^^^^^^^^
+E           AttributeError: 'DvorzakCrawler' object has no attribute 'fetch_polite'
+
+tests/test_dvorzak.py:362: AttributeError
+_____________________ test_robots_is_fetched_once_per_host _____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f42d92aab70>
+
+    def test_robots_is_fetched_once_per_host(monkeypatch):
+        crawler, calls = robots_crawler(monkeypatch, ROBOTS_ALLOW)
+>       crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/a.xml")
+        ^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'DvorzakCrawler' object has no attribute 'fetch_polite'
+
+tests/test_dvorzak.py:367: AttributeError
+______________ test_robots_disallow_on_price_list_skips_the_file _______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f42d92dfd90>
+
+    def test_robots_disallow_on_price_list_skips_the_file(monkeypatch):
+        """A Disallow rule that matches a price-list path: the file is skipped
+        — never downloaded — and the chain fails closed (CrawlerBlocked), the
+        lepes/base contract: a policy refusal is not a per-store error."""
+        crawler = DvorzakCrawler()
+        fetched = []
+    
+        def fake_fetch_text(url, **kwargs):
+            if url.endswith("/robots.txt"):
+                return "User-agent: *\nDisallow: /wp-content/uploads/ji-cjenici/\n"
+            assert url == DvorzakCrawler.INDEX_URL
+            return f'<a href="{REAL_URL}">list</a>'
+    
+        def fake_fetch_binary(url, fp, **kwargs):
+            fetched.append(url)
+            fp.write(FIXTURE.read_bytes())
+    
+        monkeypatch.setattr(crawler, "fetch_text", fake_fetch_text)
+        monkeypatch.setattr(crawler, "fetch_binary", fake_fetch_binary)
+    
+>       with pytest.raises(CrawlerBlocked):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE CrawlerBlocked
+
+tests/test_dvorzak.py:392: Failed
+=========================== short test summary info ============================
+FAILED tests/test_dvorzak.py::test_robots_disallow_blocks_the_fetch - Attribu...
+FAILED tests/test_dvorzak.py::test_robots_404_allows_everything - AttributeEr...
+FAILED tests/test_dvorzak.py::test_robots_429_fails_closed - AttributeError: ...
+FAILED tests/test_dvorzak.py::test_robots_500_fails_closed - AttributeError: ...
+FAILED tests/test_dvorzak.py::test_robots_403_fails_closed - AttributeError: ...
+FAILED tests/test_dvorzak.py::test_robots_network_error_fails_closed - Attrib...
+FAILED tests/test_dvorzak.py::test_robots_is_fetched_once_per_host - Attribut...
+FAILED tests/test_dvorzak.py::test_robots_disallow_on_price_list_skips_the_file
+8 failed, 16 passed in 0.44s

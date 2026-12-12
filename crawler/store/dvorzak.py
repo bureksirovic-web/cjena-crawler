@@ -2,9 +2,11 @@ import datetime
 import logging
 import re
 from io import BytesIO
-from typing import Generator, Optional
+from typing import IO, Generator, Optional
 from urllib.parse import urljoin, urlsplit
+from urllib.robotparser import RobotFileParser
 
+import httpx
 from lxml import etree  # type: ignore
 
 from crawler.store.models import Product, Store
@@ -49,7 +51,17 @@ class DvorzakCrawler(BaseCrawler):
 
     Only the chain's own hosts may serve the price lists; an off-chain
     link on the archive page is skipped before it can be fetched (the
-    istarske.py pattern, Luna review PR #210).
+    istarske.py pattern, Luna review PR #210). Links whose path carries
+    ".." traversal segments are rejected before fetching: urljoin folds
+    them onto the chain host, and the folded form would otherwise pass
+    the host and filename checks (the vzz.py pattern, PR #485 review
+    S3-1).
+
+    Politeness beyond the throttle: the adapter checks the host's
+    robots.txt before fetching anything (RFC 9309), the lepes.py pattern
+    (PR #467/#448): a disallowed URL raises CrawlerBlocked; a 404
+    robots.txt means "no rules" (allow all); 403, 429, 5xx and network
+    errors fail closed. The robots.txt is fetched once per host.
     """
 
     CHAIN = "dvorzak"
@@ -132,6 +144,93 @@ class DvorzakCrawler(BaseCrawler):
     # parse_anchor_date reads per row.
     ANCHOR_PRICE_DATE = None
 
+    def __init__(self):
+        super().__init__()
+        # robots.txt per host: None means "checked, no rules" (a 404);
+        # a RobotFileParser holds the parsed rules.
+        self._robots: dict[str, RobotFileParser | None] = {}
+
+    # --- robots.txt (RFC 9309) — the lepes.py pattern, PR #485 review F1 ---
+
+    def _load_robots(self, url: str) -> RobotFileParser | None:
+        """
+        Fetch and parse the robots.txt for the URL's host.
+
+        Returns None when the site publishes no rules (a 404 robots.txt,
+        RFC 9309's "no rules" posture). Fails closed on 403, 429, 5xx and
+        network errors: a site that refuses or hides robots.txt gets no
+        fetches until it answers.
+
+        Raises:
+            CrawlerBlocked: The robots.txt could not be read safely.
+        """
+        parsed = urlsplit(url)
+        robots_url = f"{parsed.scheme}://{parsed.netloc}/robots.txt"
+        try:
+            text = self.fetch_text(robots_url, encodings=["utf-8-sig"])
+        except CrawlerBlocked:
+            # The base reads a 403 as a ban (BLOCKED_STATUS): fail closed.
+            raise
+        except httpx.HTTPStatusError as e:
+            status = e.response.status_code
+            if status == 429 or status >= 500:
+                raise CrawlerBlocked(
+                    f"{self.CHAIN}: robots.txt returned {status}"
+                ) from e
+            # RFC 9309: 4xx except 429 means "no rules" — allow all.
+            return None
+        except httpx.HTTPError as e:
+            raise CrawlerBlocked(f"{self.CHAIN}: robots.txt unreachable") from e
+
+        parser = RobotFileParser()
+        parser.parse(text.splitlines())
+        return parser
+
+    def _robots_allows(self, url: str) -> bool:
+        """Whether the host's robots.txt allows the URL (cached per host)."""
+        host = urlsplit(url).netloc
+        if host not in self._robots:
+            self._robots[host] = self._load_robots(url)
+        parser = self._robots[host]
+        if parser is None:
+            return True
+        return parser.can_fetch("*", url)
+
+    def fetch_polite(self, url: str, **kwargs) -> str:
+        """
+        Fetch a text URL after checking the host's robots.txt.
+
+        Args:
+            url: URL to download.
+            **kwargs: Passed through to fetch_text.
+
+        Returns:
+            The decoded page or file content.
+
+        Raises:
+            CrawlerBlocked: robots.txt disallows the URL, or the robots.txt
+                could not be read safely (fail closed).
+        """
+        if not self._robots_allows(url):
+            raise CrawlerBlocked(f"{self.CHAIN}: robots.txt disallows {url}")
+        return self.fetch_text(url, **kwargs)
+
+    def fetch_binary_polite(self, url: str, fp: IO[bytes]) -> None:
+        """
+        Download a binary file after checking the host's robots.txt.
+
+        Args:
+            url: URL to download.
+            fp: Open file to write to (the base fetch_binary contract).
+
+        Raises:
+            CrawlerBlocked: robots.txt disallows the URL, or the robots.txt
+                could not be read safely (fail closed).
+        """
+        if not self._robots_allows(url):
+            raise CrawlerBlocked(f"{self.CHAIN}: robots.txt disallows {url}")
+        self.fetch_binary(url, fp)
+
     def _is_chain_url(self, url: str) -> bool:
         """True when the URL is HTTPS on the chain's own host."""
         parts = urlsplit(url)
@@ -198,8 +297,11 @@ class DvorzakCrawler(BaseCrawler):
         Only ROBA files for the requested date are selected. A branch with
         several files for the date keeps the one published last, so stale
         or duplicate editions are rejected. Links off the chain's own
-        hosts are skipped before they can be fetched. Stores without a
-        file for the date are simply absent.
+        hosts are skipped before they can be fetched, and links whose
+        path carries ".." traversal segments are rejected before the
+        urljoin-folded form is trusted (the vzz.py pattern, PR #485
+        review S3-1). Stores without a file for the date are simply
+        absent.
 
         Raises:
             ValueError: If no file for the date is linked at all
@@ -214,6 +316,14 @@ class DvorzakCrawler(BaseCrawler):
             # INDEX_URL already ends with a slash, so urljoin resolves
             # relative links against the archive page as-is.
             url = urljoin(self.INDEX_URL, href)
+            # Reject traversal links explicitly (the vzz.py ".." idiom,
+            # PR #485 review S3-1): urljoin folds "../../etc/x.xml" onto
+            # the chain host, and the folded URL would then pass the host
+            # and filename checks. The raw href's path segments are
+            # checked before the folded URL is trusted.
+            if ".." in urlsplit(href).path.split("/"):
+                logger.debug(f"Skipping link, traversal in path: {href}")
+                continue
             if not self._is_chain_url(url):
                 logger.debug(f"Skipping link, off-chain host: {href}")
                 continue
@@ -254,8 +364,9 @@ class DvorzakCrawler(BaseCrawler):
         return urls
 
     def get_index(self, date: datetime.date) -> list[tuple[str, Store]]:
-        """Fetch the archive page and select the day's files for it."""
-        html = self.fetch_text(self.INDEX_URL)
+        """Fetch the archive page (robots-checked) and select the day's
+        files for it."""
+        html = self.fetch_polite(self.INDEX_URL)
         return self.parse_index(html, date)
 
     def parse_xml_content(self, content: bytes) -> list[Product]:
@@ -303,9 +414,16 @@ class DvorzakCrawler(BaseCrawler):
         Raises:
             ValueError: If the archive page links no file for the date
             httpx.HTTPError: If the index page cannot be downloaded
+            CrawlerBlocked: If robots.txt refuses the fetches (fail closed)
+                or the site bans us mid-chain.
         """
         try:
             entries = self.get_index(date)
+        except CrawlerBlocked:
+            # robots.txt refused the index, or the site banned us: the
+            # chain is incomplete (blocked flag), fail closed.
+            self.blocked = True
+            raise
         except ValueError as e:
             # No file for the date is a normal gap, not a format break.
             logger.info(f"No Dvoržak price list for {date}: {e}")
@@ -313,10 +431,13 @@ class DvorzakCrawler(BaseCrawler):
 
         for url, store in entries:
             # A store that fails after the retries is skipped, not the chain.
+            # A robots refusal is a policy block, not a per-store error: it
+            # fails closed (blocked flag + CrawlerBlocked), the lepes rule.
             try:
                 buffer = BytesIO()
-                self.fetch_binary(url, buffer)
+                self.fetch_binary_polite(url, buffer)
             except CrawlerBlocked:
+                self.blocked = True
                 raise
             except Exception as e:
                 logger.error(f"Error downloading {url}: {e}", exc_info=True)
