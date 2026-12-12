@@ -1,0 +1,748 @@
+"""Tests for the chain product-photo crawl (issue #310, epic #306).
+
+Coverage map (ticket acceptance criteria):
+
+* stored=1 / blocked=1 / no disallowed request / files + staging record
+  -> test_zoocity_stores_matched_sku_and_never_requests_disallowed_path
+* leading zeros preserved, SKU lookup scoped by chain, null product link
+  and invalid EAN skipped        -> test_load_sku_map_preserves_zeros_and_scopes_by_chain
+* missing SKU / unmatched / invalid EAN skip the download
+                                  -> test_unmatched_sku_skips_download /
+                                     test_invalid_ean_skips_download
+* robots 403 or content 403 stops further requests to the host
+                                  -> test_strict_robots_403_blocks_host /
+                                     test_strict_content_403_blocks_further_host_requests /
+                                     test_run_zoocity_content_403_blocks_further_urls
+* default (non-strict) behaviour unchanged
+                                  -> test_default_mode_robots_403_still_allows_all /
+                                     test_default_mode_content_403_does_not_track_host
+* redirects and CDN images get independent robots checks
+                                  -> test_redirect_to_disallowed_path_is_blocked /
+                                     test_cdn_image_gets_independent_robots_check
+* repeat runs count cached separately
+                                  -> test_repeat_run_counts_cached_separately
+* missing image / malformed metadata skips safely
+                                  -> test_missing_image_skips /
+                                     test_malformed_jsonld_skips_safely
+* main() wiring (root guard, --dry-db, --sku-map-file)
+                                  -> test_main_dry_db_stores_without_db_write /
+                                     test_main_rejects_root_inside_tmp
+
+Fixture rows (guide, issue #310): ``chains(id=7, code='zoocity')``,
+``chain_products(chain_id=7, code='00123', product_id=42, name='A')``,
+``products(id=42, ean='3858881320017')``. ``FakeDb`` replays the SKU-map
+join over those rows so the test never needs a live database.
+
+No test touches the live network (httpx.MockTransport) or the repository
+working tree (tmp_path roots); the staging write is captured with a stub
+asyncpg connection.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import json
+from pathlib import Path
+
+import httpx
+import pytest
+from PIL import Image
+
+from crawler.store.locator import LocatorBlocked, LocatorHttp
+from crawler.store.photo_store import CHAIN_IMAGE_LICENSE, PhotoStore
+
+EAN = "3858881320017"
+SKU = "00123"
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+# -- fixture rows (guide, issue #310) ---------------------------------------
+
+CHAINS = [
+    {"id": 7, "code": "zoocity"},
+    {"id": 8, "code": "other"},
+]
+CHAIN_PRODUCTS = [
+    # The guide's row: chain 7, code '00123' (LEADING ZERO), linked to
+    # product 42 -> EAN 3858881320017.
+    {"chain_id": 7, "code": SKU, "product_id": 42, "name": "A"},
+    # Null product link: must not appear in the SKU map.
+    {"chain_id": 7, "code": "99999", "product_id": None, "name": "no link"},
+    # Same code under ANOTHER chain: proves the lookup is chain-scoped.
+    {"chain_id": 8, "code": SKU, "product_id": 43, "name": "other chain"},
+    # Linked product whose EAN is invalid (too short): skipped.
+    {"chain_id": 7, "code": "77777", "product_id": 44, "name": "bad ean"},
+]
+PRODUCTS = [
+    {"id": 42, "ean": EAN},
+    {"id": 43, "ean": "1111111111111"},
+    {"id": 44, "ean": "12"},
+]
+
+
+class FakeDb:
+    """Stub asyncpg connection: replays the SKU-map join over the fixture
+    rows above, filtering by the chain code passed as $1 (as the SQL does)."""
+
+    def __init__(self) -> None:
+        self.queries: list[tuple[str, tuple]] = []
+
+    async def fetch(self, sql: str, *args) -> list[dict]:
+        self.queries.append((sql, args))
+        chain_code = args[0]
+        rows: list[dict] = []
+        for cp in CHAIN_PRODUCTS:
+            chain = next(
+                (c for c in CHAINS if c["id"] == cp["chain_id"]), None
+            )
+            if chain is None or chain["code"] != chain_code:
+                continue
+            if cp["product_id"] is None:  # INNER JOIN drops null links
+                continue
+            prod = next((p for p in PRODUCTS if p["id"] == cp["product_id"]), None)
+            if prod is None:
+                continue
+            rows.append({"code": cp["code"], "ean": prod["ean"]})
+        return rows
+
+
+# -- helpers ------------------------------------------------------------------
+
+
+def _jpeg_bytes(width: int = 80, height: int = 60) -> bytes:
+    """Runtime-generated image bytes (never a committed fixture)."""
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), (30, 30, 200)).save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+def _png_bytes(width: int = 80, height: int = 60) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), (200, 30, 30)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _recording_transport(routes, *, robots=None, seen=None):
+    """Build an httpx.MockTransport serving ``routes`` (full URL -> bytes or
+    text). ``robots`` maps host -> robots.txt body (default allow-all);
+    ``seen`` collects every requested URL in order."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if seen is not None:
+            seen.append(url)
+        if request.url.path == "/robots.txt":
+            body = (robots or {}).get(request.url.host, "User-agent: *\nDisallow:\n")
+            return httpx.Response(200, text=body)
+        payload = routes.get(url)
+        if payload is None:
+            return httpx.Response(404, text="not found")
+        if isinstance(payload, str):
+            return httpx.Response(200, text=payload)
+        if isinstance(payload, tuple):
+            status, body = payload
+            return httpx.Response(status, **body)
+        return httpx.Response(200, content=payload)
+
+    return httpx.MockTransport(handler)
+
+
+def _strict_http(transport) -> LocatorHttp:
+    return LocatorHttp(
+        log_path=None,
+        transport=transport,
+        min_interval=0,
+        strict_403=True,
+    )
+
+
+def _store(tmp_path: Path, http: LocatorHttp) -> PhotoStore:
+    # tmp_path lives under /tmp on CI; the suite opts in explicitly
+    # (same pattern as tests/test_photo_store.py).
+    return PhotoStore(root=tmp_path, http=http, allow_tmp_root=True)
+
+
+ZOOCITY_PAGE_A = (
+    "<html><head>"
+    '<script type="application/ld+json">'
+    '{"@type":"Product","sku":"00123",'
+    '"image":"https://www.zoocity.hr/a.jpg"}'
+    "</script></head><body>A</body></html>"
+)
+
+ZOOCITY_SITEMAP = (
+    "<?xml version='1.0' encoding='UTF-8'?>"
+    "<urlset xmlns='http://www.sitemaps.org/schemas/sitemap/0.9'>"
+    "<url><loc>https://www.zoocity.hr/product/a</loc></url>"
+    "<url><loc>https://www.zoocity.hr/private/b</loc></url>"
+    "</urlset>"
+)
+
+
+# ---------------------------------------------------------------------------
+# The guide's failing test (issue #310)
+# ---------------------------------------------------------------------------
+
+
+def test_zoocity_stores_matched_sku_and_never_requests_disallowed_path(
+    tmp_path, monkeypatch
+):
+    """End-to-end run against the mocked www.zoocity.hr: the matched SKU
+    stores its photo (original + thumbnail), the robots-disallowed product
+    URL is counted blocked WITHOUT ever being requested, and exactly one
+    staging record carries the fixture EAN, source and licence."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": ZOOCITY_SITEMAP,
+        "https://www.zoocity.hr/product/a": ZOOCITY_PAGE_A,
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(80, 60),
+        # Registered so a disallowed-path leak would be SERVED (200) and
+        # caught by the request log — the runner must never ask for it.
+        "https://www.zoocity.hr/private/b": _jpeg_bytes(),
+    }
+    transport = _recording_transport(
+        routes,
+        robots={"www.zoocity.hr": "User-agent: *\nDisallow: /private/"},
+        seen=seen,
+    )
+    http = _strict_http(transport)
+    store = _store(tmp_path, http)
+
+    # SKU map from the fixture rows (chain-scoped join, leading zero kept).
+    db = FakeDb()
+    sku_map = asyncio.run(chains.load_sku_map(db, "zoocity"))
+    assert sku_map == {SKU: EAN}
+    assert db.queries, "load_sku_map must run a query"
+    sql, params = db.queries[0]
+    assert params == ("zoocity",), "SKU lookup must be scoped by chain code"
+    assert "chain_products" in sql and "products" in sql and "chains" in sql
+
+    # Capture the staging write: one product_photo upsert per stored record.
+    executed: list[tuple[str, tuple]] = []
+
+    class FakeConn:
+        async def execute(self, sql_: str, *args) -> None:
+            executed.append((sql_, args))
+
+        async def close(self) -> None:
+            pass
+
+    fake_conn = FakeConn()
+
+    async def fake_connect(dsn: str):
+        return fake_conn
+
+    import asyncpg
+
+    monkeypatch.setattr(asyncpg, "connect", fake_connect)
+
+    result = chains.run_zoocity(
+        http, store, sku_map, "https://www.zoocity.hr/sitemap.xml"
+    )
+
+    assert result.stored == 1
+    assert result.blocked == 1
+    assert result.cached == 0
+    assert result.unmatched == 0
+    assert result.failed == 0
+
+    # The disallowed product URL was never requested.
+    assert "https://www.zoocity.hr/private/b" not in seen
+
+    # Original + thumbnail present on disk.
+    original = tmp_path / "zoocity" / f"{EAN}.jpg"
+    thumb = tmp_path / "thumb" / "zoocity" / f"{EAN}.webp"
+    assert original.is_file()
+    assert thumb.is_file()
+    with Image.open(original) as img:
+        assert img.size == (80, 60)
+
+    # One staging record with the fixture EAN, source and licence.
+    written = asyncio.run(chains.write_staging_rows("postgresql:///staging", result.records))
+    assert written == 1
+    upserts = [
+        (sql_, args)
+        for sql_, args in executed
+        if "INSERT INTO product_photo" in sql_
+    ]
+    assert len(upserts) == 1
+    _sql, args = upserts[0]
+    assert args[0] == EAN  # ean
+    assert args[1] == "zoocity"  # source
+    assert args[2] == "https://www.zoocity.hr/a.jpg"  # source_url
+    assert args[6] == "proprietary (chain website; display only)"  # licence
+    assert CHAIN_IMAGE_LICENSE == "proprietary (chain website; display only)"
+
+
+# ---------------------------------------------------------------------------
+# SKU map: leading zeros, chain scoping, null link / invalid EAN skipped
+# ---------------------------------------------------------------------------
+
+
+def test_load_sku_map_preserves_zeros_and_scopes_by_chain():
+    """Leading zeros survive the lookup (string keys, never int-cast) and
+    the same SKU code under a different chain maps to a different EAN."""
+    from scripts.photo_store_chains import load_sku_map
+
+    db = FakeDb()
+    zoocity = asyncio.run(load_sku_map(db, "zoocity"))
+    assert zoocity == {SKU: EAN}
+    assert all(isinstance(k, str) and isinstance(v, str) for k, v in zoocity.items())
+
+    other = asyncio.run(load_sku_map(FakeDb(), "other"))
+    assert other == {SKU: "1111111111111"}
+    assert SKU in zoocity and SKU in other  # same code, chain-scoped values
+
+
+# ---------------------------------------------------------------------------
+# Unmatched SKU / invalid EAN skip the download
+# ---------------------------------------------------------------------------
+
+
+def test_unmatched_sku_skips_download(tmp_path):
+    """A product whose SKU is not in the chain's map is counted unmatched;
+    no image is requested and nothing is stored."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            "<html><head>"
+            '<script type="application/ld+json">'
+            '{"@type":"Product","sku":"54321","image":"https://www.zoocity.hr/a.jpg"}'
+            "</script></head></html>"
+        ),
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {"00123": EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert (result.stored, result.unmatched, result.failed) == (0, 1, 0)
+    assert "https://www.zoocity.hr/a.jpg" not in seen
+    assert not (tmp_path / "zoocity").exists()
+
+
+def test_invalid_ean_skips_download(tmp_path):
+    """A matched SKU whose EAN is invalid (not 8-14 digits) skips the
+    download safely."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            "<html><head>"
+            '<script type="application/ld+json">'
+            '{"@type":"Product","sku":"00123","image":"https://www.zoocity.hr/a.jpg"}'
+            "</script></head></html>"
+        ),
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: "12"}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert (result.stored, result.unmatched, result.failed) == (0, 1, 0)
+    assert "https://www.zoocity.hr/a.jpg" not in seen
+
+
+# ---------------------------------------------------------------------------
+# Strict 403 handling: robots 403 / content 403 stop further host requests
+# ---------------------------------------------------------------------------
+
+
+def test_strict_robots_403_blocks_host():
+    """Strict mode: a robots.txt 403 fails closed AND marks the host for
+    the run — no content request is made, and a second get() on the same
+    host is refused without touching the network."""
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path == "/robots.txt":
+            return httpx.Response(403, text="denied")
+        return httpx.Response(200, content=_png_bytes())
+
+    http = _strict_http(httpx.MockTransport(handler))
+    with pytest.raises(LocatorBlocked):
+        http.get("https://refusing.example/photo.jpg")
+    assert seen == ["https://refusing.example/robots.txt"]
+    assert "refusing.example" in http.blocked_hosts
+
+    # Second call: refused from the run-level memory, no new request.
+    with pytest.raises(LocatorBlocked):
+        http.get("https://refusing.example/other.jpg")
+    assert len(seen) == 1
+
+
+def test_strict_content_403_blocks_further_host_requests():
+    """Strict mode: a content 403 marks the host; further requests to that
+    host are refused without touching the network."""
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if request.url.path == "/first.jpg":
+            return httpx.Response(403, text="denied")
+        return httpx.Response(200, content=_png_bytes())
+
+    http = _strict_http(httpx.MockTransport(handler))
+    with pytest.raises(LocatorBlocked):
+        http.get("https://cdn.example/first.jpg")
+    assert "cdn.example" in http.blocked_hosts
+
+    with pytest.raises(LocatorBlocked):
+        http.get("https://cdn.example/second.jpg")
+    # Only the robots fetch and the first (403) content request happened.
+    assert seen == [
+        "https://cdn.example/robots.txt",
+        "https://cdn.example/first.jpg",
+    ]
+
+
+def test_run_zoocity_content_403_blocks_further_urls(tmp_path):
+    """Run level: once the chain host answers 403, the remaining product
+    URLs are counted blocked WITHOUT further requests to that host."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if request.url.path == "/sitemap.xml":
+            return httpx.Response(
+                200,
+                text=(
+                    "<urlset>"
+                    "<url><loc>https://www.zoocity.hr/product/a</loc></url>"
+                    "<url><loc>https://www.zoocity.hr/product/b</loc></url>"
+                    "</urlset>"
+                ),
+            )
+        if request.url.path == "/product/a":
+            return httpx.Response(403, text="denied")
+        return httpx.Response(200, text="<html></html>")
+
+    http = _strict_http(httpx.MockTransport(handler))
+    store = _store(tmp_path, http)
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert result.blocked == 2
+    assert result.stored == 0
+    # /product/b was never requested: the host was blocked after /product/a.
+    assert "https://www.zoocity.hr/product/b" not in seen
+
+
+def test_default_mode_robots_403_still_allows_all():
+    """Default behaviour (what existing callers and
+    tests/test_locator.py::test_robots_403_allows_all expect) is unchanged:
+    a robots.txt 403 allows crawling."""
+    http = LocatorHttp(log_path=None, transport=_recording_transport(
+        {"https://example.hr/photo.jpg": _png_bytes()}
+    ), min_interval=0)
+    assert http.strict_403 is False
+    resp = http.get("https://example.hr/photo.jpg")
+    assert resp.status_code == 200
+
+
+def test_default_mode_content_403_does_not_track_host():
+    """Default behaviour unchanged: a content 403 raises LocatorBlocked but
+    the host is NOT remembered — a second request is actually retried."""
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        return httpx.Response(403, text="denied")
+
+    http = LocatorHttp(log_path=None, transport=httpx.MockTransport(handler),
+                       min_interval=0)
+    with pytest.raises(LocatorBlocked):
+        http.get("https://example.hr/first.jpg")
+    assert http.blocked_hosts == frozenset()
+    with pytest.raises(LocatorBlocked):
+        http.get("https://example.hr/second.jpg")
+    # Both content URLs were requested (no run-level memory in default mode).
+    assert seen == [
+        "https://example.hr/robots.txt",
+        "https://example.hr/first.jpg",
+        "https://example.hr/second.jpg",
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Redirects and CDN images: independent robots checks
+# ---------------------------------------------------------------------------
+
+
+def test_redirect_to_disallowed_path_is_blocked():
+    """A redirect target is re-checked against robots.txt: a hop into a
+    disallowed path is blocked before the target is fetched."""
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow: /private/")
+        if request.url.path == "/moved.jpg":
+            return httpx.Response(
+                302, headers={"location": "https://example.hr/private/x.jpg"}
+            )
+        return httpx.Response(200, content=_png_bytes())
+
+    http = LocatorHttp(log_path=None, transport=httpx.MockTransport(handler),
+                       min_interval=0)
+    with pytest.raises(LocatorBlocked):
+        http.get("https://example.hr/moved.jpg")
+    # The disallowed target was never fetched.
+    assert "https://example.hr/private/x.jpg" not in seen
+
+
+def test_cdn_image_gets_independent_robots_check(tmp_path):
+    """An image on a CDN host gets its OWN robots.txt check: a disallowing
+    CDN blocks the image fetch (counted blocked), an allowing CDN serves
+    it after its own robots request."""
+    from scripts import photo_store_chains as chains
+
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            "<html><head>"
+            '<script type="application/ld+json">'
+            '{"@type":"Product","sku":"00123",'
+            '"image":"https://cdn.example/img.jpg"}'
+            "</script></head></html>"
+        ),
+        "https://cdn.example/img.jpg": _png_bytes(),
+    }
+
+    def make_handler(cdn_robots: str, seen: list[str]):
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(str(request.url))
+            if request.url.path == "/robots.txt":
+                if request.url.host == "cdn.example":
+                    return httpx.Response(200, text=cdn_robots)
+                return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+            payload = routes.get(str(request.url))
+            if isinstance(payload, str):
+                return httpx.Response(200, text=payload)
+            if payload is None:
+                return httpx.Response(404, text="not found")
+            return httpx.Response(200, content=payload)
+
+        return handler
+
+    # Blocking CDN: its robots.txt disallows everything.
+    seen_block: list[str] = []
+    http_block = _strict_http(
+        httpx.MockTransport(make_handler("User-agent: *\nDisallow: /", seen_block))
+    )
+    store_block = PhotoStore(
+        root=tmp_path / "blocked", http=http_block, allow_tmp_root=True
+    )
+    result = chains.run_zoocity(
+        http_block, store_block, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert result.blocked == 1
+    assert result.stored == 0
+    # The CDN host's robots.txt WAS requested (independent check) and the
+    # image itself was not.
+    assert "https://cdn.example/robots.txt" in seen_block
+    assert "https://cdn.example/img.jpg" not in seen_block
+
+    # An ALLOWING CDN serves the image after its own robots request.
+    seen_ok: list[str] = []
+    http_ok = _strict_http(
+        httpx.MockTransport(
+            make_handler("User-agent: *\nDisallow:\n", seen_ok)
+        )
+    )
+    store_ok = PhotoStore(
+        root=tmp_path / "ok", http=http_ok, allow_tmp_root=True
+    )
+    result_ok = chains.run_zoocity(
+        http_ok, store_ok, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert result_ok.stored == 1
+    assert "https://cdn.example/robots.txt" in seen_ok
+    assert (tmp_path / "ok" / "zoocity" / f"{EAN}.jpg").is_file()
+
+
+# ---------------------------------------------------------------------------
+# Repeat runs count cached separately
+# ---------------------------------------------------------------------------
+
+
+def test_repeat_run_counts_cached_separately(tmp_path):
+    """A second run over the same store counts the already-stored photo as
+    cached, never as stored again."""
+    from scripts import photo_store_chains as chains
+
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": ZOOCITY_PAGE_A,
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes))
+    store = _store(tmp_path, http)
+    sku_map = {SKU: EAN}
+
+    first = chains.run_zoocity(
+        http, store, sku_map, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert first.stored == 1
+    assert first.cached == 0
+
+    second = chains.run_zoocity(
+        http, store, sku_map, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert second.stored == 0
+    assert second.cached == 1
+
+
+# ---------------------------------------------------------------------------
+# Missing image / malformed metadata skip safely
+# ---------------------------------------------------------------------------
+
+
+def test_missing_image_skips(tmp_path):
+    """A Product with a matching SKU but NO image skips the download safely
+    (counted unmatched, nothing stored)."""
+    from scripts import photo_store_chains as chains
+
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            "<html><head>"
+            '<script type="application/ld+json">'
+            '{"@type":"Product","sku":"00123"}'
+            "</script></head></html>"
+        ),
+    }
+    http = _strict_http(_recording_transport(routes))
+    store = _store(tmp_path, http)
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert (result.stored, result.unmatched, result.failed) == (0, 1, 0)
+    assert not (tmp_path / "zoocity").exists()
+
+
+def test_malformed_jsonld_skips_safely(tmp_path):
+    """Broken JSON-LD inside the script wrapper skips the page safely: no
+    crash, no stored photo."""
+    from scripts import photo_store_chains as chains
+
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            "<html><head>"
+            '<script type="application/ld+json">{broken'
+            "</script></head><body></body></html>"
+        ),
+    }
+    http = _strict_http(_recording_transport(routes))
+    store = _store(tmp_path, http)
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert result.stored == 0
+    assert result.failed == 0  # a data problem, not a fetch failure
+    assert not (tmp_path / "zoocity").exists()
+
+
+# ---------------------------------------------------------------------------
+# main() wiring
+# ---------------------------------------------------------------------------
+
+
+def test_main_dry_db_stores_without_db_write(tmp_path, monkeypatch):
+    """main() with --dry-db and --sku-map-file stores files and skips the
+    staging write; exit code 0."""
+    from scripts import photo_store_chains as chains
+
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": ZOOCITY_PAGE_A,
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    transport = httpx.MockTransport(
+        lambda request: (
+            httpx.Response(200, text="User-agent: *\nDisallow:\n")
+            if request.url.path == "/robots.txt"
+            else (
+                httpx.Response(200, text=routes[str(request.url)])
+                if str(request.url) in routes
+                else httpx.Response(404, text="not found")
+            )
+        )
+    )
+    monkeypatch.setattr(
+        chains,
+        "LocatorHttp",
+        lambda **kwargs: LocatorHttp(
+            log_path=None,
+            transport=transport,
+            min_interval=0,
+            strict_403=True,
+        ),
+    )
+    sku_file = tmp_path / "sku-map.json"
+    sku_file.write_text(json.dumps({SKU: EAN}))
+    rc = chains.main(
+        [
+            "--root",
+            str(tmp_path / "photos"),
+            "--sku-map-file",
+            str(sku_file),
+            "--dry-db",
+        ]
+    )
+    assert rc == 0
+    assert (tmp_path / "photos" / "zoocity" / f"{EAN}.jpg").is_file()
+
+
+def test_main_rejects_root_inside_tmp(monkeypatch, tmp_path):
+    """--root inside /tmp is rejected (shared validate_photo_root guard)."""
+    from scripts import photo_store_chains as chains
+
+    rc = chains.main(["--root", "/tmp/photos", "--dry-db"])
+    assert rc == 2
+
+
+def test_main_rejects_unknown_chain():
+    """Chains without a deterministic matcher (Spar/Kaufland) are refused
+    with a clear message instead of a silent empty run."""
+    from scripts import photo_store_chains as chains
+
+    rc = chains.main(["--chain", "spar", "--dry-db"])
+    assert rc == 2
