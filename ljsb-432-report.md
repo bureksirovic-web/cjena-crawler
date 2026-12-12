@@ -46,8 +46,10 @@ the production writer `crawl_chain("ljekarna_sb", date, tmpdir)` against the
 live site: the shared catalogue parsed to 5,724 rows (0 dropped, every row
 a valid positive price), distributed across 10 outlets. Evidence:
 `evidence/ljsb-432/scratch_counts_output.txt`,
-`evidence/ljsb-432/scratch-stores.csv`,
-`evidence/ljsb-432/scratch-products.csv`.
+`evidence/ljsb-432/scratch-stores.csv`. (The full 5,724-row product dump was a
+scratch artifact; the counts file and the staging manifest below carry the same
+measured figures, so it is not kept in-tree — it bloated the PR diff past the
+reviewer's read budget.)
 
 ## Staging proof
 
