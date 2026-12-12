@@ -13,6 +13,12 @@ Coverage map (ticket acceptance criteria):
                                   -> test_strict_robots_403_blocks_host /
                                      test_strict_content_403_blocks_further_host_requests /
                                      test_run_zoocity_content_403_blocks_further_urls
+* strict-403 block keyed by NORMALISED hostname (lowercased, port
+  stripped): port and casing variants inherit the refusal, other hosts
+  are not over-blocked (Luna fix round 9, PR #473)
+                                  -> test_strict_403_blocks_same_host_on_different_port /
+                                     test_strict_403_blocks_lowercase_variant_of_uppercase_host /
+                                     test_strict_403_does_not_over_block_other_hosts
 * default (non-strict) behaviour unchanged
                                   -> test_default_mode_robots_403_still_allows_all /
                                      test_default_mode_content_403_does_not_track_host
@@ -469,6 +475,77 @@ def test_strict_content_403_blocks_further_host_requests():
         "https://cdn.example/robots.txt",
         "https://cdn.example/first.jpg",
     ]
+
+
+def test_strict_403_blocks_same_host_on_different_port():
+    """Luna fix round 9 (PR #473 / #310): the strict-403 block is keyed by
+    NORMALISED hostname, so a refusal on one port blocks the same host on
+    every other port."""
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if request.url.port in (None, 443):  # https default port
+            return httpx.Response(403, text="denied")
+        return httpx.Response(200, content=_png_bytes())
+
+    http = _strict_http(httpx.MockTransport(handler))
+    with pytest.raises(LocatorBlocked):
+        http.get("https://refusing.example/photo.jpg")  # port 443 -> 403
+    assert "refusing.example" in http.blocked_hosts
+
+    # Same host, different port: refused from the run-level memory, no
+    # new request (not even robots.txt).
+    with pytest.raises(LocatorBlocked):
+        http.get("https://refusing.example:8443/photo.jpg")
+    assert seen == [
+        "https://refusing.example/robots.txt",
+        "https://refusing.example/photo.jpg",
+    ]
+
+
+def test_strict_403_blocks_lowercase_variant_of_uppercase_host():
+    """Luna fix round 9: hostname casing is normalised — a refusal for an
+    UPPERCASE host blocks the lowercase variant (and vice versa)."""
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        return httpx.Response(403, text="denied")
+
+    http = _strict_http(httpx.MockTransport(handler))
+    with pytest.raises(LocatorBlocked):
+        http.get("https://Refusing.Example/photo.jpg")
+    assert "refusing.example" in http.blocked_hosts
+
+    with pytest.raises(LocatorBlocked):
+        http.get("https://refusing.example/photo.jpg")
+    # Only the first host's robots fetch and content request happened.
+    assert len(seen) == 2
+
+
+def test_strict_403_does_not_over_block_other_hosts():
+    """Luna fix round 9: normalisation must not over-block — after one
+    host's refusal a DIFFERENT host is still fetchable."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if request.url.host == "refusing.example":
+            return httpx.Response(403, text="denied")
+        return httpx.Response(200, content=_png_bytes())
+
+    http = _strict_http(httpx.MockTransport(handler))
+    with pytest.raises(LocatorBlocked):
+        http.get("https://refusing.example/photo.jpg")
+
+    resp = http.get("https://other.example/photo.jpg")
+    assert resp.status_code == 200
+    assert http.blocked_hosts == frozenset({"refusing.example"})
 
 
 def test_run_zoocity_content_403_blocks_further_urls(tmp_path):

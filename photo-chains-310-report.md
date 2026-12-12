@@ -812,3 +812,65 @@ failure -> fail-closed reject with log; mixed assertion flipped True -> False).
 ### Blockers
 
 None.
+
+## Luna fix round 9 (coder-310-r4 on head 60e0163)
+
+### Binding finding (round 9, PR #473 / #310)
+
+`crawler/store/locator.py:258` — the strict-403 block keyed entries by
+`netloc`, so the same hostname with a different port (`host:8443` vs
+`host`) or different casing (`Refusing.Example` vs `refusing.example`)
+could still be requested after a refusal. The block is about a HOSTNAME
+that refused; every port and casing variant of it must inherit the
+refusal.
+
+### State at lane start
+
+Worktree clean and synced at 60e0163; `.venv` present.
+
+### This lane's fix (crawler/store/locator.py)
+
+Normalise the hostname at BOTH the block-write and the block-check site
+so they agree, using `urlsplit(url).hostname` (lowercased, port stripped)
+instead of `.netloc`:
+
+- `_mark_host_blocked` (write site): keys `self._blocked_hosts` by
+  `urlsplit(url).hostname`.
+- `get()` redirect loop (check site): tests
+  `urlsplit(current).hostname in self._blocked_hosts`.
+- Docstrings updated to state the normalisation.
+
+No other behaviour changed: robots caching, throttling and the SSRF guard
+remain keyed as before; default (non-strict) mode is untouched.
+
+### Tests (tests/test_photo_store_chains.py)
+
+Locator unit tests live in tests/test_locator.py (not an owned glob), so
+the regression tests were added to the owned tests/test_photo_store_chains.py
+per the brief:
+
+- `test_strict_403_blocks_same_host_on_different_port` — after a strict-403
+  refusal for the host on 443, a request to the SAME host on :8443 is
+  blocked from memory (no robots fetch, no request).
+- `test_strict_403_blocks_lowercase_variant_of_uppercase_host` — a refusal
+  for `Refusing.Example` blocks `refusing.example`.
+- `test_strict_403_does_not_over_block_other_hosts` — a different hostname
+  is still fetchable after one host's refusal.
+
+Coverage map in the module docstring updated accordingly.
+
+### Checks (all green, 2026-12-12)
+
+- `uv run --frozen pytest -q tests/test_photo_store_chains.py` → 50 passed
+  (47 existing + 3 new).
+- `uv run --frozen pytest -q` (full suite) → 3741 passed, 471 skipped
+  (3738 + 3 new).
+- `uv run --frozen ruff check` → All checks passed.
+- `uv run --frozen ruff format --check crawler/store/locator.py
+  tests/test_photo_store_chains.py` → 2 files already formatted.
+
+Evidence: evidence/photo-chains-310/luna-r9-hostname-normalization.txt
+
+### Blockers
+
+None.

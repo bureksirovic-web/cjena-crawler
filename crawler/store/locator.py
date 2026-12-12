@@ -243,16 +243,22 @@ class LocatorHttp:
         Only populated in strict mode (``strict_403=True``): a robots.txt
         403 or a content 403 marks the host, and every later request to it
         is refused from this memory without touching the network. Empty in
-        the default mode (per-request semantics, unchanged)."""
+        the default mode (per-request semantics, unchanged). Keys are
+        normalised hostnames: lowercased with any port stripped."""
         return frozenset(self._blocked_hosts)
 
     def _mark_host_blocked(self, url: str) -> None:
         """Record ``url``'s host as blocked for the rest of this run.
 
         No-op outside strict mode: default-mode callers keep per-request
-        behaviour (tests/test_locator.py compatibility)."""
+        behaviour (tests/test_locator.py compatibility).
+
+        The key is the NORMALISED hostname (lowercased, port stripped —
+        ``urlsplit().hostname``, Luna fix round 9): the block is about the
+        HOST that refused, so any port or casing variant of it inherits
+        the refusal."""
         if self.strict_403:
-            self._blocked_hosts.add(urlsplit(url).netloc)
+            self._blocked_hosts.add(urlsplit(url).hostname)
 
     # -- etiquette primitives ------------------------------------------------
 
@@ -418,7 +424,10 @@ class LocatorHttp:
         """
         current = url
         for _ in range(self.MAX_REDIRECTS + 1):
-            if urlsplit(current).netloc in self._blocked_hosts:
+            # Same normalisation as _mark_host_blocked (hostname, lowercased,
+            # port stripped): a refusal of host:443 or HOST blocks every
+            # port and casing variant of that host (Luna fix round 9).
+            if urlsplit(current).hostname in self._blocked_hosts:
                 raise LocatorBlocked(
                     f"{current}: host blocked earlier in this run (strict mode)"
                 )
