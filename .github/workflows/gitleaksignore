@@ -75,15 +75,3 @@ eaf93bed19afccdfdd269161c692b5343743e0c0:evidence/adapter-hocu-knjigu/cjenici_in
 # positive, re-anchored to the commit that actually landed on main.
 5248c8fac8ffb4bd233e2f1ce18a84e227a1ab99:evidence/ljekarna-rijeka/index.html:generic-api-key:3050
 5248c8fac8ffb4bd233e2f1ce18a84e227a1ab99:evidence/ljekarna-rijeka/archive-cjenici.html:generic-api-key:2974
-
-# Verified false positive (2026-12-12, issue #475): the SAME Hoću knjigu Azure
-# Application Insights instrumentation key as the eaf93be entry above, but the
-# evidence file was re-committed as d99e406 (a preserved fork state), shifting
-# the commit-scoped fingerprint. It is public client-side telemetry (an
-# InstrumentationKey ships in every visitor's browser by design; it can only
-# submit telemetry, not read data) — same category as the eaf93be entry. This
-# commit is not currently an ancestor of main (CI does not scan it), so the
-# entry is inert until that history is ever merged; it is recorded now so a
-# future re-merge of this evidence does not re-trip the scan. Same false
-# positive, re-anchored to the commit that carries it.
-d99e406e9e41425cbab3544b6331ccc9ae4493de:evidence/adapter-hocu-knjigu/cjenici_index_20261208.html:generic-api-key:66
