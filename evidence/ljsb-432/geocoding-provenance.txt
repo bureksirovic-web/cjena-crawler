@@ -1,0 +1,55 @@
+ljekarna_sb store geocoding provenance (issue #432, measured 2026-12-12)
+=========================================================================
+
+Five of the ten outlets had no census coordinates. Sources, in order of
+preference (publisher-first, per the guide): no fabricated coordinates.
+
+Census pairs already carrying coordinates (used verbatim):
+  01 Vukovarska 10, Sl. Brod      45.160418 18.011252  (census sjedište row, OSM n990369366)
+  03 Trg Pobjede 7, Sl. Brod      45.158716 18.012260  (census row, OSM n1979754073)
+  04 Trg I.B. Mažuranić bb, Sl. Brod  45.153728 18.012158  (census "Ljekarna Korzo" row, OSM n810526901)
+  07 Kralja Tomislava 13, D. Andrijevci  45.186100 18.295980  (census "Ljekarne Brod" row, OSM n4239242589)
+  10 Trg. Dr. Franje Tuđmana 11, Vrpolje  45.209831 18.405552  (census row, OSM n2781164109)
+
+Publisher-sourced pairs — the chain's own store-locator page
+(https://www.ljekarna-sb.hr/ljekarne/, fetched 2026-12-12, HTTP 200)
+embeds one Google Maps "place" iframe per outlet (!2m2!1d<lon>!2d<lat>);
+each pair below is that outlet's embed center, cross-checked by reverse
+geocoding against the self-hosted Nominatim (127.0.0.1:8220, the repo's
+geocoder-177 service):
+
+  02 Trg J.Godlara 1, Sl. Brod        45.153413 18.020883
+     embed center; reverse geocode: "Trg Josipa Godlara, ... 35000, Slavonski Brod" (street-level)
+  05 Glavna ulica 79, Bebrina         45.097755 17.835939
+     embed center; reverse geocode: "Bebrina, Općina Bebrina, ... 35254" (settlement-level,
+     the most specific OSM data for Bebrina; house number not mapped)
+  06 Kralja Tomislava 101, Garčin     45.182193 18.182586
+     embed center; reverse geocode: "Garčin, Općina Garčin, ... 35212".
+     Census postcode 35213 kept (census is the address authority; OSM's
+     Garčin postcode is 35212 — noted, not "corrected").
+  08 A.Stepinca 2, Sikirevci          45.108775 18.463934
+     embed center; reverse geocode: "Ulica kardinala Alojzja Stepinca,
+     Sikirevci, ... 35224" (street-level, right town)
+  09 Šamačka 1, Velika Kopanica       45.155126 18.395390
+     embed center; reverse geocode: "Ulica Šamačka, Velika Kopanica,
+     ... 35222" (street-level, right town)
+
+Self-hosted Nominatim query results for the five missing addresses
+(queries run 2026-12-12, all recorded):
+  "Trg J.Godlara 1, Slavonski Brod"  -> EMPTY (house-level miss)
+  "Godlara 1, Slavonski Brod"        -> building way 129910419, 45.1536709 18.0207123
+                                         (Trg Josipa Godlara 1; publisher embed
+                                         45.153413 18.020883 preferred — same square)
+  "Kralja Tomislava 101, Garčin"     -> amenity way 782141397 "Ambulanta Garčin",
+                                         45.1825214 18.1827515 (same address as the
+                                         publisher embed; embed preferred)
+  "Glavna ulica 79, Bebrina" / structured street=Glavna ulica city=Bebrina -> EMPTY
+                                         (no OSM street in Bebrina)
+  "A.Stepinca 2, Sikirevci" / "Stepinca, Sikirevci" -> road-only hits
+                                         (Ulica kardinala Alojzja Stepinca, Sikirevci)
+  "Šamačka 1, Velika Kopanica" -> road-only hits (Ulica Šamačka, Velika Kopanica)
+  Public nominatim.openstreetmap.org cross-check: same road-only results.
+
+Decision: publisher embed centers used for all five (publisher-first),
+census coordinates for the five census rows. No coordinate invented;
+each stored pair is either a census value or the publisher's own map pin.

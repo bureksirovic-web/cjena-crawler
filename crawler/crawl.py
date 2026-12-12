@@ -76,6 +76,7 @@ from crawler.store.krizevci import KrizevciCrawler
 from crawler.store.links import LinksCrawler
 from crawler.store.lepes import LepesCrawler
 from crawler.store.ljekarna_rijeka import LjekarnaRijekaCrawler
+from crawler.store.ljekarna_sb import LjekarnaSbCrawler
 from crawler.store.ljekarna_sdz import LjekarnaSdzCrawler
 from crawler.store.ljekarnesmz import LjekarnesmzCrawler
 from crawler.store.ljekarne_srce import LjekarneSrceCrawler
@@ -253,6 +254,11 @@ CRAWLERS = {
     # per the chain census of 2026-12-11 with the adapter file in the
     # same change.
     DubrovnikCrawler.CHAIN: DubrovnikCrawler,
+    # Ljekarna Sl. Brod price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#432). One host publishes
+    # one shared XML catalogue for all outlets; registered per the chain
+    # census of 2026-12-11 with the adapter file in the same change.
+    LjekarnaSbCrawler.CHAIN: LjekarnaSbCrawler,
 }
 
 

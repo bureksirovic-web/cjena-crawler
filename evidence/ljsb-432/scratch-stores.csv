@@ -1,0 +1,11 @@
+store_id,type,address,city,zipcode,lat,lon
+01,pharmacy,Vukovarska 10,Slavonski Brod,35000,45.160418,18.011252
+02,pharmacy,Trg J.Godlara 1,Slavonski Brod,35000,45.153413,18.020883
+03,pharmacy,Trg Pobjede 7,Slavonski Brod,35000,45.158716,18.01226
+04,pharmacy,Trg I.B. Mažuranić bb,Slavonski Brod,35000,45.153728,18.012158
+05,pharmacy,Glavna ulica 79,Bebrina,35254,45.097755,17.835939
+06,pharmacy,Kralja Tomislava 101,Garčin,35213,45.182193,18.182586
+07,pharmacy,Kralja Tomislava 13,Donji Andrijevci,35214,45.1861,18.29598
+08,pharmacy,A.Stepinca 2,Sikirevci,35224,45.108775,18.463934
+09,pharmacy,Šamačka 1,Velika Kopanica,35221,45.155126,18.39539
+10,pharmacy,Trg. Dr. Franje Tuđmana 11,Vrpolje,35210,45.209831,18.405552

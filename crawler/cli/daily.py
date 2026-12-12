@@ -271,6 +271,18 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # no feed); all 6 are crawled. Hand-update after the first full run
     # (#23, #643 pattern).
     "ljekarna_rijeka": (6, 36_846, 111_810),
+    # Ljekarna Sl. Brod (bureksirovic-web/necesrazbojnice-crawler#432).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/ljsb-432/scratch_counts_output.txt): the one shared XML
+    # catalogue (308-artikli.xml) downloaded once and parsed (5,724 price
+    # rows, every row carries a valid positive price, 0 dropped); products
+    # counts distinct product_id (5,724) and the writer distributes the
+    # same catalogue across the outlets (57,240 price rows). The census
+    # lists 11 pharmacy rows for the chain but only 10 distinct
+    # (address, city) pairs — the two Vukovarska 10, Sl. Brod records are
+    # the same physical location — so 10 outlets are crawled. Hand-update
+    # after the first full run (#23, #643 pattern).
+    "ljekarna_sb": (10, 5_724, 57_240),
     # Ljekarne Vuković (bureksirovic-web/necesrazbojnice-crawler#444).
     # Full-chain counts measured on the live site 2026-12-12
     # (evidence/vukovic-444/scratch_counts_output.txt): both verified

@@ -1,0 +1,101 @@
+# ljsb-432 report — Ljekarna Sl. Brod adapter (issue #432)
+
+## What was built
+
+- `crawler/store/ljekarna_sb.py` — `LjekarnaSbCrawler(BaseCrawler)`,
+  `CHAIN = "ljekarna_sb"`. One shared XML catalogue
+  (`https://www.ljekarna-sb.hr/cjenici/308-artikli.xml`, a flat `<Cjenik>`
+  of `<Artikl>` entries) is downloaded once per run, validated in full, and
+  distributed across the chain's ten physical outlets (store codes
+  `01`–`10`, stable local identifiers in census-dedup order; the `308` in
+  the file name identifies the shared resource, no branch identity).
+- Census dedup: 11 census records → 10 distinct (address, city) pairs; the
+  two Vukovarska 10, Sl. Brod records collapse to ONE store row (the
+  sjedište record). Ten outlets, never eleven.
+- Barcode: valid `EanBarkod` wins over in-store `Barkod`; non-GTIN values
+  export `ljekarna_sb:<SifraArtikla>` (leading zeros preserved, base guard
+  load-bearing); empty `SifraArtikla` rejects the row. `PosebanOblikProdaje`
+  DA sets `special_price`; `SidrenaCijena`/`DatumSidreneCijene` read as the
+  NN 101/2026 anchor price/date; `JedinicaMjere` read into `unit`; no
+  quantity/category published.
+- Robots: fetched once per run through the base fetch helpers, consulted
+  before the XML request. A transient failure fails THIS run closed and
+  leaves `_robots_loaded` unset so a later run retries (Vuković/Luna
+  pattern, made strict); definitive 404 = no rules; 403 = refusal;
+  published Crawl-delay respected; `REQUEST_DELAY = 1.0`.
+- WAF: the host 403s httpx's default User-Agent on every endpoint and
+  answers a browser UA with 200 (measured 2026-12-12), so the client sends
+  a browser UA (BigBang/Farmacia pattern).
+- Fails closed (Čakovec rule): robots refusal, download failure, malformed
+  document, missing required tag or empty catalogue → `CrawlerBlocked`;
+  one bad row beside good rows is skipped, not fatal.
+- Registrations (additive): `crawler/crawl.py`, `service/chain_names.py`
+  ("Ljekarna Sl. Brod"), `service/chain_categories.py` ("pharmacy"),
+  `crawler/cli/daily.py` EXPECTED.
+- `enrichment/stores.csv`: rows 10675–10684 (codes 01–10), above the
+  checked maximum 10674; revalidate after any rebase.
+- `tests/test_ljekarna_sb.py` — 29 offline tests; HTTP mocked; fixture rows
+  verbatim from the live capture plus the guide's synthetic optional-field
+  variant; `tests/fixtures/ljekarna_sb/308-artikli-prefix.xml` is a
+  byte-exact prefix of the live capture (first five rows).
+
+## Live-measured EXPECTED (never invented)
+
+`EXPECTED["ljekarna_sb"] = (10, 5_724, 57_240)` — measured 2026-12-12 via
+the production writer `crawl_chain("ljekarna_sb", date, tmpdir)` against the
+live site: the shared catalogue parsed to 5,724 rows (0 dropped, every row
+a valid positive price), distributed across 10 outlets. Evidence:
+`evidence/ljsb-432/scratch_counts_output.txt`,
+`evidence/ljsb-432/scratch-stores.csv`,
+`evidence/ljsb-432/scratch-products.csv`.
+
+## Staging proof
+
+`python -m crawler.cli.crawl /tmp/ljsb-432-staging --chain ljekarna_sb
+--date 2026-12-12` → exit 0; the archive holds all ten branches, each with
+5,724 priced rows; every store row geocoded. Evidence:
+`evidence/ljsb-432/staging-stores.csv`,
+`evidence/ljsb-432/staging-zip-manifest.txt`.
+
+## Geocoding
+
+Five census rows had no coordinates; resolved publisher-first (the chain's
+own store-locator page embeds a Google Maps pin per outlet), cross-checked
+by reverse geocoding on the self-hosted Nominatim. No coordinate invented.
+Full query log: `evidence/ljsb-432/geocoding-provenance.txt`.
+
+## Prove results
+
+- RED (written first): `evidence/ljsb-432/pytest-red.txt` — collection
+  `ModuleNotFoundError: No module named 'crawler.store.ljekarna_sb'` before
+  the adapter existed.
+- GREEN: `uv run pytest tests/test_ljekarna_sb.py -q` → 29 passed
+  (`evidence/ljsb-432/pytest-green.txt`).
+- Full suite: `uv run pytest -q` → 3671 passed, 471 skipped.
+- `uv run ruff check` clean; `uv run ruff format --check` clean (461 files);
+  `uv run ty check` clean.
+- `git diff --check` clean.
+
+## Deviations
+
+- None from the guide. Two measured adaptations: the WAF browser-UA
+  (documented above) and `JedinicaMjere` kept in OPTIONAL_COLUMNS because
+  most goods rows carry no unit tag (the live file warns once per run).
+- `store_type = "pharmacy"` set at chain level (Dubrovnik/Križevci
+  precedent).
+- No Croatian UI text authored; display name imported via
+  `service/chain_names.py`.
+
+## Admin-needs items
+
+None. The staging proof ran with the production CLI crawl (no DB access
+needed); the self-hosted geocoder was queried read-only on loopback.
+
+## Notes for the orchestrator
+
+- Store ids 10675–10684 in `enrichment/stores.csv` were checked against the
+  file at commit time (max 10674); revalidate after any rebase (rule 7).
+- gitleaks fingerprints scope to the squashed commit SHA on main; the
+  re-pin happens after merge (rule 8) — no `.github/workflows/gitleaksignore`
+  edit needed (no secret-scan allowlist entry added).
+- One commit on `lane/ljsb-432`; not pushed, no PR opened.
