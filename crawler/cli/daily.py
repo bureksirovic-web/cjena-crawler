@@ -378,6 +378,19 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # evidence/diabpharm/geocoding.md. Hand-update after the first
     # full run (#23, #643 pattern).
     "diabpharm": (2, 15, 30),
+    # Ljekarne PharmAD (bureksirovic-web/necesrazbojnice-crawler#442).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/pharmad-442/scratch_counts_output.txt): the single webshop
+    # price list /cjenik/aktualni.xml (publisher object WEB-01, broj
+    # pohrane 73, published 2026-12-12) downloaded and parsed; 699 raw
+    # rows minus 15 rows with an empty sku (the publisher's own gap, the
+    # Marušić empty-SifraArtikla pattern) = 684 products, applied to the
+    # 4 census-confirmed outlet stores (the DECISION ruling: Brdovec,
+    # Šenkovec, Klanjec, Zabok; the OSM-only Donji Laduč record excluded)
+    # = 2,736 price rows, 0 blocked. products counts distinct product_id
+    # (684) since ChainWriter dedupes by product_id. Hand-update after
+    # the first full run (#23, #643 pattern).
+    "pharmad": (4, 684, 2_736),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.

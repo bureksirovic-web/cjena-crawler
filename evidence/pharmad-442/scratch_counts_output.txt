@@ -1,0 +1,28 @@
+INFO:httpx:HTTP Request: GET https://www.ljekarne-pharmad.hr/robots.txt "HTTP/1.1 200 OK"
+INFO:crawler.store.base:Downloading binary file from https://www.ljekarne-pharmad.hr/cjenik/aktualni.xml
+INFO:httpx:HTTP Request: GET https://www.ljekarne-pharmad.hr/cjenik/aktualni.xml "HTTP/1.1 200 OK"
+INFO:crawler.store.pharmad:pharmad: publisher object 'WEB-01' ('webshop'), address 'Zagrebačka 99, 10291 Prigorje Brdovečko', broj_pohrane 73
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+WARNING:crawler.store.pharmad:pharmad: skipping invalid row: Missing required field: product_id (expected <sku>)
+INFO:crawler.store.pharmad:Ljekarne PharmAD Brdovec: 684 products
+INFO:crawler.store.cities:Unmapped city 'Brdovec' (key='brdovec') -> 'Brdovec'
+INFO:crawler.store.pharmad:Ljekarne PharmAD Šenkovec: 684 products
+INFO:crawler.store.pharmad:Ljekarne PharmAD Klanjec: 684 products
+INFO:crawler.store.cities:Unmapped city 'Klanjec' (key='klanjec') -> 'Klanjec'
+INFO:crawler.store.pharmad:Ljekarne PharmAD Zabok: 684 products
+Publication date 2026-12-12
+Object WEB-01
+Measured EXPECTED (4, 684, 2736)

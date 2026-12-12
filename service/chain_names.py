@@ -77,6 +77,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "petcentar": "Pet Centar",
     "petrol": "Petrol",
     "pevex": "Pevex",
+    "pharmad": "Ljekarne PharmAD",
     "pivac": "Pivac",
     "plodine": "Plodine",
     "prima_pharme": "Prima Pharme",
