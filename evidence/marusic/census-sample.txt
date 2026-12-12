@@ -1,0 +1,11 @@
+# index: https://ljekarna-marusic.s3.amazonaws.com/media/cjenici/55844543736_Ljekarna_Fallerovo-%C5%A1etali%C5%A1te-44-Zagreb_02_Roba_001_20261211_0616.xml
+# file: https://ljekarna-marusic.s3.amazonaws.com/media/cjenici/55844543736_Ljekarna_Fallerovo-%C5%A1etali%C5%A1te-44-Zagreb_02_Roba_001_20261211_0616.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<Cjenik>
+	<Artikl>
+		<NazivArtikla>*PHOTODERM AKN MAT FLU.SPF-30 40mlBDM</NazivArtikla>
+		<SifraArtikla>0100012729</SifraArtikla>
+		<Marka>EUCERIN</Marka>
+		<MaloprodajnaCijena>28.00</MaloprodajnaCijena>
+		<PosebanOblikProdaje>Ne</PosebanOblikProdaje>
+	

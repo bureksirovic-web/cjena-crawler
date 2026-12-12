@@ -1,0 +1,19 @@
+INFO:httpx:HTTP Request: GET https://www.ljekarna-marusic.hr/robots.txt "HTTP/1.1 404 Not Found"
+INFO:httpx:HTTP Request: GET https://www.ljekarna-marusic.hr/cjenik/ "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://ljekarna-marusic.s3.amazonaws.com/robots.txt "HTTP/1.1 403 Forbidden"
+INFO:crawler.store.marusic:marusic: S3 robots.txt not published (AccessDenied), allowing all
+INFO:crawler.store.base:Downloading binary file from https://ljekarna-marusic.s3.amazonaws.com/media/cjenici/55844543736_Ljekarna_IV-Maksimirsko-naselje-21-Zagreb_01_Roba_001_20261212_0622.xml
+INFO:httpx:HTTP Request: GET https://ljekarna-marusic.s3.amazonaws.com/media/cjenici/55844543736_Ljekarna_IV-Maksimirsko-naselje-21-Zagreb_01_Roba_001_20261212_0622.xml "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:marusic: expected column(s) missing, continuing without them: JedinicaMjere, CijenaZaJedinicuMjere, EanBarkod, PosebanOblikProdajeNaziv
+WARNING:crawler.store.marusic:marusic: skipping invalid row: Missing required field: product_id (expected <SifraArtikla>)
+WARNING:crawler.store.marusic:marusic: skipping invalid row: Missing required field: product_id (expected <SifraArtikla>)
+INFO:crawler.store.marusic:Ljekarna Marušić Ravnice: 10602 products
+INFO:crawler.store.base:Downloading binary file from https://ljekarna-marusic.s3.amazonaws.com/media/cjenici/55844543736_Ljekarna_Fallerovo-%C5%A1etali%C5%A1te-44-Zagreb_02_Roba_001_20261212_0614.xml
+INFO:httpx:HTTP Request: GET https://ljekarna-marusic.s3.amazonaws.com/media/cjenici/55844543736_Ljekarna_Fallerovo-%C5%A1etali%C5%A1te-44-Zagreb_02_Roba_001_20261212_0614.xml "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:marusic: expected column(s) missing, continuing without them: JedinicaMjere, CijenaZaJedinicuMjere, EanBarkod, PosebanOblikProdajeNaziv
+INFO:crawler.store.marusic:Ljekarna Marušić Ljubljanica: 5736 products
+============================================================
+marusic live run 2026-12-12:
+  n_stores=2 n_products=14397 n_prices=16338
+  elapsed=5.53s
+  complete=True
