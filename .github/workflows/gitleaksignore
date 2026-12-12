@@ -75,3 +75,20 @@ eaf93bed19afccdfdd269161c692b5343743e0c0:evidence/adapter-hocu-knjigu/cjenici_in
 # positive, re-anchored to the commit that actually landed on main.
 5248c8fac8ffb4bd233e2f1ce18a84e227a1ab99:evidence/ljekarna-rijeka/index.html:generic-api-key:3050
 5248c8fac8ffb4bd233e2f1ce18a84e227a1ab99:evidence/ljekarna-rijeka/archive-cjenici.html:generic-api-key:2974
+
+# Verified false positive (2026-12-12, PR #499 / Ljekarna Salus adapter): the
+# generic-api-key rule matches a Google reCAPTCHA v2 sitekey captured verbatim
+# in saved snapshots of ljekarnaonline.hr's public price-list index pages
+# (evidence/salus-436/index-live.html and index-dated.html). A sitekey ships in
+# every visitor's browser by design (public client-side widget key, not a
+# credential): it identifies the site to Google's reCAPTCHA service and can
+# only trigger a challenge — it cannot read data or authenticate. Same shape as
+# the rijeka / InstrumentationKey precedents above. Fingerprints are pinned to
+# the commit that introduced the evidence files (e5e5a65); after the squash
+# merge they must be re-anchored to the commit that lands on main (the rijeka
+# re-pin 5cc1021 is the pattern). Keep these commit- and line-scoped so any new
+# match remains a CI failure.
+e5e5a6572c4667f6e53084b41a7fbb6df82c5baf:evidence/salus-436/index-live.html:generic-api-key:845
+e5e5a6572c4667f6e53084b41a7fbb6df82c5baf:evidence/salus-436/index-live.html:generic-api-key:1092
+e5e5a6572c4667f6e53084b41a7fbb6df82c5baf:evidence/salus-436/index-dated.html:generic-api-key:997
+e5e5a6572c4667f6e53084b41a7fbb6df82c5baf:evidence/salus-436/index-dated.html:generic-api-key:1244
