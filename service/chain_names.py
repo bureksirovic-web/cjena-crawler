@@ -56,6 +56,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "kaufland": "Kaufland",
     "konzum": "Konzum",
     "ktc": "KTC",
+    "lepes": "Ljekarne LEPEŠ",
     "lesnina_xxxl": "Lesnina XXXL",
     "lidl": "Lidl",
     "links": "Links",
