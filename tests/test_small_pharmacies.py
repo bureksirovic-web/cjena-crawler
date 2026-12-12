@@ -165,6 +165,21 @@ def test_captures_parse_with_the_registered_maps(chain, cls):
     assert all(p.price > 0 for p in products)
 
 
+@pytest.mark.parametrize("chain,cls", [("kemig4u", Kemig4uCrawler), ("karlovac_svarca", KarlovacSvarcaCrawler)])
+def test_mixed_case_headers_map_product_fields(chain, cls):
+    """Luna review (PR #519) worried that lowercasing every CSV header in
+    parse_csv_row breaks the case-sensitive FIELD_MAP/PRICE_MAP keys of the
+    two chains that publish mixed-case headers (Kemig4U "SKU"/"Proizvod",
+    Karlovac Švarca "Šifra"/"Maloprodajna cijena"). Measured on the real
+    captures: the base compiles its lookup keys lowercase (_names_and_keys)
+    and keep_row runs before the lowercasing, so the fields map — every row
+    keeps its product name and price. This test pins that."""
+    products = csv_crawler_products(cls, CAPTURES[chain][0])
+    assert products, f"{chain}: the capture parsed no products"
+    assert all(p.product for p in products), f"{chain}: a product lost its name"
+    assert all(p.price > 0 for p in products), f"{chain}: a product lost its price"
+
+
 def test_biofarm_ean_preferred_and_counts():
     """Biofarm's 610-row capture parses to 610 products; rows whose
     ean_barkod carries a valid EAN export it (the measured rule)."""
