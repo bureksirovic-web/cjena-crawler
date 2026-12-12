@@ -183,13 +183,13 @@ uv run --frozen ruff check
 ```
 
 Full suite (`uv run --frozen ruff check && uv run --frozen pytest -q -o
-addopts=`, i.e. the lane check): ruff `All checks passed!`;
-`1 failed, 2885 passed, 470 skipped in 154.58s`. The single failure is the
-pre-existing `test_towns_117_fix::test_fixed_csv_is_a_pure_reorder_of_the_original`
-(live register gained a `status` column), which fails identically on clean
-main — verified with `git stash` — and is tracked by open issues #413 and
-#427. It predates this lane and cannot be fixed inside it (the fixture is a
-snapshot of the live register).
+addopts=`, i.e. the lane check): ruff `All checks passed!`; after merging
+main (`2313379`) the run is `2901 passed, 470 skipped` — fully green. The
+one earlier failure, `test_towns_117_fix::test_fixed_csv_is_a_pure_reorder_of_the_original`
+(live register gained a `status` column, tracked by #413/#427), was fixed on
+main itself (b273462 widens the tolerated extra columns to
+`{"non_spatial", "status"}`); merging main into this lane brings that fix in,
+so the lane check no longer fails on it.
 
 ### Red/green evidence
 
@@ -197,10 +197,10 @@ snapshot of the live register).
   removed and registrations restored to base, `uv run pytest
   tests/test_primapharme.py -v` → collection fails with
   `ModuleNotFoundError: No module named 'crawler.store.primapharme'`.
-- `evidence/primapharme-429/green.log` — verified commit `d64db23` at top;
-  `tests/test_primapharme.py` 9 passed; cross-chain command
-  (istarske + cakovec + chain_categories + primapharme) 77 passed;
-  `ruff check`, `ruff format --check` (407 files formatted) and `ty check`
+- `evidence/primapharme-429/green.log` — verified commit `2313379` (the
+  merge of main) at top; `tests/test_primapharme.py` 9 passed; cross-chain
+  command (istarske + cakovec + chain_categories + primapharme) 77 passed;
+  `ruff check`, `ruff format --check` (410 files formatted) and `ty check`
   all green.
 
 ### CI format fix
@@ -213,7 +213,14 @@ locally (407/407 formatted).
 
 ## 8. Blockers / notes for the lead
 
-- No blockers. PR #457 opened against main, not merged.
+- No blockers. PR #457 opened against main, not merged. After main moved
+  (the ljzz-430 lane, b273462) the PR went CONFLICTING on the shared
+  registration files; resolved by merging `gh/main` into the lane branch
+  (merge commit `2313379`). The merge is pushed, the PR is MERGEABLE again,
+  and the full lane check is green (see §7). The merge brought main's
+  `test_towns_117_fix` fix and the `ljzz` chain registrations; both chains
+  are present in `crawl.py`, `daily.py`, `chain_names.py` and
+  `chain_categories.py` and the registry test passes.
 - `enrichment/stores.csv` edit skipped (outside owner globs); the adapter
   uses an adapter-local census-verified dict instead.
 - CHANGELOG.md: entry initially uncommittable (lane pre-commit hook refuses
