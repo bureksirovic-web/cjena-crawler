@@ -115,8 +115,16 @@ production data.
 
 ## PR state
 
-(See final message / orchestrator: branch pushed; PR opened or held per the
-team's ≤2 open-PR cap — recorded in the lane's final message.)
+**PR HELD for team slot.** Checked at 01:10 with
+`gh pr list -R bureksirovic-web/necesrazbojnice-crawler --state open`:
+7 open PRs, none mine — including #426 (cat8-410) and #457
+(lane/primapharme-429, the parallel #429 lane). The team's ≤2 open-PR cap
+is exceeded, so per the lane brief the branch was pushed
+(`git push -u gh lane/skupnjak-445`, new branch on bureksirovic-web) and
+NO PR was created (lane-done was not run). The orchestrator should open
+the PR when a slot frees; the PR body must say "Fixes
+bureksirovic-web/necesrazbojnice-crawler#445" (the issue lives in the
+crawler repo, not cjena-hr).
 
 ## Blockers
 
