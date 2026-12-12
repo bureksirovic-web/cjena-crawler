@@ -308,6 +308,15 @@ class SmallPharmacyCrawler(BaseCrawler):
         """
         # Drop the restkey entry (None) a ragged row would add; DictReader
         # hands it over unlowered (the istarske pattern).
+        #
+        # Case-insensitivity is two-sided, so mixed-case source headers
+        # (Kemig4U "Proizvod", Karlovac Švarca "Maloprodajna cijena") still
+        # match: BaseCrawler.parse_csv_row lowercases the row keys again AND
+        # compiles the FIELD_MAP/PRICE_MAP lookup keys lowercase itself
+        # (base.py _names_and_keys), so both sides are lowered here. Measured
+        # on the 2026-12-12 captures: all 1113 kemig4u rows and all 2816
+        # karlovac_svarca rows keep their name and price (the pin is
+        # tests/test_small_pharmacies.py::test_mixed_case_headers_map_product_fields).
         row = {k.lower(): v for k, v in row.items() if k is not None}
 
         # Barcode preference: a valid ean_barkod wins over barkod.
