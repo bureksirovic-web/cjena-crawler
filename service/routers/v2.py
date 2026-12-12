@@ -119,6 +119,7 @@ from service.search_relevance import (
     staple_name_patterns,
     word_patterns,
 )
+from service.search_groups import group_search_cards
 from service import lemma_lookup as _lemma_lookup
 from service.spelling_suggestions import suggestions as _spelling_suggestions
 
@@ -4053,6 +4054,14 @@ async def search_products(
             body["suggestions"] = spelling
     if town is not None:
         body.update(store_meta)
+    # Additive key (issue #410, CAT-8): grouped cards by (leaf, brand, variant)
+    # with pack sizes as chips. Present ONLY when at least one group has 2+
+    # members, so single-result responses stay byte-identical; ``products`` is
+    # untouched and remains the authoritative pick list (the basket route is not
+    # involved).
+    groups = group_search_cards(products)
+    if groups:
+        body["groups"] = groups
     return body
 
 
