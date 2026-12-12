@@ -11,7 +11,7 @@ import asyncio
 import datetime as dt
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, ROUND_HALF_UP
 from functools import lru_cache
 from typing import Any
@@ -659,80 +659,116 @@ async def _query_line_candidates(
     )
     requested_family = _requested_family(line)
     family = requested_family or staple_family
-    candidates = [
-        cand
-        for row in price_rows
-        if (
-            cand := _evaluate_candidate(
-                row,
-                cp_by_id,
-                product_by_id,
-                family,
-                chain_by_store.get(row["store_id"]),
+    groups: dict[tuple[Any, ...], tuple[_Candidate | None, list[tuple[int, int]]]] = {}
+    for ordinal, row in enumerate(price_rows):
+        store_id = row["store_id"]
+        chain = chain_by_store.get(store_id)
+        if fuzzy_only:
+            key = (ordinal,)
+        else:
+            quote = (
+                row.get("eff_price"),
+                row.get("regular_price"),
+                row.get("special_price"),
+                row.get("unit_price"),
             )
-        )
-        is not None
+            # Preserve the input types and precision used by pack inference.
+            key = (
+                row["chain_product_id"],
+                chain,
+                *((type(value), str(value)) for value in quote),
+            )
+        if key not in groups:
+            groups[key] = (
+                _evaluate_candidate(row, cp_by_id, product_by_id, family, chain),
+                [],
+            )
+        candidate, occurrences = groups[key]
+        if candidate is not None:
+            occurrences.append((ordinal, store_id))
+    comparable = [
+        (cand, occurrences) for cand, occurrences in groups.values() if cand is not None
     ]
-    if not candidates:
+    if not comparable:
         return {}, []
     scores = dict(matched)
     head_ranks = {
         cp_id: rules.head_rank(cp["name"], cp.get("category"))
         for cp_id, cp in cp_by_id.items()
     }
-    if requested_family is not None:
-        comparable = candidates
-    else:
+    if requested_family is None:
         bounds = _RETAIL_PACKS.get(_fold(line.query))
-        comparable = [
-            cand
-            for cand in candidates
-            if bounds is None or bounds[0] <= cand.pack_base <= bounds[1]
-        ]
+        if bounds is not None:
+            comparable = [
+                (cand, occurrences)
+                for cand, occurrences in comparable
+                if bounds[0] <= cand.pack_base <= bounds[1]
+            ]
     if family is None and comparable:
         coverage: dict[QuantityFamily, set[int]] = {}
-        for cand in comparable:
-            coverage.setdefault(cand.family, set()).add(cand.store_id)
+        for cand, occurrences in comparable:
+            coverage.setdefault(cand.family, set()).update(
+                store_id for _, store_id in occurrences
+            )
         family = max(
             comparable,
-            key=lambda cand: (
-                len(coverage[cand.family]),
-                -head_ranks[cand.cp_id],
-                scores[cand.product_id],
-                -cand.cp_id,
+            key=lambda group: (
+                len(coverage[group[0].family]),
+                -head_ranks[group[0].cp_id],
+                scores[group[0].product_id],
+                -group[0].cp_id,
             ),
-        ).family
-    comparable = [cand for cand in comparable if cand.family == family]
+        )[0].family
+    priced = [
+        (cand, occurrences, _pack_count(line, cand))
+        for cand, occurrences in comparable
+        if cand.family == family
+    ]
     best: dict[int, _Candidate] = {}
+    if not fuzzy_only:
+        winners: dict[
+            int, tuple[tuple[int, Decimal, Decimal, int], int, _Candidate]
+        ] = {}
+        for cand, occurrences, count in priced:
+            rank = (
+                head_ranks[cand.cp_id],
+                count * cand.eff_price,
+                cand.unit_price,
+                cand.cp_id,
+            )
+            for ordinal, store_id in occurrences:
+                incumbent = winners.get(store_id)
+                # The original stable sort breaks equal ranks by input order,
+                # even when rows for different quote groups were interleaved.
+                if incumbent is None or (rank, ordinal) < incumbent[:2]:
+                    winners[store_id] = (rank, ordinal, cand)
+        for store_id, (_, _, cand) in sorted(
+            winners.items(), key=lambda item: item[1][:2]
+        ):
+            best[store_id] = (
+                cand if cand.store_id == store_id else replace(cand, store_id=store_id)
+            )
     suggestions: dict[str, dict[str, Any]] = {}
-    for cand in sorted(
-        comparable,
-        key=lambda c: (
-            head_ranks[c.cp_id],
-            _pack_count(line, c) * c.eff_price,
-            c.unit_price,
-            c.cp_id,
+    for cand, _, count in sorted(
+        priced,
+        key=lambda group: (
+            head_ranks[group[0].cp_id],
+            -scores[group[0].product_id],
+            group[0].cp_id,
         ),
     ):
-        best.setdefault(cand.store_id, cand)
-    for cand in sorted(
-        comparable, key=lambda c: (head_ranks[c.cp_id], -scores[c.product_id], c.cp_id)
-    ):
-        if cand.ean:
-            suggestions.setdefault(
-                cand.ean,
-                {
-                    "ean": cand.ean,
-                    "name": cand.name,
-                    "pack": _fmt_pack(cand.pack_base, cand.family),
-                    "pack_quantity": float(cand.pack_base),
-                    "pack_count": _pack_count(line, cand),
-                    "unit": _FAMILY_LABEL[cand.family],
-                },
-            )
-        if len(suggestions) == MAX_SUGGESTIONS:
-            break
-    return ({} if fuzzy_only else best), list(suggestions.values())
+        if cand.ean and cand.ean not in suggestions:
+            suggestions[cand.ean] = {
+                "ean": cand.ean,
+                "name": cand.name,
+                "pack": _fmt_pack(cand.pack_base, cand.family),
+                "pack_quantity": float(cand.pack_base),
+                "pack_count": count,
+                "unit": _FAMILY_LABEL[cand.family],
+            }
+            if len(suggestions) == MAX_SUGGESTIONS:
+                break
+    return best, list(suggestions.values())
 
 
 async def _ean_line_prices(
