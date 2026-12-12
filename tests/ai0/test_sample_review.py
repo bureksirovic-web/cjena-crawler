@@ -1430,3 +1430,106 @@ def test_gate_without_packet_items_fails_closed() -> None:
             packet_sha256=trusted,
             packet_items=cast(Mapping[str, Iterable[str]], None),
         )
+
+
+def test_gate_binds_packet_items_to_the_packet_artifact() -> None:
+    """Luna finding on #394 (head 88640c2): ``packet_items`` is
+    CALLER-SUPPLIED and was never verified against the packet identified
+    by ``packet_sha256`` — a caller could pass a ONE-ITEM identity map
+    plus one matching accepted decision, and the gate would publish the
+    stratum even though the real packet (the artifact the digest names)
+    carries more items (reproduced on 88640c2: a 4-item packet published
+    from 1-of-4 reviewed items). With the optional ``packet_jsonl``
+    supplied, the gate BINDS the map to the artifact: it re-hashes the
+    JSONL (must equal ``packet_sha256``) and derives the expected
+    stratum→identity map from the artifact itself — a caller map that
+    does not match the artifact fails closed (``ValueError``), so a
+    stratum can never publish on coverage the artifact does not carry."""
+    packet = make_packet(stratum(4), rate=1.0, seed=7)
+    records = [json.loads(line) for line in packet.jsonl.splitlines()]
+    assert len(records) == 4, "fixture: the real packet must carry 4 items"
+    st = records[0]["stratum"]
+    identities = {record["identity"] for record in records}
+    one = sorted(identities)[0]
+    dec = [
+        {
+            "stratum": st,
+            "identity": one,
+            "accepted": True,
+            "bound_sha256": packet.sha256,
+        }
+    ]
+    one_item_map = {st: {one}}
+    # LEGACY trust (no artifact supplied): the gate TRUSTS the caller's
+    # one-item map and publishes the stratum — the finding: the real
+    # packet carries 4 items, 3 of them never reviewed. Documented
+    # trust model; supply ``packet_jsonl`` to bind the map instead.
+    legacy = gate(dec, packet_sha256=packet.sha256, packet_items=one_item_map)
+    assert list(legacy) == [st]
+    # BOUND: with the artifact supplied, the one-item map does not match
+    # the artifact's own coverage — fail closed, never publish.
+    with pytest.raises(ValueError):
+        gate(
+            dec,
+            packet_sha256=packet.sha256,
+            packet_items=one_item_map,
+            packet_jsonl=packet.jsonl,
+        )
+    # A caller map with an identity the artifact does not carry fails
+    # closed too (the map cannot claim MORE coverage than the artifact).
+    with pytest.raises(ValueError):
+        gate(
+            dec,
+            packet_sha256=packet.sha256,
+            packet_items={st: identities | {"ghost-item"}},
+            packet_jsonl=packet.jsonl,
+        )
+    # A changed byte (digest mismatch) fails closed BEFORE any map use.
+    tampered = packet.jsonl.replace("publish_candidate", "publish_candidatex", 1)
+    with pytest.raises(ValueError):
+        gate(
+            dec,
+            packet_sha256=packet.sha256,
+            packet_items={st: identities},
+            packet_jsonl=tampered,
+        )
+    # The artifact without a trusted digest fails closed (the digest is
+    # the trust anchor; a jsonl alone cannot anchor it).
+    with pytest.raises(ValueError):
+        gate(dec, packet_items=one_item_map, packet_jsonl=packet.jsonl)
+    # Non-string artifact fails closed.
+    with pytest.raises(ValueError):
+        gate(
+            dec,
+            packet_sha256=packet.sha256,
+            packet_items=one_item_map,
+            packet_jsonl=cast(str | None, 42),
+        )
+    # Malformed artifact line (digest valid, JSON not) fails closed.
+    bad_jsonl = "not-json\n"
+    with pytest.raises(ValueError):
+        gate(
+            dec,
+            packet_sha256=batch_sha256(bad_jsonl),
+            packet_items={},
+            packet_jsonl=bad_jsonl,
+        )
+    # POSITIVE CONTROL: full coverage of the artifact + every decision
+    # bound to the digest publishes (the binding must not block).
+    full_dec = [
+        {
+            "stratum": st,
+            "identity": identity,
+            "accepted": True,
+            "bound_sha256": packet.sha256,
+        }
+        for identity in sorted(identities)
+    ]
+    result = gate(
+        full_dec,
+        packet_sha256=packet.sha256,
+        packet_items={st: identities},
+        packet_jsonl=packet.jsonl,
+    )
+    assert list(result) == [st]
+    assert len(result[st]) == 4

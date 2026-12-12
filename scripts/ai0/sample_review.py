@@ -22,6 +22,10 @@ the HUMAN-REVIEW layer on top of it:
   cover EXACTLY those items before the threshold is applied — a partial
   set of decisions never publishes a stratum, and a gate call without
   the map fails closed (missing argument / ``None`` → ``ValueError``).
+  The map is caller-supplied; the optional ``packet_jsonl`` binds and
+  verifies it against the trusted artifact (Luna finding on #394, head
+  88640c2): with it, the gate re-hashes the JSONL and derives the map
+  from the artifact — a mismatch fails closed.
 
 Amendment [B25] (overrides the spec where they differ)
 ------------------------------------------------------
@@ -188,7 +192,7 @@ __all__ = [
 #: re-seeded: inventing a registry is refused. Branch proposals are
 #: still generated and validated upstream; only the packet/gate
 #: projection stops carrying the field.
-SAMPLE_REVIEW_VERSION = "14"
+SAMPLE_REVIEW_VERSION = "15"
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
@@ -865,6 +869,7 @@ def gate(
     packet_sha256: str | None = None,
     *,
     packet_items: Mapping[str, Iterable[str]],
+    packet_jsonl: str | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """The ≥98 % stratum publish gate.
 
@@ -913,6 +918,20 @@ def gate(
     fail-closed: a non-mapping (``None`` included), a non-string or
     blank stratum key, a non-iterable identity collection (strings
     included) or a non-string/blank identity raises ``ValueError``.
+
+    ``packet_jsonl`` is the optional TRUSTED JSONL artifact itself (Luna
+    finding on #394, head 88640c2). ``packet_items`` is caller-supplied;
+    without the artifact the gate can only TRUST it. When ``packet_jsonl``
+    is supplied the gate BINDS the map to the artifact: it recomputes
+    ``batch_sha256(packet_jsonl)`` and requires it equal to
+    ``packet_sha256``, and derives the stratum→identity map FROM the
+    artifact, requiring it equal to the caller's ``packet_items`` — a
+    digest mismatch, a malformed record, or a map mismatch fails closed
+    with ``ValueError`` before any decision is counted, so a stratum can
+    never publish on coverage the artifact does not carry. ``packet_jsonl``
+    requires ``packet_sha256`` (the artifact alone cannot anchor the
+    trusted digest). When omitted, ``packet_items`` remains TRUSTED as
+    caller-supplied (shape-validated; exact-match still enforced).
 
     Returns ``publishable_strata``: a mapping (sorted by stratum key) of
     the strata that pass the gate to the list of their ACCEPTED, binding-
@@ -968,6 +987,75 @@ def gate(
                     f"non-empty string, got {identity!r}"
                 )
         expected[stratum] = checked
+    # Luna finding on #394 (head 88640c2): ``packet_items`` is
+    # CALLER-SUPPLIED and was never verified against the packet whose
+    # digest is ``packet_sha256`` — a caller could pass a ONE-ITEM map
+    # plus one matching accepted decision and publish a stratum even
+    # though the real packet carries more items. When the trusted JSONL
+    # artifact is supplied (``packet_jsonl``), BIND the map to it: the
+    # artifact's bytes must hash to the trusted digest, and the
+    # stratum→identity map DERIVED FROM THE ARTIFACT must equal the
+    # caller's map — any mismatch fails closed (``ValueError``) before a
+    # decision is counted, so coverage can never be claimed that the
+    # artifact does not carry. When ``packet_jsonl`` is omitted the map
+    # is TRUSTED as caller-supplied (shape-validated, exact-match
+    # enforced); the binding parameter is what turns that trust into a
+    # verification.
+    if packet_jsonl is not None:
+        if not isinstance(packet_jsonl, str):
+            raise ValueError(
+                f"packet_jsonl must be a string or null, got {packet_jsonl!r}"
+            )
+        if packet_sha256 is None:
+            raise ValueError(
+                "packet_sha256 is required when packet_jsonl is supplied — "
+                "the artifact alone cannot anchor the trusted digest"
+            )
+        actual_digest = batch_sha256(packet_jsonl)
+        if actual_digest != packet_sha256:
+            raise ValueError(
+                f"packet_jsonl does not match packet_sha256: the artifact "
+                f"hashes to {actual_digest!r}, expected {packet_sha256!r} — "
+                "a changed byte voids the approval binding"
+            )
+        derived: dict[str, set[str]] = {}
+        for lineno, line in enumerate(packet_jsonl.splitlines(), start=1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(
+                    f"packet_jsonl line {lineno}: not valid JSON: {exc}"
+                ) from exc
+            if not isinstance(record, Mapping):
+                raise ValueError(
+                    f"packet_jsonl line {lineno}: record must be a JSON "
+                    f"object, got {record!r}"
+                )
+            rec_stratum = record.get("stratum")
+            rec_identity = record.get("identity")
+            if not isinstance(rec_stratum, str) or not rec_stratum.strip():
+                raise ValueError(
+                    f"packet_jsonl line {lineno}: stratum must be a "
+                    f"non-empty string, got {rec_stratum!r}"
+                )
+            if not isinstance(rec_identity, str) or not rec_identity.strip():
+                raise ValueError(
+                    f"packet_jsonl line {lineno}: identity must be a "
+                    f"non-empty string, got {rec_identity!r}"
+                )
+            derived.setdefault(rec_stratum, set()).add(rec_identity)
+        derived_expected = {
+            stratum_key: frozenset(stratum_identities)
+            for stratum_key, stratum_identities in derived.items()
+        }
+        if derived_expected != expected:
+            raise ValueError(
+                "packet_items does not match the artifact: the caller's map "
+                "must equal the stratum→identity map derived from "
+                "packet_jsonl (fail-closed)"
+            )
     grouped: dict[str, list[dict[str, Any]]] = {}
     seen: dict[str, set[str]] = {}
     for index, decision in enumerate(decisions):
