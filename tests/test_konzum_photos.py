@@ -1,0 +1,453 @@
+"""Offline tests for scripts/konzum_photos.py (cjena-crawler#307).
+
+Fixture contract from the implementation guide (crawler-307): four cached
+HTML/meta pairs created via ``cache_paths()``, rows A/B/C/D with gtin13/sku/
+image variants, SKU map ``{"B": "5012345678900"}``, mocked HTTP with valid
+JPEG bytes, and the three VALID codes (4006381333931, 5012345678900,
+5901234123457) as the eligible EANs. Expected: pages=4, with_image_url=3,
+downloaded=2, keyed=2, coverage=2/3 (66.67%); exactly two image GETs; two
+indexed rows with source="konzum". A rerun against unchanged storage must
+download 0 and make zero additional GETs.
+
+Note on row C: its gtin13 4006381333932 FAILS the GS1 check digit
+(4006381333931 is the valid sibling), so per the "reject invalid
+checksums" rule row C yields no candidate — this is what makes
+downloaded=2 out of with_image_url=3 pages. Row D has a valid EAN but no
+image on the page, which is the shortfall below 70% the report must explain.
+
+No test touches the live network (httpx.MockTransport), a real database
+(monkeypatched asyncpg.connect) or the repository working tree (tmp_path).
+Images are generated at runtime with Pillow — never committed fixtures.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import io
+import json
+import sys
+from collections.abc import Mapping
+from datetime import datetime, timezone
+from pathlib import Path
+
+import httpx
+from PIL import Image
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from crawler.store.locator import LocatorHttp  # noqa: E402
+from scripts import konzum_facts as kf  # noqa: E402
+from scripts import photo_store_dryrun as psdr  # noqa: E402
+
+_SCRIPT = REPO_ROOT / "scripts" / "konzum_photos.py"
+_spec = importlib.util.spec_from_file_location("konzum_photos", _SCRIPT)
+assert _spec is not None and _spec.loader is not None
+kp = importlib.util.module_from_spec(_spec)
+# Register BEFORE exec: @dataclass resolves string annotations via
+# sys.modules[cls.__module__], which must exist during exec_module.
+sys.modules["konzum_photos"] = kp
+_spec.loader.exec_module(kp)
+
+# -- fixture constants (guide's table) ---------------------------------------
+
+EAN_A = "4006381333931"  # row A: valid page EAN + JSON-LD image
+EAN_B = "5012345678900"  # row B: valid via sku map + og:image only
+EAN_C = "4006381333932"  # row C: INVALID check digit (trap) + JSON-LD image
+EAN_D = "5901234123457"  # row D: valid page EAN, no image on page
+SKU_MAP = {"B": EAN_B}
+ELIGIBLE_EANS = {EAN_A, EAN_B, EAN_D}  # "the three valid codes above"
+
+URL_A = "https://www.konzum.hr/web/products/proizvod-a"
+URL_B = "https://www.konzum.hr/web/products/proizvod-b"
+URL_C = "https://www.konzum.hr/web/products/proizvod-c"
+URL_D = "https://www.konzum.hr/web/products/proizvod-d"
+
+IMG_A = "https://img.example/a.jpg"
+IMG_B = "https://img.example/b.jpg"
+IMG_C = "https://img.example/c.jpg"
+
+
+# -- helpers ------------------------------------------------------------------
+
+
+def _jpeg_bytes(color: tuple[int, int, int] = (30, 30, 200)) -> bytes:
+    """Runtime-generated JPEG bytes (never a committed fixture)."""
+    buf = io.BytesIO()
+    Image.new("RGB", (80, 60), color).save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+def _product_jsonld(
+    sku: str | None = None, gtin13: str | None = None, image: str | None = None
+) -> str:
+    d: dict[str, object] = {"@type": "Product", "name": f"Proizvod {sku or '?'}"}
+    if sku is not None:
+        d["sku"] = sku
+    if gtin13 is not None:
+        d["gtin13"] = gtin13
+    if image is not None:
+        d["image"] = image
+    return (
+        '<script type="application/ld+json">'
+        + json.dumps(d, ensure_ascii=False)
+        + "</script>"
+    )
+
+
+def _html_a() -> str:
+    return _product_jsonld(sku="A", gtin13=EAN_A, image=IMG_A)
+
+
+def _html_b() -> str:
+    return _product_jsonld(sku="B") + f'<meta property="og:image" content="{IMG_B}">'
+
+
+def _html_c() -> str:
+    return _product_jsonld(sku="C", gtin13=EAN_C, image=IMG_C)
+
+
+def _html_d() -> str:
+    return _product_jsonld(sku="D", gtin13=EAN_D)
+
+
+def _write_cached_page(cache_dir: Path, url: str, html: str) -> None:
+    """Create one cached HTML/meta pair via cache_paths(), status=200."""
+    html_path, meta_path = kf.cache_paths(cache_dir, url)
+    meta_path.write_text(
+        json.dumps(
+            {
+                "url": url,
+                "status": 200,
+                "fetched_at": datetime.now(timezone.utc).isoformat(),
+            }
+        ),
+        encoding="utf-8",
+    )
+    html_path.write_text(html, encoding="utf-8")
+
+
+class _FakeConn:
+    """Minimal asyncpg stand-in: records execute() calls, never touches a DB."""
+
+    def __init__(self) -> None:
+        self.executes: list[tuple[str, tuple]] = []
+
+    async def execute(self, sql: str, *args: object) -> str:
+        self.executes.append((sql, args))
+        return "OK"
+
+    async def fetch(self, sql: str, *args: object) -> list[dict]:  # pragma: no cover
+        self.executes.append((sql, args))
+        return []
+
+    async def close(self) -> None:
+        return None
+
+
+def _mock_transport(
+    routes: Mapping[str, bytes | str],
+    image_gets: list[str],
+    all_gets: list[str] | None = None,
+):
+    """httpx.MockTransport serving ``routes``; records every image GET."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if all_gets is not None:
+            all_gets.append(url)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if url.endswith(".jpg"):
+            image_gets.append(url)
+        payload = routes.get(url)
+        if payload is None:
+            return httpx.Response(404, text="not found")
+        if isinstance(payload, str):
+            return httpx.Response(200, text=payload)
+        return httpx.Response(200, content=payload)
+
+    return httpx.MockTransport(handler)
+
+
+# ---------------------------------------------------------------------------
+# The guide's contract test.
+# ---------------------------------------------------------------------------
+
+
+def test_cached_konzum_photos_coverage_and_rerun(tmp_path, monkeypatch):
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    _write_cached_page(cache_dir, URL_A, _html_a())
+    _write_cached_page(cache_dir, URL_B, _html_b())
+    _write_cached_page(cache_dir, URL_C, _html_c())
+    _write_cached_page(cache_dir, URL_D, _html_d())
+
+    # Sanity: the fixture really has one invalid-checksum EAN (row C).
+    assert kf.ean_check_digit_ok(EAN_A)
+    assert kf.ean_check_digit_ok(EAN_B)
+    assert kf.ean_check_digit_ok(EAN_D)
+    assert not kf.ean_check_digit_ok(EAN_C)
+
+    image_gets: list[str] = []
+    all_gets: list[str] = []
+    routes = {
+        IMG_A: _jpeg_bytes((200, 30, 30)),
+        IMG_B: _jpeg_bytes(),
+        IMG_C: _jpeg_bytes((30, 200, 30)),
+    }
+    transport = _mock_transport(routes, image_gets, all_gets)
+    http = LocatorHttp(log_path=None, transport=transport, min_interval=0)
+
+    photo_root = tmp_path / "photos"
+    fake = _FakeConn()
+
+    async def fake_connect(dsn, *args, **kwargs):
+        return fake
+
+    monkeypatch.setattr(psdr.asyncpg, "connect", fake_connect)
+
+    stats = asyncio.run(
+        kp.run(
+            cache_dir=cache_dir,
+            photo_root=photo_root,
+            staging_dsn="postgresql:///fake-staging",
+            eligible_eans=set(ELIGIBLE_EANS),
+            sku_map=dict(SKU_MAP),
+            staging_image_urls={},
+            http=http,
+            allow_tmp_root=True,
+        )
+    )
+
+    # -- guide's expected numbers -------------------------------------------
+    assert stats["pages"] == 4
+    assert stats["with_image_url"] == 3
+    assert stats["downloaded"] == 2
+    assert stats["keyed"] == 2
+    assert stats["coverage"] == "2/3 (66.67%)"
+    assert stats["coverage_numerator"] == 2
+    assert stats["coverage_denominator"] == 3
+
+    # Exactly two image GETs: a.jpg (row A) and b.jpg (row B via sku map).
+    # c.jpg is never fetched (row C's EAN fails the check digit); row D has
+    # no image. robots.txt GETs are not image GETs.
+    assert len(image_gets) == 2
+    assert set(image_gets) == {IMG_A, IMG_B}
+
+    # Two indexed rows with source="konzum".
+    upserts = [args for sql, args in fake.executes if sql == psdr.PHOTO_UPSERT_SQL]
+    assert len(upserts) == 2
+    assert all(args[1] == "konzum" for args in upserts)
+    assert {args[0] for args in upserts} == {EAN_A, EAN_B}
+
+    # -- rerun against unchanged storage ------------------------------------
+    fake2 = _FakeConn()
+
+    async def fake_connect2(dsn, *args, **kwargs):
+        return fake2
+
+    monkeypatch.setattr(psdr.asyncpg, "connect", fake_connect2)
+    gets_before = len(image_gets)
+    total_before = len(all_gets)
+    stats2 = asyncio.run(
+        kp.run(
+            cache_dir=cache_dir,
+            photo_root=photo_root,
+            staging_dsn="postgresql:///fake-staging",
+            eligible_eans=set(ELIGIBLE_EANS),
+            sku_map=dict(SKU_MAP),
+            staging_image_urls={},
+            http=http,  # same client: robots already cached, zero extra GETs
+            allow_tmp_root=True,
+        )
+    )
+    assert stats2["downloaded"] == 0
+    assert len(image_gets) == gets_before  # zero additional image GETs
+    assert len(all_gets) == total_before  # zero additional GETs at all
+    assert stats2["coverage"] == stats["coverage"]  # unchanged coverage
+    upserts2 = [args for sql, args in fake2.executes if sql == psdr.PHOTO_UPSERT_SQL]
+    assert len(upserts2) == 2  # idempotent staging upserts
+    http.close()
+
+
+# ---------------------------------------------------------------------------
+# Edge cases the reviewer will check.
+# ---------------------------------------------------------------------------
+
+
+def test_image_url_priority_staging_then_jsonld_then_og(tmp_path):
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    # Row with JSON-LD image AND og:image: JSON-LD wins (no staging pointer).
+    _write_cached_page(
+        cache_dir,
+        URL_A,
+        _html_a() + f'<meta property="og:image" content="{IMG_B}">',
+    )
+    # Row with only og:image.
+    _write_cached_page(cache_dir, URL_B, _html_b())
+
+    coll = kp.collect_candidates(cache_dir, SKU_MAP, {})
+    by_ean = {c.ean: c for c in coll.candidates}
+    assert by_ean[EAN_A].image_url == IMG_A  # JSON-LD beats og:image
+    assert by_ean[EAN_A].image_source == "jsonld"
+    assert by_ean[EAN_B].image_url == IMG_B  # og:image fallback
+    assert by_ean[EAN_B].image_source == "og_image"
+
+    # A staging pointer for EAN_A wins over the page's JSON-LD image.
+    coll2 = kp.collect_candidates(
+        cache_dir, SKU_MAP, {EAN_A: "https://staging.example/a2.jpg"}
+    )
+    by_ean2 = {c.ean: c for c in coll2.candidates}
+    assert by_ean2[EAN_A].image_url == "https://staging.example/a2.jpg"
+    assert by_ean2[EAN_A].image_source == "staging"
+
+
+def test_page_ean_wins_over_conflicting_sku_and_invalid_checksum_rejected(tmp_path):
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    # Valid page EAN (A) with a sku that the map resolves to a DIFFERENT
+    # valid EAN: the page EAN wins (match_ean contract, reused unchanged).
+    _write_cached_page(cache_dir, URL_A, _html_a())
+    # Invalid-checksum page EAN (C) with sku "C" absent from the map: no
+    # candidate (checksum rejected, no sku fallback).
+    _write_cached_page(cache_dir, URL_C, _html_c())
+    # Invalid-checksum page EAN but a valid sku in the map: sku fallback.
+    bad_ean_html = _product_jsonld(sku="B", gtin13=EAN_C, image=IMG_A)
+    _write_cached_page(cache_dir, URL_B, bad_ean_html)
+
+    coll = kp.collect_candidates(cache_dir, {"B": EAN_B}, {})
+    by_ean = {c.ean: c for c in coll.candidates}
+    assert by_ean[EAN_A].match_method == "page_ean"  # page EAN wins over sku
+    assert EAN_B in by_ean  # invalid page EAN fell back to the sku map
+    assert by_ean[EAN_B].match_method == "chain_sku"
+    assert EAN_C not in by_ean  # invalid checksum with no sku -> rejected
+
+
+def test_duplicate_ean_candidates_store_one_original(tmp_path):
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    # Two cached pages that match the SAME valid EAN: one candidate, one
+    # stored original.
+    _write_cached_page(cache_dir, URL_A, _html_a())
+    _write_cached_page(cache_dir, URL_D, _html_a())  # same EAN + image as A
+
+    coll = kp.collect_candidates(cache_dir, {}, {})
+    assert [c.ean for c in coll.candidates] == [EAN_A]
+
+    photo_root = tmp_path / "photos"
+    image_gets: list[str] = []
+    transport = _mock_transport({IMG_A: _jpeg_bytes()}, image_gets)
+    http = LocatorHttp(log_path=None, transport=transport, min_interval=0)
+    store = kp.PhotoStore(photo_root, http=http, allow_tmp_root=True)
+    records, downloaded, _failed = kp.fetch_photos(store, coll.candidates)
+    assert downloaded == 1
+    originals = list((photo_root / "konzum").glob(f"{EAN_A}.*"))
+    assert len(originals) == 1
+    store.close()
+    http.close()
+
+
+def test_robots_refusal_skips_host(tmp_path):
+    """A host whose robots.txt disallows everything is never content-fetched
+    (LocatorBlocked); other hosts keep working."""
+    image_gets: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        host = request.url.host
+        if request.url.path == "/robots.txt":
+            body = (
+                "User-agent: *\nDisallow: /\n"
+                if host == "blocked.example"
+                else "User-agent: *\nDisallow:\n"
+            )
+            return httpx.Response(200, text=body)
+        image_gets.append(url)
+        return httpx.Response(200, content=_jpeg_bytes())
+
+    photo_root = tmp_path / "photos"
+    http = LocatorHttp(
+        log_path=None, transport=httpx.MockTransport(handler), min_interval=0
+    )
+    store = kp.PhotoStore(photo_root, http=http, allow_tmp_root=True)
+    candidates = [
+        kp.Candidate(
+            ean=EAN_A,
+            image_url="https://blocked.example/a.jpg",
+            image_source="jsonld",
+            page_url=URL_A,
+            match_method="page_ean",
+        ),
+        kp.Candidate(
+            ean=EAN_D,
+            image_url="https://ok.example/d.jpg",
+            image_source="jsonld",
+            page_url=URL_D,
+            match_method="page_ean",
+        ),
+    ]
+    records, downloaded, failed = kp.fetch_photos(store, candidates)
+    assert downloaded == 1
+    assert [r.ean for r in records] == [EAN_D]
+    assert image_gets == ["https://ok.example/d.jpg"]  # blocked host: no GET
+    assert failed and failed[0][0] == "blocked.example"
+    store.close()
+    http.close()
+
+
+def test_corrupt_image_never_counts(tmp_path):
+    """Non-image bytes raise PhotoStoreError: no record, no file, not counted."""
+    image_gets: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        image_gets.append(url)
+        return httpx.Response(200, content=b"this is not an image at all")
+
+    photo_root = tmp_path / "photos"
+    http = LocatorHttp(
+        log_path=None, transport=httpx.MockTransport(handler), min_interval=0
+    )
+    store = kp.PhotoStore(photo_root, http=http, allow_tmp_root=True)
+    candidates = [
+        kp.Candidate(
+            ean=EAN_A,
+            image_url="https://img.example/a.jpg",
+            image_source="jsonld",
+            page_url=URL_A,
+            match_method="page_ean",
+        )
+    ]
+    records, downloaded, failed = kp.fetch_photos(store, candidates)
+    assert records == []
+    assert downloaded == 0
+    assert len(failed) == 1  # reported, but never counted as a photo
+    assert not (photo_root / "konzum" / f"{EAN_A}.jpg").exists()
+    store.close()
+    http.close()
+
+
+def test_empty_denominator_reports_na():
+    num, den = kp.measure_coverage(set(), {EAN_A})
+    assert num is None
+    assert den is None
+    assert kp.format_coverage(num, den) == "N/A"
+
+
+def test_missing_staging_pointer_still_extracts_from_cached_html(tmp_path):
+    """No staging product_info row for the EAN: the candidate still comes
+    from the cached HTML (this is the main test's mode; asserted explicitly)."""
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    _write_cached_page(cache_dir, URL_A, _html_a())
+
+    coll = kp.collect_candidates(cache_dir, {}, {})
+    assert len(coll.candidates) == 1
+    assert coll.candidates[0].image_url == IMG_A
+    assert coll.candidates[0].image_source == "jsonld"
