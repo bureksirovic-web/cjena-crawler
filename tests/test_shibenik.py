@@ -242,6 +242,30 @@ def test_index_page_rejects_foreign_hosts(crawler):
         crawler.get_index_page(index_html(*hrefs), datetime.date(2026, 12, 12))
 
 
+def test_index_page_rejects_userinfo_and_nondefault_port(crawler):
+    # Luna FIX round 2 (PR #493): the host and scheme checks alone let a
+    # link like https://ljekarna-sibenik.hr:8443/... through, so the
+    # crawler would connect to an unexpected service on the chain's own
+    # host. Userinfo and any port other than the default HTTPS port
+    # (443/None) are rejected; :443 stays accepted.
+    bad = [
+        "https://ljekarna-sibenik.hr:8443/cijene/50335865361_CENTRALA_x-SIBENIK_001_ROBA_001_20261211_0700.CSV",
+        "https://user@ljekarna-sibenik.hr/cijene/50335865361_CENTRALA_x-SIBENIK_001_ROBA_001_20261211_0700.CSV",
+        "https://user:pass@ljekarna-sibenik.hr:8443/cijene/50335865361_CENTRALA_x-SIBENIK_001_ROBA_001_20261211_0700.CSV",
+        "https://ljekarna-sibenik.hr:abc/cijene/50335865361_CENTRALA_x-SIBENIK_001_ROBA_001_20261211_0700.CSV",
+    ]
+    with pytest.raises(ValueError, match="No Ljekarna Šibenik goods file"):
+        crawler.get_index_page(index_html(*bad), datetime.date(2026, 12, 12))
+    # The default HTTPS port and no port at all stay accepted (distinct
+    # stems so per-branch dedup keeps both).
+    good = [
+        "https://ljekarna-sibenik.hr:443/cijene/50335865361_CENTRALA_x-SIBENIK_001_ROBA_001_20261211_0700.CSV",
+        "https://ljekarna-sibenik.hr/cijene/50335865361_BALDEKIN_y-SIBENIK_008_ROBA_002_20261211_0700.CSV",
+    ]
+    rows = crawler.get_index_page(index_html(*good), datetime.date(2026, 12, 12))
+    assert len(rows) == 2
+
+
 def test_index_page_rejects_stale_dates(crawler):
     stale = (
         "https://ljekarna-sibenik.hr/cijene/50335865361_CENTRALA_x-SIBENIK_001_"

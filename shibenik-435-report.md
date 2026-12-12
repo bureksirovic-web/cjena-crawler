@@ -191,8 +191,8 @@ after the first full run (#23, #643 pattern).
 | format | `uv run ruff format --check .` | 452 files already formatted | `gate-ruff-format.log` |
 | lint | `uv run ruff check .` | All checks passed | `gate-ruff-check.log` |
 | types | `uv run ty check` | All checks passed | `gate-ty.log` |
-| targeted | `uv run pytest -q tests/test_shibenik.py tests/test_registry.py` | 39 passed | `gate-targeted.log` |
-| full suite | `uv run pytest -q` | **3601 passed, 471 skipped** | `gate-full.log` |
+| targeted | `uv run pytest -q tests/test_shibenik.py tests/test_registry.py` | 41 passed | `gate-targeted.log` |
+| full suite | `uv run pytest -q` | **3603 passed, 471 skipped** | `gate-full.log` |
 
 (All gate logs are from the final post-merge tree.)
 
@@ -210,6 +210,18 @@ absent, collection fails with `ModuleNotFoundError: No module named
 - `shibenik-435-report.md` (this file)
 
 ## Rollback
+
+## Review fixes (Luna FIX rounds on PR #493)
+
+1. **Round 1 (robots retry):** `_ensure_robots` cached a transient fetch
+   failure (`_robots_loaded = True` set before the fetch); the flag is now
+   set only after a successful fetch AND parse (vukovic pattern, PR #477).
+   Red-first: `evidence/shibenik-435/robots-retry-red-first.txt`.
+2. **Round 2 (URL validation):** `get_index_page` accepted userinfo and
+   non-default ports on the chain's own host; the new `_is_chain_url`
+   (krapina pattern, PR #488) rejects userinfo and any port other than
+   443/None, malformed ports included. Red-first:
+   `evidence/shibenik-435/robots-port-red-first.txt`.
 
 Purely additive; revert the merge commit:
 

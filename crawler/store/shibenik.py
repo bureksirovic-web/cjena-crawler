@@ -289,6 +289,28 @@ class SibenikCrawler(BaseCrawler):
         content = self.fetch_text(self.INDEX_URL)
         return self.get_index_page(content, date)
 
+    def _is_chain_url(self, url: str) -> bool:
+        """True when the URL is HTTPS on the chain's own exact host, with
+        no userinfo and no port other than the default HTTPS port (443).
+
+        A userinfo (`user[:pass]@`) or a non-default port (`:8443`) would
+        make the crawler connect to an unexpected service even on the
+        chain's own host (the krapina `_is_chain_url` pattern; Luna FIX
+        round 2 on PR #493); `:443` is the default HTTPS port and stays
+        accepted, as does no port at all. A malformed port is rejected
+        (it is not the default port)."""
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+        if parts.scheme != "https" or host not in self.ALLOWED_HOSTS:
+            return False
+        if parts.username is not None or parts.password is not None:
+            return False
+        try:
+            port = parts.port
+        except ValueError:  # a malformed port is not the default port
+            return False
+        return port in (None, 443)
+
     def get_index_page(
         self, html: str, date: datetime.date
     ) -> list[tuple[str, Store, datetime.date]]:
@@ -296,9 +318,9 @@ class SibenikCrawler(BaseCrawler):
         Return (download URL, store, publication date) for each branch.
 
         Only links resolving to the verified HTTPS host (ALLOWED_HOSTS)
-        are accepted: a foreign host, a subdomain or plain HTTP would
-        let an attacker-controlled page supply the CSV that gets
-        crawled. Among the accepted links, only dated ROBA goods files
+        are accepted: a foreign host, a subdomain, plain HTTP, userinfo
+        (`user[:pass]@`) or a non-default port (e.g. `:8443`) would let
+        an attacker-controlled page supply the CSV that gets crawled. Among the accepted links, only dated ROBA goods files
         are read; the _USLUGA_ service files, the old-format files and
         the XML links are skipped. Files dated more than MAX_STALE_DAYS
         before ``date`` (or dated in the future) are stale leftovers and
@@ -318,13 +340,14 @@ class SibenikCrawler(BaseCrawler):
         for link in soup.select("a[href]"):
             href = str(link["href"])
             resolved = urljoin(self.INDEX_URL, href)
-            parts = urlsplit(resolved)
-            host = (parts.hostname or "").lower()
-            if parts.scheme != "https" or host not in self.ALLOWED_HOSTS:
+            if not self._is_chain_url(resolved):
                 logger.debug(
-                    f"Skipping index link not on a verified https host: {href}"
+                    f"Skipping index link not on a verified https host "
+                    f"(foreign host, subdomain, userinfo, non-default port "
+                    f"or plain http): {href}"
                 )
                 continue
+            parts = urlsplit(resolved)
             path = unquote(parts.path)
             match = self.DOWNLOAD_PATH_PATTERN.match(path)
             if match is None:
