@@ -98,6 +98,7 @@ CHAIN_CATEGORIES: dict[str, str] = {
     "intersport": "sport",
     "sportvision": "sport",
     "prima_pharme": "pharmacy",
+    "primapharme": "pharmacy",
     "gljz": "pharmacy",
     "ljekarne_smz": "pharmacy",
     "ljekarne_srce": "pharmacy",

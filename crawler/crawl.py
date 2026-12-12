@@ -74,6 +74,7 @@ from crawler.store.ljzz import LjzzCrawler
 from crawler.store.mandis import MandisPharmCrawler
 from crawler.store.pevex import PevexCrawler
 from crawler.store.prima_pharme import PrimaPharmeCrawler
+from crawler.store.primapharme import PrimapharmeCrawler
 from crawler.store.skolska_knjiga import SkolskaKnjigaCrawler
 from crawler.store.sportvision import SportVisionCrawler
 from crawler.store.tokic import TokicCrawler
@@ -176,6 +177,10 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#430), registered with the
     # adapter file in the same change.
     LjzzCrawler.CHAIN: LjzzCrawler,
+    # Ljekarne Prima Pharme price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#429), registered per the
+    # chain census of 2026-12-11.
+    PrimapharmeCrawler.CHAIN: PrimapharmeCrawler,
 }
 
 
