@@ -121,10 +121,11 @@ def test_fixed_csv_is_a_pure_reorder_of_the_original():
 
     The invariant is kept at full strength for the data that existed at fix
     time: the fixed header must be a PREFIX of the original header, the only
-    tolerated extra columns are the known additive 'non_spatial', and
-    projecting the original rows onto the fixed columns must yield the exact
-    same row multiset (same rows, same counts — only order changed). Any
-    other extra column, removed row, or altered value still fails.
+    tolerated extra columns are the known additive 'non_spatial' (cjena-hr#747)
+    and 'status' (crawler#413/#427), and projecting the original rows onto the
+    fixed columns must yield the exact same row multiset (same rows, same
+    counts — only order changed). Any other extra column, removed row, or
+    altered value still fails.
     """
     if not ORIGINAL_CSV.is_file():
         pytest.skip(
@@ -139,10 +140,10 @@ def test_fixed_csv_is_a_pure_reorder_of_the_original():
         f"orig {header_o!r} vs fixed {header_f!r}"
     )
     extra = header_o[n:]
-    assert set(extra) <= {"non_spatial"}, (
+    assert set(extra) <= {"non_spatial", "status"}, (
         f"live register gained unexpected columns {extra!r} beyond the known "
-        "additive 'non_spatial' (cjena-hr#747 / ce32b538); re-evaluate the "
-        "towns-117 snapshot instead of silently tolerating them"
+        "additive 'non_spatial' (cjena-hr#747 / ce32b538) and 'status'; "
+        "re-evaluate the towns-117 snapshot instead of silently tolerating them"
     )
     assert Counter(tuple(r[:n]) for r in rows_o) == Counter(map(tuple, rows_f))
 
