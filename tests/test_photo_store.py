@@ -1294,3 +1294,85 @@ def test_photo_api_licence_header_never_claims_cc_by_sa_when_unconfirmed(
         f"unconfirmed attribution served as CC-BY-SA: {header!r}"
     )
     assert "unknown" in header.lower() or "unconfirmed" in header.lower(), header
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX round 10 (PR #395): the CC licence parser matched the SUBSTRING
+# "creativecommons.org/licenses/<code>/<version>" ANYWHERE in the metadata
+# string, without parsing the URL host — so an attacker- or typo-controlled
+# host such as https://evil.example/creativecommons.org/licenses/by-sa/4.0/
+# was accepted as a genuine CC licence (and http:// too). The parser must
+# parse the URL (urllib.parse.urlparse) and require scheme == "https" AND
+# hostname exactly "creativecommons.org" (case-insensitive) AND the path
+# licenses/<code>/<version>; everything else -> the unconfirmed base.
+# ---------------------------------------------------------------------------
+
+
+def test_off_licence_genuine_cc_url_still_accepted():
+    """No regression: the genuine CC URL is still accepted, with the actual
+    version from the URL (round 10 pins the accepted string exactly)."""
+    from crawler.store.photo_store import off_licence_from_metadata
+
+    url = "https://creativecommons.org/licenses/by-sa/4.0/"
+    assert off_licence_from_metadata(url) == (
+        "CC-BY-SA 4.0 (Open Food Facts); see " + url
+    )
+
+
+def test_off_licence_rejects_attacker_host_embedding_cc_path():
+    """An attacker-controlled host that merely EMBEDS the CC path in its own
+    path must NOT be accepted as a genuine CC licence (round 10: the old
+    substring regex matched it regardless of the host)."""
+    from crawler.store.photo_store import off_licence_from_metadata
+
+    lic = off_licence_from_metadata(
+        "https://evil.example/creativecommons.org/licenses/by-sa/4.0/"
+    )
+    assert lic == OFF_IMAGE_LICENSE_UNCONFIRMED, (
+        f"evil host accepted as CC licence: {lic!r}"
+    )
+
+
+def test_off_licence_rejects_non_https_scheme():
+    """http:// (non-HTTPS) on the genuine host must NOT be accepted —
+    HTTPS is required (round 10)."""
+    from crawler.store.photo_store import off_licence_from_metadata
+
+    lic = off_licence_from_metadata("http://creativecommons.org/licenses/by-sa/4.0/")
+    assert lic == OFF_IMAGE_LICENSE_UNCONFIRMED, (
+        f"non-https URL accepted as CC licence: {lic!r}"
+    )
+
+
+def test_off_licence_rejects_bare_path_without_host():
+    """A bare path with no host must NOT be accepted — a hostname is
+    required (round 10)."""
+    from crawler.store.photo_store import off_licence_from_metadata
+
+    lic = off_licence_from_metadata("/licenses/by-sa/4.0/")
+    assert lic == OFF_IMAGE_LICENSE_UNCONFIRMED, (
+        f"hostless path accepted as CC licence: {lic!r}"
+    )
+
+
+def test_off_licence_rejects_non_licence_path_on_genuine_host():
+    """The genuine host with a path that is NOT licenses/<code>/<version>
+    must NOT be accepted (round 10: the path must match too)."""
+    from crawler.store.photo_store import off_licence_from_metadata
+
+    lic = off_licence_from_metadata("https://creativecommons.org/whatever")
+    assert lic == OFF_IMAGE_LICENSE_UNCONFIRMED, (
+        f"non-licence path on the genuine host accepted: {lic!r}"
+    )
+
+
+def test_off_licence_hostname_match_is_case_insensitive():
+    """Host matching is case-insensitive (DNS is): the genuine host in any
+    casing is still accepted, with the actual version (round 10 pin)."""
+    from crawler.store.photo_store import off_licence_from_metadata
+
+    lic = off_licence_from_metadata("https://CreativeCommons.ORG/licenses/by-sa/4.0/")
+    assert lic == (
+        "CC-BY-SA 4.0 (Open Food Facts); "
+        "see https://CreativeCommons.ORG/licenses/by-sa/4.0/"
+    )

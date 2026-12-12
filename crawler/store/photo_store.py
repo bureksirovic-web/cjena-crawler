@@ -40,7 +40,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlparse
 
 from PIL import Image
 
@@ -75,10 +75,21 @@ OFF_IMAGE_LICENSE_UNCONFIRMED = (
     "see https://world.openfoodfacts.org/data)"
 )
 
-#: Matches a Creative Commons licence URL path, e.g.
-#: ``https://creativecommons.org/licenses/by-sa/4.0/`` -> ("by-sa", "4.0").
-_CC_LICENSE_URL_RE = re.compile(
-    r"creativecommons\.org/licenses/([a-z0-9-]+)/(\d+(?:\.\d+)?)", re.IGNORECASE
+#: The ONLY host a CC licence URL may come from (Luna FIX round 10, PR
+#: #395). The old parser substring-matched "creativecommons.org/licenses/
+#: ..." ANYWHERE in the metadata string, so an attacker-controlled host
+#: (e.g. ``https://evil.example/creativecommons.org/licenses/by-sa/4.0/``)
+#: was accepted as a genuine CC licence. :func:`off_licence_from_metadata`
+#: now parses the URL and checks scheme + hostname BEFORE this path match.
+_CC_LICENSE_HOST = "creativecommons.org"
+
+#: Matches the PATH of a genuine Creative Commons licence URL, e.g.
+#: ``/licenses/by-sa/4.0/`` -> ("by-sa", "4.0"). Anchored: the whole path
+#: must be ``/licenses/<code>/<version>`` (one optional trailing slash).
+#: Case-insensitive like the old regex; the code is lower-cased by the
+#: caller. The scheme/host are NOT matched here (see :data:`_CC_LICENSE_HOST`).
+_CC_LICENSE_PATH_RE = re.compile(
+    r"^/licenses/([a-z0-9-]+)/(\d+(?:\.\d+)?)/?$", re.IGNORECASE
 )
 
 
@@ -87,16 +98,30 @@ def off_licence_from_metadata(license_url: str | None) -> str:
 
     ``license_url`` is the ``content`` of the OFF product page's
     ``<meta itemprop="license">`` (a creativecommons.org/licenses/<code>/
-    <version>/ URL). When it names CC-BY-SA, the returned string carries the
+    <version>/ URL). The URL is PARSED and must be genuine: scheme
+    ``https``, hostname exactly ``creativecommons.org`` (case-insensitive)
+    and path ``licenses/<code>/<version>`` (Luna FIX round 10, PR #395 —
+    the old substring regex accepted ANY host embedding the CC path, e.g.
+    ``https://evil.example/creativecommons.org/licenses/by-sa/4.0/``, and
+    any scheme). When it names CC-BY-SA, the returned string carries the
     real version. When it names a DIFFERENT Creative Commons licence, the
     returned string carries that ACTUAL licence (code + version from the
-    URL), never a CC-BY-SA relabel. When it is missing or unparsable, the
-    returned string is the unconfirmed base — an "unknown" value, never a
-    fabricated CC-BY-SA claim (Luna FIX rounds 5 and 9, PR #395).
+    URL), never a CC-BY-SA relabel. When it is missing, unparsable, or not
+    a genuine CC URL, the returned string is the unconfirmed base — an
+    "unknown" value, never a fabricated CC-BY-SA claim (Luna FIX rounds 5,
+    9 and 10, PR #395).
     """
     if not license_url:
         return OFF_IMAGE_LICENSE_UNCONFIRMED
-    match = _CC_LICENSE_URL_RE.search(license_url)
+    # Luna FIX round 10 (PR #395): parse the URL; require HTTPS with the
+    # hostname EXACTLY creativecommons.org (urlparse lower-cases the
+    # hostname, so the comparison is case-insensitive) before the path is
+    # matched. Everything else — attacker hosts, http://, hostless paths —
+    # falls through to the unconfirmed base.
+    parsed = urlparse(license_url)
+    if parsed.scheme != "https" or parsed.hostname != _CC_LICENSE_HOST:
+        return OFF_IMAGE_LICENSE_UNCONFIRMED
+    match = _CC_LICENSE_PATH_RE.match(parsed.path)
     if match is None:
         return OFF_IMAGE_LICENSE_UNCONFIRMED
     code, version = match.group(1).lower(), match.group(2)
