@@ -76,9 +76,11 @@ from crawler.store.pevex import PevexCrawler
 from crawler.store.prima_pharme import PrimaPharmeCrawler
 from crawler.store.primapharme import PrimapharmeCrawler
 from crawler.store.skolska_knjiga import SkolskaKnjigaCrawler
+from crawler.store.skupnjak import SkupnjakCrawler
 from crawler.store.sportvision import SportVisionCrawler
 from crawler.store.tokic import TokicCrawler
 from crawler.store.vasezdravlje import VasezdravljeCrawler
+from crawler.store.vzz import VzzCrawler
 
 logger = logging.getLogger(__name__)
 
@@ -173,6 +175,10 @@ CRAWLERS = {
     # registered per cjena-hr#663 pattern; the adapter file merges with
     # this change.
     IstarskeCrawler.CHAIN: IstarskeCrawler,
+    # Ljekarne Skupnjak price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#445), registered per the
+    # chain census of 2026-12-11.
+    SkupnjakCrawler.CHAIN: SkupnjakCrawler,
     # Ljekarne Zagrebačke županije price-list adapter
     # (bureksirovic-web/necesrazbojnice-crawler#430), registered with the
     # adapter file in the same change.
@@ -181,6 +187,10 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#429), registered per the
     # chain census of 2026-12-11.
     PrimapharmeCrawler.CHAIN: PrimapharmeCrawler,
+    # Ljekarna Varaždinske županije price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#431), registered with the
+    # adapter file in the same change.
+    VzzCrawler.CHAIN: VzzCrawler,
 }
 
 
