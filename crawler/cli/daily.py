@@ -174,6 +174,16 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # ChainWriter dedupes by product_id. Hand-update after the first full
     # run (#23, #643 pattern).
     "istarske": (13, 27_033, 131_362),
+    # Ljekarne Skupnjak (bureksirovic-web/necesrazbojnice-crawler#445).
+    # Stores: census-verified — the /cjenici page lists 3 daily goods
+    # files (Varaždin, Supila, Šemovec); the census's 4 pharmacy rows
+    # are 3 distinct addresses (Zagrebačka 13 appears twice). Products
+    # and prices are a minimal floor, not measured counts: this rig
+    # could not resolve ljekarne-skupnjak.hr (no DNS) and the staging
+    # load is deferred, so the only measured products are the 3 rows of
+    # the 2 KB sample of one file. Hand-update after the first full run
+    # (#23, #643 pattern).
+    "skupnjak": (3, 3, 3),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
