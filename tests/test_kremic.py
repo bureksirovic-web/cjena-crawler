@@ -195,6 +195,23 @@ def test_service_rows_filtered():
     assert [p.product_id for p in products] == ["C005814"]
 
 
+def test_keep_row_rejects_blank_sifra():
+    """SOL DIAGNOSIS (cr#525, head 9c3c0b5e): a whitespace-only sifra is
+    rejected in keep_row BEFORE the price check — the documented contract
+    (kremic.py) requires skipping and logging blank IDs."""
+    assert (
+        KremicCrawler().keep_row(
+            {
+                "sifra": " ",
+                "naziv": "X",
+                "vrsta": "proizvod",
+                "maloprodajna_cijena": "1",
+            }
+        )
+        is False
+    )
+
+
 def test_missing_sifra_row_rejected_good_kept():
     """A row without sifra is rejected (the product identity and the
     barcode synthesis need it); the good row survives."""

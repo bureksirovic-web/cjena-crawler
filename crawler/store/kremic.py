@@ -323,11 +323,24 @@ class KremicCrawler(BaseCrawler):
         non-positive price is not for sale (the Skupnjak pattern; none
         appear in the measured file, but the guard keeps a future 0 from
         logging a warning per row).
+
+        A blank (empty or whitespace-only) sifra is rejected here, before
+        the price check (SOL DIAGNOSIS, cr#525): the sifra is the product
+        identity and the barcode synthesis needs it, and the documented
+        contract above requires skipping and logging blank IDs. The base
+        parser rejects blank IDs downstream too, but the early guard
+        keeps the log message here and the rejection before the price
+        parse, matching the documented contract.
         """
         lowered = {str(k).lower(): v for k, v in row.items() if k}
 
         vrsta = (lowered.get("vrsta") or "").strip().lower()
         if vrsta and vrsta != "proizvod":
+            return False
+
+        sifra = (lowered.get("sifra") or "").strip()
+        if not sifra:
+            logger.warning(f"{self.CHAIN}: dropping row with blank sifra: {row}")
             return False
 
         price = self.parse_price(lowered.get("maloprodajna_cijena"), required=False)
