@@ -1,0 +1,68 @@
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Found 20 Ljekarna Varaždinske županije price list(s)
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_BEDNJA_TRG-SVETE-MARIJE-17-42253-BEDNJA_008_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Bednja: 4559 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_BELETINEC_STJEPANA-RADICA-23-42214-SVETI-ILIJA_005_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Sveti-Ilija: 1825 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_CENTRALA_KOLODVORSKA-18-42000-VARAZDIN_001_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Varazdin: 9996 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_IVANEC_VARAZDINSKA-4-A-42240-IVANEC_016_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Ivanec: 3551 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_JALZABET_TRG-BRACE-RADICA-6-42203-JALZABET_020_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Jalzabet: 1330 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_KORZO_TRG-KRALJA-TOMISLAVA-2-42000-VARAZDIN_012_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Varazdin: 6123 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_LJUBESCICA_ZAGREBACKA-17-42222-LJUBESCICA_006_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Ljubescica: 3135 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_LUDBREG_GUNDULICEVA-1-42230-LUDBREG_009_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Ludbreg: 2682 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_MALI-BUKOVEC_VLADIMIRA-NAZORA-3-42231-MALI-BUKOVEC_011_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Mali-Bukovec: 2963 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_MARTIJANEC_VARAZDINSKA-88-42232-MARTIJANEC_002_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Martijanec: 3028 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_MARUSEVEC_MARUSEVEC-15-42243-MARUSEVEC_014_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Marusevec: 1496 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_PETRIJANEC_VLADIMIRA-NAZORA-108-A-42206-PETRIJANEC_018_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Petrijanec: 1465 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_PODRUTE_PODRUTE-26-42220-NOVI-MAROF_007_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Novi-Marof: 1320 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_RADICEVA_BRACE-RADIC-6-42000-VARAZDIN_013_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Varazdin: 7563 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_SVETI-ILIJA_TRG-JOSIPA-GODRIJANA-2-42214-SVETI-ILIJA_003_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Sveti-Ilija: 2541 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_VARAZDIN-UL-GRADA-KOBLENZA-7_UL-GRADA-KOBLENZA-7-42000-VARAZDIN_010_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Varazdin: 2243 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_VARAZDINSKE-TOPLICE_TRG-ANTUNA-MIHANOVICA-7C-42223-VARAZDINSKE-TOPLICE_017_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Varazdinske-Toplice: 2466 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_VIDOVEC_TRG-SV-VIDA-1-42205-VIDOVEC_019_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Vidovec: 1820 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/43158005754_ZAVRSJE_ZAVRSJE-PODBELSKO-32-42242-RADOVAN_004_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Radovan: 1459 products
+INFO:httpx:HTTP Request: GET https://cjenik.ljekarna-vzz.hr/cjenici/2026-12-11/770677061_TRNOVEC_BARTOLOVECKA-ULICA-53-42202-TRNOVEC-BARTOLOVECKI_015_ROBA_001_20261211_0658_11.12.2026_07-00.CSV "HTTP/1.1 200 OK"
+INFO:crawler.store.vzz:Ljekarna Varaždinske županije Trnovec-Bartolovecki: 1691 products
+=== vzz-431 live counts (run date 2026-12-11) ===
+n_stores   = 20
+n_products = 14485  (unique product_id across stores)
+n_prices   = 63256  (sum of items across stores)
+
+  008    Ljekarna Varaždinske županije Bednja          42253    BEDNJA                    4559 items
+  005    Ljekarna Varaždinske županije Sveti-Ilija     42214    SVETI-ILIJA               1825 items
+  001    Ljekarna Varaždinske županije Varazdin        42000    VARAZDIN                  9996 items
+  016    Ljekarna Varaždinske županije Ivanec          42240    IVANEC                    3551 items
+  020    Ljekarna Varaždinske županije Jalzabet        42203    JALZABET                  1330 items
+  012    Ljekarna Varaždinske županije Varazdin        42000    VARAZDIN                  6123 items
+  006    Ljekarna Varaždinske županije Ljubescica      42222    LJUBESCICA                3135 items
+  009    Ljekarna Varaždinske županije Ludbreg         42230    LUDBREG                   2682 items
+  011    Ljekarna Varaždinske županije Mali-Bukovec    42231    MALI-BUKOVEC              2963 items
+  002    Ljekarna Varaždinske županije Martijanec      42232    MARTIJANEC                3028 items
+  014    Ljekarna Varaždinske županije Marusevec       42243    MARUSEVEC                 1496 items
+  018    Ljekarna Varaždinske županije Petrijanec      42206    PETRIJANEC                1465 items
+  007    Ljekarna Varaždinske županije Novi-Marof      42220    NOVI-MAROF                1320 items
+  013    Ljekarna Varaždinske županije Varazdin        42000    VARAZDIN                  7563 items
+  003    Ljekarna Varaždinske županije Sveti-Ilija     42214    SVETI-ILIJA               2541 items
+  010    Ljekarna Varaždinske županije Varazdin        42000    VARAZDIN                  2243 items
+  017    Ljekarna Varaždinske županije Varazdinske-Toplice 42223    VARAZDINSKE-TOPLICE       2466 items
+  019    Ljekarna Varaždinske županije Vidovec         42205    VIDOVEC                   1820 items
+  004    Ljekarna Varaždinske županije Radovan         42242    RADOVAN                   1459 items
+  015    Ljekarna Varaždinske županije Trnovec-Bartolovecki 42202    TRNOVEC-BARTOLOVECKI      1691 items

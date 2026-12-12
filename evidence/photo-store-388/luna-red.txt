@@ -1,0 +1,5 @@
+RED (Luna findings, PR #395) — 3 new tests fail before the fix:
+FAILED tests/test_photo_store.py::test_find_stored_photo_rejects_wildcard_ean
+FAILED tests/test_photo_store.py::test_photo_api_wildcard_ean_is_404
+FAILED tests/test_photo_store.py::test_cache_hit_regenerates_missing_thumb
+3 failed, 1 warning in 1.45s
