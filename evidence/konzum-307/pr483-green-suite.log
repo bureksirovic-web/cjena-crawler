@@ -1,0 +1,23 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/necesrazbojnice-crawler/konzum-307/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/necesrazbojnice-crawler/konzum-307
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 13 items
+
+tests/test_konzum_photos.py::test_cached_konzum_photos_coverage_and_rerun PASSED [  7%]
+tests/test_konzum_photos.py::test_image_url_priority_staging_then_jsonld_then_og PASSED [ 15%]
+tests/test_konzum_photos.py::test_page_ean_wins_over_conflicting_sku_and_invalid_checksum_rejected PASSED [ 23%]
+tests/test_konzum_photos.py::test_duplicate_ean_candidates_store_one_original PASSED [ 30%]
+tests/test_konzum_photos.py::test_robots_refusal_skips_host PASSED       [ 38%]
+tests/test_konzum_photos.py::test_corrupt_image_never_counts PASSED      [ 46%]
+tests/test_konzum_photos.py::test_empty_denominator_reports_na PASSED    [ 53%]
+tests/test_konzum_photos.py::test_missing_staging_pointer_still_extracts_from_cached_html PASSED [ 61%]
+tests/test_konzum_photos.py::test_extract_og_image_skips_malformed_and_returns_valid PASSED [ 69%]
+tests/test_konzum_photos.py::test_is_valid_image_url_rejects_malformed PASSED [ 76%]
+tests/test_konzum_photos.py::test_malformed_jsonld_image_falls_back_to_og_image PASSED [ 84%]
+tests/test_konzum_photos.py::test_malformed_staging_pointer_falls_back_to_page_image PASSED [ 92%]
+tests/test_konzum_photos.py::test_fetch_photos_skips_invalid_url_without_get PASSED [100%]
+
+============================== 13 passed in 0.21s ==============================
