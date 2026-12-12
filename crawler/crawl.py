@@ -49,6 +49,7 @@ from crawler.store.trgocentar import TrgocentarCrawler
 from crawler.store.trgovina_krk import TrgovinaKrkCrawler
 from crawler.store.vrutak import VrutakCrawler
 from crawler.store.vukovic import VukovicCrawler
+from crawler.store.shibenik import SibenikCrawler
 from crawler.store.zoocity import ZooCityCrawler
 from crawler.store.zabac import ZabacCrawler
 from crawler.store.auto_hrvatska import AutoHrvatskaCrawler
@@ -233,6 +234,10 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#444), registered per the
     # chain census of 2026-12-11 with the adapter file in the same change.
     VukovicCrawler.CHAIN: VukovicCrawler,
+    # Ljekarna Šibenik price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#435), registered per the
+    # chain census of 2026-12-06 with the adapter file in the same change.
+    SibenikCrawler.CHAIN: SibenikCrawler,
     # Ljekarna Marušić price-list adapter
     # (bureksirovic-web/necesrazbojnice-crawler#447), registered per the
     # chain census of 2026-12-11 with the adapter file in the same change.

@@ -83,6 +83,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "ribola": "Ribola",
     "roto": "Roto",
     "sdz": "Ljekarna Splitsko-dalmatinske županije",
+    "shibenik": "Ljekarna Šibenik",
     "skolska_knjiga": "Školska knjiga",
     "skupnjak": "Ljekarne Skupnjak",
     "spar": "Spar",

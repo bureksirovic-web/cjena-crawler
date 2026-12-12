@@ -1,0 +1,10 @@
+requested date: 2026-12-12
+008: rows=15701 name='Ljekarna Baldekin'
+001: rows=13680 name='Ljekarna Centrala'
+009: rows=12189 name='Ljekarna Pirovac'
+006: rows=12571 name='Ljekarna Primošten'
+003: rows=8805 name='Ljekarna Skradin'
+004: rows=9959 name='Ljekarna Tisno'
+002: rows=5639 name='Ljekarna Varoš'
+012: rows=7363 name='Ljekarna Vodice'
+n_stores=8 n_products(distinct sifra)=23909 n_prices(rows kept)=85907

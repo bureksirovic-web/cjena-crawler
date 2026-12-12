@@ -291,6 +291,18 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # price lists; exactly those two are crawled. Hand-update after the
     # first full run (#23, #643 pattern).
     "vukovic": (2, 5_711, 7_994),
+    # Ljekarna Šibenik (bureksirovic-web/necesrazbojnice-crawler#435).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/shibenik-435/scratch_counts_output.txt): all 8 branch
+    # goods files linked by the /cjenici/ index page downloaded and
+    # parsed (85,907 price rows kept; each branch publishes its own
+    # catalog, from 5,639 rows at Varoš to 15,701 at Baldekin). products
+    # counts distinct sifra (23,909) since ChainWriter dedupes by
+    # product_id. The census lists 9 pharmacy rows but one is a duplicate
+    # (the unnamed S. Radića 56A row repeats the Baldekin address), and
+    # the site publishes exactly 8 physical branches; all 8 are crawled.
+    # Hand-update after the first full run (#23, #643 pattern).
+    "shibenik": (8, 23_909, 85_907),
     # Ljekarna Marušić (bureksirovic-web/necesrazbojnice-crawler#447).
     # Full-chain counts measured on the live site 2026-12-12
     # (evidence/marusic-447/scratch_counts_output.txt): both verified
