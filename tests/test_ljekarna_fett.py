@@ -32,7 +32,7 @@ from pathlib import Path
 
 import pytest
 
-from crawler.store.base import CrawlerBlocked
+from crawler.store.base import BaseCrawler, CrawlerBlocked
 from crawler.store.ljekarna_fett import FettCrawler
 
 FIXTURES = Path(__file__).resolve().parents[1] / "evidence" / "fett-450"
@@ -444,14 +444,19 @@ def test_main_block_runs(monkeypatch, capsys):
         "\n".join(PRICE_LIST_FILE.read_text(encoding="utf-8").splitlines()[:4]) + "\n"
     )
 
-    def fake_fetch(self, url, **kwargs):
-        if url.endswith("/robots.txt"):
-            return robots_ok()
-        if url == PRICE_LIST_URL:
-            return csv_text
-        raise OSError(f"unexpected URL requested: {url}")
+    robots_url = f"{FettCrawler.BASE_URL}/robots.txt"
+    pages = {robots_url: robots_ok(), PRICE_LIST_URL: csv_text}
+    requested = []
 
-    monkeypatch.setattr(FettCrawler, "fetch_text", fake_fetch)
+    def fake_fetch(self, url, **kwargs):
+        requested.append(url)
+        return pages[url]
+
+    # runpy defines a fresh FettCrawler that inherits the same base method.
+    monkeypatch.setattr(BaseCrawler, "fetch_text", fake_fetch)
     runpy.run_module("crawler.store.ljekarna_fett", run_name="__main__")
     out = capsys.readouterr().out
+    assert requested == [robots_url, PRICE_LIST_URL]
     assert "Ljekarna Fett" in out
+    assert "Chain incomplete" not in out
+    assert "No products" not in out
