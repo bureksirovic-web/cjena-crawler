@@ -192,7 +192,7 @@ after the first full run (#23, #643 pattern).
 | lint | `uv run ruff check .` | All checks passed | `gate-ruff-check.log` |
 | types | `uv run ty check` | All checks passed | `gate-ty.log` |
 | targeted | `uv run pytest -q tests/test_shibenik.py tests/test_registry.py` | 41 passed | `gate-targeted.log` |
-| full suite | `uv run pytest -q` | **3603 passed, 471 skipped** | `gate-full.log` |
+| full suite | `uv run pytest -q` | **3642 passed, 471 skipped** | `gate-full.log` |
 
 (All gate logs are from the final post-merge tree.)
 
@@ -260,4 +260,7 @@ were re-run again green (full suite 3574 passed, 471 skipped); merge commit
 `de7307566040358d6896850fb215c4bd0ba7c6d4`. Main moved once more (MARUŠIĆ #447,
 `fce43e83`); same four parallel-insert conflicts, same resolution; all six
 gates re-run again green (full suite 3601 passed, 471 skipped; merge commit
-`51d7cde`).
+`51d7cde`). Main moved once more (DUBROVNIK #438, `24a58916`); only
+CHANGELOG.md conflicted (parallel Unreleased insertion), resolved keeping both
+entries; all six gates re-run again green (full suite 3642 passed, 471 skipped;
+merge commit `fc3fd8a`).
