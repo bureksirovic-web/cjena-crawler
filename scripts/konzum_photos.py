@@ -64,6 +64,11 @@ from crawler.store.locator import (  # noqa: E402
 from crawler.store.photo_store import (  # noqa: E402
     PhotoStore,
     PhotoStoreError,
+    # Luna FIX (PR #483): the canonical "is this a readable image?" check —
+    # full decode (Pillow ``img.load()``), not just a header parse. Imported
+    # rather than reimplemented so the coverage count and PhotoStore share
+    # ONE validation semantic (broad except incl. DecompressionBombError).
+    _is_valid_image,
 )
 from scripts import konzum_facts as kf  # noqa: E402
 from scripts.photo_store_dryrun import write_staging_rows  # noqa: E402
@@ -459,9 +464,31 @@ async def run(
 
     # Staging upserts (additive only; never prod). A failure here is a real
     # error: photos stay on disk and a rerun re-upserts idempotently.
+    # write_staging_rows raises on ANY upsert failure (all-or-nothing), so
+    # reaching the count below means every staging upsert succeeded.
     keyed = await write_staging_rows(staging_dsn, records)
 
-    stored_eans = {rec.ean for rec in records}
+    # Luna FIX (PR #483, issue #307): count only photos CONFIRMED stored.
+    # A cache hit fires whenever the file exists, WITHOUT re-validating
+    # that the on-disk original still decodes as an image, so a stale or
+    # truncated cached original would over-report coverage. Re-check each
+    # record's file with a full decode; fail closed — an unreadable file
+    # is excluded from the count, warned about, and explained in the
+    # shortfall (no re-download here: the fix is coverage-only).
+    confirmed: list = []
+    stale: list = []
+    for rec in records:
+        if _is_valid_image(rec.path):
+            confirmed.append(rec)
+        else:
+            stale.append(rec)
+    if stale:
+        warnings.append(
+            "stale cached original(s) not a valid image; excluded from "
+            "coverage: " + ", ".join(sorted(rec.ean for rec in stale))
+        )
+    stored_eans = {rec.ean for rec in confirmed}
+    stale_eans = {rec.ean for rec in stale}
     num, den = measure_coverage(eligible_eans, stored_eans)
     coverage = format_coverage(num, den)
     failed_eans = {ean for _host, ean, _url, _reason in failed}
@@ -470,6 +497,8 @@ async def run(
         for ean in sorted(eligible_eans - stored_eans):
             if ean in failed_eans:
                 shortfall[ean] = "fetch_failed"
+            elif ean in stale_eans:
+                shortfall[ean] = "stale_cached_original"
             elif ean in coll.matched_eans:
                 shortfall[ean] = "no_image_on_page"
             else:

@@ -80,6 +80,25 @@ def _jpeg_bytes(color: tuple[int, int, int] = (30, 30, 200)) -> bytes:
     return buf.getvalue()
 
 
+def _noise_jpeg_bytes(size: tuple[int, int] = (80, 60)) -> bytes:
+    """High-entropy JPEG bytes (deterministic pseudo-random pixels).
+
+    A solid-color JPEG compresses to ~700 bytes, so truncating it loses
+    even the header. High-entropy scan data leaves the header readable
+    after truncation (``Image.open`` + ``.size`` succeed) while a full
+    decode fails — the stale-cache state the coverage count must reject
+    (Luna FIX, PR #483). Never a committed fixture.
+    """
+    raw = bytearray(size[0] * size[1] * 3)
+    seed = 12345
+    for i in range(len(raw)):
+        seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
+        raw[i] = seed & 0xFF
+    buf = io.BytesIO()
+    Image.frombytes("RGB", size, bytes(raw)).save(buf, format="JPEG")
+    return buf.getvalue()
+
+
 def _product_jsonld(
     sku: str | None = None, gtin13: str | None = None, image: str | None = None
 ) -> str:
@@ -651,4 +670,107 @@ def test_fetch_photos_skips_invalid_url_without_get(tmp_path):
     assert failed[0][3] == "invalid_image_url"
     assert gets == []  # no image GET at all
     store.close()
+    http.close()
+
+
+def test_stale_corrupt_cached_original_not_counted_in_coverage(tmp_path, monkeypatch):
+    """Regression test for PR #483 (Luna finding): a rerun must not report
+    coverage for photos that are no longer stored as valid images.
+
+    PhotoStore's cache hit fires whenever the file exists, WITHOUT
+    re-validating the on-disk original. A truncated original passes the
+    header-only check inside ``_record_from_file`` (``Image.open`` +
+    ``.size``) but fails a full decode. Coverage must count only photos
+    CONFIRMED stored — a readable image on disk — AND whose staging upsert
+    succeeded (``write_staging_rows`` raises on failure, so reaching the
+    count at all means every upsert succeeded).
+    """
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    _write_cached_page(cache_dir, URL_A, _html_a())
+
+    image_gets: list[str] = []
+    routes = {IMG_A: _noise_jpeg_bytes()}
+    transport = _mock_transport(routes, image_gets)
+    http = LocatorHttp(log_path=None, transport=transport, min_interval=0)
+
+    photo_root = tmp_path / "photos"
+    fake = _FakeConn()
+
+    async def fake_connect(dsn, *args, **kwargs):
+        return fake
+
+    monkeypatch.setattr(psdr.asyncpg, "connect", fake_connect)
+
+    # First run: the valid photo downloads and stores normally.
+    stats = asyncio.run(
+        kp.run(
+            cache_dir=cache_dir,
+            photo_root=photo_root,
+            staging_dsn="postgresql:///fake-staging",
+            eligible_eans={EAN_A},
+            sku_map={},
+            staging_image_urls={},
+            http=http,
+            allow_tmp_root=True,
+        )
+    )
+    assert stats["downloaded"] == 1
+    assert stats["coverage_numerator"] == 1
+
+    # Stale the cached original: truncate the scan data. The header stays
+    # readable but a full decode fails — exactly the state a cache hit
+    # counts without re-validating.
+    (original,) = list((photo_root / "konzum").glob(f"{EAN_A}.*"))
+    data = original.read_bytes()
+    corrupt = data[: len(data) // 2]
+    # Self-check: the corrupted file MUST be the stale state this test
+    # claims — header parses, full decode fails. If a future Pillow
+    # changes this, the test fails here loudly instead of silently
+    # testing nothing.
+    with Image.open(io.BytesIO(corrupt)) as img:
+        assert img.size == (80, 60), "truncation lost the header; fixture stale"
+        try:
+            img.load()
+        except Exception:
+            pass
+        else:
+            raise AssertionError("truncated file still decodes; not stale")
+    original.write_bytes(corrupt)
+
+    # Rerun: the cached original is corrupt; the thumb is still valid, so
+    # the cache hit returns a record WITHOUT re-validating the original.
+    fake2 = _FakeConn()
+
+    async def fake_connect2(dsn, *args, **kwargs):
+        return fake2
+
+    monkeypatch.setattr(psdr.asyncpg, "connect", fake_connect2)
+    gets_before = len(image_gets)
+    stats2 = asyncio.run(
+        kp.run(
+            cache_dir=cache_dir,
+            photo_root=photo_root,
+            staging_dsn="postgresql:///fake-staging",
+            eligible_eans={EAN_A},
+            sku_map={},
+            staging_image_urls={},
+            http=http,
+            allow_tmp_root=True,
+        )
+    )
+
+    # The stale cached original must NOT count toward coverage.
+    assert stats2["coverage_numerator"] == 0
+    assert stats2["coverage"] == "0/1 (0.00%)"
+    # Coverage-only fix: no re-download; the cache hit still stands.
+    assert len(image_gets) == gets_before
+    # The stale record is still upserted (additive, idempotent) but
+    # excluded from the reported coverage, with a warning naming the EAN.
+    upserts2 = [args for sql, args in fake2.executes if sql == psdr.PHOTO_UPSERT_SQL]
+    assert {args[0] for args in upserts2} == {EAN_A}
+    assert any(EAN_A in w and "stale" in w.lower() for w in stats2["warnings"])
+    # The shortfall explanation must not claim "no_image_on_page" for an
+    # EAN whose page DOES have an image: the honest bucket is the stale one.
+    assert stats2["shortfall"].get(EAN_A) == "stale_cached_original"
     http.close()
