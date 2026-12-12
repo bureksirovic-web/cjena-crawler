@@ -1533,3 +1533,124 @@ def test_gate_binds_packet_items_to_the_packet_artifact() -> None:
     )
     assert list(result) == [st]
     assert len(result[st]) == 4
+
+
+def test_gate_rejects_duplicate_identity_in_packet_artifact() -> None:
+    """Luna finding 2 on #394 (re-review of head 9cdb6dee): the map
+    derived from ``packet_jsonl`` collected identities into a SET, so a
+    duplicated ``(stratum, identity)`` row in the artifact silently
+    COLLAPSED — the gate rejected duplicate identities in DECISIONS but
+    not in the artifact, and a hand-crafted/tampered JSONL carrying the
+    same item twice passed the map check (reproduced on 9cdb6dee: a
+    two-row artifact with one duplicated row published the stratum).
+    The derivation must now fail closed: a duplicated ``(stratum,
+    identity)`` pair in ``packet_jsonl`` raises ``ValueError`` BEFORE
+    any decision is counted."""
+    line = json.dumps(
+        {"stratum": '["s","x"]', "identity": "a"},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    bad_jsonl = line + "\n" + line + "\n"
+    digest = batch_sha256(bad_jsonl)
+    dec = [
+        {
+            "stratum": '["s","x"]',
+            "identity": "a",
+            "accepted": True,
+            "bound_sha256": digest,
+        }
+    ]
+    with pytest.raises(ValueError, match="duplicate"):
+        gate(
+            dec,
+            packet_sha256=digest,
+            packet_items={'["s","x"]': {"a"}},
+            packet_jsonl=bad_jsonl,
+        )
+    # Positive control: the SAME rows with distinct identities (a
+    # legitimate two-item artifact) must still pass — the rejection is
+    # about DUPLICATES, not about multiple rows.
+    line_b = json.dumps(
+        {"stratum": '["s","x"]', "identity": "b"},
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    good_jsonl = line + "\n" + line_b + "\n"
+    good_digest = batch_sha256(good_jsonl)
+    dec2 = [
+        {
+            "stratum": '["s","x"]',
+            "identity": "a",
+            "accepted": True,
+            "bound_sha256": good_digest,
+        },
+        {
+            "stratum": '["s","x"]',
+            "identity": "b",
+            "accepted": True,
+            "bound_sha256": good_digest,
+        },
+    ]
+    result = gate(
+        dec2,
+        packet_sha256=good_digest,
+        packet_items={'["s","x"]': {"a", "b"}},
+        packet_jsonl=good_jsonl,
+    )
+    assert list(result) == ['["s","x"]']
+    assert len(result['["s","x"]']) == 2
+
+
+def test_gate_rejects_non_standard_json_constants_in_packet_artifact() -> None:
+    """Luna finding 3 on #394 (re-review of head 9cdb6dee): the artifact
+    parse used ``json.loads`` defaults, which ACCEPT the non-standard
+    constants ``NaN``/``Infinity``/``-Infinity`` (reproduced on
+    9cdb6dee: all three passed) — a packet whose bytes carry them is
+    not strict JSON, and the gate must fail closed rather than parse a
+    lenient dialect. A ``parse_constant`` handler now raises
+    ``ValueError`` on any of the three; the record is still validated
+    as before."""
+    for constant in ("NaN", "Infinity", "-Infinity"):
+        bad_line = (
+            '{"stratum": "[\\"s\\",\\"x\\"]", "identity": "a", '
+            f'"confidence": {constant}'
+            "}"
+        )
+        bad_jsonl = bad_line + "\n"
+        digest = batch_sha256(bad_jsonl)
+        dec = [
+            {
+                "stratum": '["s","x"]',
+                "identity": "a",
+                "accepted": True,
+                "bound_sha256": digest,
+            }
+        ]
+        with pytest.raises(ValueError, match=constant):
+            gate(
+                dec,
+                packet_sha256=digest,
+                packet_items={'["s","x"]': {"a"}},
+                packet_jsonl=bad_jsonl,
+            )
+    # Positive control: a strict-JSON artifact (finite numbers only)
+    # still passes — the handler rejects only the non-standard constants.
+    good_line = '{"stratum": "[\\"s\\",\\"x\\"]", "identity": "a", "confidence": 0.95}'
+    good_jsonl = good_line + "\n"
+    good_digest = batch_sha256(good_jsonl)
+    dec2 = [
+        {
+            "stratum": '["s","x"]',
+            "identity": "a",
+            "accepted": True,
+            "bound_sha256": good_digest,
+        }
+    ]
+    result = gate(
+        dec2,
+        packet_sha256=good_digest,
+        packet_items={'["s","x"]': {"a"}},
+        packet_jsonl=good_jsonl,
+    )
+    assert list(result) == ['["s","x"]']

@@ -864,6 +864,19 @@ def _published_decision(item: Mapping[str, Any]) -> dict[str, Any]:
     return record
 
 
+def _reject_json_constant(name: str) -> float:
+    """``json.loads`` ``parse_constant`` handler (Luna finding 3 on
+    #394, re-review of head 9cdb6dee): the artifact parse must be STRICT
+    JSON. Python's ``json.loads`` defaults ACCEPT the non-standard
+    constants ``NaN``/``Infinity``/``-Infinity``; a packet carrying them
+    is not strict JSON, so any such constant fails closed with
+    ``ValueError`` instead of being parsed leniently."""
+    raise ValueError(
+        f"packet_jsonl: non-standard JSON constant {name!r} — the "
+        "artifact must be strict JSON (NaN/Infinity/-Infinity are not)"
+    )
+
+
 def gate(
     decisions: Iterable[Mapping[str, Any]],
     packet_sha256: str | None = None,
@@ -926,8 +939,11 @@ def gate(
     ``batch_sha256(packet_jsonl)`` and requires it equal to
     ``packet_sha256``, and derives the stratum→identity map FROM the
     artifact, requiring it equal to the caller's ``packet_items`` — a
-    digest mismatch, a malformed record, or a map mismatch fails closed
-    with ``ValueError`` before any decision is counted, so a stratum can
+    digest mismatch, a malformed record (non-object line, missing/blank
+    ``stratum`` or ``identity``, non-standard JSON constants such as
+    ``NaN``/``Infinity``, a duplicated ``(stratum, identity)`` pair), a
+    non-string artifact, or a map mismatch fails closed with
+    ``ValueError`` before any decision is counted, so a stratum can
     never publish on coverage the artifact does not carry. ``packet_jsonl``
     requires ``packet_sha256`` (the artifact alone cannot anchor the
     trusted digest). When omitted, ``packet_items`` remains TRUSTED as
@@ -1019,11 +1035,17 @@ def gate(
                 "a changed byte voids the approval binding"
             )
         derived: dict[str, set[str]] = {}
+        seen_pairs: set[tuple[str, str]] = set()
         for lineno, line in enumerate(packet_jsonl.splitlines(), start=1):
             if not line.strip():
                 continue
             try:
-                record = json.loads(line)
+                # Luna finding 3 on #394 (re-review of 9cdb6dee): the
+                # parse must be STRICT JSON — ``json.loads`` defaults
+                # accept the non-standard constants NaN/Infinity/
+                # -Infinity, so a packet carrying them is not strict
+                # JSON. ``parse_constant`` raises fail-closed instead.
+                record = json.loads(line, parse_constant=_reject_json_constant)
             except json.JSONDecodeError as exc:
                 raise ValueError(
                     f"packet_jsonl line {lineno}: not valid JSON: {exc}"
@@ -1045,6 +1067,20 @@ def gate(
                     f"packet_jsonl line {lineno}: identity must be a "
                     f"non-empty string, got {rec_identity!r}"
                 )
+            # Luna finding 2 on #394 (re-review of 9cdb6dee): the derived
+            # map must NOT silently collapse a duplicated (stratum,
+            # identity) row — the gate rejects duplicate identities in
+            # DECISIONS, so the artifact derivation rejects them too
+            # (fail-closed): a hand-crafted or tampered JSONL carrying
+            # the same item twice cannot pass the map check.
+            pair = (rec_stratum, rec_identity)
+            if pair in seen_pairs:
+                raise ValueError(
+                    f"packet_jsonl line {lineno}: duplicate (stratum, "
+                    f"identity) pair {(rec_stratum, rec_identity)!r} — "
+                    "artifact items must be DISTINCT within a stratum"
+                )
+            seen_pairs.add(pair)
             derived.setdefault(rec_stratum, set()).add(rec_identity)
         derived_expected = {
             stratum_key: frozenset(stratum_identities)
