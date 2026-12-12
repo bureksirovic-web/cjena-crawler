@@ -587,13 +587,20 @@ def test_iter_stores_yields_webshop_store_with_provenance(monkeypatch):
     # file. The store is marked as webshop coverage (NOT a fabricated
     # physical branch — the parent decision of 2026-12-12); the Samoborska
     # cesta address in the file name is the webshop's registered address,
-    # not a census-confirmed pharmacy (geocoding is deferred to #464).
+    # not a census-confirmed pharmacy.
     assert len(stores) == 1
     store = stores[0]
     assert store.chain == "aromatica"
     assert store.store_type == "webshop"
     assert store.name == "Ljekarne Sv. Kuzma i Damjan"
     assert store.store_id == "webshop_Samoborska cesta 145 10000 Zagreb"
+    # Luna FIX (PR #501): the registered address in the published file
+    # name ("Samoborska cesta 145 10000 Zagreb") populates the location;
+    # store_type stays "webshop" so the store is never presented as a
+    # physical pharmacy, and no coordinate is invented (#93).
+    assert store.city == "Zagreb"
+    assert store.street_address == "Samoborska cesta 145"
+    assert store.zipcode == "10000"
     assert store.lat is None
     assert store.lon is None
     assert len(store.items) == 3
@@ -607,6 +614,66 @@ def test_iter_stores_yields_webshop_store_with_provenance(monkeypatch):
     # inside it is replaced too — the robots tests below exercise the
     # gate through the real fetch_text (the Talan pattern).
     assert fetched == [AromaticaCrawler.INDEX_URL, REAL_URL_38]
+
+
+def test_webshop_store_location_is_populated_from_the_file_name(monkeypatch):
+    """Luna FIX (PR #501): the webshop store's location is populated
+    from the registered address carried in the published file name —
+    ``webshop_Samoborska cesta 145 10000 Zagreb_001_38_11.12.2026_00:05.csv``
+    (repo data: the REAL_FILE_38 constant above, the only file the live
+    index publishes) — and ``store_type`` stays ``"webshop"`` so the
+    store is never presented as a physical pharmacy. The expected values
+    are the file name's own (never invented); no coordinate is invented
+    (#93: lat/lon stay None, geocoding deferred to #464). RED-FIRST:
+    every location assertion fails if the fix is reverted (the location
+    would be empty)."""
+    crawler = AromaticaCrawler()
+    sample_text = SAMPLE.read_text(encoding="utf-8-sig")
+
+    def fake_fetch(url, **kwargs):
+        if url == AromaticaCrawler.INDEX_URL:
+            return INDEX_HTML
+        return sample_text
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    stores = list(crawler.iter_stores(datetime.date(2026, 12, 11)))
+    assert len(stores) == 1
+    store = stores[0]
+    # Non-empty, exact values from the published file name.
+    assert store.street_address == "Samoborska cesta 145"
+    assert store.city == "Zagreb"
+    assert store.zipcode == "10000"
+    # Still webshop coverage, never a physical pharmacy.
+    assert store.store_type == "webshop"
+    # No coordinate is invented (#93).
+    assert store.lat is None
+    assert store.lon is None
+
+
+def test_registered_address_parses_only_the_published_shape(crawler):
+    """The address parser reads the published shape AS PUBLISHED and
+    keeps the location empty (never guessed) for anything else (#93).
+
+    The real token is the published file name's branch token (repo data);
+    the remaining tokens are synthetic guards (marked below), pinning
+    the empty fallback."""
+    # The real published branch token (REAL_FILE_38's own).
+    assert crawler._registered_address("webshop_Samoborska cesta 145 10000 Zagreb") == (
+        "Samoborska cesta 145",
+        "10000",
+        "Zagreb",
+    )
+    # Synthetic guard tokens: no postal code / no digits at all → the
+    # location stays empty rather than guessed.
+    assert crawler._registered_address("webshop_Bezdazno 3") == ("", "", "")
+    assert crawler._registered_address("webshop_Naslovnica") == ("", "", "")
+    # Synthetic guard: the no-house-number shape (the published shape
+    # always carries one, but the parser must not demand it).
+    assert crawler._registered_address("webshop_Izmac 10000 Zagreb") == (
+        "Izmac",
+        "10000",
+        "Zagreb",
+    )
 
 
 def _mock_robots(crawler, monkeypatch):

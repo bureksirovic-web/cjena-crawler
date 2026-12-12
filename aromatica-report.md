@@ -133,9 +133,13 @@ physical-branch files. The fallback therefore applies: the store is marked
 census and UI can distinguish it from a physical branch. The Samoborska
 cesta address in the file name is the webshop's registered address, NOT a
 census-confirmed pharmacy: no Samoborska-cesta physical branch is invented,
-no address or coordinates are filled in (issue #93: a coordinate is never
-invented; lat/lon stay None), and geocoding is deferred to #464 (only
-census-confirmed physical addresses are ever geocoded).
+no coordinate is invented (#93: lat/lon stay None), and geocoding is deferred
+to #464 (only census-confirmed physical addresses are ever geocoded).
+Luna FIX (PR #501): the registered address itself IS recorded — street,
+postal code and city are parsed from the file name as published
+("Samoborska cesta 145", "10000", "Zagreb") so the webshop prices carry a
+usable location; `store_type="webshop"` keeps it from being presented as a
+physical pharmacy.
 
 ## Census discrepancy (recorded, not resolved)
 
@@ -166,7 +170,9 @@ webshop store.
 3. **Stores geocoded** — DEFERRED to tracker issue #464 (sibling precedent:
    krizevci #439/#487 and krapina #441/#488 merged with the same deferral).
    The published file name carries no census-confirmed address; lat/lon stay
-   None and no coordinate is ever invented (#93). Address mapping belongs to
+   None and no coordinate is ever invented (#93). The registered address from
+   the file name (street/postal code/city) is recorded as published (Luna FIX,
+   PR #501), which is not a coordinate. Address mapping belongs to
    enrichment/stores.csv via `get_mapped_store`, which is where #464 will
    add the rows.
 4. **Staging load shows the branches with prices** — DEFERRED to #464 (same

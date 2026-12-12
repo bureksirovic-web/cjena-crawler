@@ -84,12 +84,13 @@ rejected, fail closed). Per publication identity the newest file
 published on or before the wanted date wins; the date and time come
 from the file name and are recorded per price (#581), never guessed.
 
-The file name carries no pharmacy name and no census-confirmed address,
-so the store carries the chain display name and no address or
-coordinates (issue #93: a coordinate is never invented); the geocoding
-and the staging load are DEFERRED to tracker issue #464 (the sibling
-pharmacy adapters krizevci #439/#487 and krapina #441/#488 merged with
-the same deferral).
+The file name carries no pharmacy name, so the store carries the chain
+display name. The registered address IS carried in the file name itself
+("Samoborska cesta 145 10000 Zagreb"), so street, postal code and city
+are recorded from it as published (Luna FIX, PR #501); a coordinate is
+never invented (issue #93), and the geocoding and the staging load are
+DEFERRED to tracker issue #464 (the sibling pharmacy adapters krizevci
+#439/#487 and krapina #441/#488 merged with the same deferral).
 
 Politeness (issue #451 acceptance): REQUEST_DELAY = 2.0 (>= 1.0),
 robots.txt is checked before every fetch and fails closed (403/429/5xx/
@@ -164,6 +165,20 @@ class AromaticaCrawler(BaseCrawler):
     FILE_NAME_PATTERN = re.compile(
         r"^(?P<branch>.+)_(?P<unit>\d+)_(?P<seq>\d+)_"
         r"(?P<date>\d{2}\.\d{2}\.\d{4})_(?P<time>\d{2}:\d{2})\.csv$"
+    )
+
+    # The registered address inside the published file name (Luna FIX,
+    # PR #501): the branch token carries it in the shape
+    #   <street> <house number> <five-digit postal code> <city>
+    # (e.g. "Samoborska cesta 145 10000 Zagreb" — street "Samoborska
+    # cesta 145", postal code "10000", city "Zagreb"). Croatian postal
+    # codes are five digits and the street token carries the house
+    # number. The "webshop_" prefix is optional (the only published
+    # files carry it). Greedy matching backtracks to the LAST five-digit
+    # group followed by a non-digit city, so a street ending in a digit
+    # still splits correctly (the FILE_NAME_PATTERN lesson).
+    ADDRESS_PATTERN = re.compile(
+        r"^(?:webshop_)?(?P<street>.+)\s+(?P<zip>\d{5})\s+(?P<city>[^0-9]+)$"
     )
 
     # The index links carry the file name in this query parameter.
@@ -493,6 +508,32 @@ class AromaticaCrawler(BaseCrawler):
             return None
         return values[0].strip()
 
+    def _registered_address(self, store_id: str) -> tuple[str, str, str]:
+        """(street_address, zipcode, city) from the branch token, or blanks.
+
+        The published file name is
+        ``webshop_<registered-address>_<NN>_<seq>_<date>_<time>.csv`` and
+        the branch token (the store identifier) carries the registered
+        address — "Samoborska cesta 145 10000 Zagreb" on the only
+        published file (Luna FIX, PR #501: users see prices with no
+        usable location while the file name carries the address). The
+        street, the five-digit postal code and the city are read from it
+        AS PUBLISHED. A token that does not match the published shape
+        keeps the location empty rather than guessed (#93: nothing is
+        invented); coordinates stay None regardless — geocoding is
+        deferred to #464 (only census-confirmed physical addresses are
+        ever geocoded, and this is a webshop's registered address, not a
+        census-confirmed pharmacy).
+        """
+        m = self.ADDRESS_PATTERN.match(store_id)
+        if m is None:
+            logger.warning(
+                f"{self.CHAIN}: {store_id!r} carries no parseable "
+                "registered address; the location stays empty"
+            )
+            return "", "", ""
+        return m.group("street"), m.group("zip"), m.group("city")
+
     def _is_chain_url(self, url: str) -> bool:
         """True when the URL is HTTPS on the chain's own exact host, with
         no userinfo and no port other than the default HTTPS port (443).
@@ -574,8 +615,10 @@ class AromaticaCrawler(BaseCrawler):
         marked ``store_type="webshop"`` so census and UI can distinguish
         it from a physical branch: the Samoborska cesta address in the
         file name is the webshop's registered address, NOT a
-        census-confirmed pharmacy, so no address or coordinates are
-        filled in (issue #93: a coordinate is never invented; the
+        census-confirmed pharmacy. The registered address IS recorded
+        (Luna FIX, PR #501): street, postal code and city are parsed
+        from the file name as published, so the prices carry a usable
+        location; no coordinate is invented (#93: lat/lon stay None, the
         geocoding and the staging load are deferred to #464, and only
         census-confirmed physical addresses are ever geocoded).
 
@@ -608,16 +651,20 @@ class AromaticaCrawler(BaseCrawler):
                 # utf-8-sig decoder strips the BOM.
                 text = self.fetch_text(url, encodings=["utf-8-sig"])
                 # Webshop coverage (the parent decision of 2026-12-12):
-                # NOT a fabricated physical branch. No address, no
-                # coordinates (deferred to #464; #93: never invented).
+                # NOT a fabricated physical branch. The registered
+                # address in the published file name ("Samoborska cesta
+                # 145 10000 Zagreb") populates the location (Luna FIX,
+                # PR #501); no coordinates (deferred to #464; #93: never
+                # invented).
+                street_address, zipcode, city = self._registered_address(store_id)
                 store = Store(
                     chain=self.CHAIN,
                     store_id=store_id,
                     name=self.STORE_NAME,
                     store_type="webshop",
-                    city="",
-                    street_address="",
-                    zipcode="",
+                    city=city,
+                    street_address=street_address,
+                    zipcode=zipcode,
                     lat=None,
                     lon=None,
                 )
