@@ -193,6 +193,15 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # (the remaining 4 have no linked file; 19 Usluge service lists are excluded
     # by FILE_PATTERN). Hand-update after the first full run (#23, #643 pattern).
     "primapharme": (83, 185_772, 548_088),
+    # Ljekarna Varaždinske županije (bureksirovic-web/necesrazbojnice-
+    # crawler#431). Full-chain counts measured on the live site
+    # 2026-12-12 (evidence/vzz-431/scratch_counts_output.txt): all 20
+    # branch ROBA files for the newest published date (2026-12-11)
+    # downloaded and parsed (63,256 price rows, 0 failed downloads);
+    # products counts distinct product_id (14,485) since ChainWriter
+    # dedupes by product_id. Hand-update after the first full run (#23,
+    # #643 pattern).
+    "vzz": (20, 14_485, 63_256),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.

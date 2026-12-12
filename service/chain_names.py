@@ -48,6 +48,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "intersport": "Intersport",
     "istarske": "Istarske ljekarne",
     "ljzz": "Ljekarne Zagrebačke županije",
+    "vzz": "Ljekarna Varaždinske županije",
     "jadranka_trgovina": "Jadranka Trgovina",
     "joukhadar": "Ljekarne Joukhadar",
     "jysk": "Jysk",
