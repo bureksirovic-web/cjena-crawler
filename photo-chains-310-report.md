@@ -89,7 +89,7 @@ for the lane that owns CHANGELOG.md (the original feature entry above
 plus the live-inline fix of the addendum below, as one entry):
 
 ```
-- feat(#310): chain product-photo runner for zoocity (PR #473) — robots-checked sitemap crawl + strict LocatorHttp; stores matched photos keyed by the chain's own EAN via the shared PhotoStore (original + 320 px thumbnail, resumable, staging rows); read-only chain-scoped SKU→EAN map (string keys, leading zeros survive). parse_zoocity_product extracts sku+image from JSON-LD Product blocks and — after a live probe on 2026-12-12 showed real zoocity.hr product pages publish NO application/ld+json block (Luna finding, PR #473) — also from the live inline shape (x-magento-init/dataLayer item_id/sku JSON, og:image meta; malformed inline JSON skipped fail-soft), so the runner is no longer a no-op against live. Red-first proven on 66d3c935: 2 new tests failed 'assert None == FTN980' before the fix, 22 passed after; ruff/ty clean. sku+image are paired only within the SAME JSON-LD Product object (Luna finding 2, PR #473), so a split-object page can never store a foreign photo under a matched EAN. SSRF guard (Luna FIX, PR #473): sitemap entries, product URLs and image URLs must be https on globally-routable hosts and every redirect hop is validated before it is fetched (rejected URLs are skipped + logged, never requested).
+- feat(#310): chain product-photo runner for zoocity (PR #473) — robots-checked sitemap crawl + strict LocatorHttp; stores matched photos keyed by the chain's own EAN via the shared PhotoStore (original + 320 px thumbnail, resumable, staging rows); read-only chain-scoped SKU→EAN map (string keys, leading zeros survive). parse_zoocity_product extracts sku+image from JSON-LD Product blocks and — after a live probe on 2026-12-12 showed real zoocity.hr product pages publish NO application/ld+json block (Luna finding, PR #473) — also from the live inline shape (x-magento-init/dataLayer item_id/sku JSON, og:image meta; malformed inline JSON skipped fail-soft), so the runner is no longer a no-op against live. Red-first proven on 66d3c935: 2 new tests failed 'assert None == FTN980' before the fix, 22 passed after; ruff/ty clean. sku+image are paired only within the SAME JSON-LD Product object (Luna finding 2, PR #473), so a split-object page can never store a foreign photo under a matched EAN. SSRF guard (Luna FIX, PR #473): sitemap entries, product URLs and image URLs must be https on globally-routable hosts and every redirect hop is validated before it is fetched (rejected URLs are skipped + logged, never requested). Inline fallback (Luna FIX round 4, PR #473): the inline shape pairs only when the page carries exactly one product identity AND exactly one page-level image, verified against the JSON-LD identity when present; ambiguous pages are skipped (counted, nothing stored) instead of risking a wrong-product photo.
 ```
 
 ## Deviations / surprises
@@ -441,6 +441,82 @@ Two layers, both fail-closed, both applied BEFORE any request:
 - `uv run --frozen ruff format --check` on the three touched files →
   already formatted.
 - `uv run --frozen ty check` on the three touched files → All checks passed.
+
+## Blockers
+
+None.
+
+---
+
+# Fix round 4 (2026-12-12, PR #473): Luna VERDICT FIX — inline fallback must prove same-product pairing
+
+## The finding
+
+`scripts/photo_store_chains.py` `parse_zoocity_product`: when a page has
+JSON-LD products but NONE with both sku and image, the inline fallback
+independently picked the FIRST inline sku/item_id and the page-level
+`og:image`. On a page carrying several product identities (or a
+page-level image belonging to a different product), that pairs one
+product's SKU with ANOTHER product's photo — the wrong product image is
+stored under a matched EAN.
+
+Red evidence (old code, pre-fix): JSON-LD `{"@type":"Product","sku":"AAA"}`
++ dataLayer `item_id:'BBB'` + `og:image` bbb.jpg → old parse returned
+`('AAA', 'https://www.zoocity.hr/bbb.jpg')` — AAA's EAN would be stored
+with another product's photo. Recorded in
+`evidence/photo-chains-310/ambiguous-fallback-red-first.txt` (4 new tests
+fail on the old code) and `ambiguous-fallback-green.txt`.
+
+## The fix (scripts/photo_store_chains.py only, owned glob)
+
+`parse_zoocity_product` now returns `(sku, image, ambiguous)`. The inline
+fallback collects ALL distinct inline sku/item_id identities
+(`_inline_sku_identities`) and ALL distinct page-level image candidates
+(`_inline_image_candidates`: every `og:image` meta, else every gallery
+"main product photo" img) and accepts the pair ONLY when:
+
+* exactly one sku identity AND exactly one image candidate exist, AND
+* when the page also publishes JSON-LD Products, the single inline
+  identity MATCHES one of their skus — the verification that the
+  page-level image belongs to the SKU's product.
+
+Otherwise `ambiguous=True` and `run_zoocity` SKIPS the page: counted in
+the new `ChainRunResult.ambiguous` counter, reported on stderr, nothing
+stored. A single identity with no image at all stays `unmatched` (no
+wrong-photo risk: there is no image). The guide's binding contract is
+unchanged: gtin13/EAN matching, source tag, licence, JSON-LD-first order.
+
+Inline-identity scanning was also widened to the shapes the live pages
+actually publish: the dataLayer `view_item` event is JavaScript with
+UNQUOTED keys (`{item_id:'BBB'}`) — the old regexes required double
+quotes on both sides and missed it; the field regexes now accept quoted
+or unquoted keys (word-bounded so `product_sku`-style fields stay out).
+
+## Regression tests (4 new; all existing tests stay green)
+
+* `test_ambiguous_inline_fallback_skips` (a): JSON-LD products all lack
+  one field AND the inline fallback would mismatch (JSON-LD identity AAA
+  vs dataLayer identity BBB, og:image = BBB's photo) → page skipped,
+  `ambiguous == 1`, nothing stored, the foreign image never requested
+  (pinned via the recording transport's seen-list).
+* `test_inline_fallback_single_identity_stores` (b): live-shape page, no
+  JSON-LD, a single inline identity → stored normally (1, 0, 0).
+* `test_inline_identity_conflicts_with_jsonld_identity`: parse-level pin
+  — single inline identity conflicting with the JSON-LD identity →
+  ambiguous, no pair.
+* `test_inline_identity_verified_against_jsonld_identity`: the
+  verification path — inline identity matches the JSON-LD sku → pair
+  accepted, not ambiguous.
+
+## Checks
+
+- `uv run --frozen pytest -q tests/test_photo_store_chains.py` → **37
+  passed** (33 previous + 4 new).
+- `uv run --frozen pytest -q tests/test_locator.py tests/test_photo_store.py`
+  → 97 passed, 1 skipped (pre-existing postgres gate; unchanged).
+- `uv run --frozen ruff check` → All checks passed.
+- `uv run --frozen ruff format --check` on the touched files → formatted.
+- `uv run --frozen ty check` on the touched files → All checks passed.
 
 ## Blockers
 

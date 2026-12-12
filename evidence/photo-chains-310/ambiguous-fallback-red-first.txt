@@ -1,0 +1,11 @@
+
+tests/test_photo_store_chains.py:1136: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_photo_store_chains.py::test_ambiguous_inline_fallback_skips
+FAILED tests/test_photo_store_chains.py::test_inline_fallback_single_identity_stores
+FAILED tests/test_photo_store_chains.py::test_inline_identity_conflicts_with_jsonld_identity
+FAILED tests/test_photo_store_chains.py::test_inline_identity_verified_against_jsonld_identity
+4 failed in 0.20s
+=== behavioral red (old code, pre-fix) ===
+old parse returns: sku='AAA' image='https://www.zoocity.hr/bbb.jpg'
+-> AAA's EAN would be stored with ANOTHER product's photo (bbb.jpg)

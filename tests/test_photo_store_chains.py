@@ -32,22 +32,22 @@ Coverage map (ticket acceptance criteria):
                                   -> test_unapproved_urls_are_rejected /
                                      test_approved_public_urls_are_allowed /
                                      test_sitemap_private_locs_are_never_fetched /
+                                     test_subsitemap_on_private_host_is_never_fetched /
+                                     test_image_url_on_private_host_is_never_fetched /
+                                     test_sitemap_url_on_private_host_is_rejected /
+                                     test_run_zoocity_rejects_private_product_url /
                                      test_redirect_to_private_host_is_never_fetched /
                                      test_redirect_to_public_https_host_is_followed
+* inline fallback must prove same-product pairing; ambiguous pages are
+  skipped, nothing stored (Luna FIX round 4, PR #473)
+                                  -> test_ambiguous_inline_fallback_skips /
+                                     test_inline_fallback_single_identity_stores /
+                                     test_inline_identity_conflicts_with_jsonld_identity /
+                                     test_inline_identity_verified_against_jsonld_identity
 * live pages carry NO JSON-LD Product block (Luna finding, PR #473):
   sku + image must come from the live inline shape
                                   -> test_live_fixture_extracts_sku_and_image /
                                      test_malformed_inline_json_skips_and_keeps_scanning
-* SSRF guard (Luna FIX verdict, PR #473): sitemap entries and image URLs
-  pointing at localhost/private/internal hosts are rejected BEFORE any
-  fetch (skipped + logged, never requested)
-                                  -> test_unapproved_urls_are_rejected /
-                                     test_approved_public_urls_are_allowed /
-                                     test_sitemap_private_locs_are_never_fetched /
-                                     test_subsitemap_on_private_host_is_never_fetched /
-                                     test_image_url_on_private_host_is_never_fetched /
-                                     test_sitemap_url_on_private_host_is_rejected /
-                                     test_run_zoocity_rejects_private_product_url
 * main() wiring (root guard, --dry-db, --sku-map-file)
                                   -> test_main_dry_db_stores_without_db_write /
                                      test_main_rejects_root_inside_tmp
@@ -908,9 +908,11 @@ def test_live_fixture_extracts_sku_and_image():
     html = LIVE_FIXTURE.read_text(encoding="utf-8")
     # The premise of the finding, pinned on the fixture itself.
     assert 'type="application/ld+json"' not in html
-    sku, image = parse_zoocity_product(html, base_url=LIVE_CAPTURE_URL)
+    sku, image, ambiguous = parse_zoocity_product(html, base_url=LIVE_CAPTURE_URL)
     assert sku == LIVE_SKU
     assert image == LIVE_IMAGE
+    # The live fixture carries a single product identity: not ambiguous.
+    assert ambiguous is False
 
 
 def test_malformed_inline_json_skips_and_keeps_scanning():
@@ -929,9 +931,10 @@ def test_malformed_inline_json_skips_and_keeps_scanning():
         "</script>"
         "</body></html>"
     )
-    sku, image = parse_zoocity_product(html)
+    sku, image, ambiguous = parse_zoocity_product(html)
     assert sku == LIVE_SKU
     assert image is None
+    assert ambiguous is False  # a single identity; just no image at all
 
 
 # Luna finding 2 on PR #473: the JSON-LD loop used to combine a sku from
@@ -1002,6 +1005,138 @@ def test_jsonld_single_object_pairs_and_stores(tmp_path):
     )
     assert (result.stored, result.unmatched, result.failed) == (1, 0, 0)
     assert (tmp_path / "zoocity" / f"{EAN}.jpg").is_file()
+
+
+# Luna finding, round 4 on PR #473: the inline fallback picked the first
+# inline sku and the page-level og:image INDEPENDENTLY, which could pair
+# one product's SKU with another product's photo. The fallback now
+# requires a reliable same-product pairing; ambiguous pages are skipped.
+# ---------------------------------------------------------------------------
+
+
+def test_ambiguous_inline_fallback_skips(tmp_path):
+    """(a) The page's JSON-LD products all lack one field (no object
+    carries both sku and image), and the inline fallback would MISMATCH:
+    the JSON-LD identity is AAA while the inline dataLayer identity is
+    BBB, and the page-level og:image is BBB's photo. The old fallback
+    paired AAA (sku) with bbb.jpg (another product's photo) and stored it
+    under AAA's EAN. The runner must now SKIP the page: counted
+    ambiguous, nothing stored, the foreign image never requested."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            "<html><head>"
+            '<script type="application/ld+json">'
+            '{"@graph":['
+            '{"@type":"Product","sku":"AAA"},'
+            '{"@type":"Product","image":"https://www.zoocity.hr/a.jpg"}'
+            "]}"
+            "</script>"
+            '<script type="text/javascript">'
+            "dataLayer.push({event:'view_item',items:[{item_id:'BBB'}]});"
+            "</script>"
+            '<meta property="og:image" content="https://www.zoocity.hr/bbb.jpg">'
+            "</head><body>A</body></html>"
+        ),
+        # Registered so a leak WOULD be served (200) and caught by ``seen``.
+        "https://www.zoocity.hr/bbb.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {"AAA": EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert (result.stored, result.ambiguous, result.unmatched, result.failed) == (
+        0,
+        1,
+        0,
+        0,
+    )
+    assert "https://www.zoocity.hr/bbb.jpg" not in seen
+    assert not (tmp_path / "zoocity").exists()
+
+
+def test_inline_fallback_single_identity_stores(tmp_path):
+    """(b) The positive side: a live-shape page with NO JSON-LD and a
+    SINGLE inline product identity (one sku everywhere, one og:image)
+    pairs reliably and stores normally — the guide's binding contract
+    (EAN matching, source tag, licence) is unchanged."""
+    from scripts import photo_store_chains as chains
+
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            "<html><head>"
+            '<script type="text/x-magento-init">'
+            '{"[data-role=x]": {"js/block": {"sku": "00123"}}}'
+            "</script>"
+            '<meta property="og:image" content="https://www.zoocity.hr/a.jpg">'
+            "</head><body>A</body></html>"
+        ),
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert (result.stored, result.ambiguous, result.failed) == (1, 0, 0)
+    assert (tmp_path / "zoocity" / f"{EAN}.jpg").is_file()
+
+
+def test_inline_identity_conflicts_with_jsonld_identity():
+    """Parse-level pin: a single inline identity that CONFLICTS with the
+    page's JSON-LD product identity (the JSON-LD product carries no sku to
+    match) is ambiguous — the page-level image cannot be verified to
+    belong to the inline SKU's product."""
+    from scripts.photo_store_chains import parse_zoocity_product
+
+    html = (
+        "<html><head>"
+        '<script type="application/ld+json">'
+        '{"@type":"Product","image":"https://www.zoocity.hr/a.jpg"}'
+        "</script>"
+        '<script type="text/javascript">'
+        "dataLayer.push({event:'view_item',items:[{item_id:'BBB'}]});"
+        "</script>"
+        '<meta property="og:image" content="https://www.zoocity.hr/bbb.jpg">'
+        "</head></html>"
+    )
+    sku, image, ambiguous = parse_zoocity_product(html)
+    assert (sku, image, ambiguous) == (None, None, True)
+
+
+def test_inline_identity_verified_against_jsonld_identity():
+    """Parse-level pin: the verification path — the inline identity MATCHES
+    the JSON-LD product's sku (the JSON-LD product lacks an image), so the
+    page-level og:image is verified to belong to that SKU's product and the
+    pair is accepted."""
+    from scripts.photo_store_chains import parse_zoocity_product
+
+    html = (
+        "<html><head>"
+        '<script type="application/ld+json">'
+        '{"@type":"Product","sku":"AAA"}'
+        "</script>"
+        '<script type="text/javascript">'
+        "dataLayer.push({event:'view_item',items:[{item_id:'AAA'}]});"
+        "</script>"
+        '<meta property="og:image" content="https://www.zoocity.hr/a.jpg">'
+        "</head></html>"
+    )
+    sku, image, ambiguous = parse_zoocity_product(html)
+    assert sku == "AAA"
+    assert image == "https://www.zoocity.hr/a.jpg"
+    assert ambiguous is False
 
 
 # ---------------------------------------------------------------------------

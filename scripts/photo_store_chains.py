@@ -19,9 +19,11 @@ shape — Magento ``x-magento-init`` / dataLayer inline JSON (``sku`` /
    supported (real chain sitemaps are indexes).
 3. Each product page is fetched, its ``sku``/``image`` extracted
    (``parse_zoocity_product``: JSON-LD ``Product`` first, then the live
-   inline shape), and the ``sku`` matched against the chain-scoped map.
-   Missing SKU, null product link or an invalid EAN skips the download
-   (counted ``unmatched``).
+   inline shape — with same-product verification: an ambiguous page
+   identity is skipped, counted ``ambiguous``, never guessed), and the
+   ``sku`` matched against the chain-scoped map. Missing SKU, null
+   product link or an invalid EAN skips the download (counted
+   ``unmatched``).
 4. Matched images are stored via ``PhotoStore.fetch`` (original + 320 px
    WebP thumbnail, progress.jsonl, resumable) under
    ``<root>/<source>/<ean>.<ext>`` with the chain's proprietary licence.
@@ -299,8 +301,12 @@ _XMAGINIT_TYPE_RE = re.compile(
     r"""type\s*=\s*["']?\s*text/x-magento-init\s*["']?""", re.IGNORECASE
 )
 _INLINE_SKU_KEYS = ("item_id", "sku")
-_INLINE_ITEM_ID_RE = re.compile(r'"item_id"\s*:\s*"([^"]+)"')
-_INLINE_SKU_RE = re.compile(r'"sku"\s*:\s*"([^"]+)"')
+# Key-side quotes optional and word-bounded: JSON blocks quote the key
+# ("sku": "..."), the dataLayer ``view_item`` event is JavaScript with
+# unquoted keys ({item_id:'BBB'}) — the regex pass must read both shapes,
+# while \b keeps longer field names (e.g. "product_sku") out.
+_INLINE_ITEM_ID_RE = re.compile(r"""["']?\bitem_id["']?\s*:\s*["']([^"']+)["']""")
+_INLINE_SKU_RE = re.compile(r"""["']?\bsku["']?\s*:\s*["']([^"']+)["']""")
 _META_TAG_RE = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
 _OG_IMAGE_ATTR_RE = re.compile(r"""property\s*=\s*["']?og:image["']?""", re.IGNORECASE)
 _META_CONTENT_RE = re.compile(r"""content\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
@@ -313,8 +319,8 @@ _IMG_SRC_RE = re.compile(r"""src\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
 
 def parse_zoocity_product(
     html: str, base_url: str | None = None
-) -> tuple[str | None, str | None]:
-    """Return ``(sku, image_url)`` from the page's product metadata.
+) -> tuple[str | None, str | None, bool]:
+    """Return ``(sku, image_url, ambiguous)`` from the page's metadata.
 
     Either value is None when absent; the function NEVER raises on
     malformed metadata — a broken JSON-LD block is skipped like a missing
@@ -328,15 +334,34 @@ def parse_zoocity_product(
     Extraction order: the JSON-LD ``Product`` block first (the guide's
     binding fixture is the contract; the sku and image must come from the
     SAME ``Product`` object — Luna finding 2, PR #473), then the live
-    inline shape for
-    pages that publish NO JSON-LD (Luna finding, PR #473): the sku from
-    inline ``x-magento-init`` / dataLayer JSON (``item_id`` / ``sku``
-    fields) and the image from the ``og:image`` meta (falling back to the
-    gallery's "main product photo" img). Malformed inline JSON is skipped
-    with the same fail-soft style as malformed JSON-LD.
+    inline shape for pages that publish NO complete JSON-LD pair (Luna
+    finding, PR #473).
+
+    The inline fallback must prove SAME-PRODUCT pairing (Luna finding,
+    round 4, PR #473): picking the first inline sku and the page-level
+    ``og:image`` independently could pair one product's SKU with another
+    product's photo. The fallback therefore collects ALL distinct inline
+    sku/item_id identities and ALL distinct page-level image candidates
+    (``og:image`` metas, else the gallery's "main product photo" imgs)
+    and accepts the pair ONLY when:
+
+    * exactly one sku identity AND exactly one image candidate exist, and
+    * when the page also publishes JSON-LD Products, the single inline
+      identity MATCHES one of their skus (verification that the
+      page-level image belongs to the SKU's product).
+
+    Otherwise the third return value is ``True`` (ambiguous): more than
+    one identity, or a conflict with the JSON-LD identity. The caller
+    must SKIP such pages (count them ambiguous, store nothing) instead of
+    risking a wrong-product photo. Zero identities on a side simply means
+    no metadata there (counted unmatched, not ambiguous). Malformed
+    inline JSON is skipped with the same fail-soft style as malformed
+    JSON-LD.
     """
     sku: str | None = None
     image: str | None = None
+    ambiguous = False
+    jsonld_products: list[dict] = []
     for attrs, content in _SCRIPT_RE.findall(html):
         if not _LD_JSON_TYPE_RE.search(attrs):
             continue
@@ -345,13 +370,15 @@ def parse_zoocity_product(
         except ValueError:
             # Malformed JSON-LD: skip this block, keep scanning.
             continue
-        for obj in _product_objects(data):
+        products = _product_objects(data)
+        jsonld_products.extend(products)
+        for obj in products:
             # Pair from the SAME object only (Luna finding 2, PR #473):
             # combining a sku from one Product object with an image from
             # another would store the wrong product's photo under a
             # matched EAN. Objects missing either field are skipped and
             # the scan continues; if no object carries both, the inline
-            # fallback below applies uniformly.
+            # fallback below applies (with same-product verification).
             obj_sku = _string_field(obj.get("sku"))
             obj_image = _image_url(obj.get("image"))
             if obj_sku is not None and obj_image is not None:
@@ -359,28 +386,64 @@ def parse_zoocity_product(
                 break
         if sku is not None and image is not None:
             break
-    # Live pages publish no JSON-LD Product block: fall back to the
-    # inline shape (measured on live zoocity.hr, 2026-12-12).
-    if sku is None:
-        sku = _inline_sku(html)
-    if image is None:
-        image = _inline_image(html)
+    if sku is None or image is None:
+        # No complete pair from JSON-LD: the inline fallback must prove
+        # same-product pairing (Luna finding, round 4). Live pages publish
+        # a SINGLE product identity + a single page-level image (measured
+        # on zoocity.hr, 2026-12-12) — that case pairs; anything else is
+        # ambiguous and the caller skips the page.
+        sku_identities = _inline_sku_identities(html)
+        image_candidates = _inline_image_candidates(html)
+        if len(sku_identities) > 1 or len(image_candidates) > 1:
+            # Multiple product identities, or multiple different page-level
+            # images: we cannot know which product the image belongs to.
+            ambiguous = True
+        elif sku_identities and image_candidates:
+            # Both sides carry exactly one candidate: a single product
+            # identity. When the page also publishes JSON-LD Products,
+            # the inline identity must match one of them — that is the
+            # verification that the page-level image belongs to the SKU's
+            # product; a conflict means the identities disagree.
+            inline_sku = sku_identities[0]
+            if jsonld_products and not any(
+                _string_field(p.get("sku")) == inline_sku for p in jsonld_products
+            ):
+                ambiguous = True
+            else:
+                sku, image = inline_sku, image_candidates[0]
+        elif sku_identities:
+            # Single identity but no page-level image: nothing to pair
+            # (the run counts the page unmatched); the sku is still
+            # reported. No wrong-photo risk: there is no image at all.
+            sku = sku_identities[0]
+        # No sku identity at all: nothing identifiable; a lone image
+        # cannot be paired, so it is not reported.
     if image is not None and base_url:
         image = urljoin(base_url, image)
-    return sku, image
+    return sku, image, ambiguous
 
 
-def _inline_sku(html: str) -> str | None:
-    """First product sku from the live inline shape (Luna finding, #473).
+def _inline_sku_identities(html: str) -> list[str]:
+    """Distinct inline sku/item_id identities, in document order.
 
     Structured scan first: ``text/x-magento-init`` blocks are decoded
     JSON; any nested dict carrying an ``item_id`` (ItemList-style) or
-    ``sku`` (flat Magento objects) key yields the sku, in document
-    order. A regex fallback then scans every script block for the same
-    string fields — the dataLayer ``view_item`` event is JavaScript, not
-    pure JSON, so json.loads cannot read it. Malformed inline JSON is
-    skipped; the function never raises.
+    ``sku`` (flat Magento objects) key contributes its value. A regex
+    pass then scans EVERY script block (including JSON-LD blocks) for the
+    same string fields — the dataLayer ``view_item`` event is JavaScript,
+    not pure JSON, so json.loads cannot read it. Malformed inline JSON is
+    skipped; the function never raises. More than one distinct identity
+    means the page carries several products' identities (ambiguous —
+    Luna finding, round 4).
     """
+    found: list[str] = []
+    seen: set[str] = set()
+
+    def _add(text: str | None) -> None:
+        if text is not None and text not in seen:
+            seen.add(text)
+            found.append(text)
+
     for attrs, content in _SCRIPT_RE.findall(html):
         if not _XMAGINIT_TYPE_RE.search(attrs):
             continue
@@ -390,17 +453,46 @@ def _inline_sku(html: str) -> str | None:
             # Malformed inline JSON: skip this block, keep scanning.
             continue
         for value in _iter_field_values(data, _INLINE_SKU_KEYS):
-            text = _string_field(value)
-            if text is not None:
-                return text
+            _add(_string_field(value))
     for _attrs, content in _SCRIPT_RE.findall(html):
         for pattern in (_INLINE_ITEM_ID_RE, _INLINE_SKU_RE):
-            match = pattern.search(content)
-            if match:
-                text = match.group(1).strip()
-                if text:
-                    return text
-    return None
+            for match in pattern.finditer(content):
+                _add(match.group(1).strip() or None)
+    return found
+
+
+def _inline_image_candidates(html: str) -> list[str]:
+    """Distinct page-level product image candidates, in document order.
+
+    The ``og:image`` meta values first (ALL of them); when the page has
+    no ``og:image``, the gallery's ``main product photo`` img src values.
+    More than one distinct candidate means the page-level image is
+    ambiguous (Luna finding, round 4): the fallback then skips the page
+    instead of guessing which image belongs to the SKU's product.
+    """
+    found: list[str] = []
+    seen: set[str] = set()
+    for tag in _META_TAG_RE.findall(html):
+        if not _OG_IMAGE_ATTR_RE.search(tag):
+            continue
+        match = _META_CONTENT_RE.search(tag)
+        if match:
+            text = match.group(1).strip()
+            if text and text not in seen:
+                seen.add(text)
+                found.append(text)
+    if found:
+        return found
+    for tag in _IMG_TAG_RE.findall(html):
+        if not _GALLERY_MAIN_ALT_RE.search(tag):
+            continue
+        match = _IMG_SRC_RE.search(tag)
+        if match:
+            text = match.group(1).strip()
+            if text and text not in seen:
+                seen.add(text)
+                found.append(text)
+    return found
 
 
 def _iter_field_values(data: object, keys: tuple[str, ...]) -> Iterator[object]:
@@ -415,28 +507,6 @@ def _iter_field_values(data: object, keys: tuple[str, ...]) -> Iterator[object]:
     elif isinstance(data, list):
         for item in data:
             yield from _iter_field_values(item, keys)
-
-
-def _inline_image(html: str) -> str | None:
-    """Product image from the live page shape: the ``og:image`` meta tag
-    first, then the gallery's ``main product photo`` img. Never raises."""
-    for tag in _META_TAG_RE.findall(html):
-        if not _OG_IMAGE_ATTR_RE.search(tag):
-            continue
-        match = _META_CONTENT_RE.search(tag)
-        if match:
-            text = match.group(1).strip()
-            if text:
-                return text
-    for tag in _IMG_TAG_RE.findall(html):
-        if not _GALLERY_MAIN_ALT_RE.search(tag):
-            continue
-        match = _IMG_SRC_RE.search(tag)
-        if match:
-            text = match.group(1).strip()
-            if text:
-                return text
-    return None
 
 
 def _product_objects(data: object) -> list[dict]:
@@ -498,6 +568,11 @@ class ChainRunResult:
     * ``cached``: photos already on disk (resumability: never re-downloaded).
     * ``unmatched``: page fetched but no usable (sku, image) pair, or the
       SKU is not in the chain's map, or its EAN is invalid.
+    * ``ambiguous``: page fetched but its product identity could not be
+      paired reliably — more than one inline sku/image identity, or the
+      inline identity conflicts with the JSON-LD one (Luna finding,
+      round 4, PR #473). Ambiguous pages are SKIPPED (nothing stored,
+      reported on stderr) instead of risking a wrong-product photo.
     * ``blocked``: robots.txt disallow or HTTP 403 (strict mode also stops
       further requests to that host entirely).
     * ``rejected``: URL refused by the SSRF guard before ANY request —
@@ -512,6 +587,7 @@ class ChainRunResult:
     stored: int = 0
     cached: int = 0
     unmatched: int = 0
+    ambiguous: int = 0
     blocked: int = 0
     rejected: int = 0
     failed: int = 0
@@ -579,7 +655,14 @@ def run_zoocity(
             result.failed += 1
             continue
 
-        sku, image_url = parse_zoocity_product(html, base_url=url)
+        sku, image_url, ambiguous = parse_zoocity_product(html, base_url=url)
+        if ambiguous:
+            # Luna finding, round 4 (PR #473): the page's product identity
+            # is ambiguous (conflicting or multiple inline identities) —
+            # SKIP the page rather than risk a wrong-product photo.
+            result.ambiguous += 1
+            print(f"  {url}: ambiguous product identity, skipped", file=sys.stderr)
+            continue
         if image_url is not None and not is_fetchable_public_url(image_url):
             # SSRF guard (Luna finding, PR #473): an image URL from remote
             # page metadata can point at internal hosts — reject it BEFORE
@@ -741,7 +824,8 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"\nRun complete: stored={result.stored} cached={result.cached} "
-        f"unmatched={result.unmatched} blocked={result.blocked} "
+        f"unmatched={result.unmatched} ambiguous={result.ambiguous} "
+        f"blocked={result.blocked} "
         f"rejected={result.rejected} failed={result.failed}"
     )
     blocked = http.blocked_hosts
