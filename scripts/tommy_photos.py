@@ -81,16 +81,28 @@ TOMMY_SOURCE = "tommy"
 #: Sitemap index entry point (issue #308 decision 1).
 SITEMAP_INDEX_URL = "https://www.tommy.hr/sitemap.xml"
 
+#: Host allowlist (Luna review finding 1): a sitemap entry may point at
+#: any URL, so discovery must never fetch anything outside the Tommy
+#: shop — not even over plain HTTP. Only ``https://www.tommy.hr/...``
+#: entries are followed.
+TOMMY_HOST = "www.tommy.hr"
+
 #: Minimum stored/fetched ratio for a green run (issue #308 AC3).
 MIN_COVERAGE = 0.80
 
 #: JSON-LD keys a Tommy product node may carry the GTIN under, in
-#: preference order. The guide's fixture uses ``gtin13``; the live
-#: Tommy product pages publish the same code under ``sku`` (verified
-#: 2026-12-12), so ``sku`` is accepted too. Every candidate still passes
-#: the ``canonical_ean`` gate (check digit, restricted, all-zero), so a
-#: non-EAN ``sku`` string is rejected before any download.
-_GTIN_KEYS = ("gtin13", "gtin14", "gtin", "sku")
+#: preference order — ONLY fields that explicitly identify a GTIN
+#: (Luna review finding 2). ``sku`` is deliberately NOT a GTIN field:
+#: Tommy's live pages publish internal article numbers there (e.g.
+#: ``158``, ``2105602``), and a numeric internal SKU can coincidentally
+#: pass the EAN check digit and attach a photo to the wrong EAN. The
+#: sku-as-GTIN path is skipped (the guide's binding contract: a ``sku``
+#: alone must not become a GTIN unless it verifiably matches a trusted
+#: identifier, e.g. the page's own displayed EAN — Tommy publishes no
+#: such identifier, so the match can never be established). Every
+#: accepted candidate still passes the ``canonical_ean`` gate (check
+#: digit, restricted, all-zero) BEFORE any download.
+_GTIN_KEYS = ("gtin13", "gtin14", "gtin12", "gtin")
 
 
 # ---------------------------------------------------------------------------
@@ -281,9 +293,22 @@ MAX_SITEMAP_DEPTH = 3
 PRODUCT_PATH_PREFIX = "/proizvodi/"
 
 
+def _is_tommy_url(url: str) -> bool:
+    """True when ``url`` is an HTTPS URL on the exact Tommy host.
+
+    Luna review finding 1: a sitemap entry may name ANY URL, so nothing
+    outside ``https://www.tommy.hr`` is ever fetched — not a sibling
+    host, not plain HTTP (which could reach internal services). Host
+    comparison is exact and case-insensitive (DNS is case-insensitive);
+    the scheme must be ``https``.
+    """
+    parts = urlsplit(url)
+    return parts.scheme == "https" and (parts.hostname or "").lower() == TOMMY_HOST
+
+
 def _is_product_url(url: str) -> bool:
     """True when ``url`` points at an hr Tommy product page."""
-    return urlsplit(url).path.startswith(PRODUCT_PATH_PREFIX)
+    return _is_tommy_url(url) and urlsplit(url).path.startswith(PRODUCT_PATH_PREFIX)
 
 
 def _collect_urls(http: LocatorHttp, url: str, depth: int) -> list[str]:
@@ -319,8 +344,17 @@ def _collect_urls(http: LocatorHttp, url: str, depth: int) -> list[str]:
             if _local_name(element.tag) != "sitemap":
                 continue
             child_url = _child_text(element, "loc")
-            if child_url is not None:
-                urls.extend(_collect_urls(http, child_url, depth + 1))
+            if child_url is None:
+                continue
+            if not _is_tommy_url(child_url):
+                # Luna finding 1: never recurse into (and thus never fetch)
+                # a child sitemap on another host or over plain HTTP.
+                print(
+                    f"note: skipping off-host sitemap child {child_url}",
+                    file=sys.stderr,
+                )
+                continue
+            urls.extend(_collect_urls(http, child_url, depth + 1))
         return urls
     if depth == 0:
         raise LocatorError(f"{url}: expected <sitemapindex> or <urlset>, got <{tag}>")
@@ -337,6 +371,10 @@ def discover_pages(http: LocatorHttp) -> list[str]:
     recursing into nested sitemap indexes, and returns their ``<loc>``
     URLs restricted to the hr product pages (:func:`_is_product_url`),
     deduplicated and in document order. Empty loc entries are dropped.
+
+    Only ``https://www.tommy.hr`` entries are ever fetched (Luna finding
+    1): off-host and plain-HTTP sitemap children are skipped, and only
+    Tommy-host product URLs are returned as pages to crawl.
 
     Raises:
         LocatorError: the index itself is unreachable, is not valid XML,

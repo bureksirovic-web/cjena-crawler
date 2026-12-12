@@ -580,3 +580,115 @@ def test_discover_pages_filters_to_hr_product_urls():
     # Only the hr product page survives; static/news/locale are dropped
     # and the duplicate PAGE_A is deduplicated.
     assert pages == [PAGE_A]
+
+
+# ---------------------------------------------------------------------------
+# Luna review regressions (PR #484 fix round, findings 1 & 2).
+# ---------------------------------------------------------------------------
+
+
+def test_off_host_sitemap_entries_are_skipped():
+    """Luna finding 1: a sitemap entry may name ANY URL. Discovery must
+    fetch only ``https://www.tommy.hr/...`` — an entry on a sibling host
+    or over plain HTTP (which could reach internal services) is skipped,
+    and no request is ever made to it."""
+    from scripts import tommy_photos
+
+    # Product-path URLs on other hosts / plain HTTP: only the HOST check
+    # (not the path check) can drop these, so they isolate finding 1.
+    other_host_url = "https://other-host/proizvodi/b"
+    plain_http_url = "http://internal.example/proizvodi/c"
+    requested: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        requested.append(url)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if url == SITEMAP_INDEX_URL:
+            return httpx.Response(200, text=SITEMAP_INDEX_XML)
+        if url == SITEMAP_CHILD_URL:
+            return httpx.Response(
+                200,
+                text=_urlset_xml([PAGE_A, other_host_url, plain_http_url]),
+            )
+        return httpx.Response(404, text="not found")
+
+    http = LocatorHttp(
+        log_path=None, transport=httpx.MockTransport(handler), min_interval=0
+    )
+    pages = tommy_photos.discover_pages(http)
+    # Only the Tommy-host product URL survives.
+    assert pages == [PAGE_A]
+    # And the crawler never requested an off-host or plain-HTTP URL.
+    assert all("other-host" not in u for u in requested)
+    assert all("internal.example" not in u for u in requested)
+    assert all(u.startswith("https://") for u in requested)
+
+
+def test_off_host_nested_sitemap_child_is_not_fetched():
+    """Luna finding 1 (nested case): a sitemap INDEX child on another host
+    or plain HTTP is skipped before it is ever fetched."""
+    from scripts import tommy_photos
+
+    off_host_child = "https://other-host/sitemap.xml"
+    plain_http_child = "http://internal.example/sitemap.xml"
+    requested: list[str] = []
+
+    index_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"  <sitemap><loc>{SITEMAP_CHILD_URL}</loc></sitemap>\n"
+        f"  <sitemap><loc>{off_host_child}</loc></sitemap>\n"
+        f"  <sitemap><loc>{plain_http_child}</loc></sitemap>\n"
+        "</sitemapindex>\n"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        requested.append(url)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if url == SITEMAP_INDEX_URL:
+            return httpx.Response(200, text=index_xml)
+        if url == SITEMAP_CHILD_URL:
+            return httpx.Response(200, text=_urlset_xml([PAGE_A]))
+        return httpx.Response(404, text="not found")
+
+    http = LocatorHttp(
+        log_path=None, transport=httpx.MockTransport(handler), min_interval=0
+    )
+    pages = tommy_photos.discover_pages(http)
+    assert pages == [PAGE_A]
+    # The off-host / plain-HTTP children were never fetched.
+    assert off_host_child not in requested
+    assert plain_http_child not in requested
+
+
+def test_sku_alone_does_not_attach_photo(tmp_path):
+    """Luna finding 2: ``sku`` is not a GTIN field. A page whose only
+    identifier is ``sku`` gets NO photo — even when the sku value happens
+    to be a valid EAN — because a numeric internal SKU can coincidentally
+    pass the check digit and attach a photo to the wrong EAN. Only an
+    explicit GTIN field (gtin13/gtin/gtin12/gtin14) is accepted."""
+    from scripts import tommy_photos
+
+    # sku carries a VALID EAN value; if sku were still accepted this would
+    # store a photo, so the test guards the regression.
+    image_requests: list[str] = []
+    payload = f'{{"@type":"Product","sku":"{VALID_EAN}","image":"{IMAGE_URL}"}}'
+    http = _http(
+        {PAGE_A: _page_with_jsonld(payload)},
+        images={IMAGE_URL: _jpeg_bytes()},
+        image_requests=image_requests,
+    )
+    store = _store(tmp_path, http)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(http, store, [PAGE_A], index=index)
+    # No GTIN field -> no photo, no download, no staging row.
+    assert counters.pages == 1
+    assert counters.with_gtin == 0
+    assert counters.with_image == 1
+    assert counters.stored == 0
+    assert image_requests == []
+    assert index.upserts == []
