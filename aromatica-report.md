@@ -7,9 +7,14 @@ publishes its price lists as "Aromatica" web-shop files).
 **Branch:** `lane/aromatica` (created from main @ `afda07a9`; rebased onto
 gh/main @ `24a58916` — Ljekarna Dubrovnik #438 and Ljekarna Marušić #447
 merged mid-lane, touching the same registration files; the 5 conflicts were
-resolved keeping both sides' entries, the krapina #441 precedent; the branch
-merges cleanly; fresh push, no force; PR opened from this branch with
-"Fixes bureksirovic-web/necesrazbojnice-crawler#451").
+resolved keeping both sides' entries, the krapina #441 precedent. Main
+advanced once more mid-lane to `961c583c` — Ljekarna Šibenik #435/#493 — so
+the branch was merged with gh/main (merge commit `f85324f9`; only CHANGELOG.md
+conflicted, resolved keeping both sides' entries newest-first; the Šibenik
+files came in byte-identical to main, verified by `git diff gh/main` showing
+only this lane's 11 owned files). Head after the merge: `f85324f9`. The branch
+merges cleanly (`MERGEABLE`); fast-forward push, no force; PR opened from this
+branch with "Fixes bureksirovic-web/necesrazbojnice-crawler#451").
 
 ## What was built
 
@@ -192,7 +197,9 @@ webshop store.
   (39 tests, #438) and marusic (27 tests, #447) mid-lane, and this lane
   adds 35 — 3542 + 39 + 27 + 35 = 3643. The pre-rebase run on the same tree
   (before the rebase) was 3577 passed, 471 skipped — the same 3542 + 35
-  reconciliation. Unrelated failures: none.
+  reconciliation. After the second main sync (Šibenik merge `f85324f9`) the
+  full suite was re-run: **3677 passed, 471 skipped, 0 failed** (339 s) =
+  3643 + Šibenik's 34 tests (#435). Unrelated failures: none.
 
 ## Checks (all green before commit)
 
