@@ -166,12 +166,25 @@ def is_valid_image_url(url: str) -> bool:
     became failed candidates instead of falling through to the next usable
     image source. Parsed with :func:`urlsplit`: the scheme must be exactly
     ``http`` or ``https`` and the URL must carry a hostname.
+
+    The port is probed too (review S2, PR #483): urlsplit parses the port
+    LAZILY, so ``http://host:notaport/x.jpg`` passes scheme+hostname but
+    raises ``ValueError`` on ``parts.port``. ``httpx.InvalidURL`` is NOT a
+    subclass of ``httpx.HTTPError``, so such a URL escapes
+    ``LocatorHttp._fetch``'s except clause and ``fetch_photos``'
+    ``except (PhotoStoreError, LocatorError)`` and kills the entire run.
     """
     try:
         parts = urlsplit(url.strip())
     except ValueError:
         return False
-    return parts.scheme in ("http", "https") and bool(parts.hostname)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return False
+    try:
+        parts.port
+    except ValueError:
+        return False
+    return True
 
 
 def extract_og_image(html: str) -> str | None:

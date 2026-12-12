@@ -256,3 +256,37 @@ GREEN proof (after the fix): full offline suite
 `evidence/konzum-307/pr483-staging-only-green-suite.log`).
 `uv run ruff check` and `uv run ruff format --check` clean on both touched
 files. Offline only: no DB, no network, no prod config touched.
+
+## Fix round 2 (separate-lane review, S2 blocking, PR #483)
+
+S2: `is_valid_image_url` accepted invalid-port URLs like
+`http://host:notaport/x.jpg` — `urlsplit` parses the port LAZILY, so the
+scheme+hostname check passed. `httpx.InvalidURL` is NOT a subclass of
+`httpx.HTTPError`, so it escaped `LocatorHttp._fetch`'s except clause and
+`fetch_photos`' `except (PhotoStoreError, LocatorError)`: one such cached URL
+killed the entire run (exit 2) with zero staging rows, and every rerun
+crashed deterministically on the same URL.
+
+Fix (one line, as verified by the reviewer): `is_valid_image_url` now also
+probes `parts.port` inside a `try/except ValueError` and returns False on
+failure. The invalid-port URL is rejected by the validator, so the candidate
+falls through to the next usable source (JSON-LD -> og:image, staging ->
+page image) or is skipped cleanly; `fetch_photos` reports it as
+`invalid_image_url` and never requests it.
+
+Regression tests added:
+- `test_is_valid_image_url_rejects_malformed` extended with
+  `http://host:notaport/x.jpg` (rejected) and `http://host:8080/x.jpg`
+  (accepted).
+- `test_invalid_port_url_falls_through_and_is_never_fetched`: a cached page
+  whose JSON-LD image has an invalid port falls through to og:image; a page
+  whose only image source is invalid-port yields no candidate (no crash); a
+  directly-constructed invalid-port candidate is reported
+  `invalid_image_url` with zero image GETs (run survives).
+
+GREEN proof: `tests/test_konzum_photos.py`: **15 passed**; full offline suite
+`tests/test_konzum_photos.py tests/test_konzum_facts_178.py
+tests/test_photo_store.py`: **92 passed, 1 skipped** (pre-existing
+DB-provision skip). `uv run --frozen ruff check` and
+`uv run --frozen ruff format --check` clean on both touched files. Offline
+only: no DB, no network, no prod config touched.

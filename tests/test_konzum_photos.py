@@ -491,8 +491,72 @@ def test_is_valid_image_url_rejects_malformed():
     assert not kp.is_valid_image_url("ftp://img.example/a.jpg")
     assert not kp.is_valid_image_url("//img.example/a.jpg")
     assert not kp.is_valid_image_url("")
+    # Review S2: urlsplit parses the port lazily, so an invalid port must
+    # be probed explicitly (httpx.InvalidURL escapes the except clauses).
+    assert not kp.is_valid_image_url("http://host:notaport/x.jpg")
+    assert kp.is_valid_image_url("http://host:8080/x.jpg")
     assert kp.is_valid_image_url("http://img.example/a.jpg")
     assert kp.is_valid_image_url("https://img.example/a.jpg")
+
+
+def test_invalid_port_url_falls_through_and_is_never_fetched(tmp_path):
+    """Review S2 regression: ``http://host:notaport/x.jpg`` is rejected by
+    the validator, the candidate falls through to the next usable source
+    (or is skipped), and it is never fetched — one such cached URL must not
+    kill the run."""
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    # JSON-LD image has an invalid port -> falls through to og:image.
+    bad = _product_jsonld(sku="E", gtin13=EAN_A, image="http://host:notaport/x.jpg")
+    _write_cached_page(
+        cache_dir, URL_A, bad + f'<meta property="og:image" content="{IMG_B}">'
+    )
+    # Only source is an invalid port -> no candidate, no crash.
+    _write_cached_page(
+        cache_dir,
+        URL_D,
+        _product_jsonld(sku="F", gtin13=EAN_D, image="http://host:x/y.jpg"),
+    )
+
+    coll = kp.collect_candidates(cache_dir, {}, {})
+    assert [c.ean for c in coll.candidates] == [EAN_A]
+    assert coll.candidates[0].image_url == IMG_B
+    assert coll.candidates[0].image_source == "og_image"
+
+    # A directly-constructed invalid-port candidate is reported and skipped
+    # without any HTTP GET (it never reaches LocatorHttp.fetch).
+    gets: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        gets.append(str(request.url))
+        return httpx.Response(200, content=_jpeg_bytes())
+
+    photo_root = tmp_path / "photos"
+    http = LocatorHttp(
+        log_path=None, transport=httpx.MockTransport(handler), min_interval=0
+    )
+    store = kp.PhotoStore(photo_root, http=http, allow_tmp_root=True)
+    records, downloaded, failed = kp.fetch_photos(
+        store,
+        [
+            kp.Candidate(
+                ean=EAN_A,
+                image_url="http://host:notaport/x.jpg",
+                image_source="jsonld",
+                page_url=URL_A,
+                match_method="page_ean",
+            )
+        ],
+    )
+    assert records == []
+    assert downloaded == 0
+    assert len(failed) == 1
+    assert failed[0][3] == "invalid_image_url"
+    assert gets == []  # no image GET at all; run survives
+    store.close()
+    http.close()
 
 
 def test_malformed_jsonld_image_falls_back_to_og_image(tmp_path):
