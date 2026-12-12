@@ -94,6 +94,7 @@ from crawler.store.tokic import TokicCrawler
 from crawler.store.vasezdravlje import VasezdravljeCrawler
 from crawler.store.vzz import VzzCrawler
 from crawler.store.zadar import ZadarCrawler
+from crawler.store.ljekarna_fett import FettCrawler
 
 logger = logging.getLogger(__name__)
 
@@ -226,6 +227,10 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#440), registered with the
     # adapter file in the same change.
     LjekarnaRijekaCrawler.CHAIN: LjekarnaRijekaCrawler,
+    # Ljekarna Fett price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#450), registered per the
+    # chain census of 2026-12-11 with the adapter file in the same change.
+    FettCrawler.CHAIN: FettCrawler,
     # Ljekarne Vuković price-list adapter
     # (bureksirovic-web/necesrazbojnice-crawler#444), registered per the
     # chain census of 2026-12-11 with the adapter file in the same change.

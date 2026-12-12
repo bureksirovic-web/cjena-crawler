@@ -103,6 +103,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "vukovic": "Ljekarne Vuković",
     "zabac": "Žabac",
     "zadar": "Ljekarna Zadar",
+    "fett": "Ljekarna Fett",
     "zoocity": "ZooCity",
 }
 

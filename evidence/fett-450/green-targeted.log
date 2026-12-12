@@ -1,0 +1,11 @@
+........................................................................ [ 68%]
+.................................                                        [100%]
+=============================== warnings summary ===============================
+tests/test_fett.py::test_main_block_runs
+  <frozen runpy>:130: RuntimeWarning: 'crawler.store.fett' found in sys.modules after import of package 'crawler.store', but prior to execution of 'crawler.store.fett'; this may result in unpredictable behaviour
+
+tests/test_zadar.py::test_main_block_runs
+  <frozen runpy>:130: RuntimeWarning: 'crawler.store.zadar' found in sys.modules after import of package 'crawler.store', but prior to execution of 'crawler.store.zadar'; this may result in unpredictable behaviour
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+105 passed, 2 warnings in 11.38s
