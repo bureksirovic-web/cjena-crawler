@@ -1,0 +1,25 @@
+GREEN run — branch lane/skupnjak-445, tested revision: a5dd5b06346d06f788c6881910787e0f4d95ed2d
+Date: 2026-12-12T01:06:25+01:00
+Commands:
+  uv run pytest tests/test_skupnjak.py -v   (new adapter tests)
+  uv run pytest -q                          (full suite)
+  uv run ruff check / ruff format --check / ty check
+
+=== new adapter tests ===
+tests/test_skupnjak.py::test_malformed_branch_csv_marks_chain_incomplete PASSED [ 87%]
+tests/test_skupnjak.py::test_index_without_recognized_links_marks_chain_incomplete PASSED [ 91%]
+tests/test_skupnjak.py::test_get_all_products_returns_list PASSED        [ 95%]
+tests/test_skupnjak.py::test_example_runner_reports_incomplete_chain_without_crashing PASSED [100%]
+
+============================== 24 passed in 0.39s ==============================
+
+=== lint/type ===
+All checks passed!
+406 files already formatted
+All checks passed!
+
+=== full suite ===
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original
+1 failed, 2901 passed, 470 skipped, 5 warnings in 134.28s (0:02:14)
