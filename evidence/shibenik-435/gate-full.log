@@ -43,17 +43,17 @@ sssssssss.......sssssssssssssssssssss................................... [ 34%]
 ............sss....ssssssssss........................................... [ 77%]
 ......ssssssssssssssssssssss..s.......sssssss..........sssss............ [ 79%]
 ....................................................ssss.ss.ssssssssssss [ 80%]
-ssssssssssssssssss..............................sssssssssssssssssss..... [ 82%]
-.ssssss.s........ssssssss.......sss............s............s.sss....... [ 84%]
-ssssssssssssssssssssss.ssss....ssss...s.s.s.sssssssssssssss.......ss.sss [ 86%]
-ssss...s..ssssssssssssss.sssssssss...................................... [ 88%]
-................................................................ssssssss [ 89%]
-ss.......sssssss........sssssss......................................... [ 91%]
-....................................................................sss. [ 93%]
-ssss.......sssssssss.ssssssssssssssss.....ss............................ [ 95%]
-............................ssssssss.....ssssssssss.ss...........sssssss [ 97%]
-s..sssssssssssssss.......ssss....s...................................... [ 98%]
-..............................................                           [100%]
+ssssssssssssssssss.................................sssssssssssssssssss.. [ 82%]
+....ssssss.s........ssssssss.......sss............s............s.sss.... [ 84%]
+...ssssssssssssssssssssss.ssss....ssss...s.s.s.sssssssssssssss.......ss. [ 86%]
+sssssss...s..ssssssssssssss.sssssssss................................... [ 88%]
+...................................................................sssss [ 89%]
+sssss.......sssssss........sssssss...................................... [ 91%]
+.......................................................................s [ 93%]
+ss.ssss.......sssssssss.ssssssssssssssss.....ss......................... [ 95%]
+...............................ssssssss.....ssssssssss.ss...........ssss [ 96%]
+ssss..sssssssssssssss.......ssss....s................................... [ 98%]
+.................................................                        [100%]
 =============================== warnings summary ===============================
 .venv/lib/python3.13/site-packages/fastapi/testclient.py:1
   /home/tomi/worktrees/necesrazbojnice-crawler/shibenik-435/.venv/lib/python3.13/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
@@ -79,4 +79,4 @@ tests/test_zadar.py::test_main_block_runs
   <frozen runpy>:130: RuntimeWarning: 'crawler.store.zadar' found in sys.modules after import of package 'crawler.store', but prior to execution of 'crawler.store.zadar'; this may result in unpredictable behaviour
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-3535 passed, 471 skipped, 6 warnings in 185.36s (0:03:05)
+3538 passed, 471 skipped, 6 warnings in 183.63s (0:03:03)

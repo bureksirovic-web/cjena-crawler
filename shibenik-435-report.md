@@ -9,7 +9,10 @@ i.e. DVORŽAK #443 merged; the lane was aligned with main before the first commi
 see "Git note" below). Main then moved again (KRIZEVCI #439, `59d98ca6f8d1f9bf9027934ce0380a1e4926feaa`)
 and was merged into the lane the same way siblings do (`git merge main`); both diffs
 are purely additive, the three shared-file conflicts were parallel insertions
-resolved keeping both entries, and all gates were re-run on the merged tree.
+resolved keeping both entries, and all gates were re-run on the merged tree. Main
+moved once more (CAT-8 wholesale #469, `6628036d`); that merge conflicted only in
+CHANGELOG.md, was resolved keeping both entries, and all gates were re-run again
+(merge commit `96436c411188493c8dada4e0d29a76e8815a84eb`; gate logs re-captured in the follow-up commit).
 
 ## What was built
 
@@ -189,7 +192,7 @@ after the first full run (#23, #643 pattern).
 | lint | `uv run ruff check .` | All checks passed | `gate-ruff-check.log` |
 | types | `uv run ty check` | All checks passed | `gate-ty.log` |
 | targeted | `uv run pytest -q tests/test_shibenik.py tests/test_registry.py` | 39 passed | `gate-targeted.log` |
-| full suite | `uv run pytest -q` | **3535 passed, 471 skipped** | `gate-full.log` |
+| full suite | `uv run pytest -q` | **3538 passed, 471 skipped** | `gate-full.log` |
 
 (All gate logs are from the final post-merge tree.)
 
@@ -232,3 +235,9 @@ three conflicts (`crawler/crawl.py`, `crawler/cli/daily.py`,
 `service/chain_categories.py`) were parallel insertions of `krizevci` vs
 `shibenik` entries, resolved keeping both. CHANGELOG.md auto-merged. All six
 gates re-run on the merged tree: green (full suite 3535 passed, 471 skipped).
+
+Main moved once more (CAT-8 wholesale #469, `6628036d`); the PR went CONFLICTING
+against it. Merged with `git merge gh/main`: the only conflict was CHANGELOG.md
+(parallel Unreleased insertions — shibenik #435 vs wholesale #469), resolved
+keeping both entries, shibenik on top. All six gates re-run on that tree and
+green (full suite 3538 passed, 471 skipped); merge commit `96436c411188493c8dada4e0d29a76e8815a84eb`, gate logs re-captured in the follow-up commit.
