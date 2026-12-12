@@ -653,3 +653,69 @@ keep only `refs/heads/ci-gitleaks-scan`):
 ## Blockers
 
 None.
+
+## Round 7 — DNS-rebinding fix (Luna VERDICT FIX on head 176b3aa9, PR cr#473 / #310)
+
+### The finding (verified real by the orchestrator)
+
+`is_fetchable_public_url` approved a hostname if ANY resolved address was
+globally routable (`any(...)`), but the HTTP client connects after the
+guard and may pick ANY address from the same DNS response — a hostile
+resolver could return a public address at guard time and an internal one
+at connect time (DNS-rebinding TOCTOU). The guard gates 5 fetch call
+sites (sitemap URL, sitemap entries, sub-sitemap entries, product URLs,
+image URLs), so a mixed public+private DNS response passed the guard and
+the fetch could hit an internal host.
+
+### The fix (scripts/photo_store_chains.py)
+
+1. **Reject on any non-global answer:** `any(...)` -> `all(...)`; a
+   hostname is approved only when ALL resolved addresses are globally
+   routable (empty DNS result already rejected). The docstring's
+   "Residual gap" paragraph now documents the new behavior.
+2. **Pin the validated address:** on approval the first validated global
+   address is recorded in `_VALIDATED_ADDRESSES`; the new
+   `PinnedIPTransport` (httpx.BaseTransport wrapping httpx.HTTPTransport)
+   rewrites such requests to connect to the validated IP directly, keeping
+   the original `Host` header and TLS SNI (`sni_hostname` extension, which
+   httpcore uses for both SNI and certificate verification) on the
+   original hostname. IPv6 literals are bracketed; ports and userinfo are
+   preserved; unvalidated hosts (incl. IP literals) pass through unchanged.
+   `main()` wires it as the LocatorHttp transport, so every request in the
+   run — content, robots.txt, redirect hops, images — is pinned.
+3. The injectable `resolver` test seam is unchanged; no new Croatian prose
+   strings; `service/basket_opt.py` and `.github/workflows/` untouched.
+
+### Red-first TDD evidence
+
+- RED: `evidence/photo-chains-310/dns-rebind-red.txt` — 5 failed on
+  pre-fix head 176b3aa9 (mixed-response rejection x2, fetch-never-attempted,
+  cache recording, pinned transport; plus the pre-existing mixed-resolver
+  assertion flipped from approved to rejected — the one existing test the
+  stricter rule legitimately changes).
+- GREEN: `evidence/photo-chains-310/dns-rebind-green.txt` — 5 passed after
+  the fix.
+
+New tests (tests/test_photo_store_chains.py):
+`test_mixed_public_private_dns_response_is_rejected`,
+`test_mixed_dns_response_never_fetched`,
+`test_guard_records_validated_address_for_pinning`,
+`test_pinned_transport_connects_to_validated_ip`; the round-5
+`test_dns_failure_rejects_and_resolver_injection` mixed assertion updated
+True -> False (documented in its docstring). All other SSRF-guard tests
+unchanged and passing.
+
+### Checks (all green)
+
+- `uv run --frozen pytest tests/test_photo_store_chains.py -q` -> 45 passed.
+- `uv run --frozen pytest -q` (full suite) -> **3736 passed, 471 skipped,
+  0 failed** (279 s).
+- `uv run --frozen ruff check scripts/photo_store_chains.py
+  tests/test_photo_store_chains.py` -> All checks passed.
+- `uv run --frozen ruff format --check` (owned files) -> already formatted.
+- `uv run --frozen ty check scripts/photo_store_chains.py
+  tests/test_photo_store_chains.py` -> All checks passed.
+
+### Blockers
+
+None.

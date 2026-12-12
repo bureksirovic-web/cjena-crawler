@@ -52,7 +52,10 @@ Network etiquette (binding decisions on #310):
   rejected URLs are skipped + logged, never fetched. The same check
   rides along on the shared LocatorHttp (``url_validator=``), so every
   redirect hop — including hops to internal targets — is validated
-  before it is fetched.
+  before it is fetched. Hostnames are approved only when ALL resolved
+  addresses are global, and approved hostnames are PINNED to their
+  validated IP at connect time (:class:`PinnedIPTransport`), closing the
+  DNS-rebinding TOCTOU (Luna VERDICT FIX, round 7, PR #473).
 
 Safety (issue #388 constraints): writes ONLY under ``--root`` (validated
 outside the repo and /tmp) and ONLY to the staging DB; the SKU-map
@@ -77,7 +80,9 @@ import sys
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
+
+import httpx
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
@@ -240,18 +245,23 @@ def is_fetchable_public_url(url: str, *, resolver=None) -> bool:
       benchmarking, documentation, reserved, unspecified, IPv4-mapped);
     * numeric-only hostnames that are not valid IP literals (e.g.
       ``127.1``): resolver shortcuts can point at internal targets;
-    * plain hostnames whose resolved addresses are ALL non-global (Luna
-      finding, round 5, PR #473): the hostname is resolved with
-      ``socket.getaddrinfo`` (or the injected ``resolver``) and approved
-      only when at least one resolved address is globally routable. A DNS
-      failure resolves to ``[]`` and is therefore a rejection (logged,
-      never a crash).
+    * plain hostnames whose resolved addresses are not ALL globally
+      routable (Luna findings, rounds 5 + 7, PR #473): the hostname is
+      resolved with ``socket.getaddrinfo`` (or the injected ``resolver``)
+      and approved ONLY when every resolved address is globally routable.
+      A DNS failure resolves to ``[]`` and is therefore a rejection
+      (logged, never a crash), and a MIXED public+private response is
+      rejected too: the client could connect to any address in the
+      response (DNS-rebinding TOCTOU), so one non-global address fails the
+      whole hostname.
 
-    Residual gap (documented): DNS rebinding — the resolved addresses are
-    checked BEFORE the request, but the connection itself re-resolves the
-    hostname, so a hostile resolver could return a public address at guard
-    time and an internal one at connect time (TOCTOU). Full mitigation
-    would pin the validated IP at the connection layer; out of scope here.
+    DNS-rebinding mitigation (Luna VERDICT FIX, round 7, PR #473): when a
+    hostname is approved, its first resolved (global) address is recorded
+    in :data:`_VALIDATED_ADDRESSES`, and :class:`PinnedIPTransport` makes
+    the fetch connect to that validated IP directly instead of
+    re-resolving the hostname (Host header and TLS SNI stay on the
+    original hostname). A hostile resolver can no longer swap in an
+    internal address between guard time and connect time.
     The guard runs BEFORE any request: a rejected URL is reported
     (skipped + logged), never fetched. ``resolver`` is injectable for
     tests (``Callable[[str], list[str]] | None``); ``None`` uses real DNS.
@@ -274,11 +284,70 @@ def is_fetchable_public_url(url: str, *, resolver=None) -> bool:
         if _NUMERIC_HOST_RE.fullmatch(host):
             # Numeric-only shortcut (e.g. 127.1): not a valid IP literal.
             return False
-        # Plain hostname: resolve and require at least one globally-routable
-        # address (Luna finding, round 5). DNS failure -> [] -> rejected.
+        # Plain hostname: resolve and require EVERY address to be globally
+        # routable (Luna findings, rounds 5 + 7, PR #473). A mixed
+        # public+private DNS response is rejected: the client could connect
+        # to any address in it (DNS-rebinding TOCTOU). DNS failure -> [] ->
+        # rejected. On approval, record the first validated address so the
+        # fetch pins it instead of re-resolving (PinnedIPTransport).
         resolve = resolver if resolver is not None else _resolve_hostnames
-        return any(_is_global_addr(a) for a in resolve(host))
+        addresses = resolve(host)
+        if not addresses:
+            return False
+        if not all(_is_global_addr(a) for a in addresses):
+            return False
+        _VALIDATED_ADDRESSES[host] = addresses[0]
+        return True
     return addr.is_global
+
+
+#: hostname -> the first validated GLOBAL address recorded at guard time
+#: (Luna VERDICT FIX, DNS-rebinding round 7, PR #473 / #310). A hostname is
+#: recorded only when ALL its resolved addresses are globally routable;
+#: :class:`PinnedIPTransport` then connects to the recorded IP instead of
+#: re-resolving the hostname. Bounded by the number of distinct hosts in a
+#: run; single-threaded script, no locking needed.
+_VALIDATED_ADDRESSES: dict[str, str] = {}
+
+
+class PinnedIPTransport(httpx.BaseTransport):
+    """httpx transport that pins validated hostnames to their IP (Luna
+    VERDICT FIX, DNS rebinding, PR #473 / #310).
+
+    The SSRF guard (:func:`is_fetchable_public_url`) approves a hostname
+    only when ALL its resolved addresses are globally routable and records
+    one of them in :data:`_VALIDATED_ADDRESSES`. This transport rewrites
+    such requests to connect to the validated IP directly, so a hostile
+    resolver cannot swap in an internal address between guard time and
+    connect time (TOCTOU). The original ``Host`` header and TLS SNI
+    (``sni_hostname`` extension, honoured by httpcore for both the SNI
+    value and certificate verification) stay on the original hostname, so
+    the server still sees the right virtual host and the certificate is
+    verified against the hostname, not the IP. Hostnames without a
+    recorded validation (IP literals, unvalidated hosts) pass through
+    unchanged."""
+
+    def __init__(self, inner: httpx.BaseTransport | None = None) -> None:
+        self._inner = inner if inner is not None else httpx.HTTPTransport()
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        host = (urlsplit(str(request.url)).hostname or "").rstrip(".")
+        pinned_ip = _VALIDATED_ADDRESSES.get(host) if host else None
+        if pinned_ip is None:
+            return self._inner.handle_request(request)
+        parts = urlsplit(str(request.url))
+        # IPv6 literals must be bracketed in a URL host component.
+        host_literal = f"[{pinned_ip}]" if ":" in pinned_ip else pinned_ip
+        netloc = f"{host_literal}:{parts.port}" if parts.port else host_literal
+        request.url = httpx.URL(
+            urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+        )
+        # Keep Host (and TLS SNI) on the ORIGINAL hostname: strip userinfo
+        # from the original netloc but preserve its case and port.
+        original_host = parts.netloc.rsplit("@", 1)[-1]
+        request.headers["Host"] = original_host
+        request.extensions["sni_hostname"] = parts.hostname or host
+        return self._inner.handle_request(request)
 
 
 def _report_rejected(url: str, what: str) -> None:
@@ -877,10 +946,14 @@ def main(argv: list[str] | None = None) -> int:
     # guard (Luna FIX, PR #473) rides along: every URL — sitemap entries,
     # product pages, image URLs AND every redirect hop — is checked with
     # is_fetchable_public_url BEFORE any request (LocatorHttp re-validates
-    # each hop; rejected URLs are refused, never fetched).
+    # each hop; rejected URLs are refused, never fetched). The DNS-
+    # rebinding fix (round 7) pins each approved hostname to its validated
+    # IP via PinnedIPTransport: the fetch connects to the address the
+    # guard saw, not to a re-resolved one (Host/SNI stay on the hostname).
     http = LocatorHttp(
         strict_403=True,
         url_validator=is_fetchable_public_url,
+        transport=PinnedIPTransport(),
         log_path=_REPO_ROOT / "evidence" / "photo-chains-310" / "fetch-log.txt",
     )
     store = PhotoStore(root=root, http=http, allow_tmp_root=args.allow_tmp_root)

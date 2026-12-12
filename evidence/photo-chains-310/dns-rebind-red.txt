@@ -1,0 +1,127 @@
+== RED run: DNS-rebinding tests on head 176b3aa9 (pre-fix) ==
+date: 2026-12-12T09:03:05Z  head: 176b3aa9
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+_______________ test_dns_failure_rejects_and_resolver_injection ________________
+
+    def test_dns_failure_rejects_and_resolver_injection():
+        """Luna finding, round 5: a DNS failure is a REJECTION (fail-closed, not
+        a crash), the resolver is injectable, and a host is approved only when
+        ALL resolved addresses are global (round 7 tightened ``any`` -> ``all``
+        for the DNS-rebinding TOCTOU, PR #473)."""
+        from scripts.photo_store_chains import is_fetchable_public_url
+    
+        url = "https://shop.example/product/a"
+        # DNS failure -> [] -> rejected (fail-closed).
+        assert is_fetchable_public_url(url, resolver=lambda host: []) is False
+        # All resolved addresses non-global -> rejected.
+        assert is_fetchable_public_url(url, resolver=lambda host: ["10.0.0.1"]) is False
+        assert (
+            is_fetchable_public_url(url, resolver=lambda host: ["127.0.0.1", "::1"])
+            is False
+        )
+        # Every resolved address global -> approved.
+        assert is_fetchable_public_url(url, resolver=lambda host: ["93.184.216.34"]) is True
+        # Mixed public+private -> REJECTED (DNS-rebinding fix, round 7, PR #473):
+        # the client could connect to ANY address in the response, so a single
+        # non-global address fails the whole hostname.
+>       assert (
+            is_fetchable_public_url(url, resolver=lambda host: ["127.0.0.1", "8.8.8.8"])
+            is False
+        )
+E       AssertionError: assert True is False
+E        +  where True = <function is_fetchable_public_url at 0x7f83acd7c900>('https://shop.example/product/a', resolver=<function test_dns_failure_rejects_and_resolver_injection.<locals>.<lambda> at 0x7f83ad283380>)
+
+tests/test_photo_store_chains.py:1261: AssertionError
+______________ test_mixed_public_private_dns_response_is_rejected ______________
+
+    def test_mixed_public_private_dns_response_is_rejected():
+        """(a) One global + one private address in the SAME DNS response must
+        reject: the HTTP client may connect to the private one even though the
+        guard saw a public answer (DNS-rebinding TOCTOU). Only an ALL-global
+        response is approved."""
+        from scripts.photo_store_chains import is_fetchable_public_url
+    
+        url = "https://shop.example/product/a"
+        # Mixed public+private, either order -> rejected.
+>       assert (
+            is_fetchable_public_url(url, resolver=lambda host: ["8.8.8.8", "127.0.0.1"])
+            is False
+        )
+E       AssertionError: assert True is False
+E        +  where True = <function is_fetchable_public_url at 0x7f83acd7c900>('https://shop.example/product/a', resolver=<function test_mixed_public_private_dns_response_is_rejected.<locals>.<lambda> at 0x7f83ac00a660>)
+
+tests/test_photo_store_chains.py:1285: AssertionError
+____________________ test_mixed_dns_response_never_fetched _____________________
+
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-a1if20z2/test_mixed_dns_response_never_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f83acd2ad50>
+
+    def test_mixed_dns_response_never_fetched(tmp_path, monkeypatch):
+        """(b) A sitemap entry whose hostname resolves to one public + one
+        private address is rejected and NEVER fetched."""
+        from scripts import photo_store_chains as chains
+    
+        def fake_resolve(host):
+            return {"mixed.example": ["8.8.8.8", "192.168.1.5"]}.get(
+                host, ["93.184.216.34"]
+            )
+    
+        monkeypatch.setattr(chains, "_resolve_hostnames", fake_resolve)
+        seen: list[str] = []
+        routes = {
+            "https://www.zoocity.hr/sitemap.xml": (
+                "<urlset><url><loc>https://mixed.example/x</loc></url></urlset>"
+            ),
+        }
+        http = _strict_http(_recording_transport(routes, seen=seen))
+        store = _store(tmp_path, http)
+    
+        result = chains.run_zoocity(
+            http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+        )
+>       assert "https://mixed.example/x" not in seen
+E       AssertionError: assert 'https://mixed.example/x' not in ['https://www.zoocity.hr/robots.txt', 'https://www.zoocity.hr/sitemap.xml', 'https://mixed.example/robots.txt', 'https://mixed.example/x']
+
+tests/test_photo_store_chains.py:1325: AssertionError
+----------------------------- Captured stderr call -----------------------------
+  https://mixed.example/x: fetch failed (https://mixed.example/x: HTTP 404)
+_______________ test_guard_records_validated_address_for_pinning _______________
+
+    def test_guard_records_validated_address_for_pinning():
+        """(c) An approved hostname records its first validated global address
+        for connection-time pinning; a rejected (mixed) hostname records none."""
+        from scripts import photo_store_chains as chains
+    
+>       chains._VALIDATED_ADDRESSES.clear()
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'scripts.photo_store_chains' has no attribute '_VALIDATED_ADDRESSES'
+
+tests/test_photo_store_chains.py:1334: AttributeError
+________________ test_pinned_transport_connects_to_validated_ip ________________
+
+    def test_pinned_transport_connects_to_validated_ip():
+        """(d) PinnedIPTransport rewrites a validated request to connect to the
+        validated IP while keeping the Host header and TLS SNI on the original
+        hostname; unvalidated hosts pass through untouched."""
+        from scripts import photo_store_chains as chains
+    
+        recorded: list[httpx.Request] = []
+    
+        def inner_handler(request: httpx.Request) -> httpx.Response:
+            recorded.append(request)
+            return httpx.Response(200, text="ok")
+    
+>       transport = chains.PinnedIPTransport(inner=httpx.MockTransport(inner_handler))
+                    ^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'scripts.photo_store_chains' has no attribute 'PinnedIPTransport'
+
+tests/test_photo_store_chains.py:1362: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_photo_store_chains.py::test_dns_failure_rejects_and_resolver_injection
+FAILED tests/test_photo_store_chains.py::test_mixed_public_private_dns_response_is_rejected
+FAILED tests/test_photo_store_chains.py::test_mixed_dns_response_never_fetched
+FAILED tests/test_photo_store_chains.py::test_guard_records_validated_address_for_pinning
+FAILED tests/test_photo_store_chains.py::test_pinned_transport_connects_to_validated_ip
+5 failed, 40 deselected in 0.29s
+exit: 1

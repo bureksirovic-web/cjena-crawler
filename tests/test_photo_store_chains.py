@@ -51,6 +51,14 @@ Coverage map (ticket acceptance criteria):
                                      test_hostname_resolving_to_public_ip_is_fetched /
                                      test_dns_failure_rejects_and_resolver_injection /
                                      test_malformed_sitemap_loc_is_skipped
+* SSRF guard round 7 (Luna VERDICT FIX, DNS rebinding, PR #473 / #310): a
+  mixed public+private DNS response is REJECTED (any non-global address
+  fails the hostname) and an approved hostname is PINNED to its validated
+  address at connection time (Host + TLS SNI preserved)
+                                  -> test_mixed_public_private_dns_response_is_rejected /
+                                     test_mixed_dns_response_never_fetched /
+                                     test_guard_records_validated_address_for_pinning /
+                                     test_pinned_transport_connects_to_validated_ip
 * live pages carry NO JSON-LD Product block (Luna finding, PR #473):
   sku + image must come from the live inline shape
                                   -> test_live_fixture_extracts_sku_and_image /
@@ -1231,8 +1239,9 @@ def test_hostname_resolving_to_public_ip_is_fetched(tmp_path, monkeypatch):
 
 def test_dns_failure_rejects_and_resolver_injection():
     """Luna finding, round 5: a DNS failure is a REJECTION (fail-closed, not
-    a crash), the resolver is injectable, and a host is approved only when at
-    least one resolved address is global."""
+    a crash), the resolver is injectable, and a host is approved only when
+    ALL resolved addresses are global (round 7 tightened ``any`` -> ``all``
+    for the DNS-rebinding TOCTOU, PR #473)."""
     from scripts.photo_store_chains import is_fetchable_public_url
 
     url = "https://shop.example/product/a"
@@ -1244,13 +1253,137 @@ def test_dns_failure_rejects_and_resolver_injection():
         is_fetchable_public_url(url, resolver=lambda host: ["127.0.0.1", "::1"])
         is False
     )
-    # At least one global address -> approved.
+    # Every resolved address global -> approved.
     assert is_fetchable_public_url(url, resolver=lambda host: ["93.184.216.34"]) is True
-    # Mixed: one global among non-global -> approved.
+    # Mixed public+private -> REJECTED (DNS-rebinding fix, round 7, PR #473):
+    # the client could connect to ANY address in the response, so a single
+    # non-global address fails the whole hostname.
     assert (
         is_fetchable_public_url(url, resolver=lambda host: ["127.0.0.1", "8.8.8.8"])
+        is False
+    )
+
+
+# ---------------------------------------------------------------------------
+# SSRF guard round 7 (Luna VERDICT FIX, DNS rebinding, PR #473 / #310): a
+# hostname whose DNS response mixes public AND private addresses must be
+# REJECTED (the client could connect to any address in the response —
+# DNS-rebinding TOCTOU), and an approved hostname is PINNED to its validated
+# address at connection time instead of re-resolving.
+# ---------------------------------------------------------------------------
+
+
+def test_mixed_public_private_dns_response_is_rejected():
+    """(a) One global + one private address in the SAME DNS response must
+    reject: the HTTP client may connect to the private one even though the
+    guard saw a public answer (DNS-rebinding TOCTOU). Only an ALL-global
+    response is approved."""
+    from scripts.photo_store_chains import is_fetchable_public_url
+
+    url = "https://shop.example/product/a"
+    # Mixed public+private, either order -> rejected.
+    assert (
+        is_fetchable_public_url(url, resolver=lambda host: ["8.8.8.8", "127.0.0.1"])
+        is False
+    )
+    assert (
+        is_fetchable_public_url(
+            url, resolver=lambda host: ["10.0.0.1", "93.184.216.34"]
+        )
+        is False
+    )
+    # All global -> still approved (no over-blocking).
+    assert (
+        is_fetchable_public_url(url, resolver=lambda host: ["8.8.8.8", "93.184.216.34"])
         is True
     )
+
+
+def test_mixed_dns_response_never_fetched(tmp_path, monkeypatch):
+    """(b) A sitemap entry whose hostname resolves to one public + one
+    private address is rejected and NEVER fetched."""
+    from scripts import photo_store_chains as chains
+
+    def fake_resolve(host):
+        return {"mixed.example": ["8.8.8.8", "192.168.1.5"]}.get(
+            host, ["93.184.216.34"]
+        )
+
+    monkeypatch.setattr(chains, "_resolve_hostnames", fake_resolve)
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://mixed.example/x</loc></url></urlset>"
+        ),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert "https://mixed.example/x" not in seen
+    assert result.stored == 0
+
+
+def test_guard_records_validated_address_for_pinning():
+    """(c) An approved hostname records its first validated global address
+    for connection-time pinning; a rejected (mixed) hostname records none."""
+    from scripts import photo_store_chains as chains
+
+    chains._VALIDATED_ADDRESSES.clear()
+    url = "https://shop.example/product/a"
+    assert (
+        chains.is_fetchable_public_url(url, resolver=lambda host: ["8.8.8.8"]) is True
+    )
+    assert chains._VALIDATED_ADDRESSES["shop.example"] == "8.8.8.8"
+    chains._VALIDATED_ADDRESSES.clear()
+    assert (
+        chains.is_fetchable_public_url(
+            url, resolver=lambda host: ["8.8.8.8", "127.0.0.1"]
+        )
+        is False
+    )
+    assert "shop.example" not in chains._VALIDATED_ADDRESSES
+
+
+def test_pinned_transport_connects_to_validated_ip():
+    """(d) PinnedIPTransport rewrites a validated request to connect to the
+    validated IP while keeping the Host header and TLS SNI on the original
+    hostname; unvalidated hosts pass through untouched."""
+    from scripts import photo_store_chains as chains
+
+    recorded: list[httpx.Request] = []
+
+    def inner_handler(request: httpx.Request) -> httpx.Response:
+        recorded.append(request)
+        return httpx.Response(200, text="ok")
+
+    transport = chains.PinnedIPTransport(inner=httpx.MockTransport(inner_handler))
+    chains._VALIDATED_ADDRESSES.clear()
+    chains._VALIDATED_ADDRESSES["pinned.example"] = "93.184.216.34"
+    chains._VALIDATED_ADDRESSES["v6.example"] = "2001:db8::1"
+
+    client = httpx.Client(transport=transport)
+    client.get("https://pinned.example/x")
+    client.get("https://v6.example:8443/y")
+    client.get("https://other.example/z")  # not validated -> pass-through
+    client.close()
+
+    assert len(recorded) == 3
+    first = recorded[0]
+    assert str(first.url).startswith("https://93.184.216.34/x")
+    assert first.headers["Host"] == "pinned.example"
+    assert first.extensions["sni_hostname"] == "pinned.example"
+
+    second = recorded[1]
+    assert str(second.url).startswith("https://[2001:db8::1]:8443/y")
+    assert second.headers["Host"] == "v6.example:8443"
+    assert second.extensions["sni_hostname"] == "v6.example"
+
+    third = recorded[2]
+    assert str(third.url) == "https://other.example/z"
+    assert "sni_hostname" not in third.extensions
 
 
 def test_malformed_sitemap_loc_is_skipped(tmp_path, capsys):
