@@ -1133,3 +1133,59 @@ def test_ssrf_legitimate_same_host_redirect_still_works(tmp_path):
     assert index.upserts == [(VALID_EAN, "tommy", redir_from, CHAIN_LICENCE)]
     assert redir_to in requested  # the redirect target WAS fetched
     store.close()
+
+
+def test_ssrf_userinfo_and_nondefault_port_rejected():
+    """Luna FIX round 4 (cr#484, finding #1): the SSRF gate must also
+    reject userinfo (``user[:pass]@``) and any non-default port on an
+    approved host — otherwise the crawler connects to an unapproved
+    service on an approved host (krapina/shibenik ``_is_chain_url``
+    pattern). ``:443`` is the default HTTPS port and stays accepted,
+    as does no port at all; a malformed port is rejected."""
+    from scripts import tommy_photos as tp
+
+    approved = tp.APPROVED_HOSTS
+    # Userinfo on an approved host must be rejected.
+    assert not tp._is_approved_url("https://user@www.tommy.hr/a.jpg", approved)
+    assert not tp._is_approved_url("https://user:pass@www.tommy.hr/a.jpg", approved)
+    assert not tp._is_approved_url("https://user:pass@spiza.tommy.hr/m/a.jpg", approved)
+    # Non-default ports must be rejected.
+    assert not tp._is_approved_url("https://www.tommy.hr:8080/a.jpg", approved)
+    assert not tp._is_approved_url("https://spiza.tommy.hr:8443/m/a.jpg", approved)
+    # A malformed port is not the default port: rejected.
+    assert not tp._is_approved_url("https://www.tommy.hr:abc/a.jpg", approved)
+    # Positive legs: the default HTTPS port and no port stay accepted.
+    assert tp._is_approved_url("https://www.tommy.hr:443/a.jpg", approved)
+    assert tp._is_approved_url("https://www.tommy.hr/a.jpg", approved)
+
+
+def test_ssrf_userinfo_and_port_images_rejected(tmp_path):
+    """End-to-end through the gate: an ``image`` URL on an approved
+    Tommy host carrying userinfo or a non-default port is rejected and
+    NEVER fetched — no download, no staging row (the bad URLs are
+    served here, so a regression that removed the check would fetch
+    and store them, failing the assertions below)."""
+    from scripts import tommy_photos
+
+    bad_urls = [
+        "https://www.tommy.hr:8080/evil.jpg",  # non-default port
+        "https://user:pass@www.tommy.hr/evil2.jpg",  # userinfo
+    ]
+    for i, bad in enumerate(bad_urls):
+        requested: list[str] = []
+        page_url = f"https://www.tommy.hr/proizvodi/ssrfport{i}"
+        payload = f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":"{bad}"}}'
+        http = _ssrf_http(
+            requested, {page_url: _page_with_jsonld(payload)}, {bad: _jpeg_bytes()}
+        )
+        store = PhotoStore(
+            root=tmp_path / f"ssrfport{i}", http=http, allow_tmp_root=True
+        )
+        index = _RecordingIndex()
+        counters = tommy_photos.crawl(http, store, [page_url], index=index)
+        assert counters.pages == 1
+        assert counters.stored == 0
+        assert counters.store_errors == 1  # rejected, counted apart
+        assert index.upserts == []
+        assert bad not in requested  # never fetched, not even robots.txt
+        store.close()

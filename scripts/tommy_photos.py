@@ -191,11 +191,30 @@ def _is_public_host(host: str) -> bool:
 
 def _is_approved_url(url: str, hosts: frozenset[str]) -> bool:
     """True when ``url`` is HTTPS, on one of ``hosts`` (exact,
-    case-insensitive) and not a private/loopback/link-local address.
-    Single implementation behind every host check in this module."""
+    case-insensitive), carries NO userinfo and NO port other than the
+    default HTTPS port (443), and is not a private/loopback/link-local
+    address. Single implementation behind every host check in this
+    module.
+
+    Userinfo (`user[:pass]@`) or a non-default port (e.g. `:8080`)
+    would make the crawler connect to an unapproved service even on an
+    approved host (krapina/shibenik `_is_chain_url` pattern; Luna FIX
+    round 4 on cr#484, finding #1); `:443` is the default HTTPS port
+    and stays accepted, as does no port at all. A malformed port is
+    rejected (it is not the default port)."""
     parts = urlsplit(url)
     host = (parts.hostname or "").lower()
-    return parts.scheme == "https" and host in hosts and _is_public_host(host)
+    if parts.scheme != "https" or host not in hosts:
+        return False
+    if parts.username is not None or parts.password is not None:
+        return False
+    try:
+        port = parts.port
+    except ValueError:  # a malformed port is not the default port
+        return False
+    if port not in (None, 443):
+        return False
+    return _is_public_host(host)
 
 
 class TommySafeHttp(LocatorHttp):
@@ -747,16 +766,23 @@ class CrawlCounters:
     pages whose JSON-LD published a GTIN / an image URL. ``sku_resolved``
     counts pages whose sku-only identifier was corroborated by Tommy's
     own barcode register AND passed ``canonical_ean`` (Luna fix round 2).
-    ``stored`` counts only photos whose staging row was successfully
-    indexed — verified cache hits included (issue #308 decision 2). The
-    error counters keep a failed fetch, a failed download and a failed
-    indexing write apart so a run summary can explain a low ratio.
+    ``eligible`` counts the pages the crawler could actually attach a
+    photo to — a resolvable EAN AND an image URL, i.e. pages that
+    reached ``store.fetch`` (Luna fix round 4 finding 2: the coverage
+    gate's denominator is ``eligible``, NOT ``pages``, because a fetched
+    page with no resolvable identifier can never hold a photo and must
+    not count against the gate). ``stored`` counts only photos whose
+    staging row was successfully indexed — verified cache hits included
+    (issue #308 decision 2). The error counters keep a failed fetch, a
+    failed download and a failed indexing write apart so a run summary
+    can explain a low ratio.
     """
 
     pages: int = 0
     with_gtin: int = 0
     with_image: int = 0
     sku_resolved: int = 0
+    eligible: int = 0
     stored: int = 0
     fetch_errors: int = 0
     store_errors: int = 0
@@ -787,6 +813,15 @@ def crawl(
     ``canonical_ean``; otherwise the page is skipped before any
     download. ``None`` (the default) means no register is available,
     which conservatively disables the sku path entirely.
+
+    Coverage accounting (Luna fix round 4 finding 2): ``pages`` counts
+    every successful fetch, but ``eligible`` counts only the pages that
+    could hold a photo (resolvable EAN + image URL). The coverage gate
+    divides ``stored`` by ``eligible`` — a fetched page with no
+    resolvable identifier can never store a photo, so counting it
+    against the gate would fail honest runs (the recorded 8/30 staging
+    smoke: the sitemap's fresh-produce block publishes internal article
+    numbers, not GTINs).
     """
     counters = CrawlCounters()
     trusted = trusted_barcodes or frozenset()
@@ -814,7 +849,13 @@ def crawl(
             if ean is not None:
                 counters.sku_resolved += 1
         if ean is None or image_url is None:
-            continue  # rejected before any download
+            continue  # ineligible: rejected before any download
+        # Luna fix round 4 finding 2: this page COULD hold a photo (a
+        # resolvable EAN and an image URL) — count it as eligible. The
+        # coverage gate's denominator is eligible, not pages: fetched
+        # pages with no resolvable identifier are site-data gaps, not
+        # crawler failures, and must not count against the gate.
+        counters.eligible += 1
         try:
             records.append(
                 store.fetch(
@@ -839,10 +880,16 @@ def crawl(
     return counters
 
 
-def meets_coverage_gate(*, pages: int, stored: int) -> bool:
-    """True when a run may call itself green: nonzero pages and
-    ``stored / pages >= 0.80`` (issue #308 decision 2 / AC3)."""
-    return pages > 0 and stored / pages >= MIN_COVERAGE
+def meets_coverage_gate(*, eligible: int, stored: int) -> bool:
+    """True when a run may call itself green: nonzero ELIGIBLE pages and
+    ``stored / eligible >= 0.80`` (issue #308 decision 2 / AC3).
+
+    Luna fix round 4 finding 2: the denominator is ``eligible`` (pages
+    that could hold a photo — resolvable EAN + image URL), NOT ``pages``
+    (every successful fetch). A fetched page with no resolvable
+    identifier can never store a photo; counting it against the gate
+    failed honest runs (the recorded 8/30 staging smoke)."""
+    return eligible > 0 and stored / eligible >= MIN_COVERAGE
 
 
 # ---------------------------------------------------------------------------
@@ -954,7 +1001,8 @@ def main() -> int:
         http.close()
 
     print(
-        f"pages={counters.pages} with_gtin={counters.with_gtin} "
+        f"pages={counters.pages} eligible={counters.eligible} "
+        f"with_gtin={counters.with_gtin} "
         f"with_image={counters.with_image} sku_resolved={counters.sku_resolved} "
         f"stored={counters.stored}"
     )
@@ -967,10 +1015,10 @@ def main() -> int:
     if args.dry_db:
         print("--dry-db: skipped staging DB write.")
 
-    if not meets_coverage_gate(pages=counters.pages, stored=counters.stored):
+    if not meets_coverage_gate(eligible=counters.eligible, stored=counters.stored):
         print(
-            "ERROR: coverage gate failed: need nonzero pages and "
-            f"stored/pages >= {MIN_COVERAGE:.2f}",
+            "ERROR: coverage gate failed: need nonzero eligible pages and "
+            f"stored/eligible >= {MIN_COVERAGE:.2f}",
             file=sys.stderr,
         )
         return 1

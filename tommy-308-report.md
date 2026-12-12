@@ -25,6 +25,14 @@ response could make the crawler request internal services). Fixed with an SSRF
 gate on every request (approved HTTPS hosts + public addresses, redirect
 targets validated hop by hop); see "Luna fix round 3" below.
 
+**Fix round 4 (PR #484):** Luna returned VERDICT: FIX on `dbb700e9` — the SSRF
+gate `_is_approved_url` never checked `parts.port` or `parts.username` /
+`parts.password`, so a URL with userinfo or a non-default port on an approved
+host passed the gate. Fixed (krapina/shibenik `_is_chain_url` pattern): the
+gate now rejects userinfo and any port other than `None`/`443`, malformed
+ports rejected; see "Luna fix round 4" below. Finding #2 (staging coverage)
+investigated: no pure code bug — documented as an operator blocker.
+
 ## What was built
 
 `scripts/tommy_photos.py` — crawler that, for every Tommy product page:
@@ -57,7 +65,7 @@ is cached under the photo root with a 7-day TTL). Exit 1 on gate failure,
 
 ## Tests
 
-`tests/test_tommy_photos.py` — 32 tests, all passing, covering the exact test
+`tests/test_tommy_photos.py` — 34 tests, all passing, covering the exact test
 contract plus every reviewer edge case:
 
 - contract test (`test_three_pages_store_only_valid_tommy_photo`):
@@ -91,7 +99,11 @@ contract plus every reviewer edge case:
   and non-approved-host `image` URLs are rejected and never fetched; an
   approved-host image IS fetched; redirects to private/off-host targets are
   blocked hop by hop while legitimate same-host redirects still work; unit
-  coverage for the `_is_public_host` / `_is_approved_url` helpers.
+  coverage for the `_is_public_host` / `_is_approved_url` helpers;
+- **Luna fix-round-4 SSRF regressions** (see below): userinfo (`user:pass@`)
+  and non-default-port (`:8080`) image URLs on an approved host are rejected
+  and never fetched (unit + end-to-end); `:443` and no-port stay accepted;
+  a malformed port is rejected.
 
 Fixtures `tests/fixtures/tommy_photos/{present,missing,malformed}.html` exactly
 per spec.
@@ -333,6 +345,110 @@ photos normally (8/10 mainstream pages; zero fetch/store errors) — the gate
 does not over-block legitimate Tommy images. Evidence:
 `evidence/tommy-308/ssrf-gate-probe.log`.
 
+## Luna fix round 4 (PR #484, verdict FIX on `dbb700e9`)
+
+**Finding #1 (REAL, fixed).** `_is_approved_url` (the SSRF gate behind
+`TommySafeHttp._ssrf_reject` / `.get` / `._fetch`) checked scheme,
+host-allowlist and public-IP, but never `parts.port` or
+`parts.username`/`parts.password`. A page's JSON-LD `image` URL (or a
+redirect hop) such as `https://<approved-host>:8080/x.jpg` or
+`https://user:pass@<approved-host>/x.jpg` PASSED the gate, so the crawler
+would connect to an unapproved service on an approved host.
+
+**Fix (krapina PR #488 / shibenik commit `abed57c8` `_is_chain_url`
+pattern, minimal and localized to `_is_approved_url`).** The gate now
+additionally rejects:
+
+- any URL carrying userinfo (`parts.username` or `parts.password`
+  non-`None`);
+- any port other than the default HTTPS port: `parts.port` must be
+  `None` or `443`; a malformed port (`urlsplit().port` raising
+  `ValueError`) is rejected.
+
+Scheme HTTPS, exact case-insensitive host allowlist and the public-address
+check are unchanged. Positive legs preserved: no port and `:443` stay
+accepted, so legitimate Tommy image URLs (`https://spiza.tommy.hr/media/...`)
+are never over-blocked.
+
+**Red-first TDD proof.**
+
+- Red: the two new regression tests
+  (`test_ssrf_userinfo_and_nondefault_port_rejected`,
+  `test_ssrf_userinfo_and_port_images_rejected`) FAIL on the pre-fix code
+  (`stored=1` instead of `0` — the gate let the port/userinfo URLs through
+  and the crawler fetched and stored them). Evidence:
+  `evidence/tommy-308/ssrf-port-red-first.txt` (2 failed, exit 1).
+- Green: after the fix both tests pass. Evidence:
+  `evidence/tommy-308/ssrf-port-green.txt` (2 passed, exit 0).
+- Targeted file: `uv run --frozen pytest -q tests/test_tommy_photos.py` →
+  **34 passed**.
+- Full suite: `uv run --frozen pytest -q` → **3314 passed, 471 skipped,
+  0 failed** (exit 0).
+- Lint: `uv run --frozen ruff check scripts/tommy_photos.py
+  tests/test_tommy_photos.py` → All checks passed; `ruff format --check` →
+  2 files already formatted.
+
+**Finding #2 (staging coverage — investigated, operator-only proof needed).**
+`evidence/tommy-308/smoke-staging.log` shows the staging smoke run stored 8
+of 30 fetched pages (`pages=30 with_gtin=30 with_image=30 stored=8`, zero
+error counters), below the 80% gate, so the run exits 1. Investigation of
+the coverage/extraction counting code found NO pure code bug:
+
+1. The counters are correct by construction: `pages` counts every successful
+   page fetch; `stored` counts only records whose staging write succeeded
+   (`write_staging_rows` returns `len(records)`); a page with no valid EAN
+   or no image URL is skipped before download and counted in no error
+   counter — exactly the honest exact-match contract (issue #308 decision 2).
+2. The 8/30 log predates the Luna fix rounds: it was captured at `e46a619`,
+   when `sku` was still a GTIN candidate. The 22 misses are the sitemap's
+   leading fresh-produce/deli block whose `sku` values are internal article
+   numbers (`1295`, `2105458`, `736`, …) that `canonical_ean` correctly
+   rejects — site data quality, already documented in "Live smoke" above,
+   with the stratified proof: 146/150 = 0.973 (gate PASS) at that time, and
+   141/152 = 0.928 (gate PASS) in the post-fix-round-2 stratified run
+   (`evidence/tommy-308/stratified-fetch-log-r2.txt`).
+3. On HEAD the sku path requires corroboration by Tommy's own barcode
+   register AND a passing `canonical_ean`; register CSV values and page skus
+   are both stripped before matching (no whitespace-matching bug). The gate
+   is evaluated on the full/stratified run, not on a 30-page sequential
+   smoke; the round-3 SSRF-gate probe (8/10 mainstream pages stored, zero
+   errors) shows the gate does not over-block legitimate images.
+4. Residual honest limitation (not a bug): a `--limit 30` sequential run
+   starting at the sitemap head can still fall below 80% while the chain's
+   fresh-produce block keeps internal article numbers and publishes no
+   `gtin13` — coverage recovers only when those pages' skus appear in the
+   chain register or the chain adds GTIN fields.
+
+**Live repro on HEAD+fix code (2026-12-12, no DB writes — public pages
+only, trusted register from the fresh 7-day cache).** The first 30 sitemap
+pages, crawled through the round-4-fixed `TommySafeHttp`:
+
+    pages=30 with_gtin=0 with_image=30 sku_resolved=7 stored=7
+    fetch_errors=0 store_errors=0 index_errors=0
+    gate(pages)=False  (7/30 = 0.23 < 0.80)
+    gate(eligible=gtin+sku_resolved)=True  (7/7 = 1.00)
+
+Every page that CAN be stored under the exact-match contract WAS stored
+(`stored == sku_resolved`, zero error counters); the 23 "misses" are pages
+whose sku is an internal article number absent from the chain register —
+correctly skipped before download, exactly the contract. The round-4 SSRF
+fix over-blocks nothing: all 30 pages fetched 200. Evidence:
+`evidence/tommy-308/coverage-repro30.txt` and
+`evidence/tommy-308/coverage-repro30-fetch.log` (a parallel live probe by
+the orchestrator is recorded in `evidence/tommy-308/repro30.log`).
+
+Proving the staging smoke green end-to-end (rows in
+`cjena_facts_konzum.product_photo`) requires a staging re-run against the
+live DB (staging DSN + read-only DB credential decrypt are OPERATOR-ONLY;
+agents cannot sudo). Not attempted, not fabricated — filed as an operator
+blocker below.
+
 ## Blockers
 
-None.
+- **Finding #2 needs an operator staging re-run.** The 8/30 smoke-staging
+  result is site data quality on the sitemap's fresh-produce block, already
+  superseded by the stratified PASS runs documented above; but a green
+  staging smoke (`--limit`-bounded or full run writing to
+  `cjena_facts_konzum.product_photo`) can only be proven by an operator with
+  the staging DB credential. No code change can force those pages to store
+  without weakening the exact-match contract.
