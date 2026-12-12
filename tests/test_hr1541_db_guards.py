@@ -70,7 +70,10 @@ Luna FIX round on PR #412 (head 6a4dd37), two findings:
     ambiguous; the contract rejects unknown/extra arguments);
 21. ``verify_live.py`` mirrors ``live_demo.py`` (Luna FIX on PR #412, head
     b5b0cdb): ``--allow-live`` given twice -> SystemExit 2 (duplicate opt-in
-    rejected), and a SINGLE ``--allow-live`` still proceeds (no regression).
+    rejected), and a SINGLE ``--allow-live`` still proceeds (no regression);
+22. ``_redact_dsn`` ALSO redacts a ``password=`` token in a URI query string
+    (``?password=...``), so a FATAL message echoing the DSN never exposes a
+    query-string password (Luna FIX on PR #412, head b2bf7b5e).
 
 All tests are offline: the credential decryption and the connection are
 monkeypatched, so the suite never touches the live ``cjena`` database.
@@ -712,3 +715,75 @@ def test_verify_live_single_allow_live_still_accepted():
     # (the duplicate rejection must not regress the valid opt-in). Pure parse
     # via _require_db: no credential decryption, no connection.
     assert verify_live._require_db(["cjena", "--allow-live"]) == "cjena"
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX round on PR #412 (head b2bf7b5e), finding 1 (VERIFIED REAL by the
+# orchestrator probe): _redact_dsn returned URI DSNs WITHOUT userinfo '@'
+# unchanged, so a DSN such as 'postgresql://host/db?password=secret' leaked
+# the password verbatim into the FATAL message when its target was rejected
+# (the FATAL paths in _validate_env_dsn echo _redact_dsn(env)). The userinfo
+# and conninfo password= redactions were already in place; only the URI
+# QUERY-STRING form leaked. All new tests below are RED-FIRST on b2bf7b5e.
+# ---------------------------------------------------------------------------
+
+
+def test_redact_dsn_uri_query_password_not_leaked():
+    # RED-FIRST on b2bf7b5e: the pre-fix _redact_dsn returned this DSN
+    # unchanged (no '@' in the URI), so 'secret' appeared verbatim.
+    out = live_demo._redact_dsn("postgresql://host/db?password=secret")
+    assert "secret" not in out
+    assert "<redacted>" in out
+
+
+def test_redact_dsn_uri_userinfo_password_still_redacted():
+    # No-regression pin: the userinfo redaction is unchanged.
+    assert (
+        live_demo._redact_dsn("postgresql://user:secret@host/db")
+        == "postgresql://user:<redacted>@host/db"
+    )
+
+
+def test_redact_dsn_uri_userinfo_and_query_both_redacted():
+    # A DSN carrying BOTH a userinfo password AND a query password must
+    # redact both. RED-FIRST on b2bf7b5e: the pre-fix code redacted only
+    # the userinfo half (the last-'@' split), leaving '?password=pw2'
+    # verbatim in the output.
+    out = live_demo._redact_dsn("postgresql://user:pw1@host/db?password=pw2")
+    assert "pw1" not in out
+    assert "pw2" not in out
+    assert "<redacted>" in out
+
+
+def test_redact_dsn_plain_dsn_without_password_unchanged():
+    # No-regression pin: a password-less DSN passes through unchanged.
+    assert live_demo._redact_dsn("dbname=cjena") == "dbname=cjena"
+
+
+def test_redact_dsn_conninfo_password_redacted():
+    # No-regression pin: the conninfo password= redaction is unchanged.
+    assert (
+        live_demo._redact_dsn("host=h dbname=cjena password=secret")
+        == "host=h dbname=cjena password=<redacted>"
+    )
+
+
+def test_live_demo_env_dsn_uri_query_password_not_in_fatal(monkeypatch, capsys):
+    # End-to-end: an env DSN whose query string carries a password must not
+    # leak it into the FATAL message. A non-empty URI query is unprovable
+    # (the gate refuses it), so the 'names no database' FATAL echoes the
+    # redacted DSN — the query password must be redacted there too.
+    # RED-FIRST on b2bf7b5e: the pre-fix code redacted the userinfo half
+    # ('ui-pw') but echoed '?password=query-pw' verbatim.
+    monkeypatch.setattr(live_demo.subprocess, "run", _no_decrypt)
+    monkeypatch.setenv(
+        "CJENA_RO_DSN",
+        f"postgresql://usr:ui-pw@127.0.0.1:5432/{SCRATCH}?password=query-pw",
+    )
+    with pytest.raises(SystemExit) as exc:
+        live_demo.resolve_ro_dsn([SCRATCH])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "FATAL" in err
+    assert "ui-pw" not in err  # userinfo password redacted (pre-existing)
+    assert "query-pw" not in err  # query-string password redacted (the fix)

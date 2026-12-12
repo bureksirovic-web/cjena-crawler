@@ -134,18 +134,34 @@ def _redact_dsn(dsn: str) -> str:
     """Hide the password so a DSN is safe to put in a FATAL message.
 
     Mirrors the redaction approach in evidence/adapter-emmezeta/scratch-import.py
-    (userinfo -> ``user:<redacted>@host``), hardened two ways: the host part
-    is split on the LAST ``@`` (the password itself may contain one), and a
-    conninfo ``password=`` token is redacted too.
+    (userinfo -> ``user:<redacted>@host``), hardened three ways: the host part
+    is split on the LAST ``@`` (the password itself may contain one), a
+    conninfo ``password=`` token is redacted too, and — Luna FIX round on PR
+    #412 (head b2bf7b5e) — a ``password=`` token in a URI QUERY STRING
+    (``?password=...``) is redacted as well. The query string is split off at
+    the FIRST ``?`` before the userinfo redaction, so an ``@`` inside a query
+    password can no longer pollute the last-``@`` split; the same
+    ``password=`` redaction then applies to the query portion.
     """
+    _pw_token = r"password=(?:'[^']*'|[^ ]+)"
     if "://" in dsn:
         scheme, rest = dsn.split("://", 1)
-        if "@" in rest:
-            creds, host = rest.rsplit("@", 1)
+        # Split off the query string FIRST: userinfo lives in the authority
+        # (before the first '/'), and a query may contain '@' (e.g. a
+        # password carrying one), which would break the last-'@' split.
+        base, qsep, query = rest.partition("?")
+        if "@" in base:
+            creds, host = base.rsplit("@", 1)
             user = creds.split(":", 1)[0]
-            return f"{scheme}://{user}:<redacted>@{host}"
-        return dsn
-    return re.sub(r"password=(?:'[^']*'|[^ ]+)", "password=<redacted>", dsn)
+            base = f"{user}:<redacted>@{host}"
+        out = f"{scheme}://{base}"
+        if qsep:
+            # Redact a password in the query string too (conservative: the
+            # same token pattern as the conninfo redaction; over-redacting
+            # is the safe direction).
+            out += "?" + re.sub(_pw_token, "password=<redacted>", query)
+        return out
+    return re.sub(_pw_token, "password=<redacted>", dsn)
 
 
 def _conninfo_dbname(dsn: str) -> str | None:
