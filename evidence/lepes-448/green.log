@@ -1,0 +1,55 @@
+git rev-parse HEAD: 5127d8fee3cdbd6f0bf6b3a0da2f7b5e3e658e27
+branch: lane/lepes-448
+date: 2026-12-12T01:46:22+01:00
+
+=== uv run pytest tests/test_lepes.py -v ===
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/necesrazbojnice-crawler/lepes-448
+configfile: pyproject.toml
+plugins: anyio-4.14.2, platformdirs-4.14.9
+collecting ... collected 27 items
+
+tests/test_lepes.py::test_chain_and_index_url PASSED                     [  3%]
+tests/test_lepes.py::test_politeness_and_invalid_gtin_handling PASSED    [  7%]
+tests/test_lepes.py::test_lepes_sample_preserves_sku_and_anchor_price PASSED [ 11%]
+tests/test_lepes.py::test_sample_file_parses_to_the_two_complete_rows PASSED [ 14%]
+tests/test_lepes.py::test_valid_ean_barkod_preferred_over_barkod PASSED  [ 18%]
+tests/test_lepes.py::test_valid_barkod_used_when_ean_barkod_empty PASSED [ 22%]
+tests/test_lepes.py::test_invalid_ean_barkod_falls_back_to_valid_barkod PASSED [ 25%]
+tests/test_lepes.py::test_no_valid_barcode_synthesizes_chain_code PASSED [ 29%]
+tests/test_lepes.py::test_zero_price_row_is_skipped PASSED               [ 33%]
+tests/test_lepes.py::test_missing_or_malformed_price_is_rejected_with_a_warning PASSED [ 37%]
+tests/test_lepes.py::test_get_index_page_selects_latest_roba_file_per_branch PASSED [ 40%]
+tests/test_lepes.py::test_get_index_page_ignores_files_published_after_the_date PASSED [ 44%]
+tests/test_lepes.py::test_get_index_page_without_recognized_links_raises PASSED [ 48%]
+tests/test_lepes.py::test_get_index_downloads_the_cjenik_page PASSED     [ 51%]
+tests/test_lepes.py::test_iter_stores_yields_one_store_per_branch_with_provenance PASSED [ 55%]
+tests/test_lepes.py::test_failed_branch_download_marks_chain_incomplete PASSED [ 59%]
+tests/test_lepes.py::test_malformed_branch_file_marks_chain_incomplete PASSED [ 62%]
+tests/test_lepes.py::test_index_without_goods_lists_marks_chain_incomplete PASSED [ 66%]
+tests/test_lepes.py::test_robots_disallow_blocks_the_fetch PASSED        [ 70%]
+tests/test_lepes.py::test_robots_404_allows_everything PASSED            [ 74%]
+tests/test_lepes.py::test_robots_500_fails_closed PASSED                 [ 77%]
+tests/test_lepes.py::test_robots_403_fails_closed PASSED                 [ 81%]
+tests/test_lepes.py::test_robots_network_error_fails_closed PASSED       [ 85%]
+tests/test_lepes.py::test_robots_is_fetched_once_per_host PASSED         [ 88%]
+tests/test_lepes.py::test_registered_in_crawlers PASSED                  [ 92%]
+tests/test_lepes.py::test_display_name_and_category PASSED               [ 96%]
+tests/test_lepes.py::test_daily_expected_entry_exists PASSED             [100%]
+
+============================== 27 passed in 0.46s ==============================
+
+=== uv run ruff check (repo) ===
+All checks passed!
+
+=== uv run ruff format --check (repo) ===
+406 files already formatted
+
+=== uv run ty check ===
+All checks passed!
+
+=== uv run pytest -q (full suite) ===
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original
+1 failed, 2904 passed, 470 skipped, 5 warnings in 176.24s (0:02:56)
