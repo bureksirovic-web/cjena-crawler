@@ -1,0 +1,9 @@
+# GREEN after fix (head of lane/wholesale-469, post-fix service/search_groups.py)
+# Command: uv run pytest tests/test_search_groups_410.py -q
+# Result: 32 passed
+................................                                         [100%]
+32 passed in 0.41s
+
+# Linters on touched files (service/search_groups.py, tests/test_search_groups_410.py):
+All checks passed!
+2 files already formatted
