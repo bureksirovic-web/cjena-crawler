@@ -1,0 +1,39 @@
+Ljekarna Krapinsko-zagorske županije (krapina) full-chain counts, measured 2026-12-12 on the live site
+Command: crawl_chain('krapina', datetime.date(2026, 12, 12), /tmp/krapina-441-scratch)
+CrawlResult(elapsed_time=15.179331064224243, n_stores=6, n_products=14859, n_prices=42190)
+CSV row counts (excluding headers): stores 6, products 14859, prices 42190
+
+All 6 branch ROBA files for the newest published date (2026-12-11) downloaded and
+parsed, exit 0, 0 failed downloads, 0 blocked. products counts distinct product_id
+(14,859) since ChainWriter dedupes by product_id.
+
+Per-file data rows (measured live 2026-12-12, one request per file at 2 s spacing):
+   5074  29674792830_DESINIC_TABORGRADSKA-8_007_ROBA_001_20261211_1428.CSV
+   6267  29674792830_HUM-NA-SUTLI_HUM-NA-SUTLI-172-1-HUM-NA-SUTLI_004_ROBA_001_20261211_1428.CSV
+   8232  29674792830_KRAPINA_MAGISTRATSKA-11-KRAPINA_002_ROBA_001_20261211_1428.CSV
+   3486  29674792830_KRAPINSKE-TOPLICE_ANTUNA-MIHANOVICA-3D-49217-KRAPINSKE-TOPLICE_006_ROBA_001_20261211_1428.CSV
+   7528  29674792830_SV-KRIZ-ZACRETJE_TRG-DR-LEMBERGERA-1-SV-KRIZ-ZACRETJE_005_ROBA_001_20261211_1428.CSV
+  11604  29674792830_ZABOK_M-GUPCA-63-49210-ZABOK_001_ROBA_001_20261211_1428.CSV
+  TOTAL  42191 raw data rows
+
+Reconciliation: 42,191 raw data rows − 1 row rejected by keep_row = 42,190 price
+rows. The single rejected row is a genuine 0.00 "not for sale" row published by the
+chain (ZABOK file): "IGLE MEDFINE PLUS 32G 4MM A100 €€", sifra C010626,
+maloprodajna_cijena 0.00. It is not a parse failure; the zero-price skip (the
+Skupnjak/Čakovec pattern) drops it before parsing, so it never reaches the parser.
+No other row is dropped: every remaining row carries a valid positive price.
+
+The census (2026-12-11) lists 6 pharmacy rows for the chain in Desinić, Hum na
+Sutli, Krapina, Sveti Križ Začretje and Zabok. The live index publishes 6
+locations; the sixth (Krapinske Toplice, Antuna Mihanovića 3d) is not among the
+census towns, and all 6 published locations are crawled (whatever the index
+publishes is the chain's own price data).
+
+HTTP measurements (2026-12-12, browser-free crawler User-Agent):
+- https://ljekarna-kzz.hr/robots.txt -> 200 (YOAST block; Disallow empty, i.e. allow all)
+- https://ljekarna-kzz.hr/cijene/ -> 200 (index; 6 current-date branch links + archives)
+- all 6 branch CSV files -> 200 (the 2026-12-11 lists)
+
+Data clearance: public price-list data (NN 132/2026), class public, ruling owner
+Tomi 11.12 (census request). No client/member/price-sensitive numbers beyond the
+publicly published price lists.
