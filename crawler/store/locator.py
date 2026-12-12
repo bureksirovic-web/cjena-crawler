@@ -35,7 +35,13 @@ Every request goes through :class:`LocatorHttp`, which enforces, per host:
 * OPT-IN SSRF guard (``LocatorHttp(url_validator=...)``, Luna FIX PR
   #473): every URL about to be requested — the initial one and every
   redirect hop alike — is validated BEFORE any network request; a URL the
-  validator rejects is refused (LocatorBlocked) and never fetched,
+  validator rejects is refused (LocatorBlocked) and never fetched.
+  STRICT mode (``strict_403=True``) routes through the ONE consolidated
+  fetch guard BY DEFAULT (STOP-rule ruling, issue #310 / PR #473): the
+  validator defaults to :func:`is_fetchable_public_url` and the transport
+  to :class:`PinnedIPTransport` — there are no per-crawler ad-hoc URL
+  checks; see the guard contract in the "consolidated fetch guard"
+  section below.
 * ``robots.txt`` failures fail closed (RFC 9309): 4xx except 429 is
   treated as "no rules" (allow all), while 429, 5xx and network errors
   disallow everything for that host,
@@ -57,16 +63,18 @@ never touches a live site.
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import re
+import socket
 import time
 import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx
@@ -110,6 +118,238 @@ class LocatorBlocked(LocatorError):
     def __init__(self, message: str, status_code: int | None = None):
         super().__init__(message)
         self.status_code = status_code
+
+
+class UnapprovedHostError(LocatorError):
+    """A URL's host is not an approved public host (fetch guard)."""
+
+
+# ---------------------------------------------------------------------------
+# Consolidated fetch guard (STOP-rule ruling, issue #310 / PR #473)
+# ---------------------------------------------------------------------------
+#
+# ONE shared pinned-transport helper that ALL crawl fetch paths route
+# through (scripts/photo_store_chains.py + LocatorHttp strict-403 mode).
+# No per-crawler ad-hoc URL checks. The guard's complete contract, all
+# enforced BEFORE any socket is opened:
+#
+# 1. Resolve ALL A/AAAA records; reject the URL if ANY resolved address is
+#    non-global (private, loopback, link-local, CGNAT 100.64/16). Fail-
+#    closed on ambiguity (some-public-some-private is rejected).
+# 2. Pin the validated IP for the connection (connect to the pinned IP,
+#    not a re-resolved hostname) so DNS cannot change between validation
+#    and fetch (DNS rebinding).
+# 3. Port: must parse as an integer in 1..65535; reject nonnumeric /
+#    out-of-range ports in the guard — never let parts.port raise at
+#    connect time.
+# 4. Normalize the hostname for any blocking/caching key: lowercase,
+#    IDN/punycode-normalized, default port stripped. The strict-403
+#    blocked-host set uses the normalized form.
+# 5. Re-run checks 1-3 on EVERY redirect hop; a redirect to a non-global
+#    or unvalidated target is rejected.
+#
+# Ambiguous/partial DNS: reject (fail-closed); log the distinct token
+# once, never retry-with-fallback.
+# ---------------------------------------------------------------------------
+
+#: Hostnames that look numeric but are not valid IP literals (e.g. 127.1).
+_NUMERIC_HOST_RE = re.compile(r"\d+(?:\.\d+)*")
+
+#: hostname -> the first validated GLOBAL address recorded at guard time.
+#: A hostname is recorded only when ALL its resolved addresses are globally
+#: routable; PinnedIPTransport then connects to the recorded IP instead of
+#: re-resolving the hostname. Bounded by the number of distinct hosts in a
+#: run; single-threaded script, no locking needed.
+_VALIDATED_ADDRESSES: dict[str, str] = {}
+
+#: Distinct rejection tokens already logged (log-once rule, contract 1).
+_logged_rejection_tokens: set[str] = set()
+
+
+def normalize_host(host: str | None) -> str | None:
+    """Canonical hostname form for blocking/caching keys (contract 4).
+
+    Lowercased, IDN/punycode-normalized, trailing dot removed; ``None``
+    passes through as ``None`` and the empty string as ``""``. The IDNA
+    codec rejects hosts it cannot encode (e.g. underscores): those fall
+    back to the lowercased raw form — pinning degrades to pass-through for
+    them, never to a wrong key. Default ports never reach this function:
+    callers derive the host from ``urlsplit().hostname``, which strips the
+    default port itself.
+    """
+    if host is None:
+        return None
+    host = host.strip().lower().rstrip(".")
+    if not host:
+        return ""
+    try:
+        encoded = host.encode("idna").decode("ascii")
+    except UnicodeError:
+        return host
+    return encoded.lower().rstrip(".")
+
+
+def _is_global_addr(addr: str) -> bool:
+    """True when ``addr`` is a globally-routable IP literal (contract 1).
+
+    Accepts the address strings ``socket.getaddrinfo`` returns (IPv4 and
+    IPv6), stripping any IPv6 scope/zone suffix. Non-parseable values are
+    treated as non-global (fail-closed). ``ipaddress.is_global`` covers
+    loopback, RFC1918 private, link-local (incl. cloud metadata), CGNAT
+    100.64/16, IPv6 unique-local, benchmarking, documentation, reserved
+    and unspecified ranges, and IPv4-mapped addresses.
+    """
+    try:
+        return ipaddress.ip_address(addr.split("%", 1)[0]).is_global
+    except ValueError:
+        return False
+
+
+def _log_rejection_once(token: str, reason: str) -> None:
+    """Log a guard rejection for ``token`` at most once per run (contract
+    1: log the distinct token once, never retry-with-fallback)."""
+    if token in _logged_rejection_tokens:
+        return
+    _logged_rejection_tokens.add(token)
+    logger.warning("fetch-guard: rejected %s (%s)", token, reason)
+
+
+def resolve_addresses(host: str) -> list[str]:
+    """Resolve ALL A/AAAA records for ``host`` (fail-closed: ``[]`` on failure).
+
+    A DNS failure is a REJECTION (logged once per distinct token), never a
+    crash: the guard is fail-closed, so an unresolvable host cannot be
+    approved. Tests stub ``socket.getaddrinfo`` for determinism; live runs
+    use real DNS.
+    """
+    try:
+        infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError):
+        _log_rejection_once(host, "DNS resolution failed")
+        return []
+    addrs: list[str] = []
+    seen: set[str] = set()
+    for info in infos:
+        addr = info[4][0]
+        if isinstance(addr, str) and addr not in seen:
+            seen.add(addr)
+            addrs.append(addr)
+    return addrs
+
+
+def is_fetchable_public_url(
+    url: str, *, resolver: Callable[[str], list[str]] | None = None
+) -> bool:
+    """True only when ``url`` is safe for this crawler to fetch.
+
+    The consolidated fetch guard (STOP-rule ruling, issue #310 / PR #473):
+    every crawl fetch path routes through this predicate — there are NO
+    per-crawler ad-hoc URL checks. All contract points are enforced here,
+    BEFORE any socket is opened:
+
+    * scheme must be ``https`` (the #310 minimum bar; cleartext http, ftp,
+      file, data and scheme-less URLs are rejected);
+    * host must be present and not ``localhost`` / ``*.localhost``;
+    * PORT (contract 3): must parse as an integer in 1..65535 —
+      nonnumeric, zero and out-of-range ports are rejected HERE, so
+      ``parts.port`` never raises at connect time;
+    * IP literals must be globally routable (contract 1): loopback, RFC1918
+      private, link-local incl. cloud metadata, CGNAT 100.64/16, IPv6
+      unique-local and the other non-global ranges are rejected;
+    * numeric-only hostnames that are not valid IP literals (``127.1``):
+      resolver shortcuts can point at internal targets — rejected;
+    * plain hostnames (contract 1): ALL resolved addresses must be globally
+      routable. A mixed public+private response is REJECTED (fail-closed on
+      ambiguity): the client could connect to any address in the response.
+      DNS failure rejects too (logged once per distinct token, never
+      retry-with-fallback).
+
+    DNS-rebinding mitigation (contract 2): when a hostname is approved, its
+    first resolved (global) address is recorded in
+    :data:`_VALIDATED_ADDRESSES` under the NORMALIZED host key
+    (:func:`normalize_host`), and :class:`PinnedIPTransport` makes the
+    fetch connect to that validated IP instead of re-resolving the
+    hostname. ``resolver`` is injectable for tests
+    (``Callable[[str], list[str]] | None``); ``None`` uses real DNS
+    (:func:`resolve_addresses`).
+    """
+    try:
+        parts = urlsplit(url)
+        scheme = parts.scheme.lower()
+        host = (parts.hostname or "").rstrip(".")
+        port = parts.port  # may raise ValueError: bad port (contract 3)
+    except ValueError:
+        return False
+    if scheme != "https":
+        return False
+    if not host:
+        return False
+    if port is not None and not (1 <= port <= 65535):
+        return False
+    if host == "localhost" or host.endswith(".localhost"):
+        return False
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        if _NUMERIC_HOST_RE.fullmatch(host):
+            return False
+        resolve = resolver if resolver is not None else resolve_addresses
+        addresses = resolve(host)
+        if not addresses:
+            return False  # DNS failure: resolve_addresses logged it once
+        if not all(_is_global_addr(a) for a in addresses):
+            _log_rejection_once(host, "ambiguous DNS: not all addresses global")
+            return False
+        key = normalize_host(host)
+        _VALIDATED_ADDRESSES[key if key else host] = addresses[0]
+        return True
+    return addr.is_global
+
+
+class PinnedIPTransport(httpx.BaseTransport):
+    """httpx transport that pins validated hostnames to their IP
+    (contract 2, DNS rebinding; STOP-rule ruling, issue #310 / PR #473).
+
+    The fetch guard (:func:`is_fetchable_public_url`) approves a hostname
+    only when ALL its resolved addresses are globally routable and records
+    one of them in :data:`_VALIDATED_ADDRESSES` under the normalized host
+    key. This transport rewrites such requests to connect to the validated
+    IP directly, so a hostile resolver cannot swap in an internal address
+    between guard time and connect time (TOCTOU). The original ``Host``
+    header and TLS SNI stay on the original hostname, so the server still
+    sees the right virtual host and the certificate is verified against
+    the hostname, not the IP. Hostnames without a recorded validation
+    (IP literals, unvalidated hosts) pass through unchanged.
+    """
+
+    def __init__(self, inner: httpx.BaseTransport | None = None) -> None:
+        self._inner = inner if inner is not None else httpx.HTTPTransport()
+
+    def close(self) -> None:
+        self._inner.close()
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        parts = urlsplit(str(request.url))
+        host = (parts.hostname or "").rstrip(".")
+        key = normalize_host(host) if host else None
+        pinned_ip = _VALIDATED_ADDRESSES.get(key) if key else None
+        if pinned_ip is None:
+            return self._inner.handle_request(request)
+        try:
+            port = parts.port
+        except ValueError:
+            # A port httpx accepts but urlsplit rejects: fall back to
+            # pass-through rather than crash the run.
+            return self._inner.handle_request(request)
+        host_literal = f"[{pinned_ip}]" if ":" in pinned_ip else pinned_ip
+        netloc = f"{host_literal}:{port}" if port else host_literal
+        request.url = httpx.URL(
+            urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+        )
+        original_host = parts.netloc.rsplit("@", 1)[-1]
+        request.headers["Host"] = original_host
+        request.extensions["sni_hostname"] = parts.hostname or host
+        return self._inner.handle_request(request)
 
 
 @dataclass(frozen=True)
@@ -207,6 +447,15 @@ class LocatorHttp:
         # request (including the robots.txt fetch of that host). A URL the
         # validator rejects is refused with LocatorBlocked and never
         # fetched. Default None keeps the pre-guard behaviour byte-for-byte.
+        #
+        # Consolidated fetch guard (STOP-rule ruling, issue #310 / PR #473):
+        # strict-403 mode routes through the ONE shared guard BY DEFAULT —
+        # the validator defaults to is_fetchable_public_url and the
+        # transport to PinnedIPTransport. No per-crawler ad-hoc URL checks.
+        if strict_403 and url_validator is None:
+            url_validator = is_fetchable_public_url
+        if strict_403 and transport is None:
+            transport = PinnedIPTransport()
         self._url_validator = url_validator
         self._last_request: dict[str, float] = {}
         self._robots: dict[str, RobotFileParser | None] = {}
@@ -253,13 +502,14 @@ class LocatorHttp:
         No-op outside strict mode: default-mode callers keep per-request
         behaviour (tests/test_locator.py compatibility).
 
-        The key is the NORMALISED hostname (lowercased, port stripped —
+        The key is the NORMALISED hostname (:func:`normalize_host` —
+        lowercased, IDN/punycode-normalized, default port stripped;
         ``urlsplit().hostname``, Luna fix round 9): the block is about the
         HOST that refused, so any port or casing variant of it inherits
         the refusal."""
         if self.strict_403:
-            host = urlsplit(url).hostname
-            if host is not None:  # hostnameless URLs are not blocks
+            host = normalize_host(urlsplit(url).hostname)
+            if host:  # hostnameless / empty URLs are not blocks
                 self._blocked_hosts.add(host)
 
     # -- etiquette primitives ------------------------------------------------
@@ -426,10 +676,10 @@ class LocatorHttp:
         """
         current = url
         for _ in range(self.MAX_REDIRECTS + 1):
-            # Same normalisation as _mark_host_blocked (hostname, lowercased,
-            # port stripped): a refusal of host:443 or HOST blocks every
-            # port and casing variant of that host (Luna fix round 9).
-            if urlsplit(current).hostname in self._blocked_hosts:
+            # Same normalisation as _mark_host_blocked (:func:`normalize_host`):
+            # a refusal of host:443 or HOST blocks every port and casing
+            # variant of that host (Luna fix round 9).
+            if normalize_host(urlsplit(current).hostname) in self._blocked_hosts:
                 raise LocatorBlocked(
                     f"{current}: host blocked earlier in this run (strict mode)"
                 )

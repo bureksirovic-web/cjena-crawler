@@ -883,3 +883,91 @@ CI build was red on `ty`: `urlsplit(url).hostname` is `str | None` but
 membership test is unaffected. `uv run --frozen ty check` → All checks
 passed; chain suite 50 passed; ruff check/format green. Committed as
 "fix(#310): handle None hostname in strict-403 block set (ty)".
+
+# STOP-rule ruling round (2026-12-12, PR #473): consolidated fetch guard
+# + same-product SKU/photo pairing
+
+Two parent rulings implemented together so the PR closes in one round:
+RULING 1 (consolidated fetch guard) and RULING 2 (same-product SKU/photo
+pairing). RULING 2's implementation and tests were already in the branch
+head (fix rounds 2-4); this round consolidated RULING 1 and proved both.
+
+## RULING 1 — consolidated fetch guard
+
+ONE shared pinned-transport helper; ALL crawl fetch paths route through
+it. No per-crawler ad-hoc URL checks.
+
+- The guard now lives in exactly ONE place: `crawler/store/locator.py`
+  (`is_fetchable_public_url`, `normalize_host`, `resolve_addresses`,
+  `PinnedIPTransport`, `_VALIDATED_ADDRESSES`, `_log_rejection_once`).
+- `scripts/photo_store_chains.py` re-exports them from locator and keeps
+  only reporting helpers (`_report_rejected`, `_report_malformed_loc`);
+  its ~215 lines of duplicated guard code were removed. The script's
+  fetch paths (sitemap, product pages, image URLs) all call the shared
+  `is_fetchable_public_url`, and `run_zoocity` builds its LocatorHttp
+  with the shared validator + `PinnedIPTransport`.
+- `LocatorHttp(strict_403=True)` now defaults `url_validator` to
+  `is_fetchable_public_url` and `transport` to `PinnedIPTransport()`
+  (unless a caller injects its own); every request — initial and every
+  redirect hop — is checked BEFORE any socket opens.
+- Contract, all enforced in the guard before any socket opens:
+  1. resolve ALL A/AAAA records; reject if ANY non-global (private,
+     loopback, link-local, CGNAT 100.64/16 via `ipaddress.is_global`);
+     fail-closed on ambiguity (mixed public+private rejected).
+  2. pin the validated IP (`_VALIDATED_ADDRESSES`, keyed by normalized
+     host) and connect to it (`PinnedIPTransport`), Host/SNI preserved
+     on the original hostname — closes DNS-rebinding TOCTOU.
+  3. port must parse as integer 1..65535 in the guard; nonnumeric /
+     out-of-range ports rejected there, `parts.port` never raises at
+     connect time (redirect-hop backstop in transport preserved).
+  4. `normalize_host`: lowercase, IDN/punycode, trailing dot stripped,
+     `None`/`""` pass through, IP literals round-trip; the strict-403
+     blocked-host set (`_mark_host_blocked` + `get()` check) keys on it.
+  5. checks 1-3 re-run on EVERY redirect hop (existing loop + guard).
+  Ambiguous DNS: reject fail-closed, distinct token logged ONCE
+  (`_logged_rejection_tokens`), never retry-with-fallback.
+
+## RULING 2 — same-product SKU/photo pairing
+
+`parse_zoocity_product`: when JSON-LD has products but none with both
+sku+image, the inline fallback requires SAME-PRODUCT pairing (SKU and
+image from the same JSON-LD node / identity block); ambiguous pages are
+skipped rather than cross-paired ("a wrong image is worse than no
+image"). Implementation and its regression tests were already green at
+branch head; this round re-proved them (see below).
+
+## Test matrix (red-first proven)
+
+`tests/test_photo_store_chains.py` extended to 61 tests. The new
+contract matrix references APIs that did not exist at branch head
+(`locator.is_fetchable_public_url`, `normalize_host`, `_VALIDATED_ADDRESSES`,
+CGNAT/port cases), so red was confirmed first: 8 failed, 53 passed.
+Evidence: evidence/photo-chains-310/stop-rule-red-first.txt.
+
+Red-first failure modes observed (meaningful, not incidental):
+ImportError on `crawler.store.locator.is_fetchable_public_url`;
+AssertionError on CGNAT literals (100.64.0.1, 100.127.255.255), bad ports
+(`:0`, `:99999999`, `:abc`, `:65536`), ambiguous-DNS log-once, pinned-IP
+connection, normalize_host canonical form, blocked-host set using the
+normalized (punycode) form, redirect-to-CGNAT.
+
+One test-table fix during red confirmation: `2001:db8::1` is a
+documentation range (`is_global` False); the approved-URL table now uses
+`2001:4860:4860::8888`.
+
+## Checks (all green, 2026-12-12)
+
+- Proving command: `uv run --frozen ruff check && uv run --frozen pytest
+  -q -o addopts= tests/test_photo_store_chains.py` → All checks passed;
+  61 passed (50 existing + 11 new contract/ruling tests).
+- Full suite: `uv run --frozen pytest -q -o addopts=` → 3752 passed,
+  471 skipped (no failures).
+- `uv run --frozen ruff format --check` → 3 files already formatted.
+- `uv run --frozen ty check` → All checks passed.
+
+Evidence: evidence/photo-chains-310/stop-rule-red-first.txt,
+stop-rule-green-ruff.txt, stop-rule-green-pytest.txt
+
+### Blockers
+
+None.

@@ -1,0 +1,134 @@
+.........................................F........FF.FFFFF...            [100%]
+=================================== FAILURES ===================================
+______________________ test_unapproved_urls_are_rejected _______________________
+
+    def test_unapproved_urls_are_rejected():
+        """The SSRF guard predicate rejects every internal/unapproved target
+        (Luna finding, PR #473)."""
+        from scripts.photo_store_chains import is_fetchable_public_url
+    
+        for url in UNAPPROVED_URLS:
+>           assert is_fetchable_public_url(url) is False, url
+E           AssertionError: https://www.zoocity.hr:99999999/x
+E           assert True is False
+E            +  where True = <function is_fetchable_public_url at 0x7fad5ed48c20>('https://www.zoocity.hr:99999999/x')
+
+tests/test_photo_store_chains.py:1681: AssertionError
+_________________ test_contract1_cgnat_addresses_are_rejected __________________
+
+    def test_contract1_cgnat_addresses_are_rejected():
+        """CGNAT 100.64/16 is non-global: a hostname resolving into it is
+        rejected (fail-closed), including the ambiguous mixed case, while an
+        address just outside the range stays approved."""
+>       from crawler.store.locator import is_fetchable_public_url
+E       ImportError: cannot import name 'is_fetchable_public_url' from 'crawler.store.locator' (/home/tomi/worktrees/necesrazbojnice-crawler/photo-chains-310/crawler/store/locator.py)
+
+tests/test_photo_store_chains.py:1964: ImportError
+____________ test_contract1_ambiguous_dns_rejection_is_logged_once _____________
+
+caplog = <_pytest.logging.LogCaptureFixture object at 0x7fad5f0a3380>
+
+    def test_contract1_ambiguous_dns_rejection_is_logged_once(caplog):
+        """Ambiguous/partial DNS: reject (fail-closed) and log the DISTINCT
+        TOKEN ONCE — repeated guard calls for the same host never spam the log,
+        and there is no retry-with-fallback (the rejection is final)."""
+        import logging
+    
+>       from crawler.store.locator import is_fetchable_public_url
+E       ImportError: cannot import name 'is_fetchable_public_url' from 'crawler.store.locator' (/home/tomi/worktrees/necesrazbojnice-crawler/photo-chains-310/crawler/store/locator.py)
+
+tests/test_photo_store_chains.py:1988: ImportError
+_____________ test_contract2_pinned_ip_is_used_for_the_connection ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fad5ef6d1d0>
+
+    def test_contract2_pinned_ip_is_used_for_the_connection(monkeypatch):
+        """The fetch connects to the PINNED validated IP, not to a re-resolved
+        hostname: after the guard approves a host, even a hostile resolver
+        answer (rebinding to an internal address) cannot move the connection —
+        the request leaves pointed at the validated IP with Host/SNI intact."""
+        import socket
+    
+        from crawler.store import locator
+    
+>       locator._VALIDATED_ADDRESSES.clear()
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'crawler.store.locator' has no attribute '_VALIDATED_ADDRESSES'
+
+tests/test_photo_store_chains.py:2037: AttributeError
+______________ test_contract3_bad_ports_are_rejected_in_the_guard ______________
+
+    def test_contract3_bad_ports_are_rejected_in_the_guard():
+        """Nonnumeric, zero and out-of-range ports are rejected by the guard
+        itself (urlsplit's ``parts.port`` must never raise at connect time);
+        boundary-valid ports 1 and 65535 stay approved."""
+>       from crawler.store.locator import is_fetchable_public_url
+E       ImportError: cannot import name 'is_fetchable_public_url' from 'crawler.store.locator' (/home/tomi/worktrees/necesrazbojnice-crawler/photo-chains-310/crawler/store/locator.py)
+
+tests/test_photo_store_chains.py:2087: ImportError
+______________ test_contract3_bad_port_redirect_hop_never_raises _______________
+
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-n5p3i_om/test_contract3_bad_port_redire0')
+
+    def test_contract3_bad_port_redirect_hop_never_raises(tmp_path):
+        """A redirect hop whose port does not parse (or is out of range) is
+        rejected at the hop by the guard — no ValueError escapes from connect
+        time and the internal/invalid target is never fetched."""
+        from scripts import photo_store_chains as chains
+>       from crawler.store.locator import is_fetchable_public_url
+E       ImportError: cannot import name 'is_fetchable_public_url' from 'crawler.store.locator' (/home/tomi/worktrees/necesrazbojnice-crawler/photo-chains-310/crawler/store/locator.py)
+
+tests/test_photo_store_chains.py:2112: ImportError
+_____________ test_contract4_normalize_host_is_the_canonical_form ______________
+
+    def test_contract4_normalize_host_is_the_canonical_form():
+        """ONE normalization utility: lowercase, IDN/punycode-normalized,
+        trailing dot removed. Guard pin-cache keys and strict-403 blocked-host
+        keys both use it."""
+>       from crawler.store.locator import normalize_host
+E       ImportError: cannot import name 'normalize_host' from 'crawler.store.locator' (/home/tomi/worktrees/necesrazbojnice-crawler/photo-chains-310/crawler/store/locator.py)
+
+tests/test_photo_store_chains.py:2147: ImportError
+_____________ test_contract4_blocked_host_set_uses_normalized_form _____________
+
+    def test_contract4_blocked_host_set_uses_normalized_form():
+        """The strict-403 blocked-host set keys on the NORMALIZED hostname: an
+        IDN host 403 is remembered under its punycode form, and every casing /
+        trailing-dot / default-port variant inherits the refusal without
+        touching the network again."""
+        from crawler.store.locator import LocatorHttp
+    
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/robots.txt":
+                return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+            return httpx.Response(403)
+    
+        http = LocatorHttp(
+            log_path=None,
+            transport=httpx.MockTransport(handler),
+            min_interval=0,
+            strict_403=True,
+        )
+        with pytest.raises(LocatorBlocked):
+            http.get("https://čevapi.hr/x")
+        # The block key is the IDNA-normalized form, not the unicode form.
+>       assert http.blocked_hosts == frozenset({"xn--evapi-gya.hr"})
+E       AssertionError: assert frozenset({'čevapi.hr'}) == frozenset({'x...vapi-gya.hr'})
+E         
+E         Extra items in the left set:
+E         'čevapi.hr'
+E         Extra items in the right set:
+E         'xn--evapi-gya.hr'
+E         Use -v to get more diff
+
+tests/test_photo_store_chains.py:2181: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_photo_store_chains.py::test_unapproved_urls_are_rejected - ...
+FAILED tests/test_photo_store_chains.py::test_contract1_cgnat_addresses_are_rejected
+FAILED tests/test_photo_store_chains.py::test_contract1_ambiguous_dns_rejection_is_logged_once
+FAILED tests/test_photo_store_chains.py::test_contract2_pinned_ip_is_used_for_the_connection
+FAILED tests/test_photo_store_chains.py::test_contract3_bad_ports_are_rejected_in_the_guard
+FAILED tests/test_photo_store_chains.py::test_contract3_bad_port_redirect_hop_never_raises
+FAILED tests/test_photo_store_chains.py::test_contract4_normalize_host_is_the_canonical_form
+FAILED tests/test_photo_store_chains.py::test_contract4_blocked_host_set_uses_normalized_form
+8 failed, 53 passed in 0.54s
