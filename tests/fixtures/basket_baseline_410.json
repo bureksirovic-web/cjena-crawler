@@ -1,0 +1,3514 @@
+{
+  "as_of": "PINNED",
+  "cheapest": null,
+  "items_requested": 30,
+  "radius_km": null,
+  "radius_widened": false,
+  "ranking": [],
+  "rule": "Incomplete stores (missing_count > 0) never enter the ranking; total is null.",
+  "store_source": "store_town",
+  "stores": [
+    {
+      "address": null,
+      "chain": "eurospin",
+      "chain_name": "Eurospin",
+      "complete": false,
+      "distance_km": null,
+      "items": [
+        {
+          "base_quantity": 0.62,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.62,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "9999999999994",
+          "offer_scope": "town",
+          "price": 0.79,
+          "price_date": "2026-12-11",
+          "regular_price": 0.79,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 1.2741935483870968,
+          "unit_price_min": 1.2741935483870968
+        },
+        {
+          "ean": "konzum:90325990",
+          "price": null
+        },
+        {
+          "ean": "3838975531628",
+          "price": null
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "8003012011035",
+          "offer_scope": "town",
+          "price": 2.99,
+          "price_date": "2026-12-11",
+          "regular_price": 2.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 11.96,
+          "unit_price_min": 11.96
+        },
+        {
+          "ean": "3838471022699",
+          "price": null
+        },
+        {
+          "ean": "3838471037792",
+          "price": null
+        },
+        {
+          "ean": "3856003921845",
+          "price": null
+        },
+        {
+          "ean": "3858881775985",
+          "price": null
+        },
+        {
+          "ean": "3858881770027",
+          "price": null
+        },
+        {
+          "ean": "3856003923160",
+          "price": null
+        },
+        {
+          "ean": "3858881087637",
+          "price": null
+        },
+        {
+          "ean": "3870007014303",
+          "price": null
+        },
+        {
+          "ean": "3858881084872",
+          "price": null
+        },
+        {
+          "ean": "3858881080263",
+          "price": null
+        },
+        {
+          "ean": "3858881087644",
+          "price": null
+        },
+        {
+          "ean": "3850291052380",
+          "price": null
+        },
+        {
+          "ean": "3858881088184",
+          "price": null
+        },
+        {
+          "ean": "3859889500050",
+          "price": null
+        },
+        {
+          "ean": "1590427711355",
+          "price": null
+        },
+        {
+          "ean": "3858881775275",
+          "price": null
+        },
+        {
+          "ean": "8003753900520",
+          "price": null
+        },
+        {
+          "ean": "8003753915050",
+          "price": null
+        },
+        {
+          "ean": "3838471021272",
+          "price": null
+        },
+        {
+          "ean": "4064700593145",
+          "price": null
+        },
+        {
+          "ean": "3838471035484",
+          "price": null
+        },
+        {
+          "ean": "8000070035805",
+          "price": null
+        },
+        {
+          "ean": "3870007014235",
+          "price": null
+        },
+        {
+          "base_quantity": 1.0,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 1.0,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "8003012011011",
+          "offer_scope": "town",
+          "price": 12.99,
+          "price_date": "2026-12-11",
+          "regular_price": 12.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 12.99,
+          "unit_price_min": 12.99
+        },
+        {
+          "ean": "3838471026543",
+          "price": null
+        },
+        {
+          "ean": "konzum:90403766",
+          "price": null
+        }
+      ],
+      "missing_count": 27,
+      "missing_eans": [
+        "konzum:90325990",
+        "3838975531628",
+        "3838471022699",
+        "3838471037792",
+        "3856003921845",
+        "3858881775985",
+        "3858881770027",
+        "3856003923160",
+        "3858881087637",
+        "3870007014303",
+        "3858881084872",
+        "3858881080263",
+        "3858881087644",
+        "3850291052380",
+        "3858881088184",
+        "3859889500050",
+        "1590427711355",
+        "3858881775275",
+        "8003753900520",
+        "8003753915050",
+        "3838471021272",
+        "4064700593145",
+        "3838471035484",
+        "8000070035805",
+        "3870007014235",
+        "3838471026543",
+        "konzum:90403766"
+      ],
+      "offer_scope": "town",
+      "store_code": "S901",
+      "store_type": null,
+      "total": null,
+      "town_name": null
+    },
+    {
+      "address": null,
+      "chain": "konzum",
+      "chain_name": "Konzum",
+      "complete": false,
+      "distance_km": null,
+      "items": [
+        {
+          "ean": "9999999999994",
+          "price": null
+        },
+        {
+          "base_quantity": 1.0,
+          "canonical_pack": {
+            "evidence": "quantity",
+            "inner_quantity": 1.0,
+            "pack_count": 1,
+            "unit_base": "kom"
+          },
+          "distance_km": null,
+          "ean": "konzum:90325990",
+          "offer_scope": "town",
+          "price": 1.0,
+          "price_date": "2026-12-11",
+          "regular_price": 1.0,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kom",
+          "unit_price": 1.0,
+          "unit_price_min": 1.0
+        },
+        {
+          "ean": "3838975531628",
+          "price": null
+        },
+        {
+          "ean": "8003012011035",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471022699",
+          "offer_scope": "town",
+          "price": 4.59,
+          "price_date": "2026-12-11",
+          "regular_price": 4.59,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 26.228571428571428,
+          "unit_price_min": 26.228571428571428
+        },
+        {
+          "base_quantity": 1.6,
+          "canonical_pack": {
+            "evidence": "name-slash",
+            "inner_quantity": 0.16,
+            "pack_count": 10,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471037792",
+          "offer_scope": "town",
+          "price": 4.49,
+          "price_date": "2026-12-11",
+          "regular_price": 4.49,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 28.0625,
+          "unit_price_min": 2.80625
+        },
+        {
+          "ean": "3856003921845",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881775985",
+          "offer_scope": "town",
+          "price": 3.99,
+          "price_date": "2026-12-11",
+          "regular_price": 3.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 22.8,
+          "unit_price_min": 22.8
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881770027",
+          "offer_scope": "town",
+          "price": 4.99,
+          "price_date": "2026-12-11",
+          "regular_price": 4.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.96,
+          "unit_price_min": 19.96
+        },
+        {
+          "ean": "3856003923160",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881087637",
+          "offer_scope": "town",
+          "price": 4.39,
+          "price_date": "2026-12-11",
+          "regular_price": 4.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 25.085714285714285,
+          "unit_price_min": 25.085714285714285
+        },
+        {
+          "base_quantity": 0.2,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.2,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3870007014303",
+          "offer_scope": "town",
+          "price": 4.59,
+          "price_date": "2026-12-11",
+          "regular_price": 4.59,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 22.95,
+          "unit_price_min": 22.95
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881084872",
+          "offer_scope": "town",
+          "price": 5.09,
+          "price_date": "2026-12-11",
+          "regular_price": 5.09,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 20.36,
+          "unit_price_min": 20.36
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881080263",
+          "offer_scope": "town",
+          "price": 5.39,
+          "price_date": "2026-12-11",
+          "regular_price": 5.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.56,
+          "unit_price_min": 21.56
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881087644",
+          "offer_scope": "town",
+          "price": 5.39,
+          "price_date": "2026-12-11",
+          "regular_price": 5.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.56,
+          "unit_price_min": 21.56
+        },
+        {
+          "base_quantity": 0.4,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.4,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3850291052380",
+          "offer_scope": "town",
+          "price": 7.79,
+          "price_date": "2026-12-11",
+          "regular_price": 7.79,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.475,
+          "unit_price_min": 19.475
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881088184",
+          "offer_scope": "town",
+          "price": 6.99,
+          "price_date": "2026-12-11",
+          "regular_price": 6.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 13.98,
+          "unit_price_min": 13.98
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3859889500050",
+          "offer_scope": "town",
+          "price": 6.99,
+          "price_date": "2026-12-11",
+          "regular_price": 6.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 13.98,
+          "unit_price_min": 13.98
+        },
+        {
+          "ean": "1590427711355",
+          "price": null
+        },
+        {
+          "base_quantity": 0.4,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.4,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881775275",
+          "offer_scope": "town",
+          "price": 7.79,
+          "price_date": "2026-12-11",
+          "regular_price": 7.79,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.475,
+          "unit_price_min": 19.475
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "8003753900520",
+          "offer_scope": "town",
+          "price": 10.99,
+          "price_date": "2026-12-11",
+          "regular_price": 10.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 43.96,
+          "unit_price_min": 43.96
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "8003753915050",
+          "offer_scope": "town",
+          "price": 10.99,
+          "price_date": "2026-12-11",
+          "regular_price": 10.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 43.96,
+          "unit_price_min": 43.96
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471021272",
+          "offer_scope": "town",
+          "price": 10.99,
+          "price_date": "2026-12-11",
+          "regular_price": 10.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.98,
+          "unit_price_min": 21.98
+        },
+        {
+          "ean": "4064700593145",
+          "price": null
+        },
+        {
+          "base_quantity": 0.6,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.6,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471035484",
+          "offer_scope": "town",
+          "price": 9.49,
+          "price_date": "2026-12-11",
+          "regular_price": 9.49,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 15.816666666666666,
+          "unit_price_min": 15.816666666666666
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "8000070035805",
+          "offer_scope": "town",
+          "price": 9.69,
+          "price_date": "2026-12-11",
+          "regular_price": 9.69,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 38.76,
+          "unit_price_min": 38.76
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3870007014235",
+          "offer_scope": "town",
+          "price": 9.99,
+          "price_date": "2026-12-11",
+          "regular_price": 9.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.98,
+          "unit_price_min": 19.98
+        },
+        {
+          "ean": "8003012011011",
+          "price": null
+        },
+        {
+          "base_quantity": 1.0,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 1.0,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471026543",
+          "offer_scope": "town",
+          "price": 49.99,
+          "price_date": "2026-12-11",
+          "regular_price": 49.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 49.99,
+          "unit_price_min": 49.99
+        },
+        {
+          "base_quantity": null,
+          "canonical_pack": null,
+          "distance_km": null,
+          "ean": "konzum:90403766",
+          "offer_scope": "town",
+          "price": 49.99,
+          "price_date": "2026-12-11",
+          "regular_price": 49.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kom",
+          "unit_price": null,
+          "unit_price_min": null
+        }
+      ],
+      "missing_count": 8,
+      "missing_eans": [
+        "9999999999994",
+        "3838975531628",
+        "8003012011035",
+        "3856003921845",
+        "3856003923160",
+        "1590427711355",
+        "4064700593145",
+        "8003012011011"
+      ],
+      "offer_scope": "town",
+      "store_code": "S902",
+      "store_type": null,
+      "total": null,
+      "town_name": null
+    },
+    {
+      "address": null,
+      "chain": "plodine",
+      "chain_name": "Plodine",
+      "complete": false,
+      "distance_km": null,
+      "items": [
+        {
+          "ean": "9999999999994",
+          "price": null
+        },
+        {
+          "ean": "konzum:90325990",
+          "price": null
+        },
+        {
+          "base_quantity": 0.1,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.1,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838975531628",
+          "offer_scope": "town",
+          "price": 2.89,
+          "price_date": "2026-12-11",
+          "regular_price": 2.89,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 28.9,
+          "unit_price_min": 28.9
+        },
+        {
+          "ean": "8003012011035",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471022699",
+          "offer_scope": "town",
+          "price": 4.59,
+          "price_date": "2026-12-11",
+          "regular_price": 4.59,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 26.228571428571428,
+          "unit_price_min": 26.228571428571428
+        },
+        {
+          "base_quantity": 0.16,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.16,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471037792",
+          "offer_scope": "town",
+          "price": 4.49,
+          "price_date": "2026-12-11",
+          "regular_price": 4.49,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 28.0625,
+          "unit_price_min": 28.0625
+        },
+        {
+          "ean": "3856003921845",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881775985",
+          "offer_scope": "town",
+          "price": 3.99,
+          "price_date": "2026-12-11",
+          "regular_price": 3.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 22.8,
+          "unit_price_min": 22.8
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881770027",
+          "offer_scope": "town",
+          "price": 3.99,
+          "price_date": "2026-12-11",
+          "regular_price": 3.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 15.96,
+          "unit_price_min": 15.96
+        },
+        {
+          "ean": "3856003923160",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881087637",
+          "offer_scope": "town",
+          "price": 4.39,
+          "price_date": "2026-12-11",
+          "regular_price": 4.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 25.085714285714285,
+          "unit_price_min": 25.085714285714285
+        },
+        {
+          "base_quantity": 0.2,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.2,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3870007014303",
+          "offer_scope": "town",
+          "price": 4.39,
+          "price_date": "2026-12-11",
+          "regular_price": 4.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.95,
+          "unit_price_min": 21.95
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881084872",
+          "offer_scope": "town",
+          "price": 5.09,
+          "price_date": "2026-12-11",
+          "regular_price": 5.09,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": null,
+          "unit_price_min": 20.36
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881080263",
+          "offer_scope": "town",
+          "price": 5.39,
+          "price_date": "2026-12-11",
+          "regular_price": 5.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.56,
+          "unit_price_min": 21.56
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881087644",
+          "offer_scope": "town",
+          "price": 5.39,
+          "price_date": "2026-12-11",
+          "regular_price": 5.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.56,
+          "unit_price_min": 21.56
+        },
+        {
+          "base_quantity": 0.4,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.4,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3850291052380",
+          "offer_scope": "town",
+          "price": 7.79,
+          "price_date": "2026-12-11",
+          "regular_price": 7.79,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.475,
+          "unit_price_min": 19.475
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881088184",
+          "offer_scope": "town",
+          "price": 9.49,
+          "price_date": "2026-12-11",
+          "regular_price": 9.49,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 18.98,
+          "unit_price_min": 18.98
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3859889500050",
+          "offer_scope": "town",
+          "price": 7.99,
+          "price_date": "2026-12-11",
+          "regular_price": 7.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 15.98,
+          "unit_price_min": 15.98
+        },
+        {
+          "ean": "1590427711355",
+          "price": null
+        },
+        {
+          "base_quantity": 0.4,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.4,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881775275",
+          "offer_scope": "town",
+          "price": 7.79,
+          "price_date": "2026-12-11",
+          "regular_price": 7.79,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.475,
+          "unit_price_min": 19.475
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "8003753900520",
+          "offer_scope": "town",
+          "price": 7.99,
+          "price_date": "2026-12-11",
+          "regular_price": 7.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 31.96,
+          "unit_price_min": 31.96
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "8003753915050",
+          "offer_scope": "town",
+          "price": 7.99,
+          "price_date": "2026-12-11",
+          "regular_price": 7.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 31.96,
+          "unit_price_min": 31.96
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471021272",
+          "offer_scope": "town",
+          "price": 7.69,
+          "price_date": "2026-12-11",
+          "regular_price": 7.69,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 15.38,
+          "unit_price_min": 15.38
+        },
+        {
+          "ean": "4064700593145",
+          "price": null
+        },
+        {
+          "base_quantity": 0.6,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.6,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471035484",
+          "offer_scope": "town",
+          "price": 8.99,
+          "price_date": "2026-12-11",
+          "regular_price": 8.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 14.983333333333333,
+          "unit_price_min": 14.983333333333333
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "8000070035805",
+          "offer_scope": "town",
+          "price": 9.69,
+          "price_date": "2026-12-11",
+          "regular_price": 9.69,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 38.76,
+          "unit_price_min": 38.76
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3870007014235",
+          "offer_scope": "town",
+          "price": 9.99,
+          "price_date": "2026-12-11",
+          "regular_price": 9.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.98,
+          "unit_price_min": 19.98
+        },
+        {
+          "ean": "8003012011011",
+          "price": null
+        },
+        {
+          "ean": "3838471026543",
+          "price": null
+        },
+        {
+          "ean": "konzum:90403766",
+          "price": null
+        }
+      ],
+      "missing_count": 10,
+      "missing_eans": [
+        "9999999999994",
+        "konzum:90325990",
+        "8003012011035",
+        "3856003921845",
+        "3856003923160",
+        "1590427711355",
+        "4064700593145",
+        "8003012011011",
+        "3838471026543",
+        "konzum:90403766"
+      ],
+      "offer_scope": "town",
+      "store_code": "S903",
+      "store_type": null,
+      "total": null,
+      "town_name": null
+    },
+    {
+      "address": null,
+      "chain": "spar",
+      "chain_name": "Spar",
+      "complete": false,
+      "distance_km": null,
+      "items": [
+        {
+          "ean": "9999999999994",
+          "price": null
+        },
+        {
+          "ean": "konzum:90325990",
+          "price": null
+        },
+        {
+          "base_quantity": 0.1,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.1,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838975531628",
+          "offer_scope": "town",
+          "price": 2.89,
+          "price_date": "2026-12-11",
+          "regular_price": 2.89,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 28.9,
+          "unit_price_min": 28.9
+        },
+        {
+          "ean": "8003012011035",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471022699",
+          "offer_scope": "town",
+          "price": 4.59,
+          "price_date": "2026-12-11",
+          "regular_price": 4.59,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 26.228571428571428,
+          "unit_price_min": 26.228571428571428
+        },
+        {
+          "base_quantity": 0.16,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.16,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471037792",
+          "offer_scope": "town",
+          "price": 3.59,
+          "price_date": "2026-12-11",
+          "regular_price": 3.59,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 22.4375,
+          "unit_price_min": 22.4375
+        },
+        {
+          "ean": "3856003921845",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881775985",
+          "offer_scope": "town",
+          "price": 3.89,
+          "price_date": "2026-12-11",
+          "regular_price": 3.89,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 22.228571428571428,
+          "unit_price_min": 22.228571428571428
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881770027",
+          "offer_scope": "town",
+          "price": 4.99,
+          "price_date": "2026-12-11",
+          "regular_price": 4.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.96,
+          "unit_price_min": 19.96
+        },
+        {
+          "ean": "3856003923160",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881087637",
+          "offer_scope": "town",
+          "price": 4.39,
+          "price_date": "2026-12-11",
+          "regular_price": 4.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 25.085714285714285,
+          "unit_price_min": 25.085714285714285
+        },
+        {
+          "ean": "3870007014303",
+          "price": null
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881084872",
+          "offer_scope": "town",
+          "price": 4.79,
+          "price_date": "2026-12-11",
+          "regular_price": 4.79,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.16,
+          "unit_price_min": 19.16
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881080263",
+          "offer_scope": "town",
+          "price": 5.39,
+          "price_date": "2026-12-11",
+          "regular_price": 5.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.56,
+          "unit_price_min": 21.56
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881087644",
+          "offer_scope": "town",
+          "price": 5.39,
+          "price_date": "2026-12-11",
+          "regular_price": 5.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.56,
+          "unit_price_min": 21.56
+        },
+        {
+          "base_quantity": 0.4,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.4,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3850291052380",
+          "offer_scope": "town",
+          "price": 7.79,
+          "price_date": "2026-12-11",
+          "regular_price": 7.79,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.475,
+          "unit_price_min": 19.475
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881088184",
+          "offer_scope": "town",
+          "price": 9.49,
+          "price_date": "2026-12-11",
+          "regular_price": 9.49,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 18.98,
+          "unit_price_min": 18.98
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3859889500050",
+          "offer_scope": "town",
+          "price": 9.99,
+          "price_date": "2026-12-11",
+          "regular_price": 9.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.98,
+          "unit_price_min": 19.98
+        },
+        {
+          "ean": "1590427711355",
+          "price": null
+        },
+        {
+          "base_quantity": 0.4,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.4,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881775275",
+          "offer_scope": "town",
+          "price": 7.79,
+          "price_date": "2026-12-11",
+          "regular_price": 7.79,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.475,
+          "unit_price_min": 19.475
+        },
+        {
+          "ean": "8003753900520",
+          "price": null
+        },
+        {
+          "ean": "8003753915050",
+          "price": null
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471021272",
+          "offer_scope": "town",
+          "price": 7.69,
+          "price_date": "2026-12-11",
+          "regular_price": 7.69,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 15.38,
+          "unit_price_min": 15.38
+        },
+        {
+          "ean": "4064700593145",
+          "price": null
+        },
+        {
+          "ean": "3838471035484",
+          "price": null
+        },
+        {
+          "ean": "8000070035805",
+          "price": null
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3870007014235",
+          "offer_scope": "town",
+          "price": 9.99,
+          "price_date": "2026-12-11",
+          "regular_price": 9.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.98,
+          "unit_price_min": 19.98
+        },
+        {
+          "ean": "8003012011011",
+          "price": null
+        },
+        {
+          "ean": "3838471026543",
+          "price": null
+        },
+        {
+          "ean": "konzum:90403766",
+          "price": null
+        }
+      ],
+      "missing_count": 15,
+      "missing_eans": [
+        "9999999999994",
+        "konzum:90325990",
+        "8003012011035",
+        "3856003921845",
+        "3856003923160",
+        "3870007014303",
+        "1590427711355",
+        "8003753900520",
+        "8003753915050",
+        "4064700593145",
+        "3838471035484",
+        "8000070035805",
+        "8003012011011",
+        "3838471026543",
+        "konzum:90403766"
+      ],
+      "offer_scope": "town",
+      "store_code": "S904",
+      "store_type": null,
+      "total": null,
+      "town_name": null
+    },
+    {
+      "address": null,
+      "chain": "kaufland",
+      "chain_name": "Kaufland",
+      "complete": false,
+      "distance_km": null,
+      "items": [
+        {
+          "ean": "9999999999994",
+          "price": null
+        },
+        {
+          "ean": "konzum:90325990",
+          "price": null
+        },
+        {
+          "ean": "3838975531628",
+          "price": null
+        },
+        {
+          "ean": "8003012011035",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471022699",
+          "offer_scope": "town",
+          "price": 4.59,
+          "price_date": "2026-12-11",
+          "regular_price": 4.59,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 26.228571428571428,
+          "unit_price_min": 26.228571428571428
+        },
+        {
+          "ean": "3838471037792",
+          "price": null
+        },
+        {
+          "ean": "3856003921845",
+          "price": null
+        },
+        {
+          "ean": "3858881775985",
+          "price": null
+        },
+        {
+          "ean": "3858881770027",
+          "price": null
+        },
+        {
+          "ean": "3856003923160",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881087637",
+          "offer_scope": "town",
+          "price": 4.39,
+          "price_date": "2026-12-11",
+          "regular_price": 4.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 25.085714285714285,
+          "unit_price_min": 25.085714285714285
+        },
+        {
+          "ean": "3870007014303",
+          "price": null
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881084872",
+          "offer_scope": "town",
+          "price": 5.09,
+          "price_date": "2026-12-11",
+          "regular_price": 5.09,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 20.36,
+          "unit_price_min": 20.36
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881080263",
+          "offer_scope": "town",
+          "price": 5.39,
+          "price_date": "2026-12-11",
+          "regular_price": 5.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.56,
+          "unit_price_min": 21.56
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881087644",
+          "offer_scope": "town",
+          "price": 5.39,
+          "price_date": "2026-12-11",
+          "regular_price": 5.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.56,
+          "unit_price_min": 21.56
+        },
+        {
+          "ean": "3850291052380",
+          "price": null
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881088184",
+          "offer_scope": "town",
+          "price": 6.99,
+          "price_date": "2026-12-11",
+          "regular_price": 6.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 13.98,
+          "unit_price_min": 13.98
+        },
+        {
+          "ean": "3859889500050",
+          "price": null
+        },
+        {
+          "ean": "1590427711355",
+          "price": null
+        },
+        {
+          "base_quantity": 0.4,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.4,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881775275",
+          "offer_scope": "town",
+          "price": 7.79,
+          "price_date": "2026-12-11",
+          "regular_price": 7.79,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.475,
+          "unit_price_min": 19.475
+        },
+        {
+          "ean": "8003753900520",
+          "price": null
+        },
+        {
+          "ean": "8003753915050",
+          "price": null
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471021272",
+          "offer_scope": "town",
+          "price": 10.99,
+          "price_date": "2026-12-11",
+          "regular_price": 10.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.98,
+          "unit_price_min": 21.98
+        },
+        {
+          "base_quantity": 0.3,
+          "canonical_pack": {
+            "evidence": "name",
+            "inner_quantity": 0.3,
+            "pack_count": 1,
+            "unit_base": "l"
+          },
+          "distance_km": null,
+          "ean": "4064700593145",
+          "offer_scope": "town",
+          "price": 7.99,
+          "price_date": "2026-12-11",
+          "regular_price": 7.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "L",
+          "unit_price": 26.633333333333333,
+          "unit_price_min": 26.633333333333333
+        },
+        {
+          "ean": "3838471035484",
+          "price": null
+        },
+        {
+          "ean": "8000070035805",
+          "price": null
+        },
+        {
+          "ean": "3870007014235",
+          "price": null
+        },
+        {
+          "ean": "8003012011011",
+          "price": null
+        },
+        {
+          "ean": "3838471026543",
+          "price": null
+        },
+        {
+          "ean": "konzum:90403766",
+          "price": null
+        }
+      ],
+      "missing_count": 21,
+      "missing_eans": [
+        "9999999999994",
+        "konzum:90325990",
+        "3838975531628",
+        "8003012011035",
+        "3838471037792",
+        "3856003921845",
+        "3858881775985",
+        "3858881770027",
+        "3856003923160",
+        "3870007014303",
+        "3850291052380",
+        "3859889500050",
+        "1590427711355",
+        "8003753900520",
+        "8003753915050",
+        "3838471035484",
+        "8000070035805",
+        "3870007014235",
+        "8003012011011",
+        "3838471026543",
+        "konzum:90403766"
+      ],
+      "offer_scope": "town",
+      "store_code": "S905",
+      "store_type": null,
+      "total": null,
+      "town_name": null
+    },
+    {
+      "address": null,
+      "chain": "lidl",
+      "chain_name": "Lidl",
+      "complete": false,
+      "distance_km": null,
+      "items": [
+        {
+          "ean": "9999999999994",
+          "price": null
+        },
+        {
+          "ean": "konzum:90325990",
+          "price": null
+        },
+        {
+          "ean": "3838975531628",
+          "price": null
+        },
+        {
+          "ean": "8003012011035",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471022699",
+          "offer_scope": "town",
+          "price": 4.59,
+          "price_date": "2026-12-11",
+          "regular_price": 4.59,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 26.228571428571428,
+          "unit_price_min": 26.228571428571428
+        },
+        {
+          "ean": "3838471037792",
+          "price": null
+        },
+        {
+          "ean": "3856003921845",
+          "price": null
+        },
+        {
+          "ean": "3858881775985",
+          "price": null
+        },
+        {
+          "ean": "3858881770027",
+          "price": null
+        },
+        {
+          "ean": "3856003923160",
+          "price": null
+        },
+        {
+          "ean": "3858881087637",
+          "price": null
+        },
+        {
+          "ean": "3870007014303",
+          "price": null
+        },
+        {
+          "ean": "3858881084872",
+          "price": null
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881080263",
+          "offer_scope": "town",
+          "price": 5.39,
+          "price_date": "2026-12-11",
+          "regular_price": 5.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.56,
+          "unit_price_min": 21.56
+        },
+        {
+          "ean": "3858881087644",
+          "price": null
+        },
+        {
+          "ean": "3850291052380",
+          "price": null
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "product-name",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881088184",
+          "offer_scope": "town",
+          "price": 6.99,
+          "price_date": "2026-12-11",
+          "regular_price": 6.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 13.98,
+          "unit_price_min": 13.98
+        },
+        {
+          "ean": "3859889500050",
+          "price": null
+        },
+        {
+          "ean": "1590427711355",
+          "price": null
+        },
+        {
+          "ean": "3858881775275",
+          "price": null
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "8003753900520",
+          "offer_scope": "town",
+          "price": 7.49,
+          "price_date": "2026-12-11",
+          "regular_price": 7.49,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 29.96,
+          "unit_price_min": 29.96
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "8003753915050",
+          "offer_scope": "town",
+          "price": 7.49,
+          "price_date": "2026-12-11",
+          "regular_price": 7.49,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 29.96,
+          "unit_price_min": 29.96
+        },
+        {
+          "base_quantity": 0.5,
+          "canonical_pack": {
+            "evidence": "product-name",
+            "inner_quantity": 0.5,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471021272",
+          "offer_scope": "town",
+          "price": 7.69,
+          "price_date": "2026-12-11",
+          "regular_price": 7.69,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 15.38,
+          "unit_price_min": 15.38
+        },
+        {
+          "ean": "4064700593145",
+          "price": null
+        },
+        {
+          "ean": "3838471035484",
+          "price": null
+        },
+        {
+          "ean": "8000070035805",
+          "price": null
+        },
+        {
+          "ean": "3870007014235",
+          "price": null
+        },
+        {
+          "ean": "8003012011011",
+          "price": null
+        },
+        {
+          "ean": "3838471026543",
+          "price": null
+        },
+        {
+          "ean": "konzum:90403766",
+          "price": null
+        }
+      ],
+      "missing_count": 24,
+      "missing_eans": [
+        "9999999999994",
+        "konzum:90325990",
+        "3838975531628",
+        "8003012011035",
+        "3838471037792",
+        "3856003921845",
+        "3858881775985",
+        "3858881770027",
+        "3856003923160",
+        "3858881087637",
+        "3870007014303",
+        "3858881084872",
+        "3858881087644",
+        "3850291052380",
+        "3859889500050",
+        "1590427711355",
+        "3858881775275",
+        "4064700593145",
+        "3838471035484",
+        "8000070035805",
+        "3870007014235",
+        "8003012011011",
+        "3838471026543",
+        "konzum:90403766"
+      ],
+      "offer_scope": "town",
+      "store_code": "S906",
+      "store_type": null,
+      "total": null,
+      "town_name": null
+    },
+    {
+      "address": null,
+      "chain": "ntl",
+      "chain_name": "NTL",
+      "complete": false,
+      "distance_km": null,
+      "items": [
+        {
+          "ean": "9999999999994",
+          "price": null
+        },
+        {
+          "ean": "konzum:90325990",
+          "price": null
+        },
+        {
+          "ean": "3838975531628",
+          "price": null
+        },
+        {
+          "ean": "8003012011035",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471022699",
+          "offer_scope": "town",
+          "price": 3.69,
+          "price_date": "2026-12-11",
+          "regular_price": 3.69,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.085714285714285,
+          "unit_price_min": 21.085714285714285
+        },
+        {
+          "ean": "3838471037792",
+          "price": null
+        },
+        {
+          "base_quantity": 0.075,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.075,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3856003921845",
+          "offer_scope": "town",
+          "price": 3.99,
+          "price_date": "2026-12-11",
+          "regular_price": 3.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 53.2,
+          "unit_price_min": 53.2
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881775985",
+          "offer_scope": "town",
+          "price": 3.99,
+          "price_date": "2026-12-11",
+          "regular_price": 3.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 22.8,
+          "unit_price_min": 22.8
+        },
+        {
+          "ean": "3858881770027",
+          "price": null
+        },
+        {
+          "base_quantity": 0.09,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.09,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3856003923160",
+          "offer_scope": "town",
+          "price": 4.49,
+          "price_date": "2026-12-11",
+          "regular_price": 4.49,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 49.888888888888886,
+          "unit_price_min": 49.888888888888886
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881087637",
+          "offer_scope": "town",
+          "price": 4.59,
+          "price_date": "2026-12-11",
+          "regular_price": 4.59,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 26.228571428571428,
+          "unit_price_min": 26.228571428571428
+        },
+        {
+          "ean": "3870007014303",
+          "price": null
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881084872",
+          "offer_scope": "town",
+          "price": 5.29,
+          "price_date": "2026-12-11",
+          "regular_price": 5.29,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": null,
+          "unit_price_min": 21.16
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881080263",
+          "offer_scope": "town",
+          "price": 5.39,
+          "price_date": "2026-12-11",
+          "regular_price": 5.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.56,
+          "unit_price_min": 21.56
+        },
+        {
+          "ean": "3858881087644",
+          "price": null
+        },
+        {
+          "base_quantity": 0.4,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.4,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3850291052380",
+          "offer_scope": "town",
+          "price": 6.29,
+          "price_date": "2026-12-11",
+          "regular_price": 6.29,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 15.725,
+          "unit_price_min": 15.725
+        },
+        {
+          "ean": "3858881088184",
+          "price": null
+        },
+        {
+          "ean": "3859889500050",
+          "price": null
+        },
+        {
+          "ean": "1590427711355",
+          "price": null
+        },
+        {
+          "base_quantity": 0.4,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.4,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881775275",
+          "offer_scope": "town",
+          "price": 7.49,
+          "price_date": "2026-12-11",
+          "regular_price": 7.49,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 18.725,
+          "unit_price_min": 18.725
+        },
+        {
+          "ean": "8003753900520",
+          "price": null
+        },
+        {
+          "ean": "8003753915050",
+          "price": null
+        },
+        {
+          "ean": "3838471021272",
+          "price": null
+        },
+        {
+          "ean": "4064700593145",
+          "price": null
+        },
+        {
+          "ean": "3838471035484",
+          "price": null
+        },
+        {
+          "ean": "8000070035805",
+          "price": null
+        },
+        {
+          "ean": "3870007014235",
+          "price": null
+        },
+        {
+          "ean": "8003012011011",
+          "price": null
+        },
+        {
+          "ean": "3838471026543",
+          "price": null
+        },
+        {
+          "ean": "konzum:90403766",
+          "price": null
+        }
+      ],
+      "missing_count": 21,
+      "missing_eans": [
+        "9999999999994",
+        "konzum:90325990",
+        "3838975531628",
+        "8003012011035",
+        "3838471037792",
+        "3858881770027",
+        "3870007014303",
+        "3858881087644",
+        "3858881088184",
+        "3859889500050",
+        "1590427711355",
+        "8003753900520",
+        "8003753915050",
+        "3838471021272",
+        "4064700593145",
+        "3838471035484",
+        "8000070035805",
+        "3870007014235",
+        "8003012011011",
+        "3838471026543",
+        "konzum:90403766"
+      ],
+      "offer_scope": "town",
+      "store_code": "S907",
+      "store_type": null,
+      "total": null,
+      "town_name": null
+    },
+    {
+      "address": null,
+      "chain": "petrol",
+      "chain_name": "Petrol",
+      "complete": false,
+      "distance_km": null,
+      "items": [
+        {
+          "ean": "9999999999994",
+          "price": null
+        },
+        {
+          "ean": "konzum:90325990",
+          "price": null
+        },
+        {
+          "ean": "3838975531628",
+          "price": null
+        },
+        {
+          "ean": "8003012011035",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471022699",
+          "offer_scope": "town",
+          "price": 4.99,
+          "price_date": "2026-12-11",
+          "regular_price": 4.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 28.514285714285716,
+          "unit_price_min": 28.514285714285716
+        },
+        {
+          "ean": "3838471037792",
+          "price": null
+        },
+        {
+          "ean": "3856003921845",
+          "price": null
+        },
+        {
+          "ean": "3858881775985",
+          "price": null
+        },
+        {
+          "ean": "3858881770027",
+          "price": null
+        },
+        {
+          "ean": "3856003923160",
+          "price": null
+        },
+        {
+          "ean": "3858881087637",
+          "price": null
+        },
+        {
+          "ean": "3870007014303",
+          "price": null
+        },
+        {
+          "ean": "3858881084872",
+          "price": null
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881080263",
+          "offer_scope": "town",
+          "price": 7.99,
+          "price_date": "2026-12-11",
+          "regular_price": 7.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 31.96,
+          "unit_price_min": 31.96
+        },
+        {
+          "ean": "3858881087644",
+          "price": null
+        },
+        {
+          "ean": "3850291052380",
+          "price": null
+        },
+        {
+          "ean": "3858881088184",
+          "price": null
+        },
+        {
+          "ean": "3859889500050",
+          "price": null
+        },
+        {
+          "ean": "1590427711355",
+          "price": null
+        },
+        {
+          "ean": "3858881775275",
+          "price": null
+        },
+        {
+          "ean": "8003753900520",
+          "price": null
+        },
+        {
+          "ean": "8003753915050",
+          "price": null
+        },
+        {
+          "ean": "3838471021272",
+          "price": null
+        },
+        {
+          "ean": "4064700593145",
+          "price": null
+        },
+        {
+          "ean": "3838471035484",
+          "price": null
+        },
+        {
+          "ean": "8000070035805",
+          "price": null
+        },
+        {
+          "ean": "3870007014235",
+          "price": null
+        },
+        {
+          "ean": "8003012011011",
+          "price": null
+        },
+        {
+          "ean": "3838471026543",
+          "price": null
+        },
+        {
+          "ean": "konzum:90403766",
+          "price": null
+        }
+      ],
+      "missing_count": 28,
+      "missing_eans": [
+        "9999999999994",
+        "konzum:90325990",
+        "3838975531628",
+        "8003012011035",
+        "3838471037792",
+        "3856003921845",
+        "3858881775985",
+        "3858881770027",
+        "3856003923160",
+        "3858881087637",
+        "3870007014303",
+        "3858881084872",
+        "3858881087644",
+        "3850291052380",
+        "3858881088184",
+        "3859889500050",
+        "1590427711355",
+        "3858881775275",
+        "8003753900520",
+        "8003753915050",
+        "3838471021272",
+        "4064700593145",
+        "3838471035484",
+        "8000070035805",
+        "3870007014235",
+        "8003012011011",
+        "3838471026543",
+        "konzum:90403766"
+      ],
+      "offer_scope": "town",
+      "store_code": "S908",
+      "store_type": null,
+      "total": null,
+      "town_name": null
+    },
+    {
+      "address": null,
+      "chain": "studenac",
+      "chain_name": "Studenac",
+      "complete": false,
+      "distance_km": null,
+      "items": [
+        {
+          "ean": "9999999999994",
+          "price": null
+        },
+        {
+          "ean": "konzum:90325990",
+          "price": null
+        },
+        {
+          "ean": "3838975531628",
+          "price": null
+        },
+        {
+          "ean": "8003012011035",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3838471022699",
+          "offer_scope": "town",
+          "price": 3.49,
+          "price_date": "2026-12-11",
+          "regular_price": 3.49,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.942857142857143,
+          "unit_price_min": 19.942857142857143
+        },
+        {
+          "ean": "3838471037792",
+          "price": null
+        },
+        {
+          "ean": "3856003921845",
+          "price": null
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881775985",
+          "offer_scope": "town",
+          "price": 4.19,
+          "price_date": "2026-12-11",
+          "regular_price": 4.19,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 23.942857142857143,
+          "unit_price_min": 23.942857142857143
+        },
+        {
+          "ean": "3858881770027",
+          "price": null
+        },
+        {
+          "ean": "3856003923160",
+          "price": null
+        },
+        {
+          "ean": "3858881087637",
+          "price": null
+        },
+        {
+          "ean": "3870007014303",
+          "price": null
+        },
+        {
+          "ean": "3858881084872",
+          "price": null
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881080263",
+          "offer_scope": "town",
+          "price": 5.39,
+          "price_date": "2026-12-11",
+          "regular_price": 5.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.56,
+          "unit_price_min": 21.56
+        },
+        {
+          "ean": "3858881087644",
+          "price": null
+        },
+        {
+          "base_quantity": 0.4,
+          "canonical_pack": {
+            "evidence": "name",
+            "inner_quantity": 0.4,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3850291052380",
+          "offer_scope": "town",
+          "price": 6.49,
+          "price_date": "2026-12-11",
+          "regular_price": 6.49,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 16.225,
+          "unit_price_min": 16.225
+        },
+        {
+          "ean": "3858881088184",
+          "price": null
+        },
+        {
+          "ean": "3859889500050",
+          "price": null
+        },
+        {
+          "ean": "1590427711355",
+          "price": null
+        },
+        {
+          "base_quantity": 0.4,
+          "canonical_pack": {
+            "evidence": "name",
+            "inner_quantity": 0.4,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881775275",
+          "offer_scope": "town",
+          "price": 7.99,
+          "price_date": "2026-12-11",
+          "regular_price": 7.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.975,
+          "unit_price_min": 19.975
+        },
+        {
+          "ean": "8003753900520",
+          "price": null
+        },
+        {
+          "ean": "8003753915050",
+          "price": null
+        },
+        {
+          "ean": "3838471021272",
+          "price": null
+        },
+        {
+          "ean": "4064700593145",
+          "price": null
+        },
+        {
+          "ean": "3838471035484",
+          "price": null
+        },
+        {
+          "ean": "8000070035805",
+          "price": null
+        },
+        {
+          "ean": "3870007014235",
+          "price": null
+        },
+        {
+          "ean": "8003012011011",
+          "price": null
+        },
+        {
+          "ean": "3838471026543",
+          "price": null
+        },
+        {
+          "ean": "konzum:90403766",
+          "price": null
+        }
+      ],
+      "missing_count": 25,
+      "missing_eans": [
+        "9999999999994",
+        "konzum:90325990",
+        "3838975531628",
+        "8003012011035",
+        "3838471037792",
+        "3856003921845",
+        "3858881770027",
+        "3856003923160",
+        "3858881087637",
+        "3870007014303",
+        "3858881084872",
+        "3858881087644",
+        "3858881088184",
+        "3859889500050",
+        "1590427711355",
+        "8003753900520",
+        "8003753915050",
+        "3838471021272",
+        "4064700593145",
+        "3838471035484",
+        "8000070035805",
+        "3870007014235",
+        "8003012011011",
+        "3838471026543",
+        "konzum:90403766"
+      ],
+      "offer_scope": "town",
+      "store_code": "S909",
+      "store_type": null,
+      "total": null,
+      "town_name": null
+    },
+    {
+      "address": null,
+      "chain": "boso",
+      "chain_name": "Boso",
+      "complete": false,
+      "distance_km": null,
+      "items": [
+        {
+          "ean": "9999999999994",
+          "price": null
+        },
+        {
+          "ean": "konzum:90325990",
+          "price": null
+        },
+        {
+          "ean": "3838975531628",
+          "price": null
+        },
+        {
+          "ean": "8003012011035",
+          "price": null
+        },
+        {
+          "ean": "3838471022699",
+          "price": null
+        },
+        {
+          "ean": "3838471037792",
+          "price": null
+        },
+        {
+          "base_quantity": 0.075,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.075,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3856003921845",
+          "offer_scope": "town",
+          "price": 3.69,
+          "price_date": "2026-12-11",
+          "regular_price": 3.69,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 49.2,
+          "unit_price_min": 49.2
+        },
+        {
+          "base_quantity": 0.175,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.175,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881775985",
+          "offer_scope": "town",
+          "price": 3.99,
+          "price_date": "2026-12-11",
+          "regular_price": 3.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 22.8,
+          "unit_price_min": 22.8
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881770027",
+          "offer_scope": "town",
+          "price": 5.29,
+          "price_date": "2026-12-11",
+          "regular_price": 5.29,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 21.16,
+          "unit_price_min": 21.16
+        },
+        {
+          "base_quantity": 0.09,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.09,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3856003923160",
+          "offer_scope": "town",
+          "price": 4.29,
+          "price_date": "2026-12-11",
+          "regular_price": 4.29,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 47.666666666666664,
+          "unit_price_min": 47.666666666666664
+        },
+        {
+          "ean": "3858881087637",
+          "price": null
+        },
+        {
+          "ean": "3870007014303",
+          "price": null
+        },
+        {
+          "ean": "3858881084872",
+          "price": null
+        },
+        {
+          "ean": "3858881080263",
+          "price": null
+        },
+        {
+          "ean": "3858881087644",
+          "price": null
+        },
+        {
+          "base_quantity": 0.4,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.4,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3850291052380",
+          "offer_scope": "town",
+          "price": 6.29,
+          "price_date": "2026-12-11",
+          "regular_price": 6.29,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 15.725,
+          "unit_price_min": 15.725
+        },
+        {
+          "ean": "3858881088184",
+          "price": null
+        },
+        {
+          "ean": "3859889500050",
+          "price": null
+        },
+        {
+          "base_quantity": 0.2,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.2,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "1590427711355",
+          "offer_scope": "town",
+          "price": 7.49,
+          "price_date": "2026-12-11",
+          "regular_price": 7.49,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 37.45,
+          "unit_price_min": 37.45
+        },
+        {
+          "base_quantity": 0.4,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.4,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881775275",
+          "offer_scope": "town",
+          "price": 7.99,
+          "price_date": "2026-12-11",
+          "regular_price": 7.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.975,
+          "unit_price_min": 19.975
+        },
+        {
+          "ean": "8003753900520",
+          "price": null
+        },
+        {
+          "ean": "8003753915050",
+          "price": null
+        },
+        {
+          "ean": "3838471021272",
+          "price": null
+        },
+        {
+          "ean": "4064700593145",
+          "price": null
+        },
+        {
+          "ean": "3838471035484",
+          "price": null
+        },
+        {
+          "ean": "8000070035805",
+          "price": null
+        },
+        {
+          "ean": "3870007014235",
+          "price": null
+        },
+        {
+          "ean": "8003012011011",
+          "price": null
+        },
+        {
+          "ean": "3838471026543",
+          "price": null
+        },
+        {
+          "ean": "konzum:90403766",
+          "price": null
+        }
+      ],
+      "missing_count": 23,
+      "missing_eans": [
+        "9999999999994",
+        "konzum:90325990",
+        "3838975531628",
+        "8003012011035",
+        "3838471022699",
+        "3838471037792",
+        "3858881087637",
+        "3870007014303",
+        "3858881084872",
+        "3858881080263",
+        "3858881087644",
+        "3858881088184",
+        "3859889500050",
+        "8003753900520",
+        "8003753915050",
+        "3838471021272",
+        "4064700593145",
+        "3838471035484",
+        "8000070035805",
+        "3870007014235",
+        "8003012011011",
+        "3838471026543",
+        "konzum:90403766"
+      ],
+      "offer_scope": "town",
+      "store_code": "S910",
+      "store_type": null,
+      "total": null,
+      "town_name": null
+    },
+    {
+      "address": null,
+      "chain": "ina",
+      "chain_name": "INA",
+      "complete": false,
+      "distance_km": null,
+      "items": [
+        {
+          "ean": "9999999999994",
+          "price": null
+        },
+        {
+          "ean": "konzum:90325990",
+          "price": null
+        },
+        {
+          "ean": "3838975531628",
+          "price": null
+        },
+        {
+          "ean": "8003012011035",
+          "price": null
+        },
+        {
+          "ean": "3838471022699",
+          "price": null
+        },
+        {
+          "ean": "3838471037792",
+          "price": null
+        },
+        {
+          "ean": "3856003921845",
+          "price": null
+        },
+        {
+          "ean": "3858881775985",
+          "price": null
+        },
+        {
+          "ean": "3858881770027",
+          "price": null
+        },
+        {
+          "ean": "3856003923160",
+          "price": null
+        },
+        {
+          "ean": "3858881087637",
+          "price": null
+        },
+        {
+          "ean": "3870007014303",
+          "price": null
+        },
+        {
+          "ean": "3858881084872",
+          "price": null
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881080263",
+          "offer_scope": "town",
+          "price": 8.39,
+          "price_date": "2026-12-11",
+          "regular_price": 8.39,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 33.56,
+          "unit_price_min": 33.56
+        },
+        {
+          "ean": "3858881087644",
+          "price": null
+        },
+        {
+          "ean": "3850291052380",
+          "price": null
+        },
+        {
+          "ean": "3858881088184",
+          "price": null
+        },
+        {
+          "ean": "3859889500050",
+          "price": null
+        },
+        {
+          "ean": "1590427711355",
+          "price": null
+        },
+        {
+          "ean": "3858881775275",
+          "price": null
+        },
+        {
+          "ean": "8003753900520",
+          "price": null
+        },
+        {
+          "ean": "8003753915050",
+          "price": null
+        },
+        {
+          "ean": "3838471021272",
+          "price": null
+        },
+        {
+          "ean": "4064700593145",
+          "price": null
+        },
+        {
+          "ean": "3838471035484",
+          "price": null
+        },
+        {
+          "ean": "8000070035805",
+          "price": null
+        },
+        {
+          "ean": "3870007014235",
+          "price": null
+        },
+        {
+          "ean": "8003012011011",
+          "price": null
+        },
+        {
+          "ean": "3838471026543",
+          "price": null
+        },
+        {
+          "ean": "konzum:90403766",
+          "price": null
+        }
+      ],
+      "missing_count": 29,
+      "missing_eans": [
+        "9999999999994",
+        "konzum:90325990",
+        "3838975531628",
+        "8003012011035",
+        "3838471022699",
+        "3838471037792",
+        "3856003921845",
+        "3858881775985",
+        "3858881770027",
+        "3856003923160",
+        "3858881087637",
+        "3870007014303",
+        "3858881084872",
+        "3858881087644",
+        "3850291052380",
+        "3858881088184",
+        "3859889500050",
+        "1590427711355",
+        "3858881775275",
+        "8003753900520",
+        "8003753915050",
+        "3838471021272",
+        "4064700593145",
+        "3838471035484",
+        "8000070035805",
+        "3870007014235",
+        "8003012011011",
+        "3838471026543",
+        "konzum:90403766"
+      ],
+      "offer_scope": "town",
+      "store_code": "S911",
+      "store_type": null,
+      "total": null,
+      "town_name": null
+    },
+    {
+      "address": null,
+      "chain": "tisak",
+      "chain_name": "Tisak",
+      "complete": false,
+      "distance_km": null,
+      "items": [
+        {
+          "ean": "9999999999994",
+          "price": null
+        },
+        {
+          "ean": "konzum:90325990",
+          "price": null
+        },
+        {
+          "ean": "3838975531628",
+          "price": null
+        },
+        {
+          "ean": "8003012011035",
+          "price": null
+        },
+        {
+          "ean": "3838471022699",
+          "price": null
+        },
+        {
+          "ean": "3838471037792",
+          "price": null
+        },
+        {
+          "ean": "3856003921845",
+          "price": null
+        },
+        {
+          "ean": "3858881775985",
+          "price": null
+        },
+        {
+          "ean": "3858881770027",
+          "price": null
+        },
+        {
+          "ean": "3856003923160",
+          "price": null
+        },
+        {
+          "ean": "3858881087637",
+          "price": null
+        },
+        {
+          "ean": "3870007014303",
+          "price": null
+        },
+        {
+          "ean": "3858881084872",
+          "price": null
+        },
+        {
+          "base_quantity": 0.25,
+          "canonical_pack": {
+            "evidence": "name+quantity",
+            "inner_quantity": 0.25,
+            "pack_count": 1,
+            "unit_base": "kg"
+          },
+          "distance_km": null,
+          "ean": "3858881080263",
+          "offer_scope": "town",
+          "price": 4.99,
+          "price_date": "2026-12-11",
+          "regular_price": 4.99,
+          "special_price": null,
+          "town_name": null,
+          "unit": "kg",
+          "unit_price": 19.96,
+          "unit_price_min": 19.96
+        },
+        {
+          "ean": "3858881087644",
+          "price": null
+        },
+        {
+          "ean": "3850291052380",
+          "price": null
+        },
+        {
+          "ean": "3858881088184",
+          "price": null
+        },
+        {
+          "ean": "3859889500050",
+          "price": null
+        },
+        {
+          "ean": "1590427711355",
+          "price": null
+        },
+        {
+          "ean": "3858881775275",
+          "price": null
+        },
+        {
+          "ean": "8003753900520",
+          "price": null
+        },
+        {
+          "ean": "8003753915050",
+          "price": null
+        },
+        {
+          "ean": "3838471021272",
+          "price": null
+        },
+        {
+          "ean": "4064700593145",
+          "price": null
+        },
+        {
+          "ean": "3838471035484",
+          "price": null
+        },
+        {
+          "ean": "8000070035805",
+          "price": null
+        },
+        {
+          "ean": "3870007014235",
+          "price": null
+        },
+        {
+          "ean": "8003012011011",
+          "price": null
+        },
+        {
+          "ean": "3838471026543",
+          "price": null
+        },
+        {
+          "ean": "konzum:90403766",
+          "price": null
+        }
+      ],
+      "missing_count": 29,
+      "missing_eans": [
+        "9999999999994",
+        "konzum:90325990",
+        "3838975531628",
+        "8003012011035",
+        "3838471022699",
+        "3838471037792",
+        "3856003921845",
+        "3858881775985",
+        "3858881770027",
+        "3856003923160",
+        "3858881087637",
+        "3870007014303",
+        "3858881084872",
+        "3858881087644",
+        "3850291052380",
+        "3858881088184",
+        "3859889500050",
+        "1590427711355",
+        "3858881775275",
+        "8003753900520",
+        "8003753915050",
+        "3838471021272",
+        "4064700593145",
+        "3838471035484",
+        "8000070035805",
+        "3870007014235",
+        "8003012011011",
+        "3838471026543",
+        "konzum:90403766"
+      ],
+      "offer_scope": "town",
+      "store_code": "S912",
+      "store_type": null,
+      "total": null,
+      "town_name": null
+    }
+  ],
+  "town": "djakovo",
+  "town_name": "Đakovo",
+  "unknown_eans": []
+}
