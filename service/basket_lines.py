@@ -259,6 +259,25 @@ _QUERY_NAMES = {
     # regression #1235): "MLIJE DUKAT 1 l TRAJ.2,8% PET" must answer a
     # "mlijeko" basket line.
     "mlijeko": ("mlijeko", "mlije"),
+    # A1-BUCKETS#3 (crawler#309): bucket synonyms — the qualifier tokens
+    # (fat percentage, flour type, egg size) are protected: an alternate's
+    # whole-word set must be a subset of the listing name's words.
+    "mlijeko 2,8": (
+        "mlijeko 2,8",
+        "trajno mlijeko 2,8",
+        "mlijeko uht 2,8",
+        "mlijeko 2.8",
+    ),
+    "brasno t-550": (
+        "brasno t 550",
+        "brasno tip 550",
+        "brasno glatko 550",
+    ),
+    "jaja m": (
+        "jaja m",
+        "jaja vel m",
+        "jaja velicina m",
+    ),
 }
 # The generic term "za" is exempt only in these product-use phrases.
 _DETERGENT_USES = re.compile(r"\bza (?:rublje|pranje|posude|sude)\b")
@@ -310,14 +329,30 @@ def _words(text: str) -> list[str]:
     return re.findall(r"[^\W_]+", _fold(text))
 
 
+# A1-BUCKETS#3 (crawler#309): retail names write percentages with a decimal
+# comma ("2,8") and some listings use a dot ("2.8"). Punctuation splitting
+# turns both into the tokens {"2", "8"}, so set-subset matching would let
+# "MLIJEKO 8,2% 1L" pass a "mlijeko 2,8" line (the digits reorder). Joining
+# digit-separator-digit into a single token makes "2,8" and "2.8" one
+# protected token, distinct from "8,2" and "3,2". Scope: the whitelist
+# predicate only — _words keeps its punctuation-splitting tokenization,
+# because the DB-side anchor patterns it feeds must still match the raw
+# "2,8" inside listing names ("28" never occurs there as a word).
+_DECIMAL_JOIN = re.compile(r"(?<=\d)[.,](?=\d)")
+
+
+def _whitelist_words(text: str) -> list[str]:
+    return _words(_DECIMAL_JOIN.sub("", text))
+
+
 def _query_names(query: str) -> tuple[str, ...]:
     return _QUERY_NAMES.get(_fold(query), (query,))
 
 
 def _passes_word_whitelist(display_name: str, query: str) -> bool:
-    name_words = set(_words(display_name))
+    name_words = set(_whitelist_words(display_name))
     return any(
-        (words := set(_words(name))) and words <= name_words
+        (words := set(_whitelist_words(name))) and words <= name_words
         for name in _query_names(query)
     )
 
