@@ -69,6 +69,16 @@ def _require_db(argv: list[str]) -> str:
     db: str | None = None
     for a in argv:
         if a == "--allow-live":
+            if allow_live:
+                # Luna FIX round on PR #412 (head 6a4dd37): a repeated opt-in
+                # flag is ambiguous; reject it like any other extra argument
+                # (fail closed, exit 2).
+                print(
+                    f"FATAL: --allow-live given twice: duplicate opt-in flags "
+                    f"are ambiguous (pass it at most once).\n{USAGE}",
+                    file=sys.stderr,
+                )
+                raise SystemExit(2)
             allow_live = True
         elif a in ("-h", "--help"):
             print(USAGE)
@@ -149,8 +159,14 @@ def _conninfo_dbname(dsn: str) -> str | None:
     value, so any duplicate is ambiguous and is refused. A token that is not
     ``keyword=value`` (e.g. a trailing bare word) is a libpq ERROR, so any
     malformed token is refused. An empty ``dbname`` value names no database,
-    so it is refused too. Only a single, non-empty, plain ``dbname`` yields a
-    provable target; everything else is None (the caller fails closed).
+    so it is refused too. Luna FIX round on PR #412 (head 6a4dd37): the
+    permitted connection field is ``dbname`` ONLY — any other keyword
+    (``host=``, ``port=``, ``service=``, ...) redirects which server libpq
+    resolves ``dbname`` against (probe-confirmed: ``dbname=cjena
+    host=evil.example`` was accepted while libpq connects to evil.example),
+    so the gate cannot prove the target and refuses it. Only a conninfo whose
+    SOLE keyword is a single, non-empty, plain ``dbname`` yields a provable
+    target; everything else is None (the caller fails closed).
     """
     key_chars = frozenset(
         "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
@@ -192,11 +208,16 @@ def _conninfo_dbname(dsn: str) -> str | None:
             while i < n and not dsn[i].isspace():
                 i += 1
             val = dsn[vstart:i]
-        if key == "dbname":
-            if seen:
-                return None  # duplicate dbname: ambiguous (fail closed)
-            seen = True
-            dbname = val
+        if key != "dbname":
+            # Luna FIX round on PR #412 (head 6a4dd37): host/port/service (or
+            # any other keyword) redirects which server libpq resolves the
+            # target against, so the dbname alone no longer proves the
+            # effective target — refuse the whole conninfo (fail closed).
+            return None
+        if seen:
+            return None  # duplicate dbname: ambiguous (fail closed)
+        seen = True
+        dbname = val
     if not seen or not dbname:
         return None  # no dbname, or an empty one: unprovable
     return dbname if _PLAIN_DB_RE.fullmatch(dbname) else None

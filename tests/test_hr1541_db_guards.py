@@ -59,6 +59,16 @@ asyncpg 0.30 (``_parse_connect_dsn_and_args``), offline:
     parse (measured: ``ValueError`` / wrong host), and the encoded form
     round-trips to the exact password.
 
+Luna FIX round on PR #412 (head 6a4dd37), two findings:
+
+19. a conninfo ``CJENA_RO_DSN`` proves its target ONLY when ``dbname`` is its
+    sole keyword: any other keyword (``host=``, ``port=``, ``service=``, ...)
+    redirects which server libpq resolves ``dbname`` against (orchestrator
+    probe on 6a4dd37: ``dbname=cjena host=evil.example`` was accepted while
+    libpq would connect to evil.example), so it is refused fail-closed;
+20. ``--allow-live`` given twice -> SystemExit 2 (a duplicate opt-in flag is
+    ambiguous; the contract rejects unknown/extra arguments).
+
 All tests are offline: the credential decryption and the connection are
 monkeypatched, so the suite never touches the live ``cjena`` database.
 """
@@ -563,3 +573,106 @@ def test_encoded_password_round_trips_through_asyncpg():
     assert params.password == RESERVED_PW
     assert params.database == SCRATCH
     assert params.user == "cjena_ro"
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX round on PR #412 (head 6a4dd37): two findings, both RED-FIRST on
+# the unmodified script at 6a4dd37.
+#
+# Finding 1: _conninfo_dbname proved `dbname=` but ACCEPTED other keywords
+# alongside it — `host=`/`port=`/`service=` silently redirect which server
+# libpq resolves dbname against (orchestrator probe on 6a4dd37:
+# 'dbname=cjena host=evil.example' was accepted, but libpq connects to
+# evil.example). The DB gate proves WHICH DATABASE; the permitted connection
+# field is dbname ONLY. Fail closed: any keyword other than dbname -> None.
+#
+# Finding 2: --allow-live could be repeated (--allow-live --allow-live was
+# accepted) although the contract rejects unknown/extra args. A duplicate
+# opt-in is ambiguous: FATAL, exit 2, like "unexpected extra argument".
+# ---------------------------------------------------------------------------
+
+
+def test_conninfo_dbname_plain_dbname_accepted():
+    # Green control: a bare dbname still proves the target.
+    assert live_demo._conninfo_dbname("dbname=cjena") == "cjena"
+
+
+def test_conninfo_dbname_host_redirect_rejected():
+    # RED-FIRST on 6a4dd37: the pre-fix scanner returned 'cjena' and libpq
+    # would actually connect to evil.example (probe-confirmed by the
+    # orchestrator on 6a4dd37).
+    assert live_demo._conninfo_dbname("dbname=cjena host=evil.example") is None
+
+
+def test_conninfo_dbname_port_redirect_rejected():
+    # RED-FIRST on 6a4dd37: accepted; the port redirect was ignored.
+    assert live_demo._conninfo_dbname("dbname=cjena port=5433") is None
+
+
+def test_conninfo_dbname_service_redirect_rejected():
+    # RED-FIRST on 6a4dd37: accepted; `service=` redirects through
+    # pg_service.conf (probe-confirmed by the orchestrator on 6a4dd37).
+    assert live_demo._conninfo_dbname("dbname=cjena service=evil") is None
+
+
+def test_conninfo_dbname_host_before_dbname_rejected():
+    # RED-FIRST on 6a4dd37: accepted (key order must not matter).
+    assert live_demo._conninfo_dbname("host=evil.example dbname=cjena") is None
+
+
+def test_conninfo_dbname_duplicate_dbname_rejected():
+    # Pin kept from the earlier hardening round: a duplicate dbname is
+    # ambiguous (libpq uses the LAST value) and stays refused.
+    assert live_demo._conninfo_dbname("dbname=cjena dbname=other") is None
+
+
+def test_live_demo_env_dsn_conninfo_host_redirect_exits_2(monkeypatch, capsys):
+    # End-to-end: an env DSN with dbname=<gated> plus host=evil.example was
+    # accepted by the pre-fix gate (which proved only dbname), while libpq
+    # would connect to evil.example. Fail closed. RED-FIRST on 6a4dd37.
+    monkeypatch.setattr(live_demo.subprocess, "run", _no_decrypt)
+    monkeypatch.setenv("CJENA_RO_DSN", f"dbname={SCRATCH} host=evil.example")
+    with pytest.raises(SystemExit) as exc:
+        live_demo.resolve_ro_dsn([SCRATCH])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "FATAL" in err
+    assert "CJENA_RO_DSN" in err
+
+
+def test_live_demo_env_dsn_conninfo_service_redirect_exits_2(monkeypatch, capsys):
+    # End-to-end: service= redirects through pg_service.conf. RED-FIRST on
+    # 6a4dd37: the pre-fix gate accepted it.
+    monkeypatch.setattr(live_demo.subprocess, "run", _no_decrypt)
+    monkeypatch.setenv("CJENA_RO_DSN", f"dbname={SCRATCH} service=evil")
+    with pytest.raises(SystemExit) as exc:
+        live_demo.resolve_ro_dsn([SCRATCH])
+    assert exc.value.code == 2
+    assert "FATAL" in capsys.readouterr().err
+
+
+def test_live_demo_env_dsn_conninfo_dbname_only_proceeds(monkeypatch):
+    # Green control end-to-end: a dbname-only conninfo still proves the gated
+    # DB and proceeds (the hardening must not reject valid conninfo).
+    monkeypatch.setattr(live_demo.subprocess, "run", _no_decrypt)
+    monkeypatch.setenv("CJENA_RO_DSN", f"dbname={SCRATCH}")
+    dsn = live_demo.resolve_ro_dsn([SCRATCH])
+    assert dsn == f"dbname={SCRATCH}"
+
+
+def test_live_demo_duplicate_allow_live_exits_2(monkeypatch, capsys):
+    # RED-FIRST on 6a4dd37: --allow-live --allow-live was accepted (the flag
+    # simply overwrote itself). A duplicate opt-in is ambiguous and must be
+    # rejected like any other extra argument: FATAL, exit 2.
+    monkeypatch.setattr(
+        live_demo.subprocess,
+        "run",
+        lambda *a, **k: pytest.fail("cred decrypt ran despite duplicate flag"),
+    )
+    monkeypatch.delenv("CJENA_RO_DSN", raising=False)
+    with pytest.raises(SystemExit) as exc:
+        live_demo.resolve_ro_dsn(["cjena", "--allow-live", "--allow-live"])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "FATAL" in err
+    assert "--allow-live" in err
