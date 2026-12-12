@@ -1,0 +1,159 @@
+# RED-FIRST evidence — issue #469, lane wholesale-469
+# Base: f232f7f31ab8a288e889f677c0cfc829dfed4ec1 (gh/main at lane start; UNMODIFIED service/search_groups.py)
+# Command: uv run pytest tests/test_search_groups_410.py::test_chain_listing_gastro_marks_row_wholesale tests/test_search_groups_410.py::test_chain_listing_gastro_edge_cases -q
+# Result: 2 failed (red confirmed BEFORE any code change)
+
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+________________ test_chain_listing_gastro_marks_row_wholesale _________________
+
+    def test_chain_listing_gastro_marks_row_wholesale():
+        # Issue #469 (option (a) FIX per the DECISION on #469): wholesale
+        # detection must scan the row's chains[].name too, mirroring
+        # classify_kava_leaf — a row whose CHAIN LISTING marks it wholesale
+        # ("TRGOVINA NA VELIKO GASTRO") but whose own product name lacks the
+        # token leaked into a retail card.
+        #
+        # The chains row and the plain row share leaf/brand/variant/unit family;
+        # the chains row's ONLY wholesale signal is its chain listing. The third
+        # "anchor" row (GASTRO in its NAME, no chains) gives the wholesale bucket
+        # the 2 members a card needs (group_search_cards returns only 2+ member
+        # groups), so the chains row's wholesale flag is observable — and it also
+        # pins that name-based detection still works (guide edge case 3: name
+        # token, no chains -> wholesale).
+        chains_row = {
+            "ean": "chain-gastro",
+            "name": "Kava TESTBRAND 250 g",
+            "brand": "TESTBRAND",
+            "unit": "g",
+            "quantity": None,
+            "base_quantity": 0.25,
+            "chains": [{"name": "TRGOVINA NA VELIKO GASTRO"}],
+        }
+        plain_row = {
+            "ean": "plain-retail",
+            "name": "Kava TESTBRAND 500 g",
+            "brand": "TESTBRAND",
+            "unit": "g",
+            "quantity": None,
+            "base_quantity": 0.5,
+            "chains": [],
+        }
+        anchor_row = {
+            "ean": "anchor-gastro",
+            "name": "Kava TESTBRAND 1 kg GASTRO",
+            "brand": "TESTBRAND",
+            "unit": "kg",
+            "quantity": None,
+            "base_quantity": 1.0,
+            "chains": [],
+        }
+        rows = [chains_row, plain_row, anchor_row]
+        before = copy.deepcopy(rows)
+        groups = group_search_cards(rows)
+        assert rows == before  # grouping stays additive/read-only
+        wholesale = _find(groups, wholesale=True)
+>       assert wholesale, (
+            "the chain listing 'TRGOVINA NA VELIKO GASTRO' must mark its row "
+            "wholesale even though the product name lacks the token"
+        )
+E       AssertionError: the chain listing 'TRGOVINA NA VELIKO GASTRO' must mark its row wholesale even though the product name lacks the token
+E       assert []
+
+tests/test_search_groups_410.py:514: AssertionError
+_____________________ test_chain_listing_gastro_edge_cases _____________________
+
+    def test_chain_listing_gastro_edge_cases():
+        # Issue #469 guide edge cases 2, 4 and 5 (the main pin is
+        # test_chain_listing_gastro_marks_row_wholesale):
+        # (2) a chain listing WITHOUT the gastro token attests nothing wholesale;
+        # (4) bare-string chain entries (test-helper shape) are accepted by
+        #     _chain_listing_names, so detection works for them too;
+        # (5) an unnamed chain listing ({"name": None}) attests nothing and is
+        #     skipped (existing _chain_listing_names contract).
+        no_token_row = {
+            "ean": "no-token",
+            "name": "Kava TESTBRAND 250 g",
+            "brand": "TESTBRAND",
+            "unit": "g",
+            "quantity": None,
+            "base_quantity": 0.25,
+            "chains": [{"name": "TRGOVINA NA VELIKO"}],  # no gastro token
+        }
+        unnamed_row = {
+            "ean": "unnamed",
+            "name": "Kava TESTBRAND 250 g",
+            "brand": "TESTBRAND",
+            "unit": "g",
+            "quantity": None,
+            "base_quantity": 0.25,
+            "chains": [{"name": None}, {"chain": "x"}],  # unnamed: skipped
+        }
+        plain_row = {
+            "ean": "plain-retail",
+            "name": "Kava TESTBRAND 500 g",
+            "brand": "TESTBRAND",
+            "unit": "g",
+            "quantity": None,
+            "base_quantity": 0.5,
+            "chains": [],
+        }
+        # (2) and (5): both rows stay retail and group with the plain row
+        groups = group_search_cards([no_token_row, unnamed_row, plain_row])
+        retail = _find(groups, wholesale=False)
+        assert len(retail) == 1
+        assert sorted(retail[0]["members"]) == ["no-token", "plain-retail", "unnamed"]
+        assert _find(groups, wholesale=True) == []
+        # (4): a bare-string gastro chain listing marks the row wholesale — the
+        # anchor (GASTRO in its name) gives the wholesale bucket its 2nd member
+        bare_row = {
+            "ean": "bare-string",
+            "name": "Kava TESTBRAND 250 g",
+            "brand": "TESTBRAND",
+            "unit": "g",
+            "quantity": None,
+            "base_quantity": 0.25,
+            "chains": ["TRGOVINA NA VELIKO GASTRO"],
+        }
+        anchor_row = {
+            "ean": "anchor-gastro",
+            "name": "Kava TESTBRAND 1 kg GASTRO",
+            "brand": "TESTBRAND",
+            "unit": "kg",
+            "quantity": None,
+            "base_quantity": 1.0,
+            "chains": [],
+        }
+>       groups = group_search_cards([bare_row, anchor_row])
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_search_groups_410.py:589: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+service/search_groups.py:421: in group_search_cards
+    brand, candidates = _resolve_brand(product)
+                        ^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+product = {'ean': 'bare-string', 'name': 'Kava TESTBRAND 250 g', 'brand': 'TESTBRAND', 'unit': 'g', ...}
+
+    def _resolve_brand(product: dict[str, Any]) -> tuple[str | None, list[str]]:
+        """Resolve one product row's brand: (brand, all folded candidates).
+    
+        product.brand first (authoritative), else the chain-row majority with name
+        attestation (rule 5: ties and minority candidates are visible, never
+        guessed). A direct brand never HIDES a conflict: the chain candidates are
+        still collected and returned alongside it, so ``brand_conflict`` is set
+        from the full candidate set (rule 5).
+        """
+        direct = _normalize_brand(product.get("brand"))
+        votes: Counter[str] = Counter()
+        for chain in product.get("chains") or []:
+>           normalized = _normalize_brand(chain.get("brand"))
+                                          ^^^^^^^^^
+E           AttributeError: 'str' object has no attribute 'get'
+
+service/search_groups.py:311: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_search_groups_410.py::test_chain_listing_gastro_marks_row_wholesale
+FAILED tests/test_search_groups_410.py::test_chain_listing_gastro_edge_cases
+2 failed in 0.11s
