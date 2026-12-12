@@ -31,6 +31,16 @@ Coverage map (ticket acceptance criteria):
   sku + image must come from the live inline shape
                                   -> test_live_fixture_extracts_sku_and_image /
                                      test_malformed_inline_json_skips_and_keeps_scanning
+* SSRF guard (Luna FIX verdict, PR #473): sitemap entries and image URLs
+  pointing at localhost/private/internal hosts are rejected BEFORE any
+  fetch (skipped + logged, never requested)
+                                  -> test_unapproved_urls_are_rejected /
+                                     test_approved_public_urls_are_allowed /
+                                     test_sitemap_private_locs_are_never_fetched /
+                                     test_subsitemap_on_private_host_is_never_fetched /
+                                     test_image_url_on_private_host_is_never_fetched /
+                                     test_sitemap_url_on_private_host_is_rejected /
+                                     test_run_zoocity_rejects_private_product_url
 * main() wiring (root guard, --dry-db, --sku-map-file)
                                   -> test_main_dry_db_stores_without_db_write /
                                      test_main_rejects_root_inside_tmp
@@ -51,6 +61,7 @@ import asyncio
 import io
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -983,3 +994,223 @@ def test_jsonld_single_object_pairs_and_stores(tmp_path):
     )
     assert (result.stored, result.unmatched, result.failed) == (1, 0, 0)
     assert (tmp_path / "zoocity" / f"{EAN}.jpg").is_file()
+
+
+# ---------------------------------------------------------------------------
+# SSRF guard (Luna FIX verdict, PR #473): sitemap entries and image URLs can
+# point at localhost, private-network or other unintended hosts; LocatorHttp
+# would fetch them blindly. Every fetched URL must be an approved public
+# host BEFORE any request; rejected URLs are skipped + logged, never fetched.
+# ---------------------------------------------------------------------------
+
+
+UNAPPROVED_URLS = [
+    # Loopback / localhost (127.0.0.0/8, ::1), including disguise forms.
+    "http://127.0.0.1:9/x",
+    "http://127.0.1.2/x",
+    "http://localhost/x",
+    "http://LOCALHOST./x",
+    "http://sub.localhost/x",
+    "http://[::1]/x",
+    "http://[::ffff:127.0.0.1]/x",  # IPv4-mapped loopback
+    "http://127.1/x",  # numeric shortcut: not an IP literal, resolves to loopback
+    # RFC1918 private (10/8, 172.16/12, 192.168/16).
+    "http://10.0.0.1/x",
+    "http://172.16.5.5/x",
+    "http://172.31.255.255/x",
+    "http://192.168.0.1:8443/x",
+    # Link-local + cloud metadata (169.254.0.0/16, fe80::/10).
+    "http://169.254.169.254/latest/meta-data/",
+    "http://169.254.1.1/x",
+    "http://[fe80::1]/x",
+    # IPv6 unique-local (fc00::/7).
+    "http://[fc00::1]/x",
+    "http://[fd12:3456::1]/x",
+    # Unspecified / other non-global.
+    "http://0.0.0.0/x",
+    # Schemes other than http/https.
+    "ftp://www.zoocity.hr/x",
+    "file:///etc/passwd",
+    "data:text/plain,hello",
+    "//www.zoocity.hr/x",  # scheme-less
+    # Missing/empty host, garbage.
+    "https:///x",
+    "",
+    "not a url at all",
+]
+
+APPROVED_URLS = [
+    "https://www.zoocity.hr/sitemap.xml",
+    "http://example.com/a.jpg",
+    "https://8.8.8.8/dns",  # public IP literal
+    "https://93.184.216.34/x",
+    "HTTP://WWW.ZOOCITY.HR/PATH",  # case-insensitive scheme/host
+    "https://cdn.example.com:8443/a.jpg",  # non-default port
+    "https://user:pass@cdn.example.com/a.jpg",  # userinfo
+    # Just OUTSIDE the private ranges: public, must stay allowed.
+    "http://11.0.0.1/x",
+    "http://172.32.0.1/x",
+    "http://192.169.1.1/x",
+    "http://169.253.255.255/x",
+]
+
+
+def test_unapproved_urls_are_rejected():
+    """The SSRF guard predicate rejects every internal/unapproved target
+    (Luna finding, PR #473)."""
+    from scripts.photo_store_chains import is_fetchable_public_url
+
+    for url in UNAPPROVED_URLS:
+        assert is_fetchable_public_url(url) is False, url
+
+
+def test_approved_public_urls_are_allowed():
+    """The guard keeps every approved public URL usable (no false
+    positives on the chain's own hosts, CDNs or public IP literals)."""
+    from scripts.photo_store_chains import is_fetchable_public_url
+
+    for url in APPROVED_URLS:
+        assert is_fetchable_public_url(url) is True, url
+
+
+def test_sitemap_private_locs_are_never_fetched(tmp_path, capsys):
+    """Sitemap <loc> entries pointing at localhost / link-local / IPv6
+    loopback / a non-http scheme are skipped + logged and NEVER requested;
+    the one approved public entry is still processed normally."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset>"
+            "<url><loc>https://www.zoocity.hr/product/a</loc></url>"
+            "<url><loc>http://127.0.0.1:9/x</loc></url>"
+            "<url><loc>http://169.254.169.254/latest/meta-data/</loc></url>"
+            "<url><loc>http://[::1]/y</loc></url>"
+            "<url><loc>ftp://www.zoocity.hr/z</loc></url>"
+            "</urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": ZOOCITY_PAGE_A,
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    # The approved public entry still works; the private ones are skipped.
+    assert (result.stored, result.failed) == (1, 0)
+    # NO request ever left for an unapproved host (not even robots.txt).
+    assert {urlsplit(u).netloc for u in seen} == {"www.zoocity.hr"}
+    # Rejections are reported (skipped + logged), never silent.
+    err = capsys.readouterr().err
+    assert "127.0.0.1" in err and "169.254.169.254" in err
+
+
+def test_subsitemap_on_private_host_is_never_fetched(tmp_path):
+    """A sitemap-index entry whose sub-sitemap lives on a private host is
+    rejected BEFORE the sub-sitemap fetch; the public sub-sitemap still
+    expands normally."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<sitemapindex>"
+            "<sitemap><loc>https://www.zoocity.hr/sub.xml</loc></sitemap>"
+            "<sitemap><loc>http://10.0.0.5/sub.xml</loc></sitemap>"
+            "</sitemapindex>"
+        ),
+        "https://www.zoocity.hr/sub.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": ZOOCITY_PAGE_A,
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert result.stored == 1
+    assert result.failed == 0
+    assert {urlsplit(u).netloc for u in seen} == {"www.zoocity.hr"}
+
+
+def test_image_url_on_private_host_is_never_fetched(tmp_path):
+    """A product page whose image URL points at the cloud-metadata address
+    (169.254.169.254) must NOT be fetched: the URL is rejected before
+    PhotoStore.fetch, counted rejected, and nothing is stored."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+    page = (
+        "<html><head>"
+        '<script type="application/ld+json">'
+        '{"@type":"Product","sku":"00123",'
+        '"image":"http://169.254.169.254/latest/meta-data/"}'
+        "</script></head><body>A</body></html>"
+    )
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": page,
+        # Registered so a leak WOULD be served (200) and caught by ``seen``.
+        "http://169.254.169.254/latest/meta-data/": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert result.stored == 0
+    assert result.rejected == 1
+    assert "http://169.254.169.254/latest/meta-data/" not in seen
+    assert not (tmp_path / "zoocity").exists()
+
+
+def test_sitemap_url_on_private_host_is_rejected(tmp_path):
+    """Even the top-level --sitemap-url is guarded: a sitemap URL on a
+    private host is rejected before ANY request (no robots fetch either),
+    counted rejected, and the run ends cleanly."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+    routes = {"http://127.0.0.1:9/sitemap.xml": "<urlset></urlset>"}
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "http://127.0.0.1:9/sitemap.xml"
+    )
+    assert seen == []  # nothing requested at all
+    assert result.rejected == 1
+    assert (result.stored, result.failed, result.blocked) == (0, 0, 0)
+
+
+def test_run_zoocity_rejects_private_product_url(tmp_path, monkeypatch):
+    """Defense in depth: a product URL that bypasses the sitemap filter
+    (e.g. a future caller of iter_product_urls) is still rejected before
+    its page fetch."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+    routes = {"https://www.zoocity.hr/sitemap.xml": "<urlset></urlset>"}
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+    monkeypatch.setattr(
+        chains,
+        "iter_product_urls",
+        lambda http_, url_: ["http://127.0.0.1:9/x"],
+    )
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert result.rejected == 1
+    assert "http://127.0.0.1:9/x" not in seen
+    assert seen == []  # the sitemap itself is not fetched either (stubbed)

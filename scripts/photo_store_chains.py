@@ -43,6 +43,10 @@ Network etiquette (binding decisions on #310):
   skipped. Spar and Kaufland are skipped entirely: their sitemaps carry
   no deterministic SKU/EAN match (ticket evidence, 2026-12-10 photo
   inventory: "EAN on page no" for both) — see photo-chains-310-report.md.
+* SSRF guard (Luna FIX verdict, PR #473): sitemap entries and image URLs
+  come from remote content and can point at localhost/private/internal
+  hosts. Every URL is checked with :func:`is_fetchable_public_url`
+  BEFORE any request; rejected URLs are skipped + logged, never fetched.
 
 Safety (issue #388 constraints): writes ONLY under ``--root`` (validated
 outside the repo and /tmp) and ONLY to the staging DB; the SKU-map
@@ -58,6 +62,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import ipaddress
 import json
 import logging
 import re
@@ -150,6 +155,75 @@ async def _load_sku_map_from_dsn(dsn: str, chain_code: str) -> dict[str, str]:
         await conn.close()
 
 
+# -- SSRF guard (Luna FIX verdict, PR #473) ----------------------------------
+
+#: Numeric-only hostnames that are NOT valid IP literals (e.g. ``127.1``,
+#: ``2130706433``): OS resolver shortcuts can point at loopback/private
+#: targets. No real public site needs them, so they are rejected
+#: fail-closed instead of being resolved by LocatorHttp.
+_NUMERIC_HOST_RE = re.compile(r"\d+(?:\.\d+)*")
+
+
+class UnapprovedHostError(LocatorError):
+    """A URL's host is not an approved public host (SSRF guard, PR #473).
+
+    Raised for the sitemap URL itself; product entries and image URLs are
+    skipped + logged instead (see :func:`is_fetchable_public_url`)."""
+
+
+def is_fetchable_public_url(url: str) -> bool:
+    """True only when ``url`` is safe for this crawler to fetch.
+
+    SSRF guard (Luna finding, PR #473): sitemap ``<loc>`` entries and
+    product-page image URLs come from remote content and can point at
+    localhost, private-network or other unintended hosts — LocatorHttp
+    would fetch them blindly. Fail-closed rejection rules:
+
+    * scheme is not ``http``/``https`` (``file:``, ``ftp:``, ``data:``,
+      scheme-less ``//host/...``, ...);
+    * missing/empty host;
+    * host ``localhost`` / ``*.localhost`` (with or without trailing dot);
+    * IP literal that is not globally routable: loopback (127.0.0.0/8,
+      ::1), RFC1918 private (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16),
+      link-local incl. cloud metadata (169.254.0.0/16, fe80::/10), IPv6
+      unique-local (fc00::/7) — plus other non-global ranges (CGNAT,
+      benchmarking, documentation, reserved, unspecified, IPv4-mapped);
+    * numeric-only hostnames that are not valid IP literals (e.g.
+      ``127.1``): resolver shortcuts can point at internal targets.
+
+    Plain hostnames are allowed: they are resolved by the OS inside
+    LocatorHttp, whose per-hop robots check still applies to every fetch
+    and redirect hop. The guard runs BEFORE any request: a rejected URL
+    is reported (skipped + logged), never fetched.
+    """
+    try:
+        parts = urlsplit(url)
+        scheme = parts.scheme.lower()
+        host = (parts.hostname or "").rstrip(".")
+    except ValueError:
+        return False
+    if scheme not in ("http", "https"):
+        return False
+    if not host:
+        return False
+    if host == "localhost" or host.endswith(".localhost"):
+        return False
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        # Not an IP literal: allow plain hostnames, reject numeric-only
+        # shortcuts (fail-closed).
+        return not _NUMERIC_HOST_RE.fullmatch(host)
+    return addr.is_global
+
+
+def _report_rejected(url: str, what: str) -> None:
+    """Report a URL rejected by the SSRF guard (skipped, never fetched)."""
+    message = f"skipped {what} (unapproved host, SSRF guard): {url}"
+    logger.warning("ssrf-guard: %s", message)
+    print(f"  {message}", file=sys.stderr)
+
+
 # -- sitemap ------------------------------------------------------------------
 
 
@@ -164,13 +238,29 @@ def iter_product_urls(http: LocatorHttp, sitemap_url: str) -> list[str]:
     aware. One level of sitemap-index expansion is supported — real chain
     sitemaps (e.g. zoocity's sitemap.xml) are indexes over product
     sub-sitemaps; sub-sitemap entries are fetched and their locs yielded.
+
+    SSRF guard (Luna finding, PR #473): every URL is checked with
+    :func:`is_fetchable_public_url` BEFORE any request. The sitemap URL
+    itself must be an approved public host (otherwise
+    :class:`UnapprovedHostError`); ``<loc>`` entries pointing at
+    localhost/private/internal hosts are skipped + logged, never fetched.
     """
+    if not is_fetchable_public_url(sitemap_url):
+        raise UnapprovedHostError(
+            f"{sitemap_url}: not an approved public host (SSRF guard)"
+        )
     top_locs = _locs_of(http.get_text(sitemap_url))
     urls: list[str] = []
     for loc in top_locs:
+        if not is_fetchable_public_url(loc):
+            _report_rejected(loc, "sitemap entry")
+            continue
         if loc.lower().endswith(".xml"):
             # Sitemap-index entry: expand one level (robots-checked).
             for sub in _locs_of(http.get_text(loc)):
+                if not is_fetchable_public_url(sub):
+                    _report_rejected(sub, "sub-sitemap entry")
+                    continue
                 if not sub.lower().endswith(".xml"):
                     urls.append(sub)
         else:
@@ -404,6 +494,11 @@ class ChainRunResult:
       SKU is not in the chain's map, or its EAN is invalid.
     * ``blocked``: robots.txt disallow or HTTP 403 (strict mode also stops
       further requests to that host entirely).
+    * ``rejected``: URL refused by the SSRF guard before ANY request —
+      sitemap URL, product URL or image URL on a non-public host (Luna
+      finding, PR #473). Reported on stderr; the URL was never fetched.
+      (Sitemap ``<loc>`` entries rejected inside ``iter_product_urls``
+      are logged there per URL, not counted here.)
     * ``failed``: any other fetch or store error (HTTP status, network,
       unparsable image bytes).
     """
@@ -412,6 +507,7 @@ class ChainRunResult:
     cached: int = 0
     unmatched: int = 0
     blocked: int = 0
+    rejected: int = 0
     failed: int = 0
     records: list[PhotoRecord] = field(default_factory=list)
 
@@ -436,14 +532,20 @@ def run_zoocity(
 
     A robots-blocked sitemap host is counted ``blocked`` and the run ends
     cleanly (Luna finding 1: the block used to propagate as rc=1 "failed"
-    with blocked=0); a sitemap fetch error counts ``failed``. Both are
-    reported on stderr — never silently swallowed.
+    with blocked=0); a sitemap fetch error counts ``failed``. A sitemap
+    URL rejected by the SSRF guard counts ``rejected`` (Luna finding,
+    PR #473). All are reported on stderr — never silently swallowed.
     """
     result = ChainRunResult()
     if limit is not None and limit <= 0:
         return result
     try:
         product_urls = iter_product_urls(http, sitemap_url)
+    except UnapprovedHostError as exc:
+        # SSRF guard: the sitemap URL itself points at an internal host.
+        result.rejected += 1
+        print(f"  sitemap rejected ({exc})", file=sys.stderr)
+        return result
     except LocatorBlocked as exc:
         result.blocked += 1
         print(f"  sitemap blocked ({exc})", file=sys.stderr)
@@ -455,6 +557,12 @@ def run_zoocity(
     for url in product_urls:
         if limit is not None and result.stored + result.cached >= limit:
             break
+        if not is_fetchable_public_url(url):
+            # Defense in depth: iter_product_urls already filters, but
+            # every fetch path must hold the guard (SSRF guard, #473).
+            result.rejected += 1
+            _report_rejected(url, "product URL")
+            continue
         try:
             html = http.get_text(url)
         except LocatorBlocked:
@@ -466,6 +574,13 @@ def run_zoocity(
             continue
 
         sku, image_url = parse_zoocity_product(html, base_url=url)
+        if image_url is not None and not is_fetchable_public_url(image_url):
+            # SSRF guard (Luna finding, PR #473): an image URL from remote
+            # page metadata can point at internal hosts — reject it BEFORE
+            # PhotoStore.fetch, never request it.
+            result.rejected += 1
+            _report_rejected(image_url, f"image URL for {url}")
+            continue
         ean = sku_map.get(sku) if sku is not None else None
         if image_url is None or ean is None or not is_valid_ean(ean):
             # Missing SKU / null product link / invalid EAN / missing
@@ -616,7 +731,7 @@ def main(argv: list[str] | None = None) -> int:
     print(
         f"\nRun complete: stored={result.stored} cached={result.cached} "
         f"unmatched={result.unmatched} blocked={result.blocked} "
-        f"failed={result.failed}"
+        f"rejected={result.rejected} failed={result.failed}"
     )
     blocked = http.blocked_hosts
     if blocked:
