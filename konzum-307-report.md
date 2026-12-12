@@ -207,3 +207,52 @@ GREEN proof: fix restored; full offline suite `tests/test_konzum_photos.py`:
 Hook note: the pre-commit lane-owner hook refused a standalone report file
 (`fix-483-og-scheme-report.md`, outside owned globs); per instruction it was
 NOT bypassed — this section lives in the owned `konzum-307-report.md` instead.
+
+## Staging-only image fix (lane fix-483-staging-img, 2026-12-12)
+
+Luna finding on PR #483 at head `df21cffe` (verified real by code-path
+evidence): in `collect_candidates()`, the staging `product_info.image_url`
+lookup happened AFTER the `if not ean or not page_image or source is None:
+continue` skip, so a cached page with a valid EAN but no JSON-LD image and
+no `og:image` was dropped even when staging held a valid image for that
+EAN — contradicting the docstring's binding priority "staging wins".
+
+Fix (minimal diff in `scripts/konzum_photos.py`): the staging pointer is
+now resolved BEFORE the page-image skip. New loop tail:
+
+```python
+if not ean:
+    continue
+staged = staging_image_urls.get(ean)
+if staged and is_valid_image_url(str(staged)):
+    image_url, image_source = staged, "staging"
+elif page_image and source is not None:
+    image_url, image_source = page_image, source
+else:
+    continue
+```
+
+Preserved exactly: staging > jsonld > og:image priority (staging still wins
+when both exist); `with_image_url` still counts only pages with a USABLE
+PAGE image URL (a staging-only page does NOT increment it — the increment
+stays tied to `page_image`); EAN resolution (`match_ean`), duplicate-EAN
+collapse (highest priority wins, ties keep first page in sorted order) and
+all other behavior unchanged; no new Croatian strings.
+
+Regression test added:
+`tests/test_konzum_photos.py::test_staging_only_image_yields_candidate_without_page_image`
+— a cached page (row D fixture: valid gtin13 EAN, no JSON-LD image, no
+og:image) with `staging_image_urls={EAN_D: "https://staging.example/d-only.jpg"}`;
+asserts one candidate with `image_source == "staging"`, the staging URL,
+`match_method == "page_ean"`, and `with_image_url == 0`.
+
+RED-first proof (test run against unfixed code at `df21cffe`): FAILED with
+exactly Luna's symptom — zero candidates:
+`AssertionError: assert [] == ['5901234123457']`
+(`evidence/konzum-307/pr483-staging-only-red-first.log`).
+
+GREEN proof (after the fix): full offline suite
+`tests/test_konzum_photos.py`: **14 passed** (13 pre-existing + 1 new;
+`evidence/konzum-307/pr483-staging-only-green-suite.log`).
+`uv run ruff check` and `uv run ruff format --check` clean on both touched
+files. Offline only: no DB, no network, no prod config touched.

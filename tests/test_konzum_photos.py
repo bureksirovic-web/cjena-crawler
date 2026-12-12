@@ -527,6 +527,34 @@ def test_malformed_staging_pointer_falls_back_to_page_image(tmp_path):
     assert coll.candidates[0].image_source == "jsonld"
 
 
+def test_staging_only_image_yields_candidate_without_page_image(tmp_path):
+    """Regression test for PR #483 (Luna finding): a cached page with a
+    valid EAN but NO JSON-LD image and NO og:image must STILL produce a
+    candidate when staging holds a valid image_url for that EAN.
+
+    The bug: the staging lookup happened AFTER the ``not page_image``
+    skip, so pages whose image existed only in staging were dropped even
+    though the documented priority is "staging wins" — the staging pointer
+    must be resolved BEFORE the page-image check.
+    """
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    # Row D: valid page EAN (via gtin13), but NO image on the page at all:
+    # no JSON-LD image key, no og:image meta.
+    _write_cached_page(cache_dir, URL_D, _html_d())
+
+    staging_url = "https://staging.example/d-only.jpg"
+    coll = kp.collect_candidates(cache_dir, {}, {EAN_D: staging_url})
+    assert [c.ean for c in coll.candidates] == [EAN_D]
+    cand = coll.candidates[0]
+    assert cand.image_url == staging_url
+    assert cand.image_source == "staging"
+    assert cand.match_method == "page_ean"
+    # A staging-only page has NO usable page image URL: with_image_url must
+    # NOT increment (documented meaning: pages with a usable PAGE image).
+    assert coll.with_image_url == 0
+
+
 def test_fetch_photos_skips_invalid_url_without_get(tmp_path):
     """A directly-constructed candidate with a malformed URL is reported
     (invalid_image_url) and never requested."""

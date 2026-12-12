@@ -1,0 +1,48 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/necesrazbojnice-crawler/konzum-307/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/necesrazbojnice-crawler/konzum-307
+configfile: pyproject.toml
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 1 item
+
+tests/test_konzum_photos.py::test_staging_only_image_yields_candidate_without_page_image FAILED [100%]
+
+=================================== FAILURES ===================================
+_________ test_staging_only_image_yields_candidate_without_page_image __________
+
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-iqo71nzr/test_staging_only_image_yields0')
+
+    def test_staging_only_image_yields_candidate_without_page_image(tmp_path):
+        """Regression test for PR #483 (Luna finding): a cached page with a
+        valid EAN but NO JSON-LD image and NO og:image must STILL produce a
+        candidate when staging holds a valid image_url for that EAN.
+    
+        The bug: the staging lookup happened AFTER the ``not page_image``
+        skip, so pages whose image existed only in staging were dropped even
+        though the documented priority is "staging wins" — the staging pointer
+        must be resolved BEFORE the page-image check.
+        """
+        cache_dir = tmp_path / "cache"
+        cache_dir.mkdir()
+        # Row D: valid page EAN (via gtin13), but NO image on the page at all:
+        # no JSON-LD image key, no og:image meta.
+        _write_cached_page(cache_dir, URL_D, _html_d())
+    
+        staging_url = "https://staging.example/d-only.jpg"
+        coll = kp.collect_candidates(cache_dir, {}, {EAN_D: staging_url})
+>       assert [c.ean for c in coll.candidates] == [EAN_D]
+E       AssertionError: assert [] == ['5901234123457']
+E         
+E         Right contains one more item: '5901234123457'
+E         
+E         Full diff:
+E         + []
+E         - [
+E         -     '5901234123457',
+E         - ]
+
+tests/test_konzum_photos.py:548: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_konzum_photos.py::test_staging_only_image_yields_candidate_without_page_image
+============================== 1 failed in 0.18s ===============================

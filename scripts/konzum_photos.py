@@ -247,13 +247,18 @@ def collect_candidates(
             page_image, source = og, ("og_image" if og else None)
         if page_image:
             with_image_url += 1
-        if not ean or not page_image or source is None:
+        # Luna FIX (PR #483): the staging pointer is resolved BEFORE the
+        # page-image skip, so a page with no usable page image but a valid
+        # staging image_url still yields a candidate ("staging wins").
+        if not ean:
             continue
         staged = staging_image_urls.get(ean)
         if staged and is_valid_image_url(str(staged)):
             image_url, image_source = staged, "staging"
-        else:
+        elif page_image and source is not None:
             image_url, image_source = page_image, source
+        else:
+            continue
         cand = Candidate(
             ean=ean,
             image_url=image_url,
