@@ -165,7 +165,10 @@ def test_captures_parse_with_the_registered_maps(chain, cls):
     assert all(p.price > 0 for p in products)
 
 
-@pytest.mark.parametrize("chain,cls", [("kemig4u", Kemig4uCrawler), ("karlovac_svarca", KarlovacSvarcaCrawler)])
+@pytest.mark.parametrize(
+    "chain,cls",
+    [("kemig4u", Kemig4uCrawler), ("karlovac_svarca", KarlovacSvarcaCrawler)],
+)
 def test_mixed_case_headers_map_product_fields(chain, cls):
     """Luna review (PR #519) worried that lowercasing every CSV header in
     parse_csv_row breaks the case-sensitive FIELD_MAP/PRICE_MAP keys of the
