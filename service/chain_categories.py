@@ -114,6 +114,7 @@ CHAIN_CATEGORIES: dict[str, str] = {
     "vzz": "pharmacy",
     "zadar": "pharmacy",
     "jagatic": "pharmacy",
+    "ljekarna_rijeka": "pharmacy",
     "tokic": "auto",
     "auto_hrvatska": "auto",
     "hocu_knjigu": "books",
