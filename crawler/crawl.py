@@ -79,6 +79,7 @@ from crawler.store.ljekarnesmz import LjekarnesmzCrawler
 from crawler.store.ljekarne_srce import LjekarneSrceCrawler
 from crawler.store.ljzz import LjzzCrawler
 from crawler.store.mandis import MandisPharmCrawler
+from crawler.store.marusic import MarusicCrawler
 from crawler.store.pevex import PevexCrawler
 from crawler.store.prima_pharme import PrimaPharmeCrawler
 from crawler.store.primapharme import PrimapharmeCrawler
@@ -226,6 +227,10 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#444), registered per the
     # chain census of 2026-12-11 with the adapter file in the same change.
     VukovicCrawler.CHAIN: VukovicCrawler,
+    # Ljekarna Marušić price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#447), registered per the
+    # chain census of 2026-12-11 with the adapter file in the same change.
+    MarusicCrawler.CHAIN: MarusicCrawler,
     # Ljekarna Krapinsko-zagorske županije price-list adapter
     # (bureksirovic-web/necesrazbojnice-crawler#441), registered per the
     # chain census of 2026-12-11 with the adapter file in the same change.
