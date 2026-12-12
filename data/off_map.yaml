@@ -1,0 +1,54 @@
+# Open Food Facts categories_tags -> crawler taxonomy leaf (crawler issue #405, CAT-3).
+#
+# Map specific leaf-level tags only. Generic hierarchy ancestors (en:coffees,
+# en:dairies, en:snacks, en:sweet-snacks, en:milks, en:yogurts, en:cheeses,
+# en:cereal-grains, ...) are deliberately NOT mapped here; they are tolerated
+# as ancestors via OFF_ANCESTORS in scripts/ai0/category_batch.py so a chain
+# like "en:cereal-grains,en:rices" still resolves to the specific leaf.
+#
+# Every value must be a leaf id from data/taxonomy.yaml.
+# Derivation evidence: evidence/cat3-offmap-405/.
+
+# Dairy: specific cultured-milk leaves.
+en:skyrs: skyr
+en:plain-skyrs: skyr
+
+# Grains.
+en:rices: tj.riza
+
+# Pasta.
+en:pastas: tj.tjestenina
+en:dry-pastas: tj.tjestenina
+
+# Coffee (specific preparations only; generic en:coffees stays unmapped).
+en:instant-coffees: kava.instant
+en:coffee-capsules: kava.kapsule
+
+# Beer.
+en:beers: alk.pivo
+en:lagers: alk.pivo
+
+# Snacks.
+en:crisps: sl.cips
+en:chips: sl.cips
+en:potato-crisps: sl.cips
+en:biscuits: sl.keksi
+en:chocolates: sl.cokolada
+en:milk-chocolates: sl.cokolada
+en:dark-chocolates: sl.cokolada
+en:ice-creams: sl.sladoled
+
+# Beverages (specific types only).
+en:waters: pice.voda
+en:spring-waters: pice.voda
+en:mineral-waters: pice.voda
+en:fruit-juices: pice.sok
+en:colas: pice.gazirano
+en:energy-drinks: pice.energetska
+en:teas: caj.caj
+en:herbal-teas: caj.caj
+
+# Pantry.
+en:soups: kon.juhe
+en:canned-tunas: riba.konzerva
+en:jams: dor.dzem

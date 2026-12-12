@@ -1,9 +1,11 @@
 import asyncio
 import os
+from pathlib import Path
 from uuid import uuid4
 
 import asyncpg
 import pytest
+import yaml
 
 from scripts.ai0.category_batch import (
     DDL,
@@ -11,6 +13,9 @@ from scripts.ai0.category_batch import (
     build,
     rollback,
 )
+from service.category_classifier import CategoryClassifier
+
+DATA = Path(__file__).resolve().parents[1] / "data"
 
 LEAVES = [
     {"id": "coffee", "parent": "coffee", "inc": ["kava", "kava mljevena"]},
@@ -31,6 +36,76 @@ def test_off_rules_and_quarantine():
     assert classify("Sonax kava", "Hrana;KOZMETIKA", "")[3] == "retailer_conflict"
     assert classify("kavalir rizično", "", "")[3] == "no_match"
     assert classify("kava riža", "", "")[3] == "ambiguous_rule"
+    # #405: comma-separated OFF tags are accepted alongside semicolons.
+    assert classify("unknown", "", "en:coffees,en:rices")[3] == "ambiguous_off"
+    assert classify("unknown", "", "en:rices") == ("rice", "off", 0.9, None)
+    # #405: unknown ancestors alongside one mapped leaf allow that leaf.
+    assert classify("unknown", "", "en:snacks;en:coffees") == (
+        "coffee",
+        "off",
+        0.9,
+        None,
+    )
+    assert classify("unknown", "", "en:snacks,en:coffees")[1] == "off"
+    # #405: completely unknown tags still quarantine.
+    assert classify("riža", "", "en:snacks,en:mystery")[3] == "unmapped_off"
+    # #405: empty tags preserve rule-only behavior.
+    assert classify("riža", "", "")[:2] == ("rice", "rule")
+
+
+def test_off_map_coverage():
+    off_map = yaml.safe_load((DATA / "off_map.yaml").read_text(encoding="utf-8"))
+    assert isinstance(off_map, dict) and off_map
+    for tag, leaf in off_map.items():
+        assert isinstance(tag, str) and tag.strip(), "blank OFF tag"
+        assert isinstance(leaf, str) and leaf.strip(), f"{tag}: blank leaf"
+    taxonomy = yaml.safe_load((DATA / "taxonomy.yaml").read_text(encoding="utf-8"))
+    leaf_ids = {leaf["id"] for leaf in taxonomy["leaves"]}
+    unknown = set(off_map.values()) - leaf_ids
+    assert not unknown, f"off_map references unknown leaves: {sorted(unknown)}"
+    # Owner fixtures from crawler issue #405 must stay covered.
+    assert off_map["en:skyrs"] == "skyr"
+    assert off_map["en:plain-skyrs"] == "skyr"
+    assert off_map["en:rices"] == "tj.riza"
+    # Generic ancestor tags are never mapped (guide: map specific tags only;
+    # generic en:coffees must not imply ground coffee).
+    for generic in (
+        "en:coffees",
+        "en:dairies",
+        "en:snacks",
+        "en:sweet-snacks",
+        "en:milks",
+        "en:yogurts",
+        "en:cheeses",
+        "en:cereal-grains",
+    ):
+        assert generic not in off_map, f"{generic} is a generic ancestor tag"
+
+
+def test_off_owner_eans_match_rules():
+    taxonomy = yaml.safe_load((DATA / "taxonomy.yaml").read_text(encoding="utf-8"))
+    leaves = taxonomy["leaves"]
+    off_map = yaml.safe_load((DATA / "off_map.yaml").read_text(encoding="utf-8"))
+    # Real examples from enrichment/products.csv lines 472 and 1382.
+    fixtures = [
+        (
+            "3850108031454",
+            "Jogurt Protein Skyr Natur",
+            "en:dairies,en:skyrs,en:plain-skyrs",
+            "skyr",
+        ),
+        ("3838700540314", "Riža Zlato Polje", "en:cereal-grains,en:rices", "tj.riza"),
+    ]
+    for ean, name, tags, expected in fixtures:
+        assert CategoryClassifier(leaves).classify(name, ["HRANA"]) == expected, (
+            f"{ean}: rule classifier must agree with the OFF leaf"
+        )
+        assert Classifier(leaves, off_map)(name, "HRANA", tags) == (
+            expected,
+            "off",
+            0.9,
+            None,
+        ), f"{ean}: batch classification must return the OFF leaf"
 
 
 def test_scratch_batch_rollback(tmp_path):
