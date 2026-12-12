@@ -639,7 +639,7 @@ def test_stores_csv_rows():
     # Numeric ids unique across the file, above the pre-change maximum.
     numeric = [r["id"] for r in rows if r["id"].strip().isdigit()]
     assert len(numeric) == len(set(numeric))
-    assert all(int(r["id"]) > 10676 for r in ljsb)
+    assert all(int(r["id"]) > 10680 for r in ljsb)
     # Ten distinct (address, city) pairs; no duplicated Vukovarska row.
     assert len({(r["address"], r["city"]) for r in ljsb}) == 10
     assert sum(1 for r in ljsb if "Vukovarska 10" in r["address"]) == 1
