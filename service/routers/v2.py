@@ -58,6 +58,7 @@ from collections.abc import Mapping, Sequence
 from ipaddress import IPv4Address, IPv6Address, ip_address
 import unicodedata
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from asyncpg import (
@@ -65,11 +66,18 @@ from asyncpg import (
     QueryCanceledError,
     UndefinedTableError,
 )
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, BeforeValidator, Field
 
 from common.barcodes import global_ean_key, normalize_barcode
 from common.pivac_pack import pivac_egg_tray_count
+from crawler.store.photo_store import (
+    find_stored_photo,
+    find_stored_thumb,
+    is_valid_ean,
+    license_for,
+)
 from service import osm_municipality
 from service.basket_lines import BasketLinesRequest, basket_lines_response
 from service.basket_opt import StorePrices, optimize_basket
@@ -4518,6 +4526,104 @@ async def _product_price_fallback(
             "max": _f(bounds["max"]),
         }
     return fallback
+
+
+#: Media types for the photo route (issue #388). Keys are lowercased file
+#: suffixes; anything else streams as application/octet-stream.
+_PHOTO_MEDIA_TYPES = {
+    ".webp": "image/webp",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+}
+
+
+async def _photo_licence(ean: str, source: str) -> str | None:
+    """Attribution string for a stored photo, or None when it is not indexed.
+
+    The photo route streams the file from PHOTO_ROOT, but a file on disk is
+    not provenance: product_photo must have a row for (ean, source) — the
+    row is written at fetch time from the image's ACTUAL source metadata
+    (Luna FIX round 8, PR #395 finding 1). No row, or the DB unreachable so
+    provenance cannot be confirmed, returns None and the route 404s. When
+    the row EXISTS but carries no licence, fall back to :func:`license_for`
+    — the unconfirmed base for OFF, never a fabricated CC-BY-SA claim (Luna
+    FIX rounds 5 and 9, PR #395 findings 1).
+    """
+    try:
+        row = await _v2db().fetchrow(
+            "SELECT licence FROM public.product_photo WHERE ean = $1 AND source = $2",
+            ean,
+            source,
+        )
+    except Exception:  # noqa: BLE001 - no confirmed row, no serve
+        return None
+    if row is None:
+        return None
+    return row["licence"] or license_for(source)
+
+
+@router.get(
+    "/products/{ean}/photo",
+    summary="Product photo for an EAN (public)",
+)
+async def product_photo(
+    ean: str,
+    size: Literal["thumb", "full"] = Query(
+        "thumb",
+        description="'thumb' = 320 px WebP thumbnail; 'full' = stored original",
+    ),
+) -> Response:
+    """Stream the stored product photo for an EAN (issue #388, epic #306).
+
+    The files under PHOTO_ROOT are the source of truth for the IMAGE. Both
+    sizes prefer the OFF source and never show different product photos by
+    size (Luna FIX round 3, PR #395 finding 1): size=thumb uses
+    crawler.store.photo_store.find_stored_thumb (per-source thumbs, OFF
+    preferred) and size=full uses find_stored_photo (OFF preferred). 404
+    when no photo is stored for the EAN. A file on disk alone is not enough
+    to serve (Luna FIX round 8, PR #395 finding 1): product_photo must have
+    a row for the selected source — the indexed provenance written at fetch
+    time — or the route 404s. The attribution (X-Photo-Licence) is read
+    from that row, so the licence version stored from the image's actual
+    metadata travels with the photo (Luna FIX round 5, PR #395 finding 1).
+    Photos are fetched and indexed by the shared helper
+    (crawler/store/photo_store.py); the web display on cards/search rows is
+    hr#1392.
+    """
+    key = normalize_barcode(ean) or ean
+    # Validate the EAN before touching the filesystem (Luna FIX, PR #395
+    # finding 1): a wildcard/invalid EAN must never glob- or path-match
+    # another product's photo. Both branches reject it identically (404).
+    if not is_valid_ean(key):
+        raise HTTPException(status_code=404, detail=f"No photo stored for EAN {ean}")
+    root = Path(settings.photo_root)
+    if size == "thumb":
+        path: Path | None = find_stored_thumb(root, key)
+    else:
+        path = find_stored_photo(root, key)
+    if path is None:
+        raise HTTPException(status_code=404, detail=f"No photo stored for EAN {ean}")
+    # Per-source layout: <root>/<source>/<ean>.* and <root>/thumb/<source>/
+    # <ean>.webp — so the immediate parent directory name is the source for
+    # BOTH sizes.
+    source = path.parent.name
+    licence = await _photo_licence(key, source)
+    if licence is None:
+        # Luna FIX round 8: file on disk but no product_photo row (or the DB
+        # is unreachable, so the row cannot be confirmed) — not indexed
+        # provenance, do not serve it publicly.
+        raise HTTPException(status_code=404, detail=f"No indexed photo for EAN {ean}")
+    media_type = _PHOTO_MEDIA_TYPES.get(path.suffix.lower(), "application/octet-stream")
+    return FileResponse(
+        path,
+        media_type=media_type,
+        headers={
+            "Cache-Control": "public, max-age=86400",
+            "X-Photo-Licence": licence,
+        },
+    )
 
 
 @router.get(
