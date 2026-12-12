@@ -34,7 +34,7 @@
   `crawler/cli/daily.py` EXPECTED.
 - `enrichment/stores.csv`: rows 10675–10684 (codes 01–10), above the
   checked maximum 10674; revalidate after any rebase.
-- `tests/test_ljekarna_sb.py` — 31 offline tests; HTTP mocked; fixture rows
+- `tests/test_ljekarna_sb.py` — 32 offline tests; HTTP mocked; fixture rows
   verbatim from the live capture plus the guide's synthetic optional-field
   variant; `tests/fixtures/ljekarna_sb/308-artikli-prefix.xml` is a
   byte-exact prefix of the live capture (first five rows).
@@ -69,7 +69,7 @@ Full query log: `evidence/ljsb-432/geocoding-provenance.txt`.
 - RED (written first): `evidence/ljsb-432/pytest-red.txt` — collection
   `ModuleNotFoundError: No module named 'crawler.store.ljekarna_sb'` before
   the adapter existed.
-- GREEN: `uv run pytest tests/test_ljekarna_sb.py -q` → 31 passed
+- GREEN: `uv run pytest tests/test_ljekarna_sb.py -q` → 32 passed
   (`evidence/ljsb-432/pytest-green.txt`).
 - Full suite: `uv run pytest -q` → 3671 passed, 471 skipped.
 - `uv run ruff check` clean; `uv run ruff format --check` clean (461 files);
