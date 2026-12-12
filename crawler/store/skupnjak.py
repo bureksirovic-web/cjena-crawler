@@ -187,10 +187,14 @@ class SkupnjakCrawler(BaseCrawler):
         A robots.txt that cannot be fetched publishes no rules and all
         requests proceed; a 403 on it is an upstream refusal and
         propagates as CrawlerBlocked.
+
+        A failed fetch stays retryable (issue #481, the vukovic pattern
+        from PR #477): the "loaded" flag is only set after a successful
+        fetch, so a later run on the same instance re-attempts robots.txt
+        rather than proceeding unchecked forever on a cached failure.
         """
         if self._robots_loaded:
             return
-        self._robots_loaded = True
         url = urljoin(self.BASE_URL, "/robots.txt")
         try:
             text = self.fetch_text(url)
@@ -202,6 +206,7 @@ class SkupnjakCrawler(BaseCrawler):
         parser = RobotFileParser()
         parser.parse(text.splitlines())
         self._robots = parser
+        self._robots_loaded = True
 
     def _robots_allow(self, url: str) -> bool:
         """Whether robots.txt (once loaded) allows this URL."""
