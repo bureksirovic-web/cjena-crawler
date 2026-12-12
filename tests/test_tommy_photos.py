@@ -31,6 +31,7 @@ working tree (tmp_path roots with allow_tmp_root=True).
 from __future__ import annotations
 
 import io
+import json
 from pathlib import Path
 
 import httpx
@@ -667,14 +668,17 @@ def test_off_host_nested_sitemap_child_is_not_fetched():
 
 def test_sku_alone_does_not_attach_photo(tmp_path):
     """Luna finding 2: ``sku`` is not a GTIN field. A page whose only
-    identifier is ``sku`` gets NO photo — even when the sku value happens
-    to be a valid EAN — because a numeric internal SKU can coincidentally
-    pass the check digit and attach a photo to the wrong EAN. Only an
-    explicit GTIN field (gtin13/gtin/gtin12/gtin14) is accepted."""
+    identifier is ``sku`` gets NO photo when no trusted register is
+    available — even when the sku value happens to be a valid EAN —
+    because a numeric internal SKU can coincidentally pass the check
+    digit and attach a photo to the wrong EAN. A sku becomes an EAN
+    only through the corroborated-register gate (fix round 2), which
+    this test leaves empty (the default)."""
     from scripts import tommy_photos
 
-    # sku carries a VALID EAN value; if sku were still accepted this would
-    # store a photo, so the test guards the regression.
+    # sku carries a VALID EAN value; if sku were accepted without
+    # corroboration this would store a photo, so the test guards the
+    # regression.
     image_requests: list[str] = []
     payload = f'{{"@type":"Product","sku":"{VALID_EAN}","image":"{IMAGE_URL}"}}'
     http = _http(
@@ -685,10 +689,217 @@ def test_sku_alone_does_not_attach_photo(tmp_path):
     store = _store(tmp_path, http)
     index = _RecordingIndex()
     counters = tommy_photos.crawl(http, store, [PAGE_A], index=index)
-    # No GTIN field -> no photo, no download, no staging row.
+    # No GTIN field and no register -> no photo, no download, no row.
     assert counters.pages == 1
     assert counters.with_gtin == 0
     assert counters.with_image == 1
+    assert counters.sku_resolved == 0
     assert counters.stored == 0
     assert image_requests == []
     assert index.upserts == []
+
+
+# ---------------------------------------------------------------------------
+# Luna fix round 2 (PR #484): SKU->EAN resolution against Tommy's own
+# barcode register (the price-list CSVs at spiza.tommy.hr).
+# ---------------------------------------------------------------------------
+
+
+def test_sku_resolves_against_trusted_source_stores_photo(tmp_path):
+    """A page whose only identifier is ``sku`` DOES store a photo when
+    the sku is corroborated by Tommy's own barcode register AND passes
+    ``canonical_ean``: the photo is stored under the resolved EAN with
+    the usual licence, and the image is downloaded once."""
+    from scripts import tommy_photos
+
+    image_requests: list[str] = []
+    payload = f'{{"@type":"Product","sku":"{VALID_EAN}","image":"{IMAGE_URL}"}}'
+    http = _http(
+        {PAGE_A: _page_with_jsonld(payload)},
+        images={IMAGE_URL: _jpeg_bytes()},
+        image_requests=image_requests,
+    )
+    store = _store(tmp_path, http)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(
+        http, store, [PAGE_A], index=index, trusted_barcodes={VALID_EAN}
+    )
+    assert counters.pages == 1
+    assert counters.with_gtin == 0  # no explicit GTIN field was published
+    assert counters.sku_resolved == 1  # corroborated by the register
+    assert counters.stored == 1
+    assert image_requests == [IMAGE_URL]
+    assert index.upserts == [(VALID_EAN, "tommy", IMAGE_URL, CHAIN_LICENCE)]
+
+
+def test_unresolved_sku_never_attaches_photo(tmp_path):
+    """A sku that the register does NOT know (e.g. an internal article
+    number, or an online-only product absent from the price lists) is
+    skipped: no download, no staging row, and certainly no photo under
+    a wrong EAN."""
+    from scripts import tommy_photos
+
+    image_requests: list[str] = []
+    payload = f'{{"@type":"Product","sku":"{VALID_EAN}","image":"{IMAGE_URL}"}}'
+    http = _http(
+        {PAGE_A: _page_with_jsonld(payload)},
+        images={IMAGE_URL: _jpeg_bytes()},
+        image_requests=image_requests,
+    )
+    store = _store(tmp_path, http)
+    index = _RecordingIndex()
+    # The register knows a DIFFERENT valid EAN; VALID_EAN is not in it.
+    counters = tommy_photos.crawl(
+        http, store, [PAGE_A], index=index, trusted_barcodes={SECOND_EAN}
+    )
+    assert counters.pages == 1
+    assert counters.sku_resolved == 0
+    assert counters.stored == 0
+    assert image_requests == []  # rejected before any download
+    assert index.upserts == []
+
+
+def test_sku_in_register_but_invalid_ean_skipped(tmp_path):
+    """Register membership alone is not enough: a sku that fails the
+    ``canonical_ean`` gate (wrong check digit) is rejected even when
+    the register happens to contain it — the gate runs both legs."""
+    from scripts import tommy_photos
+
+    image_requests: list[str] = []
+    payload = (
+        f'{{"@type":"Product","sku":"{BAD_CHECK_DIGIT_EAN}","image":"{IMAGE_URL}"}}'
+    )
+    http = _http(
+        {PAGE_A: _page_with_jsonld(payload)},
+        images={IMAGE_URL: _jpeg_bytes()},
+        image_requests=image_requests,
+    )
+    store = _store(tmp_path, http)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(
+        http, store, [PAGE_A], index=index, trusted_barcodes={BAD_CHECK_DIGIT_EAN}
+    )
+    assert counters.stored == 0
+    assert counters.sku_resolved == 0
+    assert image_requests == []
+    assert index.upserts == []
+
+
+PRICE_LISTING_PATH = "/api/v2/shop/store-prices-tables"
+PRICE_CSV_PATH = PRICE_LISTING_PATH + "/STORE1"
+
+
+def _price_api_http(requested: list[str], *, listing_fail: bool = False):
+    """MockTransport serving the spiza.tommy.hr price-table listing and
+    one CSV; the listing names one on-host table and one OFF-HOST table
+    (never fetched) and one plain-HTTP table (never fetched)."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        requested.append(url)
+        path = request.url.path
+        if path == "/robots.txt":
+            if request.url.host == "spiza.tommy.hr":
+                return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\n")
+        if path == PRICE_LISTING_PATH:
+            if listing_fail:
+                return httpx.Response(500, text="boom")
+            return httpx.Response(
+                200,
+                json={
+                    "hydra:totalItems": 1,
+                    "hydra:member": [
+                        {"@id": "/api/v2/shop/store-prices-tables/STORE1"},
+                        {"@id": "https://other-host/evil.csv"},
+                        {"@id": "http://internal.example/x.csv"},
+                    ],
+                },
+            )
+        if path == PRICE_CSV_PATH:
+            return httpx.Response(
+                200,
+                text=(
+                    "BARKOD_ARTIKLA;SIFRA_ARTIKLA;NAZIV_ARTIKLA\n"
+                    f"{VALID_EAN};1001;Prvi artikl\n"
+                    f"{SECOND_EAN};1002;Drugi artikl\n"
+                    ";1003;Prazan barkod\n"
+                ),
+            )
+        return httpx.Response(404, text="not found")
+
+    return LocatorHttp(
+        log_path=None, transport=httpx.MockTransport(handler), min_interval=0
+    )
+
+
+def test_load_trusted_barcodes_reads_price_tables():
+    """The trusted register is the union of BARKOD_ARTIKLA values from
+    the chain's own price-list CSVs; off-host and plain-HTTP table
+    references in the listing are never fetched."""
+    from scripts import tommy_photos
+
+    requested: list[str] = []
+    http = _price_api_http(requested)
+    barcodes = tommy_photos.load_trusted_barcodes(http)
+    assert barcodes == {VALID_EAN, SECOND_EAN}  # blank barkod dropped
+    # Every request went to the price-API host over HTTPS.
+    assert all(u.startswith("https://spiza.tommy.hr") for u in requested)
+    assert all("other-host" not in u for u in requested)
+    assert all("internal.example" not in u for u in requested)
+
+
+def test_load_trusted_barcodes_fresh_cache_skips_network(tmp_path):
+    """A cache younger than the TTL is returned without a single
+    request (the register changes slowly; re-fetching it every run
+    would burn bandwidth for identical data)."""
+    from scripts import tommy_photos
+    import datetime as dt
+
+    cache = tmp_path / "trusted_barcodes.json"
+    cache.write_text(
+        json.dumps(
+            {
+                "built_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "barcodes": [VALID_EAN],
+            }
+        ),
+        encoding="utf-8",
+    )
+    requested: list[str] = []
+    http = _price_api_http(requested)
+    barcodes = tommy_photos.load_trusted_barcodes(http, cache_path=cache)
+    assert barcodes == {VALID_EAN}
+    assert requested == []  # no network at all
+
+
+def test_load_trusted_barcodes_stale_cache_used_on_fetch_failure(tmp_path):
+    """When the register cannot be fetched and a stale cache exists,
+    the stale (but still Tommy-published) register is used with a
+    warning — fail-soft, never fail into a fabricated mapping."""
+    from scripts import tommy_photos
+    import datetime as dt
+
+    cache = tmp_path / "trusted_barcodes.json"
+    old = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)
+    cache.write_text(
+        json.dumps({"built_at": old.isoformat(), "barcodes": [VALID_EAN]}),
+        encoding="utf-8",
+    )
+    requested: list[str] = []
+    http = _price_api_http(requested, listing_fail=True)
+    barcodes = tommy_photos.load_trusted_barcodes(http, cache_path=cache)
+    assert barcodes == {VALID_EAN}  # stale cache served
+    assert any(PRICE_LISTING_PATH in u for u in requested)  # fetch was tried
+
+
+def test_load_trusted_barcodes_empty_set_when_source_unavailable():
+    """No register, no cache: the result is the EMPTY set, which
+    conservatively disables sku resolution (explicit-GTIN pages are
+    unaffected) instead of inventing a mapping."""
+    from scripts import tommy_photos
+
+    requested: list[str] = []
+    http = _price_api_http(requested, listing_fail=True)
+    barcodes = tommy_photos.load_trusted_barcodes(http)
+    assert barcodes == set()

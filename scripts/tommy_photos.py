@@ -15,6 +15,19 @@ keyed by the EXACT EAN published on the page (JSON-LD ``gtin13`` +
    restricted-circulation and all-zero codes rejected BEFORE any
    download) and stores the image with ``PhotoStore.fetch`` under
    PHOTO_ROOT (default /mnt/e/cjena/photos — outside the repo).
+
+   SKU resolution (Luna fix round 2): Tommy product pages publish the
+   article barcode under ``sku`` (mainstream catalog) or an internal
+   article number (fresh-produce block). A ``sku`` alone is NOT a GTIN
+   (it can coincidentally pass the check digit); it is trusted only
+   when corroborated by Tommy's OWN product master — the price-list
+   CSVs published at ``spiza.tommy.hr`` (the same chain API
+   ``crawler/store/tommy.py`` consumes for prices), whose
+   ``BARKOD_ARTIKLA`` column is the chain's barcode register. A photo
+   is stored for a sku-only page only when the sku appears in that
+   register AND passes ``canonical_ean``; otherwise the page is
+   skipped before any download. ``load_trusted_barcodes`` fetches the
+   register (cached under the photo root, 7-day TTL).
 3. Counters: ``pages`` counts every successful page fetch INCLUDING
    pages whose metadata is missing or malformed; ``stored`` counts only
    photos whose staging row was successfully indexed (verified cache
@@ -48,6 +61,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import csv
+import datetime as dt
+import io
 import json
 import sys
 import xml.etree.ElementTree as ET
@@ -87,21 +103,35 @@ SITEMAP_INDEX_URL = "https://www.tommy.hr/sitemap.xml"
 #: entries are followed.
 TOMMY_HOST = "www.tommy.hr"
 
+#: Tommy's own product master: the price-list CSVs published at
+#: ``spiza.tommy.hr`` (the chain API ``crawler/store/tommy.py`` already
+#: consumes for prices). The ``BARKOD_ARTIKLA`` column is the chain's
+#: barcode register — the trusted SKU->EAN cross-reference for Luna fix
+#: round 2. Only HTTPS on this exact host is ever fetched.
+PRICE_API_BASE_URL = "https://spiza.tommy.hr/api/v2"
+PRICE_API_HOST = "spiza.tommy.hr"
+PRICE_TABLES_PATH = "/shop/store-prices-tables"
+
+#: Pagination cap for the price-table listing (bound the fetch effort).
+MAX_PRICE_TABLE_PAGES = 10
+
+#: Age (days) after which a cached barcode register is re-fetched.
+SKU_MAP_MAX_AGE_DAYS = 7.0
+
 #: Minimum stored/fetched ratio for a green run (issue #308 AC3).
 MIN_COVERAGE = 0.80
 
 #: JSON-LD keys a Tommy product node may carry the GTIN under, in
 #: preference order — ONLY fields that explicitly identify a GTIN
 #: (Luna review finding 2). ``sku`` is deliberately NOT a GTIN field:
-#: Tommy's live pages publish internal article numbers there (e.g.
+#: Tommy pages also publish internal article numbers there (e.g.
 #: ``158``, ``2105602``), and a numeric internal SKU can coincidentally
-#: pass the EAN check digit and attach a photo to the wrong EAN. The
-#: sku-as-GTIN path is skipped (the guide's binding contract: a ``sku``
-#: alone must not become a GTIN unless it verifiably matches a trusted
-#: identifier, e.g. the page's own displayed EAN — Tommy publishes no
-#: such identifier, so the match can never be established). Every
-#: accepted candidate still passes the ``canonical_ean`` gate (check
-#: digit, restricted, all-zero) BEFORE any download.
+#: pass the EAN check digit and attach a photo to the wrong EAN. A sku
+#: is trusted only when corroborated by Tommy's own barcode register
+#: (:func:`load_trusted_barcodes`) AND it passes ``canonical_ean``
+#: (Luna fix round 2). Every accepted candidate still passes the
+#: ``canonical_ean`` gate (check digit, restricted, all-zero) BEFORE
+#: any download.
 _GTIN_KEYS = ("gtin13", "gtin14", "gtin12", "gtin")
 
 
@@ -182,6 +212,21 @@ def _gtin_of(node: dict) -> str | None:
     return None
 
 
+def _sku_of(node: dict) -> str | None:
+    """The node's published ``sku`` as a string, or None (same value
+    handling as :func:`_gtin_of`). The sku is a CANDIDATE identifier
+    only: it becomes an EAN solely through the trusted-barcode gate in
+    :func:`crawl` (Luna fix round 2)."""
+    value = node.get("sku")
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (str, int)):
+        text = str(value).strip()
+        if text:
+            return text
+    return None
+
+
 def _image_url_of(value: object) -> str | None:
     """One image URL from a JSON-LD ``image`` field: a plain string, an
     ImageObject dict (``url``, falling back to ``@id``), or a list of
@@ -202,23 +247,25 @@ def _image_url_of(value: object) -> str | None:
     return None
 
 
-def parse_product(
+def _parse_node(
     html: str, *, base_url: str | None = None
-) -> tuple[str | None, str | None]:
-    """Return ``(gtin, image_url)`` for the page's product JSON-LD.
+) -> tuple[str | None, str | None, str | None]:
+    """Return ``(gtin, sku, image_url)`` for the page's product JSON-LD.
 
-    The pair ALWAYS comes from ONE product node — fields are never
+    The fields ALWAYS come from ONE product node — they are never
     combined across different products (issue #308 edge case 2):
 
-    * the first node carrying BOTH a GTIN and an image wins;
+    * the first node carrying BOTH an explicit GTIN and an image wins;
     * otherwise the FIRST node carrying EITHER field wins, and only its
-      own fields are returned: a GTIN-only node yields ``(gtin, None)``
-      and an image-only node yields ``(None, image)``. A GTIN from one
-      node is never paired with an image from a different node.
+      own fields are returned. The winning node's ``sku`` is reported
+      alongside (a candidate identifier, trusted only through the
+      barcode register in :func:`crawl` — Luna fix round 2), but the
+      node SELECTION is keyed on the gtin/image fields exactly as
+      before, so the sku never changes which node wins.
 
     A relative image URL is resolved against ``base_url``. Malformed
     JSON-LD blocks are skipped individually and never hide later valid
-    blocks. A page with no Product node yields ``(None, None)``.
+    blocks. A page with no Product node yields ``(None, None, None)``.
     """
     parser = _JSONLDScriptParser()
     parser.feed(html)
@@ -233,18 +280,33 @@ def parse_product(
             continue
         _product_nodes(data, nodes)
 
-    first_partial: tuple[str | None, str | None] | None = None
+    first_partial: tuple[str | None, str | None, str | None] | None = None
     for node in nodes:
         gtin = _gtin_of(node)
+        sku = _sku_of(node)
         image = _image_url_of(node.get("image"))
         if image is not None and base_url and not urlsplit(image).netloc:
             image = urljoin(base_url, image)
         if gtin is not None and image is not None:
-            return gtin, image  # complete node: a same-product pair
+            return gtin, sku, image  # complete node: a same-product pair
         if first_partial is None and (gtin is not None or image is not None):
             # Remember ONE node's own fields; never mix nodes.
-            first_partial = (gtin, image)
-    return first_partial if first_partial is not None else (None, None)
+            first_partial = (gtin, sku, image)
+    return first_partial if first_partial is not None else (None, None, None)
+
+
+def parse_product(
+    html: str, *, base_url: str | None = None
+) -> tuple[str | None, str | None]:
+    """Return ``(gtin, image_url)`` for the page's product JSON-LD.
+
+    Thin wrapper over :func:`_parse_node` keeping the historical
+    two-field contract (the sku is intentionally not exposed here: it
+    is a candidate identifier resolved inside :func:`crawl`, not a
+    published GTIN).
+    """
+    gtin, _sku, image = _parse_node(html, base_url=base_url)
+    return gtin, image
 
 
 # ---------------------------------------------------------------------------
@@ -392,6 +454,186 @@ def discover_pages(http: LocatorHttp) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
+# Trusted SKU->EAN register (Luna fix round 2)
+# ---------------------------------------------------------------------------
+
+
+def _is_price_api_url(url: str) -> bool:
+    """True when ``url`` is an HTTPS URL on the exact Tommy price-API
+    host (``spiza.tommy.hr``). Same allowlist discipline as the sitemap
+    host check: nothing off-host or plain-HTTP is ever fetched."""
+    parts = urlsplit(url)
+    return parts.scheme == "https" and (parts.hostname or "").lower() == PRICE_API_HOST
+
+
+def _price_table_urls(listing: object) -> list[str]:
+    """CSV URLs from a hydra list response (``hydra:member`` entries'
+    ``@id``), built against :data:`PRICE_API_BASE_URL` and filtered by
+    :func:`_is_price_api_url`. Malformed entries are skipped."""
+    if not isinstance(listing, dict):
+        return []
+    members = listing.get("hydra:member")
+    if not isinstance(members, list):
+        return []
+    base = PRICE_API_BASE_URL
+    urls: list[str] = []
+    for member in members:
+        if not isinstance(member, dict):
+            continue
+        ref = member.get("@id")
+        if not isinstance(ref, str) or not ref.strip():
+            continue
+        ref = ref.strip()
+        if ref.startswith(base):
+            url = ref
+        elif ref.startswith("/api/v2"):
+            url = base + ref[len("/api/v2") :]
+        elif ref.startswith("/"):
+            url = base + ref
+        else:
+            continue  # not a path under the API base: never fetched
+        if _is_price_api_url(url):
+            urls.append(url)
+    return urls
+
+
+def _barcodes_from_csv(text: str) -> list[str]:
+    """``BARKOD_ARTIKLA`` values from one price-list CSV (delimiter
+    auto-detected between ``;`` and ``,``, as the chain publishes both
+    dialects). Blank values are dropped; no validation here — the
+    ``canonical_ean`` gate runs at resolution time."""
+    if not text.strip():
+        return []
+    first_line = text.splitlines()[0] if text.splitlines() else ""
+    delimiter = ";" if ";" in first_line else ","
+    reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
+    if not reader.fieldnames or "BARKOD_ARTIKLA" not in reader.fieldnames:
+        return []
+    barcodes: list[str] = []
+    for row in reader:
+        value = (row.get("BARKOD_ARTIKLA") or "").strip()
+        if value:
+            barcodes.append(value)
+    return barcodes
+
+
+def _load_barcodes_fresh(http: LocatorHttp, day: dt.date) -> set[str]:
+    """Fetch the price-table listing for ``day`` and every table's CSV,
+    returning the union of ``BARKOD_ARTIKLA`` values. A table that fails
+    is logged and skipped (soft); the listing itself failing raises
+    LocatorError so the caller can fall back to a stale cache."""
+    barcodes: set[str] = set()
+    collected = 0
+    total: int | None = None
+    for page in range(1, MAX_PRICE_TABLE_PAGES + 1):
+        url = (
+            f"{PRICE_API_BASE_URL}{PRICE_TABLES_PATH}"
+            f"?date={day:%Y-%m-%d}&page={page}&itemsPerPage=200&channelCode=general"
+        )
+        listing = http.get_json(url)
+        if not isinstance(listing, dict):
+            break
+        if total is None:
+            raw_total = listing.get("hydra:totalItems")
+            total = raw_total if isinstance(raw_total, int) else None
+        table_urls = _price_table_urls(listing)
+        if not table_urls:
+            break
+        for table_url in table_urls:
+            try:
+                text = http.get_text(table_url)
+            except LocatorError as exc:
+                print(f"note: price table unavailable: {exc}", file=sys.stderr)
+                continue
+            barcodes.update(_barcodes_from_csv(text))
+        collected += len(table_urls)
+        if total is not None and collected >= total:
+            break
+    return barcodes
+
+
+def load_trusted_barcodes(
+    http: LocatorHttp,
+    *,
+    cache_path: Path | None = None,
+    max_age_days: float = SKU_MAP_MAX_AGE_DAYS,
+) -> set[str]:
+    """Tommy's own barcode register (the trusted SKU->EAN source).
+
+    Fetches the store price tables published at ``spiza.tommy.hr`` —
+    the same chain API ``crawler/store/tommy.py`` consumes for prices —
+    and returns the union of their ``BARKOD_ARTIKLA`` values. This is
+    the chain's published product master: a page ``sku`` found here is
+    corroborated by Tommy itself, which is what makes the sku a
+    trusted identifier (Luna fix round 2; the guide's binding contract
+    requires a verifiable trusted match before a sku becomes an EAN).
+
+    When ``cache_path`` is given, a fresh cache file (younger than
+    ``max_age_days``) is returned without any network access; a fresh
+    fetch is written back to it. On a fetch failure a stale cache (if
+    any) is used with a warning — still Tommy's data, just older; with
+    no cache at all the result is the empty set, which conservatively
+    disables sku resolution (explicit-GTIN pages are unaffected).
+
+    Only ``https://spiza.tommy.hr`` URLs are ever fetched
+    (:func:`_is_price_api_url`).
+    """
+    if cache_path is not None and cache_path.exists():
+        try:
+            snap = json.loads(cache_path.read_text(encoding="utf-8"))
+            built_at = dt.datetime.fromisoformat(snap["built_at"])
+            age_days = (
+                dt.datetime.now(dt.timezone.utc) - built_at
+            ).total_seconds() / 86400
+            if age_days < max_age_days:
+                return set(snap["barcodes"])
+        except (json.JSONDecodeError, OSError, KeyError, TypeError, ValueError):
+            pass  # corrupt/stale cache: re-fetch below
+
+    day = dt.date.today()
+    try:
+        barcodes = _load_barcodes_fresh(http, day)
+        if not barcodes:
+            # Today's tables may not be published yet: try yesterday.
+            barcodes = _load_barcodes_fresh(http, day - dt.timedelta(days=1))
+    except LocatorError as exc:
+        print(f"warning: trusted barcode register unavailable: {exc}", file=sys.stderr)
+        if cache_path is not None and cache_path.exists():
+            try:
+                snap = json.loads(cache_path.read_text(encoding="utf-8"))
+                stale = set(snap["barcodes"])
+                print(
+                    f"warning: using stale cached register ({len(stale)} barcodes)",
+                    file=sys.stderr,
+                )
+                return stale
+            except (json.JSONDecodeError, OSError, KeyError, TypeError, ValueError):
+                pass
+        print(
+            "warning: sku resolution disabled (no register, no cache); "
+            "only explicit GTIN fields will be stored",
+            file=sys.stderr,
+        )
+        return set()
+
+    if cache_path is not None:
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            cache_path.write_text(
+                json.dumps(
+                    {
+                        "built_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                        "barcodes": sorted(barcodes),
+                    }
+                ),
+                encoding="utf-8",
+            )
+        except OSError as exc:
+            print(f"note: could not write barcode cache: {exc}", file=sys.stderr)
+    return barcodes
+
+
+# ---------------------------------------------------------------------------
 # Crawl
 # ---------------------------------------------------------------------------
 
@@ -402,16 +644,19 @@ class CrawlCounters:
 
     ``pages`` counts every successful page fetch, INCLUDING pages whose
     metadata is missing or malformed. ``with_gtin``/``with_image`` count
-    pages whose JSON-LD published a GTIN / an image URL. ``stored``
-    counts only photos whose staging row was successfully indexed —
-    verified cache hits included (issue #308 decision 2). The error
-    counters keep a failed fetch, a failed download and a failed
+    pages whose JSON-LD published a GTIN / an image URL. ``sku_resolved``
+    counts pages whose sku-only identifier was corroborated by Tommy's
+    own barcode register AND passed ``canonical_ean`` (Luna fix round 2).
+    ``stored`` counts only photos whose staging row was successfully
+    indexed — verified cache hits included (issue #308 decision 2). The
+    error counters keep a failed fetch, a failed download and a failed
     indexing write apart so a run summary can explain a low ratio.
     """
 
     pages: int = 0
     with_gtin: int = 0
     with_image: int = 0
+    sku_resolved: int = 0
     stored: int = 0
     fetch_errors: int = 0
     store_errors: int = 0
@@ -424,6 +669,7 @@ def crawl(
     pages: list[str],
     *,
     index: Callable[[list[PhotoRecord]], int],
+    trusted_barcodes: set[str] | None = None,
 ) -> CrawlCounters:
     """Fetch every page, store the photo of every page whose EAN and
     image both validate, then index the records through ``index``.
@@ -434,8 +680,16 @@ def crawl(
     is never counted as stored. The EAN gate (``canonical_ean``) rejects
     invalid check digits, GS1 restricted-circulation codes and
     all-zero slots BEFORE ``store.fetch`` downloads anything.
+
+    ``trusted_barcodes`` is Tommy's own barcode register (Luna fix
+    round 2): a page whose only identifier is ``sku`` stores a photo
+    only when the sku appears in that register AND passes
+    ``canonical_ean``; otherwise the page is skipped before any
+    download. ``None`` (the default) means no register is available,
+    which conservatively disables the sku path entirely.
     """
     counters = CrawlCounters()
+    trusted = trusted_barcodes or frozenset()
     records: list[PhotoRecord] = []
     for url in pages:
         try:
@@ -446,12 +700,19 @@ def crawl(
         # A successful fetch counts as a page even when the metadata is
         # missing or malformed (issue #308 decision 2).
         counters.pages += 1
-        gtin, image_url = parse_product(html, base_url=url)
+        gtin, sku, image_url = _parse_node(html, base_url=url)
         if gtin is not None:
             counters.with_gtin += 1
         if image_url is not None:
             counters.with_image += 1
         ean = canonical_ean(gtin) if gtin is not None else None
+        if ean is None and sku is not None and sku in trusted:
+            # Luna fix round 2: the sku is corroborated by Tommy's own
+            # barcode register — trust it, but still run the canonical
+            # gate (a register entry could be malformed).
+            ean = canonical_ean(sku)
+            if ean is not None:
+                counters.sku_resolved += 1
         if ean is None or image_url is None:
             continue  # rejected before any download
         try:
@@ -539,6 +800,11 @@ def main() -> int:
         default=None,
         help="cap on the number of pages crawled (smoke runs)",
     )
+    ap.add_argument(
+        "--no-sku-map-cache",
+        action="store_true",
+        help="re-fetch the trusted barcode register every run (no cache)",
+    )
     args = ap.parse_args()
 
     # Same location guard as the dry run (issue #388 item 1): reject the
@@ -570,7 +836,13 @@ def main() -> int:
             return 1
         if args.limit is not None:
             pages = pages[: args.limit]
-        counters = crawl(http, store, pages, index=index)
+        # Luna fix round 2: Tommy's own barcode register (price lists at
+        # spiza.tommy.hr) — the trusted SKU->EAN cross-reference. Cached
+        # under the photo root (outside the repo) with a 7-day TTL.
+        sku_cache = None if args.no_sku_map_cache else root / "trusted_barcodes.json"
+        trusted = load_trusted_barcodes(http, cache_path=sku_cache)
+        print(f"trusted barcode register: {len(trusted)} barcodes")
+        counters = crawl(http, store, pages, index=index, trusted_barcodes=trusted)
     finally:
         store.close()
         # The caller owns the shared client (PhotoStore.close() only
@@ -579,7 +851,8 @@ def main() -> int:
 
     print(
         f"pages={counters.pages} with_gtin={counters.with_gtin} "
-        f"with_image={counters.with_image} stored={counters.stored}"
+        f"with_image={counters.with_image} sku_resolved={counters.sku_resolved} "
+        f"stored={counters.stored}"
     )
     print(
         f"fetch_errors={counters.fetch_errors} "
