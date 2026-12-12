@@ -1427,6 +1427,8 @@ def _aggregate_chains(
     *,
     product_name: str | None = None,
     locations: dict[int, dict[str, Any]] | None = None,
+    search_offer_identity: bool = False,
+    search_store_id: int | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Group per-chain-product latest-price rows into per-chain response rows.
 
@@ -1477,6 +1479,13 @@ def _aggregate_chains(
     out: dict[str, list[dict[str, Any]]] = {}
     for chain_id, rows in by_chain.items():
         code = chain_id_to_code.get(chain_id, "unknown")
+        if search_store_id is not None:
+            branch_rows = [row for row in rows if row["store_id"] == search_store_id]
+            if any(
+                row["eff_price"] is not None and row["eff_price"] > 0
+                for row in branch_rows
+            ):
+                rows = branch_rows
         priced = [
             row for row in rows if row["eff_price"] is not None and row["eff_price"] > 0
         ]
@@ -1611,6 +1620,12 @@ def _aggregate_chains(
             "reference_price": _f(ref_price),
             "reference_price_date": ref_date.isoformat() if ref_date else None,
         }
+        if search_offer_identity and cheapest is not None:
+            row["_search_price_store_id"] = cheapest["store_id"]
+            if locations is not None:
+                row["_search_price_store_town"] = locations.get(
+                    cheapest["store_id"], {}
+                ).get("town_name")
         if locations is not None:
             # cjena-crawler#274 (RC1-T1c, Astra B4): the representative must
             # keep the 'nearest' label honest. When any priced branch is a
@@ -1799,6 +1814,8 @@ async def _latest_prices(
     date: dt.date,
     store_ids: list[int] | None,
     include_unavailable: bool = False,
+    *,
+    validate_store_chain: bool = False,
 ) -> list[dict[str, Any]]:
     if not chain_product_ids or store_ids == []:
         return []
@@ -1808,6 +1825,25 @@ async def _latest_prices(
         # ANY accepted duplicate IDs without repeating the resulting offers.
         chain_product_ids = list(dict.fromkeys(chain_product_ids))
         store_ids = list(dict.fromkeys(store_ids))
+    if validate_store_chain:
+        store_filter = (
+            "AND $3::int[] IS NULL"
+            if store_ids is None
+            else "AND p.store_id = ANY($3::int[])"
+        )
+        # A price references the listing and store independently. Verify
+        # their chain agrees before picking a winner to attribute.
+        sql = _LATEST_PRICES_TEMPLATE.format(
+            store_filter=store_filter
+            + """
+            AND EXISTS (
+                SELECT 1
+                FROM public.chain_products listing
+                JOIN public.stores s ON s.chain_id = listing.chain_id
+                WHERE listing.id = p.chain_product_id AND s.id = p.store_id
+            )
+        """
+        )
     rows = await _v2db().fetch(
         sql,
         chain_product_ids,
@@ -2812,6 +2848,27 @@ _PRODUCT_OFFER_ITEM_SCHEMA = {
     "properties": {
         **_OFFER_LOCATION_SCHEMA["properties"],
         **_CANONICAL_PACK_PROPERTIES,
+        "store_id": {
+            "type": "integer",
+            "description": "On priced search offers, ID of the branch supplying min_price.",
+        },
+        "store_key": {
+            "type": "string",
+            "description": "On priced search offers, canonical chain:store_code key.",
+        },
+        "store_name": {
+            "type": "string",
+            "description": "On priced search offers, address or code of the source branch.",
+        },
+        "store_town_name": {
+            "type": ["string", "null"],
+            "description": "On priced search offers, settlement of the source branch if known.",
+        },
+        "price_scope": {
+            "type": "string",
+            "enum": ["store", "chain"],
+            "description": "On priced search offers, requested branch quote or chain aggregate.",
+        },
     },
 }
 _CHAIN_ROW_OFFERS = {"type": "array", "items": _PRODUCT_OFFER_ITEM_SCHEMA}
@@ -3306,6 +3363,9 @@ async def _build_products_response(
     listing_filter: ListingRules | None = None,
     relevance: dict[int, int] | None = None,
     scope: _TownOfferScope | None = None,
+    search_offer_identity: bool = False,
+    search_store_id: int | None = None,
+    search_chain_id: int | None = None,
 ) -> list[dict[str, Any]]:
     """Assemble product payloads with per-chain town-scoped prices.
 
@@ -3327,8 +3387,8 @@ async def _build_products_response(
         )
         store_ids = list(scope.stores)
 
-    chain_ids: list[int] | None = None
-    if chain_codes is not None:
+    chain_ids = [search_chain_id] if search_chain_id is not None else None
+    if chain_codes is not None and chain_ids is None:
         rows = await _v2db().fetch(
             "SELECT id FROM public.chains WHERE code = ANY($1::text[])", chain_codes
         )
@@ -3359,11 +3419,12 @@ async def _build_products_response(
         if listing_filter is None
         or listing_filter.accepts(row["name"], row.get("category"))
     ]
+    price_args = {"validate_store_chain": True} if search_offer_identity else {}
     latest = await _latest_prices(
-        [cp["id"] for cp in cp_rows], date, store_ids, include_unavailable
+        [cp["id"] for cp in cp_rows], date, store_ids, include_unavailable, **price_args
     )
     locations = scope.stores if scope is not None else None
-    if scope is not None:
+    if scope is not None and search_store_id is None:
         ean_by_id = {p["id"]: global_ean_key(p["ean"]) or p["id"] for p in products}
         nearby_prices = await _nearby_prices_for_missing(
             scope,
@@ -3428,6 +3489,8 @@ async def _build_products_response(
         relevance=relevance,
         history_by_cp=history_by_cp,
         locations=locations,
+        search_offer_identity=search_offer_identity,
+        search_store_id=search_store_id,
     )
 
 
@@ -3443,6 +3506,8 @@ def _assemble_products(
     relevance: dict[int, int] | None,
     history_by_cp: dict[int, list[tuple[int | None, HistoryRow]]] | None = None,
     locations: dict[int, dict[str, Any]] | None = None,
+    search_offer_identity: bool = False,
+    search_store_id: int | None = None,
 ) -> list[dict[str, Any]]:
     listings_by_product: dict[int, list[dict[str, Any]]] = {}
     for cp in cp_rows:
@@ -3477,6 +3542,8 @@ def _assemble_products(
             history_by_cp,
             product_name=product["name"],
             locations=locations,
+            search_offer_identity=search_offer_identity,
+            search_store_id=search_store_id,
         )
         chains_rows = [row for code in sorted(grouped) for row in grouped[code]]
         payload = _product_payload(product, chains_rows)
@@ -3831,6 +3898,70 @@ def _apply_town_relevance_tiering(
     )
 
 
+async def _search_store_details(store_ids: list[int]) -> dict[int, dict[str, Any]]:
+    if not store_ids:
+        return {}
+    rows = await _v2db().fetch(
+        """
+        SELECT DISTINCT ON (s.id)
+               s.id AS store_id, s.chain_id, c.code AS chain_code,
+               s.code AS store_code,
+               COALESCE(NULLIF(s.address, ''), s.code) AS store_name,
+               COALESCE(t.name, NULLIF(s.city, '')) AS town_name
+        FROM public.stores s
+        JOIN public.chains c ON c.id = s.chain_id
+        LEFT JOIN cjena.store_town st
+          ON st.chain_code = c.code AND st.store_code = s.code
+        LEFT JOIN cjena.towns t ON t.slug = st.town_slug
+        WHERE s.id = ANY($1::int[])
+        ORDER BY s.id, st.confidence DESC NULLS LAST, st.store_key
+        """,
+        store_ids,
+    )
+    return {row["store_id"]: dict(row) for row in rows}
+
+
+async def _add_search_store_identity(
+    products: list[dict[str, Any]], selected: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    store_ids = {
+        store_id
+        for product in products
+        for offer in product.get("chains", ())
+        if (store_id := offer.get("_search_price_store_id")) is not None
+    }
+    details = {selected["store_id"]: selected} if selected is not None else {}
+    details.update(await _search_store_details(sorted(store_ids - details.keys())))
+    attributed = []
+    for product in products:
+        for offer in product.get("chains", ()):
+            if offer.get("min_price") is None:
+                continue
+            store_id = offer.pop("_search_price_store_id", None)
+            scoped_town = offer.pop("_search_price_store_town", None)
+            store = details.get(store_id)
+            if (
+                store is None
+                or store["chain_code"] != offer["chain"]
+                or not store.get("store_code")
+                or not store.get("store_name")
+            ):
+                # The product may carry aggregates derived from this offer.
+                break
+            offer.update(
+                store_id=store_id,
+                store_key=f"{store['chain_code']}:{store['store_code']}",
+                store_name=store["store_name"],
+                store_town_name=scoped_town or store["town_name"],
+                price_scope="store"
+                if selected is not None and store_id == selected["store_id"]
+                else "chain",
+            )
+        else:
+            attributed.append(product)
+    return attributed
+
+
 @router.get(
     "/search/",
     summary="Search products by name (public)",
@@ -3857,6 +3988,20 @@ async def search_products(
         description="Allow trigram suggestions when text matching finds no results or times out",
     ),
     include_unavailable: bool = Query(False),
+    store_id: Annotated[
+        int | None,
+        Query(
+            ge=1,
+            le=2_147_483_647,
+            description="Prefer this branch's own price within the selected scope",
+        ),
+    ] = None,
+    include_store_identity: Annotated[
+        bool,
+        Query(
+            description="Include the branch supplying each search offer's minimum price"
+        ),
+    ] = False,
 ) -> dict[str, Any]:
     """Search folded product names, with trigram suggestions as a fallback.
 
@@ -3881,6 +4026,7 @@ async def search_products(
                 "substring query cost ~1.6 s vs ~15 ms at 3+ chars)."
             ),
         )
+    with_store_identity = include_store_identity or store_id is not None
     effective_date = date or dt.date.today()
     chain_codes = _parse_chain_param(chains)
     chain_ids: list[int] | None = None
@@ -3925,6 +4071,31 @@ async def search_products(
                 "degraded": True,
                 **store_meta,
             }
+    selected_store = None
+    if store_id is not None:
+        if store_ids is not None and store_id not in store_ids:
+            raise HTTPException(
+                status_code=404, detail="Store not found in search scope"
+            )
+        try:
+            selected_store = (await _search_store_details([store_id])).get(store_id)
+        except QueryCanceledError:
+            return {
+                "query": q,
+                "town": town,
+                "date": effective_date.isoformat(),
+                "products": [],
+                "degraded": True,
+                **store_meta,
+            }
+        if selected_store is None or (
+            chain_codes is not None and selected_store["chain_code"] not in chain_codes
+        ):
+            raise HTTPException(
+                status_code=404, detail="Store not found in search scope"
+            )
+        chain_codes = [selected_store["chain_code"]]
+        chain_ids = [selected_store["chain_id"]]
     fuzzy_match = False
     matched: list[tuple[int, float]] = []
     # Anchored intents require a lexical match.
@@ -3963,7 +4134,7 @@ async def search_products(
         # A completed fuzzy lookup can recover from a lexical timeout.
         degraded = False
         local_ids = {pid for pid, _ in matched}
-        if scope is not None and len(matched) < limit:
+        if scope is not None and store_id is None and len(matched) < limit:
             try:
                 nearby = await scope.nearby_stores()
                 nearby_ids = [sid for sid in nearby if sid not in scope.stores]
@@ -4001,6 +4172,11 @@ async def search_products(
             if rules.required_name or rules.excluded_category
             else None,
             relevance=relevance,
+            search_offer_identity=with_store_identity,
+            search_store_id=store_id,
+            search_chain_id=selected_store["chain_id"]
+            if selected_store is not None
+            else None,
         )
     except QueryCanceledError:
         # cjena-hr#1210 (S2): statement_timeout can cancel the
@@ -4028,6 +4204,16 @@ async def search_products(
         products = _apply_town_relevance_tiering(products, query)
         products.sort(key=lambda product: product.get("_outside_town_scope", False))
         products = products[:limit]
+    if with_store_identity:
+        try:
+            attributed_products = await _add_search_store_identity(
+                products, selected_store
+            )
+        except QueryCanceledError:
+            attributed_products = []
+        if len(attributed_products) != len(products):
+            degraded = True
+        products = attributed_products
     for product in products:
         product.pop("_search_tier", None)
         product.pop("_outside_town_scope", None)
