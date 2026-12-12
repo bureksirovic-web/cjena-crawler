@@ -198,20 +198,62 @@ class DiabpharmCrawler(BaseCrawler):
         # Raw rule floor (the Jagatić pattern): the parser percent-encodes
         # "=" inside rule patterns but not inside URL queries, so rules such
         # as "Disallow: /*sidrena_cijena_file=*" would silently pass
-        # can_fetch(). The raw lists cover every User-agent block, the
-        # conservative reading of the published file.
-        raw_disallows: list[str] = []
-        raw_allows: list[str] = []
+        # can_fetch(). The raw floor applies only the rules of the groups
+        # that address this crawler's USER_AGENT (PR #500 Luna finding):
+        # the live file disallows "/" for AI crawlers only, so collecting
+        # every User-agent block would block this crawler even though its
+        # user agent is allowed. A group matches when one of its
+        # user-agent entries equals, contains or is contained in
+        # USER_AGENT (case-insensitive); when no specific group matches,
+        # the "*" group applies; when neither exists the file publishes no
+        # rules for this crawler (the RFC 9309 group selection).
+        groups: list[tuple[list[str], list[str], list[str]]] = []
+        current: tuple[list[str], list[str], list[str]] | None = None
+        saw_rule = False
         for line in text.splitlines():
             line = line.split("#", 1)[0].strip()
             if not line:
                 continue
             key, _sep, value = line.partition(":")
+            key = key.strip().lower()
             value = value.strip()
-            if key.lower() == "disallow" and value:
-                raw_disallows.append(value)
-            elif key.lower() == "allow" and value:
-                raw_allows.append(value)
+            if key == "user-agent":
+                # A user-agent line after rules starts a new group;
+                # consecutive user-agent lines extend the current one.
+                if current is None or saw_rule:
+                    current = ([], [], [])
+                    groups.append(current)
+                if value:
+                    current[0].append(value)
+                saw_rule = False
+            elif key in ("allow", "disallow"):
+                saw_rule = True
+                if current is None:
+                    # Rules before any user-agent line address no group.
+                    continue
+                if key == "allow" and value:
+                    current[1].append(value)
+                elif key == "disallow" and value:
+                    current[2].append(value)
+
+        agent = (self.USER_AGENT or "*").lower()
+        specific: list[tuple[list[str], list[str], list[str]]] = []
+        wildcard: list[tuple[list[str], list[str], list[str]]] = []
+        for uas, allows, disallows in groups:
+            entries = [u for u in uas if u != "*"]
+            if entries and any(
+                e.lower() in agent or agent in e.lower() for e in entries
+            ):
+                specific.append((uas, allows, disallows))
+            elif "*" in uas:
+                wildcard.append((uas, allows, disallows))
+        selected = specific or wildcard
+
+        raw_disallows: list[str] = []
+        raw_allows: list[str] = []
+        for _uas, allows, disallows in selected:
+            raw_allows.extend(allows)
+            raw_disallows.extend(disallows)
 
         # State complete only now: mark loaded last, so a failure above
         # leaves the next crawl eligible to retry.

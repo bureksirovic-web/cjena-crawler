@@ -329,6 +329,61 @@ def test_robots_disallow_of_query_endpoint_blocks_before_download(monkeypatch):
     assert sum(1 for url in calls if url.endswith("/robots.txt")) == 1
 
 
+def test_robots_ai_crawler_groups_do_not_block_our_crawler(monkeypatch):
+    """The live robots.txt disallows rules for AI crawlers only (the
+    measured file: AhrefsBot/Claude-SearchBot/ClaudeBot groups). The raw
+    floor applies only the groups addressing our USER_AGENT, so this
+    crawler is not blocked even though another group disallows the query
+    endpoint (PR #500 Luna finding)."""
+    crawler, calls = _csv_crawler(
+        monkeypatch,
+        robots_text=(
+            "User-agent: AhrefsBot\nDisallow: /*sidrena_cijena_file=*\n"
+            "User-agent: Claude-SearchBot\nDisallow: /\n"
+            "User-agent: ClaudeBot\nDisallow: /\n"
+        ),
+    )
+    stores = list(crawler.iter_stores(date(2026, 12, 12)))
+    assert len(stores) == 2
+    assert crawler.blocked is False
+    # No raw rules apply to our user agent: none of the AI-crawler-group
+    # rules were collected.
+    assert crawler._raw_disallows == []
+    assert crawler._raw_allows == []
+    assert DiabpharmCrawler.CSV_URL in calls
+
+
+def test_robots_own_user_agent_group_disallow_blocks(monkeypatch):
+    """Converse: a group addressing our USER_AGENT (matched
+    case-insensitively) that disallows the query endpoint blocks the
+    crawl before the CSV is requested."""
+    crawler, calls = _csv_crawler(
+        monkeypatch,
+        robots_text=(
+            "User-agent: AhrefsBot\nDisallow: /nonexistent\n"
+            "User-agent: CJENA-HR-CRAWLER\nDisallow: /*sidrena_cijena_file=*\n"
+        ),
+    )
+    with pytest.raises(CrawlerBlocked):
+        list(crawler.iter_stores(date(2026, 12, 12)))
+    assert crawler.blocked is True
+    assert DiabpharmCrawler.CSV_URL not in calls
+
+
+def test_robots_wildcard_group_applies_when_no_specific_match(monkeypatch):
+    """When no specific group addresses our USER_AGENT, the "*" group's
+    raw rules apply (the RFC 9309 group selection fallback)."""
+    crawler, _ = _csv_crawler(
+        monkeypatch,
+        robots_text=(
+            "User-agent: AhrefsBot\nDisallow: /nonexistent\n"
+            "User-agent: *\nDisallow: /*sidrena_cijena_file=*\n"
+        ),
+    )
+    with pytest.raises(CrawlerBlocked):
+        list(crawler.iter_stores(date(2026, 12, 12)))
+
+
 def test_robots_fetch_failure_is_retryable(monkeypatch):
     """A transient robots.txt failure must not be cached: the next crawl
     retries it, and a Disallow that appears later blocks (guide section 2)."""
