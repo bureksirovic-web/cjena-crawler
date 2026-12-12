@@ -31,13 +31,22 @@ filtered against the allowlist, AND nested structures are projected
 against their own closed schemas read from ``scripts/ai0/schema.json``
 (``pack`` keeps only qty/unit/multipack; ``variant`` keeps only its
 schema keys; list fields keep only entries passing the field's token/
-vocabulary rules — Luna finding on #394, head f6ac0be — and ``branch_names``
-entries must additionally be in the approved branch registry
-:data:`APPROVED_BRANCHES`, Luna finding on #394, head d8e48c8; scalar
-fields keep only in-vocabulary strings). Prose or unapproved fields nested INSIDE an allowed
+vocabulary rules — Luna finding on #394, head f6ac0be; scalar fields
+keep only in-vocabulary strings). Prose or unapproved fields nested INSIDE an allowed
 field are dropped — a self-consistent ``pack`` cannot smuggle a
 ``notes`` key through. Free-text notes and Croatian prose are NOT
-publishable.
+publishable. ``branch_names`` is SUSPENDED from the allowlist until an
+authoritative approved-branch registry exists (Luna review FIX on #394,
+head c52d0c9): the branch-mode pipeline derives names from the
+crawler's ACTUAL store rows, so the previous 3-element hard-coded
+registry (seeded from fixtures) dropped every valid store-derived
+branch; no authoritative registry exists in the repo (searched:
+scripts/, service/, data/, tests/, schema.json, the git remote,
+enrichment/stores.csv — store codes, not branch slugs), so the safe
+default is to drop the field, never to invent a registry. Branch
+proposals are still generated and validated upstream (enrich_batch
+branch mode, validate.py rule 10) — only this projection stops
+carrying the field.
 
 Review approval binds to the exact artifact (amendment [B25], Luna
 finding 1 on #394): the binding is NOT self-reported. ``gate`` takes the
@@ -89,7 +98,6 @@ from __future__ import annotations
 import json
 import math
 import random
-import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
@@ -99,7 +107,6 @@ from typing import Any
 from scripts.ai0.validate import VALID_UNITS, batch_sha256
 
 __all__ = [
-    "APPROVED_BRANCHES",
     "DEFAULT_RATE",
     "GATE_THRESHOLD",
     "LOW_CONFIDENCE_BAND",
@@ -119,8 +126,10 @@ __all__ = [
 #: v4: the Markdown render escapes untrusted chain/category values
 #: (Luna finding on #394, head 3b531aa).
 #: v5: ``branch_names`` entries must be members of the approved branch
-#: registry :data:`APPROVED_BRANCHES`, not just valid slugs (Luna
-#: finding on #394, head d8e48c8).
+#: registry (then ``APPROVED_BRANCHES``), not just valid slugs (Luna
+#: finding on #394, head d8e48c8). SUPERSEDED by v14: the hard-coded
+#: registry dropped valid store-derived branches, so the field is
+#: suspended from the allowlist until an authoritative registry exists.
 #: v6: ``gate`` requires the decisions to cover EXACTLY the trusted
 #: packet's items (``packet_items`` stratum→identity map) before the
 #: threshold is applied (Luna finding on #394, head 5d8e62c).
@@ -165,7 +174,21 @@ __all__ = [
 #: ``scripts/ai0/schema.json`` (the single source of truth), grounded in
 #: validate.py rule 3 (qty > 0; multipack >= 1) (Luna finding on #394,
 #: issue #332).
-SAMPLE_REVIEW_VERSION = "13"
+#: v14: ``branch_names`` is SUSPENDED from the publishable allowlist
+#: until an authoritative approved-branch registry exists (Luna review
+#: FIX on #394, head c52d0c9, issue #332). The v5 registry was a 3-
+#: element hard-coded set seeded from the pipeline's own fixtures, but
+#: branch mode derives names from the crawler's ACTUAL store rows (the
+#: queue carries every distinct store — hundreds), so valid branches
+#: outside the three disappeared from publishable output. No
+#: authoritative registry exists in the repo (verified by search: no
+#: approved-branch list in scripts/, service/, data/, tests/,
+#: schema.json, the git remote, or enrichment/stores.csv — which holds
+#: store codes, not branch slugs), so the field is dropped, not
+#: re-seeded: inventing a registry is refused. Branch proposals are
+#: still generated and validated upstream; only the packet/gate
+#: projection stops carrying the field.
+SAMPLE_REVIEW_VERSION = "14"
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
@@ -185,9 +208,16 @@ LOW_CONFIDENCE_BAND: tuple[float, float] = (0.8, 0.9)
 GATE_THRESHOLD = Fraction(98, 100)
 
 #: [B25] The CLOSED allowlist of publishable fields. Every entry is a
-#: closed-structure field (numbers, registry tags, slugs, or token lists
-#: the validator has already traced to the source names or a reviewed
+#: closed-structure field (numbers, registry tags, or token lists the
+#: validator has already traced to the source names or a reviewed
 #: dictionary). Free-text notes and Croatian prose are NOT publishable.
+#: ``branch_names`` is SUSPENDED from the allowlist (Luna review FIX on
+#: #394, head c52d0c9, issue #332): the v5 hard-coded 3-element registry
+#: dropped valid store-derived branches (branch mode names them from the
+#: crawler's ACTUAL store rows), and no authoritative approved-branch
+#: registry exists in the repo to validate against. When one becomes
+#: available, re-add the field validated against THAT registry — never
+#: re-seed a hard-coded list from fixtures.
 PUBLISHABLE_FIELDS: frozenset[str] = frozenset(
     {
         "normalised_name",
@@ -199,27 +229,7 @@ PUBLISHABLE_FIELDS: frozenset[str] = frozenset(
         "product_kind",
         "synonyms",
         "brand_aliases",
-        "branch_names",
         "search_exclusions",
-    }
-)
-
-#: Luna finding on #394 (head d8e48c8): the APPROVED BRANCH REGISTRY.
-#: ``branch_names`` entries used to be checked ONLY as slugs, so a
-#: valid-looking but UNAPPROVED branch name could enter the publishable
-#: output. A branch name is retained only when it is BOTH a valid slug
-#: (validate.py rule 10) AND a member of this closed registry — same
-#: fail-closed closed-vocabulary contract as the bucket-tag enum and the
-#: product-kind enum (schema.json): the registry is seeded with the
-#: branch names the AI-0 pipeline's own fixtures establish as approved
-#: (the projection fixture in test_sample_review.py and the branch-mode
-#: fixture in test_enrich_batch.py); extend it together with the
-#: registry, never silently.
-APPROVED_BRANCHES: frozenset[str] = frozenset(
-    {
-        "zagreb-travnjak-12",
-        "kauflin-zagreb",
-        "kauflin-split",
     }
 )
 
@@ -391,7 +401,7 @@ def _schema() -> dict[str, Any]:
 # null). Anything
 # else nested inside an allowed field is prose and is dropped.
 _LIST_FIELDS: frozenset[str] = frozenset(
-    {"synonyms", "brand_aliases", "branch_names", "search_exclusions"}
+    {"synonyms", "brand_aliases", "search_exclusions"}
 )
 _NESTED_DICT_FIELDS: frozenset[str] = frozenset({"pack", "variant"})
 _SCALAR_FIELDS: frozenset[str] = frozenset(
@@ -527,16 +537,16 @@ _SCALAR_WORD_MAX: dict[str, int] = {
 #: Luna finding on #394 (head f6ac0be): LIST entries are validated with
 #: the SAME token rules, per field: synonyms/aliases are short tokens
 #: (contract rule 9: ≤3 words, never sentences); search_exclusions are
-#: data-only SINGLE tokens (owner final review); branch names are clean
-#: slugs (validate.py rule 10: ``^[a-z0-9]+(?:-[a-z0-9]+)*$``) AND must
-#: be in the approved branch registry :data:`APPROVED_BRANCHES` (Luna
-#: finding on #394, head d8e48c8).
+#: data-only SINGLE tokens (owner final review). ``branch_names`` is no
+#: longer a publishable list field (suspended until an authoritative
+#: approved-branch registry exists — Luna review FIX on #394, head
+#: c52d0c9); its slug rule (validate.py rule 10:
+#: ``^[a-z0-9]+(?:-[a-z0-9]+)*$``) still applies upstream, in validate.py.
 _LIST_WORD_MAX: dict[str, int] = {
     "synonyms": 3,
     "brand_aliases": 3,
     "search_exclusions": 1,
 }
-_BRANCH_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
 def _token_ok(value: object, word_max: int) -> bool:
@@ -553,18 +563,12 @@ def _token_ok(value: object, word_max: int) -> bool:
 
 def _list_entry_ok(field: str, entry: object) -> bool:
     """True only when a list entry satisfies its field's rules (Luna
-    finding on #394, head f6ac0be): branch names are valid slugs AND
-    members of the approved branch registry :data:`APPROVED_BRANCHES`
-    (Luna finding on #394, head d8e48c8 — a valid-looking but unapproved
-    slug is dropped); every other list field is a token under
+    finding on #394, head f6ac0be): the entry is a token under
     :func:`_token_ok` with the field's word cap. Invalid entries are
-    dropped; valid ones stay."""
-    if field == "branch_names":
-        return (
-            isinstance(entry, str)
-            and bool(_BRANCH_SLUG_RE.match(entry))
-            and entry in APPROVED_BRANCHES
-        )
+    dropped; valid ones stay. (``branch_names`` used to have a registry
+    special case; the field is suspended from the allowlist until an
+    authoritative approved-branch registry exists — Luna review FIX on
+    #394, head c52d0c9 — so no special case remains here.)"""
     word_max = _LIST_WORD_MAX.get(field)
     if word_max is None:
         return False  # an unknown list field fails closed
@@ -620,10 +624,12 @@ def _project_publishable(proposal: Mapping[str, Any] | None) -> dict[str, Any]:
     ``multipack=0`` passes the type check but is out of range and is
     dropped, not copied through); list fields keep only entries
     passing the field's token/vocabulary rules (Luna finding on #394,
-    head f6ac0be) — and ``branch_names`` entries must additionally be in
-    the approved branch registry :data:`APPROVED_BRANCHES` (Luna finding
-    on #394, head d8e48c8); scalar fields keep only in-vocabulary strings or
-    null. Free-text notes or
+    head f6ac0be); scalar fields keep only in-vocabulary strings or
+    null. ``branch_names`` is suspended from the allowlist until an
+    authoritative approved-branch registry exists (Luna review FIX on
+    #394, head c52d0c9 — the hard-coded 3-element registry dropped
+    valid store-derived branches), so it is never projected.
+    Free-text notes or
     Croatian prose nested INSIDE an allowed field are dropped — a
     self-consistent ``pack`` cannot smuggle a ``notes`` key through. A
     field whose value has the wrong shape entirely is dropped too

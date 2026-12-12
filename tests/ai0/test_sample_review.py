@@ -16,6 +16,17 @@ validated as a token set); NO free-text notes or Croatian prose are
 publishable. Review approval binds to the exact artifact (sha256 of the
 batch file); a changed byte voids approval.
 
+``branch_names`` is SUSPENDED from the allowlist until an authoritative
+approved-branch registry exists (Luna review FIX on PR #394, head
+c52d0c9, issue #332): the previous 3-element hard-coded registry kept
+only fixture-seeded names, so valid store-derived branches (the branch
+mode derives names from the crawler's actual store rows) disappeared
+from the publishable output; no authoritative registry exists anywhere
+in the repo, so the safe default is to drop the field, not to invent a
+registry. Branch proposals are still generated (enrich_batch branch
+mode) and still validated (validate.py rule 10) upstream — only the
+packet/gate projection stops carrying the field.
+
 Required ticket fixtures pinned here:
 * sampling determinism with a seed — same seed → same packet bytes;
 * gate math at exactly 97.9 % (must NOT publish) and 98.0 % (MUST
@@ -470,10 +481,13 @@ def test_packet_keeps_valid_scalar_fields() -> None:
 
 def test_packet_drops_invalid_list_entries() -> None:
     """Luna finding on #394 (head f6ac0be): list fields copied any string
-    unchanged — prose/markup entries in synonyms, brand_aliases,
-    search_exclusions or branch_names must be dropped per-entry (the
-    same token/vocabulary rules as the scalar fields), keeping the valid
-    ones."""
+    unchanged — prose/markup entries in synonyms, brand_aliases or
+    search_exclusions must be dropped per-entry (the same token/
+    vocabulary rules as the scalar fields), keeping the valid ones.
+    ``branch_names`` is suspended from the allowlist entirely (Luna
+    review FIX on PR #394, head c52d0c9 — no authoritative branch
+    registry exists in the repo), so it never reaches ``publishable``,
+    valid slug or not."""
     proposal = {
         "synonyms": [
             "veš",  # valid single token
@@ -485,9 +499,9 @@ def test_packet_drops_invalid_list_entries() -> None:
         "brand_aliases": ["Dalekovo", "dalekovo d.o.o. za uvoz i izvoz"],  # 2nd: prose
         "search_exclusions": ["sok", "okusni sok za cijelu obitelj"],  # 2nd: 5 words
         "branch_names": [
-            "zagreb-travnjak-12",  # valid slug
-            "Zagreb Travnjak",  # not a slug — drop
-            "zagreb//travnjak",  # invalid slug chars — drop
+            "zagreb-travnjak-12",  # valid slug — still NOT publishable
+            "Zagreb Travnjak",  # not a slug
+            "zagreb//travnjak",  # invalid slug chars
         ],
     }
     entry = make_entry("konzum", "mliječni proizvodi", 0.95, "x-10", proposal=proposal)
@@ -496,7 +510,7 @@ def test_packet_drops_invalid_list_entries() -> None:
     assert pub["synonyms"] == ["veš", "trajno"]
     assert pub["brand_aliases"] == ["Dalekovo"]
     assert pub["search_exclusions"] == ["sok"]
-    assert pub["branch_names"] == ["zagreb-travnjak-12"]
+    assert "branch_names" not in pub
     assert "odličan" not in json.dumps(pub, ensure_ascii=False)
     assert "<b>" not in json.dumps(pub, ensure_ascii=False)
 
@@ -515,33 +529,43 @@ def test_packet_drops_whole_list_when_all_entries_invalid() -> None:
     assert "synonyms" not in pub
 
 
-def test_packet_drops_branch_names_not_in_approved_registry() -> None:
-    """Luna finding on #394 (head d8e48c8): ``branch_names`` entries were
-    checked ONLY as slugs, so a valid-looking but UNAPPROVED branch name
-    could enter the publishable output. Each name must be validated
-    against the approved branch registry (:data:`APPROVED_BRANCHES`)
-    before it is retained: a valid slug that is not in the registry is
-    dropped (fail-closed); an approved name stays."""
+def test_branch_names_never_publishable_until_registry_available() -> None:
+    """Luna review FIX on PR #394, head c52d0c9 (issue #332): the
+    previous fix validated ``branch_names`` against a 3-element
+    hard-coded registry, but branch-mode derives names from the
+    crawler's ACTUAL store rows (hundreds of stores) — every valid
+    branch outside the fixture-seeded three disappeared from the
+    publishable output. No authoritative branch registry exists anywhere
+    in the repo (verified by search: no approved-branch list in
+    scripts/, service/, data/, tests/, schema.json, the git remote, or
+    enrichment/stores.csv, which holds store codes, not branch slugs),
+    so the field is SUSPENDED from the allowlist until one is available
+    (Luna option b — the safe default; inventing a registry is refused).
+    A valid slug that the OLD registry would have kept must now be gone
+    from ``publishable`` too: no entry of any status survives."""
     proposal = {
         "branch_names": [
-            "zagreb-travnjak-12",  # valid slug, APPROVED — kept
-            "split-vukovar-3",  # valid slug, NOT in the registry — drop
-            "rijeka-korzo-10",  # valid slug, NOT in the registry — drop
+            "zagreb-travnjak-12",  # old registry: APPROVED — now dropped with the field
+            "split-vukovar-3",  # old registry: not in it — also dropped
+            "rijeka-korzo-10",  # old registry: not in it — also dropped
         ],
     }
     entry = make_entry("konzum", "mliječni proizvodi", 0.95, "x-12", proposal=proposal)
     packet = make_packet([entry], rate=1.0, seed=5)
     pub = json.loads(packet.jsonl)["publishable"]
-    assert pub["branch_names"] == ["zagreb-travnjak-12"]
+    assert "branch_names" not in pub
     dumped = json.dumps(pub, ensure_ascii=False)
+    assert "zagreb-travnjak-12" not in dumped
     assert "split-vukovar-3" not in dumped
     assert "rijeka-korzo-10" not in dumped
 
 
 def test_packet_drops_whole_branch_names_list_when_none_approved() -> None:
-    """A ``branch_names`` list whose every entry is an unapproved slug
-    (valid-looking, registry-missing) drops out entirely — fail-closed,
-    the same contract as an all-invalid token list."""
+    """A ``branch_names`` list drops out entirely — fail-closed, the same
+    contract as an all-invalid token list. Since the field is suspended
+    from the allowlist (Luna review FIX on PR #394, head c52d0c9), this
+    holds for EVERY list content: no partial residue of the field ever
+    reaches ``publishable``, whichever entries it carries."""
     entry = make_entry(
         "konzum",
         "mliječni proizvodi",
@@ -554,17 +578,18 @@ def test_packet_drops_whole_branch_names_list_when_none_approved() -> None:
     assert "branch_names" not in pub
 
 
-def test_approved_branch_registry_is_a_closed_string_set() -> None:
-    """The approved branch registry is a closed set of strings (the
-    [B25] closed-vocabulary contract, same shape as the bucket-tag
-    registry): extending it is an explicit code change, never silent."""
-    from scripts.ai0.sample_review import APPROVED_BRANCHES
-
-    assert isinstance(APPROVED_BRANCHES, frozenset)
-    assert all(isinstance(name, str) and name.strip() for name in APPROVED_BRANCHES)
-    # The registry must cover the branch name the pipeline's own
-    # projection fixture treats as approved.
-    assert "zagreb-travnjak-12" in APPROVED_BRANCHES
+def test_publishable_allowlist_is_a_closed_string_set_without_branch_names() -> None:
+    """The publishable allowlist stays a CLOSED set of non-empty strings
+    (the [B25] closed-vocabulary contract, same shape as the bucket-tag
+    registry): extending it is an explicit code change, never silent.
+    ``branch_names`` is NOT a member until an authoritative approved-
+    branch registry exists (Luna review FIX on PR #394, head c52d0c9 —
+    the 3-element hard-coded registry dropped valid store-derived
+    branches; no authoritative registry exists in the repo, so the field
+    is suspended, not re-seeded)."""
+    assert isinstance(PUBLISHABLE_FIELDS, frozenset)
+    assert all(isinstance(name, str) and name.strip() for name in PUBLISHABLE_FIELDS)
+    assert "branch_names" not in PUBLISHABLE_FIELDS
 
 
 def test_packet_malformed_entry_fails_closed() -> None:
@@ -1128,6 +1153,56 @@ def test_gate_projects_a_decision_proposal_through_the_closed_allowlist() -> Non
     assert pub["pack"] == {"qty": 1, "unit": "l", "multipack": None}
     assert "sve u jednom" not in json.dumps(published, ensure_ascii=False)
     assert "proba" not in json.dumps(published, ensure_ascii=False)
+
+
+def test_branch_field_removal_keeps_packets_and_gate_validating() -> None:
+    """Luna review FIX on PR #394, head c52d0c9 (issue #332): suspending
+    ``branch_names`` from the allowlist must NOT break the packet or the
+    gate — existing packets still validate and publish. Pinned end to
+    end:
+
+    - the packet still builds, its JSONL still parses, and its sha256
+      still equals ``batch_sha256`` of the JSONL bytes ([B25] approval
+      binding intact);
+    - a stratum still publishes at 100 % with fully bound decisions
+      (the ≥98 % gate math unaffected);
+    - the packet's AND the gate's published projections carry the
+      product fields but NO ``branch_names`` — including a slug the OLD
+      3-element registry would have kept (``kauflin-zagreb``), proving
+      the suspension applies on both projection paths (packet and
+      ``gate``'s ``publishable``), consistently."""
+    proposal = {
+        "normalised_name": "mlijeko cijelo 2,8 % 1L",
+        "brand": "Dalekovo",
+        "branch_names": ["kauflin-zagreb"],  # old registry: kept — now suspended
+    }
+    entry = make_entry("konzum", "mliječni proizvodi", 0.95, "b-1", proposal=proposal)
+    packet = make_packet([entry], rate=1.0, seed=7)
+    # The packet still validates: JSONL parses, digest binds to bytes.
+    record = json.loads(packet.jsonl)
+    assert record["publishable"]["normalised_name"] == "mlijeko cijelo 2,8 % 1L"
+    assert record["publishable"]["brand"] == "Dalekovo"
+    assert "branch_names" not in record["publishable"]
+    assert packet.sha256 == batch_sha256(packet.jsonl.encode("utf-8"))
+    # The gate still publishes: the decision is bound, coverage is exact,
+    # 1/1 = 100 % ≥ 98 %.
+    dec = [
+        {
+            "stratum": record["stratum"],
+            "accepted": True,
+            "identity": "b-1",
+            "bound_sha256": packet.sha256,
+            "proposal": proposal,
+        }
+    ]
+    result = gate(dec, packet_sha256=packet.sha256, packet_items=trusted_items_for(dec))
+    assert list(result) == [record["stratum"]]
+    published = result[record["stratum"]][0]
+    pub = published["publishable"]
+    assert pub["normalised_name"] == "mlijeko cijelo 2,8 % 1L"
+    assert pub["brand"] == "Dalekovo"
+    assert "branch_names" not in pub
+    assert "kauflin-zagreb" not in json.dumps(published, ensure_ascii=False)
 
 
 def test_gate_rejects_malformed_decision_proposal() -> None:
