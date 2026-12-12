@@ -14,6 +14,10 @@ Finding: 5 `ty` diagnostics in `crawler/store/zadar.py` (the local gate list did
 3. `match.group(1)` `None | str` narrowing + `csv_url`/`code` travelling as one narrowed pair (`found: tuple[str, str] | None`) → fixes the `set.add(code)` and `store_id=code` diagnostics.
 Verified: `uv run ty check` → All checks passed! (file and whole repo, `gate-ty-ci-fix.log`); ruff format --check 426 files already formatted; ruff check clean; targeted 66 passed (`gate-targeted-ci-fix.log`); full suite **3185 passed / 471 skipped / 0 failed** (`gate-full-ci-fix.log`).
 
+## Rebase note
+
+The remote branch had moved (the lead merged `gh/main` into it: 5af3b33). The ty-fix commit was rebased on top of that merge — remote history untouched, no force-push (5af3b33..8b5bad0). Post-rebase gates re-run on the rebased head: ruff format --check 429 files already formatted; ruff check clean; `uv run ty check` clean; full suite **3215 passed / 471 skipped / 0 failed** (the +30 over 3185 is other lanes' tests pulled in by the main merge, not this change; `gates-post-rebase.log`, `gate-full-post-rebase.log`). Final head: 55d06fb (post-rebase logs commit).
+
 ## What shipped
 
 - `crawler/store/zadar.py` — new `ZadarCrawler` (CHAIN `zadar`), Skupnjak-shaped: robots.txt gate (`RobotFileParser`), `REQUEST_DELAY = 1.0` (ticket: ≥1 s between requests), CSV feeds only (XML links rejected), link validation (https, exactly `ljekarna-zadar.hr`, path pattern `/cjenik/feed/proizvodi-<digits>-latest.csv`; traversal/foreign-host/non-feed rejected), fail-closed via `CrawlerBlocked` + `blocked` flag.
