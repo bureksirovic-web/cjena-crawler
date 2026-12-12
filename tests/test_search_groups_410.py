@@ -29,6 +29,8 @@ import copy
 import datetime as dt
 import hashlib
 import json
+
+import pytest
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -207,6 +209,27 @@ def test_bare_dg_without_coffee_context_is_not_a_capsule():
         classify_kava_leaf("KAVA KAPS CAFFE LATTE 160 G PERFETTO DG", "g")
         == "kava.kapsule"
     )
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        # every declared non-food exclusion token must suppress the leaf; each
+        # case pairs a capsule descriptor with the token so the guard is what
+        # suppresses (a bare non-food row would return None via the no-kava
+        # path and would not bite). The Croatian forms fold (NFKD + đ→d) to
+        # the ASCII token set.
+        "KAPSULE ZA PRANJE 20 KOM",
+        "KAPSULE DETERDŽENT 30 KOM",
+        "KAPSULE PERILICA 25 KOM",
+        "KAPSULE TABLETE 50 KOM",
+    ],
+)
+def test_non_food_capsule_tokens_suppress_the_leaf(name):
+    # Critic round 5 (issue #410): only "pranje" was pinned from the four-token
+    # non-food guard; removing deterdzent/perilica/tablete from
+    # _NON_FOOD_CAPSULE_TOKENS would still have passed. Each token now bites.
+    assert classify_kava_leaf(name, "kom") is None
 
 
 def test_genuine_ground_coffee_does_not_regress():
