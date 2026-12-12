@@ -261,6 +261,18 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # price lists; exactly those two are crawled. Hand-update after the
     # first full run (#23, #643 pattern).
     "vukovic": (2, 5_711, 7_994),
+    # Ljekarna Križevci / Ljekarne ŠAMUGA (bureksirovic-web/necesrazbojnice-
+    # crawler#439). Full-chain counts measured on the live site 2026-12-12
+    # (evidence/krizevci-439/scratch_counts_output.txt): all 3 store files
+    # the /objava-cjenika/ index publishes for the newest published date
+    # (2026-12-09) downloaded and parsed (14,376 price rows; one 0.00
+    # not-for-sale row in store 002 dropped by keep_row, 0 failed
+    # downloads); products counts distinct product_id (8,269) since
+    # ChainWriter dedupes by product_id. The census lists 7 pharmacy rows
+    # but the site publishes 3 store files under one OIB (50560357007);
+    # all 3 are crawled. Hand-update after the first full run (#23, #643
+    # pattern).
+    "krizevci": (3, 8_269, 14_376),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
