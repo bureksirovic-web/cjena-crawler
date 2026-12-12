@@ -462,6 +462,28 @@ def test_multiword_city_keeps_every_token_after_the_postcode(crawler):
     assert store.store_id == "380930609"
 
 
+def test_repeated_postcode_city_follows_the_last_postcode(crawler):
+    """Some published file names repeat the postcode. The real Zagreb–Dubec
+    stem (evidence/jagatic-434/index.html, href
+    /cjenici/...prodavaonica_Trg_Antuna_Mihanovi%C4%87a_1__Dubec_10040_
+    Dubrava_10040_Zagreb_306130602_ROBA_67_20261211_0745.csv) splits into
+    tokens ["Trg", "Antuna", "Mihanovića", "1", "Dubec", "10040",
+    "Dubrava", "10040", "Zagreb"]: the city is the tokens after the LAST
+    five-digit postcode ("Zagreb"), not everything after the first
+    ("Dubrava 10040 Zagreb"). The postcode stays the FIRST one ("10040",
+    the published one) and the street logic (tokens before the first
+    postcode) is unchanged."""
+    stem = (
+        "prodavaonica_Trg_Antuna_Mihanovića_1__Dubec_10040_"
+        "Dubrava_10040_Zagreb_306130602"
+    )
+    store = crawler._make_store(stem, "ZAGREB - Dubec")
+    assert store is not None
+    assert store.city == "Zagreb"
+    assert store.zipcode == "10040"
+    assert store.store_id == "306130602"
+
+
 # --- robots.txt -----------------------------------------------------------
 
 

@@ -65,3 +65,20 @@ Data clearance: public price-list data only (NN 132/2026); class public. No clie
 - Pre-commit hook (ruff, ruff-format, ty) ran on the fix commit; no hook failures on owned files.
 
 **Scope.** Only `crawler/store/jagatic.py` and `tests/test_jagatic.py` changed in code; CHANGELOG.md gained an Unreleased bullet; evidence logs added under `evidence/jagatic-434/`. No prod config, no DB, no coordinates, no pattern changes.
+
+## Round 2 fix: city follows the LAST postcode (repeated-postcode stems)
+
+**Bug (verified real by measurement, orchestrator-confirmed against all 8 real file names).** `_make_store` sliced the city from the FIRST postcode. The real Zagreb–Dubec file (`evidence/jagatic-434/index.html`, href `/cjenici/...prodavaonica_Trg_Antuna_Mihanovi%C4%87a_1__Dubec_10040_Dubrava_10040_Zagreb_306130602_ROBA_67_20261211_0745.csv`) repeats the postcode: rest = `['Trg','Antuna','Mihanovića','1','Dubec','10040','Dubrava','10040','Zagreb']`, first postcode `10040` at index 5 → city `"Dubrava 10040 Zagreb"` (wrong; expected `"Zagreb"`).
+
+**Fix.** City = the tokens after the LAST five-digit postcode in `rest` (empty string if nothing follows). `zipcode` stays the FIRST postcode (the published one); street logic `rest[:zip_idx]` (first postcode) unchanged; no-postcode stems keep the existing `rest[-1]` branch. Measured against all 8 real file names: ONLY Zagreb–Dubec changes (`Dubrava 10040 Zagreb` → `Zagreb`); Gornja Rijeka (`Gornja Rijeka`), Srednjaci, Karlovac, Belovar, SESVETE, Lovrečan and Bedenica (`BEDENICA`, last-token branch) are identical. `store_id`, `ZIPCODE_PATTERN`, street tokens and the no-invented-coordinates rule (#93) untouched; no new Croatian strings in code.
+
+**Red-first proof.** New test `tests/test_jagatic.py::test_repeated_postcode_city_follows_the_last_postcode` feeds the real Zagreb–Dubec stem to `_make_store` and asserts `store.city == "Zagreb"` (plus zipcode `10040`, store_id `306130602`).
+- RED on the pre-fix code: `uv run pytest tests/test_jagatic.py::test_repeated_postcode_city_follows_the_last_postcode -q` → `AssertionError: assert 'Dubrava 10040 Zagreb' == 'Zagreb'` — evidence `evidence/jagatic-434/red-last-zip.log`.
+- GREEN after the fix: same command → `1 passed` — evidence `evidence/jagatic-434/green-last-zip.log`.
+
+**Gates after the fix.**
+- `uv run pytest tests/test_jagatic.py -q` → **33 passed** (32 previous + 1 new; the Gornja Rijeka test stays green) — evidence `evidence/jagatic-434/green-suite-last-zip.log`.
+- `uv run ruff check crawler/store/jagatic.py tests/test_jagatic.py` → `All checks passed!` — evidence `evidence/jagatic-434/gate-ruff-check-last-zip.log`.
+- `uv run ruff format --check` on the same files → `2 files already formatted` — evidence `evidence/jagatic-434/gate-ruff-format-last-zip.log`.
+
+**Scope.** Only `crawler/store/jagatic.py` and `tests/test_jagatic.py` changed in code; CHANGELOG.md gained an Unreleased bullet; evidence logs added under `evidence/jagatic-434/`. No prod config, no DB, no coordinates, no pattern changes. Head SHA of this fix: see the PR #474 comment (the report is committed in the same commit, so the SHA is recorded there rather than in this file).
