@@ -13,10 +13,16 @@ The census (2026-12-11) records three Ljekarne LEPEŠ pharmacy rows at two
 addresses — Trg S. Tuđmana 4, 49214 Veliko Trgovišće (a headquarters row
 and a dispensing-unit row at the same address) and Gajeva 4, 49215 Tuhelj —
 so only two dispensing locations are verified, and the census carries no
-coordinates for any of them. The adapter therefore maps one store per
-branch file it finds, leaves city/address/coordinates to
-enrichment/stores.csv (get_mapped_store; the append is deferred), and never
-fabricates town centroids (issue #93: a coordinate is never invented).
+coordinates for any of them. The live site publishes TWO distinct physical
+locations under the SAME branch id 70300524887 (the Tuhelj/Toplice
+dispensing unit and the Veliko Trgovišće TRG-S-I-F-TUĐMANA-4 location), so
+the adapter maps one store per physical LOCATION — store id
+"<branch-id>-<location token>" — not per bare branch id, which would
+collapse the two locations into one entry and silently drop half the
+chain's price lists (PR #467 review, S2-1). It leaves
+city/address/coordinates to enrichment/stores.csv (get_mapped_store; the
+append is deferred), and never fabricates town centroids (issue #93: a
+coordinate is never invented).
 
 File schema (the NN schema shared with Ljekarne Srce, Ljekarna Čakovec and
 Istarske ljekarne): naziv, sifra, marka, neto_kolicina, jedinica_mjere,
@@ -26,8 +32,11 @@ published sample of 2026-12-09 (census range fetch of 2026-12-11).
 "bazna_cijena" is the NN 132/2026 base (anchor) price; the header states no
 reference date, so ANCHOR_PRICE_DATE stays None. "poseban_oblik_prodaje"
 is the NN 101/2026 sale flag; the column exists but the chain publishes it
-empty so far. No availability column is published, and both barcode columns
-are empty on every measured row.
+empty so far. No availability column is published. Both barcode columns are
+empty in the census sample (2026-12-09 Tuhelj/Toplice file), but NOT on
+every measured row: the live Veliko Trgovišće file (2026-12-03) publishes a
+valid EAN-13 in BOTH columns (PR #467 review, S3-a) — the preference code
+below handles either shape.
 
 Barcode preference (#448): ean_barkod when it carries a valid GTIN, else
 barkod when it carries one, else empty — the base then synthesizes
@@ -38,10 +47,11 @@ the importer, not column presence.
 
 Discovery rules (issue #448 ENRICHED guide): files are discovered through
 the Cjenik index, never through a hardcoded dated URL; only "ROBA" (goods)
-files are price lists — "USLUGE" (services) files are skipped; the newest
-file published on or before the wanted date wins per branch; the date and
-time come from the file name and are recorded per price (#581), never
-guessed. A branch file that fails to download or parse, or an index with no
+files are price lists — "USLUGE"/"USLUGA" (services) files are skipped; the
+newest file published on or before the wanted date wins per physical
+location; the date and time come from the file name and are recorded per
+price (#581), never guessed. A location file that fails to download or
+parse, or an index with no
 recognised goods lists, marks the chain incomplete: the blocked flag plus
 CrawlerBlocked, the Ljekarna Čakovec pattern.
 
@@ -90,12 +100,17 @@ class LepesCrawler(BaseCrawler):
 
     # Price-list file names: "<branch-id>_..._ROBA_..._<YYYYMMDD>_<HHMM>.CSV".
     # The date and time are anchored at the end of the name; the branch
-    # identifier is the leading digit run. The type token (ROBA goods vs
-    # USLUGE services) is matched case-insensitively, and so is the ".CSV"
-    # extension (a branch publishing ".CSV" is still a valid price list).
+    # identifier is the leading digit run. The location token is everything
+    # between the branch id and the type token: the live site publishes two
+    # distinct physical locations under the SAME branch id (PR #467 review,
+    # S2-1), so the location token is part of the store key, not optional.
+    # The type token (ROBA goods vs USLUGE/USLUGA services) is matched
+    # case-insensitively, and so is the ".CSV" extension (a branch
+    # publishing ".CSV" is still a valid price list). The live site uses
+    # "USLUGA" (singular); "USLUGE" is kept for the fixture/guide naming.
     PRICE_FILE_PATTERN = re.compile(
-        r"^(?P<branch>\d+)_.+_(?P<type>ROBA|USLUGE)_.+_(?P<date>\d{8})"
-        r"_(?P<time>\d{4})\.csv$",
+        r"^(?P<branch>\d+)_(?P<location>.+?)_(?P<type>ROBA|USLUGE|USLUGA)_.+"
+        r"_(?P<date>\d{8})_(?P<time>\d{4})\.csv$",
         re.IGNORECASE,
     )
 
@@ -222,20 +237,26 @@ class LepesCrawler(BaseCrawler):
         Select the price-list files from a Cjenik index page.
 
         Only https links on the chain's own host whose file name matches
-        PRICE_FILE_PATTERN with a ROBA (goods) type are considered; USLUGE
-        (services) files, http:// links, off-host links, other documents
-        and links whose date digits are not a real calendar date (skipped
-        with a warning, crawler#448 finding) are skipped. Per branch, the
-        newest file published on or before the wanted date wins (date and
-        time from the file name).
+        PRICE_FILE_PATTERN with a ROBA (goods) type are considered; USLUGE/
+        USLUGA (services) files, http:// links, off-host links, other
+        documents and links whose date digits are not a real calendar date
+        (skipped with a warning, crawler#448 finding) are skipped. Per
+        physical location — the branch id plus the location token, the two
+        of which the live site needs to tell two locations sharing one
+        branch id apart (PR #467 review, S2-1) — the newest file published
+        on or before the wanted date wins (date and time from the file
+        name).
 
         Args:
             html: The index page content.
             date: The date for which the price lists are wanted.
 
         Returns:
-            List of (file URL, branch identifier, publication date), one
-            entry per branch, ordered by branch identifier.
+            List of (file URL, store identifier, publication date), one
+            entry per physical location, ordered by store identifier. The
+            store identifier is "<branch-id>-<location token>" and is
+            DISTINCT per location, so two locations under one branch id
+            yield two entries.
 
         Raises:
             ValueError: The page carries no recognized price-list links.
@@ -279,18 +300,24 @@ class LepesCrawler(BaseCrawler):
                 continue
             if published > date:
                 continue
-            branch = m.group("branch")
+            # S2-1 (PR #467 review): the live site publishes two distinct
+            # physical locations under the SAME branch id, so the per-
+            # location "best file" dict must be keyed by branch id PLUS
+            # location token — keying by the bare branch id collapses the
+            # two locations to one entry and silently drops one location's
+            # price list.
+            store_id = f"{m.group('branch')}-{m.group('location')}"
             key = (published, m.group("time"))
-            if branch not in best or key > best[branch][0]:
-                best[branch] = (key, url, published)
+            if store_id not in best or key > best[store_id][0]:
+                best[store_id] = (key, url, published)
 
         if not best:
             raise ValueError(
                 f"{self.CHAIN}: no price-list links for {date} in {self.INDEX_URL}"
             )
         return [
-            (url, branch, published)
-            for branch, (_key, url, published) in sorted(best.items())
+            (url, store_id, published)
+            for store_id, (_key, url, published) in sorted(best.items())
         ]
 
     def get_index(self, date: datetime.date) -> list[tuple[str, str, datetime.date]]:
@@ -363,17 +390,21 @@ class LepesCrawler(BaseCrawler):
         """
         Yield the chain's stores for the date, each one when it is complete.
 
-        The index is fetched once; each branch's file is then downloaded and
-        parsed. A branch file that fails to download or parse — or an index
-        with no recognized goods lists — marks the chain incomplete: the
-        blocked flag plus CrawlerBlocked, the Ljekarna Čakovec pattern.
+        The index is fetched once; each location's file is then downloaded
+        and parsed. A location file that fails to download or parse — or an
+        index with no recognized goods lists — marks the chain incomplete:
+        the blocked flag plus CrawlerBlocked, the Ljekarna Čakovec pattern.
 
-        Each store is keyed by the branch identifier from its file name.
-        The census records three pharmacy rows at two addresses (a duplicate
-        headquarters row), so only dispensing locations are mapped and the
-        census carries no coordinates: addresses and coordinates come from
-        enrichment/stores.csv via get_mapped_store (the append is deferred),
-        and lat/lon stay None until then — never fabricated (issue #93).
+        Each store is keyed by a location-aware store id: the branch id and
+        the file name's location token ("<branch-id>-<location token>"), so
+        the two physical locations the live site publishes under the SAME
+        branch id 70300524887 yield two distinct stores (PR #467 review,
+        S2-1). The census records three pharmacy rows at two addresses (a
+        duplicate headquarters row), so only dispensing locations are mapped
+        and the census carries no coordinates: addresses and coordinates
+        come from enrichment/stores.csv via get_mapped_store (the append is
+        deferred), and lat/lon stay None until then — never fabricated
+        (issue #93).
 
         Args:
             date: The date for which to fetch the price lists.
@@ -397,10 +428,10 @@ class LepesCrawler(BaseCrawler):
                 f"{self.CHAIN}: chain incomplete — no price lists for {date}"
             ) from e
 
-        for url, branch, published in entries:
+        for url, store_id, published in entries:
             try:
                 text = self.fetch_polite(url, encodings=["utf-8-sig"])
-                store = self.get_mapped_store(branch, f"Ljekarne LEPEŠ {branch}")
+                store = self.get_mapped_store(store_id, f"Ljekarne LEPEŠ {store_id}")
                 # The chain is pharmacies end to end (census, NN 132/2026);
                 # the store type is a chain-level fact, not location data.
                 store.store_type = "pharmacy"
@@ -410,11 +441,11 @@ class LepesCrawler(BaseCrawler):
                 raise
             except Exception as e:
                 logger.error(
-                    f"{self.CHAIN}: branch {branch} unusable: {e}", exc_info=True
+                    f"{self.CHAIN}: store {store_id} unusable: {e}", exc_info=True
                 )
                 self.blocked = True
                 raise CrawlerBlocked(
-                    f"{self.CHAIN}: chain incomplete — branch {branch} failed"
+                    f"{self.CHAIN}: chain incomplete — store {store_id} failed"
                 ) from e
 
             # Per-price provenance (#581): the file name carries the
@@ -426,7 +457,7 @@ class LepesCrawler(BaseCrawler):
                 item.source_url = url
                 item.published_date = published
 
-            logger.info(f"{self.CHAIN} {branch}: {len(store.items)} products")
+            logger.info(f"{self.CHAIN} {store_id}: {len(store.items)} products")
             yield store
 
 

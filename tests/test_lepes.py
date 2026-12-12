@@ -1,18 +1,22 @@
 """Tests for the Ljekarne LEPEŠ adapter (bureksirovic-web/necesrazbojnice-crawler#448).
 
 Parser tests run against the REAL published sample under
-evidence/lepes/sample.csv: a 2 KB range fetch of the chain's price-list
-file, recorded in the 2026-12-11 pharmacy census
+evidence/lepes/sample.csv: a range fetch (bytes 0-2047 requested; 300
+bytes stored, cut mid-row) of the chain's price-list file, recorded in the
+2026-12-11 pharmacy census
 (~/Research/jobs/2026-12-06-cjena-hr/pharmacies-20261211/verify/samples/
-ljekarne-lepes.hr.txt). The rig cannot resolve ljekarne-lepes.hr, so the
-census sample is the only real artifact available; the two "#" lines the
-census tool prepended (index/file provenance) are not part of the CSV and
-are stripped, the remaining bytes are kept exactly as published — CRLF
-line endings and the trailing row cut mid-name by the range fetch included.
+ljekarne-lepes.hr.txt). The two "#" lines the census tool prepended
+(index/file provenance) are not part of the CSV and are stripped, the
+remaining bytes are kept exactly as published — CRLF line endings and the
+trailing row cut mid-name by the range fetch included.
 
-The network paths are mocked at the adapter's fetch_text boundary,
-following tests/test_cakovec.py and tests/test_istarske.py; no test
-touches the network.
+The live site is reachable (the rig's DNS for ljekarne-lepes.hr resolves
+as of 2026-12-12): the Cjenik index and both physical-location file names
+under branch id 70300524887 were live-probed, and the second location's
+real file name is carried in the test index fixture below. Tests still
+run offline — the network paths are mocked at the adapter's fetch_text
+boundary, following tests/test_cakovec.py and tests/test_istarske.py; no
+test touches the network.
 """
 
 import datetime
@@ -32,11 +36,23 @@ from service.chain_names import CHAIN_DISPLAY_NAMES
 SAMPLE = Path(__file__).resolve().parents[1] / "evidence" / "lepes" / "sample.csv"
 
 # The real published file name, from the census sample's provenance lines:
-# branch identifier 70300524887, published 2026-12-09 at 08:22.
+# branch identifier 70300524887, published 2026-12-09 at 08:22. This is the
+# Tuhelj/Toplice dispensing unit's list.
 REAL_URL = (
     "https://ljekarne-lepes.hr/UserDocsImages/Webcjenici/"
     "70300524887_LJEKARNE-LEPES_VELIKO-TRGOVISCE-LJEK-JED-TUH-TOPLICE"
     "_101_ROBA_001_20261209_0822.CSV"
+)
+
+# The second physical location the live site publishes under the SAME
+# branch id 70300524887 (PR #467 review, S2-1): the Veliko Trgovišće
+# TRG-S-I-F-TUĐMANA-4 location. Real file name, live-probed 2026-12-12
+# against the Cjenik index; published 2026-12-03 at 07:29 (its newest ROBA
+# file on the index at probe time).
+TRG_URL = (
+    "https://ljekarne-lepes.hr/UserDocsImages/Webcjenici/"
+    "70300524887_LJEKARNE-LEPES_VELIKO-TRGOVISCE-TRG-S-I-F-TUĐMANA-4"
+    "_100_ROBA_001_20261203_0729.CSV"
 )
 
 # The issue #448 ENRICHED guide's fixture: the real header and the first
@@ -54,11 +70,12 @@ HEADER = (
     "poseban_oblik_prodaje;cijena_za_jedinicu_mjere;barkod;ean_barkod;bazna_cijena"
 )
 
-# A mock index page carrying the real file name plus the edge cases the
-# guide lists: a newer same-branch file (latest wins), a services file
-# (excluded), a second branch (its own latest), a lowercase ".csv"
-# extension (case-insensitive), an http:// link, an off-host link (both
-# rejected), and a non-price-list document (skipped).
+# A mock index page carrying the real file names plus the edge cases the
+# guide lists: a newer same-branch file (latest wins), the SECOND physical
+# location under the same branch id (S2-1: both locations must survive as
+# separate entries), a services file (excluded), a second branch (its own
+# latest), a lowercase ".csv" extension (case-insensitive), an http:// link,
+# an off-host link (both rejected), and a non-price-list document (skipped).
 INDEX_HTML = (
     """<!DOCTYPE html>
 <html><body><ul>
@@ -67,6 +84,10 @@ INDEX_HTML = (
     + '"'
     + REAL_URL
     + """">Roba 09.12.</a></li>
+<li><a href="""
+    + '"'
+    + TRG_URL
+    + """">Trg S. Tuđmana 4</a></li>
 <li><a href="/UserDocsImages/Webcjenici/70300524887_LJEKARNE-LEPES_VELIKO-TRGOVISCE-LJEK-JED-TUH-TOPLICE_101_USLUGE_001_20261209_0822.CSV">Usluge</a></li>
 <li><a href="/UserDocsImages/Webcjenici/88888_LJEKARNE-LEPES_DRUGA_JEDINICA_101_ROBA_001_20261209_0900.csv">Druga jedinica</a></li>
 <li><a href="http://ljekarne-lepes.hr/UserDocsImages/Webcjenici/99999_LJEKARNE-LEPES_Bez_Veze_101_ROBA_001_20261209_0900.CSV">Bez veze</a></li>
@@ -206,41 +227,110 @@ def test_missing_or_malformed_price_is_rejected_with_a_warning(crawler, caplog):
 # --- index discovery (guide: never hardcode the dated sample) -------------
 
 
-def test_get_index_page_selects_latest_roba_file_per_branch():
+def test_get_index_page_selects_latest_roba_file_per_location():
     crawler = LepesCrawler()
     entries = crawler.get_index_page(INDEX_HTML, datetime.date(2026, 12, 10))
-    # One entry per branch: the newest file published on or before the
-    # requested date; services files, postdate files, http:// and
-    # off-host links, and non-price-list documents are excluded. Entries
-    # are ordered by branch identifier.
-    assert [(url, branch, published) for url, branch, published in entries] == [
+    # One entry per physical location: the newest file published on or
+    # before the requested date; services files, postdate files, http://
+    # and off-host links, and non-price-list documents are excluded.
+    # Entries are ordered by store id. S2-1 (PR #467 review): the two
+    # locations under branch 70300524887 ("L..." < "T...") are BOTH
+    # selected — the Tuhelj/Toplice unit's newest file (2026-12-10) wins
+    # over the census file (2026-12-09), and the TRG-S-I-F-TUĐMANA-4
+    # location keeps its own newest file (2026-12-03).
+    assert [(url, store_id, published) for url, store_id, published in entries] == [
         (
             "https://ljekarne-lepes.hr/UserDocsImages/Webcjenici/"
             "70300524887_LJEKARNE-LEPES_VELIKO-TRGOVISCE-LJEK-JED-TUH-TOPLICE"
             "_101_ROBA_001_20261210_0815.CSV",
-            "70300524887",
+            "70300524887-LJEKARNE-LEPES_VELIKO-TRGOVISCE-LJEK-JED-TUH-TOPLICE_101",
             datetime.date(2026, 12, 10),
+        ),
+        (
+            TRG_URL,
+            "70300524887-LJEKARNE-LEPES_VELIKO-TRGOVISCE-TRG-S-I-F-TUĐMANA-4_100",
+            datetime.date(2026, 12, 3),
         ),
         (
             "https://ljekarne-lepes.hr/UserDocsImages/Webcjenici/"
             "88888_LJEKARNE-LEPES_DRUGA_JEDINICA_101_ROBA_001_20261209_0900.csv",
-            "88888",
+            "88888-LJEKARNE-LEPES_DRUGA_JEDINICA_101",
             datetime.date(2026, 12, 9),
         ),
     ]
 
 
+def test_two_locations_under_one_branch_id_yield_two_distinct_stores(monkeypatch):
+    # S2-1 (PR #467 review, live-probed 2026-12-12): the live site
+    # publishes TWO distinct physical locations under the SAME branch id
+    # 70300524887 — the Tuhelj/Toplice dispensing unit and the Veliko
+    # Trgovišće TRG-S-I-F-TUĐMANA-4 location. Keying the per-location
+    # "best file" dict by the bare branch id collapses them to one entry
+    # and silently drops one location's price list, so iter_stores yields
+    # 1 store while EXPECTED["lepes"] stores floor is 2 and the chain is
+    # re-crawled forever. Both real file names must survive as separate
+    # entries with DISTINCT store ids, and iter_stores must yield 2
+    # stores.
+    crawler = LepesCrawler()
+    html = (
+        "<html><body><ul>"
+        f'<li><a href="{REAL_URL}">Tuhelj/Toplice</a></li>'
+        f'<li><a href="{TRG_URL}">Trg S. Tuđmana 4</a></li>'
+        "</ul></body></html>"
+    )
+    entries = crawler.get_index_page(html, datetime.date(2026, 12, 10))
+    assert len(entries) == 2
+    store_ids = [store_id for _url, store_id, _published in entries]
+    assert len(set(store_ids)) == 2
+    assert all(store_id.startswith("70300524887-") for store_id in store_ids)
+
+    # iter_stores must yield BOTH locations as separate stores.
+    fetched = []
+
+    def fake_fetch(url, **kwargs):
+        fetched.append(url)
+        if url.endswith("/robots.txt"):
+            return ROBOTS_ALLOW
+        if url == LepesCrawler.INDEX_URL:
+            return html
+        return SAMPLE.read_text(encoding="utf-8-sig")
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    stores = list(crawler.iter_stores(datetime.date(2026, 12, 10)))
+    # Store ids sort "L..." before "T...", so the fetch order follows.
+    assert fetched == [
+        ROBOTS_URL,
+        LepesCrawler.INDEX_URL,
+        REAL_URL,
+        TRG_URL,
+    ]
+    assert len(stores) == 2
+    assert len({s.store_id for s in stores}) == 2
+    assert all(s.chain == "lepes" and s.store_type == "pharmacy" for s in stores)
+
+
 def test_get_index_page_ignores_files_published_after_the_date():
     crawler = LepesCrawler()
     entries = crawler.get_index_page(INDEX_HTML, datetime.date(2026, 12, 9))
-    # The 20261210 file postdates the wanted date: the 20261209 file is
-    # the list valid for 2026-12-09; branch 88888 keeps its only file.
-    assert [(url, branch, published) for url, branch, published in entries] == [
-        (REAL_URL, "70300524887", datetime.date(2026, 12, 9)),
+    # The 20261210 file postdates the wanted date: the LJEK location falls
+    # back to the 20261209 file (the list valid for 2026-12-09); the TRG
+    # location keeps its own 20261203 file; branch 88888 keeps its only
+    # file.
+    assert [(url, store_id, published) for url, store_id, published in entries] == [
+        (
+            REAL_URL,
+            "70300524887-LJEKARNE-LEPES_VELIKO-TRGOVISCE-LJEK-JED-TUH-TOPLICE_101",
+            datetime.date(2026, 12, 9),
+        ),
+        (
+            TRG_URL,
+            "70300524887-LJEKARNE-LEPES_VELIKO-TRGOVISCE-TRG-S-I-F-TUĐMANA-4_100",
+            datetime.date(2026, 12, 3),
+        ),
         (
             "https://ljekarne-lepes.hr/UserDocsImages/Webcjenici/"
             "88888_LJEKARNE-LEPES_DRUGA_JEDINICA_101_ROBA_001_20261209_0900.csv",
-            "88888",
+            "88888-LJEKARNE-LEPES_DRUGA_JEDINICA_101",
             datetime.date(2026, 12, 9),
         ),
     ]
@@ -269,11 +359,11 @@ def test_get_index_page_skips_links_with_invalid_dates():
         "</ul></body></html>"
     )
     entries = crawler.get_index_page(html, datetime.date(2026, 12, 10))
-    assert [(url, branch, published) for url, branch, published in entries] == [
+    assert [(url, store_id, published) for url, store_id, published in entries] == [
         (
             "https://ljekarne-lepes.hr/UserDocsImages/Webcjenici/"
             "88888_X_101_ROBA_001_20261209_0900.csv",
-            "88888",
+            "88888-X_101",
             datetime.date(2026, 12, 9),
         ),
     ]
@@ -305,8 +395,10 @@ def test_invalid_date_link_is_skipped_not_fatal():
     )
     entries = crawler.get_index_page(html, datetime.date(2026, 12, 10))
     assert len(entries) == 1
-    url, branch, published = entries[0]
-    assert branch == "051"
+    url, store_id, published = entries[0]
+    # Store ids carry the location token (S2-1 scheme): branch 051,
+    # location "X" -> "051-X".
+    assert store_id == "051-X_101"
     assert published == datetime.date(2026, 12, 1)
     assert url == (
         "https://ljekarne-lepes.hr/UserDocsImages/Webcjenici/"
@@ -328,13 +420,14 @@ def test_get_index_downloads_the_cjenik_page(monkeypatch):
     entries = crawler.get_index(datetime.date(2026, 12, 10))
     assert fetched[0] == ROBOTS_URL
     assert fetched[1] == LepesCrawler.INDEX_URL
-    assert len(entries) == 2
+    # Three locations: the two under branch 70300524887 (S2-1) plus 88888.
+    assert len(entries) == 3
 
 
 # --- iter_stores (guide: incomplete downloads; no fabricated coordinates) -
 
 
-def test_iter_stores_yields_one_store_per_branch_with_provenance(monkeypatch):
+def test_iter_stores_yields_one_store_per_location_with_provenance(monkeypatch):
     crawler = LepesCrawler()
     sample_text = SAMPLE.read_text(encoding="utf-8-sig")
     fetched = []
@@ -350,33 +443,48 @@ def test_iter_stores_yields_one_store_per_branch_with_provenance(monkeypatch):
     monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
     stores = list(crawler.iter_stores(datetime.date(2026, 12, 10)))
 
-    # Entries are ordered by branch identifier: 70300524887 < 88888.
-    assert [s.store_id for s in stores] == ["70300524887", "88888"]
+    # Entries are ordered by store id: the two locations under branch
+    # 70300524887 ("L..." < "T...") come before 88888 (S2-1: both
+    # locations of the shared branch id survive as separate stores).
+    assert [s.store_id for s in stores] == [
+        "70300524887-LJEKARNE-LEPES_VELIKO-TRGOVISCE-LJEK-JED-TUH-TOPLICE_101",
+        "70300524887-LJEKARNE-LEPES_VELIKO-TRGOVISCE-TRG-S-I-F-TUĐMANA-4_100",
+        "88888-LJEKARNE-LEPES_DRUGA_JEDINICA_101",
+    ]
     assert fetched == [
         ROBOTS_URL,
         LepesCrawler.INDEX_URL,
         "https://ljekarne-lepes.hr/UserDocsImages/Webcjenici/"
         "70300524887_LJEKARNE-LEPES_VELIKO-TRGOVISCE-LJEK-JED-TUH-TOPLICE"
         "_101_ROBA_001_20261210_0815.CSV",
+        TRG_URL,
         "https://ljekarne-lepes.hr/UserDocsImages/Webcjenici/"
         "88888_LJEKARNE-LEPES_DRUGA_JEDINICA_101_ROBA_001_20261209_0900.csv",
     ]
+    published_by_store = {
+        "70300524887-LJEKARNE-LEPES_VELIKO-TRGOVISCE-LJEK-JED-TUH-TOPLICE_101": datetime.date(
+            2026, 12, 10
+        ),
+        "70300524887-LJEKARNE-LEPES_VELIKO-TRGOVISCE-TRG-S-I-F-TUĐMANA-4_100": datetime.date(
+            2026, 12, 3
+        ),
+        "88888-LJEKARNE-LEPES_DRUGA_JEDINICA_101": datetime.date(2026, 12, 9),
+    }
     for store in stores:
         assert store.chain == "lepes"
         assert store.store_type == "pharmacy"
         assert len(store.items) == 2
         # Per-price provenance (#581): the file name carries the
         # publication date — recorded, never guessed. The wanted date is
-        # 2026-12-10 but branch 88888's newest file is from 2026-12-09.
+        # 2026-12-10; each location's newest file on or before it wins
+        # (the TRG location's is from 2026-12-03, 88888's from 2026-12-09).
         assert all(p.source_url for p in store.items)
         assert all(p.source_file for p in store.items)
         assert {p.published_date for p in store.items} == {
-            datetime.date(2026, 12, 10)
-            if store.store_id == "70300524887"
-            else datetime.date(2026, 12, 9)
+            published_by_store[store.store_id]
         }
         # The guide: census coordinates are blank — never fabricate town
-        # centroids. Coordinates stay None until the branch is geocoded.
+        # centroids. Coordinates stay None until the location is geocoded.
         assert store.lat is None
         assert store.lon is None
 
