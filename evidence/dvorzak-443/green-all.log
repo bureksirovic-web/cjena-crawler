@@ -1,0 +1,18 @@
+# GREEN — all checks after the review-round-1 fixes (F1/F2/F3 code+tests, F4/F5 report)
+# Date: 2026-12-12T06:25:55+01:00  HEAD: f5758822 + working-tree fixes
+
+## uv run pytest -q -o addopts= (full suite)
+3417 passed, 471 skipped, 6 warnings in 195.98s (0:03:15)  [0 failed]
+(3408 at the reviewed PR head + 9 new tests: 8 robots + 1 traversal)
+
+## uv run ruff check
+All checks passed!
+
+## uv run ruff format --check
+442 files already formatted
+
+## uv run ty check
+All checks passed!
+
+## uv run pytest tests/test_dvorzak.py -q -o addopts=
+25 passed in 0.35s

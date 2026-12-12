@@ -1,0 +1,11 @@
+# index: https://www.ljekarne-dvorzak.hr/wp-content/uploads/ji-cjenici/3%20-%20Zagreb%20Pre%C4%8Dko/21981372220_003_SLAVENSKOG610000ZAGREBHRVATSKA_002_ROBA_0009_20261211_0700.xml
+# file: https://www.ljekarne-dvorzak.hr/wp-content/uploads/ji-cjenici/3%20-%20Zagreb%20Pre%C4%8Dko/21981372220_003_SLAVENSKOG610000ZAGREBHRVATSKA_002_ROBA_0009_20261211_0700.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<Cjenik xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+  <Artikal>
+    <Barkod>3838702109977</Barkod>
+    <DatumSidreneCijene>2026-09-10T00:00:00</DatumSidreneCijene>
+    <ID>5</ID>
+    <JedinicaMjere>par</JedinicaMjere>
+    <MPC>60.750000000</MPC>
+    <N
