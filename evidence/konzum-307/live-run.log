@@ -1,0 +1,19 @@
+WARNING: live DB unavailable (ERROR: live DB DSN unavailable. Set CJENA_RO_DSN or make the rig credential /etc/cjena/ro-db-password.cred decryptable (systemd-creds). Detail: Command '['sudo', '-n', 'systemd-creds', 'decrypt', '/etc/cjena/ro-db-password.cred']' returned non-zero exit status 1.); run will degrade
+cached pages: 924; with image_url: 922; candidates: 905
+WARNING: live DB unavailable: coverage denominator unknown; coverage N/A
+{
+  "pages": 924,
+  "with_image_url": 922,
+  "candidates": 905,
+  "downloaded": 905,
+  "cached": 0,
+  "keyed": 905,
+  "coverage_numerator": null,
+  "coverage_denominator": null,
+  "coverage": "N/A",
+  "failed": [],
+  "shortfall": {},
+  "warnings": [
+    "live DB unavailable: coverage denominator unknown; coverage N/A"
+  ]
+}
