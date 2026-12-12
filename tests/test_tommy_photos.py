@@ -1,0 +1,582 @@
+"""Tests for the Tommy product-photo crawler (issue #308, epic #306).
+
+The contract test is ``test_three_pages_store_only_valid_tommy_photo``:
+three saved fixture pages (JSON-LD present, missing, malformed) crawled
+through a mocked sitemap + robots + image transport, asserting the exact
+run counters and exactly one staging upsert.
+
+Edge cases the reviewer checks (issue #308):
+
+* reject 4006381333932 / all-zero / restricted codes BEFORE downloading
+  -> test_bad_check_digit_rejected_before_download,
+     test_all_zero_and_restricted_rejected_before_download
+* JSON-LD arrays, @graph, image lists, ImageObject.url; never combine
+  different products -> test_graph_array_and_image_object_urls_are_parsed,
+     test_never_combine_different_products
+* malformed scripts must not hide subsequent valid scripts
+  -> test_malformed_script_does_not_hide_valid_script
+* robots denial, corrupt images and failed writes never count as stored
+  -> test_robots_denial_never_counts_as_stored,
+     test_corrupt_image_never_counts_as_stored,
+     test_failed_write_never_counts_as_stored
+* resume without duplicate rows or repeated successful downloads
+  -> test_resume_without_duplicate_rows_or_redownload
+* the coverage gate (nonzero pages, stored/pages >= 0.80)
+  -> test_coverage_gate
+
+No test touches the live network (httpx.MockTransport) or the repository
+working tree (tmp_path roots with allow_tmp_root=True).
+"""
+
+from __future__ import annotations
+
+import io
+from pathlib import Path
+
+import httpx
+from PIL import Image
+
+from crawler.store.locator import LocatorHttp
+from crawler.store.photo_store import PhotoStore
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "tommy_photos"
+
+VALID_EAN = "4006381333931"
+SECOND_EAN = "4010381333938"  # another valid, different GTIN-13
+BAD_CHECK_DIGIT_EAN = "4006381333932"  # same prefix, wrong GS1 check digit
+ALL_ZERO_EAN = "0000000000000"
+RESTRICTED_EAN = "0212345678909"  # GS1 RCN prefix 02, valid check digit
+CHAIN_LICENCE = "proprietary (chain website; display only)"
+
+SITEMAP_INDEX_URL = "https://www.tommy.hr/sitemap.xml"
+SITEMAP_CHILD_URL = "https://www.tommy.hr/sitemap-0.xml"
+PAGE_A = "https://www.tommy.hr/proizvodi/a"
+PAGE_B = "https://www.tommy.hr/proizvodi/b"
+PAGE_C = "https://www.tommy.hr/proizvodi/c"
+IMAGE_URL = "https://www.tommy.hr/a.jpg"
+OTHER_IMAGE_URL = "https://www.tommy.hr/other.jpg"
+BLOCKED_IMAGE_URL = "https://cdn.example/img.jpg"
+
+SITEMAP_INDEX_XML = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    f"  <sitemap><loc>{SITEMAP_CHILD_URL}</loc></sitemap>\n"
+    "</sitemapindex>\n"
+)
+
+
+def _urlset_xml(urls: list[str]) -> str:
+    body = "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls if u)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"{body}</urlset>\n"
+    )
+
+
+def _jpeg_bytes(width: int = 80, height: int = 60) -> bytes:
+    """Runtime-generated valid JPEG bytes (never a committed fixture)."""
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), (30, 30, 200)).save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+class _RecordingIndex:
+    """Recording stand-in for the staging database write.
+
+    ``upserts`` records every (ean, source, source_url, licence) tuple the
+    crawl tried to index, in call order; ``rows`` is the set of primary
+    keys, so a second run over the same data must not grow it (the real
+    PHOTO_UPSERT_SQL is an ON CONFLICT upsert on (ean, source)).
+    """
+
+    def __init__(self, fail: bool = False):
+        self.upserts: list[tuple[str, str, str, str]] = []
+        self.rows: set[tuple[str, str]] = set()
+        self.fail = fail
+
+    def __call__(self, records) -> int:
+        if self.fail:
+            raise RuntimeError("staging write failed")
+        for rec in records:
+            self.upserts.append((rec.ean, rec.source, rec.source_url, rec.licence))
+            self.rows.add((rec.ean, rec.source))
+        return len(records)
+
+
+def _make_handler(
+    pages: dict[str, str],
+    images: dict[str, bytes],
+    *,
+    image_requests: list[str] | None = None,
+):
+    """MockTransport handler serving robots, the sitemap index/child, the
+    given product pages and the given images. Anything unlisted 404s.
+
+    robots.txt is allow-all on www.tommy.hr and Disallow-all on every
+    other host (used for the denial test). Image requests are appended to
+    ``image_requests`` when given, so tests can prove no download ran.
+    """
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        path = request.url.path
+        host = request.url.host
+        if path == "/robots.txt":
+            if host == "www.tommy.hr":
+                return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+            return httpx.Response(200, text="User-agent: *\nDisallow: /\n")
+        if url == SITEMAP_INDEX_URL:
+            return httpx.Response(200, text=SITEMAP_INDEX_XML)
+        if url == SITEMAP_CHILD_URL:
+            return httpx.Response(200, text=_urlset_xml(list(pages)))
+        if url in pages:
+            return httpx.Response(200, text=pages[url])
+        if url in images:
+            if image_requests is not None:
+                image_requests.append(url)
+            return httpx.Response(200, content=images[url])
+        return httpx.Response(404, text="not found")
+
+    return handler
+
+
+def _http(
+    pages: dict[str, str],
+    images: dict[str, bytes] | None = None,
+    *,
+    image_requests: list[str] | None = None,
+) -> LocatorHttp:
+    return LocatorHttp(
+        log_path=None,
+        transport=httpx.MockTransport(
+            _make_handler(pages, images or {}, image_requests=image_requests)
+        ),
+        min_interval=0,
+    )
+
+
+def _store(tmp_path: Path, http: LocatorHttp, name: str = "photos") -> PhotoStore:
+    return PhotoStore(root=tmp_path / name, http=http, allow_tmp_root=True)
+
+
+def _fixture(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+def _page_with_jsonld(payload: str) -> str:
+    return (
+        "<!DOCTYPE html>\n<html>\n<head>\n"
+        f'<script type="application/ld+json">\n{payload}\n</script>\n'
+        "</head>\n<body></body>\n</html>\n"
+    )
+
+
+# ---------------------------------------------------------------------------
+# The contract test (issue #308 AC1): three fixture pages, exact counters.
+# ---------------------------------------------------------------------------
+
+
+def test_three_pages_store_only_valid_tommy_photo(tmp_path):
+    """present/missing/malformed fixture pages through a mocked sitemap:
+    pages=3, with_gtin=1, with_image=1, stored=1, and exactly one upsert
+    with the valid EAN, source tommy, the supplied image URL and the
+    chain licence."""
+    from scripts import tommy_photos
+
+    http = _http(
+        {
+            PAGE_A: _fixture("present.html"),
+            PAGE_B: _fixture("missing.html"),
+            PAGE_C: _fixture("malformed.html"),
+        },
+        images={IMAGE_URL: _jpeg_bytes()},
+    )
+    store = _store(tmp_path, http)
+    index = _RecordingIndex()
+    pages = tommy_photos.discover_pages(http)
+    counters = tommy_photos.crawl(http, store, pages, index=index)
+
+    assert counters.pages == 3
+    assert counters.with_gtin == 1
+    assert counters.with_image == 1
+    assert counters.stored == 1
+    assert index.upserts == [(VALID_EAN, "tommy", IMAGE_URL, CHAIN_LICENCE)]
+
+
+# ---------------------------------------------------------------------------
+# EAN rejection BEFORE downloading (issue #308 edge case 1).
+# ---------------------------------------------------------------------------
+
+
+def test_bad_check_digit_rejected_before_download(tmp_path):
+    """4006381333932 has a valid shape but a wrong GS1 check digit: the
+    page must not trigger an image download and nothing is stored."""
+    from scripts import tommy_photos
+
+    page = _page_with_jsonld(
+        f'{{"@type":"Product","gtin13":"{BAD_CHECK_DIGIT_EAN}","image":"{IMAGE_URL}"}}'
+    )
+    image_requests: list[str] = []
+    http = _http(
+        {PAGE_A: page}, images={IMAGE_URL: _jpeg_bytes()}, image_requests=image_requests
+    )
+    store = _store(tmp_path, http)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(http, store, [PAGE_A], index=index)
+    assert counters.pages == 1
+    assert counters.with_gtin == 1  # a GTIN was published, just not valid
+    assert counters.stored == 0
+    assert index.upserts == []
+    assert image_requests == []  # rejected before any download
+    assert not (tmp_path / "photos" / "tommy").exists()
+
+
+def test_all_zero_and_restricted_rejected_before_download(tmp_path):
+    """All-zero sample slots and GS1 restricted-circulation codes are
+    rejected before any download (issue #35 policy, #308 edge case 1)."""
+    from scripts import tommy_photos
+
+    pages = {
+        PAGE_A: _page_with_jsonld(
+            f'{{"@type":"Product","gtin13":"{ALL_ZERO_EAN}","image":"{IMAGE_URL}"}}'
+        ),
+        PAGE_B: _page_with_jsonld(
+            f'{{"@type":"Product","gtin13":"{RESTRICTED_EAN}","image":"{IMAGE_URL}"}}'
+        ),
+    }
+    image_requests: list[str] = []
+    http = _http(
+        pages, images={IMAGE_URL: _jpeg_bytes()}, image_requests=image_requests
+    )
+    store = _store(tmp_path, http)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(http, store, [PAGE_A, PAGE_B], index=index)
+    assert counters.pages == 2
+    assert counters.with_gtin == 2
+    assert counters.stored == 0
+    assert index.upserts == []
+    assert image_requests == []
+    assert not (tmp_path / "photos" / "tommy").exists()
+
+
+# ---------------------------------------------------------------------------
+# JSON-LD shapes (issue #308 edge case 2): arrays, @graph, image lists,
+# ImageObject.url — and never combining different products.
+# ---------------------------------------------------------------------------
+
+
+def test_graph_array_and_image_object_urls_are_parsed(tmp_path):
+    """@graph + array @type + image as a list of ImageObject dicts: the
+    usable image URL of the SAME product is stored."""
+    from scripts import tommy_photos
+
+    payload = (
+        '{"@graph":[{"@type":["Product"],'
+        f'"gtin13":"{VALID_EAN}",'
+        f'"image":[{{"@type":"ImageObject","url":"{IMAGE_URL}"}}]}}]}}'
+    )
+    http = _http(
+        {PAGE_A: _page_with_jsonld(payload)},
+        images={IMAGE_URL: _jpeg_bytes()},
+    )
+    store = _store(tmp_path, http)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(http, store, [PAGE_A], index=index)
+    assert counters.stored == 1
+    assert index.upserts == [(VALID_EAN, "tommy", IMAGE_URL, CHAIN_LICENCE)]
+
+
+def test_never_combine_different_products(tmp_path):
+    """Two Product nodes with DIFFERENT EANs and images: the stored pair
+    must come from ONE product — the first complete one — never product
+    1's EAN with product 2's image."""
+    from scripts import tommy_photos
+
+    # Product 1: EAN 4006381333931 with other.jpg. Product 2: a different
+    # EAN with a.jpg. Neither may borrow the other's fields; the first
+    # COMPLETE product (both fields) wins.
+    payload = (
+        "["
+        f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":'
+        f'"{OTHER_IMAGE_URL}"}},'
+        f'{{"@type":"Product","gtin13":"{SECOND_EAN}","image":"{IMAGE_URL}"}}'
+        "]"
+    )
+    http = _http(
+        {PAGE_A: _page_with_jsonld(payload)},
+        images={IMAGE_URL: _jpeg_bytes(), OTHER_IMAGE_URL: _jpeg_bytes(60, 40)},
+    )
+    store = _store(tmp_path, http)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(http, store, [PAGE_A], index=index)
+    # Both products are valid; the first COMPLETE one (EAN + image from
+    # the same node) is stored — never product 1's EAN with product 2's
+    # image.
+    assert counters.stored == 1
+    assert index.upserts == [
+        (VALID_EAN, "tommy", OTHER_IMAGE_URL, CHAIN_LICENCE),
+    ]
+
+
+def test_split_fields_are_never_combined_across_nodes():
+    """Unit-level guard for the no-combine rule: when NO node is
+    complete (one node has only a GTIN, another only an image), the
+    returned pair must be ONE node's own fields — never the first
+    node's GTIN paired with the second node's image."""
+    from scripts import tommy_photos
+
+    html = _page_with_jsonld(
+        "["
+        f'{{"@type":"Product","gtin13":"{VALID_EAN}"}},'
+        f'{{"@type":"Product","image":"{IMAGE_URL}"}}'
+        "]"
+    )
+    gtin, image = tommy_photos.parse_product(html, base_url=PAGE_A)
+    # The first node with ANY field is the GTIN-only node; its own fields
+    # are returned (image None), NOT the second node's image.
+    assert gtin == VALID_EAN
+    assert image is None
+
+
+# ---------------------------------------------------------------------------
+# Malformed scripts (issue #308 edge case 3).
+# ---------------------------------------------------------------------------
+
+
+def test_malformed_script_does_not_hide_valid_script(tmp_path):
+    """A broken JSON-LD block must not hide a later VALID one on the
+    same page."""
+    from scripts import tommy_photos
+
+    page = (
+        "<!DOCTYPE html>\n<html>\n<head>\n"
+        '<script type="application/ld+json">\n{broken\n</script>\n'
+        '<script type="application/ld+json">\n'
+        f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":"{IMAGE_URL}"}}\n'
+        "</script>\n</head>\n<body></body>\n</html>\n"
+    )
+    http = _http({PAGE_A: page}, images={IMAGE_URL: _jpeg_bytes()})
+    store = _store(tmp_path, http)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(http, store, [PAGE_A], index=index)
+    assert counters.stored == 1
+    assert index.upserts == [(VALID_EAN, "tommy", IMAGE_URL, CHAIN_LICENCE)]
+
+
+# ---------------------------------------------------------------------------
+# Never count as stored (issue #308 edge case 4).
+# ---------------------------------------------------------------------------
+
+
+def test_robots_denial_never_counts_as_stored(tmp_path):
+    """A page whose image host refuses robots.txt (fail-closed LocatorHttp)
+    counts as a fetched page but never as stored."""
+    from scripts import tommy_photos
+
+    page = _page_with_jsonld(
+        f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":"{BLOCKED_IMAGE_URL}"}}'
+    )
+    # The image host serves robots.txt "Disallow: /" (the _http helper's
+    # default for non-www.tommy.hr hosts), so the download is blocked.
+    http = _http({PAGE_A: page}, images={BLOCKED_IMAGE_URL: _jpeg_bytes()})
+    store = _store(tmp_path, http)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(http, store, [PAGE_A], index=index)
+    assert counters.pages == 1
+    assert counters.stored == 0
+    assert counters.store_errors == 1
+    assert index.upserts == []
+
+
+def test_corrupt_image_never_counts_as_stored(tmp_path):
+    """Unparsable image bytes raise PhotoStoreError: page fetched, photo
+    not stored, no upsert."""
+    from scripts import tommy_photos
+
+    page = _page_with_jsonld(
+        f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":"{IMAGE_URL}"}}'
+    )
+    http = _http({PAGE_A: page}, images={IMAGE_URL: b"not an image at all"})
+    store = _store(tmp_path, http)
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(http, store, [PAGE_A], index=index)
+    assert counters.pages == 1
+    assert counters.stored == 0
+    assert counters.store_errors == 1
+    assert index.upserts == []
+
+
+def test_failed_write_never_counts_as_stored(tmp_path):
+    """A staging write that raises leaves stored=0: the photo is on disk
+    but not indexed, so it must not count (issue #308 decision 2)."""
+    from scripts import tommy_photos
+
+    page = _page_with_jsonld(
+        f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":"{IMAGE_URL}"}}'
+    )
+    http = _http({PAGE_A: page}, images={IMAGE_URL: _jpeg_bytes()})
+    store = _store(tmp_path, http)
+    index = _RecordingIndex(fail=True)
+    counters = tommy_photos.crawl(http, store, [PAGE_A], index=index)
+    assert counters.pages == 1
+    assert counters.stored == 0
+    assert counters.index_errors == 1
+
+
+# ---------------------------------------------------------------------------
+# Resume (issue #308 edge case 5).
+# ---------------------------------------------------------------------------
+
+
+def test_resume_without_duplicate_rows_or_redownload(tmp_path):
+    """A second run over the same store must not re-download the photo
+    (verified cache hit) and must not grow the indexed rows (the upsert
+    is idempotent on (ean, source))."""
+    from scripts import tommy_photos
+
+    page = _page_with_jsonld(
+        f'{{"@type":"Product","gtin13":"{VALID_EAN}","image":"{IMAGE_URL}"}}'
+    )
+    image_requests: list[str] = []
+    http = _http(
+        {PAGE_A: page},
+        images={IMAGE_URL: _jpeg_bytes()},
+        image_requests=image_requests,
+    )
+    store = _store(tmp_path, http)
+
+    index1 = _RecordingIndex()
+    counters1 = tommy_photos.crawl(http, store, [PAGE_A], index=index1)
+    assert counters1.stored == 1
+    assert image_requests == [IMAGE_URL]  # first run downloaded once
+
+    # Second run: same store, fresh index stub. The photo is a verified
+    # cache hit (no download), and the upsert rewrites the same row.
+    index2 = _RecordingIndex()
+    counters2 = tommy_photos.crawl(http, store, [PAGE_A], index=index2)
+    assert counters2.stored == 1
+    assert image_requests == [IMAGE_URL]  # no repeated download
+    assert len(index2.rows) == 1  # no duplicate rows across runs
+    assert index2.upserts == index1.upserts
+
+
+# ---------------------------------------------------------------------------
+# Coverage gate (issue #308 decision 2 / AC3).
+# ---------------------------------------------------------------------------
+
+
+def test_coverage_gate():
+    from scripts import tommy_photos
+
+    assert tommy_photos.meets_coverage_gate(pages=10, stored=8) is True
+    assert tommy_photos.meets_coverage_gate(pages=10, stored=7) is False
+    assert tommy_photos.meets_coverage_gate(pages=0, stored=0) is False
+    assert tommy_photos.meets_coverage_gate(pages=3, stored=1) is False
+
+
+# ---------------------------------------------------------------------------
+# Sitemap discovery (issue #308 decision 1).
+# ---------------------------------------------------------------------------
+
+
+def test_discover_pages_follows_index_and_dedupes():
+    """discover_pages follows sitemap.xml -> sitemap-0.xml and returns
+    deduplicated URLs in document order."""
+    from scripts import tommy_photos
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if str(request.url) == SITEMAP_INDEX_URL:
+            return httpx.Response(200, text=SITEMAP_INDEX_XML)
+        if str(request.url) == SITEMAP_CHILD_URL:
+            return httpx.Response(
+                200, text=_urlset_xml([PAGE_A, PAGE_B, PAGE_A, PAGE_C, ""])
+            )
+        return httpx.Response(404, text="not found")
+
+    http = LocatorHttp(
+        log_path=None, transport=httpx.MockTransport(handler), min_interval=0
+    )
+    pages = tommy_photos.discover_pages(http)
+    assert pages == [PAGE_A, PAGE_B, PAGE_C]
+
+
+def test_discover_pages_recurses_nested_index_and_skips_html_children():
+    """The live index nests a second sitemap index whose children
+    currently serve HTML: discovery must recurse into real nested
+    indexes and SKIP non-XML children instead of failing the run."""
+    from scripts import tommy_photos
+
+    nested_url = "https://www.tommy.hr/server-sitemap.xml"
+    html_child_url = "https://www.tommy.hr/server-sitemap-products-hr-HR.xml"
+    index_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"  <sitemap><loc>{SITEMAP_CHILD_URL}</loc></sitemap>\n"
+        f"  <sitemap><loc>{nested_url}</loc></sitemap>\n"
+        "</sitemapindex>\n"
+    )
+    nested_xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"  <sitemap><loc>{html_child_url}</loc></sitemap>\n"
+        "</sitemapindex>\n"
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        path = request.url.path
+        if path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if url == SITEMAP_INDEX_URL:
+            return httpx.Response(200, text=index_xml)
+        if url == SITEMAP_CHILD_URL:
+            return httpx.Response(200, text=_urlset_xml([PAGE_A]))
+        if url == nested_url:
+            return httpx.Response(200, text=nested_xml)
+        if url == html_child_url:
+            # The live site serves an HTML page here, not XML.
+            return httpx.Response(200, text="<!DOCTYPE html><html></html>")
+        return httpx.Response(404, text="not found")
+
+    http = LocatorHttp(
+        log_path=None, transport=httpx.MockTransport(handler), min_interval=0
+    )
+    pages = tommy_photos.discover_pages(http)
+    assert pages == [PAGE_A]
+
+
+def test_discover_pages_filters_to_hr_product_urls():
+    """The sitemap index also lists static pages, news and locale product
+    pages. Discovery keeps ONLY the hr product pages (/proizvodi/...):
+    static/news pages never carry a Product JSON-LD and locale pages are
+    the same products under a language prefix (documented adaptation)."""
+    from scripts import tommy_photos
+
+    static_url = "https://www.tommy.hr/akcije"
+    news_url = "https://www.tommy.hr/novosti/neka-novost"
+    locale_url = "https://www.tommy.hr/en-GB/proizvodi/some-product"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        if url == SITEMAP_INDEX_URL:
+            return httpx.Response(200, text=SITEMAP_INDEX_XML)
+        if url == SITEMAP_CHILD_URL:
+            return httpx.Response(
+                200,
+                text=_urlset_xml([PAGE_A, static_url, news_url, locale_url, PAGE_A]),
+            )
+        return httpx.Response(404, text="not found")
+
+    http = LocatorHttp(
+        log_path=None, transport=httpx.MockTransport(handler), min_interval=0
+    )
+    pages = tommy_photos.discover_pages(http)
+    # Only the hr product page survives; static/news/locale are dropped
+    # and the duplicate PAGE_A is deduplicated.
+    assert pages == [PAGE_A]

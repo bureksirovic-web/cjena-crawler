@@ -1,0 +1,5 @@
+ERROR: coverage gate failed: need nonzero pages and stored/pages >= 0.80
+pages=40 with_gtin=0 with_image=0 stored=0
+fetch_errors=0 store_errors=0 index_errors=0
+Photos root: /mnt/e/cjena/photos
+--dry-db: skipped staging DB write.
