@@ -25,17 +25,24 @@ listings); the soup and the SONAX spray get no leaf.
 from __future__ import annotations
 
 import asyncio
+import collections.abc
 import copy
 import datetime as dt
 import hashlib
 import json
+import types
 
 import pytest
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from service.search_groups import brand_key, classify_kava_leaf, group_search_cards
+from service.search_groups import (
+    _resolve_brand,
+    brand_key,
+    classify_kava_leaf,
+    group_search_cards,
+)
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "kava_djakovo_410.json"
 
@@ -465,6 +472,133 @@ def test_wholesale_rows_sort_into_their_own_group():
     assert "r" not in wholesale[0]["members"]
 
 
+def test_chain_listing_gastro_marks_row_wholesale():
+    # Issue #469 (option (a) FIX per the DECISION on #469): wholesale
+    # detection must scan the row's chains[].name too, mirroring
+    # classify_kava_leaf — a row whose CHAIN LISTING marks it wholesale
+    # ("TRGOVINA NA VELIKO GASTRO") but whose own product name lacks the
+    # token leaked into a retail card.
+    #
+    # The chains row and the plain row share leaf/brand/variant/unit family;
+    # the chains row's ONLY wholesale signal is its chain listing. The third
+    # "anchor" row (GASTRO in its NAME, no chains) gives the wholesale bucket
+    # the 2 members a card needs (group_search_cards returns only 2+ member
+    # groups), so the chains row's wholesale flag is observable — and it also
+    # pins that name-based detection still works (guide edge case 3: name
+    # token, no chains -> wholesale).
+    chains_row = {
+        "ean": "chain-gastro",
+        "name": "Kava TESTBRAND 250 g",
+        "brand": "TESTBRAND",
+        "unit": "g",
+        "quantity": None,
+        "base_quantity": 0.25,
+        "chains": [{"name": "TRGOVINA NA VELIKO GASTRO"}],
+    }
+    plain_row = {
+        "ean": "plain-retail",
+        "name": "Kava TESTBRAND 500 g",
+        "brand": "TESTBRAND",
+        "unit": "g",
+        "quantity": None,
+        "base_quantity": 0.5,
+        "chains": [],
+    }
+    anchor_row = {
+        "ean": "anchor-gastro",
+        "name": "Kava TESTBRAND 1 kg GASTRO",
+        "brand": "TESTBRAND",
+        "unit": "kg",
+        "quantity": None,
+        "base_quantity": 1.0,
+        "chains": [],
+    }
+    rows = [chains_row, plain_row, anchor_row]
+    before = copy.deepcopy(rows)
+    groups = group_search_cards(rows)
+    assert rows == before  # grouping stays additive/read-only
+    wholesale = _find(groups, wholesale=True)
+    assert wholesale, (
+        "the chain listing 'TRGOVINA NA VELIKO GASTRO' must mark its row "
+        "wholesale even though the product name lacks the token"
+    )
+    assert len(wholesale) == 1
+    assert sorted(wholesale[0]["members"]) == ["anchor-gastro", "chain-gastro"]
+    # the plain row stays retail: never in the wholesale group, and the
+    # chains row never inside a retail card
+    assert "plain-retail" not in wholesale[0]["members"]
+    assert all(
+        "chain-gastro" not in g["members"] for g in _find(groups, wholesale=False)
+    )
+
+
+def test_chain_listing_gastro_edge_cases():
+    # Issue #469 guide edge cases 2, 4 and 5 (the main pin is
+    # test_chain_listing_gastro_marks_row_wholesale):
+    # (2) a chain listing WITHOUT the gastro token attests nothing wholesale;
+    # (4) bare-string chain entries (test-helper shape) are accepted by
+    #     _chain_listing_names, so detection works for them too;
+    # (5) an unnamed chain listing ({"name": None}) attests nothing and is
+    #     skipped (existing _chain_listing_names contract).
+    no_token_row = {
+        "ean": "no-token",
+        "name": "Kava TESTBRAND 250 g",
+        "brand": "TESTBRAND",
+        "unit": "g",
+        "quantity": None,
+        "base_quantity": 0.25,
+        "chains": [{"name": "TRGOVINA NA VELIKO"}],  # no gastro token
+    }
+    unnamed_row = {
+        "ean": "unnamed",
+        "name": "Kava TESTBRAND 250 g",
+        "brand": "TESTBRAND",
+        "unit": "g",
+        "quantity": None,
+        "base_quantity": 0.25,
+        "chains": [{"name": None}, {"chain": "x"}],  # unnamed: skipped
+    }
+    plain_row = {
+        "ean": "plain-retail",
+        "name": "Kava TESTBRAND 500 g",
+        "brand": "TESTBRAND",
+        "unit": "g",
+        "quantity": None,
+        "base_quantity": 0.5,
+        "chains": [],
+    }
+    # (2) and (5): both rows stay retail and group with the plain row
+    groups = group_search_cards([no_token_row, unnamed_row, plain_row])
+    retail = _find(groups, wholesale=False)
+    assert len(retail) == 1
+    assert sorted(retail[0]["members"]) == ["no-token", "plain-retail", "unnamed"]
+    assert _find(groups, wholesale=True) == []
+    # (4): a bare-string gastro chain listing marks the row wholesale — the
+    # anchor (GASTRO in its name) gives the wholesale bucket its 2nd member
+    bare_row = {
+        "ean": "bare-string",
+        "name": "Kava TESTBRAND 250 g",
+        "brand": "TESTBRAND",
+        "unit": "g",
+        "quantity": None,
+        "base_quantity": 0.25,
+        "chains": ["TRGOVINA NA VELIKO GASTRO"],
+    }
+    anchor_row = {
+        "ean": "anchor-gastro",
+        "name": "Kava TESTBRAND 1 kg GASTRO",
+        "brand": "TESTBRAND",
+        "unit": "kg",
+        "quantity": None,
+        "base_quantity": 1.0,
+        "chains": [],
+    }
+    groups = group_search_cards([bare_row, anchor_row])
+    wholesale = _find(groups, wholesale=True)
+    assert len(wholesale) == 1
+    assert sorted(wholesale[0]["members"]) == ["anchor-gastro", "bare-string"]
+
+
 def test_placeholder_brands_are_normalised():
     rows = [
         _row(
@@ -730,6 +864,40 @@ def test_brand_key_prefers_chain_majority():
     )
     assert brand_key(row) == "gloria"
     assert brand_key(_row("b", "y", chain_brands=(("x", "NO BRAND"),))) is None
+
+
+def test_non_dict_mapping_chain_brand_is_voted_on():
+    # Luna finding on PR #471 (issue #469): the brand guard used to skip every
+    # non-``dict`` chain entry, so a production mapping that is not a ``dict``
+    # (e.g. a ``collections.abc.Mapping`` subclass or a ``MappingProxyType``)
+    # had its brand vote silently discarded and products could be split into
+    # incorrect cards. ANY Mapping must be voted on; a bare string is NOT a
+    # Mapping and still attests nothing (documented behaviour preserved).
+    class FrozenBrand(collections.abc.Mapping):
+        def __init__(self, data):
+            self._data = data
+
+        def __getitem__(self, key):
+            return self._data[key]
+
+        def __iter__(self):
+            return iter(self._data)
+
+        def __len__(self):
+            return len(self._data)
+
+    product = {
+        "name": "Kava ACME 250 g",
+        "brand": None,
+        "chains": [
+            FrozenBrand({"chain": "x", "brand": "ACME"}),
+            types.MappingProxyType({"chain": "y", "brand": "ACME"}),
+            "bare-string-test-helper",  # not a Mapping: still skipped
+        ],
+    }
+    # Both Mapping-shaped votes count (majority "acme"); the bare string is
+    # skipped, so it never appears among the candidates.
+    assert _resolve_brand(product) == ("acme", ["acme"])
 
 
 # ---------------------------------------------------------------------------

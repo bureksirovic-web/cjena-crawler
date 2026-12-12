@@ -1,0 +1,26 @@
+Mutation verification (issue #441), each mutant applied to crawler/store/krapina.py,
+target test run, code restored after every mutant (file verified identical to the
+original after the run).
+
+M1 unit_price column mis-mapped (unit_price <- bazna_cijena)
+   -> tests/test_krapina.py::test_sample_unit_price_column  FAIL (caught)
+M2 host check dropped (any https host accepted)
+   -> tests/test_krapina.py::test_index_rejects_offhost_and_malformed_links  FAIL (caught)
+   (first attempt targeted test_get_index_page_selects_latest_file_per_store and
+   SURVIVED: its off-host links share the real Desinić file name, so no distinct
+   entry appeared; the test was fixed with distinct store tokens, per the rule
+   "a passing mutant means the test doesn't pin the guard — fix the test".)
+M3 date filter dropped (future-dated files accepted)
+   -> tests/test_krapina.py::test_get_index_page_falls_back_to_older_file_for_earlier_date  FAIL (caught)
+M4 robots 5xx fail-open (500 -> allow all)
+   -> tests/test_krapina.py::test_robots_500_fails_closed  FAIL (caught)
+M5 empty bazna_cijena treated as required (rows with empty anchor dropped)
+   -> tests/test_krapina.py::test_sample_empty_bazna_cijena_stays_empty  FAIL (caught)
+M6 traversal guard dropped (".." segments accepted)
+   -> tests/test_krapina.py::test_path_traversal_links_are_rejected  FAIL (caught)
+M7 zero-price rows kept (price <= 0 -> price < 0)
+   -> tests/test_krapina.py::test_zero_price_row_is_skipped  FAIL (caught)
+M8 invalid-date link aborts the index (skip -> raise)
+   -> tests/test_krapina.py::test_get_index_page_skips_links_with_invalid_dates  FAIL (caught)
+
+All 8 mutants caught: every guard is pinned by at least one test.
