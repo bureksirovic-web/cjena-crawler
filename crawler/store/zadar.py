@@ -4,7 +4,7 @@ import re
 from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 from crawler.store.models import Product, Store
 
@@ -249,7 +249,9 @@ class ZadarCrawler(BaseCrawler):
         seen: set[str] = set()
         for row in table.select("tbody tr"):
             header = row.find("th")
-            if header is None:
+            # find() returns a PageElement; only a Tag carries the
+            # .find/.children access below (the boso/hocu_knjigu pattern).
+            if not isinstance(header, Tag):
                 continue
             cells = row.find_all("td")
             if len(cells) < 4:
@@ -274,20 +276,27 @@ class ZadarCrawler(BaseCrawler):
 
             # The CSV link: the one download link of the row that matches
             # the feed pattern (the XML feed of the same branch is not a
-            # price-list file to read).
-            csv_url = None
-            code = None
+            # price-list file to read). The url and the branch code are
+            # found together, so they travel as one pair and stay narrowed
+            # together below.
+            found: tuple[str, str] | None = None
             for link in row.select("a[href]"):
-                url = self._csv_link(link["href"])
+                # An attribute read types as str | AttributeValueList; the
+                # vzz/skupnjak pattern coerces with str().
+                url = self._csv_link(str(link["href"]))
                 if url is None:
                     continue
                 match = self.CSV_LINK_PATH_PATTERN.match(urlsplit(url).path)
                 if match is None:
                     continue
-                csv_url = url
                 code = match.group(1)
+                if code is None:
+                    # The pattern's group is always present; the None is
+                    # narrowed away so the pair holds a plain str.
+                    continue
+                found = (url, code)
                 break
-            if csv_url is None:
+            if found is None:
                 # A branch whose list is not offered today: a temporary
                 # gap, not a format break.
                 logger.warning(
@@ -295,6 +304,7 @@ class ZadarCrawler(BaseCrawler):
                     "feed link, skipped for this run"
                 )
                 continue
+            csv_url, code = found
 
             # The publication date: the row's "Objavljeno" cell, as
             # published ("17.11.2026. u 13:36"). A missing or unparsable
