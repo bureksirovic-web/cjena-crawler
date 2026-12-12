@@ -596,3 +596,60 @@ fail-closed for everything else: DNS failure rejects, non-global rejects.
 ## Blockers
 
 None.
+
+# Fix round 6 (2026-12-12, PR #473): CI gitleaks RED — main-sync merge (not a code finding)
+
+## The finding (CI, not this lane's code)
+
+After round 5 (head `4fbb756`) was pushed, the CI `gitleaks` job went RED:
+"leaks found: 4", 618 commits scanned. The 4 findings are `generic-api-key`
+hits in `evidence/salus-436/index-live.html` (lines 845, 1092) and
+`evidence/salus-436/index-dated.html` (lines 997, 1244) — Google reCAPTCHA v2
+sitekeys captured verbatim in saved snapshots of the target site's public
+price-list pages (Ljekarna Salus lane, PR #499 / commit `4844099`). This lane
+never touched those files.
+
+Root cause: main pins those false positives in
+`.github/workflows/gitleaksignore` (commit `4752ea2`, PR #499 follow-up), but
+this branch's last main-sync (`66d3c93`) predates that pin, so the branch's
+copy of the ignore file was missing it. CI scans the PR merge ref
+(head + main); the stale ignore file let the salus-436 findings through.
+(Reproduced locally: a working-tree dir scan with the stale ignore file finds
+exactly 4 `generic-api-key` findings in salus-436 + the older ljekarna/
+adapter/drain-trip files that main's newer ignore file pins.)
+
+## The fix (main-sync merge; no hand-editing of workflow files)
+
+`git merge gh/main` (14 commits, incl. the salus-436 adapter and its
+gitleaksignore pins) — clean merge, zero conflicts (zero file overlap between
+main's 179 changed files and this lane's 16). The merge brings the branch's
+`.github/workflows/gitleaksignore` into exact parity with main, so it drops
+out of the PR diff (no workflow-file change in this lane's diff). The ignore
+file was NOT hand-edited; main's version was taken as-is by the merge.
+
+Merge commit: `9f95581` — "chore(#310): sync with main (gitleaksignore
+salus-436 pins)".
+
+## Verification (CI-exact, 0 findings)
+
+Replicated the CI gitleaks job conditions in a clean clone of the post-merge
+head (checkout `9f95581`, prune every ref that is not an ancestor of HEAD,
+keep only `refs/heads/ci-gitleaks-scan`):
+
+- `/tmp/gitleaks-8301 git . --no-banner --redact -i .github/workflows/gitleaksignore`
+  → **rc=0, "no leaks found", 620 commits scanned, 0 findings**.
+- `git diff gh/main HEAD -- .github/workflows/gitleaksignore` → empty (exact
+  parity with main; the file leaves the PR diff).
+
+## Checks
+
+- Chain suite: `uv run --frozen pytest -q tests/test_photo_store_chains.py`
+  → **41 passed** (unchanged by the merge; no product-file overlap).
+- `uv run --frozen ruff check` → All checks passed.
+- `uv run --frozen ruff format --check` → 465 files already formatted.
+- No product files (`scripts/`, `crawler/`, `tests/`) were changed by this
+  lane in round 6 — the merge only brings main's own commits in.
+
+## Blockers
+
+None.
