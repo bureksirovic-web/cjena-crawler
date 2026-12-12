@@ -174,6 +174,14 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # ChainWriter dedupes by product_id. Hand-update after the first full
     # run (#23, #643 pattern).
     "istarske": (13, 27_033, 131_362),
+    # Ljekarne LEPEŠ (bureksirovic-web/necesrazbojnice-crawler#448). The
+    # census (2026-12-11) records 3 pharmacy rows at 2 addresses — a
+    # duplicate HQ row plus 2 dispensing units — so 2 stores are the
+    # verified dispensing locations. Product/price counts are lower bounds
+    # from the census sample (evidence/lepes/sample.csv, a truncated 2 KB
+    # range fetch); hand-update after the first full run establishes a
+    # baseline (#23, #643 pattern).
+    "lepes": (2, 2, 2),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
