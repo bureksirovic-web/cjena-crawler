@@ -114,7 +114,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass, replace
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, DecimalException, InvalidOperation
 from enum import Enum
 from typing import Mapping, Sequence
 
@@ -832,6 +832,7 @@ _NAME_CASE_RE = re.compile(
 # name carries no "<number> <unit>" token. "1/5" never matches.
 _NAME_SLASH_PACK_RE = re.compile(r"(?<![\d.,/])(\d{1,4})\s*/\s*1(?![\d/])")
 _NAME_SINGLE_PACK_RE = re.compile(r"(?<![\w.,/])1\s*/\s*1(?![\d/])")
+_NAME_OUTER_PACK_RE = re.compile(r"\b([1-9]\d{0,3})\s*pack\b", re.IGNORECASE)
 _NAME_COUNT_PER_PACK_RE = re.compile(r"\ba\s+(\d{1,3})(?![\d.,/])", re.IGNORECASE)
 _NAME_SLASH_PACK_MIN = Decimal(2)
 _NAME_SLASH_PACK_MAX = Decimal(99)
@@ -878,6 +879,7 @@ _AGREE_REL_TOL = Decimal("0.01")
 # general agreement tolerance above stays at 1 % for the #482/#217
 # disagreement rule.
 _SLASH_CONFLICT_TOL = Decimal("0.02")
+_QUOTED_MASS_TOL = Decimal("0.03")
 
 # RC3-T2 (#284): the product-title fallback treats a title size within
 # 10 % of the feed quantity as the same pack (fill-quantity drift such
@@ -1080,6 +1082,49 @@ def _implied_quantity(
     return size if _plausible_size(family, size) else None
 
 
+def _quote_confirms_multipack_mass(
+    name: str, price_row: Mapping[str, object] | None, mass: Decimal
+) -> bool:
+    if price_row is None:
+        return False
+    try:
+        price = Decimal(str(price_row.get("eff_price")))
+        rate = Decimal(str(price_row.get("unit_price")))
+        # public.prices uses DECIMAL(10, 2). The bound also rejects exponent
+        # values outside the supported source amounts before any arithmetic.
+        if (
+            not price.is_finite()
+            or not rate.is_finite()
+            or not Decimal("0.01") <= price <= Decimal("99999999.99")
+            or not Decimal("0.01") <= rate <= Decimal("99999999.99")
+            or abs(rate * mass - price) > price * _QUOTED_MASS_TOL
+        ):
+            return False
+
+        measurements = [
+            (match[1], unit)
+            for match in _NAME_SIZE_RE.finditer(name)
+            if (unit := _normalise_unit(match[2])) is not None
+            and unit[0] in {QuantityFamily.MASS, QuantityFamily.VOLUME}
+        ]
+        if not measurements:
+            return True
+        if len(measurements) != 1 or any(
+            _normalise_unit(match[3]) is not None
+            for match in _NAME_CASE_RE.finditer(name)
+        ):
+            return False
+        amount, (family, multiplier) = measurements[0]
+        title_mass = Decimal(amount.replace(",", ".")) * multiplier
+        return (
+            family is QuantityFamily.MASS
+            and abs(title_mass - mass) <= mass * _QUOTED_MASS_TOL
+            and abs(rate * title_mass - price) <= price * _QUOTED_MASS_TOL
+        )
+    except DecimalException:
+        return False
+
+
 def canonicalise_pack(
     name: str | None,
     quantity: str | None,
@@ -1215,6 +1260,31 @@ def canonicalise_pack(
                 wholesale_case=True,
                 disagreement=unreadable_quantity,
             )
+
+    # #506: PACK signals retail multipack syntax. Neither count sets the mass.
+    # An explicit net mass may supersede this count when the payable
+    # quote from the same listing independently confirms it. If the title
+    # supplies a mass, confirm it too before skipping the N/1 multiplier.
+    if (
+        slash_count is not None
+        and not wholesale_channel
+        and named.pack_count == 1
+        and named.family in {None, QuantityFamily.MASS}
+        and declared is not None
+        and declared[0] is QuantityFamily.PIECE
+        and suffix
+        and family is QuantityFamily.MASS
+        and valid_feed
+        and (outer_pack := _NAME_OUTER_PACK_RE.search(scan)) is not None
+        and int(outer_pack[1]) > 1
+        and not fallback
+        and _quote_confirms_multipack_mass(scan, price_row, feed_size)
+    ):
+        return CanonicalPack(
+            family=family,
+            inner_quantity=feed_size,
+            source="quantity",
+        )
 
     if name_size is not None:
         if (

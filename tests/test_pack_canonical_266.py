@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import pytest
 
+from service.pack_size import canonicalise_pack
 from service.routers.v2 import _aggregate_chains
 
 # cjena-hr #801 round 2 (PR #251): the pivac supplier feed's EGG family fails
@@ -478,3 +479,173 @@ def test_wholesale_case_marker_pins_the_dataclasses_replace_branch():
     assert row["wholesale_case"] is True
     assert row["canonical_pack"]["evidence"] == "case-marker"
     assert row["canonical_pack"]["pack_count"] == 1000
+
+
+@pytest.mark.parametrize(
+    "quantity,quote,expected_mass",
+    [
+        ("0.30 kg", "42.90", 0.30),
+        ("0.3024 kg", "42.56", 0.3024),
+        ("302.4 g", "42.56", 0.3024),
+        ("0.30 kg", "44.187", 0.30),  # Exactly 3% high.
+        ("0.30 kg", "44.19", None),
+        ("0.30 kg", "0.804", None),
+        ("0.30 kg", None, None),
+        ("0.30 kg", "0", None),
+        ("0.30 kg", "12.87", None),
+        ("0.30", "42.90", None),
+        ("0 kg", "42.90", None),
+        (None, None, None),
+    ],
+)
+def test_multipack_mass_requires_its_own_corroborating_quote(
+    quantity, quote, expected_mass
+):
+    row = _aggregate_chains(
+        [_listing("KAVA DOLCE GUS CORTADO 16/1 3PACK", quantity, "ko")],
+        [_price("12.87", quote)],
+        {1: "konzum"},
+    )["konzum"][0]
+
+    if expected_mass is None:
+        assert row["unit"] == "kom"
+        assert row["base_quantity"] == 16
+        if quote in (None, "0.804"):
+            assert row["unit_price_min"] == pytest.approx(12.87 / 16)
+    else:
+        assert row["unit"] == "kg"
+        assert row["base_quantity"] == pytest.approx(expected_mass)
+        assert row["unit_price_min"] == pytest.approx(12.87 / expected_mass)
+        assert row["canonical_pack"]["evidence"] == "quantity"
+        assert row["wholesale_case"] is False
+
+
+@pytest.mark.parametrize(
+    "quote,unit,expected",
+    [
+        pytest.param("40.00", "kg", 40, id="promoted"),
+        pytest.param(None, "kom", 12 / 16, id="no-rate"),
+        pytest.param("42.90", "kom", None, id="regular-scale"),
+    ],
+)
+def test_corroborating_mass_uses_the_payable_promotion_and_winning_listing(
+    quote, unit, expected
+):
+    name = "KAVA DOLCE GUS CORTADO 16/1 3PACK"
+    products = [
+        _listing(name, "0.30 kg", "ko"),
+        _listing(name, "0.30 kg", "ko", 2),
+    ]
+    ordinary = _price("12.87", "42.90", 2)
+    promoted = {
+        **_price("12.87", quote),
+        "eff_price": Decimal("12.00"),
+        "special_price": Decimal("12.00"),
+    }
+    row = _aggregate_chains(products, [promoted, ordinary], {1: "konzum"})["konzum"][0]
+
+    assert row["code"] == "1"
+    assert row["min_price"] == 12
+    assert row["unit"] == unit
+    assert row["unit_price_min"] == expected
+
+
+def test_corroborated_multipack_mass_keeps_plain_kilogram_pricing():
+    row = _aggregate_chains(
+        [_listing("KAVA 1 KG", "1 kg", "kg")],
+        [_price("12.87", "12.87")],
+        {1: "konzum"},
+    )["konzum"][0]
+
+    assert row["unit"] == "kg"
+    assert row["base_quantity"] == 1
+    assert row["unit_price_min"] == 12.87
+
+
+def test_explicit_fallback_flag_disqualifies_a_populated_mass_quote():
+    pack = canonicalise_pack(
+        "KAVA DOLCE GUS CORTADO 16/1 3PACK",
+        "0.30 kg",
+        "ko",
+        chain_code="konzum",
+        unit_price_missing_or_fallback=True,
+        price_row=_price("12.87", "42.90"),
+    )
+
+    assert pack.unit_base == "kom"
+    assert pack.size == 16
+
+
+@pytest.mark.parametrize(
+    "chain,name,unit",
+    [
+        ("spar", "KAVA DOLCE GUS CORTADO 16/1 3PACK", "kg"),
+        ("roto", "KAVA DOLCE GUS CORTADO 16/1 3PACK", "kom"),
+        ("konzum", "KAVA DOLCE GUS CORTADO 16/1 3PACK GASTRO", "kom"),
+        ("konzum", "KAVA DOLCE GUS CORTADO 16/1", "kom"),
+        ("konzum", "KAVA DOLCE GUS CORTADO 16/1 1PACK", "kom"),
+        ("konzum", "KAVA DOLCE GUS CORTADO 16/1 " + "9" * 5000 + "PACK", "kom"),
+    ],
+)
+def test_confirmed_mass_only_applies_to_retail_multipacks(chain, name, unit):
+    row = _aggregate_chains(
+        [_listing(name, "0.30 kg", "ko")], [_price("12.87", "42.90")], {1: chain}
+    )[chain][0]
+
+    assert row["unit"] == unit
+
+
+@pytest.mark.parametrize(
+    "title_mass,quantity,rate,base,pack_count",
+    [
+        ("480g", "0.48 kg", "26.8125", 0.48, 1),
+        ("480g", "0.483 kg", "26.70", 0.483, 1),
+        ("465.6g", "0.48 kg", "27.20", 0.48, 1),  # At the 3% title/NETO limit.
+        ("450g", "0.48 kg", "26.8125", 0.45, 1),  # Title conflicts with NETO.
+        ("485g", "0.48 kg", "27.60", 7.76, 16),  # Rate confirms NETO only.
+        ("475g", "0.48 kg", "27.70", 7.60, 16),  # Rate confirms the title only.
+        ("480g", "0.48 kg", "0.804", 7.68, 16),  # A per-piece quote proves no mass.
+        ("480g 100g", "0.48 kg", "26.8125", 7.68, 16),
+        ("480g 0.5 L", "0.48 kg", "26.8125", 7.68, 16),
+        ("3 × 160g", "0.48 kg", "26.8125", 0.48, 3),
+    ],
+)
+def test_multipack_title_mass_requires_a_single_corroborated_measure(
+    title_mass, quantity, rate, base, pack_count
+):
+    row = _aggregate_chains(
+        [_listing(f"KAVA DG AU LAIT 16/1 3PACK {title_mass}", quantity, "ko")],
+        [_price("12.87", rate)],
+        {1: "konzum"},
+    )["konzum"][0]
+
+    assert row["unit"] == "kg"
+    assert row["base_quantity"] == pytest.approx(base)
+    assert row["canonical_pack"]["pack_count"] == pack_count
+    if base in (0.48, 0.483):
+        assert row["unit_price_min"] == pytest.approx(12.87 / base)
+    else:
+        assert row["unit_price_min"] is None
+
+
+@pytest.mark.parametrize(
+    "price,rate",
+    [
+        ("12.87", "1e1000002"),
+        ("1e1000002", "42.90"),
+        ("12.87", "NaN"),
+        ("12.87", "Infinity"),
+    ],
+)
+def test_outlandish_price_cannot_confirm_multipack_mass(price, rate):
+    pack = canonicalise_pack(
+        "KAVA DOLCE GUS CORTADO 16/1 3PACK 300g",
+        "0.30 kg",
+        "ko",
+        chain_code="konzum",
+        price_row={"eff_price": price, "unit_price": rate},
+    )
+
+    assert pack.unit_base == "kg"
+    assert pack.size == Decimal("4.80")
+    assert pack.source == "name-slash"
