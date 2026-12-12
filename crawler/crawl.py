@@ -75,6 +75,7 @@ from crawler.store.pevex import PevexCrawler
 from crawler.store.prima_pharme import PrimaPharmeCrawler
 from crawler.store.skolska_knjiga import SkolskaKnjigaCrawler
 from crawler.store.sportvision import SportVisionCrawler
+from crawler.store.talan import TalanCrawler
 from crawler.store.tokic import TokicCrawler
 from crawler.store.vasezdravlje import VasezdravljeCrawler
 
@@ -171,6 +172,9 @@ CRAWLERS = {
     # registered per cjena-hr#663 pattern; the adapter file merges with
     # this change.
     IstarskeCrawler.CHAIN: IstarskeCrawler,
+    # Ljekarne Talan price-list adapter (bureksirovic-web/necesrazbojnice-
+    # crawler#449), registered per the chain census of 2026-12-11.
+    TalanCrawler.CHAIN: TalanCrawler,
 }
 
 

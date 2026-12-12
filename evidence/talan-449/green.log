@@ -1,0 +1,45 @@
+# GREEN run — 2026-12-12T00:34:08Z
+# HEAD: 5127d8fee3cdbd6f0bf6b3a0da2f7b5e3e658e27 (working tree contains the uncommitted #449 changes)
+# branch: lane/talan-449
+
+=== uv run pytest tests/test_talan.py -v ===
+plugins: platformdirs-4.14.9, anyio-4.14.2
+collecting ... collected 20 items
+
+tests/test_talan.py::test_chain_and_urls PASSED                          [  5%]
+tests/test_talan.py::test_real_file_parses_every_priced_row PASSED       [ 10%]
+tests/test_talan.py::test_first_row_matches_the_published_values PASSED  [ 15%]
+tests/test_talan.py::test_anchor_price_differs_where_the_chain_repriced PASSED [ 20%]
+tests/test_talan.py::test_barcode_synthesized_when_no_gtin_published PASSED [ 25%]
+tests/test_talan.py::test_valid_gtin_preserved_and_invalid_one_synthesized PASSED [ 30%]
+tests/test_talan.py::test_keep_row_rejects_zero_and_unparsable_prices PASSED [ 35%]
+tests/test_talan.py::test_store_metadata_comes_from_the_file_name PASSED [ 40%]
+tests/test_talan.py::test_multiword_street_and_city_parse PASSED         [ 45%]
+tests/test_talan.py::test_malformed_file_names_are_skipped PASSED        [ 50%]
+tests/test_talan.py::test_latest_list_per_branch_on_or_before_the_date PASSED [ 55%]
+tests/test_talan.py::test_same_address_stores_are_deduplicated PASSED    [ 60%]
+tests/test_talan.py::test_service_lists_are_not_products PASSED          [ 65%]
+tests/test_talan.py::test_index_links_must_be_https_on_the_chain_host PASSED [ 70%]
+tests/test_talan.py::test_relative_links_resolve_against_the_index_url PASSED [ 75%]
+tests/test_talan.py::test_iter_stores_keeps_stores_yielded_before_a_failed_branch PASSED [ 80%]
+tests/test_talan.py::test_robots_disallow_blocks_the_chain PASSED        [ 85%]
+tests/test_talan.py::test_robots_missing_allows_the_fetch PASSED         [ 90%]
+tests/test_talan.py::test_robots_allow_allows_the_fetch PASSED           [ 95%]
+tests/test_talan.py::test_talan_registered_everywhere PASSED             [100%]
+
+============================== 20 passed in 0.53s ==============================
+
+=== uv run ruff check ===
+All checks passed!
+
+=== uv run ruff format --check ===
+406 files already formatted
+
+=== uv run ty check ===
+All checks passed!
+
+=== uv run pytest -q (full suite) ===
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original
+1 failed, 2897 passed, 470 skipped, 5 warnings in 143.62s (0:02:23)
