@@ -184,7 +184,7 @@ def test_sample_preserves_prices_barcodes_and_anchors(crawler):
 
 
 def test_sample_empty_bazna_cijena_stays_empty(crawler):
-    """18 of the 35 sample rows publish an empty bazna_cijena (trailing
+    """18 of the 34 parsed sample rows publish an empty bazna_cijena (trailing
     empty field). Those rows must yield anchor_price None — an empty
     field is never filled with an invented value."""
     text = SAMPLE.read_text(encoding="utf-8-sig")
