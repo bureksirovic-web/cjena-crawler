@@ -1,0 +1,120 @@
+................F.FFF..........                                          [100%]
+=================================== FAILURES ===================================
+_____________________ test_missing_publication_date_blocks _____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff8a8712300>
+
+    def test_missing_publication_date_blocks(monkeypatch):
+        """Luna FIX #446: a file name that carries no parsable publication
+        timestamp fails closed — the run blocks instead of silently emitting
+        published_date None as a valid date. The publisher page publishes no
+        explicit date field (measured 2026-12-12), so the file name timestamp
+        is the only explicit date; when it is absent the date cannot be
+        established."""
+        crawler = KremicCrawler()
+        page = "<html><body><a href='/cjenici/CJENIK.CSV'>csv</a></body></html>"
+        binary_urls, _ = mock_network(monkeypatch, crawler, page_html=page)
+    
+>       with pytest.raises(CrawlerBlocked):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE CrawlerBlocked
+
+tests/test_kremic.py:430: Failed
+_________________ test_encoded_extension_file_name_discovered __________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff8a88e7230>
+
+    def test_encoded_extension_file_name_discovered(monkeypatch):
+        """Luna FIX #446: a percent-encoded file name (encoded ".CSV"
+        extension) is still recognised as a price list and its publication
+        date is still established from the decoded name."""
+        crawler = KremicCrawler()
+        page = (
+            "<html><body><a href='/cjenici/"
+            "LJEKARNA_20261117T091918%2ECSV'>csv</a></body></html>"
+        )
+        binary_urls, _ = mock_network(monkeypatch, crawler, page_html=page)
+    
+>       stores = list(crawler.iter_stores(datetime.date(2026, 12, 12)))
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_kremic.py:470: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <crawler.store.kremic.KremicCrawler object at 0x7ff8a87bc050>
+date = datetime.date(2026, 12, 12)
+
+    def iter_stores(self, date: datetime.date):
+        """
+        Yield the chain's stores for the date, each one when it is complete.
+    
+        The shared price list is downloaded and parsed exactly once per
+        run and distributed to the three retail outlets (the DECISION
+        ruling); each store carries its own copy of the item list. A
+        download failure, a malformed file, a blocked robots state, a
+        missing or ambiguous discovery, or zero usable products fails the
+        run closed (blocked flag + CrawlerBlocked) instead of yielding an
+        incomplete chain.
+        """
+        self.blocked = False
+        try:
+            # Robots first: every request this run makes is checked
+            # against the published rules before it is sent.
+            self._ensure_robots()
+            if self._robots_allow(self.PUBLISHER_PAGE) is False:
+                self.blocked = True
+                raise CrawlerBlocked(
+                    f"{self.CHAIN}: robots.txt disallows {self.PUBLISHER_PAGE}"
+                )
+    
+            # Discover the current CSV from the publisher page; never
+            # pinned to the November sample.
+            page = self.fetch_text(self.PUBLISHER_PAGE, encodings=["utf-8-sig"])
+            csv_urls = self._csv_links(page)
+            if not csv_urls:
+                self.blocked = True
+>               raise CrawlerBlocked(
+                    f"{self.CHAIN}: no price list linked from {self.PUBLISHER_PAGE}"
+                )
+E               crawler.store.base.CrawlerBlocked: kremic: no price list linked from https://www.ljekarna-kremic.hr/ljekarna_kremic.html
+
+crawler/store/kremic.py:433: CrawlerBlocked
+___________________ test_percent_encoded_traversal_rejected ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff8a87bd9b0>
+
+    def test_percent_encoded_traversal_rejected(monkeypatch):
+        """Luna FIX #446: a link like /cjenici/%2e%2e/other.csv evades a
+        literal ".." check; the path is percent-decoded before the traversal
+        check, so the decoded traversal is rejected and nothing is fetched."""
+        crawler = KremicCrawler()
+        page = "<html><body><a href='/cjenici/%2e%2e/other.csv'>csv</a></body></html>"
+        binary_urls, _ = mock_network(monkeypatch, crawler, page_html=page)
+    
+>       with pytest.raises(CrawlerBlocked):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE CrawlerBlocked
+
+tests/test_kremic.py:485: Failed
+_________________ test_link_outside_cjenici_directory_rejected _________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ff8a86ffee0>
+
+    def test_link_outside_cjenici_directory_rejected(monkeypatch):
+        """Luna FIX #446: the final URL must stay under /cjenici/; a link to
+        another directory on the publisher host is rejected (nothing fetched)."""
+        crawler = KremicCrawler()
+        page = "<html><body><a href='/drugi/cjenik.csv'>csv</a></body></html>"
+        binary_urls, _ = mock_network(monkeypatch, crawler, page_html=page)
+    
+>       with pytest.raises(CrawlerBlocked):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE CrawlerBlocked
+
+tests/test_kremic.py:498: Failed
+=========================== short test summary info ============================
+FAILED tests/test_kremic.py::test_missing_publication_date_blocks - Failed: D...
+FAILED tests/test_kremic.py::test_encoded_extension_file_name_discovered - cr...
+FAILED tests/test_kremic.py::test_percent_encoded_traversal_rejected - Failed...
+FAILED tests/test_kremic.py::test_link_outside_cjenici_directory_rejected - F...
+4 failed, 27 passed in 0.95s

@@ -133,6 +133,10 @@ CHAIN_CATEGORIES: dict[str, str] = {
     # (Hodlova 2) is the company's registered office and fails closed.
     "diabpharm": "pharmacy",
     "pharmad": "pharmacy",
+    # Ljekarna Kremić (bureksirovic-web/necesrazbojnice-crawler#446):
+    # one shared chain-wide CSV for the three retail outlets; the census's
+    # Zadar V.Novaka 6 record is the sjedište and gets no store row.
+    "kremic": "pharmacy",
     "tokic": "auto",
     "auto_hrvatska": "auto",
     "hocu_knjigu": "books",

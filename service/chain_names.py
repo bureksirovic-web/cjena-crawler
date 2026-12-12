@@ -80,6 +80,8 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "petrol": "Petrol",
     "pevex": "Pevex",
     "pharmad": "Ljekarne PharmAD",
+    # Ljekarna Kremić (bureksirovic-web/necesrazbojnice-crawler#446).
+    "kremic": "Ljekarna Kremić",
     "pivac": "Pivac",
     "plodine": "Plodine",
     "prima_pharme": "Prima Pharme",

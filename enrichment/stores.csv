@@ -2689,3 +2689,6 @@ id,chain_code,code,type,address,city,zipcode,lat,lon,phone
 10678,pharmad,senkovec,pharmacy,Zagreba ulica 61,Šenkovec,10292,45.887812,15.694879,
 10679,pharmad,klanjec,pharmacy,Kraljevec na Sutli 131,Klanjec,49290,45.9852505,15.7283121,
 10680,pharmad,zabok,pharmacy,Dubrava Zabočka 90B,Zabok,49210,46.0215225,15.9501465,
+10691,kremic,nin,pharmacy,Ulica Jurja Barakovića 5,Nin,23232,44.237603,15.180444,+38523264491
+10692,kremic,posedarje,pharmacy,Ante Starčevića 13A,Posedarje,23242,44.2122289,15.4732364,+38523266555
+10693,kremic,privlaka,pharmacy,Mustaća ulica 4,Privlaka,23233,44.261190,15.120431,+38523366643
