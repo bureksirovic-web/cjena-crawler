@@ -116,10 +116,11 @@ completeness (CRAWLERS, EXPECTED, display names, categories).
 
 RED evidence: `evidence/talan-449/red.log` (HEAD `5127d8f...`,
 `ModuleNotFoundError: No module named 'crawler.store.talan'`).
-GREEN evidence: `evidence/talan-449/green.log` — rerun 2026-12-12 from a fresh
-checkout of this PR's branch (exact head + run details in that log): 22/22
-talan tests pass; ruff check, ruff format --check, ty check all pass; full suite
-`3217 passed, 471 skipped, 0 failed` (exit 0). The only environment-dependent
+GREEN evidence: `evidence/talan-449/green.log` — rerun 2026-12-12 from this
+PR's checkout (exact head + run details in that log): 22/22 talan tests pass;
+ruff check, ruff format --check, ty check all pass; full suite
+`3237 passed, 471 skipped, 0 failed` (exit 0), after merging gh/main (PR #468,
+Zadar adapter). The only environment-dependent
 test in the suite (`tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original`,
 which reads a register outside the repo) passes here and self-skips where that
 register is absent — 0 failed either way. History: the first green run (head
@@ -127,7 +128,8 @@ register is absent — 0 failed either way. History: the first green run (head
 the single failure was that towns test against a since-updated register, not a
 Talan failure; the two review-pinned fail-closed guards
 (`test_robots_5xx_fails_closed`, `test_robots_403_blocks_the_chain`) and the
-403 fix brought the adapter to 22 tests and the suite to 3217 passed / 0 failed.
+403 fix brought the adapter to 22 tests (suite measured 3217 passed / 0 failed
+before the merge; 3237 passed / 0 failed after, per the log above).
 
 ## Deferred / not done
 

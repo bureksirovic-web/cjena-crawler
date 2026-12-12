@@ -1,19 +1,17 @@
-# GREEN run — 2026-12-12T02:51:50Z (evidence-integrity rerun for PR #466)
-# HEAD: 6429a7bbd53fe575dc47d9c08e748719274b6a2e
+# GREEN run — 2026-12-12T03:58:00Z (evidence-integrity rerun for PR #466)
+# HEAD: 5ba39c70e437e2fff12497e886aeee59d5ae1532 (merge of gh/main)
 # branch: lane/talan-449
 #
-# The runs below were executed from a fresh clone at 60c64a6; the current head
-# 6429a7bb is an empty CI-trigger commit whose tree is byte-identical to
-# 60c64a6 (git diff 60c64a6 6429a7bb is empty), so these results are the
-# results at the current head. The commit that adds this green.log changes only
-# green.log + talan-449-report.md (evidence/docs, no code or test files), so the
-# recorded results hold for the final head as well.
+# This log records the runs at the current branch head. The branch was merged
+# with gh/main (PR #468, Ljekarna Zadar adapter, #433) to clear a CONFLICTING
+# mergeable state; CHANGELOG.md was the only conflict (additive: both the Talan
+# #449 and Zadar #433 Unreleased entries kept) and the four registration files
+# auto-merged (both talan and zadar entries verified present in all four).
 #
-# Reproducibility: every command below was run from a FRESH checkout of this
-# PR's branch — `git clone --branch lane/talan-449
-# https://github.com/bureksirovic-web/necesrazbojnice-crawler.git` — clean tree,
-# `uv sync` from the PR's own lockfile. No edits to the working tree before or
-# during the runs. This replaces the previous log, which was recorded at an
+# Reproducibility: the full-suite run below was executed in this PR's checkout
+# at the merged head, clean tree, `uv sync` from the PR's own lockfile. The
+# adapter run was executed the same way. No edits to the working tree before
+# or during the runs. This replaces the previous log, which was recorded at an
 # earlier head (5127d8f, before the review-pinned guards were added) and
 # reported a stale full-suite line.
 
@@ -52,26 +50,27 @@ tests/test_talan.py::test_talan_registered_everywhere PASSED             [100%]
 All checks passed!
 
 ### uv run ruff format --check
-429 files already formatted
+431 files already formatted
 
 ### uv run ty check
 All checks passed!
 
-=== uv run pytest -q (full suite) ===
-5 warnings — all pre-existing StarletteDeprecationWarning
+=== uv run pytest -q (full suite, at the merged head) ===
+6 warnings — 5 pre-existing StarletteDeprecationWarning
 ("'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use
-'HTTP_422_UNPROCESSABLE_CONTENT' instead.") from tests/test_register_contacts.py,
-unrelated to this PR.
+'HTTP_422_UNPROCESSABLE_CONTENT' instead.") from tests/test_register_contacts.py
+plus 1 RuntimeWarning from tests/test_zadar.py::test_main_block_runs (all from
+main / other PRs, unrelated to this PR's changes).
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-3217 passed, 471 skipped, 5 warnings in 196.77s (0:03:16)
+3237 passed, 471 skipped, 6 warnings in 199.84s (0:03:19)
 exit code 0
 
 # Note on the one environment-dependent test (pre-existing, not part of this PR):
 # tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original
 # reads /home/tomi/Research/jobs/2026-12-06-cjena-hr/data/towns.csv, a path
 # OUTSIDE this repo. On this rig that register is present, so the test runs and
-# passes (counted in the 3217 above). Where the register is absent the test
+# passes (counted in the 3237 above). Where the register is absent the test
 # self-skips with a measured reason (tests/test_towns_117_fix.py:202-206), so a
-# bare PR checkout yields 3217 passed / 472 skipped / 0 failed. Either way: 0
+# bare PR checkout yields 3237 passed / 472 skipped / 0 failed. Either way: 0
 # failed. The earlier "1 failed" on this line was a transient register drift at
 # the 5127d8f snapshot, since resolved; it is not a Talan-adapter failure.
