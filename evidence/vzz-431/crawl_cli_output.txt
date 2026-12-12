@@ -1,0 +1,3 @@
+Created directory: staging/vzz
+Fetching price data from vzz for 2026-12-11 ...
+Archive created: staging/vzz/2026-12-11.zip

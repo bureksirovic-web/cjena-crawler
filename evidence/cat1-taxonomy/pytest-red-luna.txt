@@ -1,0 +1,148 @@
+.............FF.FFFFFFFFF                                                [100%]
+=================================== FAILURES ===================================
+_________________ test_catch_all_with_wrong_parent_is_rejected _________________
+
+doc = {'version': 1, 'parents': [{'id': 'mlijecni', 'name': 'Mliječni proizvodi i jaja'}, {'id': 'meso', 'name': 'Meso i rib...lijeko.kondenzirano', 'name': 'Kondenzirano mlijeko i mlijeko u prahu', 'parent': 'mlijecni', 'unit': 'kg', ...}, ...]}
+
+    def test_catch_all_with_wrong_parent_is_rejected(doc: dict) -> None:
+        mutated = copy.deepcopy(doc)
+        for leaf in mutated["leaves"]:
+            if leaf["id"] == "ostalo":
+                # "osnovne" is a real declared parent, so the ONLY rule that can
+                # reject this mutation is the catch-all self-parent rule.
+                leaf["parent"] = "osnovne"
+>       with pytest.raises(TaxonomyError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE TaxonomyError
+
+tests/test_taxonomy.py:247: Failed
+_______________ test_catch_all_without_non_food_flag_is_rejected _______________
+
+doc = {'version': 1, 'parents': [{'id': 'mlijecni', 'name': 'Mliječni proizvodi i jaja'}, {'id': 'meso', 'name': 'Meso i rib...lijeko.kondenzirano', 'name': 'Kondenzirano mlijeko i mlijeko u prahu', 'parent': 'mlijecni', 'unit': 'kg', ...}, ...]}
+
+    def test_catch_all_without_non_food_flag_is_rejected(doc: dict) -> None:
+        mutated = copy.deepcopy(doc)
+        for leaf in mutated["leaves"]:
+            if leaf["id"] == "ostalo":
+                leaf["flags"] = []
+>       with pytest.raises(TaxonomyError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE TaxonomyError
+
+tests/test_taxonomy.py:256: Failed
+___________________ test_sok_za_kosu_does_not_match_pice_sok ___________________
+
+    def test_sok_za_kosu_does_not_match_pice_sok() -> None:
+        leaf = get_leaf("pice.sok")
+        assert leaf is not None
+>       assert tx.matches_leaf(leaf, "SOK ZA KOSU") is False
+               ^^^^^^^^^^^^^^^
+E       AttributeError: module 'service.taxonomy' has no attribute 'matches_leaf'
+
+tests/test_taxonomy.py:273: AttributeError
+__________________ test_sok_od_naranca_still_matches_pice_sok __________________
+
+    def test_sok_od_naranca_still_matches_pice_sok() -> None:
+        # Positive control: the generic "sok" inc must still claim real juice.
+>       assert tx.classify_name("SOK OD NARANČE") == "pice.sok"
+               ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'service.taxonomy' has no attribute 'classify_name'
+
+tests/test_taxonomy.py:279: AttributeError
+_ test_zero_alcohol_beer_is_not_plain_pivo[N-PIVO O\u017dUJSKO 0.50L BEZALKOHOLNO -20/1- COOL ( POVRATNA AMBALA\u017dA )] _
+
+name = 'N-PIVO OŽUJSKO 0.50L BEZALKOHOLNO -20/1- COOL ( POVRATNA AMBALAŽA )'
+
+    @pytest.mark.parametrize("name", ZERO_ALC_BEER_NAMES)
+    def test_zero_alcohol_beer_is_not_plain_pivo(name: str) -> None:
+        leaf = get_leaf("alk.pivo")
+        assert leaf is not None
+>       assert tx.matches_leaf(leaf, name) is False, f"{name!r} must not match alk.pivo"
+               ^^^^^^^^^^^^^^^
+E       AttributeError: module 'service.taxonomy' has no attribute 'matches_leaf'
+
+tests/test_taxonomy.py:290: AttributeError
+_ test_zero_alcohol_beer_is_not_plain_pivo[PIVO HEINEKEN 0,0% 0,33L SLEEK PLO\u010cEVINKA] _
+
+name = 'PIVO HEINEKEN 0,0% 0,33L SLEEK PLOČEVINKA'
+
+    @pytest.mark.parametrize("name", ZERO_ALC_BEER_NAMES)
+    def test_zero_alcohol_beer_is_not_plain_pivo(name: str) -> None:
+        leaf = get_leaf("alk.pivo")
+        assert leaf is not None
+>       assert tx.matches_leaf(leaf, name) is False, f"{name!r} must not match alk.pivo"
+               ^^^^^^^^^^^^^^^
+E       AttributeError: module 'service.taxonomy' has no attribute 'matches_leaf'
+
+tests/test_taxonomy.py:290: AttributeError
+_ test_zero_alcohol_beer_is_not_plain_pivo[PIVO KARLOVA\u010cKO 0,0% 0,50 L POV. AMB. HEIN] _
+
+name = 'PIVO KARLOVAČKO 0,0% 0,50 L POV. AMB. HEIN'
+
+    @pytest.mark.parametrize("name", ZERO_ALC_BEER_NAMES)
+    def test_zero_alcohol_beer_is_not_plain_pivo(name: str) -> None:
+        leaf = get_leaf("alk.pivo")
+        assert leaf is not None
+>       assert tx.matches_leaf(leaf, name) is False, f"{name!r} must not match alk.pivo"
+               ^^^^^^^^^^^^^^^
+E       AttributeError: module 'service.taxonomy' has no attribute 'matches_leaf'
+
+tests/test_taxonomy.py:290: AttributeError
+_ test_zero_alcohol_beer_is_not_plain_pivo[PIVO STAROPRAMEN 0.0% LIMENKA 0.50 (24)] _
+
+name = 'PIVO STAROPRAMEN 0.0% LIMENKA 0.50 (24)'
+
+    @pytest.mark.parametrize("name", ZERO_ALC_BEER_NAMES)
+    def test_zero_alcohol_beer_is_not_plain_pivo(name: str) -> None:
+        leaf = get_leaf("alk.pivo")
+        assert leaf is not None
+>       assert tx.matches_leaf(leaf, name) is False, f"{name!r} must not match alk.pivo"
+               ^^^^^^^^^^^^^^^
+E       AttributeError: module 'service.taxonomy' has no attribute 'matches_leaf'
+
+tests/test_taxonomy.py:290: AttributeError
+_ test_zero_alcohol_beer_is_not_plain_pivo[N-*PIVO CORONA CERO 0.33L -24/1- 0.0%ALC BOCA] _
+
+name = 'N-*PIVO CORONA CERO 0.33L -24/1- 0.0%ALC BOCA'
+
+    @pytest.mark.parametrize("name", ZERO_ALC_BEER_NAMES)
+    def test_zero_alcohol_beer_is_not_plain_pivo(name: str) -> None:
+        leaf = get_leaf("alk.pivo")
+        assert leaf is not None
+>       assert tx.matches_leaf(leaf, name) is False, f"{name!r} must not match alk.pivo"
+               ^^^^^^^^^^^^^^^
+E       AttributeError: module 'service.taxonomy' has no attribute 'matches_leaf'
+
+tests/test_taxonomy.py:290: AttributeError
+___________________ test_bezalkoholno_pivo_precedence_pinned ___________________
+
+    def test_bezalkoholno_pivo_precedence_pinned() -> None:
+        # Both alk.pivo ("pivo") and alk.pivo_bez ("bezalkoholno pivo") match;
+        # the longer phrase must win (taxonomy header: "longer match wins").
+>       assert tx.classify_name("BEZALKOHOLNO PIVO") == "alk.pivo_bez"
+               ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'service.taxonomy' has no attribute 'classify_name'
+
+tests/test_taxonomy.py:297: AttributeError
+____________________ test_plain_beer_still_matches_alk_pivo ____________________
+
+    def test_plain_beer_still_matches_alk_pivo() -> None:
+        # Positive control: the veto must not swallow regular beer.
+>       assert tx.classify_name("PIVO OŽUJSKO 0,5 L") == "alk.pivo"
+               ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'service.taxonomy' has no attribute 'classify_name'
+
+tests/test_taxonomy.py:302: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_taxonomy.py::test_catch_all_with_wrong_parent_is_rejected
+FAILED tests/test_taxonomy.py::test_catch_all_without_non_food_flag_is_rejected
+FAILED tests/test_taxonomy.py::test_sok_za_kosu_does_not_match_pice_sok - Att...
+FAILED tests/test_taxonomy.py::test_sok_od_naranca_still_matches_pice_sok - A...
+FAILED tests/test_taxonomy.py::test_zero_alcohol_beer_is_not_plain_pivo[N-PIVO O\u017dUJSKO 0.50L BEZALKOHOLNO -20/1- COOL ( POVRATNA AMBALA\u017dA )]
+FAILED tests/test_taxonomy.py::test_zero_alcohol_beer_is_not_plain_pivo[PIVO HEINEKEN 0,0% 0,33L SLEEK PLO\u010cEVINKA]
+FAILED tests/test_taxonomy.py::test_zero_alcohol_beer_is_not_plain_pivo[PIVO KARLOVA\u010cKO 0,0% 0,50 L POV. AMB. HEIN]
+FAILED tests/test_taxonomy.py::test_zero_alcohol_beer_is_not_plain_pivo[PIVO STAROPRAMEN 0.0% LIMENKA 0.50 (24)]
+FAILED tests/test_taxonomy.py::test_zero_alcohol_beer_is_not_plain_pivo[N-*PIVO CORONA CERO 0.33L -24/1- 0.0%ALC BOCA]
+FAILED tests/test_taxonomy.py::test_bezalkoholno_pivo_precedence_pinned - Att...
+FAILED tests/test_taxonomy.py::test_plain_beer_still_matches_alk_pivo - Attri...
+11 failed, 14 passed in 1.57s
