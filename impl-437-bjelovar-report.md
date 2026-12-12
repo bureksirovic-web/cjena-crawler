@@ -104,3 +104,82 @@ additive registry entries), no schema or downstream impact.
 - The 4 registration files (daily.py, crawl.py, chain_categories.py,
   chain_names.py) are outside the lane-owners glob; approved via the
   orchestrator's lane-owners append before committing.
+
+## Fix round (2026-12-12, refuter findings 1 and 2)
+
+The refuter FAILED the first pass with two findings; both are fixed in
+the follow-up commit on this lane (tests-first where applicable).
+
+### Finding 1 — branch count not independently evidenced
+
+- `evidence/impl-437-bjelovar/census-branches.txt` now holds the census
+  snapshot verbatim: the eight Bjelovar-chain rows of
+  `pharmacies-20261211/pharmacies.csv` (file lines 10–17, header
+  included) plus the `ljekarna-bjelovar.hr` row of
+  `price_list_sources.csv` (header included).
+- `tests/test_bjelovar.py` now DERIVES the branch expectation from that
+  file (`load_census_evidence`): eight census records, seven distinct
+  addresses, the Preradovićeva 4 pair (sjedište + ljekarnička jedinica,
+  one address) asserted from the snapshot as the dedup rationale, every
+  adapter street matched against a census address, and coordinates
+  matched against the census rows (V.Paljetka 1 keeps the DECISION
+  coords the census lacks; A.Šenoe 12 stays None). The `pharmacies_in_census=8`
+  field of the sources row is asserted too. No hard-coded 7 remains as
+  the source of truth.
+
+### Finding 2 — tests hand-embed sample rows
+
+- The real captured CSV is saved as
+  `tests/fixtures/bjelovar/sidrena-cijena-robe.csv`, byte-identical
+  (`cmp` verified) to `evidence/impl-437-bjelovar/sidrena-cijena-robe.csv`
+  (the 2026-12-12 live capture, 4048 data rows, UTF-8 BOM, CRLF).
+  Repo convention matches `tests/fixtures/pharmad/` and
+  `tests/fixtures/prima_pharme/` (one fixture dir per chain).
+- The parser tests now READ that fixture: fixture provenance/shape test
+  (BOM bytes, exact header, 4048 rows); the published rows C008245
+  @ 16,99 / EAN 4004148047039 and C000084 @ 14,00 / EAN 3858881243439
+  asserted from the file; EVERY parsed price checked against its raw
+  comma-decimal string (sifra uniqueness asserted first); BOM handled
+  end-to-end through the fetch path (and the strip shown load-bearing:
+  raw BOM text fails the schema check); empty-field tolerance asserted
+  against the file's actual emptiness (marka/neto_kolicina/cijena_jedinice_mjere
+  empty on every row); the full-file parse count (3973) derived from the
+  raw rows' rejection breakdown (31 empty-price, 11 zero-price,
+  33 empty-sifra-with-price), not hand-typed.
+- Synthetic edge-case rows (DA sale flag, barkod-only fallback, no
+  barcode, invalid GTIN, populated unit price, zero/malformed price,
+  repriced anchor) are kept in a clearly separated section at the
+  bottom of the test file, labelled as such. Note: the unit-price
+  coverage the issue asked for is a SYNTHETIC populated row plus the
+  real-file fallback assertion — the real file publishes
+  `cijena_jedinice_mjere` empty on all 4048 rows (measured), so there
+  is no real unit-price row to assert against.
+- The old hand-typed `test_bjelovar_sample_prices_and_eans` (the
+  red-first proof above) is superseded by the fixture-driven tests; the
+  red-first evidence itself stands as recorded (the module did not
+  exist before the adapter).
+
+### lane-owners append (noted per the brief's CHANGELOG precedent)
+
+`tests/fixtures/bjelovar/*` was appended to the worktree's lane-owners
+file (`git rev-parse --path-format=absolute --git-dir` →
+`.../fork/.git/worktrees/impl-437-bjelovar/lane-owners`) so the commit
+hook accepts the new fixture path; same mechanism the brief prescribes
+for CHANGELOG.md.
+
+### Fix-round test output
+
+```
+$ uv run --frozen pytest tests/test_bjelovar.py -q
+24 passed in 1.32s
+
+$ uv run --frozen pytest tests/test_bjelovar.py tests/test_pharmad.py tests/test_cakovec.py -q
+80 passed in 6.90s
+
+$ uv run --frozen ruff check tests/test_bjelovar.py crawler/store/bjelovar.py
+All checks passed!
+$ uv run --frozen ruff format --check tests/test_bjelovar.py crawler/store/bjelovar.py
+... both formatted clean
+$ uv run --frozen ty check tests/test_bjelovar.py crawler/store/bjelovar.py
+All checks passed!
+```
