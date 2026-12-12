@@ -174,6 +174,14 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # ChainWriter dedupes by product_id. Hand-update after the first full
     # run (#23, #643 pattern).
     "istarske": (13, 27_033, 131_362),
+    # Ljekarne Dvoržak (bureksirovic-web/necesrazbojnice-crawler#443).
+    # Lower bound from the offline 2 KB sample (evidence/dvorzak/: 1 store
+    # file, 1 product, 1 price); the census counts 5 pharmacies as
+    # reconciliation candidates and reports them unmatched until the
+    # chain's own files are read. This rig has no DNS for
+    # ljekarne-dvorzak.hr, so full-chain priced coverage is unmeasured.
+    # Hand-update after the first full run (#23, #643 pattern).
+    "dvorzak": (1, 1, 1),
     # Ljekarne LEPEŠ (bureksirovic-web/necesrazbojnice-crawler#448). The
     # census (2026-12-11) records 3 pharmacy rows at 2 addresses — a
     # duplicate HQ row plus 2 dispensing units — so 2 stores are the
@@ -239,6 +247,19 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # two "Brodska ljekarna" mobile lists share the Centar address); all 9
     # are crawled. Hand-update after the first full run (#23, #643 pattern).
     "zadar": (9, 7_350, 26_345),
+    # Ljekarne Jagatić (bureksirovic-web/necesrazbojnice-crawler#434).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/jagatic-434/scratch_counts_output.txt): all 10 branch CSVs
+    # linked by the /cjenik page downloaded and parsed (74,180 rows, every
+    # row carries a price, 0 dropped; each branch publishes the same
+    # 7,418-row catalog). products counts distinct sifra (7,417) since
+    # ChainWriter dedupes by product_id (one duplicate sifra, C039337).
+    # The census lists 10 pharmacy rows but one is a duplicate
+    # sjedište/jedinica pair (A.Mihanovića 1 ×2 → 9 distinct addresses),
+    # and the page publishes 10 physical branches (Bedenica has no census
+    # row); all 10 are crawled. Hand-update after the first full run (#23,
+    # #643 pattern).
+    "jagatic": (10, 7_417, 74_180),
     # Ljekarna Rijeka (bureksirovic-web/necesrazbojnice-crawler#440).
     # Full-chain counts measured on the live site 2026-12-12
     # (evidence/rijeka-440/scratch_counts_output.txt): all 6 branch XML
@@ -274,6 +295,32 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # 55844543736); exactly those two are crawled. Hand-update after the
     # first full run (#23, #643 pattern).
     "marusic": (2, 14_397, 16_338),
+    # Ljekarna Krapinsko-zagorske županije
+    # (bureksirovic-web/necesrazbojnice-crawler#441). Full-chain counts
+    # measured on the live site 2026-12-12
+    # (evidence/krapina-441/scratch_counts_output.txt): all 6 branch ROBA
+    # files for the newest published date (2026-12-11) downloaded and
+    # parsed (42,190 price rows; the single rejected row is a genuine
+    # 0.00 "not for sale" row, IGLE MEDFINE PLUS 32G 4MM A100); products
+    # counts distinct product_id (14,859) since ChainWriter dedupes by
+    # product_id. The census (2026-12-11) lists 6 pharmacy rows in Desinić,
+    # Hum na Sutli, Krapina, Sveti Križ Začretje and Zabok; the live index
+    # publishes 6 locations (the sixth, Krapinske Toplice, is not among the
+    # census towns) and all 6 are crawled. Hand-update after the first full
+    # run (#23, #643 pattern).
+    "krapina": (6, 14_859, 42_190),
+    # Ljekarna Križevci / Ljekarne ŠAMUGA (bureksirovic-web/necesrazbojnice-
+    # crawler#439). Full-chain counts measured on the live site 2026-12-12
+    # (evidence/krizevci-439/scratch_counts_output.txt): all 3 store files
+    # the /objava-cjenika/ index publishes for the newest published date
+    # (2026-12-09) downloaded and parsed (14,376 price rows; one 0.00
+    # not-for-sale row in store 002 dropped by keep_row, 0 failed
+    # downloads); products counts distinct product_id (8,269) since
+    # ChainWriter dedupes by product_id. The census lists 7 pharmacy rows
+    # but the site publishes 3 store files under one OIB (50560357007);
+    # all 3 are crawled. Hand-update after the first full run (#23, #643
+    # pattern).
+    "krizevci": (3, 8_269, 14_376),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.

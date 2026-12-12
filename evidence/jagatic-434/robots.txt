@@ -1,0 +1,10 @@
+﻿User-agent:*
+Disallow: /mini-profiler-resources/*
+Disallow: /*at=*
+Disallow: /*cijenamin=*
+Disallow: /*cijenamax=*
+Disallow: /*query=*
+Sitemap: https://www.pharmacy.hr/sitemap-stranice.xml
+Sitemap: https://www.pharmacy.hr/sitemap-katalog.xml
+Sitemap: https://www.pharmacy.hr/sitemap-proizvodi.xml
+Sitemap: https://www.pharmacy.hr/sitemap-images.xml
