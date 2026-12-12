@@ -1,0 +1,172 @@
+...........................................................F.FFFFF..FF   [100%]
+=================================== FAILURES ===================================
+_____________ test_zero_alc_measured_rows_all_classify_to_pivo_bez _____________
+
+    def test_zero_alc_measured_rows_all_classify_to_pivo_bez() -> None:
+        # Exact outcomes after the compound rule (Luna FIX on head a11cb96,
+        # finding 1): ALL SIX measured zero-alc beer rows classify to
+        # alk.pivo_bez — the row carrying the explicit signal ("BEZALKOHOLNO")
+        # via the inc, the five marker-only rows ("0,0%"/"0.0%" plus the beer
+        # signal "PIVO") via the compound `inc_and` rule. The previous pin
+        # (marker-only rows falling to `ostalo`) encoded the regression and is
+        # STRENGTHENED here: every row is pinned to its true leaf, and none may
+        # land in the residue bucket.
+        leaf = get_leaf("alk.pivo_bez")
+        assert leaf is not None
+        for name in ZERO_ALC_BEER_NAMES:
+>           assert tx.classify_name(name) == "alk.pivo_bez", (
+                f"{name!r} must classify as alk.pivo_bez, not the residue bucket"
+            )
+E           AssertionError: 'PIVO HEINEKEN 0,0% 0,33L SLEEK PLOČEVINKA' must classify as alk.pivo_bez, not the residue bucket
+E           assert 'ostalo' == 'alk.pivo_bez'
+E             
+E             - alk.pivo_bez
+E             + ostalo
+
+tests/test_taxonomy.py:629: AssertionError
+_ test_zero_alc_measured_row_matches_pivo_bez_leaf[PIVO HEINEKEN 0,0% 0,33L SLEEK PLO\u010cEVINKA] _
+
+name = 'PIVO HEINEKEN 0,0% 0,33L SLEEK PLOČEVINKA'
+
+    @pytest.mark.parametrize("name", ZERO_ALC_BEER_NAMES)
+    def test_zero_alc_measured_row_matches_pivo_bez_leaf(name: str) -> None:
+        # Invariants 1 + 6 at the matcher level as well as classify_name.
+        leaf = get_leaf("alk.pivo_bez")
+        assert leaf is not None
+>       assert tx.matches_leaf(leaf, name) is True, f"{name!r} must match alk.pivo_bez"
+E       AssertionError: 'PIVO HEINEKEN 0,0% 0,33L SLEEK PLOČEVINKA' must match alk.pivo_bez
+E       assert False is True
+E        +  where False = <function matches_leaf at 0x7f25a89fc860>(Leaf(id='alk.pivo_bez', name='Bezalkoholno pivo', parent='alkohol', unit='l', inc=('bezalkoholno pivo', 'pivo 0,0', 'pivo 0.0', 'alcohol free', 'bezalkoholno'), exc=('vino', 'rakija', 'liker', 'pice'), flags=frozenset()), 'PIVO HEINEKEN 0,0% 0,33L SLEEK PLOČEVINKA')
+E        +    where <function matches_leaf at 0x7f25a89fc860> = tx.matches_leaf
+
+tests/test_taxonomy.py:659: AssertionError
+_ test_zero_alc_measured_row_matches_pivo_bez_leaf[PIVO KARLOVA\u010cKO 0,0% 0,50 L POV. AMB. HEIN] _
+
+name = 'PIVO KARLOVAČKO 0,0% 0,50 L POV. AMB. HEIN'
+
+    @pytest.mark.parametrize("name", ZERO_ALC_BEER_NAMES)
+    def test_zero_alc_measured_row_matches_pivo_bez_leaf(name: str) -> None:
+        # Invariants 1 + 6 at the matcher level as well as classify_name.
+        leaf = get_leaf("alk.pivo_bez")
+        assert leaf is not None
+>       assert tx.matches_leaf(leaf, name) is True, f"{name!r} must match alk.pivo_bez"
+E       AssertionError: 'PIVO KARLOVAČKO 0,0% 0,50 L POV. AMB. HEIN' must match alk.pivo_bez
+E       assert False is True
+E        +  where False = <function matches_leaf at 0x7f25a89fc860>(Leaf(id='alk.pivo_bez', name='Bezalkoholno pivo', parent='alkohol', unit='l', inc=('bezalkoholno pivo', 'pivo 0,0', 'pivo 0.0', 'alcohol free', 'bezalkoholno'), exc=('vino', 'rakija', 'liker', 'pice'), flags=frozenset()), 'PIVO KARLOVAČKO 0,0% 0,50 L POV. AMB. HEIN')
+E        +    where <function matches_leaf at 0x7f25a89fc860> = tx.matches_leaf
+
+tests/test_taxonomy.py:659: AssertionError
+_ test_zero_alc_measured_row_matches_pivo_bez_leaf[PIVO STAROPRAMEN 0.0% LIMENKA 0.50 (24)] _
+
+name = 'PIVO STAROPRAMEN 0.0% LIMENKA 0.50 (24)'
+
+    @pytest.mark.parametrize("name", ZERO_ALC_BEER_NAMES)
+    def test_zero_alc_measured_row_matches_pivo_bez_leaf(name: str) -> None:
+        # Invariants 1 + 6 at the matcher level as well as classify_name.
+        leaf = get_leaf("alk.pivo_bez")
+        assert leaf is not None
+>       assert tx.matches_leaf(leaf, name) is True, f"{name!r} must match alk.pivo_bez"
+E       AssertionError: 'PIVO STAROPRAMEN 0.0% LIMENKA 0.50 (24)' must match alk.pivo_bez
+E       assert False is True
+E        +  where False = <function matches_leaf at 0x7f25a89fc860>(Leaf(id='alk.pivo_bez', name='Bezalkoholno pivo', parent='alkohol', unit='l', inc=('bezalkoholno pivo', 'pivo 0,0', 'pivo 0.0', 'alcohol free', 'bezalkoholno'), exc=('vino', 'rakija', 'liker', 'pice'), flags=frozenset()), 'PIVO STAROPRAMEN 0.0% LIMENKA 0.50 (24)')
+E        +    where <function matches_leaf at 0x7f25a89fc860> = tx.matches_leaf
+
+tests/test_taxonomy.py:659: AssertionError
+_ test_zero_alc_measured_row_matches_pivo_bez_leaf[N-*PIVO CORONA CERO 0.33L -24/1- 0.0%ALC BOCA] _
+
+name = 'N-*PIVO CORONA CERO 0.33L -24/1- 0.0%ALC BOCA'
+
+    @pytest.mark.parametrize("name", ZERO_ALC_BEER_NAMES)
+    def test_zero_alc_measured_row_matches_pivo_bez_leaf(name: str) -> None:
+        # Invariants 1 + 6 at the matcher level as well as classify_name.
+        leaf = get_leaf("alk.pivo_bez")
+        assert leaf is not None
+>       assert tx.matches_leaf(leaf, name) is True, f"{name!r} must match alk.pivo_bez"
+E       AssertionError: 'N-*PIVO CORONA CERO 0.33L -24/1- 0.0%ALC BOCA' must match alk.pivo_bez
+E       assert False is True
+E        +  where False = <function matches_leaf at 0x7f25a89fc860>(Leaf(id='alk.pivo_bez', name='Bezalkoholno pivo', parent='alkohol', unit='l', inc=('bezalkoholno pivo', 'pivo 0,0', 'pivo 0.0', 'alcohol free', 'bezalkoholno'), exc=('vino', 'rakija', 'liker', 'pice'), flags=frozenset()), 'N-*PIVO CORONA CERO 0.33L -24/1- 0.0%ALC BOCA')
+E        +    where <function matches_leaf at 0x7f25a89fc860> = tx.matches_leaf
+
+tests/test_taxonomy.py:659: AssertionError
+_ test_zero_alc_measured_row_matches_pivo_bez_leaf[N-*PIVO KARLOVA\u010cKO 0.50L 0.0% -24/1- LIMENKA] _
+
+name = 'N-*PIVO KARLOVAČKO 0.50L 0.0% -24/1- LIMENKA'
+
+    @pytest.mark.parametrize("name", ZERO_ALC_BEER_NAMES)
+    def test_zero_alc_measured_row_matches_pivo_bez_leaf(name: str) -> None:
+        # Invariants 1 + 6 at the matcher level as well as classify_name.
+        leaf = get_leaf("alk.pivo_bez")
+        assert leaf is not None
+>       assert tx.matches_leaf(leaf, name) is True, f"{name!r} must match alk.pivo_bez"
+E       AssertionError: 'N-*PIVO KARLOVAČKO 0.50L 0.0% -24/1- LIMENKA' must match alk.pivo_bez
+E       assert False is True
+E        +  where False = <function matches_leaf at 0x7f25a89fc860>(Leaf(id='alk.pivo_bez', name='Bezalkoholno pivo', parent='alkohol', unit='l', inc=('bezalkoholno pivo', 'pivo 0,0', 'pivo 0.0', 'alcohol free', 'bezalkoholno'), exc=('vino', 'rakija', 'liker', 'pice'), flags=frozenset()), 'N-*PIVO KARLOVAČKO 0.50L 0.0% -24/1- LIMENKA')
+E        +    where <function matches_leaf at 0x7f25a89fc860> = tx.matches_leaf
+
+tests/test_taxonomy.py:659: AssertionError
+______________ test_pivo_bez_compound_rule_requires_both_signals _______________
+
+    def test_pivo_bez_compound_rule_requires_both_signals() -> None:
+        # Mechanism pin (contract docs/contracts/categories.md): alk.pivo_bez
+        # carries a compound `inc_and` rule — one phrase from EVERY group must
+        # match (beer signal AND zero-alcohol marker). The bare "pivo" token
+        # stays OUT of `inc` (a11cb96 finding #1 preserved).
+        leaf = get_leaf("alk.pivo_bez")
+        assert leaf is not None
+        assert "pivo" not in leaf.inc
+>       assert leaf.inc_and, "alk.pivo_bez must carry the compound inc_and rule"
+               ^^^^^^^^^^^^
+E       AttributeError: 'Leaf' object has no attribute 'inc_and'
+
+tests/test_taxonomy.py:696: AttributeError
+____________________ test_inc_and_malformed_groups_rejected ____________________
+
+tmp_path = PosixPath('/home/tomi/.local/state/dsh-tmp/cjena-crawler-pytest-9_18dvpp/test_inc_and_malformed_groups_0')
+
+    def test_inc_and_malformed_groups_rejected(tmp_path: Path) -> None:
+        # Validation: `inc_and` must be a list of non-empty GROUPS of non-empty
+        # strings (a flat list of phrases, or an empty group, is a contract
+        # violation).
+        def write_and_load(mutate) -> None:
+            doc_copy = yaml.safe_load(TAXONOMY_PATH.read_text(encoding="utf-8"))
+            mutate(doc_copy)
+            doc_copy = yaml.safe_load(yaml.safe_dump(doc_copy, allow_unicode=True))
+            path = tmp_path / "taxonomy.yaml"
+            path.write_text(yaml.safe_dump(doc_copy, allow_unicode=True), encoding="utf-8")
+            with pytest.raises(TaxonomyError):
+                load_taxonomy(path)
+    
+        def mutate_pivo_bez(doc: dict, value) -> None:
+            for row in doc["leaves"]:
+                if row["id"] == "alk.pivo_bez":
+                    row["inc_and"] = value
+    
+        # flat list of phrases instead of groups
+>       write_and_load(lambda doc: mutate_pivo_bez(doc, ["pivo"]))
+
+tests/test_taxonomy.py:726: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+mutate = <function test_inc_and_malformed_groups_rejected.<locals>.<lambda> at 0x7f25a8a64fe0>
+
+    def write_and_load(mutate) -> None:
+        doc_copy = yaml.safe_load(TAXONOMY_PATH.read_text(encoding="utf-8"))
+        mutate(doc_copy)
+        doc_copy = yaml.safe_load(yaml.safe_dump(doc_copy, allow_unicode=True))
+        path = tmp_path / "taxonomy.yaml"
+        path.write_text(yaml.safe_dump(doc_copy, allow_unicode=True), encoding="utf-8")
+>       with pytest.raises(TaxonomyError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE TaxonomyError
+
+tests/test_taxonomy.py:717: Failed
+=========================== short test summary info ============================
+FAILED tests/test_taxonomy.py::test_zero_alc_measured_rows_all_classify_to_pivo_bez
+FAILED tests/test_taxonomy.py::test_zero_alc_measured_row_matches_pivo_bez_leaf[PIVO HEINEKEN 0,0% 0,33L SLEEK PLO\u010cEVINKA]
+FAILED tests/test_taxonomy.py::test_zero_alc_measured_row_matches_pivo_bez_leaf[PIVO KARLOVA\u010cKO 0,0% 0,50 L POV. AMB. HEIN]
+FAILED tests/test_taxonomy.py::test_zero_alc_measured_row_matches_pivo_bez_leaf[PIVO STAROPRAMEN 0.0% LIMENKA 0.50 (24)]
+FAILED tests/test_taxonomy.py::test_zero_alc_measured_row_matches_pivo_bez_leaf[N-*PIVO CORONA CERO 0.33L -24/1- 0.0%ALC BOCA]
+FAILED tests/test_taxonomy.py::test_zero_alc_measured_row_matches_pivo_bez_leaf[N-*PIVO KARLOVA\u010cKO 0.50L 0.0% -24/1- LIMENKA]
+FAILED tests/test_taxonomy.py::test_pivo_bez_compound_rule_requires_both_signals
+FAILED tests/test_taxonomy.py::test_inc_and_malformed_groups_rejected - Faile...
+8 failed, 62 passed in 3.47s

@@ -1,0 +1,8 @@
+RED (Luna FIX round 4) — unsafe sources escape PHOTO_ROOT before the fix:
+FAILED tests/test_photo_store.py::test_unsafe_source_is_rejected_before_paths_are_built[../../etc]
+FAILED tests/test_photo_store.py::test_unsafe_source_is_rejected_before_paths_are_built[a/b]
+FAILED tests/test_photo_store.py::test_unsafe_source_is_rejected_before_paths_are_built[so urce]
+FAILED tests/test_photo_store.py::test_unsafe_source_is_rejected_before_paths_are_built[..]
+FAILED tests/test_photo_store.py::test_unsafe_source_is_rejected_before_paths_are_built[.]
+FAILED tests/test_photo_store.py::test_unsafe_source_is_rejected_before_paths_are_built[-]
+6 failed, 1 passed, 35 deselected in 7.22s

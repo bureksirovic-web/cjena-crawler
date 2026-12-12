@@ -1,0 +1,96 @@
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/ljzz-cjenici/ "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/ljzz-cjenici/ "HTTP/1.1 200 OK"
+INFO:crawler.store.ljzz:Found 22 Ljekarne Zagrebačke županije price list(s)
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P01-PODRUZNICA-VELIKA-GORICA_MATICE-HRVATSKE-5-10410-VELIKA-GORICA_001_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Velika Gorica: 8686 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P02-PODRUZNICA-VELIKA-GORICA_TRG-KRALJA-PETRA-KRESIMIRA-IV-7-10410-VELIKA-GORICA_002_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Velika Gorica: 7385 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P03-PODRUZNICA-VELIKA-GORICA_KRALJA-ZVONIMIRA-5-10410-VELIKA-GORICA_003_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Velika Gorica: 10571 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P04-PODRUZNICA-MRACLIN_BRACE-RADIC-89-MRACLIN-10410-VELIKA-GORICA_004_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Mraclin: 3964 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P05-PODRUZNICA-KUPLJENOVO_MATIJE-GUPCA-60-10295-KUPLJENOVO_005_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Kupljenovo: 2089 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P06-PODRUZNICA-JASTREBARSKO_TRG-LJUBE-BABICA-30-10450-JASTREBARSKO_006_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Jastrebarsko: 4280 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P07-PODRUZNICA-SAMOBOR_TRG-KRALJA-TOMISLAVA-11-10430-SAMOBOR_007_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Samobor: 8196 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P08-PODRUZNICA-SAMOBOR_LJUDEVITA-GAJA-37-10430-SAMOBOR_008_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Samobor: 4897 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P09-PODRUZNICA-SVETA-NEDJELJA_RIBNJAK-1-10431-SVETA-NEDELJA_009_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Sveta Nedelja: 3825 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P10-PODRUZNICA-STRMEC_KRALJA-TOMISLAVA-3-10434-STRMEC-SAMOBORSKI_010_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Strmec: 3389 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P11-PODRUZNICA-BREGANA_SAMOBORSKA-12-10432-BREGANA_011_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Bregana: 4376 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P12-PODRUZNICA-POKUPSKO_POKUPSKO-25A-10414-POKUPSKO_012_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Pokupsko: 2405 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P13-PODRUZNICA-DONJA-LOMNICA_SKOLSKA-2-10412-DONJA-LOMNICA_013_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Donja Lomnica: 3816 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P14-PODRUZNICA-MARIJA-GORICA_GORICKA-18-A-10299-MARIJA-GORICA_014_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Marija Gorica: 5682 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P15-PODRUZNICA-ZELINA_ZAGREBACKA-ULICA-62-10380-SVETI-IVAN-ZELINA_015_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Zelina: 4440 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P16-PODRUZNICA-PISAROVINA_KARLOVACKA-6-10451-PISAROVINA_016_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Pisarovina: 3540 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P18-PODRUZNICA-BUSEVEC_TRG-SELJACKE-SLOGE-6-10417-BUSEVEC_018_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Buševec: 6497 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P19-PODRUZNICA-RUDE_RUDE-116-10430-SAMOBOR_019_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Rude: 3286 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P20-PODRUZNICA-KLOSTAR-IVANIC_SKOLSKA-12-10312-KLOSTAR-IVANIC_020_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Kloštar Ivanić: 9197 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P21-PODRUZNICA-KRASIC_KRASIC-101-10454-KRASIC_021_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Krašić: 2044 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P22-PODRUZNICA-DONJA-ZELINA_DONJOZELINSKA-109-10382-DONJA-ZELINA_022_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Donja Zelina: 5700 products
+INFO:httpx:HTTP Request: GET https://shop.ljekarne-zz.hr/cjenici/71623616932_P23-PODRUZNICA-KRIZ_ULICA-ZDENEKA-TOMICEKA-9-10314-KRIZ_023_ROBA_001_20261210_0801.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:ljzz: expected column(s) missing, continuing without them: vrsta, sidrena_cijena, sidrena_cijena_datum, dostupnost
+INFO:crawler.store.ljzz:Ljekarne Zagrebačke županije Ljekarna Križ: 1737 products
+=== ljzz-430 live counts (run date 2026-12-10) ===
+n_stores   = 22
+n_products = 23505  (unique product_id across stores)
+n_prices   = 110002  (sum of items across stores)
+
+  P01    Ljekarna Velika Gorica         10410    Velika Gorica        8686 items
+  P02    Ljekarna Velika Gorica         10410    Velika Gorica        7385 items
+  P03    Ljekarna Velika Gorica         10410    Velika Gorica        10571 items
+  P04    Ljekarna Mraclin               10410    Velika Gorica        3964 items
+  P05    Ljekarna Kupljenovo            10295    Kupljenovo           2089 items
+  P06    Ljekarna Jastrebarsko          10450    Jastrebarsko         4280 items
+  P07    Ljekarna Samobor               10430    Samobor              8196 items
+  P08    Ljekarna Samobor               10430    Samobor              4897 items
+  P09    Ljekarna Sveta Nedelja         10431    Sveta Nedelja        3825 items
+  P10    Ljekarna Strmec                10434    Strmec Samoborski    3389 items
+  P11    Ljekarna Bregana               10432    Bregana              4376 items
+  P12    Ljekarna Pokupsko              10414    Pokupsko             2405 items
+  P13    Ljekarna Donja Lomnica         10412    Donja Lomnica        3816 items
+  P14    Ljekarna Marija Gorica         10299    Marija Gorica        5682 items
+  P15    Ljekarna Zelina                10380    Sveti Ivan Zelina    4440 items
+  P16    Ljekarna Pisarovina            10451    Pisarovina           3540 items
+  P18    Ljekarna Buševec               10417    Buševec              6497 items
+  P19    Ljekarna Rude                  10430    Samobor              3286 items
+  P20    Ljekarna Kloštar Ivanić        10312    Kloštar Ivanić       9197 items
+  P21    Ljekarna Krašić                10454    Krašić               2044 items
+  P22    Ljekarna Donja Zelina          10382    Donja Zelina         5700 items
+  P23    Ljekarna Križ                  10314    Križ                 1737 items

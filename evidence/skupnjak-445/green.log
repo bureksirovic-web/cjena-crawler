@@ -1,0 +1,24 @@
+GREEN run — branch lane/skupnjak-445, tested revision: 9e1c307cd9eca052d8bb491f7bb940eafd3f87b7
+Date: 2026-12-12T01:28:13+01:00
+State: merge of gh/main (34c9d8a) into lane/skupnjak-445; 4 shared-file
+       conflicts resolved additively (primapharme/ljzz + skupnjak kept).
+Commands:
+  uv run pytest tests/test_skupnjak.py -v   (new adapter tests)
+  uv run ruff check / ruff format --check / ty check
+  uv run pytest -q                          (full suite)
+
+=== new adapter tests ===
+tests/test_skupnjak.py::test_get_all_products_returns_list PASSED        [ 95%]
+tests/test_skupnjak.py::test_example_runner_reports_incomplete_chain_without_crashing PASSED [100%]
+
+============================== 24 passed in 0.42s ==============================
+
+=== lint / format / type ===
+All checks passed!
+412 files already formatted
+All checks passed!
+
+=== full suite ===
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2925 passed, 470 skipped, 5 warnings in 134.95s (0:02:14)
