@@ -1,11 +1,10 @@
-# Live coverage repro on HEAD+fix code (no DB writes; public pages only), finding #2 investigation
-# command: timeout 280 uv run --frozen python /tmp/tommy308_repro.py  (script: discover first 30 sitemap pages, load trusted register from cache, crawl with index=len(records))
+# Live coverage repro on the round-4 code (no DB writes; public pages only), finding #2
+# script: evidence/tommy-308/coverage-repro30.py  (discover first 30 sitemap pages, load trusted register from cache, crawl with index=len(records))
 # Fetch log: evidence/tommy-308/coverage-repro30-fetch.log
 
 limit 30 -> 30 pages
 register: 25350
-pages=30 with_gtin=0 with_image=30 sku_resolved=7 stored=7
+pages=30 eligible=7 with_gtin=0 with_image=30 sku_resolved=7 stored=7
 fetch_errors=0 store_errors=0 index_errors=0
-gate(pages)=False
-gate(eligible=gtin+sku_resolved=7)=True
+gate(eligible=7)=True
 repro exit: 0

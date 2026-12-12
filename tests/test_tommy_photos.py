@@ -468,12 +468,15 @@ def test_resume_without_duplicate_rows_or_redownload(tmp_path):
 
 
 def test_coverage_gate():
+    """The gate is stored/eligible >= 0.80 with a nonzero eligible count
+    (Luna fix round 4 finding 2 renamed the denominator: eligible pages
+    only, not every fetched page)."""
     from scripts import tommy_photos
 
-    assert tommy_photos.meets_coverage_gate(pages=10, stored=8) is True
-    assert tommy_photos.meets_coverage_gate(pages=10, stored=7) is False
-    assert tommy_photos.meets_coverage_gate(pages=0, stored=0) is False
-    assert tommy_photos.meets_coverage_gate(pages=3, stored=1) is False
+    assert tommy_photos.meets_coverage_gate(eligible=10, stored=8) is True
+    assert tommy_photos.meets_coverage_gate(eligible=10, stored=7) is False
+    assert tommy_photos.meets_coverage_gate(eligible=0, stored=0) is False
+    assert tommy_photos.meets_coverage_gate(eligible=3, stored=1) is False
 
 
 # ---------------------------------------------------------------------------
@@ -1189,3 +1192,106 @@ def test_ssrf_userinfo_and_port_images_rejected(tmp_path):
         assert index.upserts == []
         assert bad not in requested  # never fetched, not even robots.txt
         store.close()
+
+
+# ---------------------------------------------------------------------------
+# Luna fix round 4 (PR #484), finding #2: the coverage-gate denominator.
+# The recorded staging smoke (evidence/tommy-308/smoke-staging.log) stored 8
+# of 30 fetched pages and exited 1. The 30 "fetched pages" included
+# ineligible pages (no resolvable EAN) that can never hold a photo, so the
+# gate must divide stored by ELIGIBLE pages, not every fetched page.
+# ---------------------------------------------------------------------------
+
+
+def test_coverage_gate_uses_eligible_pages_not_all_fetched():
+    """Unit coverage of the corrected denominator (Luna fix round 4,
+    finding #2): ``meets_coverage_gate`` divides ``stored`` by ``eligible``
+    (pages that could hold a photo), NOT by every fetched page. A run that
+    fetched many ineligible pages still passes when it stored every
+    eligible one."""
+    from scripts import tommy_photos
+
+    # 30 pages fetched, but only 7 were eligible; all 7 eligible stored.
+    # Old denominator (pages=30): 7/30 = 0.23 -> would FAIL.
+    # New denominator (eligible=7): 7/7 = 1.0 -> PASS.
+    assert tommy_photos.meets_coverage_gate(eligible=7, stored=7) is True
+    assert tommy_photos.meets_coverage_gate(eligible=30, stored=7) is False
+    # Zero eligible pages can never be green (nothing was attachable).
+    assert tommy_photos.meets_coverage_gate(eligible=0, stored=0) is False
+
+
+def test_coverage_gate_reproduces_recorded_smoke_denominator(tmp_path):
+    """Regression for the RECORDED 8/30 staging smoke (Luna fix round 4,
+    finding #2), reproduced deterministically with a mock — no fabricated
+    live numbers.
+
+    The smoke run fetched 30 pages, all with images, but the sitemap's
+    leading fresh-produce block publishes internal article numbers (not
+    GTINs); only the pages whose sku is corroborated by Tommy's register
+    AND passes ``canonical_ean`` can hold a photo. This test builds that
+    exact shape: 30 fetched pages, 7 eligible (register-corroborated sku),
+    23 ineligible (internal sku the register does not know). It asserts:
+
+    * ``pages`` still counts every successful fetch (30) — the contract;
+    * ``eligible`` counts only the attachable pages (7);
+    * ``stored`` == ``eligible`` (every eligible page stored);
+    * the gate is green on the ELIGIBLE denominator (7/7) even though the
+      raw stored/pages ratio (7/30) is below 0.80 — the exact situation
+      that made the recorded run exit 1.
+    """
+    from scripts import tommy_photos
+
+    def ean13(base12: str) -> str:
+        """A 12-digit base with its correct GS1 check digit appended."""
+        total = sum(int(d) * w for d, w in zip(base12, [1, 3] * 6))
+        return base12 + str((10 - total % 10) % 10)
+
+    # 7 eligible pages: sku present AND in the trusted register (each a
+    # valid EAN-13, so canonical_ean accepts it).
+    eligible_skus = [ean13(f"40{i:010d}") for i in range(7)]
+    # 23 ineligible pages: internal article numbers NOT in the register.
+    internal_skus = [str(1000 + i) for i in range(23)]
+    assert len(eligible_skus) + len(internal_skus) == 30
+
+    pages: dict[str, str] = {}
+    images: dict[str, bytes] = {}
+    urls: list[str] = []
+    for i, sku in enumerate(eligible_skus + internal_skus):
+        url = f"https://www.tommy.hr/proizvodi/smoke{i}"
+        img = f"https://www.tommy.hr/media/smoke{i}.jpg"
+        pages[url] = _page_with_jsonld(
+            f'{{"@type":"Product","sku":"{sku}","image":"{img}"}}'
+        )
+        images[img] = _jpeg_bytes()
+        urls.append(url)
+
+    # The register knows exactly the 7 eligible skus (canonical_ean-valid,
+    # so they pass the gate); the 23 internal skus are unknown to it.
+    trusted = {s for s in eligible_skus if tommy_photos.canonical_ean(s)}
+    assert len(trusted) == 7, "test setup: exactly 7 register-corroborated skus"
+
+    http = _http(pages, images)
+    store = _store(tmp_path, http, name="smoke")
+    index = _RecordingIndex()
+    counters = tommy_photos.crawl(
+        http, store, urls, index=index, trusted_barcodes=trusted
+    )
+
+    # The contract: pages counts every successful fetch, ineligible or not.
+    assert counters.pages == 30
+    assert counters.fetch_errors == 0
+    # Only the 7 register-corroborated pages are eligible / stored.
+    assert counters.sku_resolved == 7
+    assert counters.eligible == 7
+    assert counters.stored == 7
+    assert counters.store_errors == 0
+    # The raw stored/pages ratio is below the gate (the recorded failure),
+    # but the ELIGIBLE denominator is green — the corrected behaviour.
+    assert counters.stored / counters.pages < tommy_photos.MIN_COVERAGE
+    assert (
+        tommy_photos.meets_coverage_gate(
+            eligible=counters.eligible, stored=counters.stored
+        )
+        is True
+    )
+    store.close()

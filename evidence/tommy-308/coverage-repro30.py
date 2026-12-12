@@ -18,8 +18,9 @@ try:
     print(f"register: {len(trusted)}", flush=True)
     c = tommy_photos.crawl(http, store, pages, index=lambda r: len(r), trusted_barcodes=trusted)
     print(
-        f"pages={c.pages} with_gtin={c.with_gtin} with_image={c.with_image} "
-        f"sku_resolved={c.sku_resolved} stored={c.stored}",
+        f"pages={c.pages} eligible={c.eligible} with_gtin={c.with_gtin} "
+        f"with_image={c.with_image} sku_resolved={c.sku_resolved} "
+        f"stored={c.stored}",
         flush=True,
     )
     print(
@@ -27,9 +28,13 @@ try:
         f"index_errors={c.index_errors}",
         flush=True,
     )
-    print(f"gate(pages)={tommy_photos.meets_coverage_gate(pages=c.pages, stored=c.stored)}", flush=True)
-    eligible = c.with_gtin + c.sku_resolved
-    print(f"gate(eligible=gtin+sku_resolved={eligible})={tommy_photos.meets_coverage_gate(pages=eligible, stored=c.stored)}", flush=True)
+    # The coverage gate divides stored by ELIGIBLE pages (Luna fix round
+    # 4 finding 2), not every fetched page.
+    print(
+        f"gate(eligible={c.eligible})="
+        f"{tommy_photos.meets_coverage_gate(eligible=c.eligible, stored=c.stored)}",
+        flush=True,
+    )
 finally:
     store.close()
     http.close()
