@@ -971,3 +971,39 @@ stop-rule-green-ruff.txt, stop-rule-green-pytest.txt
 ### Blockers
 
 None.
+
+### Addendum — Luna FIX round 1 (2026-12-12, cr#522): canonical IDNA form
+
+Luna reviewed cr#522 (head 3642fb2) and returned VERDICT: FIX (round 1 of
+2). Finding: `normalize_host` used Python's builtin IDNA codec
+(`str.encode("idna")`, IDNA 2003) while httpx encodes the same Unicode
+hostname with the `idna` package (IDNA 2008). On a host like `faß.de` the
+builtin maps to `fass.de` but httpx puts `xn--fa-hia.de` on the wire — so
+the guard cached one key and the transport looked up another, missed the
+pin, and re-resolved the hostname at connect time, silently reopening the
+DNS-rebinding window contract 2 exists to close.
+
+Fix: `normalize_host` now encodes with the `idna` package — the exact
+canonical implementation httpx uses (`httpx/_urlparse.py`:
+`idna.encode(host.lower())`) — for URL validation, cache keys AND transport
+lookup. ONE implementation, no divergence.
+
+Red-first: new regression test `test_contract2_idna_host_pin_key_matches_transport`
+asserts `normalize_host("faß.de") == "xn--fa-hia.de"`, that the guard's
+cached key equals the transport's wire-form lookup key, and that the fetch
+leaves pointed at the pinned IP. Red confirmed first (1 failed, 61 passed),
+then implemented to green.
+
+Checks (all green, 2026-12-12):
+- `uv run --frozen ruff check` → All checks passed.
+- `uv run --frozen pytest -q -o addopts= tests/test_photo_store_chains.py`
+  → 62 passed (61 + 1 new regression test).
+- `uv run --frozen ruff format --check` → 3 files already formatted.
+- `uv run --frozen ty check` → All checks passed.
+- Full suite: `uv run --frozen pytest -q -o addopts=` → 3962 passed,
+  473 skipped (+1 new regression test over the 3961 baseline).
+
+Evidence: evidence/photo-chains-310/luna-r1-idna-red-first.txt,
+luna-r1-idna-green.txt
+
+Blockers: none.

@@ -78,6 +78,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx
+import idna
 
 logger = logging.getLogger(__name__)
 
@@ -170,12 +171,23 @@ def normalize_host(host: str | None) -> str | None:
     """Canonical hostname form for blocking/caching keys (contract 4).
 
     Lowercased, IDN/punycode-normalized, trailing dot removed; ``None``
-    passes through as ``None`` and the empty string as ``""``. The IDNA
-    codec rejects hosts it cannot encode (e.g. underscores): those fall
-    back to the lowercased raw form — pinning degrades to pass-through for
-    them, never to a wrong key. Default ports never reach this function:
-    callers derive the host from ``urlsplit().hostname``, which strips the
-    default port itself.
+    passes through as ``None`` and the empty string as ``""``.
+
+    The IDNA encoding uses the ``idna`` package (IDNA 2008) — the SAME
+    canonical implementation httpx uses to put a hostname on the wire
+    (``httpx/_urlparse.py``: ``idna.encode(host.lower())``). Luna FIX
+    round 1 (cr#522): Python's builtin ``str.encode("idna")`` is IDNA
+    2003 and disagrees with httpx on hosts like ``faß.de`` (builtin →
+    ``fass.de``; httpx → ``xn--fa-hia.de``). A guard cache key built with
+    the builtin codec would miss the transport's lookup key, so the
+    hostname would be re-resolved at connect time and the DNS-rebinding
+    pin (contract 2) would silently not apply. Using one implementation
+    for URL validation, cache keys AND transport lookup closes that gap.
+
+    Hosts the codec rejects (e.g. underscores) fall back to the lowercased
+    raw form — pinning degrades to pass-through for them, never to a wrong
+    key. Default ports never reach this function: callers derive the host
+    from ``urlsplit().hostname``, which strips the default port itself.
     """
     if host is None:
         return None
@@ -183,8 +195,8 @@ def normalize_host(host: str | None) -> str | None:
     if not host:
         return ""
     try:
-        encoded = host.encode("idna").decode("ascii")
-    except UnicodeError:
+        encoded = idna.encode(host.lower()).decode("ascii")
+    except idna.IDNAError:
         return host
     return encoded.lower().rstrip(".")
 

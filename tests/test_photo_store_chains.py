@@ -2073,6 +2073,68 @@ def test_contract2_pinned_ip_is_used_for_the_connection(monkeypatch):
     assert recorded[-1].extensions["sni_hostname"] == "rebind.example"
 
 
+def test_contract2_idna_host_pin_key_matches_transport(monkeypatch):
+    """Regression (Luna FIX round 1, cr#522): the guard's cache key and the
+    transport's lookup key must use ONE canonical IDNA form. ``faß.de`` is
+    the proof: Python's builtin IDNA-2003 codec maps it to ``fass.de`` while
+    httpx/idna (IDNA 2008) puts ``xn--fa-hia.de`` on the wire. If the two
+    disagree, the guard caches one key and the transport misses it, so the
+    hostname is re-resolved at connect time — reopening the DNS-rebinding
+    window contract 2 exists to close. The cached key must equal exactly what
+    the transport resolves."""
+    import socket
+
+    from crawler.store import locator
+
+    locator._VALIDATED_ADDRESSES.clear()
+
+    def stub(*args, **kwargs):
+        return [
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                socket.IPPROTO_TCP,
+                "",
+                ("93.184.216.34", 0),
+            )
+        ]
+
+    monkeypatch.setattr(socket, "getaddrinfo", stub)
+
+    # The canonical IDNA form must match what httpx puts on the wire.
+    assert locator.normalize_host("faß.de") == "xn--fa-hia.de"
+
+    # The guard approves the IDN host and records the validated IP under the
+    # canonical key — the SAME key the transport will look up.
+    assert locator.is_fetchable_public_url("https://faß.de/x") is True
+    wire_host = urlsplit(str(httpx.URL("https://faß.de/x"))).hostname
+    assert wire_host == "xn--fa-hia.de"
+    assert wire_host in locator._VALIDATED_ADDRESSES
+
+    # End-to-end: the fetch leaves pointed at the pinned IP, not the
+    # hostname (a key miss would re-resolve and reopen the rebinding window).
+    recorded: list[httpx.Request] = []
+
+    def inner(request: httpx.Request) -> httpx.Response:
+        recorded.append(request)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        return httpx.Response(200, text="ok")
+
+    http = LocatorHttp(
+        log_path=None,
+        transport=locator.PinnedIPTransport(inner=httpx.MockTransport(inner)),
+        min_interval=0,
+    )
+    resp = http.get("https://faß.de/x")
+    assert resp.status_code == 200
+    assert len(recorded) == 2  # robots.txt + the page
+    # EVERY request left the client pointed at the pinned, validated IP.
+    assert all(str(r.url).startswith("https://93.184.216.34/") for r in recorded)
+    assert recorded[-1].headers["Host"] == "xn--fa-hia.de"
+    assert recorded[-1].extensions["sni_hostname"] == "xn--fa-hia.de"
+
+
 # -- contract point 3: port must parse as an integer in 1..65535 ------------
 
 
