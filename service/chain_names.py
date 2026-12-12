@@ -18,6 +18,7 @@ from __future__ import annotations
 # (38 chains as of upstream c88ca36, plus the Bakmaz addition when it lands,
 # plus the 21 NN 101/2026 retail-coverage adapters registered via #632).
 CHAIN_DISPLAY_NAMES: dict[str, str] = {
+    "aromatica": "Ljekarne Sv. Kuzma i Damjan",
     "auto_hrvatska": "Auto Hrvatska",
     "babycenter": "Baby Center",
     "bauhaus": "Bauhaus",

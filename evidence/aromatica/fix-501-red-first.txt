@@ -1,0 +1,102 @@
+# Luna FIX (PR #501) red-first proof — 2026-12-12T09:42:53+01:00
+# crawler/store/aromatica.py reverted to eba32290 (git stash), tests kept:
+# uv run pytest tests/test_aromatica.py -q -k 'location_is_populated or registered_address or yields_webshop_store_with_provenance'
+FFF                                                                      [100%]
+=================================== FAILURES ===================================
+____________ test_iter_stores_yields_webshop_store_with_provenance _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fcda083c640>
+
+    def test_iter_stores_yields_webshop_store_with_provenance(monkeypatch):
+        crawler = AromaticaCrawler()
+        sample_text = SAMPLE.read_text(encoding="utf-8-sig")
+        fetched = []
+    
+        def fake_fetch(url, **kwargs):
+            fetched.append(url)
+            if url == AromaticaCrawler.INDEX_URL:
+                return INDEX_HTML
+            return sample_text
+    
+        monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+        stores = list(crawler.iter_stores(datetime.date(2026, 12, 11)))
+    
+        # One store: the chain's only published price list is the webshop
+        # file. The store is marked as webshop coverage (NOT a fabricated
+        # physical branch — the parent decision of 2026-12-12); the Samoborska
+        # cesta address in the file name is the webshop's registered address,
+        # not a census-confirmed pharmacy.
+        assert len(stores) == 1
+        store = stores[0]
+        assert store.chain == "aromatica"
+        assert store.store_type == "webshop"
+        assert store.name == "Ljekarne Sv. Kuzma i Damjan"
+        assert store.store_id == "webshop_Samoborska cesta 145 10000 Zagreb"
+        # Luna FIX (PR #501): the registered address in the published file
+        # name ("Samoborska cesta 145 10000 Zagreb") populates the location;
+        # store_type stays "webshop" so the store is never presented as a
+        # physical pharmacy, and no coordinate is invented (#93).
+>       assert store.city == "Zagreb"
+E       AssertionError: assert '' == 'Zagreb'
+E         
+E         - Zagreb
+
+tests/test_aromatica.py:601: AssertionError
+_________ test_webshop_store_location_is_populated_from_the_file_name __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fcda083c510>
+
+    def test_webshop_store_location_is_populated_from_the_file_name(monkeypatch):
+        """Luna FIX (PR #501): the webshop store's location is populated
+        from the registered address carried in the published file name —
+        ``webshop_Samoborska cesta 145 10000 Zagreb_001_38_11.12.2026_00:05.csv``
+        (repo data: the REAL_FILE_38 constant above, the only file the live
+        index publishes) — and ``store_type`` stays ``"webshop"`` so the
+        store is never presented as a physical pharmacy. The expected values
+        are the file name's own (never invented); no coordinate is invented
+        (#93: lat/lon stay None, geocoding deferred to #464). RED-FIRST:
+        every location assertion fails if the fix is reverted (the location
+        would be empty)."""
+        crawler = AromaticaCrawler()
+        sample_text = SAMPLE.read_text(encoding="utf-8-sig")
+    
+        def fake_fetch(url, **kwargs):
+            if url == AromaticaCrawler.INDEX_URL:
+                return INDEX_HTML
+            return sample_text
+    
+        monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+        stores = list(crawler.iter_stores(datetime.date(2026, 12, 11)))
+        assert len(stores) == 1
+        store = stores[0]
+        # Non-empty, exact values from the published file name.
+>       assert store.street_address == "Samoborska cesta 145"
+E       AssertionError: assert '' == 'Samoborska cesta 145'
+E         
+E         - Samoborska cesta 145
+
+tests/test_aromatica.py:643: AssertionError
+___________ test_registered_address_parses_only_the_published_shape ____________
+
+crawler = <crawler.store.aromatica.AromaticaCrawler object at 0x7fcda0716990>
+
+    def test_registered_address_parses_only_the_published_shape(crawler):
+        """The address parser reads the published shape AS PUBLISHED and
+        keeps the location empty (never guessed) for anything else (#93).
+    
+        The real token is the published file name's branch token (repo data);
+        the remaining tokens are synthetic guards (marked below), pinning
+        the empty fallback."""
+        # The real published branch token (REAL_FILE_38's own).
+>       assert crawler._registered_address(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            "webshop_Samoborska cesta 145 10000 Zagreb"
+        ) == ("Samoborska cesta 145", "10000", "Zagreb")
+E       AttributeError: 'AromaticaCrawler' object has no attribute '_registered_address'
+
+tests/test_aromatica.py:661: AttributeError
+=========================== short test summary info ============================
+FAILED tests/test_aromatica.py::test_iter_stores_yields_webshop_store_with_provenance
+FAILED tests/test_aromatica.py::test_webshop_store_location_is_populated_from_the_file_name
+FAILED tests/test_aromatica.py::test_registered_address_parses_only_the_published_shape
+3 failed, 34 deselected in 0.86s

@@ -74,6 +74,7 @@ from crawler.store.jysk import JyskCrawler
 from crawler.store.joukhadar import JoukhadarCrawler
 from crawler.store.krapina import KrapinaCrawler
 from crawler.store.krizevci import KrizevciCrawler
+from crawler.store.aromatica import AromaticaCrawler
 from crawler.store.links import LinksCrawler
 from crawler.store.lepes import LepesCrawler
 from crawler.store.ljekarna_rijeka import LjekarnaRijekaCrawler
@@ -264,6 +265,10 @@ CRAWLERS = {
     # per the chain census of 2026-12-11 with the adapter file in the
     # same change.
     DubrovnikCrawler.CHAIN: DubrovnikCrawler,
+    # Ljekarne Sv. Kuzma i Damjan (Aromatica) price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#451), registered per the
+    # chain census of 2026-12-11 with the adapter file in the same change.
+    AromaticaCrawler.CHAIN: AromaticaCrawler,
     # Ljekarne Diabpharm price-list adapter
     # (bureksirovic-web/necesrazbojnice-crawler#452). One shared CSV for
     # all retail units; registered per the chain census of 2026-12-11
