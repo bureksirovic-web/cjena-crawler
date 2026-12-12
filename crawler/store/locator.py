@@ -258,7 +258,9 @@ class LocatorHttp:
         HOST that refused, so any port or casing variant of it inherits
         the refusal."""
         if self.strict_403:
-            self._blocked_hosts.add(urlsplit(url).hostname)
+            host = urlsplit(url).hostname
+            if host is not None:  # hostnameless URLs are not blocks
+                self._blocked_hosts.add(host)
 
     # -- etiquette primitives ------------------------------------------------
 
