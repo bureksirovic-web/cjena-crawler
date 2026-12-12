@@ -1,0 +1,44 @@
+# RED — F3 (PR #485 review, S3-1): 'traversal rejection' claim overstated
+# Date: 2026-12-12T06:20:55+01:00  HEAD: f5758822 (no '..' check in dvorzak.py)
+# Probe: an href '../../etc/<well-formed>.xml' is urljoin-folded onto the chain host
+# and ACCEPTED (2 entries) — not rejected. Output of the probe (python, parse_index):
+
+Address blob not recognized, store kept without address: ZAGREB10000ZAGREBHRVATSKA
+entries: 2
+  https://www.ljekarne-dvorzak.hr/wp-content/uploads/ji-cjenici/3%20-%20Zagreb%20Pre%C4%8Dko/21981372220_003_SLAVENSKOG610000ZAGREBHRVATSKA_002_ROBA_0009_20261211_0700.xml 003
+  https://www.ljekarne-dvorzak.hr/etc/21981372220_004_ZAGREB10000ZAGREBHRVATSKA_002_ROBA_0001_20261211_0700.xml 004
+# RED — F3 test (before the fix): the traversal link is accepted (folded onto the chain host)
+# Date: 2026-12-12T06:21:03+01:00
+# Command: uv run pytest tests/test_dvorzak.py -q -o addopts= -k traversal
+
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________________ test_parse_index_rejects_traversal_links ___________________
+
+crawler = <crawler.store.dvorzak.DvorzakCrawler object at 0x7f20ca404050>
+
+    def test_parse_index_rejects_traversal_links(crawler):
+        """PR #485 review S3-1: a link whose path carries ".." segments is
+        rejected BEFORE fetching. urljoin folds "../../etc/x.xml" onto the
+        chain host, and the folded URL would then pass the host and filename
+        checks; the raw href's path segments are checked instead (the vzz.py
+        ".." idiom). The traversal sibling is scaffolding derived from the
+        real file-name grammar (well-formed, different branch) so that only
+        the traversal check can reject it."""
+        trav = (
+            "../../etc/21981372220_004_ZAGREB10000ZAGREBHRVATSKA_002_ROBA_0001_"
+            "20261211_0700.xml"
+        )
+        html = f'<a href="{REAL_URL}">real</a>\n<a href="{trav}">traversal</a>'
+        entries = crawler.parse_index(html, datetime.date(2026, 12, 11))
+        # Only the real link survives; the folded traversal URL is rejected.
+>       assert len(entries) == 1
+E       AssertionError: assert 2 == 1
+E        +  where 2 = len([('https://www.ljekarne-dvorzak.hr/wp-content/uploads/ji-cjenici/3%20-%20Zagreb%20Pre%C4%8Dko/21981372220_003_SLAVENSK...='Ljekarne Dvoržak 004', store_type='pharmacy', city='', street_address='', zipcode='', lat=None, lon=None, items=[]))])
+
+tests/test_dvorzak.py:246: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  crawler.store.dvorzak:dvorzak.py:267 Address blob not recognized, store kept without address: ZAGREB10000ZAGREBHRVATSKA
+=========================== short test summary info ============================
+FAILED tests/test_dvorzak.py::test_parse_index_rejects_traversal_links - Asse...
+1 failed, 24 deselected in 0.42s

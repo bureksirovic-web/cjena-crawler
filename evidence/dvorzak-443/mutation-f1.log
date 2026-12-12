@@ -1,0 +1,125 @@
+# MUTATION-VERIFY — F1 (robots gate), mutant: _robots_allows always returns True (gate bypassed)
+# Date: 2026-12-12T06:20:04+01:00
+# Command: uv run pytest tests/test_dvorzak.py -q -o addopts= -k robots
+# Result: MUTANT CAUGHT — 7 of 8 robots tests fail (the 404 test passes trivially: 'no rules'
+# is the same posture with or without the gate).
+
+F.FFFFFF                                                                 [100%]
+=================================== FAILURES ===================================
+____________________ test_robots_disallow_blocks_the_fetch _____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f551d386520>
+
+    def test_robots_disallow_blocks_the_fetch(monkeypatch):
+        crawler, calls = robots_crawler(monkeypatch, "User-agent: *\nDisallow: /")
+>       with pytest.raises(CrawlerBlocked):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE CrawlerBlocked
+
+tests/test_dvorzak.py:323: Failed
+_________________________ test_robots_429_fails_closed _________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f551d2997f0>
+
+    def test_robots_429_fails_closed(monkeypatch):
+        request = httpx.Request("GET", ROBOTS_URL)
+        crawler, _ = robots_crawler(
+            monkeypatch,
+            httpx.HTTPStatusError("429", request=request, response=httpx.Response(429)),
+        )
+>       with pytest.raises(CrawlerBlocked):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE CrawlerBlocked
+
+tests/test_dvorzak.py:347: Failed
+_________________________ test_robots_500_fails_closed _________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f551d2f4050>
+
+    def test_robots_500_fails_closed(monkeypatch):
+        request = httpx.Request("GET", ROBOTS_URL)
+        crawler, _ = robots_crawler(
+            monkeypatch,
+            httpx.HTTPStatusError("500", request=request, response=httpx.Response(500)),
+        )
+>       with pytest.raises(CrawlerBlocked):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE CrawlerBlocked
+
+tests/test_dvorzak.py:357: Failed
+_________________________ test_robots_403_fails_closed _________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f551d2f4380>
+
+    def test_robots_403_fails_closed(monkeypatch):
+        # The base reads a 403 as a ban (BLOCKED_STATUS): fail closed rather
+        # than allow all for a site that refuses robots.txt.
+        crawler, _ = robots_crawler(monkeypatch, CrawlerBlocked("403"))
+>       with pytest.raises(CrawlerBlocked):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE CrawlerBlocked
+
+tests/test_dvorzak.py:365: Failed
+____________________ test_robots_network_error_fails_closed ____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f551d292b50>
+
+    def test_robots_network_error_fails_closed(monkeypatch):
+        crawler, _ = robots_crawler(monkeypatch, httpx.ConnectError("down"))
+>       with pytest.raises(CrawlerBlocked):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE CrawlerBlocked
+
+tests/test_dvorzak.py:371: Failed
+_____________________ test_robots_is_fetched_once_per_host _____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f551d293450>
+
+    def test_robots_is_fetched_once_per_host(monkeypatch):
+        crawler, calls = robots_crawler(monkeypatch, ROBOTS_ALLOW)
+        crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/a.xml")
+        crawler.fetch_polite("https://www.ljekarne-dvorzak.hr/b.xml")
+>       assert calls.count(ROBOTS_URL) == 1
+E       AssertionError: assert 0 == 1
+E        +  where 0 = <built-in method count of list object at 0x7f551d157180>('https://www.ljekarne-dvorzak.hr/robots.txt')
+E        +    where <built-in method count of list object at 0x7f551d157180> = ['https://www.ljekarne-dvorzak.hr/a.xml', 'https://www.ljekarne-dvorzak.hr/b.xml'].count
+
+tests/test_dvorzak.py:379: AssertionError
+______________ test_robots_disallow_on_price_list_skips_the_file _______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f551d2a28a0>
+
+    def test_robots_disallow_on_price_list_skips_the_file(monkeypatch):
+        """A Disallow rule that matches a price-list path: the file is skipped
+        — never downloaded — and the chain fails closed (CrawlerBlocked), the
+        lepes/base contract: a policy refusal is not a per-store error."""
+        crawler = DvorzakCrawler()
+        fetched = []
+    
+        def fake_fetch_text(url, **kwargs):
+            if url.endswith("/robots.txt"):
+                return "User-agent: *\nDisallow: /wp-content/uploads/ji-cjenici/\n"
+            assert url == DvorzakCrawler.INDEX_URL
+            return f'<a href="{REAL_URL}">list</a>'
+    
+        def fake_fetch_binary(url, fp, **kwargs):
+            fetched.append(url)
+            fp.write(FIXTURE.read_bytes())
+    
+        monkeypatch.setattr(crawler, "fetch_text", fake_fetch_text)
+        monkeypatch.setattr(crawler, "fetch_binary", fake_fetch_binary)
+    
+>       with pytest.raises(CrawlerBlocked):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE CrawlerBlocked
+
+tests/test_dvorzak.py:402: Failed
+=========================== short test summary info ============================
+FAILED tests/test_dvorzak.py::test_robots_disallow_blocks_the_fetch - Failed:...
+FAILED tests/test_dvorzak.py::test_robots_429_fails_closed - Failed: DID NOT ...
+FAILED tests/test_dvorzak.py::test_robots_500_fails_closed - Failed: DID NOT ...
+FAILED tests/test_dvorzak.py::test_robots_403_fails_closed - Failed: DID NOT ...
+FAILED tests/test_dvorzak.py::test_robots_network_error_fails_closed - Failed...
+FAILED tests/test_dvorzak.py::test_robots_is_fetched_once_per_host - Assertio...
+FAILED tests/test_dvorzak.py::test_robots_disallow_on_price_list_skips_the_file
+7 failed, 1 passed, 16 deselected in 0.47s

@@ -1,0 +1,58 @@
+# MUTATION-VERIFY — F2 (host guard), fixed test under the SAME mutant (_is_chain_url -> return True)
+# Date: 2026-12-12T06:20:35+01:00
+# The off-chain sibling now carries a WELL-FORMED file name, so only the host check
+# can reject it: the mutant must now FAIL the test (guard pinned).
+# Command: uv run pytest tests/test_dvorzak.py -q -o addopts= -k parse_index
+
+F.                                                                       [100%]
+=================================== FAILURES ===================================
+__________ test_parse_index_selects_requested_date_latest_per_branch ___________
+
+crawler = <crawler.store.dvorzak.DvorzakCrawler object at 0x7f69e008c050>
+
+    def test_parse_index_selects_requested_date_latest_per_branch(crawler):
+        """Only ROBA files for the requested date are selected; a branch with
+        several editions for the date keeps the one published last; stale
+        editions and non-ROBA files are rejected (edge cases). The real link
+        is the census URL; the siblings are labelled scaffolding derived from
+        the real file-name grammar."""
+        html = "\n".join(
+            [
+                # Real link (census URL), published 07:00 on 2026-12-11.
+                f'<a href="{REAL_URL}">2026-12-11 07:00</a>',
+                # Scaffolding: same branch, earlier edition of the same date.
+                '<a href="https://www.ljekarne-dvorzak.hr/wp-content/uploads/'
+                "ji-cjenici/3%20-%20Zagreb%20Pre%C4%8Dko/"
+                "21981372220_003_SLAVENSKOG610000ZAGREBHRVATSKA_002_ROBA_0008_"
+                '20261211_0600.xml">stale edition</a>',
+                # Scaffolding: same branch, yesterday's list.
+                '<a href="https://www.ljekarne-dvorzak.hr/wp-content/uploads/'
+                "ji-cjenici/3%20-%20Zagreb%20Pre%C4%8Dko/"
+                "21981372220_003_SLAVENSKOG610000ZAGREBHRVATSKA_002_ROBA_0007_"
+                '20261210_0700.xml">yesterday</a>',
+                # Scaffolding: non-ROBA goods list for the requested date.
+                '<a href="https://www.ljekarne-dvorzak.hr/wp-content/uploads/'
+                "ji-cjenici/3%20-%20Zagreb%20Pre%C4%8Dko/"
+                "21981372220_003_SLAVENSKOG610000ZAGREBHRVATSKA_002_USLUGE_0007_"
+                '20261211_0700.xml">services</a>',
+                # Off-chain link with a WELL-FORMED file name (PR #485 review
+                # S2-2): the host check is the ONLY reason it is skipped. The
+                # previous sibling name (SOME_10000_SOMEHRVATSKA) was malformed,
+                # so FILE_PATTERN rejected it before the host check ran and the
+                # host-guard mutant survived.
+                '<a href="https://evil.example.com/x/'
+                "21981372220_004_ZAGREB10000ZAGREBHRVATSKA_002_ROBA_0001_"
+                '20261211_0700.xml">off chain</a>',
+            ]
+        )
+        entries = crawler.parse_index(html, datetime.date(2026, 12, 11))
+>       assert len(entries) == 1
+E       AssertionError: assert 2 == 1
+E        +  where 2 = len([('https://www.ljekarne-dvorzak.hr/wp-content/uploads/ji-cjenici/3%20-%20Zagreb%20Pre%C4%8Dko/21981372220_003_SLAVENSK...='Ljekarne Dvoržak 004', store_type='pharmacy', city='', street_address='', zipcode='', lat=None, lon=None, items=[]))])
+
+tests/test_dvorzak.py:219: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  crawler.store.dvorzak:dvorzak.py:266 Address blob not recognized, store kept without address: ZAGREB10000ZAGREBHRVATSKA
+=========================== short test summary info ============================
+FAILED tests/test_dvorzak.py::test_parse_index_selects_requested_date_latest_per_branch
+1 failed, 1 passed, 22 deselected in 0.46s

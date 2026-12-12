@@ -1,0 +1,27 @@
+RED run 2026-12-12T01:48:00+01:00 at revision 5127d8fee3cdbd6f0bf6b3a0da2f7b5e3e658e27
+branch: lane/dvorzak-443
+command: uv run pytest tests/test_dvorzak.py -v
+
+============================= test session starts ==============================
+platform linux -- Python 3.13.15, pytest-9.1.1, pluggy-1.6.0 -- /home/tomi/worktrees/necesrazbojnice-crawler/dvorzak-443/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/tomi/worktrees/necesrazbojnice-crawler/dvorzak-443
+configfile: pyproject.toml
+plugins: anyio-4.14.2, platformdirs-4.14.9
+collecting ... collected 0 items / 1 error
+
+==================================== ERRORS ====================================
+____________________ ERROR collecting tests/test_dvorzak.py ____________________
+ImportError while importing test module '/home/tomi/worktrees/necesrazbojnice-crawler/dvorzak-443/tests/test_dvorzak.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_dvorzak.py:32: in <module>
+    from crawler.store.dvorzak import DvorzakCrawler
+E   ModuleNotFoundError: No module named 'crawler.store.dvorzak'
+=========================== short test summary info ============================
+ERROR tests/test_dvorzak.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+=============================== 1 error in 1.14s ===============================
