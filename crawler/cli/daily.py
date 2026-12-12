@@ -333,6 +333,7 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # Hand-update after the first full run (#23, #643 pattern).
     "salus": (9, 38_459, 131_286),
     # Ljekarna Dubrovnik (bureksirovic-web/necesrazbojnice-crawler#438).
+    # Full-chain counts measured on the live site 2026-12-12
     # (evidence/dubrovnik-438/scratch_counts_output.txt): all 7 store files
     # the /cjenici/ index publishes for the newest published date
     # (2026-12-12) downloaded and parsed (39,003 price rows after
