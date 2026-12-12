@@ -1,0 +1,50 @@
+Live polite measurement run for issue #438, 2026-12-12 (rig, DNS resolves). Both passes ran the real adapter: robots gate active (the live site answers 404 on robots.txt = no rules, captured in live-robots-404.txt); REQUEST_DELAY = 2.0 s honoured by the base throttle; no mocks. Counts mirror daily.py EXPECTED semantics (stores = store rows, products = distinct product_id since ChainWriter dedupes by product_id, prices = rows after (store_id, product_id) dedupe).
+
+=== pass 1: full-chain crawl (n_stores / n_products / n_prices) ===
+INFO:httpx:HTTP Request: GET https://ljekarna-dubrovnik.hr/robots.txt "HTTP/1.1 404 Not Found"
+INFO:httpx:HTTP Request: GET https://ljekarna-dubrovnik.hr/cjenici/ "HTTP/1.1 200 OK"
+INFO:httpx:HTTP Request: GET https://ljekarna-dubrovnik.hr/ftp/76696926779_ZVONIK_PLACA-4-20000-DUBROVNIK_002_ROBA_001_20261212_0600.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:Unknown dubrovnik store 002, add it to enrichment/stores.csv
+INFO:crawler.store.dubrovnik:dubrovnik 002: 7110 products
+INFO:httpx:HTTP Request: GET https://ljekarna-dubrovnik.hr/ftp/76696926779_MALA-BRACA_PLACA-30-20000-DUBROVNIK_004_ROBA_001_20261212_0600.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:Unknown dubrovnik store 004, add it to enrichment/stores.csv
+INFO:crawler.store.dubrovnik:dubrovnik 004: 2789 products
+INFO:httpx:HTTP Request: GET https://ljekarna-dubrovnik.hr/ftp/76696926779_GRUZ_OBALA-PAPE-IVANA-PAVLA-II-9-20000-DUBROVNIK_007_ROBA_001_20261212_0600.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:Unknown dubrovnik store 007, add it to enrichment/stores.csv
+INFO:crawler.store.dubrovnik:dubrovnik 007: 8178 products
+INFO:httpx:HTTP Request: GET https://ljekarna-dubrovnik.hr/ftp/76696926779_TRPANJ_PUT-DUBOKOG-DOCA-1-20240-TRPANJ_009_ROBA_001_20261212_0600.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:Unknown dubrovnik store 009, add it to enrichment/stores.csv
+INFO:crawler.store.dubrovnik:dubrovnik 009: 5613 products
+INFO:httpx:HTTP Request: GET https://ljekarna-dubrovnik.hr/ftp/76696926779_LAPAD_MATA-VODOPICA-30-20000-DUBROVNIK_010_ROBA_001_20261212_0600.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:Unknown dubrovnik store 010, add it to enrichment/stores.csv
+INFO:crawler.store.dubrovnik:dubrovnik 010: 6947 products
+INFO:httpx:HTTP Request: GET https://ljekarna-dubrovnik.hr/ftp/76696926779_MLJET_ZABREZJE-47-20225-MLJET_011_ROBA_001_20261212_0600.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:Unknown dubrovnik store 011, add it to enrichment/stores.csv
+INFO:crawler.store.dubrovnik:dubrovnik 011: 2883 products
+INFO:httpx:HTTP Request: GET https://ljekarna-dubrovnik.hr/ftp/76696926779_CILIPI_BEROJE-75-A-20213-CILIPI_012_ROBA_001_20261212_0600.CSV "HTTP/1.1 200 OK"
+WARNING:crawler.store.base:Unknown dubrovnik store 012, add it to enrichment/stores.csv
+INFO:crawler.store.dubrovnik:dubrovnik 012: 5483 products
+crawl date: 2026-12-12
+  store 002: 7110 products
+  store 004: 2789 products
+  store 007: 8178 products
+  store 009: 5613 products
+  store 010: 6947 products
+  store 011: 2883 products
+  store 012: 5483 products
+n_stores: 7
+n_products (distinct product_id): 11903
+n_prices (rows after (store_id, product_id) dedupe): 39003
+blocked flag: False
+
+=== pass 2: raw data-row accounting (rows dropped by keep_row) ===
+store 002: raw data rows 7110, kept 7110, dropped 0
+store 004: raw data rows 2789, kept 2789, dropped 0
+store 007: raw data rows 8179, kept 8178, dropped 1
+store 009: raw data rows 5614, kept 5613, dropped 1
+store 010: raw data rows 6947, kept 6947, dropped 0
+store 011: raw data rows 2885, kept 2883, dropped 2
+store 012: raw data rows 5483, kept 5483, dropped 0
+total raw data rows: 39007
+total kept: 39003
+total dropped by keep_row: 4

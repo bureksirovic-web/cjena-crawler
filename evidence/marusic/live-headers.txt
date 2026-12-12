@@ -1,0 +1,13 @@
+HTTP/1.1 200 OK
+x-amz-request-id: YM41VJ6GWE1GNSYJ
+x-amz-id-2: iofgZwiNVvMF/OupI8nL+mVfwSpKjPM0TIdYRHtTF8H9Yt+EK0lnTh9f9kUY7fTL+zWghZzQuhWqgE2a6T5m/f+I1VZV1sGO
+Content-Length: 2606258
+Accept-Ranges: bytes
+Date: Sat, 12 Dec 2026 05:06:28 GMT
+Server: AmazonS3
+Last-Modified: Fri, 11 Dec 2026 05:30:08 GMT
+ETag: "35a5d6066f7584856bc8607ae66b6d3b"
+Cache-Control: max-age=604800
+Content-Type: application/xml
+x-amz-server-side-encryption: AES256
+
