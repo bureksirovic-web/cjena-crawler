@@ -57,6 +57,7 @@ from crawler.store.bigbang import BigBangCrawler
 from crawler.store.cakovec import CakovecCrawler
 from crawler.store.centar_tehnike import CentarTehnikeCrawler
 from crawler.store.deichmann import DeichmannCrawler
+from crawler.store.dvorzak import DvorzakCrawler
 from crawler.store.ekupi import EkupiCrawler
 from crawler.store.emmezeta import EmmezetaCrawler
 from crawler.store.europa92 import Europa92Crawler
@@ -68,6 +69,7 @@ from crawler.store.intersport import IntersportCrawler
 from crawler.store.istarske import IstarskeCrawler
 from crawler.store.jysk import JyskCrawler
 from crawler.store.joukhadar import JoukhadarCrawler
+from crawler.store.krizevci import KrizevciCrawler
 from crawler.store.links import LinksCrawler
 from crawler.store.lepes import LepesCrawler
 from crawler.store.ljekarna_rijeka import LjekarnaRijekaCrawler
@@ -182,6 +184,9 @@ CRAWLERS = {
     # registered per cjena-hr#663 pattern; the adapter file merges with
     # this change.
     IstarskeCrawler.CHAIN: IstarskeCrawler,
+    # Ljekarne Dvoržak price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#443).
+    DvorzakCrawler.CHAIN: DvorzakCrawler,
     # Ljekarne LEPEŠ pharmacy price-list adapter
     # (bureksirovic-web/necesrazbojnice-crawler#448), registered per
     # cjena-hr#663 pattern; the adapter file merges with this change.
@@ -225,6 +230,12 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#444), registered per the
     # chain census of 2026-12-11 with the adapter file in the same change.
     VukovicCrawler.CHAIN: VukovicCrawler,
+    # Ljekarna Križevci / Ljekarne ŠAMUGA price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#439). One host publishes
+    # both named chains (all store files carry the same OIB
+    # 50560357007); registered per the chain census of 2026-12-11 with
+    # the adapter file in the same change.
+    KrizevciCrawler.CHAIN: KrizevciCrawler,
 }
 
 

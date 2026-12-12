@@ -1,0 +1,5 @@
+naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;poseban_oblik_prodaje;cijena_za_jedinicu_mjere;barkod;ean_barkod;bazna_cijena
+ABENA AKTIV GEL 250 ML;C004640;;250;ML;5.20;;0.02;5703538933097;5703538933097;5.20
+ABENA FILM FLAST. S OKVIROM 10X12  A100;C014044;;;;0.48;;;;;0.48
+ABILAR 10% MAST ZA RANE 20 G;C011773;;;;17.75;;;;;17.75
+ABOCA FITONASAL SPRAY DJEČJI;C009328;;;;18.31;;
