@@ -279,6 +279,12 @@ def test_index_links_must_be_https_on_the_chain_host(crawler):
         f"https://evil.example.org/cjenici/{file_name('P-3', '20261210')}",
         # Hosts that merely end with the domain string.
         f"https://ljekarnatalan.hr.evil.example/cjenici/{file_name('P-4', '20261210')}",
+        # Host that merely ENDS with the domain string (notljekarnatalan.hr):
+        # an endswith() match would wrongly accept it; exact-host rejects it.
+        # A distinct street/city/zip so address-dedup cannot collapse it into
+        # the good row (which would mask the mutation).
+        f"https://notljekarnatalan.hr/cjenici/"
+        f"{file_name('P-7', '20261210', street='Tuz_cesta_9', city='Tuzla', zipcode='10009')}",
         # Subdomains of the chain's domain: rejected (none verified in real data).
         f"https://evil.ljekarnatalan.hr/cjenici/{file_name('P-5', '20261210')}",
         f"https://www.ljekarnatalan.hr/cjenici/{file_name('P-6', '20261210')}",
@@ -397,6 +403,30 @@ def test_robots_allow_allows_the_fetch(monkeypatch):
     )
 
     assert crawler.fetch_text(TalanCrawler.INDEX_URL) == "<html>ok</html>"
+
+
+def test_robots_5xx_fails_closed(monkeypatch):
+    """A 5xx (or 429/network) on robots.txt fails closed: everything is
+    disallowed, so the fetch raises CrawlerBlocked rather than silently
+    allow-all scraping during a transient outage. Pins the fail-closed
+    branch of _ensure_robots (review finding S2-2 on PR #466): a mutation
+    that makes the 5xx branch fail-open (parser = None) fails this test."""
+    crawler = TalanCrawler()
+    crawler.REQUEST_DELAY = 0.0
+    err = httpx.HTTPStatusError(
+        "Service Unavailable",
+        request=httpx.Request("GET", "https://ljekarnatalan.hr/robots.txt"),
+        response=resp(503),
+    )
+
+    def boom(url, send, attempts=None):
+        raise err
+
+    monkeypatch.setattr(crawler, "_with_retry", boom)
+
+    with pytest.raises(CrawlerBlocked, match="robots"):
+        crawler.fetch_text(TalanCrawler.INDEX_URL)
+    assert crawler.blocked
 
 
 def test_talan_registered_everywhere():
