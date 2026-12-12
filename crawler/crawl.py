@@ -70,6 +70,7 @@ from crawler.store.bigbang import BigBangCrawler
 from crawler.store.cakovec import CakovecCrawler
 from crawler.store.centar_tehnike import CentarTehnikeCrawler
 from crawler.store.deichmann import DeichmannCrawler
+from crawler.store.diabpharm import DiabpharmCrawler
 from crawler.store.dvorzak import DvorzakCrawler
 from crawler.store.ekupi import EkupiCrawler
 from crawler.store.emmezeta import EmmezetaCrawler
@@ -84,6 +85,7 @@ from crawler.store.jysk import JyskCrawler
 from crawler.store.joukhadar import JoukhadarCrawler
 from crawler.store.krapina import KrapinaCrawler
 from crawler.store.krizevci import KrizevciCrawler
+from crawler.store.aromatica import AromaticaCrawler
 from crawler.store.links import LinksCrawler
 from crawler.store.lepes import LepesCrawler
 from crawler.store.ljekarna_rijeka import LjekarnaRijekaCrawler
@@ -94,6 +96,7 @@ from crawler.store.ljzz import LjzzCrawler
 from crawler.store.mandis import MandisPharmCrawler
 from crawler.store.marusic import MarusicCrawler
 from crawler.store.pevex import PevexCrawler
+from crawler.store.pharmad import PharmadCrawler
 from crawler.store.prima_pharme import PrimaPharmeCrawler
 from crawler.store.primapharme import PrimapharmeCrawler
 from crawler.store.salus import SalusCrawler
@@ -105,6 +108,7 @@ from crawler.store.tokic import TokicCrawler
 from crawler.store.vasezdravlje import VasezdravljeCrawler
 from crawler.store.vzz import VzzCrawler
 from crawler.store.zadar import ZadarCrawler
+from crawler.store.ljekarna_fett import FettCrawler
 
 logger = logging.getLogger(__name__)
 
@@ -237,6 +241,10 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#440), registered with the
     # adapter file in the same change.
     LjekarnaRijekaCrawler.CHAIN: LjekarnaRijekaCrawler,
+    # Ljekarna Fett price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#450), registered per the
+    # chain census of 2026-12-11 with the adapter file in the same change.
+    FettCrawler.CHAIN: FettCrawler,
     # Ljekarne Vuković price-list adapter
     # (bureksirovic-web/necesrazbojnice-crawler#444), registered per the
     # chain census of 2026-12-11 with the adapter file in the same change.
@@ -282,6 +290,25 @@ CRAWLERS = {
     NaturaCrawler.CHAIN: NaturaCrawler,
     GradjevinskaCrawler.CHAIN: GradjevinskaCrawler,
     KarlovacSvarcaCrawler.CHAIN: KarlovacSvarcaCrawler,
+    # Ljekarne Sv. Kuzma i Damjan (Aromatica) price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#451), registered per the
+    # chain census of 2026-12-11 with the adapter file in the same change.
+    AromaticaCrawler.CHAIN: AromaticaCrawler,
+    # Ljekarne Diabpharm price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#452). One shared CSV for
+    # all retail units; registered per the chain census of 2026-12-11
+    # with the adapter file, the two verified store rows in
+    # enrichment/stores.csv and the measured EXPECTED counts in the same
+    # change. The census's third Zagreb row (Hodlova 2) is the company's
+    # registered office, not a retail unit, and fails closed (#93).
+    DiabpharmCrawler.CHAIN: DiabpharmCrawler,
+    # Ljekarne PharmAD price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#442), registered per the
+    # chain census of 2026-12-11 with the adapter file in the same change.
+    # One shared webshop price list applies to the four census-confirmed
+    # outlets (the DECISION ruling); the OSM-only Donji Laduč record is
+    # excluded.
+    PharmadCrawler.CHAIN: PharmadCrawler,
 }
 
 

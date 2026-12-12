@@ -18,6 +18,7 @@ from __future__ import annotations
 # (38 chains as of upstream c88ca36, plus the Bakmaz addition when it lands,
 # plus the 21 NN 101/2026 retail-coverage adapters registered via #632).
 CHAIN_DISPLAY_NAMES: dict[str, str] = {
+    "aromatica": "Ljekarne Sv. Kuzma i Damjan",
     "auto_hrvatska": "Auto Hrvatska",
     "babycenter": "Baby Center",
     "bauhaus": "Bauhaus",
@@ -32,6 +33,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "centar_tehnike": "Centar tehnike",
     "dajkovic": "Ljekarna Nikola Dajković",
     "deichmann": "Deichmann",
+    "diabpharm": "Ljekarne Diabpharm",
     "djelo_vodice": "Djelo Vodice",
     "dm": "dm",
     "dubrovnik": "Ljekarna Dubrovnik",
@@ -84,6 +86,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "petcentar": "Pet Centar",
     "petrol": "Petrol",
     "pevex": "Pevex",
+    "pharmad": "Ljekarne PharmAD",
     "pivac": "Pivac",
     "plantak": "Ljekarna Plantak",
     "plodine": "Plodine",
@@ -112,6 +115,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "vukovic": "Ljekarne Vuković",
     "zabac": "Žabac",
     "zadar": "Ljekarna Zadar",
+    "fett": "Ljekarna Fett",
     "zoocity": "ZooCity",
 }
 

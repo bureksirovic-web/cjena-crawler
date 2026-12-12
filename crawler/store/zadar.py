@@ -406,10 +406,14 @@ class ZadarCrawler(BaseCrawler):
         fetch goes through the base client — shared request handling and
         politeness delay — so the 403-to-CrawlerBlocked behavior applies
         instead of being swallowed by a broad exception handler).
+
+        A failed fetch stays retryable (issue #481, the vukovic pattern
+        from PR #477): the "loaded" flag is only set after a successful
+        fetch, so a later run on the same instance re-attempts robots.txt
+        rather than proceeding unchecked forever on a cached failure.
         """
         if self._robots_loaded:
             return
-        self._robots_loaded = True
         url = f"{self.BASE_URL}/robots.txt"
         try:
             text = self.fetch_text(url)
@@ -421,6 +425,7 @@ class ZadarCrawler(BaseCrawler):
         parser = RobotFileParser()
         parser.parse(text.splitlines())
         self._robots = parser
+        self._robots_loaded = True
 
     def _robots_allow(self, url: str) -> bool:
         """Whether robots.txt (once loaded) allows this URL."""

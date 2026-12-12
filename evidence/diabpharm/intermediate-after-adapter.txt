@@ -1,0 +1,85 @@
+# Captured 2026-12-12: intermediate run AFTER implementing crawler/store/diabpharm.py
+# but BEFORE the four registrations and the two enrichment/stores.csv rows.
+# The 22 passing tests prove the parser/robots/iteration logic; the 4 failures are
+# exactly the not-yet-added registrations + store rows, plus one test-fixture bug
+# (invalid CSV quote escaping, fixed in the test, not the adapter).
+# Final green state: evidence/diabpharm/green.log (26 passed).
+
+.....F......FF...........F                                               [100%]
+=================================== FAILURES ===================================
+____________ test_quoted_field_with_escaped_quote_keeps_boundaries _____________
+
+    def test_quoted_field_with_escaped_quote_keeps_boundaries():
+        crawler = DiabpharmCrawler()
+        text = (
+            HEADER + "\n"
+            '0000001;"GEL "Classic";kom;9,99;9,99;EUR;2026-09-10;;dostupno\n'
+        )
+        items = crawler.parse_csv(text, delimiter=";")
+        assert len(items) == 1
+>       assert items[0].product == 'GEL "Classic"'
+E       assert 'GEL Classic"' == 'GEL "Classic"'
+E         
+E         - GEL "Classic"
+E         ?     -
+E         + GEL Classic"
+
+tests/test_diabpharm.py:171: AssertionError
+______________ test_stores_have_complete_address_and_coordinates _______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f34ffa322c0>
+
+    def test_stores_have_complete_address_and_coordinates(monkeypatch):
+        """Every mapped store carries a full address, postcode and verified
+        coordinates from enrichment/stores.csv (issue #93: never invented)."""
+        crawler, _ = _csv_crawler(monkeypatch)
+        stores = {s.store_id: s for s in crawler.iter_stores(date(2026, 12, 12))}
+        assert set(stores) == {"dugi-dol", "knin"}
+        for store in stores.values():
+            assert store.name
+>           assert store.store_type == "pharmacy"
+E           AssertionError: assert '' == 'pharmacy'
+E             
+E             - pharmacy
+
+tests/test_diabpharm.py:283: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  crawler.store.base:base.py:1092 Unknown diabpharm store dugi-dol, add it to enrichment/stores.csv
+WARNING  crawler.store.base:base.py:1092 Unknown diabpharm store knin, add it to enrichment/stores.csv
+___________________ test_unverified_hq_address_is_not_mapped ___________________
+
+    def test_unverified_hq_address_is_not_mapped():
+        """The "Hodlova 2" census row is the company's registered office
+        (sjedište), not a retail unit: no enrichment row, no coordinates
+        (fail-closed per the issue's binding decision and #93)."""
+        codes = set(load_store_map("diabpharm"))
+>       assert codes == {"dugi-dol", "knin"}
+E       AssertionError: assert set() == {'dugi-dol', 'knin'}
+E         
+E         Extra items in the right set:
+E         'knin'
+E         'dugi-dol'
+E         Use -v to get more diff
+
+tests/test_diabpharm.py:308: AssertionError
+__________________________ test_registered_everywhere __________________________
+
+    def test_registered_everywhere():
+        """The chain is registered in the crawl registry, the display-name and
+        category maps, and the daily EXPECTED table."""
+        from crawler.cli.daily import EXPECTED
+        from crawler.crawl import CRAWLERS
+        from service.chain_categories import CHAIN_CATEGORIES
+        from service.chain_names import CHAIN_DISPLAY_NAMES
+    
+>       assert CRAWLERS["diabpharm"] is DiabpharmCrawler
+               ^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'diabpharm'
+
+tests/test_diabpharm.py:499: KeyError
+=========================== short test summary info ============================
+FAILED tests/test_diabpharm.py::test_quoted_field_with_escaped_quote_keeps_boundaries
+FAILED tests/test_diabpharm.py::test_stores_have_complete_address_and_coordinates
+FAILED tests/test_diabpharm.py::test_unverified_hq_address_is_not_mapped - As...
+FAILED tests/test_diabpharm.py::test_registered_everywhere - KeyError: 'diabp...
+4 failed, 22 passed in 0.52s
