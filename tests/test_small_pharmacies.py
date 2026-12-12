@@ -196,6 +196,12 @@ def test_dajkovic_renames_dated_headers_and_zero_price_row():
     the anchor date from the header, and drops the zero-price row."""
     products = csv_crawler_products(DajkovicCrawler, CAPTURES["dajkovic"][0])
     assert len(products) == 1451  # 1452 published rows minus the unnamed one
+    # The chain publishes one price per row (its unit, "kom."); the base
+    # falls back unit_price to that price when the unit column is empty, so
+    # every product's unit_price equals its price (Luna's 4th review of
+    # PR #519 claimed unit_price was missing — it is the base fallback,
+    # measured 1451/1451 equal; pinned here).
+    assert all(p.unit_price == p.price for p in products)
     # The anchor date comes from the published header, never guessed.
     assert all(p.anchor_price_date == "2026-09-10" for p in products)
     # The price header date is the publication date the chain states.
