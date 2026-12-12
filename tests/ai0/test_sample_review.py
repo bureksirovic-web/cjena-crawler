@@ -755,10 +755,52 @@ def trusted_items_for(decisions: Iterable[Mapping[str, Any]]) -> dict[str, set[s
     return out
 
 
+def trusted_artifact(items: Mapping[str, Iterable[str]]) -> tuple[str, str]:
+    """Build the TRUSTED JSONL artifact for ``items`` and return
+    ``(jsonl, digest)`` with ``digest = batch_sha256(jsonl)``.
+
+    ``packet_jsonl`` is MANDATORY for ``gate`` (Luna finding on #394,
+    head e0fb58fd): the gate recomputes ``batch_sha256(packet_jsonl)``
+    (must equal ``packet_sha256``) and derives the stratum→identity map
+    FROM the artifact (must equal ``packet_items``). This helper emits
+    exactly one ``{"stratum", "identity"}`` record per pair in ``items``
+    (identities deduplicated, matching the gate's frozenset coverage), so
+    the returned triple ``(jsonl, digest, items)`` is consistent by
+    construction and satisfies the mandatory artifact binding. Callers
+    bind the decisions they intend to COUNT to ``digest``; decisions meant
+    to void stay bound to a different (or absent) digest."""
+    lines = []
+    for stratum_key in sorted(items):
+        for identity in sorted(set(items[stratum_key])):
+            lines.append(
+                json.dumps(
+                    {"stratum": stratum_key, "identity": identity},
+                    sort_keys=True,
+                    separators=(",", ":"),
+                )
+            )
+    jsonl = "".join(line + "\n" for line in lines)
+    return jsonl, batch_sha256(jsonl)
+
+
+def bind_all(decisions: list[dict], digest: str) -> None:
+    """Bind EVERY decision's ``bound_sha256`` to ``digest`` in place.
+
+    The tightened [B25] contract requires every counted decision to be
+    bound to the trusted digest; since the artifact is now mandatory the
+    trusted digest is the artifact's own ``batch_sha256``, so tests that
+    intend every decision to stand re-bind all decisions to it."""
+    for decision in decisions:
+        decision["bound_sha256"] = digest
+
+
 def test_gate_boundary_979_percent_does_not_publish() -> None:
     """979/1000 = 97.9 % < 98 % → the stratum must NOT publish."""
-    dec = decisions_for(979, 21, digest="d" * 64)
-    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
+    dec = decisions_for(979, 21)
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
+    bind_all(dec, digest)
+    result = gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
     assert result == {}
     # The gate constant is exactly 98 % (rational, not binary float).
     assert GATE_THRESHOLD == Fraction(98, 100)
@@ -769,8 +811,11 @@ def test_gate_boundary_980_percent_publishes() -> None:
     """98/100 = 98.0 % ≥ 98 % → the stratum MUST publish. Positive
     control for the mandatory-``packet_items`` contract: with FULL
     identity coverage the gate still publishes at the boundary."""
-    dec = decisions_for(98, 2, digest="d" * 64)
-    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
+    dec = decisions_for(98, 2)
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
+    bind_all(dec, digest)
+    result = gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
     assert list(result) == ['["konzum","x"]']
     assert len(result['["konzum","x"]']) == 98
 
@@ -778,8 +823,11 @@ def test_gate_boundary_980_percent_publishes() -> None:
 def test_gate_rejected_items_never_publish() -> None:
     """A publishable stratum's output contains ONLY accepted decisions —
     the 2 rejected items are excluded."""
-    dec = decisions_for(98, 2, digest="d" * 64)
-    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
+    dec = decisions_for(98, 2)
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
+    bind_all(dec, digest)
+    result = gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
     published = result['["konzum","x"]']
     assert len(published) == 98
     assert all(d["accepted"] for d in published)
@@ -807,7 +855,10 @@ def test_gate_keeps_publishable_and_nonpublishable_strata_apart() -> None:
             "bound_sha256": "d" * 64,
         },
     ]
-    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
+    bind_all(dec, digest)
+    result = gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
     assert list(result) == ['["konzum","x"]']
 
 
@@ -826,7 +877,6 @@ def test_gate_voids_approval_when_artifact_bytes_changed() -> None:
             "stratum": '["konzum","x"]',
             "accepted": True,
             "identity": f"acc-{i}",
-            "bound_sha256": "b" * 64,  # bound to the trusted digest
         }
         for i in range(98)
     ]
@@ -839,10 +889,18 @@ def test_gate_voids_approval_when_artifact_bytes_changed() -> None:
         }
     )
     dec.append({"stratum": '["konzum","x"]', "accepted": False, "identity": "rej-1"})
+    # Build the trusted artifact from the FULL identity coverage and use
+    # its real digest as the trusted digest; bind the 98 valid accepts to
+    # it. The voided approval (bound to old bytes) and the unbound
+    # rejection stay invalidly bound.
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
+    for decision in dec[:98]:
+        decision["bound_sha256"] = digest
     # 98 valid accepts + 1 voided + 1 unbound rejection: the two
     # never-validly-reviewed items void the stratum (Luna finding on
     # #394, head 33694d9) — no publish, even at the old 98/100 count.
-    result = gate(dec, packet_sha256="b" * 64, packet_items=trusted_items_for(dec))
+    result = gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
     assert result == {}
 
 
@@ -857,7 +915,6 @@ def test_gate_voids_self_reported_digest_pair() -> None:
             "stratum": '["konzum","x"]',
             "accepted": True,
             "identity": f"acc-{i}",
-            "bound_sha256": "b" * 64,  # bound to the trusted digest
         }
         for i in range(97)
     ]
@@ -875,7 +932,6 @@ def test_gate_voids_self_reported_digest_pair() -> None:
             "stratum": '["konzum","x"]',
             "accepted": False,
             "identity": "rej-1",
-            "bound_sha256": "b" * 64,
         }
     )
     dec.append(
@@ -883,27 +939,36 @@ def test_gate_voids_self_reported_digest_pair() -> None:
             "stratum": '["konzum","x"]',
             "accepted": False,
             "identity": "rej-2",
-            "bound_sha256": "b" * 64,
         }
     )
-    # 97 valid + 1 voided self-report + 2 rejected = 97/100 < 98 % -> no publish.
+    # Build the trusted artifact from the FULL identity coverage and use
+    # its real digest; bind the 97 valid accepts and the 2 rejections to
+    # it. The self-reported decision stays bound to "a"*64 (not the
+    # trusted digest).
     items = trusted_items_for(dec)
-    assert gate(dec, packet_sha256="b" * 64, packet_items=items) == {}
+    jsonl, digest = trusted_artifact(items)
+    for idx in list(range(97)) + [98, 99]:
+        dec[idx]["bound_sha256"] = digest
+    # 97 valid + 1 voided self-report + 2 rejected = 97/100 < 98 % -> no publish.
+    assert gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl) == {}
     # Positive control: the SAME bound decision with bound == trusted
     # digest stands (98/100 = 98 % -> publishes). Every decision must be
     # bound for the stratum to be counted (Luna finding on #394, head
     # 33694d9) — the two rejections above carry the trusted binding.
-    dec[97]["bound_sha256"] = "b" * 64
-    dec[97]["artifact_sha256"] = "b" * 64
-    result = gate(dec, packet_sha256="b" * 64, packet_items=items)
+    dec[97]["bound_sha256"] = digest
+    dec[97]["artifact_sha256"] = digest
+    result = gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
     assert list(result) == ['["konzum","x"]']
     assert len(result['["konzum","x"]']) == 98
 
 
 def test_gate_bound_approval_without_trusted_digest_voids() -> None:
-    """[B25] fail-closed: a bound approval whose trusted packet digest
-    was never supplied to ``gate`` cannot be verified -> VOID (the
-    operator must pass the packet's sha256)."""
+    """[B25] fail-closed: a bound approval whose ``bound_sha256`` does not
+    match the TRUSTED packet digest cannot be verified -> VOID. With the
+    artifact now MANDATORY (Luna finding on #394, head e0fb58fd), the
+    trusted digest is always the artifact's own ``batch_sha256``; a
+    decision bound to any OTHER digest (here ``"c" * 64``) mismatches it
+    and voids its whole stratum."""
     dec = [
         {"stratum": '["s","x"]', "accepted": True, "identity": f"acc-{i}"}
         for i in range(97)
@@ -918,8 +983,12 @@ def test_gate_bound_approval_without_trusted_digest_voids() -> None:
     )
     dec.append({"stratum": '["s","x"]', "accepted": False, "identity": "rej-1"})
     dec.append({"stratum": '["s","x"]', "accepted": False, "identity": "rej-2"})
-    # no packet_sha256 -> the bound approval voids
-    assert gate(dec, packet_items=trusted_items_for(dec)) == {}
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
+    # The artifact's real digest is the trusted digest; the bound decision
+    # carries "c" * 64 (a different digest), and the rest are unbound — so
+    # every decision fails the binding check and the stratum voids.
+    assert gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl) == {}
 
 
 def test_gate_voids_unbound_approvals() -> None:
@@ -938,9 +1007,11 @@ def test_gate_voids_unbound_approvals() -> None:
         for i in range(98)
     ]
     dec.append({"stratum": '["s","x"]', "accepted": False, "identity": "rej-1"})
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
     # Under the old contract this published (98/100 = 98 %). Under the
     # tightened contract every unbound decision voids -> 0/100 -> no.
-    assert gate(dec, packet_sha256="b" * 64, packet_items=trusted_items_for(dec)) == {}
+    assert gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl) == {}
 
 
 def test_gate_publishes_when_every_decision_is_bound_to_trusted_digest() -> None:
@@ -948,12 +1019,7 @@ def test_gate_publishes_when_every_decision_is_bound_to_trusted_digest() -> None
     carrying ``bound_sha256`` == the trusted packet digest, the stratum
     publishes at exactly 98 % as before."""
     dec = [
-        {
-            "stratum": '["s","x"]',
-            "accepted": True,
-            "identity": f"acc-{i}",
-            "bound_sha256": "b" * 64,
-        }
+        {"stratum": '["s","x"]', "accepted": True, "identity": f"acc-{i}"}
         for i in range(98)
     ]
     dec.append(
@@ -961,25 +1027,37 @@ def test_gate_publishes_when_every_decision_is_bound_to_trusted_digest() -> None
             "stratum": '["s","x"]',
             "accepted": False,
             "identity": "rej-1",
-            "bound_sha256": "b" * 64,  # every decision bound — per this
-            # test's contract: an unbound rejection would void the
-            # stratum (Luna finding on #394, head 33694d9).
         }
     )
-    result = gate(dec, packet_sha256="b" * 64, packet_items=trusted_items_for(dec))
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
+    # every decision bound — per this test's contract: an unbound
+    # rejection would void the stratum (Luna finding on #394, head
+    # 33694d9).
+    bind_all(dec, digest)
+    result = gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
     assert list(result) == ['["s","x"]']
     assert len(result['["s","x"]']) == 98
 
 
-def test_gate_voids_unbound_approvals_even_without_trusted_digest() -> None:
-    """Fail-closed: no ``packet_sha256`` supplied at all -> nothing can
-    be verified as bound -> every decision voids -> nothing publishes."""
+def test_gate_artifact_without_trusted_digest_fails_closed() -> None:
+    """Fail-closed: the artifact is MANDATORY (Luna finding on #394, head
+    e0fb58fd) and the artifact alone cannot anchor the trusted digest — so
+    supplying ``packet_jsonl`` WITHOUT ``packet_sha256`` fails closed with
+    ``ValueError`` (nothing publishes). Under the old optional-artifact
+    contract this returned ``{}``; the digest is now effectively mandatory
+    whenever an artifact is present, and there is no path that publishes
+    on unbound decisions without a verified artifact."""
     dec = [
         {"stratum": '["s","x"]', "accepted": True, "identity": f"acc-{i}"}
         for i in range(98)
     ]
     dec.append({"stratum": '["s","x"]', "accepted": False, "identity": "rej-1"})
-    assert gate(dec, packet_items=trusted_items_for(dec)) == {}
+    items = trusted_items_for(dec)
+    jsonl, _digest = trusted_artifact(items)
+    # packet_jsonl supplied but NO packet_sha256 -> fail closed.
+    with pytest.raises(ValueError):
+        gate(dec, packet_items=items, packet_jsonl=jsonl)
 
 
 def test_gate_voided_decision_blocks_whole_stratum_publish() -> None:
@@ -1001,7 +1079,6 @@ def test_gate_voided_decision_blocks_whole_stratum_publish() -> None:
             "stratum": '["konzum","x"]',
             "accepted": True,
             "identity": f"acc-{i}",
-            "bound_sha256": "b" * 64,  # bound to the trusted digest
         }
         for i in range(98)
     ]
@@ -1014,7 +1091,13 @@ def test_gate_voided_decision_blocks_whole_stratum_publish() -> None:
         }
     )
     dec.append({"stratum": '["konzum","x"]', "accepted": False, "identity": "rej-1"})
-    assert gate(dec, packet_sha256="b" * 64, packet_items=trusted_items_for(dec)) == {}
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
+    # Bind the 98 valid accepts to the artifact's real trusted digest; the
+    # voided approval (old bytes) and the unbound rejection stay invalid.
+    for decision in dec[:98]:
+        decision["bound_sha256"] = digest
+    assert gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl) == {}
 
 
 def test_gate_invalid_binding_not_rescued_by_exclusion() -> None:
@@ -1031,7 +1114,6 @@ def test_gate_invalid_binding_not_rescued_by_exclusion() -> None:
             "stratum": '["s","x"]',
             "accepted": True,
             "identity": f"acc-{i}",
-            "bound_sha256": "b" * 64,
         }
         for i in range(99)
     ]
@@ -1044,10 +1126,15 @@ def test_gate_invalid_binding_not_rescued_by_exclusion() -> None:
         }
     )
     items = trusted_items_for(dec)
-    assert gate(dec, packet_sha256="b" * 64, packet_items=items) == {}
+    jsonl, digest = trusted_artifact(items)
+    # Bind the 99 valid accepts to the artifact's real trusted digest; the
+    # voided approval stays bound to old bytes.
+    for decision in dec[:99]:
+        decision["bound_sha256"] = digest
+    assert gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl) == {}
     # Positive control: re-bound to the trusted digest -> 100/100 publishes.
-    dec[-1]["bound_sha256"] = "b" * 64
-    result = gate(dec, packet_sha256="b" * 64, packet_items=items)
+    dec[-1]["bound_sha256"] = digest
+    result = gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
     assert list(result) == ['["s","x"]']
     assert len(result['["s","x"]']) == 100
 
@@ -1064,16 +1151,20 @@ def test_gate_unbound_rejection_blocks_stratum_publish() -> None:
             "stratum": '["s","x"]',
             "accepted": True,
             "identity": f"acc-{i}",
-            "bound_sha256": "b" * 64,
         }
         for i in range(99)
     ]
     dec.append({"stratum": '["s","x"]', "accepted": False, "identity": "rej-1"})
     items = trusted_items_for(dec)
-    assert gate(dec, packet_sha256="b" * 64, packet_items=items) == {}
+    jsonl, digest = trusted_artifact(items)
+    # Bind the 99 valid accepts to the artifact's real trusted digest; the
+    # rejection stays unbound.
+    for decision in dec[:99]:
+        decision["bound_sha256"] = digest
+    assert gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl) == {}
     # A bound rejection is a VALID negative review — it does not void.
-    dec[-1]["bound_sha256"] = "b" * 64
-    result = gate(dec, packet_sha256="b" * 64, packet_items=items)
+    dec[-1]["bound_sha256"] = digest
+    result = gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
     assert list(result) == ['["s","x"]']
     assert len(result['["s","x"]']) == 99
 
@@ -1088,7 +1179,6 @@ def test_gate_strips_unapproved_fields_from_published_decisions() -> None:
             "stratum": '["s","x"]',
             "accepted": True,
             "identity": f"a-{i}",
-            "bound_sha256": "d" * 64,
             "notes": "odličan proizvod, preporučamo",  # free text — banned
             "reviewer": "luna",  # unapproved extra field
         }
@@ -1099,11 +1189,13 @@ def test_gate_strips_unapproved_fields_from_published_decisions() -> None:
             "stratum": '["s","x"]',
             "accepted": False,
             "identity": f"r-{i}",
-            "bound_sha256": "d" * 64,
         }
         for i in range(2)
     ]
-    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
+    bind_all(dec, digest)
+    result = gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
     published = result['["s","x"]'][0]
     assert set(published) == {"stratum", "identity", "accepted", "bound_sha256"}
     assert "odličan" not in json.dumps(published, ensure_ascii=False)
@@ -1119,7 +1211,6 @@ def test_gate_projects_a_decision_proposal_through_the_closed_allowlist() -> Non
             "stratum": '["s","x"]',
             "accepted": True,
             "identity": f"a-{i}",
-            "bound_sha256": "d" * 64,
             "proposal": {
                 "product_kind": "dairy",
                 "staple_bucket_tag": "milk",
@@ -1134,11 +1225,13 @@ def test_gate_projects_a_decision_proposal_through_the_closed_allowlist() -> Non
             "stratum": '["s","x"]',
             "accepted": False,
             "identity": f"r-{i}",
-            "bound_sha256": "d" * 64,
         }
         for i in range(2)
     ]
-    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
+    bind_all(dec, digest)
+    result = gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
     published = result['["s","x"]'][0]
     assert set(published) == {
         "stratum",
@@ -1195,7 +1288,12 @@ def test_branch_field_removal_keeps_packets_and_gate_validating() -> None:
             "proposal": proposal,
         }
     ]
-    result = gate(dec, packet_sha256=packet.sha256, packet_items=trusted_items_for(dec))
+    result = gate(
+        dec,
+        packet_sha256=packet.sha256,
+        packet_items=trusted_items_for(dec),
+        packet_jsonl=packet.jsonl,
+    )
     assert list(result) == [record["stratum"]]
     published = result[record["stratum"]][0]
     pub = published["publishable"]
@@ -1216,12 +1314,15 @@ def test_gate_rejects_malformed_decision_proposal() -> None:
             "proposal": "tekst",
         }
     ]
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
     with pytest.raises(ValueError):
-        gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
+        gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
 
 
 def test_gate_empty_input_publishes_nothing() -> None:
-    assert gate([], packet_items={}) == {}
+    jsonl, digest = trusted_artifact({})
+    assert gate([], packet_sha256=digest, packet_items={}, packet_jsonl=jsonl) == {}
 
 
 def test_gate_rejects_duplicate_item_identity() -> None:
@@ -1240,24 +1341,32 @@ def test_gate_rejects_duplicate_item_identity() -> None:
         for i in range(47)
     ]
     dec.append({"stratum": '["s","x"]', "accepted": False, "identity": "rej-1"})
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
     # Naive count would be 49/50 = 98 % -> publish. With distinct-item
     # checking: ValueError (duplicate identity), never a publish.
     with pytest.raises(ValueError):
-        gate(dec, packet_items=trusted_items_for(dec))
+        gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
 
 
 def test_gate_requires_item_identity_on_every_decision() -> None:
     """A decision without an item identity cannot be checked for
     distinctness — fail-closed: ValueError, never a silent count."""
+    items = {'["s","x"]': {"a-1"}}
+    jsonl, digest = trusted_artifact(items)
     with pytest.raises(ValueError):
         gate(
             [{"stratum": '["s","x"]', "accepted": True}],
-            packet_items={'["s","x"]': {"a-1"}},
+            packet_sha256=digest,
+            packet_items=items,
+            packet_jsonl=jsonl,
         )
     with pytest.raises(ValueError):
         gate(
             [{"stratum": '["s","x"]', "accepted": True, "identity": "  "}],
-            packet_items={'["s","x"]': {"a-1"}},
+            packet_sha256=digest,
+            packet_items=items,
+            packet_jsonl=jsonl,
         )
 
 
@@ -1270,16 +1379,17 @@ def test_gate_duplicate_across_strata_is_allowed() -> None:
             "stratum": '["a","x"]',
             "accepted": True,
             "identity": "shared",
-            "bound_sha256": "d" * 64,
         },
         {
             "stratum": '["b","y"]',
             "accepted": True,
             "identity": "shared",
-            "bound_sha256": "d" * 64,
         },
     ]
-    result = gate(dec, packet_sha256="d" * 64, packet_items=trusted_items_for(dec))
+    items = trusted_items_for(dec)
+    jsonl, digest = trusted_artifact(items)
+    bind_all(dec, digest)
+    result = gate(dec, packet_sha256=digest, packet_items=items, packet_jsonl=jsonl)
     assert list(result) == ['["a","x"]', '["b","y"]']
     assert all(len(v) == 1 for v in result.values())
 
@@ -1293,19 +1403,21 @@ def test_gate_partial_decisions_do_not_publish() -> None:
     trusted packet's stratum→identity map passed in, a stratum whose
     decisions do not cover EVERY packet item must NOT publish
     (fail-closed), whatever the rate of the partial set is."""
-    trusted = "d" * 64
     packet_items = {
         '["konzum","mliječni proizvodi"]': {f"key-{i:04d}" for i in range(100)}
     }
+    jsonl, digest = trusted_artifact(packet_items)
     decisions = [
         {
             "stratum": '["konzum","mliječni proizvodi"]',
             "accepted": True,
             "identity": "key-0000",
-            "bound_sha256": trusted,
+            "bound_sha256": digest,
         }
     ]
-    result = gate(decisions, packet_sha256=trusted, packet_items=packet_items)
+    result = gate(
+        decisions, packet_sha256=digest, packet_items=packet_items, packet_jsonl=jsonl
+    )
     assert result == {}
 
 
@@ -1313,8 +1425,8 @@ def test_gate_publishes_when_decisions_cover_every_packet_item() -> None:
     """Positive control: when the decisions cover EXACTLY the trusted
     packet's items and ≥98 % are accepted, the stratum publishes (the
     coverage check must not blanket-block)."""
-    trusted = "d" * 64
     packet_items = {'["konzum","x"]': {f"item-{i}" for i in range(100)}}
+    jsonl, digest = trusted_artifact(packet_items)
     decisions = [
         {"stratum": '["konzum","x"]', "accepted": True, "identity": f"item-{i}"}
         for i in range(98)
@@ -1324,8 +1436,10 @@ def test_gate_publishes_when_decisions_cover_every_packet_item() -> None:
         for i in range(98, 100)
     ]
     for decision in decisions:
-        decision["bound_sha256"] = trusted
-    result = gate(decisions, packet_sha256=trusted, packet_items=packet_items)
+        decision["bound_sha256"] = digest
+    result = gate(
+        decisions, packet_sha256=digest, packet_items=packet_items, packet_jsonl=jsonl
+    )
     assert list(result) == ['["konzum","x"]']
     assert len(result['["konzum","x"]']) == 98
 
@@ -1334,8 +1448,8 @@ def test_gate_stratum_with_identity_outside_packet_does_not_publish() -> None:
     """The match is EXACT: a decision for an identity the trusted packet
     does not carry (or a stratum missing from the map) fails closed —
     the stratum does not publish."""
-    trusted = "d" * 64
     packet_items = {'["konzum","x"]': {f"item-{i}" for i in range(100)}}
+    jsonl, digest = trusted_artifact(packet_items)
     decisions = [
         {"stratum": '["konzum","x"]', "accepted": True, "identity": f"item-{i}"}
         for i in range(99)
@@ -1345,8 +1459,10 @@ def test_gate_stratum_with_identity_outside_packet_does_not_publish() -> None:
         {"stratum": '["konzum","x"]', "accepted": True, "identity": "ghost-item"}
     )
     for decision in decisions:
-        decision["bound_sha256"] = trusted
-    result = gate(decisions, packet_sha256=trusted, packet_items=packet_items)
+        decision["bound_sha256"] = digest
+    result = gate(
+        decisions, packet_sha256=digest, packet_items=packet_items, packet_jsonl=jsonl
+    )
     assert result == {}
     # And a stratum absent from the trusted map never publishes.
     dec2 = [
@@ -1354,45 +1470,64 @@ def test_gate_stratum_with_identity_outside_packet_does_not_publish() -> None:
             "stratum": '["other","y"]',
             "accepted": True,
             "identity": "item-0",
-            "bound_sha256": trusted,
+            "bound_sha256": digest,
         }
     ]
-    assert gate(dec2, packet_sha256=trusted, packet_items=packet_items) == {}
+    assert (
+        gate(dec2, packet_sha256=digest, packet_items=packet_items, packet_jsonl=jsonl)
+        == {}
+    )
 
 
 def test_gate_malformed_packet_items_fails_closed() -> None:
     """The trusted stratum→identity map itself is validated fail-closed:
     a non-mapping, a non-string stratum key, a non-iterable identity
-    collection or a non-string/blank identity raises ValueError."""
-    trusted = "d" * 64
+    collection or a non-string/blank identity raises ValueError. The map
+    shape is checked BEFORE the artifact binding, so a consistent
+    (here empty) artifact is supplied alongside each malformed map."""
+    jsonl, digest = trusted_artifact({})
     dec = [
         {
             "stratum": '["s","x"]',
             "accepted": True,
             "identity": "item-0",
-            "bound_sha256": trusted,
+            "bound_sha256": digest,
         }
     ]
     with pytest.raises(ValueError):
         gate(
             dec,
-            packet_sha256=trusted,
+            packet_sha256=digest,
             packet_items=cast(Mapping[str, Iterable[str]], ['["s","x"]']),
+            packet_jsonl=jsonl,
         )
     with pytest.raises(ValueError):
-        gate(dec, packet_sha256=trusted, packet_items={"": {"item-0"}})
-    with pytest.raises(ValueError):
-        gate(dec, packet_sha256=trusted, packet_items={'["s","x"]': "item-0"})
+        gate(
+            dec, packet_sha256=digest, packet_items={"": {"item-0"}}, packet_jsonl=jsonl
+        )
     with pytest.raises(ValueError):
         gate(
             dec,
-            packet_sha256=trusted,
+            packet_sha256=digest,
+            packet_items={'["s","x"]': "item-0"},
+            packet_jsonl=jsonl,
+        )
+    with pytest.raises(ValueError):
+        gate(
+            dec,
+            packet_sha256=digest,
             packet_items=cast(
                 Mapping[str, Iterable[str]], {'["s","x"]': {"item-0", 42}}
             ),
+            packet_jsonl=jsonl,
         )
     with pytest.raises(ValueError):
-        gate(dec, packet_sha256=trusted, packet_items={'["s","x"]': {"  "}})
+        gate(
+            dec,
+            packet_sha256=digest,
+            packet_items={'["s","x"]': {"  "}},
+            packet_jsonl=jsonl,
+        )
 
 
 def test_gate_without_packet_items_fails_closed() -> None:
@@ -1402,9 +1537,60 @@ def test_gate_without_packet_items_fails_closed() -> None:
     exact identity coverage of the trusted packet. ``packet_items`` is
     now MANDATORY: a call that omits it must fail closed (the missing
     required argument — never a publishable stratum), and an explicit
-    ``None`` must fail closed too (ValueError — nothing publishes)."""
-    trusted = "d" * 64
+    ``None`` must fail closed too (ValueError — nothing publishes).
+    Since head e0fb58fd the artifact is mandatory as well, so both calls
+    below supply ``packet_jsonl`` (and the trusted digest) — the failure
+    under test is the missing/None ``packet_items``, not the artifact."""
+    items = {'["konzum","x"]': {"acc-0"}}
+    jsonl, digest = trusted_artifact(items)
     # A single bound acceptance: under the old contract this published.
+    dec = [
+        {
+            "stratum": '["konzum","x"]',
+            "accepted": True,
+            "identity": "acc-0",
+            "bound_sha256": digest,
+        }
+    ]
+    # Omitted entirely -> the call itself fails closed (TypeError: the
+    # mandatory argument is missing); a stratum can never publish
+    # without the trusted packet's identity coverage. The omission is
+    # deliberate — the type error IS the pinned contract — so the call
+    # is cast away from the type checker on purpose.
+    gate_untyped = cast(Any, gate)
+    with pytest.raises(TypeError):
+        gate_untyped(dec, packet_sha256=digest, packet_jsonl=jsonl)
+    # Explicitly None -> fail closed (ValueError), nothing publishes.
+    # The None is deliberate too (a caller may hold no map); it is cast
+    # away from the type checker on purpose.
+    with pytest.raises(ValueError):
+        gate(
+            dec,
+            packet_sha256=digest,
+            packet_items=cast(Mapping[str, Iterable[str]], None),
+            packet_jsonl=jsonl,
+        )
+
+
+def test_gate_without_packet_jsonl_fails_closed() -> None:
+    """Luna finding on #394 (head e0fb58fd): ``packet_jsonl`` was
+    OPTIONAL, so ``gate`` could only TRUST the caller-supplied
+    ``packet_items`` stratum→identity map (shape-validated, exact-match
+    enforced) but never VERIFY it against a real artifact. A caller could
+    omit ``packet_jsonl``, supply a minimal one-item map plus one matching
+    accepted decision, and ``gate()`` would publish that stratum even
+    though the REAL packet carries more unreviewed items. ``packet_jsonl``
+    is now MANDATORY: the artifact must be supplied and its digest and
+    identity map verified before publishing. A call that omits it fails
+    closed (the missing required argument — never a publishable stratum),
+    and an explicit ``None`` fails closed too (ValueError — nothing
+    publishes). This is the RED-FIRST pin for the artifact-required
+    contract: against a head where ``packet_jsonl`` is still optional the
+    omitted call would publish (no TypeError) and this test fails."""
+    trusted = "d" * 64
+    # A single bound acceptance with a one-item map: under the old
+    # (optional-artifact) contract this published on UNVERIFIED trust —
+    # exactly the gap Luna flagged.
     dec = [
         {
             "stratum": '["konzum","x"]',
@@ -1415,20 +1601,25 @@ def test_gate_without_packet_items_fails_closed() -> None:
     ]
     # Omitted entirely -> the call itself fails closed (TypeError: the
     # mandatory argument is missing); a stratum can never publish
-    # without the trusted packet's identity coverage. The omission is
-    # deliberate — the type error IS the pinned contract — so the call
-    # is cast away from the type checker on purpose.
+    # without the artifact's verification. The omission is deliberate —
+    # the type error IS the pinned contract — so the call is cast away
+    # from the type checker on purpose.
     gate_untyped = cast(Any, gate)
     with pytest.raises(TypeError):
-        gate_untyped(dec, packet_sha256=trusted)
+        gate_untyped(
+            dec,
+            packet_sha256=trusted,
+            packet_items={'["konzum","x"]': {"acc-0"}},
+        )
     # Explicitly None -> fail closed (ValueError), nothing publishes.
-    # The None is deliberate too (a caller may hold no map); it is cast
-    # away from the type checker on purpose.
+    # The None is deliberate too (a caller may hold no artifact); it is
+    # cast away from the type checker on purpose.
     with pytest.raises(ValueError):
         gate(
             dec,
             packet_sha256=trusted,
-            packet_items=cast(Mapping[str, Iterable[str]], None),
+            packet_items={'["konzum","x"]': {"acc-0"}},
+            packet_jsonl=cast(str, None),
         )
 
 
@@ -1439,12 +1630,14 @@ def test_gate_binds_packet_items_to_the_packet_artifact() -> None:
     plus one matching accepted decision, and the gate would publish the
     stratum even though the real packet (the artifact the digest names)
     carries more items (reproduced on 88640c2: a 4-item packet published
-    from 1-of-4 reviewed items). With the optional ``packet_jsonl``
-    supplied, the gate BINDS the map to the artifact: it re-hashes the
-    JSONL (must equal ``packet_sha256``) and derives the expected
-    stratum→identity map from the artifact itself — a caller map that
-    does not match the artifact fails closed (``ValueError``), so a
-    stratum can never publish on coverage the artifact does not carry."""
+    from 1-of-4 reviewed items). The gate BINDS the map to the artifact:
+    it re-hashes the JSONL (must equal ``packet_sha256``) and derives the
+    expected stratum→identity map from the artifact itself — a caller map
+    that does not match the artifact fails closed (``ValueError``), so a
+    stratum can never publish on coverage the artifact does not carry.
+    Since head e0fb58fd the artifact is MANDATORY (Luna finding): the
+    omitted-artifact path that once trusted the caller's map unverified
+    now fails closed at the signature (``TypeError``)."""
     packet = make_packet(stratum(4), rate=1.0, seed=7)
     records = [json.loads(line) for line in packet.jsonl.splitlines()]
     assert len(records) == 4, "fixture: the real packet must carry 4 items"
@@ -1460,12 +1653,16 @@ def test_gate_binds_packet_items_to_the_packet_artifact() -> None:
         }
     ]
     one_item_map = {st: {one}}
-    # LEGACY trust (no artifact supplied): the gate TRUSTS the caller's
-    # one-item map and publishes the stratum — the finding: the real
-    # packet carries 4 items, 3 of them never reviewed. Documented
-    # trust model; supply ``packet_jsonl`` to bind the map instead.
-    legacy = gate(dec, packet_sha256=packet.sha256, packet_items=one_item_map)
-    assert list(legacy) == [st]
+    # NO artifact supplied -> the call fails closed at the signature
+    # (TypeError: the mandatory argument is missing). Under the old
+    # (optional-artifact) contract this TRUSTED the caller's one-item map
+    # and published the stratum — the finding: the real packet carries 4
+    # items, 3 of them never reviewed. The omission is deliberate — the
+    # type error IS the pinned contract — so the call is cast away from
+    # the type checker on purpose.
+    gate_untyped = cast(Any, gate)
+    with pytest.raises(TypeError):
+        gate_untyped(dec, packet_sha256=packet.sha256, packet_items=one_item_map)
     # BOUND: with the artifact supplied, the one-item map does not match
     # the artifact's own coverage — fail closed, never publish.
     with pytest.raises(ValueError):
@@ -1503,7 +1700,7 @@ def test_gate_binds_packet_items_to_the_packet_artifact() -> None:
             dec,
             packet_sha256=packet.sha256,
             packet_items=one_item_map,
-            packet_jsonl=cast(str | None, 42),
+            packet_jsonl=cast(str, 42),
         )
     # Malformed artifact line (digest valid, JSON not) fails closed.
     bad_jsonl = "not-json\n"
