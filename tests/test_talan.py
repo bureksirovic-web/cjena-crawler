@@ -429,6 +429,49 @@ def test_robots_5xx_fails_closed(monkeypatch):
     assert crawler.blocked
 
 
+def test_robots_403_blocks_the_chain(monkeypatch):
+    """A 403 on robots.txt is an upstream refusal (the base block rule,
+    BLOCKED_STATUS), not a "no rules" 4xx: it fails closed with
+    CrawlerBlocked and the index request is never made. Pins the 403
+    branch of _ensure_robots (Luna finding, PR #466): before the fix a
+    403 entered the <500 allow-all branch and crawling proceeded
+    despite the refusal."""
+    crawler = TalanCrawler()
+    crawler.REQUEST_DELAY = 0.0
+    fetched: list[str] = []
+
+    def fake_get(url, **kw):
+        fetched.append(url)
+        if url.endswith("/robots.txt"):
+            return resp(403)
+        return resp(200, "<html>ok</html>")
+
+    monkeypatch.setattr(crawler.client, "get", fake_get)
+
+    # The base lifts the 403 status error up to _ensure_robots' handler
+    # (the same simulation the 5xx test above uses): the handler must
+    # treat it as blocked, not allow-all.
+    err = httpx.HTTPStatusError(
+        "Forbidden",
+        request=httpx.Request("GET", "https://ljekarnatalan.hr/robots.txt"),
+        response=resp(403),
+    )
+    real_with_retry = crawler._with_retry
+
+    def robots_403(url, send, attempts=None):
+        if url.endswith("/robots.txt"):
+            raise err
+        return real_with_retry(url, send, attempts)
+
+    monkeypatch.setattr(crawler, "_with_retry", robots_403)
+
+    with pytest.raises(CrawlerBlocked, match="robots"):
+        crawler.fetch_text(TalanCrawler.INDEX_URL)
+    assert crawler.blocked
+    # The index was never fetched: the 403 failed closed before it.
+    assert TalanCrawler.INDEX_URL not in fetched
+
+
 def test_talan_registered_everywhere():
     """The chain is registered in every registry the completeness tests
     check: CRAWLERS, daily EXPECTED, display names, categories."""

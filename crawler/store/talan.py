@@ -153,8 +153,9 @@ class TalanCrawler(BaseCrawler):
 
         Raises:
             CrawlerBlocked: The host's robots.txt disallows the URL, or a
-                robots.txt fetch failed closed (locator pattern: 429/5xx/
-                network failures disallow everything; 4xx allow everything).
+                robots.txt fetch failed closed (locator pattern: 403/429/
+                5xx/network failures disallow everything; other 4xx allow
+                everything).
         """
         self._ensure_robots(url)
         if not self._robots_allow(url):
@@ -168,10 +169,13 @@ class TalanCrawler(BaseCrawler):
         """Fetch and parse robots.txt for this host once; cache the result.
 
         Failure modes are handled asymmetrically, per RFC 9309 and the
-        locator pattern: a 404 (or any 4xx except 429) means no rules and
-        allows everything; 429/5xx/network failures fail closed, so a
-        transient outage never turns into allow-all scraping. A 403 on
-        robots.txt propagates as CrawlerBlocked (the base block rule).
+        locator pattern: a 404 (or any 4xx except 403 and 429) means no
+        rules and allows everything; 403/429/5xx/network failures fail
+        closed, so a transient outage never turns into allow-all scraping.
+        A 403 on robots.txt is an upstream refusal (the base block rule,
+        BLOCKED_STATUS), not a "no rules" 4xx: it fails closed like the
+        429/5xx branch, and the disallow-all parser makes fetch_text
+        raise CrawlerBlocked without fetching the URL.
         """
         parts = urlparse(url)
         host = parts.netloc
@@ -196,7 +200,10 @@ class TalanCrawler(BaseCrawler):
             resp = self._with_retry(robots_url, send)
         except httpx.HTTPStatusError as err:
             status = err.response.status_code
-            if status < 500 and status != 429:
+            # 403 is in the fail-closed set (Luna finding, PR #466): the
+            # base block rule treats it as a refusal, so it joins 429/5xx
+            # here instead of the allow-all 4xx branch.
+            if status < 500 and status not in (403, 429):
                 logger.info(
                     f"{self.CHAIN}: robots.txt returned HTTP {status}; allowing all"
                 )
