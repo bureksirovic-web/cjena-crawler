@@ -70,10 +70,13 @@ pin them into the brand card (Barcaffe MAXI 600 g is a chip of the barcaffe
 card, Franck Crema 175/250 g is one card). Adding a token splits a card, so
 a token ships only with a test pinning the split.
 
-Rows with no resolved brand (NO BRAND placeholders) never group; rows with no
-leaf still group by brand (an unassigned row with a real brand is never
-dropped). Only groups with 2+ members are returned — a single row is already
-a card. Group order follows the first member's rank in ``products``.
+Rows with no resolved brand (NO BRAND placeholders) never group, and neither
+do rows with no resolved leaf (Luna finding on PR #426: brand-only grouping
+presented unrelated no-leaf products — e.g. multiple SONAX "Sprej kava"
+sprays — as one pack-size card; unclassified rows stay in ``products`` and
+simply form no card). Only groups with 2+ members are returned — a single
+row is already a card. Group order follows the first member's rank in
+``products``.
 """
 
 from __future__ import annotations
@@ -197,8 +200,9 @@ def classify_kava_leaf(
     when the product's own name does not carry one ("KAVA BARCAFFE BIJE. KAVA
     160 g" is listed by its chains as "KAVA PERFETTO LATTE DG ..." / "KAVA
     KAPS CAFFE LATTE ... PERFETTO DG"). Non-kava rows (soup, SONAX spray,
-    laundry pods) return None; they are still eligible for grouping by brand
-    (never dropped when they carry a brand).
+    laundry pods) return None; ``group_search_cards`` skips them (Luna
+    finding on PR #426 — brand alone cannot confirm two rows are the same
+    product), and they stay in ``products`` (never dropped).
     """
     folded = _fold(name)
     if not folded and not chains:
@@ -389,9 +393,11 @@ def _is_wholesale(folded_name: str) -> bool:
 def group_search_cards(products: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Group search product rows by (leaf, brand, variant, unit family, wholesale).
 
-    Read-only presentation view: ``products`` is never mutated. Only groups with
-    at least two members are returned (a single row is already a card). Group
-    order follows the first member's rank in ``products``; ``sizes`` are the
+    Read-only presentation view: ``products`` is never mutated. Rows with no
+    resolved leaf never group (Luna finding on PR #426): unclassified rows
+    stay in ``products`` and form no card. Only groups with at least two
+    members are returned (a single row is already a card). Group order
+    follows the first member's rank in ``products``; ``sizes`` are the
     distinct, ascending ``base_quantity`` values of the member rows, collected
     per member while building each bucket (never re-derived by matching EANs
     against all of ``products``, which would leak sizes across groups when rows
@@ -402,6 +408,16 @@ def group_search_cards(products: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return []
     buckets: dict[tuple[Any, ...], dict[str, Any]] = {}
     for index, product in enumerate(products):
+        leaf = classify_kava_leaf(
+            product.get("name"), product.get("unit"), product.get("chains")
+        )
+        if leaf is None:
+            # UNCLASSIFIED rows never group (Luna finding on PR #426): with no
+            # resolved leaf, grouping by brand alone would present unrelated
+            # products (e.g. multiple SONAX "Sprej kava" sprays) as one
+            # pack-size card. They stay in ``products`` — grouping is
+            # additive — and simply form no card.
+            continue
         brand, candidates = _resolve_brand(product)
         if brand is None:
             # NO BRAND rows never group (rule 5: never guess); they stay in
@@ -409,9 +425,7 @@ def group_search_cards(products: list[dict[str, Any]]) -> list[dict[str, Any]]:
             continue
         folded_name = _fold(product.get("name"))
         key = (
-            classify_kava_leaf(
-                product.get("name"), product.get("unit"), product.get("chains")
-            ),
+            leaf,
             brand,
             _variant_of(folded_name),
             _unit_family(product.get("unit")),

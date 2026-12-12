@@ -557,9 +557,15 @@ def test_direct_brand_matching_chains_has_no_false_conflict():
     assert groups[0]["brand_candidates"] == ["alpha"]
 
 
-def test_unassigned_products_group_by_brand_variant_never_dropped():
-    # Two identical unassigned rows (leaf None, e.g. a non-kava household
-    # item sold under a real brand) must still group — never dropped.
+def test_unassigned_products_form_no_card_but_stay_in_products():
+    # Luna finding (PR #426): unclassified rows (leaf None) are skipped when
+    # building groups — the pre-fix behaviour pinned here grouped two no-leaf
+    # rows by brand into one pack-size card, exactly the defect Luna found
+    # (unrelated products presented as one card). The rows are never DROPPED
+    # (``products`` is the authoritative list; grouping is additive/read-
+    # only): they simply form no card. This covers the no-"kava"-token route
+    # to leaf=None ("SPREJ ZA CIVILE" carries no kava token at all; the SONAX
+    # "Sprej kava" scent route is pinned by test_leaf_none_rows_never_form_a_card).
     rows = [
         _row(
             "a",
@@ -576,11 +582,47 @@ def test_unassigned_products_group_by_brand_variant_never_dropped():
             chain_brands=(("x", "SONAX"),),
         ),
     ]
+    before = copy.deepcopy(rows)
     groups = group_search_cards(rows)
-    assert len(groups) == 1
-    assert groups[0]["leaf"] is None
-    assert groups[0]["brand"] == "sonax"
-    assert groups[0]["members"] == ["a", "b"]
+    assert groups == []
+    assert rows == before  # never dropped: the input list is untouched
+
+
+def test_leaf_none_rows_never_form_a_card():
+    # Luna finding (PR #426, sha a5a94b2b): rows with leaf=None still grouped
+    # by brand, unit and variant, so unrelated products could be presented as
+    # one pack-size card — the finding's example: multiple SONAX "Sprej kava"
+    # products. Chosen fix (option 1 of the finding's two): unclassified rows
+    # are SKIPPED when building groups — no resolved leaf, no card. The rows
+    # stay in ``products`` (authoritative, never mutated); the PR body's final
+    # coverage is "2 no-leaf (soup, SONAX spray)", i.e. neither no-leaf row
+    # ever appears in ``groups``.
+    spray_300 = _row(
+        "sonax-300",
+        "SONAX Sprej kava 300ml",
+        unit="L",
+        base_quantity=0.3,
+        chain_brands=(("kaufland", "SONAX"),),
+    )
+    spray_500 = _row(
+        "sonax-500",
+        "SONAX Sprej kava 500ml",
+        unit="L",
+        base_quantity=0.5,
+        chain_brands=(("kaufland", "SONAX"),),
+    )
+    # Both rows are unclassified: the fixture attests this exact name -> None
+    # (the scent tokens sonax/sprej suppress the leaf even with "kava" present).
+    assert (
+        classify_kava_leaf(spray_300["name"], spray_300["unit"], spray_300["chains"])
+        is None
+    )
+    assert (
+        classify_kava_leaf(spray_500["name"], spray_500["unit"], spray_500["chains"])
+        is None
+    )
+    groups = group_search_cards([spray_300, spray_500])
+    assert groups == []
 
 
 def test_shared_ean_does_not_leak_sizes_across_groups():
