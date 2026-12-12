@@ -57,3 +57,15 @@ eaf93bed19afccdfdd269161c692b5343743e0c0:evidence/adapter-hocu-knjigu/cjenici_in
 # the checked-out tree. Keep this commit- and line-scoped so any new match
 # remains a CI failure.
 1bf930c628bc67ab26898fddd2b76b0a726c09dd:tests/crawler/store/test_bakmaz.py:generic-api-key:127
+
+# Verified false positive (2026-12-12, PR #470 / Ljekarna Rijeka adapter): the
+# generic-api-key rule matches a Google reCAPTCHA v2 sitekey captured verbatim
+# in saved snapshots of ljekarna-rijeka.hr's public price-list pages
+# (evidence committed in 4072684). A sitekey ships in every visitor's browser
+# by design (public client-side widget key, not a credential): it identifies
+# the site to Google's reCAPTCHA service and can only trigger a challenge — it
+# cannot read data or authenticate. Same shape as the InstrumentationKey
+# precedent above. Keep these commit- and line-scoped so any new match remains
+# a CI failure.
+4072684b70df22b9dc0ec8775c8df1ff24a65bb3:evidence/ljekarna-rijeka/index.html:generic-api-key:3050
+4072684b70df22b9dc0ec8775c8df1ff24a65bb3:evidence/ljekarna-rijeka/archive-cjenici.html:generic-api-key:2974
