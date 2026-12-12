@@ -728,3 +728,61 @@ def test_inc_and_malformed_groups_rejected(tmp_path: Path) -> None:
     write_and_load(lambda doc: mutate_pivo_bez(doc, [[]]))
     # group containing a non-string
     write_and_load(lambda doc: mutate_pivo_bez(doc, [["pivo", 0]]))
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX verdict on PR #414 head 47fc789 (issue #403, CAT-1): cat litter
+# ("posip za macke") was an `inc` phrase of ljub.macke (cat FOOD), so litter
+# shipped with the wrong product type. Orchestrator probes on 47fc789:
+#   classify_name('POSIP ZA MACKE') -> ljub.macke   (WRONG)
+#   classify_name('HRANA ZA MACKE') -> ljub.macke   (correct, must not regress)
+#   classify_name('POSIP ZA PSE')   -> zac.pecenje  (latent, same defect class)
+#   classify_name('CAT LITTER')     -> ostalo       (residue bucket)
+# Fix decision: reuse the EXISTING non-food pet-supplies leaf ljub.ostalo
+# ("Ostalo za ljubimce", parent ljubimci, unit kom, flags [non_food]) — no
+# new leaf, no new Croatian display string, leaf count stays 135. The litter
+# phrases move to ljub.ostalo's inc; longest-match-wins then beats the bare
+# "posip" on zac.pecenje, fixing cat AND dog litter consistently. Red-first:
+# these pins were written FIRST and confirmed RED against 47fc789
+# (evidence/cat1-taxonomy/pytest-red-luna-litter-47fc789.txt), then GREEN.
+# ---------------------------------------------------------------------------
+
+
+def test_cat_litter_is_not_cat_food() -> None:
+    # Finding: "posip za macke" (cat litter) must not classify as ljub.macke
+    # (cat food). New target: ljub.ostalo (other pet supplies, non_food).
+    assert tx.classify_name("POSIP ZA MACKE") != "ljub.macke"
+    assert tx.classify_name("POSIP ZA MACKE") == "ljub.ostalo"
+    assert tx.classify_name("posip za macke") == "ljub.ostalo"
+
+
+def test_cat_food_does_not_regress() -> None:
+    # Do NOT regress genuine cat food: "hrana za macke" stays ljub.macke.
+    assert tx.classify_name("HRANA ZA MACKE") == "ljub.macke"
+
+
+def test_dog_litter_is_not_baking_supplies() -> None:
+    # Latent same-class defect: "posip za pse" (dog litter) hit zac.pecenje
+    # via the bare "posip" inc. Same fix: ljub.ostalo.
+    assert tx.classify_name("POSIP ZA PSE") != "zac.pecenje"
+    assert tx.classify_name("POSIP ZA PSE") == "ljub.ostalo"
+
+
+def test_english_cat_litter_lands_in_pet_supplies() -> None:
+    # English "CAT LITTER" was residue (ostalo); it is a pet supply, so it
+    # lands in ljub.ostalo like its Croatian counterparts.
+    assert tx.classify_name("CAT LITTER") == "ljub.ostalo"
+
+
+def test_litter_phrases_live_in_ljub_ostalo_not_ljub_macke() -> None:
+    # Data pin (mirrors the bare-"pivo" pin style): the litter phrases are
+    # inc of ljub.ostalo and NOT of ljub.macke.
+    macke = get_leaf("ljub.macke")
+    ostalo = get_leaf("ljub.ostalo")
+    assert macke is not None and ostalo is not None
+    assert "posip za macke" not in macke.inc
+    assert "posip za macke" in ostalo.inc
+    assert "posip za pse" in ostalo.inc
+    assert "cat litter" in ostalo.inc
+    # The catch-all residue bucket stays untouched by this fix.
+    assert tx.classify_name("NEPOSTOJECI PROIZVOD XYZ") == "ostalo"

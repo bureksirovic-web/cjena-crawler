@@ -207,8 +207,13 @@ leaves:
   - {id: kuc.ostalo, name: Ostale kućanske potrepštine, parent: kucanstvo, unit: kom, flags: [non_food], inc: [svijece, cacakalice, upaljac, sibice, vrecice, tanjuri jednokratni, case jednokratne], exc: []}
   # --- Kućni ljubimci (non_food for human intents)
   - {id: ljub.psi, name: Hrana za pse, parent: ljubimci, unit: kg, flags: [non_food], inc: [hrana za pse, pas hrana, pedigree, dog food, pseci], exc: []}
-  - {id: ljub.macke, name: Hrana za mačke, parent: ljubimci, unit: kg, flags: [non_food], inc: [hrana za macke, macja hrana, whiskas, felix, cat food, posip za macke], exc: []}
-  - {id: ljub.ostalo, name: Ostalo za ljubimce, parent: ljubimci, unit: kom, flags: [non_food], inc: [hrana za ptice, hrana za ribice, glodavce, igracka za psa], exc: []}
+  - {id: ljub.macke, name: Hrana za mačke, parent: ljubimci, unit: kg, flags: [non_food], inc: [hrana za macke, macja hrana, whiskas, felix, cat food], exc: []}
+  # Luna FIX, PR #414 head 47fc789 (issue #403): cat litter is a pet SUPPLY,
+  # not cat food — "posip za macke" left ljub.macke's inc and lands here with
+  # dog litter ("posip za pse") and English "cat litter". Longest-match-wins
+  # beats the bare "posip" on zac.pecenje (baking), so litter no longer
+  # misroutes to baking supplies either. No new leaf, no new Croatian label.
+  - {id: ljub.ostalo, name: Ostalo za ljubimce, parent: ljubimci, unit: kom, flags: [non_food], inc: [hrana za ptice, hrana za ribice, glodavce, igracka za psa, posip za macke, posip za pse, cat litter], exc: []}
   # --- Ostalo (A7: non-grocery leaves from RESULTS.md + catch-all; never shown for food intents)
   # Croatian labels are TODO-CLAUDE (Claude-written); leaf `ostalo` is the Qwen fallback so a
   # residue item is never forced into a wrong leaf. Its parent is itself by design.
