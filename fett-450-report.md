@@ -114,7 +114,7 @@ codes), so `CHAIN = "fett"`.
 - `uv run ty check` (repo): All checks passed (5 diagnostics fixed with the
   TypedDict pattern, precedent service/osm_geo.py).
 
-## CI gitleaks fix (inherited from main, fixed here)
+## CI gitleaks fix (inherited from main, fixed by #476)
 
 Main's gitleaks job was already RED before this lane (run 48926021335 on the
 rijeka squash-merge 5248c8f): the two verified reCAPTCHA-sitekey false
@@ -124,16 +124,18 @@ squash-merge re-pinned them to 5248c8f and the old entries stopped matching
 (the exact re-pin pattern the ignore file's header documents, cf. the
 0f2b851 entry). Every PR branched from that main inherited the failure.
 
-Fix: two re-pinned fingerprint entries in `.github/workflows/gitleaksignore`
-(commit-scoped, no broad wildcards; old 4072684 pins kept). Verified by
-reproducing the CI scan locally with the CI-pinned gitleaks 8.30.1
-(checksum-verified against the release checksums): same 593 commits / 82.69 MB
-/ 2 leaks as CI before the fix; rc=0 "no leaks found" after. The matched
-content is the same public reCAPTCHA v2 sitekey rijeka's own entry describes
-(`data-sitekey`, 6L… prefix; ships to every visitor's browser). This file was
-not in the lane's original owned-files list; it was added to lane-owners
-because CI cannot go green without it (same justification as daily.py, and
-the rijeka commit included this file by precedent).
+Fix: the re-pinned fingerprint entries landed on main via PR #476 (commit
+5cc1021) while this lane was running; this branch merged gh/main and took
+#476's version of `.github/workflows/gitleaksignore` (the lane's own
+duplicate re-pin was superseded). Verified by reproducing the CI scan locally
+with the CI-pinned gitleaks 8.30.1 (checksum-verified against the release
+checksums): same 593 commits / 82.69 MB / 2 leaks as CI before the fix; rc=0
+"no leaks found" after. The matched content is the same public reCAPTCHA v2
+sitekey rijeka's own entry describes (`data-sitekey`, 6L… prefix; ships to
+every visitor's browser). This file was not in the lane's original
+owned-files list; it was added to lane-owners because CI cannot go green
+without it (same justification as daily.py, and the rijeka commit included
+this file by precedent).
 
 ## Constraints respected
 
