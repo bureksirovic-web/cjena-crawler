@@ -1,0 +1,40 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________________ test_robots_transient_failure_retries _____________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7ffa811d4c30>
+
+    def test_robots_transient_failure_retries(monkeypatch):
+        """A transient robots.txt fetch failure leaves the crawler retry-eligible
+        on the next crawl (the diabpharm convention, PR #481: mark loaded only
+        after a successful fetch AND parse). The old bug set _robots_loaded
+        True BEFORE the fetch, so one hiccup left _robots None with loaded
+        stuck True — _robots_allow then failed open forever for the instance's
+        life. The fail-open-on-transient-fetch-failure behaviour itself is
+        kept; only the no-retry state was wrong."""
+        crawler = make_crawler()
+        calls: list[str] = []
+    
+        def fake_fetch(url, **kwargs):
+            if url.endswith("/robots.txt"):
+                calls.append(url)
+                if len(calls) == 1:
+                    raise OSError("transient robots.txt hiccup")
+                return robots_ok()
+            raise OSError(f"unexpected URL requested: {url}")
+    
+        monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    
+        crawler._ensure_robots()  # transient failure
+        # The failure must leave the crawler retry-eligible, not stuck loaded.
+>       assert crawler._robots_loaded is False
+E       assert True is False
+E        +  where True = <crawler.store.ljekarna_fett.FettCrawler object at 0x7ffa82b73e00>._robots_loaded
+
+tests/test_ljekarna_fett.py:312: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  crawler.store.ljekarna_fett:ljekarna_fett.py:244 fett: robots.txt unavailable, allowing all: transient robots.txt hiccup
+=========================== short test summary info ============================
+FAILED tests/test_ljekarna_fett.py::test_robots_transient_failure_retries - a...
+1 failed in 0.24s
+pytest exit: 1

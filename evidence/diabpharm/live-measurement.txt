@@ -1,0 +1,6 @@
+measurement_date: 2026-12-12
+output: /home/tomi/.local/state/dsh-tmp/diabpharm-452-vzmueab9/2026-12-12/diabpharm
+crawl_result: CrawlResult(elapsed_time=1.3747904300689697, n_stores=2, n_products=15, n_prices=30)
+written_counts: 2 stores, 15 products, 30 prices
+prices_per_store: {'dugi-dol': 15, 'knin': 15}
+measured_EXPECTED: (2, 15, 30)

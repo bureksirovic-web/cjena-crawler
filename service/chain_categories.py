@@ -118,6 +118,7 @@ CHAIN_CATEGORIES: dict[str, str] = {
     "zadar": "pharmacy",
     "jagatic": "pharmacy",
     "ljekarna_rijeka": "pharmacy",
+    "fett": "pharmacy",
     "vukovic": "pharmacy",
     "shibenik": "pharmacy",
     "marusic": "pharmacy",
@@ -126,6 +127,10 @@ CHAIN_CATEGORIES: dict[str, str] = {
     "salus": "pharmacy",
     "dubrovnik": "pharmacy",
     "aromatica": "pharmacy",
+    # Ljekarne Diabpharm (bureksirovic-web/necesrazbojnice-crawler#452):
+    # one shared CSV for all retail units; the census's third Zagreb row
+    # (Hodlova 2) is the company's registered office and fails closed.
+    "diabpharm": "pharmacy",
     "tokic": "auto",
     "auto_hrvatska": "auto",
     "hocu_knjigu": "books",

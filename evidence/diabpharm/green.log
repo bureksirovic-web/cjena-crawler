@@ -1,0 +1,6 @@
+# Captured 2026-12-12: tests/test_diabpharm.py GREEN after adapter + 4 registrations
+# + 2 enrichment/stores.csv rows. Proving command per issue #452 guide section 5:
+#   uv run pytest -q tests/test_diabpharm.py
+
+..........................                                               [100%]
+26 passed in 0.65s

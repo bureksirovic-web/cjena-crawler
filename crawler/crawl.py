@@ -59,6 +59,7 @@ from crawler.store.bigbang import BigBangCrawler
 from crawler.store.cakovec import CakovecCrawler
 from crawler.store.centar_tehnike import CentarTehnikeCrawler
 from crawler.store.deichmann import DeichmannCrawler
+from crawler.store.diabpharm import DiabpharmCrawler
 from crawler.store.dvorzak import DvorzakCrawler
 from crawler.store.ekupi import EkupiCrawler
 from crawler.store.emmezeta import EmmezetaCrawler
@@ -95,6 +96,7 @@ from crawler.store.tokic import TokicCrawler
 from crawler.store.vasezdravlje import VasezdravljeCrawler
 from crawler.store.vzz import VzzCrawler
 from crawler.store.zadar import ZadarCrawler
+from crawler.store.ljekarna_fett import FettCrawler
 
 logger = logging.getLogger(__name__)
 
@@ -227,6 +229,10 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#440), registered with the
     # adapter file in the same change.
     LjekarnaRijekaCrawler.CHAIN: LjekarnaRijekaCrawler,
+    # Ljekarna Fett price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#450), registered per the
+    # chain census of 2026-12-11 with the adapter file in the same change.
+    FettCrawler.CHAIN: FettCrawler,
     # Ljekarne Vuković price-list adapter
     # (bureksirovic-web/necesrazbojnice-crawler#444), registered per the
     # chain census of 2026-12-11 with the adapter file in the same change.
@@ -263,6 +269,14 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#451), registered per the
     # chain census of 2026-12-11 with the adapter file in the same change.
     AromaticaCrawler.CHAIN: AromaticaCrawler,
+    # Ljekarne Diabpharm price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#452). One shared CSV for
+    # all retail units; registered per the chain census of 2026-12-11
+    # with the adapter file, the two verified store rows in
+    # enrichment/stores.csv and the measured EXPECTED counts in the same
+    # change. The census's third Zagreb row (Hodlova 2) is the company's
+    # registered office, not a retail unit, and fails closed (#93).
+    DiabpharmCrawler.CHAIN: DiabpharmCrawler,
 }
 
 
