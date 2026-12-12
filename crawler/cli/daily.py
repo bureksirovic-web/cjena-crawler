@@ -372,6 +372,7 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     "aromatica": (1, 288, 288),
 }
 
+# Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 
 LOG_FORMAT = "%(asctime)s:%(name)s:%(levelname)s:%(message)s"
