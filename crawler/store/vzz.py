@@ -37,7 +37,9 @@ class VzzCrawler(BaseCrawler):
     14 on page 2), and stopping at the first page carrying the date would
     silently omit the branches on later pages. The walk stops at the first
     page that no longer carries the date, revisits nothing, and is capped
-    at MAX_INDEX_PAGES.
+    at MAX_INDEX_PAGES; a capped walk that ends with the date section
+    still present fails closed (blocked flag + CrawlerBlocked) rather
+    than returning a partial list.
 
     Two owners publish under the same chain (measured on the 2026-12-12
     capture): OIB 43158005754 for 19 branches and OIB 770677061 for the
@@ -187,16 +189,21 @@ class VzzCrawler(BaseCrawler):
         first page that no longer does. A date on no page at all — or an
         index whose links are no longer recognized — is a format break:
         the blocked flag is set and CrawlerBlocked raised (the Čakovec
-        rule), never a silent empty day.
+        rule), never a silent empty day. A capped walk (MAX_INDEX_PAGES
+        exhausted) while the date section is still present on the last
+        fetched page is the same fail-closed case: the collected list is
+        partial, so CrawlerBlocked is raised instead of returning it.
 
         Raises:
             CrawlerBlocked: If the date's files are on no page of the
-                archive, or the index refuses us.
+                archive, the index refuses us, or the page cap was
+                exhausted while the date section was still present.
         """
         collected: list[str] = []
         seen: set[str] = set()
         visited: list[str] = []
         url: Optional[str] = self.INDEX_URL
+        last_content: Optional[str] = None
         while (
             url is not None
             and url not in visited
@@ -204,6 +211,7 @@ class VzzCrawler(BaseCrawler):
         ):
             visited.append(url)
             content = self.fetch_text(url, encodings=["utf-8"])
+            last_content = content
             if not self._carries_date(content, date):
                 if collected:
                     # The date's section ended on an earlier page.
@@ -223,6 +231,23 @@ class VzzCrawler(BaseCrawler):
                     seen.add(page_url)
                     collected.append(page_url)
             url = self._next_page_url(content)
+        # Fail closed on a capped walk: if the cap (or a revisit guard)
+        # was exhausted while the date section was STILL present on the
+        # last fetched page, the collected list is partial — the archive
+        # continues past what we walked. A silently partial day is the
+        # format-break case, never a normal gap (Čakovec rule).
+        if (
+            last_content is not None
+            and len(visited) >= self.MAX_INDEX_PAGES
+            and self._carries_date(last_content, date)
+        ):
+            self.blocked = True
+            raise CrawlerBlocked(
+                f"vzz: the page cap ({self.MAX_INDEX_PAGES}) was exhausted "
+                f"while {date} was still present on the last fetched page "
+                f"({visited[-1]}); the date section may continue on older "
+                f"pages, so the collected list is partial"
+            )
         if not collected:
             self.blocked = True
             raise CrawlerBlocked(

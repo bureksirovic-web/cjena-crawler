@@ -5,7 +5,7 @@ Verdict: DONE. Branch `lane/vzz-431`, worktree `/home/tomi/worktrees/necesrazboj
 ## What changed
 
 - `crawler/store/vzz.py` (new): `VzzCrawler`, chain code `vzz`, base URL `https://cjenik.ljekarna-vzz.hr`.
-  - Index walk: the archive is paginated ("Stranica X od Y"); `get_index` follows the "Starije" link page by page (capped at `MAX_INDEX_PAGES = 50`, revisit-safe) and merges the requested date's section across EVERY page carrying it, stopping at the first page that no longer carries the date (Luna review round 1 on PR #462: a date section can straddle a page boundary — measured 2026-12-09 splits 6/14 across pages 1–2). A date on no page is a format break: blocked flag + `CrawlerBlocked` (Čakovec rule).
+  - Index walk: the archive is paginated ("Stranica X od Y"); `get_index` follows the "Starije" link page by page (capped at `MAX_INDEX_PAGES = 50`, revisit-safe) and merges the requested date's section across EVERY page carrying it, stopping at the first page that no longer carries the date (Luna review round 1 on PR #462: a date section can straddle a page boundary — measured 2026-12-09 splits 6/14 across pages 1–2). A capped walk that ends with the date section still present fails closed (blocked flag + `CrawlerBlocked`) rather than returning a partial list (Luna review round 2). A date on no page is a format break: blocked flag + `CrawlerBlocked` (Čakovec rule).
   - Selection: only files under `/cjenici/<date>/` with a case-insensitive `.csv` extension; `_USLUGA_` services lists skipped; duplicates deduped; off-host / non-HTTPS / path-traversal links rejected (verified 2026-12-12 with an explicit evil/traversal/admin fixture test).
   - CSV: the 11-column NN 132/2026 ERP shape, ";" delimited. `bazna_cijena` → `anchor_price` (`ANCHOR_PRICE_DATE = None`, the header states no reference date); `poseban_oblik_prodaje` → sale flag (published empty on every measured row — armed but dormant); no availability column; `barkod` primary barcode column with `ean_barkod` as alternative spelling; invalid GTINs export `vzz:<sifra>` (`USE_CHAIN_ID_FOR_INVALID_GTIN = True`, #416 pattern); rows without a valid positive price rejected in `keep_row`.
   - Store identity: branch code from the file name kept as a STRING with leading zeros (e.g. `"008"`), per the binding decision; both owner OIBs (43158005754, 770677061) are the same chain; address slugs published ASCII-folded are kept as-is; coordinates never invented (`lat`/`lon` stay None).
@@ -13,7 +13,7 @@ Verdict: DONE. Branch `lane/vzz-431`, worktree `/home/tomi/worktrees/necesrazboj
   - `__main__` block tolerates `CrawlerBlocked` ("Chain incomplete: …"), cakovec pattern.
 - Registrations: `crawler/crawl.py` (`CRAWLERS`), `crawler/cli/daily.py` (`EXPECTED["vzz"] = (20, 14_485, 63_256)`), `service/chain_names.py` (`"vzz": "Ljekarna Varaždinske županije"`), `service/chain_categories.py` (`"vzz": "pharmacy"`).
 - `CHANGELOG.md`: Unreleased entry (pre-existing in the worktree, left as-is).
-- `tests/test_vzz.py`: 16 tests, all network-mocked against saved index captures.
+- `tests/test_vzz.py`: 17 tests, all network-mocked against saved index captures.
 - `evidence/vzz/`: real captures (index pages 1–2, 2026-12-12; seven-row Bednja CSV excerpt).
 - `evidence/vzz-431/`: `scratch_counts.py` + `scratch_counts_output.txt` — live measurement run, 2026-12-12.
 

@@ -211,6 +211,33 @@ def test_get_index_walks_pagination(monkeypatch):
     assert len(codes) == len(set(codes))
 
 
+def test_get_index_cap_exhausted_with_date_present_blocks(monkeypatch):
+    # Regression (Luna review round 2 on PR #462): when the page cap is
+    # exhausted while the date section is STILL present on the last
+    # fetched page, the collected list is partial. Fail closed: blocked
+    # flag + CrawlerBlocked, never a silently partial day.
+    crawler = make_crawler()
+    monkeypatch.setattr(crawler, "MAX_INDEX_PAGES", 2)
+    # The 2026-12-09 date section straddles pages 1-2; with the cap at 2
+    # the walk cannot reach the page that would end the section, so the
+    # date is still present when the cap is hit.
+    page1 = INDEX_HTML_FILE.read_text(encoding="utf-8")
+    page2 = INDEX_PAGE2_FILE.read_text(encoding="utf-8")
+    pages = {1: page1, 2: page2}
+    fetched = []
+
+    def fake_fetch(url, *args, **kwargs):
+        fetched.append(url)
+        page = int(url.split("page=")[1]) if "page=" in url else 1
+        return pages.get(page, PAGE_NO_DATE_HTML)
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    with pytest.raises(CrawlerBlocked, match="page cap"):
+        crawler.get_index(datetime.date(2026, 12, 9))
+    assert crawler.blocked
+    assert len(fetched) == 2  # exactly the cap's worth of fetches
+
+
 def test_get_index_no_date_across_all_pages(monkeypatch):
     # A date on no page at all is a format break (blocked + CrawlerBlocked).
     crawler = make_crawler()
