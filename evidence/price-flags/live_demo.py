@@ -33,6 +33,9 @@ redacted. The env DSN's database target must equal the gated DB (Luna FIX
 on PR #412): a mismatch, a live ``cjena`` target without ``--allow-live``,
 or an unprovable target fails closed with exit 2 — the env bypass can no
 longer connect to a different database than the one the gate validated.
+The env DSN's HOST is proven local too (Luna FIX round, head 453a2368):
+only 127.0.0.1, localhost, ::1, an empty host (unix-socket default) or a
+unix-socket path are approved; a remote host fails closed with exit 2.
 """
 
 from __future__ import annotations
@@ -279,6 +282,68 @@ def _dsn_database(dsn: str) -> str | None:
     return _conninfo_dbname(dsn)
 
 
+# Approved local hosts for a CJENA_RO_DSN URI (Luna FIX round on PR #412,
+# head 453a2368): the env DSN was validated only by its database target, so
+# ``postgresql://cjena_ro:pw@evil.example:5432/...`` was accepted and sent
+# the cjena_ro credentials to an arbitrary remote host. Only these hosts are
+# approved: the IPv4/IPv6 loopbacks and ``localhost``, an empty/absent host
+# (libpq defaults to a unix socket), or a unix-socket path (starts with
+# '/'). Anything else is refused fail-closed.
+_APPROVED_HOSTS = frozenset(("127.0.0.1", "localhost", "::1"))
+
+
+def _dsn_host(env: str) -> str | None:
+    """Return the host component of a URI DSN, or None if it is not a URI.
+
+    Luna FIX round on PR #412: ``_dsn_database`` proves the DATABASE target
+    but ignores the host, so a URI DSN could point the cjena_ro credentials
+    at an arbitrary remote host. This extracts the host the way the consumers
+    parse the authority: userinfo is everything before the LAST '@', then a
+    numeric port is split off (bracketed IPv6 literals ``[::1]`` handled).
+
+    Fail-closed contract: for a URI the return value is either an approved
+    local host / empty string (unix-socket default) / unix-socket path, or a
+    string the caller refuses (a remote host or a malformed authority — the
+    raw text is returned so the FATAL message can name it). A non-URI DSN
+    (conninfo) yields None: ``_conninfo_dbname`` already refuses any keyword
+    other than ``dbname``, so a conninfo DSN carries no host at all.
+    """
+    for scheme in ("postgresql://", "postgres://"):
+        if not env.startswith(scheme):
+            continue
+        rest = env[len(scheme) :]
+        # The authority runs to the first '/' or '?'.
+        authority = rest.split("/", 1)[0].split("?", 1)[0]
+        # Userinfo is everything before the LAST '@' of the authority.
+        host = authority.rsplit("@", 1)[-1]
+        if not host:
+            return ""  # absent host: libpq unix-socket default
+        if host.startswith("["):
+            # Bracketed IPv6 literal: [::1] or [::1]:port.
+            close = host.find("]")
+            if close < 0:
+                return host  # unterminated bracket: malformed, refuse
+            tail = host[close + 1 :]
+            if tail and (not tail.startswith(":") or not tail[1:].isdigit()):
+                return host  # junk or a malformed port after the bracket
+            return host[1:close]
+        # Unbracketed host: try it as-is, then with a numeric port split off
+        # at the last ':' (an unbracketed IPv6 literal such as ::1 has no
+        # port to split; the as-is check accepts it). Percent-decoded forms
+        # are accepted too (a unix-socket path may be percent-encoded).
+        candidates = [host]
+        if ":" in host:
+            head, _, port = host.rpartition(":")
+            if port.isdigit():
+                candidates.append(head)
+        for c in candidates:
+            for form in (c, unquote(c)):
+                if form in _APPROVED_HOSTS or form.startswith("/"):
+                    return form
+        return host  # not provably local: refuse
+    return None  # not a URI (conninfo): no host keyword possible
+
+
 def _validate_env_dsn(env: str, db: str, allow_live: bool) -> None:
     """Fail closed unless CJENA_RO_DSN targets exactly the gated DB (hr#1541).
 
@@ -286,7 +351,9 @@ def _validate_env_dsn(env: str, db: str, allow_live: bool) -> None:
     ``CJENA_RO_DSN=.../cjena`` plus a scratch argv target would connect to
     the live database without ``--allow-live``. The env DSN's target is now
     proven to equal the gated DB; a live target keeps the ``--allow-live``
-    opt-in contract, and an unprovable target is refused.
+    opt-in contract, and an unprovable target is refused. The env DSN's HOST
+    is proven local too (Luna FIX round, head 453a2368): a remote host would
+    send the cjena_ro credentials to an arbitrary server.
     """
     target = _dsn_database(env)
     if target is None:
@@ -310,6 +377,29 @@ def _validate_env_dsn(env: str, db: str, allow_live: bool) -> None:
             f"target is '{db}' — the env DSN would bypass the fail-closed "
             f"gate (hr#1541). Unset CJENA_RO_DSN, or re-run with a DSN "
             f"targeting '{db}' (redacted: {_redact_dsn(env)}).{hint}\n{USAGE}",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+    # Luna FIX round on PR #412 (head 453a2368): the env DSN's HOST is proven
+    # local too. A URI DSN with a remote host would send the cjena_ro
+    # credentials to an arbitrary server even when the database target is the
+    # gated one; an empty host (unix-socket default) and unix-socket paths
+    # are approved, anything else is refused fail-closed. Conninfo DSNs carry
+    # no host (``_conninfo_dbname`` refuses every keyword other than dbname).
+    host = _dsn_host(env)
+    if (
+        host is not None
+        and host
+        and host not in _APPROVED_HOSTS
+        and not host.startswith("/")
+    ):
+        print(
+            f"FATAL: CJENA_RO_DSN targets remote host '{host}', but only "
+            f"local hosts are approved (127.0.0.1, localhost, ::1, or a "
+            f"unix-socket path) — the env DSN would send the cjena_ro "
+            f"credentials to an arbitrary remote host (hr#1541). Refused "
+            f"(fail closed). Unset CJENA_RO_DSN, or re-run with a local "
+            f"host (redacted: {_redact_dsn(env)}).\n{USAGE}",
             file=sys.stderr,
         )
         raise SystemExit(2)

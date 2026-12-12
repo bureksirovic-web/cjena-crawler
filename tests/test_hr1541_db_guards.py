@@ -73,7 +73,16 @@ Luna FIX round on PR #412 (head 6a4dd37), two findings:
     rejected), and a SINGLE ``--allow-live`` still proceeds (no regression);
 22. ``_redact_dsn`` ALSO redacts a ``password=`` token in a URI query string
     (``?password=...``), so a FATAL message echoing the DSN never exposes a
-    query-string password (Luna FIX on PR #412, head b2bf7b5e).
+    query-string password (Luna FIX on PR #412, head b2bf7b5e);
+23. a ``CJENA_RO_DSN`` URI whose HOST is not an approved local host ->
+    SystemExit 2, FATAL naming the remote host (Luna FIX on PR #412, head
+    453a2368): the env DSN was validated only by its database target, so
+    ``postgresql://cjena_ro:pw@evil.example:5432/...`` was accepted and sent
+    the ``cjena_ro`` credentials to an arbitrary remote host. Approved hosts:
+    ``127.0.0.1``, ``localhost``, ``::1``, an empty/absent host (libpq
+    unix-socket default), or a unix-socket path (starts with ``/``). The
+    conninfo path is unaffected (``_conninfo_dbname`` already refuses any
+    keyword other than ``dbname``).
 
 All tests are offline: the credential decryption and the connection are
 monkeypatched, so the suite never touches the live ``cjena`` database.
@@ -787,3 +796,35 @@ def test_live_demo_env_dsn_uri_query_password_not_in_fatal(monkeypatch, capsys):
     assert "FATAL" in err
     assert "ui-pw" not in err  # userinfo password redacted (pre-existing)
     assert "query-pw" not in err  # query-string password redacted (the fix)
+
+
+def test_live_demo_env_dsn_remote_host_fails_closed(monkeypatch, capsys):
+    # Luna FIX round on PR #412 (head 453a2368): resolve_ro_dsn validated the
+    # env DSN only by its database target; the HOST was never checked, so
+    # postgresql://cjena_ro:pw@evil.example:5432/<gated-db> was accepted and
+    # returned unchanged, sending the cjena_ro credentials to an arbitrary
+    # remote host. Fail closed: only approved local hosts may be used.
+    # RED-FIRST on head 453a2368: this test fails before the fix — the env
+    # DSN is returned unchanged (DID NOT RAISE SystemExit).
+    monkeypatch.setattr(live_demo.subprocess, "run", _no_decrypt)
+    # Remote hostnames/IPs are refused: exit 2, FATAL names the remote host,
+    # says refused (fail closed), and the password is redacted.
+    for remote in ("evil.example", "203.0.113.7"):
+        monkeypatch.setenv(
+            "CJENA_RO_DSN", f"postgresql://cjena_ro:pw@{remote}:5432/{SCRATCH}"
+        )
+        capsys.readouterr()
+        with pytest.raises(SystemExit) as exc:
+            live_demo.resolve_ro_dsn([SCRATCH])
+        assert exc.value.code == 2
+        err = capsys.readouterr().err
+        assert "FATAL" in err
+        assert remote in err  # the remote host is named in the message
+        assert "<redacted>" in err  # the password is redacted
+        assert "pw" not in err  # ... and never leaks verbatim
+    # Approved local hosts are NOT refused: 127.0.0.1, localhost, ::1 and
+    # the no-host (unix-socket default) form all proceed unchanged.
+    for local in ("127.0.0.1:5432", "localhost:5432", "[::1]:5432", ""):
+        dsn = f"postgresql://cjena_ro:pw@{local}/{SCRATCH}"
+        monkeypatch.setenv("CJENA_RO_DSN", dsn)
+        assert live_demo.resolve_ro_dsn([SCRATCH]) == dsn
