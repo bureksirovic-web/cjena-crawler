@@ -183,6 +183,13 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # hand-update after the first full run establishes a
     # baseline (#23, #643 pattern).
     "lepes": (2, 2, 2),
+    # Ljekarne Talan (bureksirovic-web/necesrazbojnice-crawler#449). The
+    # rig cannot resolve the host (no DNS), so no full-chain counts could
+    # be measured; 0 = not documented, ungated until the first full run
+    # establishes a baseline (#23 pattern). The census (2026-12-11) records
+    # 3 pharmacy records at 2 distinct addresses, which is the expected
+    # upper bound of stores after address deduplication.
+    "talan": (0, 0, 0),
     # Ljekarne Skupnjak (bureksirovic-web/necesrazbojnice-crawler#445).
     # Stores: census-verified — the /cjenici page lists 3 daily goods
     # files (Varaždin, Supila, Šemovec); the census's 4 pharmacy rows

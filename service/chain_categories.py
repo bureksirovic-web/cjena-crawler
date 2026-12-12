@@ -110,6 +110,7 @@ CHAIN_CATEGORIES: dict[str, str] = {
     "mandis": "pharmacy",
     "istarske": "pharmacy",
     "lepes": "pharmacy",
+    "talan": "pharmacy",
     "skupnjak": "pharmacy",
     "ljzz": "pharmacy",
     "vzz": "pharmacy",

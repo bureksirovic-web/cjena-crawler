@@ -80,6 +80,7 @@ from crawler.store.primapharme import PrimapharmeCrawler
 from crawler.store.skolska_knjiga import SkolskaKnjigaCrawler
 from crawler.store.skupnjak import SkupnjakCrawler
 from crawler.store.sportvision import SportVisionCrawler
+from crawler.store.talan import TalanCrawler
 from crawler.store.tokic import TokicCrawler
 from crawler.store.vasezdravlje import VasezdravljeCrawler
 from crawler.store.vzz import VzzCrawler
@@ -182,6 +183,9 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#448), registered per
     # cjena-hr#663 pattern; the adapter file merges with this change.
     LepesCrawler.CHAIN: LepesCrawler,
+    # Ljekarne Talan price-list adapter (bureksirovic-web/necesrazbojnice-
+    # crawler#449), registered per the chain census of 2026-12-11.
+    TalanCrawler.CHAIN: TalanCrawler,
     # Ljekarne Skupnjak price-list adapter
     # (bureksirovic-web/necesrazbojnice-crawler#445), registered per the
     # chain census of 2026-12-11.

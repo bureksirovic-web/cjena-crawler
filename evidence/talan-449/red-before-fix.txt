@@ -1,0 +1,27 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+____________ test_chain_url_rejects_non_default_ports_and_userinfo _____________
+
+crawler = <crawler.store.talan.TalanCrawler object at 0x7f94da3bbcb0>
+
+    def test_chain_url_rejects_non_default_ports_and_userinfo(crawler):
+        """Luna FIX on PR #466: the host/scheme check alone let a link reach a
+        non-default port or carry userinfo (user[:pass]@), so the crawler would
+        connect to an unexpected service on the chain's own host. Only the
+        default HTTPS port (443, or no port at all) is accepted; explicit :443
+        stays accepted."""
+        name = file_name("P-1", "20261210")
+        good = f"https://ljekarnatalan.hr/cjenici/{name}"
+        assert crawler._is_chain_url(good)
+        # 443 IS the default HTTPS port: explicitly written, still accepted.
+        assert crawler._is_chain_url(f"https://ljekarnatalan.hr:443/cjenici/{name}")
+        # A non-default port: a different service, rejected.
+>       assert not crawler._is_chain_url(f"https://ljekarnatalan.hr:8443/cjenici/{name}")
+E       AssertionError: assert not True
+E        +  where True = _is_chain_url('https://ljekarnatalan.hr:8443/cjenici/22020665555_prodavaonica_Testna_cesta_1_Hr-10000_Zagreb_P-1_ROBA_1_20261210_0700.csv')
+E        +    where _is_chain_url = <crawler.store.talan.TalanCrawler object at 0x7f94da3bbcb0>._is_chain_url
+
+tests/test_talan.py:310: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_talan.py::test_chain_url_rejects_non_default_ports_and_userinfo
+1 failed in 0.25s
