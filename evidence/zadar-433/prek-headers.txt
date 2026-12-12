@@ -1,0 +1,20 @@
+HTTP/2 200 
+server: nginx
+date: Sat, 12 Dec 2026 01:35:23 GMT
+content-type: application/octet-stream
+content-length: 200499
+last-modified: Tue, 17 Nov 2026 12:36:49 GMT
+vary: Accept-Encoding
+etag: "6afc4a61-30f33"
+x-frame-options: SAMEORIGIN
+x-content-type-options: nosniff
+x-xss-protection: 1; mode=block
+x-permitted-cross-domain-policies: master-only
+referrer-policy: same-origin
+alt-svc: h3=":443"; ma=86400
+strict-transport-security: max-age=31536000
+permissions-policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+content-security-policy: default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://analytics.arcadian.hr; connect-src 'self' https://portal.arcadiancms.hr https://analytics.arcadian.hr https://air-quality-api.open-meteo.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com https://maps.google.com https://*.komunalio.hr; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self' https://portal.arcadiancms.hr
+cache-control: no-cache
+accept-ranges: bytes
+

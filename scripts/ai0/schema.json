@@ -35,9 +35,17 @@
       "additionalProperties": false,
       "required": ["qty", "unit", "multipack"],
       "properties": {
-        "qty": { "type": ["number", "null"] },
+        "qty": {
+          "type": ["number", "null"],
+          "exclusiveMinimum": 0,
+          "description": "Pack quantity; POSITIVE when present (validate.py rule 3: qty must be positive — 0 or a negative misstates the product units). null = unknown."
+        },
         "unit": { "type": ["string", "null"] },
-        "multipack": { "type": ["integer", "null"] }
+        "multipack": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "description": "Multipack count; a positive integer or null (validate.py rule 3: multipack must be a positive integer or null — 0 or a negative misstates the product units)."
+        }
       }
     },
     "variant": {

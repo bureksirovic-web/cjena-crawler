@@ -1,0 +1,16 @@
+
+==================================== ERRORS ====================================
+_____________________ ERROR collecting tests/test_zadar.py _____________________
+ImportError while importing test module '/home/tomi/worktrees/necesrazbojnice-crawler/zadar-433/tests/test_zadar.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/importlib/__init__.py:88: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/test_zadar.py:32: in <module>
+    from crawler.store.zadar import ZadarCrawler
+E   ModuleNotFoundError: No module named 'crawler.store.zadar'
+=========================== short test summary info ============================
+ERROR tests/test_zadar.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.58s
