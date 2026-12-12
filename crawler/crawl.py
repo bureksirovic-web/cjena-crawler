@@ -68,6 +68,7 @@ from crawler.store.intersport import IntersportCrawler
 from crawler.store.istarske import IstarskeCrawler
 from crawler.store.jysk import JyskCrawler
 from crawler.store.joukhadar import JoukhadarCrawler
+from crawler.store.krapina import KrapinaCrawler
 from crawler.store.links import LinksCrawler
 from crawler.store.lepes import LepesCrawler
 from crawler.store.ljekarna_rijeka import LjekarnaRijekaCrawler
@@ -220,6 +221,10 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#444), registered per the
     # chain census of 2026-12-11 with the adapter file in the same change.
     VukovicCrawler.CHAIN: VukovicCrawler,
+    # Ljekarna Krapinsko-zagorske županije price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#441), registered per the
+    # chain census of 2026-12-11 with the adapter file in the same change.
+    KrapinaCrawler.CHAIN: KrapinaCrawler,
 }
 
 
