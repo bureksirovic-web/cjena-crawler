@@ -14,7 +14,7 @@ These tests protect both halves:
   2. the corrected register is a pure row reorder of the original (same row
      multiset projected onto the fixed columns; the fixed header is a prefix
      of the live register's header, tolerating only the known additive
-     'non_spatial' column, cjena-hr#747 — see issue #223); skipped with a
+     'non_spatial' and 'status' columns, cjena-hr#747/#1064 — see issue #223); skipped with a
      measured reason when the cjena-hr working copy is absent;
   3. the patch script is idempotent: re-running it on the corrected register
      verifies PASS and changes no order;
@@ -42,6 +42,73 @@ FIX_SCRIPT = REPO_ROOT / "evidence" / "towns-117" / "towns-117-fix.py"
 FIXED_CSV = REPO_ROOT / "evidence" / "towns-117" / "towns-117-fix.csv"
 # The original register lives in the cjena-hr job checkout, not in this repo.
 ORIGINAL_CSV = Path("/home/tomi/Research/jobs/2026-12-06-cjena-hr/data/towns.csv")
+
+# Known additive columns the live register may carry beyond the fixed
+# snapshot's header, with the VALUES measured in the live register
+# (cjena-hr data/towns.csv, header + value census checked 2026-12-12:
+# non_spatial is true/false; status is '' or 'retired' — one retired row,
+# the zadar-2 remap from cjena-hr#1064). Tolerating the COLUMNS is required
+# (they are present in the live register), but their values are validated,
+# not blindly trusted: an unmeasured value fails the test and forces a
+# re-evaluation of the towns-117 snapshot instead of silent schema drift.
+TOLERATED_EXTRA_COLUMN_VALUES: dict[str, frozenset[str]] = {
+    "non_spatial": frozenset({"true", "false"}),
+    "status": frozenset({"", "retired"}),
+}
+
+
+def check_tolerated_extra_columns(
+    header_o: list[str], rows_o: list[list[str]], n: int
+) -> None:
+    """Assert the columns past the fixed header (index ``n``) are exactly the
+    known additive ones AND that every row's value in those columns is within
+    the measured allowed set. Raises AssertionError otherwise."""
+    extra = header_o[n:]
+    assert set(extra) <= set(TOLERATED_EXTRA_COLUMN_VALUES), (
+        f"live register gained unexpected columns {extra!r} beyond the known "
+        "additive columns (cjena-hr#747/#1064); re-evaluate the "
+        "towns-117 snapshot instead of silently tolerating them"
+    )
+    for col in extra:
+        allowed = TOLERATED_EXTRA_COLUMN_VALUES[col]
+        idx = header_o.index(col)
+        bad = {row[idx] for row in rows_o} - allowed
+        assert not bad, (
+            f"tolerated column {col!r} carries unmeasured values "
+            f"{sorted(bad)!r}; allowed: {sorted(allowed)!r} — re-evaluate "
+            "the towns-117 snapshot instead of silently tolerating schema "
+            "drift"
+        )
+
+
+def test_tolerated_extra_column_values_are_validated() -> None:
+    """Pin the value validation itself — runs WITHOUT the cjena-hr working
+    copy (the pure-reorder test skips there; this one never does)."""
+    base_header = ["slug", "name", "source"]
+    # Measured values pass (live register: non_spatial true/false; status
+    # ''/'retired').
+    check_tolerated_extra_columns(
+        base_header + ["non_spatial", "status"],
+        [["a", "A", "s", "false", ""], ["b", "B", "s", "true", "retired"]],
+        3,
+    )
+    # An unknown extra column fails.
+    with pytest.raises(AssertionError):
+        check_tolerated_extra_columns(
+            base_header + ["bogus"], [["a", "A", "s", "x"]], 3
+        )
+    # A known column with an unmeasured value fails (e.g. a future
+    # 'stable' status would force a re-evaluation, not silent tolerance).
+    with pytest.raises(AssertionError):
+        check_tolerated_extra_columns(
+            base_header + ["status"], [["a", "A", "s", "stable"]], 3
+        )
+    # A known column with a wrong-typed value for non_spatial fails.
+    with pytest.raises(AssertionError):
+        check_tolerated_extra_columns(
+            base_header + ["non_spatial"], [["a", "A", "s", "yes"]], 3
+        )
+
 
 # The four concrete wrong-resolution cases from issue #117.
 ISSUE_CASES = {
@@ -115,16 +182,22 @@ def test_fixed_csv_is_a_pure_reorder_of_the_original():
     Issue #223: the live register (cjena-hr data/towns.csv) legitimately
     gained an ADDITIVE column after the towns-117 snapshot was taken —
     'non_spatial' (cjena-hr ce32b538, towns-47 / cjena-hr#747, 2026-12-09:
-    marks the 397 coord-less towns). The fix script (towns-117-fix.py) is a
-    reorder-only patch and can neither know about nor reproduce later schema
-    evolution, so an exact header equality check is stale by design.
+    marks the 397 coord-less towns) and 'status' (cjena-hr#1064). The fix
+    script (towns-117-fix.py) is a reorder-only patch and can neither know
+    about nor reproduce later schema evolution, so an exact header equality
+    check is stale by design. The tolerance is MEASURED, not speculative:
+    the live register header (checked 2026-12-12) is
+    slug,name,municipality,county,postal_codes,lat,lon,source,non_spatial,status.
 
     The invariant is kept at full strength for the data that existed at fix
     time: the fixed header must be a PREFIX of the original header, the only
-    tolerated extra columns are the known additive 'non_spatial', and
-    projecting the original rows onto the fixed columns must yield the exact
-    same row multiset (same rows, same counts — only order changed). Any
-    other extra column, removed row, or altered value still fails.
+    tolerated extra columns are the known additive 'non_spatial' and 'status',
+    AND those tolerated columns' values must be within the measured allowed
+    sets (:data:`TOLERATED_EXTRA_COLUMN_VALUES`) — an unexpected value fails
+    and forces a re-evaluation of the snapshot. Projecting the original rows
+    onto the fixed columns must yield the exact same row multiset (same rows,
+    same counts — only order changed). Any other extra column, removed row,
+    or altered value still fails.
     """
     if not ORIGINAL_CSV.is_file():
         pytest.skip(
@@ -138,12 +211,7 @@ def test_fixed_csv_is_a_pure_reorder_of_the_original():
         f"fixed header must be a prefix of the original header: "
         f"orig {header_o!r} vs fixed {header_f!r}"
     )
-    extra = header_o[n:]
-    assert set(extra) <= {"non_spatial"}, (
-        f"live register gained unexpected columns {extra!r} beyond the known "
-        "additive 'non_spatial' (cjena-hr#747 / ce32b538); re-evaluate the "
-        "towns-117 snapshot instead of silently tolerating them"
-    )
+    check_tolerated_extra_columns(header_o, rows_o, n)
     assert Counter(tuple(r[:n]) for r in rows_o) == Counter(map(tuple, rows_f))
 
 

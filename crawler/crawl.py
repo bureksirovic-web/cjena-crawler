@@ -70,14 +70,18 @@ from crawler.store.links import LinksCrawler
 from crawler.store.ljekarna_sdz import LjekarnaSdzCrawler
 from crawler.store.ljekarnesmz import LjekarnesmzCrawler
 from crawler.store.ljekarne_srce import LjekarneSrceCrawler
+from crawler.store.ljzz import LjzzCrawler
 from crawler.store.mandis import MandisPharmCrawler
 from crawler.store.pevex import PevexCrawler
 from crawler.store.prima_pharme import PrimaPharmeCrawler
+from crawler.store.primapharme import PrimapharmeCrawler
 from crawler.store.skolska_knjiga import SkolskaKnjigaCrawler
+from crawler.store.skupnjak import SkupnjakCrawler
 from crawler.store.sportvision import SportVisionCrawler
 from crawler.store.talan import TalanCrawler
 from crawler.store.tokic import TokicCrawler
 from crawler.store.vasezdravlje import VasezdravljeCrawler
+from crawler.store.vzz import VzzCrawler
 
 logger = logging.getLogger(__name__)
 
@@ -175,6 +179,22 @@ CRAWLERS = {
     # Ljekarne Talan price-list adapter (bureksirovic-web/necesrazbojnice-
     # crawler#449), registered per the chain census of 2026-12-11.
     TalanCrawler.CHAIN: TalanCrawler,
+    # Ljekarne Skupnjak price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#445), registered per the
+    # chain census of 2026-12-11.
+    SkupnjakCrawler.CHAIN: SkupnjakCrawler,
+    # Ljekarne Zagrebačke županije price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#430), registered with the
+    # adapter file in the same change.
+    LjzzCrawler.CHAIN: LjzzCrawler,
+    # Ljekarne Prima Pharme price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#429), registered per the
+    # chain census of 2026-12-11.
+    PrimapharmeCrawler.CHAIN: PrimapharmeCrawler,
+    # Ljekarna Varaždinske županije price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#431), registered with the
+    # adapter file in the same change.
+    VzzCrawler.CHAIN: VzzCrawler,
 }
 
 

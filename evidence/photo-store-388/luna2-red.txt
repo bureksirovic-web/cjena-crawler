@@ -1,0 +1,4 @@
+RED (Luna FIX round 2) — 2 new tests fail before the fix:
+FAILED tests/test_photo_store.py::test_thumb_failure_does_not_commit_unusable_original
+FAILED tests/test_photo_store.py::test_corrupt_thumb_is_regenerated_on_cache_hit
+2 failed in 2.19s

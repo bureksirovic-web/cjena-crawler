@@ -1,0 +1,49 @@
+.....................................FFF..                               [100%]
+=================================== FAILURES ===================================
+_________________ test_singular_svezi_odjel_is_a_food_category _________________
+
+    def test_singular_svezi_odjel_is_a_food_category() -> None:
+        # Luna round-9 finding 1: "SVJEŽI ODJEL" (singular) is a real retailer
+        # coarse category on the food side. The gate must close to food so a
+        # non-food leaf is rejected. RED against 902477e: the singular folded to
+        # "svjezi odjel", which was absent from the food set, so the gate stayed
+        # open and hig.sampon was wrongly allowed.
+>       assert tx.classify_name("ŠAMPON", ("SVJEŽI ODJEL",)) is None
+E       AssertionError: assert 'hig.sampon' is None
+E        +  where 'hig.sampon' = <function classify_name at 0x7fba67774b80>('ŠAMPON', ('SVJEŽI ODJEL',))
+E        +    where <function classify_name at 0x7fba67774b80> = tx.classify_name
+
+tests/test_taxonomy.py:424: AssertionError
+_______________ test_actual_retailer_category_values_from_top10k _______________
+
+    def test_actual_retailer_category_values_from_top10k() -> None:
+        # Luna round-9 finding 1: cover the ACTUAL retailer category values from
+        # categories-20261211/top10k.csv (compound ";"-delimited strings), not
+        # guesses. Food-side compounds gate food; non-food compounds gate non-food.
+        # RED against 902477e: the gate did not split on ";" so these stayed open.
+        # Food side (verbatim top10k values):
+>       assert tx.classify_name("ŠAMPON", ("HRANA;Hrana;PAKIRANA HRANA I PIĆE",)) is None
+E       AssertionError: assert 'hig.sampon' is None
+E        +  where 'hig.sampon' = <function classify_name at 0x7fba67774b80>('ŠAMPON', ('HRANA;Hrana;PAKIRANA HRANA I PIĆE',))
+E        +    where <function classify_name at 0x7fba67774b80> = tx.classify_name
+
+tests/test_taxonomy.py:435: AssertionError
+___________________ test_voda_plural_form_matches_pice_voda ____________________
+
+    def test_voda_plural_form_matches_pice_voda() -> None:
+        # Luna round-9 finding 2: "VODE" (plural/lemma of "voda") must match
+        # pice.voda. A suffix-append rule cannot reach it because "voda" is not a
+        # prefix of "vode"; the taxonomy's declared lemmatised matching (stem) is
+        # required. RED against 902477e: no match -> falls through to ostalo.
+        leaf = get_leaf("pice.voda")
+>       assert tx.matches_leaf(leaf, "VODE") is True
+E       AssertionError: assert False is True
+E        +  where False = <function matches_leaf at 0x7fba67774ae0>(Leaf(id='pice.voda', name='Voda', parent='pica', unit='l', inc=('voda', 'prirodna mineralna voda', 'izvorska voda', 'g...letna voda', 'micelarna', 'voda za glacanje', 'destilirana', 'kolonjska', 'voda za usta', 'vodica'), flags=frozenset()), 'VODE')
+E        +    where <function matches_leaf at 0x7fba67774ae0> = tx.matches_leaf
+
+tests/test_taxonomy.py:457: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_taxonomy.py::test_singular_svezi_odjel_is_a_food_category
+FAILED tests/test_taxonomy.py::test_actual_retailer_category_values_from_top10k
+FAILED tests/test_taxonomy.py::test_voda_plural_form_matches_pice_voda - Asse...
+3 failed, 39 passed in 1.89s

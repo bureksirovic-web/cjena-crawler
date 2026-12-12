@@ -1,0 +1,31 @@
+..........................................FF.                            [100%]
+=================================== FAILURES ===================================
+__________ test_no_match_returns_catch_all_ostalo_regardless_of_gate ___________
+
+    def test_no_match_returns_catch_all_ostalo_regardless_of_gate() -> None:
+        # Ruling 1: when no other leaf matches, classify_name returns `ostalo`
+        # REGARDLESS of the food/non-food gate (contract: ostalo is the designated
+        # residue bucket, not a wrong leaf). RED against 88545be: returned None.
+>       assert tx.classify_name("NEPOSTOJECI PROIZVOD XYZ", ("HRANA",)) == "ostalo"
+E       AssertionError: assert None == 'ostalo'
+E        +  where None = <function classify_name at 0x7f3d9b7f4d60>('NEPOSTOJECI PROIZVOD XYZ', ('HRANA',))
+E        +    where <function classify_name at 0x7f3d9b7f4d60> = tx.classify_name
+
+tests/test_taxonomy.py:500: AssertionError
+________ test_pet_food_ljub_rejected_under_food_accepted_under_non_food ________
+
+    def test_pet_food_ljub_rejected_under_food_accepted_under_non_food() -> None:
+        # Ruling 2: ljub.* pet-food leaves stay non_food (taxonomy.yaml: "non_food
+        # for human intents") — current gate behaviour is correct by design, no new
+        # gate class. (a) pet food is REJECTED under food categories; (b) accepted
+        # under non-food categories.
+>       assert tx.classify_name("HRANA ZA PSE", ("HRANA",)) == "ostalo"
+E       AssertionError: assert None == 'ostalo'
+E        +  where None = <function classify_name at 0x7f3d9b7f4d60>('HRANA ZA PSE', ('HRANA',))
+E        +    where <function classify_name at 0x7f3d9b7f4d60> = tx.classify_name
+
+tests/test_taxonomy.py:510: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_taxonomy.py::test_no_match_returns_catch_all_ostalo_regardless_of_gate
+FAILED tests/test_taxonomy.py::test_pet_food_ljub_rejected_under_food_accepted_under_non_food
+2 failed, 43 passed in 2.23s
