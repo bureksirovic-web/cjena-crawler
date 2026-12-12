@@ -32,6 +32,10 @@ Every request goes through :class:`LocatorHttp`, which enforces, per host:
 * ``robots.txt`` fetched and honoured before the first crawl request;
   redirects are followed manually, hop by hop, and every redirect target
   is re-checked against ``robots.txt`` and throttled before it is fetched,
+* OPT-IN SSRF guard (``LocatorHttp(url_validator=...)``, Luna FIX PR
+  #473): every URL about to be requested — the initial one and every
+  redirect hop alike — is validated BEFORE any network request; a URL the
+  validator rejects is refused (LocatorBlocked) and never fetched,
 * ``robots.txt`` failures fail closed (RFC 9309): 4xx except 429 is
   treated as "no rules" (allow all), while 429, 5xx and network errors
   disallow everything for that host,
@@ -189,6 +193,7 @@ class LocatorHttp:
         min_interval: float | None = None,
         retry_backoff: float | None = None,
         strict_403: bool = False,
+        url_validator: Callable[[str], bool] | None = None,
     ):
         self._log_path = Path(log_path) if log_path is not None else None
         self.min_interval = self.MIN_INTERVAL if min_interval is None else min_interval
@@ -196,6 +201,13 @@ class LocatorHttp:
             self.RETRY_BACKOFF if retry_backoff is None else retry_backoff
         )
         self.strict_403 = strict_403
+        # OPT-IN SSRF guard (Luna FIX, PR #473): when set, every URL this
+        # client is about to request — the initial one AND every redirect
+        # hop — is checked with ``url_validator(url)`` BEFORE any network
+        # request (including the robots.txt fetch of that host). A URL the
+        # validator rejects is refused with LocatorBlocked and never
+        # fetched. Default None keeps the pre-guard behaviour byte-for-byte.
+        self._url_validator = url_validator
         self._last_request: dict[str, float] = {}
         self._robots: dict[str, RobotFileParser | None] = {}
         self._blocked_hosts: set[str] = set()
@@ -346,7 +358,16 @@ class LocatorHttp:
     # -- request ------------------------------------------------------------
 
     def _fetch(self, url: str, method: str = "GET") -> httpx.Response:
-        """Fetch one URL with pacing, one retry and logging. No robots check."""
+        """Fetch one URL with pacing, one retry and logging. No robots check.
+
+        SSRF guard (Luna FIX, PR #473): when an ``url_validator`` is set,
+        ``url`` is checked BEFORE the first request (and before any retry
+        or throttle slot is spent); a rejected URL raises LocatorBlocked
+        and the network is never touched. ``_fetch`` is the single
+        chokepoint for every request this client makes — content fetches,
+        robots.txt fetches and every redirect hop alike."""
+        if self._url_validator is not None and not self._url_validator(url):
+            raise LocatorBlocked(f"{url}: unapproved host (url_validator)")
         for attempt in range(1, self.MAX_ATTEMPTS + 1):
             self._throttle(url)
             try:
@@ -384,6 +405,12 @@ class LocatorHttp:
         before it is fetched, so a redirect to a disallowed path or another
         host cannot bypass the etiquette rules (S2 finding #2).
 
+        SSRF guard (Luna FIX, PR #473): when an ``url_validator`` is set,
+        every hop — the initial URL included — is validated BEFORE its
+        robots.txt fetch, so a redirect to an internal target (localhost,
+        private range, link-local/cloud metadata) is refused and the
+        internal host is never requested at all.
+
         In strict mode (issue #310), a host blocked earlier in this run
         (robots 403 or content 403) is refused immediately, before any
         robots fetch or request — the run-level memory stops further host
@@ -395,6 +422,13 @@ class LocatorHttp:
                 raise LocatorBlocked(
                     f"{current}: host blocked earlier in this run (strict mode)"
                 )
+            # SSRF guard (Luna FIX, PR #473): check BEFORE the robots.txt
+            # fetch of this host, so a redirect hop to an internal target
+            # is refused cleanly (and the internal host's robots.txt is
+            # never fetched either). _fetch holds the same check as a
+            # backstop for every request path.
+            if self._url_validator is not None and not self._url_validator(current):
+                raise LocatorBlocked(f"{current}: unapproved host (url_validator)")
             self._ensure_robots(current)
             if not self._allowed(current):
                 raise LocatorBlocked(f"{current}: disallowed by robots.txt")

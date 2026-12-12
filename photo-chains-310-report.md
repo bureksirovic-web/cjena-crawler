@@ -89,7 +89,7 @@ for the lane that owns CHANGELOG.md (the original feature entry above
 plus the live-inline fix of the addendum below, as one entry):
 
 ```
-- feat(#310): chain product-photo runner for zoocity (PR #473) — robots-checked sitemap crawl + strict LocatorHttp; stores matched photos keyed by the chain's own EAN via the shared PhotoStore (original + 320 px thumbnail, resumable, staging rows); read-only chain-scoped SKU→EAN map (string keys, leading zeros survive). parse_zoocity_product extracts sku+image from JSON-LD Product blocks and — after a live probe on 2026-12-12 showed real zoocity.hr product pages publish NO application/ld+json block (Luna finding, PR #473) — also from the live inline shape (x-magento-init/dataLayer item_id/sku JSON, og:image meta; malformed inline JSON skipped fail-soft), so the runner is no longer a no-op against live. Red-first proven on 66d3c935: 2 new tests failed 'assert None == FTN980' before the fix, 22 passed after; ruff/ty clean. sku+image are paired only within the SAME JSON-LD Product object (Luna finding 2, PR #473), so a split-object page can never store a foreign photo under a matched EAN.
+- feat(#310): chain product-photo runner for zoocity (PR #473) — robots-checked sitemap crawl + strict LocatorHttp; stores matched photos keyed by the chain's own EAN via the shared PhotoStore (original + 320 px thumbnail, resumable, staging rows); read-only chain-scoped SKU→EAN map (string keys, leading zeros survive). parse_zoocity_product extracts sku+image from JSON-LD Product blocks and — after a live probe on 2026-12-12 showed real zoocity.hr product pages publish NO application/ld+json block (Luna finding, PR #473) — also from the live inline shape (x-magento-init/dataLayer item_id/sku JSON, og:image meta; malformed inline JSON skipped fail-soft), so the runner is no longer a no-op against live. Red-first proven on 66d3c935: 2 new tests failed 'assert None == FTN980' before the fix, 22 passed after; ruff/ty clean. sku+image are paired only within the SAME JSON-LD Product object (Luna finding 2, PR #473), so a split-object page can never store a foreign photo under a matched EAN. SSRF guard (Luna FIX, PR #473): sitemap entries, product URLs and image URLs must be https on globally-routable hosts and every redirect hop is validated before it is fetched (rejected URLs are skipped + logged, never requested).
 ```
 
 ## Deviations / surprises
@@ -357,6 +357,90 @@ licence `proprietary (chain website; display only)` — untouched.
 - `uv run --frozen ruff check` → All checks passed.
 - `uv run --frozen ruff format --check scripts/photo_store_chains.py tests/test_photo_store_chains.py`
   → 2 files already formatted.
+
+## Blockers
+
+None.
+
+---
+
+# Fix round 3 (2026-12-12, PR #473): Luna VERDICT FIX — SSRF path from remote URLs
+
+## The finding
+
+`scripts/photo_store_chains.py` (sitemap + image fetch path): sitemap
+`<loc>` entries and product-page image URLs come from REMOTE content and
+can point at localhost, private-network, link-local/cloud-metadata or
+other unintended hosts; LocatorHttp would request them blindly — an SSRF
+path from the crawler.
+
+## The fix
+
+Two layers, both fail-closed, both applied BEFORE any request:
+
+1. **`is_fetchable_public_url(url)`** (commit `e7085f09`): rejects
+   non-`https` schemes, empty hosts, `localhost`/`*.localhost`, IP
+   literals that are not globally routable (loopback, RFC1918,
+   169.254/16 incl. 169.254.169.254 cloud metadata, fc00::/7, CGNAT,
+   benchmarking, documentation, reserved, unspecified, IPv4-mapped), and
+   numeric-only hostnames that are not valid IP literals (resolver
+   shortcuts like `127.1`). Applied to the sitemap URL itself
+   (`UnapprovedHostError`), every `<loc>` / sub-sitemap entry, every
+   product URL and every image URL (new `ChainRunResult.rejected`
+   counter, reported on stderr + summary). Plain hostnames stay allowed:
+   they are resolved by the OS inside LocatorHttp, whose per-hop robots
+   check still applies. Red-first evidence:
+   `evidence/photo-chains-310/ssrf-guard-red-first.txt` (the unfixed
+   crawler really fetched `http://127.0.0.1:9/x` and stored
+   169.254.169.254 bytes); green: `ssrf-guard-green.txt`.
+2. **Redirect-hop guard** (this round): `LocatorHttp` gains an optional
+   `url_validator` hook (owned file, additive, default `None` = previous
+   behaviour byte-for-byte). When set, EVERY URL about to be requested —
+   the initial one AND every redirect hop — is validated before its
+   robots.txt fetch and before any network request (`get()` pre-check +
+   `_fetch` backstop; `_fetch` is the single chokepoint for content,
+   robots.txt and robots-redirect hops alike). A rejected hop raises
+   `LocatorBlocked` and the internal host is never requested at all.
+   `main()` wires `url_validator=is_fetchable_public_url` into the shared
+   LocatorHttp, so sitemap, product pages, image downloads (PhotoStore
+   uses the injected client) and all redirect hops are covered.
+3. **https-only** (this round, the lead's minimum bar): the guard now
+   requires `https` (cleartext `http` rejected). Every URL in the live
+   capture evidence is https; nothing on this chain's path is lost.
+
+## Regression tests
+
+- `test_unapproved_urls_are_rejected` / `test_approved_public_urls_are_allowed`:
+  predicate unit coverage (33 rejection forms incl. IPv4-mapped loopback,
+  numeric shortcuts, RFC1918 edges; approvals incl. public IP literals and
+  just-outside-private boundary cases, now https-only).
+- `test_sitemap_private_locs_are_never_fetched`,
+  `test_subsitemap_on_private_host_is_never_fetched`,
+  `test_image_url_on_private_host_is_never_fetched`,
+  `test_sitemap_url_on_private_host_is_rejected`,
+  `test_run_zoocity_rejects_private_product_url`: localhost / 127.0.0.1 /
+  192.168-style / 169.254.169.254 entries are skipped and NEVER fetched;
+  the valid public https entry is still fetched and stored.
+- `test_redirect_to_private_host_is_never_fetched`: a public page that
+  302s to `http://127.0.0.1:9/x` — the hop is refused before its robots
+  fetch; the internal host never appears in the request log; counted
+  blocked.
+- `test_redirect_to_public_https_host_is_followed`: the positive side —
+  a 302 to another public https host passes the guard and is followed
+  normally (no over-blocking).
+
+## Checks
+
+- `uv run --frozen pytest -q tests/test_photo_store_chains.py` → **33
+  passed** (24 from round 2 + 7 SSRF tests from `e7085f09` + 2 new
+  redirect tests).
+- `uv run --frozen pytest -q tests/test_locator.py tests/test_photo_store.py`
+  → 97 passed, 1 skipped (pre-existing postgres gate; no regressions from
+  the LocatorHttp hook).
+- `uv run --frozen ruff check` → All checks passed.
+- `uv run --frozen ruff format --check` on the three touched files →
+  already formatted.
+- `uv run --frozen ty check` on the three touched files → All checks passed.
 
 ## Blockers
 

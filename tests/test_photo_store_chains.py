@@ -27,6 +27,13 @@ Coverage map (ticket acceptance criteria):
 * sku+image must pair from the SAME JSON-LD Product object
   (Luna finding 2, PR #473)       -> test_jsonld_split_objects_never_pair /
                                      test_jsonld_single_object_pairs_and_stores
+* SSRF guard: unapproved hosts rejected before any request, redirect
+  hops validated too (Luna FIX, PR #473)
+                                  -> test_unapproved_urls_are_rejected /
+                                     test_approved_public_urls_are_allowed /
+                                     test_sitemap_private_locs_are_never_fetched /
+                                     test_redirect_to_private_host_is_never_fetched /
+                                     test_redirect_to_public_https_host_is_followed
 * live pages carry NO JSON-LD Product block (Luna finding, PR #473):
   sku + image must come from the live inline shape
                                   -> test_live_fixture_extracts_sku_and_image /
@@ -164,12 +171,13 @@ def _recording_transport(routes, *, robots=None, seen=None):
     return httpx.MockTransport(handler)
 
 
-def _strict_http(transport) -> LocatorHttp:
+def _strict_http(transport, url_validator=None) -> LocatorHttp:
     return LocatorHttp(
         log_path=None,
         transport=transport,
         min_interval=0,
         strict_403=True,
+        url_validator=url_validator,
     )
 
 
@@ -999,8 +1007,11 @@ def test_jsonld_single_object_pairs_and_stores(tmp_path):
 # ---------------------------------------------------------------------------
 # SSRF guard (Luna FIX verdict, PR #473): sitemap entries and image URLs can
 # point at localhost, private-network or other unintended hosts; LocatorHttp
-# would fetch them blindly. Every fetched URL must be an approved public
-# host BEFORE any request; rejected URLs are skipped + logged, never fetched.
+# would fetch them blindly. Every fetched URL must be https on an approved
+# public host BEFORE any request; rejected URLs are skipped + logged, never
+# fetched. The same check rides along on the shared LocatorHttp
+# (url_validator=), so every redirect hop — including hops to internal
+# targets — is validated before it is fetched.
 # ---------------------------------------------------------------------------
 
 
@@ -1028,7 +1039,10 @@ UNAPPROVED_URLS = [
     "http://[fd12:3456::1]/x",
     # Unspecified / other non-global.
     "http://0.0.0.0/x",
-    # Schemes other than http/https.
+    # Schemes other than https (the #310 minimum bar is https-only:
+    # cleartext http, ftp, file, data, scheme-less, ...).
+    "http://example.com/a.jpg",
+    "http://www.zoocity.hr/x",  # public host, but cleartext
     "ftp://www.zoocity.hr/x",
     "file:///etc/passwd",
     "data:text/plain,hello",
@@ -1041,17 +1055,17 @@ UNAPPROVED_URLS = [
 
 APPROVED_URLS = [
     "https://www.zoocity.hr/sitemap.xml",
-    "http://example.com/a.jpg",
+    "https://example.com/a.jpg",
     "https://8.8.8.8/dns",  # public IP literal
     "https://93.184.216.34/x",
-    "HTTP://WWW.ZOOCITY.HR/PATH",  # case-insensitive scheme/host
+    "HTTPS://WWW.ZOOCITY.HR/PATH",  # case-insensitive scheme/host
     "https://cdn.example.com:8443/a.jpg",  # non-default port
     "https://user:pass@cdn.example.com/a.jpg",  # userinfo
     # Just OUTSIDE the private ranges: public, must stay allowed.
-    "http://11.0.0.1/x",
-    "http://172.32.0.1/x",
-    "http://192.169.1.1/x",
-    "http://169.253.255.255/x",
+    "https://11.0.0.1/x",
+    "https://172.32.0.1/x",
+    "https://192.169.1.1/x",
+    "https://169.253.255.255/x",
 ]
 
 
@@ -1214,3 +1228,78 @@ def test_run_zoocity_rejects_private_product_url(tmp_path, monkeypatch):
     assert result.rejected == 1
     assert "http://127.0.0.1:9/x" not in seen
     assert seen == []  # the sitemap itself is not fetched either (stubbed)
+
+
+def test_redirect_to_private_host_is_never_fetched(tmp_path):
+    """Redirect targets are guarded too (Luna FIX, PR #473): a public page
+    that 302s to an internal target must NOT be followed — the hop is
+    validated BEFORE its robots fetch, the internal host is never
+    requested (not even its robots.txt), and the run counts the page as
+    blocked (LocatorBlocked) instead of fetching it."""
+    from scripts import photo_store_chains as chains
+    from scripts.photo_store_chains import is_fetchable_public_url
+
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            302,
+            {"headers": {"location": "http://127.0.0.1:9/x"}},
+        ),
+        # Registered so a leak WOULD be served (200) and caught by ``seen``.
+        "http://127.0.0.1:9/x": _jpeg_bytes(),
+    }
+    http = _strict_http(
+        _recording_transport(routes, seen=seen),
+        url_validator=is_fetchable_public_url,
+    )
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert result.stored == 0
+    assert result.blocked == 1  # the hop was refused, not fetched
+    assert "http://127.0.0.1:9/x" not in seen
+    assert not (tmp_path / "zoocity").exists()
+
+
+def test_redirect_to_public_https_host_is_followed(tmp_path):
+    """The positive side of the redirect guard: a 302 to another PUBLIC
+    https host is validated, passes, and is followed normally (the guard
+    must not over-block) — the destination is stored as usual."""
+    from scripts import photo_store_chains as chains
+    from scripts.photo_store_chains import is_fetchable_public_url
+
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            302,
+            {"headers": {"location": "https://shop.example.com/product/b"}},
+        ),
+        "https://shop.example.com/product/b": (
+            "<html><head>"
+            '<script type="application/ld+json">'
+            '{"@type":"Product","sku":"00123",'
+            '"image":"https://www.zoocity.hr/a.jpg"}'
+            "</script></head><body>B</body></html>"
+        ),
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(
+        _recording_transport(routes, seen=seen),
+        url_validator=is_fetchable_public_url,
+    )
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert (result.stored, result.failed, result.blocked) == (1, 0, 0)
+    assert "https://shop.example.com/product/b" in seen
+    assert (tmp_path / "zoocity" / f"{EAN}.jpg").is_file()

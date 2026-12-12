@@ -45,8 +45,12 @@ Network etiquette (binding decisions on #310):
   inventory: "EAN on page no" for both) — see photo-chains-310-report.md.
 * SSRF guard (Luna FIX verdict, PR #473): sitemap entries and image URLs
   come from remote content and can point at localhost/private/internal
-  hosts. Every URL is checked with :func:`is_fetchable_public_url`
-  BEFORE any request; rejected URLs are skipped + logged, never fetched.
+  hosts. Every URL must be ``https`` on a globally-routable host
+  (:func:`is_fetchable_public_url`, fail-closed) BEFORE any request;
+  rejected URLs are skipped + logged, never fetched. The same check
+  rides along on the shared LocatorHttp (``url_validator=``), so every
+  redirect hop — including hops to internal targets — is validated
+  before it is fetched.
 
 Safety (issue #388 constraints): writes ONLY under ``--root`` (validated
 outside the repo and /tmp) and ONLY to the staging DB; the SKU-map
@@ -179,8 +183,10 @@ def is_fetchable_public_url(url: str) -> bool:
     localhost, private-network or other unintended hosts — LocatorHttp
     would fetch them blindly. Fail-closed rejection rules:
 
-    * scheme is not ``http``/``https`` (``file:``, ``ftp:``, ``data:``,
-      scheme-less ``//host/...``, ...);
+    * scheme is not ``https`` (``http:`` cleartext, ``file:``, ``ftp:``,
+      ``data:``, scheme-less ``//host/...``, ...). The lead's minimum
+      bar for #310 is https-only; every URL in the live capture evidence
+      is https, so nothing on this chain's path is lost;
     * missing/empty host;
     * host ``localhost`` / ``*.localhost`` (with or without trailing dot);
     * IP literal that is not globally routable: loopback (127.0.0.0/8,
@@ -202,7 +208,7 @@ def is_fetchable_public_url(url: str) -> bool:
         host = (parts.hostname or "").rstrip(".")
     except ValueError:
         return False
-    if scheme not in ("http", "https"):
+    if scheme != "https":
         return False
     if not host:
         return False
@@ -686,9 +692,14 @@ def main(argv: list[str] | None = None) -> int:
 
     # One STRICT LocatorHttp, shared with PhotoStore.fetch (binding
     # decision on #310): robots/content 403 mark the host blocked for the
-    # run, so a refusal stops further requests to that host.
+    # run, so a refusal stops further requests to that host. The SSRF
+    # guard (Luna FIX, PR #473) rides along: every URL — sitemap entries,
+    # product pages, image URLs AND every redirect hop — is checked with
+    # is_fetchable_public_url BEFORE any request (LocatorHttp re-validates
+    # each hop; rejected URLs are refused, never fetched).
     http = LocatorHttp(
         strict_403=True,
+        url_validator=is_fetchable_public_url,
         log_path=_REPO_ROOT / "evidence" / "photo-chains-310" / "fetch-log.txt",
     )
     store = PhotoStore(root=root, http=http, allow_tmp_root=args.allow_tmp_root)
