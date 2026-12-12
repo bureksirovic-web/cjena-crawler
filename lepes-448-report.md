@@ -114,6 +114,8 @@ real run; that is a rig limitation, not an adapter blocker.
 
 ## PR status
 
-Team open-PR cap is 2 slots. Checked at finish time (see report commit
-message and lead message): if #426 and #457 (#429) are still open, the
-PR is **held** — branch pushed, PR not opened.
+**Held.** `gh pr list --state open` at finish time shows 7 open PRs
+(#462 lane/vzz-431, #461 lane/skupnjak-445, #426 cat8-410, #422, #414,
+#412, #394) — none of them this lane's. The team cap is 2 open PRs, so
+`lane/lepes-448` is pushed to `gh` (de8339b) and the PR is held for a
+team slot; `~/bin/lane-done` was not run (cap ≥ 2 non-mine PRs open).
