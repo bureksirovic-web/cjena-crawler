@@ -89,7 +89,7 @@ for the lane that owns CHANGELOG.md (the original feature entry above
 plus the live-inline fix of the addendum below, as one entry):
 
 ```
-- feat(#310): chain product-photo runner for zoocity (PR #473) — robots-checked sitemap crawl + strict LocatorHttp; stores matched photos keyed by the chain's own EAN via the shared PhotoStore (original + 320 px thumbnail, resumable, staging rows); read-only chain-scoped SKU→EAN map (string keys, leading zeros survive). parse_zoocity_product extracts sku+image from JSON-LD Product blocks and — after a live probe on 2026-12-12 showed real zoocity.hr product pages publish NO application/ld+json block (Luna finding, PR #473) — also from the live inline shape (x-magento-init/dataLayer item_id/sku JSON, og:image meta; malformed inline JSON skipped fail-soft), so the runner is no longer a no-op against live. Red-first proven on 66d3c935: 2 new tests failed 'assert None == FTN980' before the fix, 22 passed after; ruff/ty clean. sku+image are paired only within the SAME JSON-LD Product object (Luna finding 2, PR #473), so a split-object page can never store a foreign photo under a matched EAN. SSRF guard (Luna FIX, PR #473): sitemap entries, product URLs and image URLs must be https on globally-routable hosts and every redirect hop is validated before it is fetched (rejected URLs are skipped + logged, never requested). Inline fallback (Luna FIX round 4, PR #473): the inline shape pairs only when the page carries exactly one product identity AND exactly one page-level image, verified against the JSON-LD identity when present; ambiguous pages are skipped (counted, nothing stored) instead of risking a wrong-product photo.
+- feat(#310): chain product-photo runner for zoocity (PR #473) — robots-checked sitemap crawl + strict LocatorHttp; stores matched photos keyed by the chain's own EAN via the shared PhotoStore (original + 320 px thumbnail, resumable, staging rows); read-only chain-scoped SKU→EAN map (string keys, leading zeros survive). parse_zoocity_product extracts sku+image from JSON-LD Product blocks and — after a live probe on 2026-12-12 showed real zoocity.hr product pages publish NO application/ld+json block (Luna finding, PR #473) — also from the live inline shape (x-magento-init/dataLayer item_id/sku JSON, og:image meta; malformed inline JSON skipped fail-soft), so the runner is no longer a no-op against live. Red-first proven on 66d3c935: 2 new tests failed 'assert None == FTN980' before the fix, 22 passed after; ruff/ty clean. sku+image are paired only within the SAME JSON-LD Product object (Luna finding 2, PR #473), so a split-object page can never store a foreign photo under a matched EAN. SSRF guard (Luna FIX, PR #473): sitemap entries, product URLs and image URLs must be https on globally-routable hosts and every redirect hop is validated before it is fetched (rejected URLs are skipped + logged, never requested). Inline fallback (Luna FIX round 4, PR #473): the inline shape pairs only when the page carries exactly one product identity AND exactly one page-level image, verified against the JSON-LD identity when present; ambiguous pages are skipped (counted, nothing stored) instead of risking a wrong-product photo. SSRF guard round 5 (Luna VERDICT FIX, PR #473): plain hostnames are resolved (socket.getaddrinfo) and rejected when ALL resolved addresses are non-global — a DNS failure rejects fail-closed; malformed sitemap locs (urlsplit ValueError) are skipped + logged + counted (ChainRunResult.malformed) instead of crashing the run. Residual gap: DNS rebinding between guard and connect (documented).
 ```
 
 ## Deviations / surprises
@@ -512,6 +512,81 @@ or unquoted keys (word-bounded so `product_sku`-style fields stay out).
 
 - `uv run --frozen pytest -q tests/test_photo_store_chains.py` → **37
   passed** (33 previous + 4 new).
+- `uv run --frozen pytest -q tests/test_locator.py tests/test_photo_store.py`
+  → 97 passed, 1 skipped (pre-existing postgres gate; unchanged).
+- `uv run --frozen ruff check` → All checks passed.
+- `uv run --frozen ruff format --check` on the touched files → formatted.
+- `uv run --frozen ty check` on the touched files → All checks passed.
+
+## Blockers
+
+None.
+
+---
+
+# Fix round 5 (2026-12-12, PR #473): Luna VERDICT FIX — DNS-resolved SSRF guard + malformed sitemap loc
+
+## The findings
+
+1. **Hostname resolving to a private IP bypassed the guard.** The SSRF
+   guard approved any nonnumeric hostname by name alone. A sitemap URL
+   like `https://attacker.example/` can RESOLVE to `127.0.0.1` / an RFC1918
+   address and reach an internal target through LocatorHttp. Red evidence:
+   the old guard returned `True` for `https://loop.example/x` (which
+   resolves to 127.0.0.1) — recorded in
+   `evidence/photo-chains-310/dns-malformed-red-first.txt`.
+2. **A malformed sitemap `<loc>` crashed the run.** `urlsplit("https://[bad/")`
+   raises `ValueError: Invalid IPv6 URL`; `_locs_of` let it escape the
+   LocatorError handling and crash the whole run.
+
+## The fix (scripts/photo_store_chains.py, owned glob)
+
+**Finding 1 — resolve-and-reject.** `is_fetchable_public_url` now resolves
+plain hostnames with `socket.getaddrinfo` (new `_resolve_hostnames`) and
+approves them only when AT LEAST ONE resolved address is globally routable
+(new `_is_global_addr`, which strips IPv6 scope suffixes). If ALL resolved
+addresses are non-global — or DNS fails (resolved `[]`, logged) — the URL
+is REJECTED (fail-closed), never fetched. The `resolver` is injectable
+(`resolver=` kwarg, `None` = real DNS) so tests stay deterministic; an
+autouse test fixture stubs the resolver to a public IP for every test. The
+guard runs before every request AND every redirect hop (via the existing
+`url_validator` hook), so sitemap entries, product URLs, image URLs and
+redirect targets are all covered. IP literals / localhost / numeric
+shortcuts short-circuit before any DNS lookup.
+
+**Finding 2 — skip malformed locs.** `_locs_of` wraps `urlsplit` per entry;
+on `ValueError` the entry is skipped + logged (`_report_malformed_loc`) and
+counted. `iter_product_urls` now returns `(product_urls, malformed_count)`;
+`run_zoocity` records it in the new `ChainRunResult.malformed` counter, and
+the run summary reports it. The run completes instead of crashing.
+
+**Residual gap (documented, per the lead's note):** DNS rebinding / TOCTOU —
+the resolved addresses are validated BEFORE the request, but the connection
+itself re-resolves the hostname, so a hostile resolver could return a public
+address at guard time and an internal one at connect time. Full mitigation
+would pin the validated IP at the connection layer (resolve once, connect to
+the IP with a Host header); out of scope for this bounded fix. The guard is
+fail-closed for everything else: DNS failure rejects, non-global rejects.
+
+## Regression tests (4 new; all existing tests stay green)
+
+* `test_hostname_resolving_to_private_ip_is_rejected` (a): a mocked resolver
+  maps `loop.example` -> 127.0.0.1 and `priv.example` -> 192.168.1.5; both
+  sitemap entries are rejected and NEVER fetched, the approved public sitemap
+  is still fetched.
+* `test_hostname_resolving_to_public_ip_is_fetched` (b): a hostname resolving
+  to a public IP is approved and fetched (no over-blocking).
+* `test_dns_failure_rejects_and_resolver_injection`: DNS failure -> `[]` ->
+  rejected (fail-closed, not a crash); all-non-global -> rejected; at least
+  one global -> approved; mixed -> approved.
+* `test_malformed_sitemap_loc_is_skipped` (c): `https://[bad/` is skipped +
+  logged (`result.malformed == 1`, log line asserted) and the run COMPLETES;
+  the valid entry in the same sitemap is still processed and stored.
+
+## Checks
+
+- `uv run --frozen pytest -q tests/test_photo_store_chains.py` → **41
+  passed** (37 previous + 4 new).
 - `uv run --frozen pytest -q tests/test_locator.py tests/test_photo_store.py`
   → 97 passed, 1 skipped (pre-existing postgres gate; unchanged).
 - `uv run --frozen ruff check` → All checks passed.

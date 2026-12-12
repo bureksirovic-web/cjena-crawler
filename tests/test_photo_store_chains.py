@@ -44,6 +44,13 @@ Coverage map (ticket acceptance criteria):
                                      test_inline_fallback_single_identity_stores /
                                      test_inline_identity_conflicts_with_jsonld_identity /
                                      test_inline_identity_verified_against_jsonld_identity
+* SSRF guard round 5 (Luna VERDICT FIX, PR #473): hostnames are resolved and
+  rejected when ALL resolved addresses are non-global; DNS failure rejects
+  (fail-closed); malformed sitemap <loc> is skipped + logged, never crashes
+                                  -> test_hostname_resolving_to_private_ip_is_rejected /
+                                     test_hostname_resolving_to_public_ip_is_fetched /
+                                     test_dns_failure_rejects_and_resolver_injection /
+                                     test_malformed_sitemap_loc_is_skipped
 * live pages carry NO JSON-LD Product block (Luna finding, PR #473):
   sku + image must come from the live inline shape
                                   -> test_live_fixture_extracts_sku_and_image /
@@ -79,6 +86,20 @@ from crawler.store.photo_store import CHAIN_IMAGE_LICENSE, PhotoStore
 
 EAN = "3858881320017"
 SKU = "00123"
+
+
+# The SSRF guard (Luna finding, round 5, PR #473) resolves hostnames via
+# socket.getaddrinfo before approving them. Tests must stay deterministic
+# and offline-friendly, so EVERY test stubs the resolver to a public IP by
+# default; tests that need a different resolution monkeypatch
+# ``chains._resolve_hostnames`` themselves (a test-level monkeypatch wins
+# over this fixture because pytest shares one monkeypatch per test).
+@pytest.fixture(autouse=True)
+def _stub_dns_resolver(monkeypatch):
+    from scripts import photo_store_chains as chains
+
+    monkeypatch.setattr(chains, "_resolve_hostnames", lambda host: ["93.184.216.34"])
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -1140,6 +1161,126 @@ def test_inline_identity_verified_against_jsonld_identity():
 
 
 # ---------------------------------------------------------------------------
+# SSRF guard round 5 (Luna VERDICT FIX, PR #473): (1) a plain hostname can
+# RESOLVE to a loopback/private/link-local address, so approving it by name
+# is not enough — the guard resolves and rejects non-global addresses;
+# (2) a malformed sitemap <loc> (urlsplit raises) must be skipped + logged,
+# never crash the run.
+# ---------------------------------------------------------------------------
+
+
+def test_hostname_resolving_to_private_ip_is_rejected(tmp_path, monkeypatch):
+    """(a) A hostname whose RESOLVED address is loopback / RFC1918 private is
+    rejected by the SSRF guard and NEVER fetched, even though its name looks
+    public. The mocked resolver maps loop.example -> 127.0.0.1 and
+    priv.example -> 192.168.1.5; the approved public sitemap is still fetched.
+    """
+    from scripts import photo_store_chains as chains
+
+    def fake_resolve(host):
+        return {
+            "loop.example": ["127.0.0.1"],
+            "priv.example": ["192.168.1.5"],
+        }.get(host, ["93.184.216.34"])
+
+    monkeypatch.setattr(chains, "_resolve_hostnames", fake_resolve)
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://loop.example/x</loc></url>"
+            "<url><loc>https://priv.example/y</loc></url></urlset>"
+        ),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    # Both private-resolving entries are skipped; neither is ever requested.
+    assert "https://loop.example/x" not in seen
+    assert "https://priv.example/y" not in seen
+    assert result.stored == 0
+    # The approved public sitemap host was still fetched.
+    assert "https://www.zoocity.hr/sitemap.xml" in seen
+
+
+def test_hostname_resolving_to_public_ip_is_fetched(tmp_path, monkeypatch):
+    """(b) The positive side: a hostname that RESOLVES to a public IP is
+    approved and fetched normally (the resolver must not over-block)."""
+    from scripts import photo_store_chains as chains
+
+    monkeypatch.setattr(chains, "_resolve_hostnames", lambda host: ["93.184.216.34"])
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://shop.example/product/a</loc></url></urlset>"
+        ),
+        "https://shop.example/product/a": ZOOCITY_PAGE_A,
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert result.stored == 1
+    assert "https://shop.example/product/a" in seen
+
+
+def test_dns_failure_rejects_and_resolver_injection():
+    """Luna finding, round 5: a DNS failure is a REJECTION (fail-closed, not
+    a crash), the resolver is injectable, and a host is approved only when at
+    least one resolved address is global."""
+    from scripts.photo_store_chains import is_fetchable_public_url
+
+    url = "https://shop.example/product/a"
+    # DNS failure -> [] -> rejected (fail-closed).
+    assert is_fetchable_public_url(url, resolver=lambda host: []) is False
+    # All resolved addresses non-global -> rejected.
+    assert is_fetchable_public_url(url, resolver=lambda host: ["10.0.0.1"]) is False
+    assert (
+        is_fetchable_public_url(url, resolver=lambda host: ["127.0.0.1", "::1"])
+        is False
+    )
+    # At least one global address -> approved.
+    assert is_fetchable_public_url(url, resolver=lambda host: ["93.184.216.34"]) is True
+    # Mixed: one global among non-global -> approved.
+    assert (
+        is_fetchable_public_url(url, resolver=lambda host: ["127.0.0.1", "8.8.8.8"])
+        is True
+    )
+
+
+def test_malformed_sitemap_loc_is_skipped(tmp_path, capsys):
+    """(c) A malformed <loc> (https://[bad/) makes urlsplit raise; the entry
+    is skipped + logged and the run COMPLETES instead of crashing. The valid
+    entry in the same sitemap is still processed and stored."""
+    from scripts import photo_store_chains as chains
+
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://[bad/</loc>"
+            "<url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": ZOOCITY_PAGE_A,
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    # The run completes (no crash); the malformed entry is counted + logged.
+    assert result.malformed == 1
+    assert "https://[bad/" in capsys.readouterr().err
+    # The valid entry is still processed and stored.
+    assert result.stored == 1
+
+
+# ---------------------------------------------------------------------------
 # SSRF guard (Luna FIX verdict, PR #473): sitemap entries and image URLs can
 # point at localhost, private-network or other unintended hosts; LocatorHttp
 # would fetch them blindly. Every fetched URL must be https on an approved
@@ -1354,7 +1495,7 @@ def test_run_zoocity_rejects_private_product_url(tmp_path, monkeypatch):
     monkeypatch.setattr(
         chains,
         "iter_product_urls",
-        lambda http_, url_: ["http://127.0.0.1:9/x"],
+        lambda http_, url_: (["http://127.0.0.1:9/x"], 0),
     )
 
     result = chains.run_zoocity(

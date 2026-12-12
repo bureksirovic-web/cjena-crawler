@@ -72,6 +72,7 @@ import ipaddress
 import json
 import logging
 import re
+import socket
 import sys
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
@@ -177,7 +178,48 @@ class UnapprovedHostError(LocatorError):
     skipped + logged instead (see :func:`is_fetchable_public_url`)."""
 
 
-def is_fetchable_public_url(url: str) -> bool:
+def _is_global_addr(addr: str) -> bool:
+    """True when ``addr`` is a globally-routable IP literal.
+
+    Accepts the address strings ``socket.getaddrinfo`` returns (IPv4 and
+    IPv6), stripping any IPv6 scope/zone suffix (``fe80::1%eth0``). A
+    value that is not a parseable IP is treated as non-global (fail-closed).
+    """
+    try:
+        return ipaddress.ip_address(addr.split("%", 1)[0]).is_global
+    except ValueError:
+        return False
+
+
+def _resolve_hostnames(host: str) -> list[str]:
+    """Resolve ``host`` to its IP addresses (fail-closed: ``[]`` on failure).
+
+    SSRF guard (Luna finding, round 5, PR #473): a plain hostname can
+    resolve to a loopback/private/link-local address, so approving it by
+    name alone is not enough — the resolved addresses must be checked too.
+    A DNS failure is a REJECTION (logged), never a crash: the guard is
+    fail-closed, so an unresolvable host cannot be approved. Tests monkey
+    patch this function for determinism; live runs use real DNS.
+    """
+    try:
+        infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError):
+        logger.warning("ssrf-guard: DNS resolution failed for host %s", host)
+        return []
+    addrs: list[str] = []
+    seen: set[str] = set()
+    for info in infos:
+        addr = info[4][0]
+        # sockaddr is (address, port[, flowinfo, scope_id]); the address is
+        # always a str — isinstance narrows it for the type checker and is
+        # defensive against an unexpected non-str entry.
+        if isinstance(addr, str) and addr not in seen:
+            seen.add(addr)
+            addrs.append(addr)
+    return addrs
+
+
+def is_fetchable_public_url(url: str, *, resolver=None) -> bool:
     """True only when ``url`` is safe for this crawler to fetch.
 
     SSRF guard (Luna finding, PR #473): sitemap ``<loc>`` entries and
@@ -197,12 +239,22 @@ def is_fetchable_public_url(url: str) -> bool:
       unique-local (fc00::/7) — plus other non-global ranges (CGNAT,
       benchmarking, documentation, reserved, unspecified, IPv4-mapped);
     * numeric-only hostnames that are not valid IP literals (e.g.
-      ``127.1``): resolver shortcuts can point at internal targets.
+      ``127.1``): resolver shortcuts can point at internal targets;
+    * plain hostnames whose resolved addresses are ALL non-global (Luna
+      finding, round 5, PR #473): the hostname is resolved with
+      ``socket.getaddrinfo`` (or the injected ``resolver``) and approved
+      only when at least one resolved address is globally routable. A DNS
+      failure resolves to ``[]`` and is therefore a rejection (logged,
+      never a crash).
 
-    Plain hostnames are allowed: they are resolved by the OS inside
-    LocatorHttp, whose per-hop robots check still applies to every fetch
-    and redirect hop. The guard runs BEFORE any request: a rejected URL
-    is reported (skipped + logged), never fetched.
+    Residual gap (documented): DNS rebinding — the resolved addresses are
+    checked BEFORE the request, but the connection itself re-resolves the
+    hostname, so a hostile resolver could return a public address at guard
+    time and an internal one at connect time (TOCTOU). Full mitigation
+    would pin the validated IP at the connection layer; out of scope here.
+    The guard runs BEFORE any request: a rejected URL is reported
+    (skipped + logged), never fetched. ``resolver`` is injectable for
+    tests (``Callable[[str], list[str]] | None``); ``None`` uses real DNS.
     """
     try:
         parts = urlsplit(url)
@@ -219,9 +271,13 @@ def is_fetchable_public_url(url: str) -> bool:
     try:
         addr = ipaddress.ip_address(host)
     except ValueError:
-        # Not an IP literal: allow plain hostnames, reject numeric-only
-        # shortcuts (fail-closed).
-        return not _NUMERIC_HOST_RE.fullmatch(host)
+        if _NUMERIC_HOST_RE.fullmatch(host):
+            # Numeric-only shortcut (e.g. 127.1): not a valid IP literal.
+            return False
+        # Plain hostname: resolve and require at least one globally-routable
+        # address (Luna finding, round 5). DNS failure -> [] -> rejected.
+        resolve = resolver if resolver is not None else _resolve_hostnames
+        return any(_is_global_addr(a) for a in resolve(host))
     return addr.is_global
 
 
@@ -232,14 +288,31 @@ def _report_rejected(url: str, what: str) -> None:
     print(f"  {message}", file=sys.stderr)
 
 
+def _report_malformed_loc(loc: str) -> None:
+    """Report a malformed sitemap ``<loc>`` entry (skipped, never fetched).
+
+    Luna finding, round 5 (PR #473): ``urlsplit`` raises ``ValueError`` on
+    entries like ``https://[bad/``; the entry is skipped + logged instead
+    of crashing the run.
+    """
+    message = f"skipped malformed sitemap entry (bad URL): {loc}"
+    logger.warning("ssrf-guard: %s", message)
+    print(f"  {message}", file=sys.stderr)
+
+
 # -- sitemap ------------------------------------------------------------------
 
 
 _LOC_RE = re.compile(r"<loc>\s*([^<\s]+)\s*</loc>")
 
 
-def iter_product_urls(http: LocatorHttp, sitemap_url: str) -> list[str]:
+def iter_product_urls(http: LocatorHttp, sitemap_url: str) -> tuple[list[str], int]:
     """Product page URLs from a sitemap, deduped, in document order.
+
+    Returns ``(product_urls, malformed_count)``: the deduped product URLs
+    and how many sitemap ``<loc>`` entries were skipped as malformed (Luna
+    finding, round 5, PR #473 — ``urlsplit`` raises on entries like
+    ``https://[bad/``; they are logged + counted, never crash the run).
 
     Every fetch (including sitemap-index sub-sitemaps) goes through
     ``LocatorHttp.get``: robots-checked per host, throttled, strict-403
@@ -257,7 +330,8 @@ def iter_product_urls(http: LocatorHttp, sitemap_url: str) -> list[str]:
         raise UnapprovedHostError(
             f"{sitemap_url}: not an approved public host (SSRF guard)"
         )
-    top_locs = _locs_of(http.get_text(sitemap_url))
+    malformed: list[str] = []
+    top_locs = _locs_of(http.get_text(sitemap_url), malformed=malformed)
     urls: list[str] = []
     for loc in top_locs:
         if not is_fetchable_public_url(loc):
@@ -265,7 +339,7 @@ def iter_product_urls(http: LocatorHttp, sitemap_url: str) -> list[str]:
             continue
         if loc.lower().endswith(".xml"):
             # Sitemap-index entry: expand one level (robots-checked).
-            for sub in _locs_of(http.get_text(loc)):
+            for sub in _locs_of(http.get_text(loc), malformed=malformed):
                 if not is_fetchable_public_url(sub):
                     _report_rejected(sub, "sub-sitemap entry")
                     continue
@@ -279,11 +353,29 @@ def iter_product_urls(http: LocatorHttp, sitemap_url: str) -> list[str]:
         if url not in seen:
             seen.add(url)
             ordered.append(url)
-    return ordered
+    return ordered, len(malformed)
 
 
-def _locs_of(body: str) -> list[str]:
-    return [m for m in _LOC_RE.findall(body) if urlsplit(m).netloc]
+def _locs_of(body: str, *, malformed: list[str] | None = None) -> list[str]:
+    """Valid ``<loc>`` entries from a sitemap body, in document order.
+
+    Malformed entries (``urlsplit`` raises ``ValueError``, e.g.
+    ``https://[bad/``) are skipped + logged, never crash the run (Luna
+    finding, round 5, PR #473). When ``malformed`` is given, the skipped
+    raw entries are appended to it so the caller can count them.
+    """
+    locs: list[str] = []
+    for m in _LOC_RE.findall(body):
+        try:
+            netloc = urlsplit(m).netloc
+        except ValueError:
+            _report_malformed_loc(m)
+            if malformed is not None:
+                malformed.append(m)
+            continue
+        if netloc:
+            locs.append(m)
+    return locs
 
 
 # -- product page parsing ----------------------------------------------------
@@ -580,6 +672,10 @@ class ChainRunResult:
       finding, PR #473). Reported on stderr; the URL was never fetched.
       (Sitemap ``<loc>`` entries rejected inside ``iter_product_urls``
       are logged there per URL, not counted here.)
+    * ``malformed``: sitemap ``<loc>`` entries skipped because ``urlsplit``
+      raised on them (e.g. ``https://[bad/``) — Luna finding, round 5,
+      PR #473. Logged per URL inside ``iter_product_urls``; counted here so
+      the run summary reports them. They are skipped, never fetched.
     * ``failed``: any other fetch or store error (HTTP status, network,
       unparsable image bytes).
     """
@@ -590,6 +686,7 @@ class ChainRunResult:
     ambiguous: int = 0
     blocked: int = 0
     rejected: int = 0
+    malformed: int = 0
     failed: int = 0
     records: list[PhotoRecord] = field(default_factory=list)
 
@@ -622,7 +719,8 @@ def run_zoocity(
     if limit is not None and limit <= 0:
         return result
     try:
-        product_urls = iter_product_urls(http, sitemap_url)
+        product_urls, malformed_count = iter_product_urls(http, sitemap_url)
+        result.malformed = malformed_count
     except UnapprovedHostError as exc:
         # SSRF guard: the sitemap URL itself points at an internal host.
         result.rejected += 1
@@ -826,7 +924,8 @@ def main(argv: list[str] | None = None) -> int:
         f"\nRun complete: stored={result.stored} cached={result.cached} "
         f"unmatched={result.unmatched} ambiguous={result.ambiguous} "
         f"blocked={result.blocked} "
-        f"rejected={result.rejected} failed={result.failed}"
+        f"rejected={result.rejected} malformed={result.malformed} "
+        f"failed={result.failed}"
     )
     blocked = http.blocked_hosts
     if blocked:
