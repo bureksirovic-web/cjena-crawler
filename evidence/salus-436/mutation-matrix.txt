@@ -1,0 +1,171 @@
+MUTATION MATRIX — issue #436 (salus)
+Generated 2026-12-12T07:06:58Z
+Method: each mutant applied to the owned file; the salus suite
+  (uv run pytest tests/test_salus.py -q -o addopts=) must FAIL,
+  proving the guard has a biting test. The file is then restored
+  and the suite must be green again.
+
+BASELINE: restored state green (exit 0)
+
+M1: barcode preference reversed (barkod wins over ean_barkod)
+  mutant FAILED as expected (exit 1)
+  catching test: test_valid_ean_barkod_preferred_over_barkod — CONFIRMED
+  failing tests: test_valid_ean_barkod_preferred_over_barkod
+
+M2: USE_CHAIN_ID_FOR_INVALID_GTIN off
+  mutant FAILED as expected (exit 1)
+  catching test: test_invalid_gtin_replaced_by_chain_code_in_fix — CONFIRMED
+  failing tests: test_politeness_and_invalid_gtin_handling, test_invalid_gtin_replaced_by_chain_code_in_fix
+
+M3: keep_row zero/negative guard removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_keep_row_rejects_zero_and_unparsable_prices — CONFIRMED
+  failing tests: test_keep_row_rejects_zero_and_unparsable_prices
+
+M4: keep_row missing-price guard removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_keep_row_rejects_row_with_unit_price_but_no_retail_price — CONFIRMED
+  failing tests: test_keep_row_rejects_row_with_unit_price_but_no_retail_price
+
+M5: unit_price repointed at the retail price column
+  mutant FAILED as expected (exit 1)
+  catching test: test_unit_price_column_is_read_not_fallen_back — CONFIRMED
+  failing tests: test_unit_price_column_is_read_not_fallen_back
+
+M6: sidrena_cijena anchor alias removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_salus_web_csv_missing_barcode — CONFIRMED
+  failing tests: test_salus_web_csv_missing_barcode, test_census_verify_head_parses_every_priced_row
+
+M7: available (dostupnost) mapping removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_availability_flag_read_when_published — CONFIRMED
+  failing tests: test_salus_web_csv_missing_barcode, test_census_verify_head_parses_every_priced_row, test_availability_flag_read_when_published
+
+M8: sale-flag mirror removed (active path)
+  mutant FAILED as expected (exit 1)
+  catching test: test_special_flag_active_mirrors_price_when_published — CONFIRMED
+  failing tests: test_special_flag_active_mirrors_price_when_published
+
+M9: sale-flag mirror unconditional (dormant path broken)
+  mutant FAILED as expected (exit 1)
+  catching test: test_special_flag_dormant_on_branch_files — CONFIRMED
+  failing tests: test_salus_web_csv_missing_barcode, test_special_flag_dormant_on_branch_files
+
+M10: FILE_PATTERN kind token unpinned (services leak in)
+  mutant FAILED as expected (exit 1)
+  catching test: test_file_pattern_rejects_services_and_foreign_shapes — CONFIRMED
+  failing tests: test_file_pattern_rejects_services_and_foreign_shapes
+
+M11: FILE_PATTERN date bounds removed (impossible date accepted)
+  mutant FAILED as expected (exit 1)
+  catching test: test_file_pattern_rejects_services_and_foreign_shapes — CONFIRMED
+  failing tests: test_file_pattern_rejects_services_and_foreign_shapes
+
+M12: CHECKSUM_PATTERN loosened
+  mutant FAILED as expected (exit 1)
+  catching test: test_parse_download_url_rejects_foreign_shapes — CONFIRMED
+  failing tests: test_parse_download_url_rejects_foreign_shapes
+
+M13: branch-code cross-check removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_parse_index_skips_date_mismatch_checksum_and_code — CONFIRMED
+  failing tests: test_parse_index_skips_date_mismatch_checksum_and_code
+
+M14: file-name date cross-check removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_parse_index_skips_date_mismatch_checksum_and_code — CONFIRMED
+  failing tests: test_parse_index_skips_date_mismatch_checksum_and_code
+
+M15: branch-code dedup removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_parse_index_dedups_branch_codes — CONFIRMED
+  failing tests: test_parse_index_dedups_branch_codes
+
+M16: empty-index ValueError removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_parse_index_raises_when_no_price_lists — CONFIRMED
+  failing tests: test_parse_index_skips_date_mismatch_checksum_and_code, test_parse_index_raises_when_no_price_lists, test_iter_stores_index_failure_blocks, test_iter_stores_blocked_flag_resets_between_runs
+
+M17: robots disallow check removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_robots_disallow_blocks_the_chain — CONFIRMED
+  failing tests: test_robots_disallow_blocks_the_chain, test_robots_5xx_fails_closed, test_robots_403_blocks_the_chain, test_robots_network_error_fails_closed, test_iter_stores_robots_disallow_blocks
+
+M18: robots 404 treated as a block instead of 'no rules'
+  mutant FAILED as expected (exit 1)
+  catching test: test_robots_missing_allows_the_fetch — CONFIRMED
+  failing tests: test_robots_missing_allows_the_fetch
+
+M19: robots 5xx fail-closed removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_robots_5xx_fails_closed — CONFIRMED
+  failing tests: test_robots_5xx_fails_closed
+
+M20: robots 403 fail-closed removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_robots_403_blocks_the_chain — CONFIRMED
+  failing tests: test_robots_403_blocks_the_chain
+
+M21: robots network-error fail-closed removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_robots_network_error_fails_closed — CONFIRMED
+  failing tests: test_robots_network_error_fails_closed
+
+M22: download URL validation removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_fetch_price_file_rejects_unvalidated_urls — CONFIRMED
+  failing tests: test_fetch_price_file_rejects_unvalidated_urls
+
+M23: failed branch download tolerated (silent gap)
+  mutant FAILED as expected (exit 1)
+  catching test: test_iter_stores_keeps_stores_yielded_before_a_failed_branch — CONFIRMED
+  failing tests: test_iter_stores_keeps_stores_yielded_before_a_failed_branch
+
+M24: empty store file tolerated (silent gap)
+  mutant FAILED as expected (exit 1)
+  catching test: test_iter_stores_empty_file_marks_chain_incomplete — CONFIRMED
+  failing tests: test_iter_stores_empty_file_marks_chain_incomplete
+
+M25: index failure tolerated (silent gap)
+  mutant FAILED as expected (exit 1)
+  catching test: test_iter_stores_index_failure_blocks — CONFIRMED
+  failing tests: test_iter_stores_index_failure_blocks, test_iter_stores_blocked_flag_resets_between_runs
+
+M26: blocked-flag reset removed between runs
+  mutant FAILED as expected (exit 1)
+  catching test: test_iter_stores_blocked_flag_resets_between_runs — CONFIRMED
+  failing tests: test_iter_stores_blocked_flag_resets_between_runs
+
+M27: parse_address postcode split removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_parse_address_splits_slug — CONFIRMED
+  failing tests: test_parse_address_splits_slug, test_parse_index_real_capture
+
+M28: REQUIRED_COLUMNS barcode any-of collapsed to barkod only
+  mutant FAILED as expected (exit 1)
+  catching test: test_required_any_of_columns_accepts_ean_barkod_only — CONFIRMED
+  failing tests: test_required_any_of_columns_accepts_ean_barkod_only
+
+M29: get_index drops the date parameter
+  mutant FAILED as expected (exit 1)
+  catching test: test_get_index_requests_the_dated_url — CONFIRMED
+  failing tests: test_get_index_requests_the_dated_url
+
+M30: CRAWLERS registration removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_salus_registered_everywhere — CONFIRMED
+  failing tests: test_salus_registered_everywhere
+
+M31: EXPECTED registration removed
+  mutant FAILED as expected (exit 1)
+  catching test: test_salus_registered_everywhere — CONFIRMED
+  failing tests: test_salus_registered_everywhere
+
+M32: raw traversal check removed in parse_index
+  mutant FAILED as expected (exit 1)
+  catching test: test_parse_index_rejects_foreign_hosts_and_traversal — CONFIRMED
+  failing tests: test_parse_index_rejects_foreign_hosts_and_traversal
+
+FINAL: restored state green (exit 0)
+Caught: 32/32 mutants
