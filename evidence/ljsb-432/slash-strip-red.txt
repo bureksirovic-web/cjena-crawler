@@ -1,0 +1,6 @@
+E        +    where <function LjekarnaSbCrawler.parse_price at 0x7fb75f4d4cc0> = <crawler.store.ljekarna_sb.LjekarnaSbCrawler object at 0x7fb761c87cb0>.parse_price
+
+tests/test_ljekarna_sb.py:259: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ljekarna_sb.py::test_slash_strip_applies_only_to_unit_price
+1 failed in 0.50s

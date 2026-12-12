@@ -32,9 +32,20 @@ Every request goes through :class:`LocatorHttp`, which enforces, per host:
 * ``robots.txt`` fetched and honoured before the first crawl request;
   redirects are followed manually, hop by hop, and every redirect target
   is re-checked against ``robots.txt`` and throttled before it is fetched,
+* OPT-IN SSRF guard (``LocatorHttp(url_validator=...)``, Luna FIX PR
+  #473): every URL about to be requested — the initial one and every
+  redirect hop alike — is validated BEFORE any network request; a URL the
+  validator rejects is refused (LocatorBlocked) and never fetched,
 * ``robots.txt`` failures fail closed (RFC 9309): 4xx except 429 is
   treated as "no rules" (allow all), while 429, 5xx and network errors
   disallow everything for that host,
+* OPT-IN strict mode (``LocatorHttp(strict_403=True)``, issue #310): a
+  robots.txt 403 fails closed instead of allowing all, and BOTH a robots
+  403 and a content 403 mark the host as blocked for the rest of the
+  run — every later request to that host is refused from the run-level
+  memory without touching the network (:attr:`LocatorHttp.blocked_hosts`).
+  The default (``strict_403=False``) behaviour is unchanged: existing
+  callers and tests/test_locator.py expect the per-request semantics.
 * a generic user agent,
 * a timeout plus exactly one retry on a transient failure,
 * a log line (timestamp, method, URL, status, bytes) for every fetch,
@@ -153,6 +164,11 @@ class LocatorHttp:
     (or ``with LocatorHttp() as http:``) when you are done. Callers that
     pass a client into :func:`fetch_chain_locator` keep ownership and must
     close it themselves.
+
+    ``strict_403=True`` opts into strict refusal handling (issue #310):
+    robots.txt 403 fails closed, and robots/content 403 mark the host in
+    :attr:`blocked_hosts` so the rest of the run stops requesting it. The
+    default ``strict_403=False`` keeps the original per-request semantics.
     """
 
     USER_AGENT = (
@@ -176,14 +192,25 @@ class LocatorHttp:
         transport: httpx.BaseTransport | None = None,
         min_interval: float | None = None,
         retry_backoff: float | None = None,
+        strict_403: bool = False,
+        url_validator: Callable[[str], bool] | None = None,
     ):
         self._log_path = Path(log_path) if log_path is not None else None
         self.min_interval = self.MIN_INTERVAL if min_interval is None else min_interval
         self.retry_backoff = (
             self.RETRY_BACKOFF if retry_backoff is None else retry_backoff
         )
+        self.strict_403 = strict_403
+        # OPT-IN SSRF guard (Luna FIX, PR #473): when set, every URL this
+        # client is about to request — the initial one AND every redirect
+        # hop — is checked with ``url_validator(url)`` BEFORE any network
+        # request (including the robots.txt fetch of that host). A URL the
+        # validator rejects is refused with LocatorBlocked and never
+        # fetched. Default None keeps the pre-guard behaviour byte-for-byte.
+        self._url_validator = url_validator
         self._last_request: dict[str, float] = {}
         self._robots: dict[str, RobotFileParser | None] = {}
+        self._blocked_hosts: set[str] = set()
         self._client = httpx.Client(
             timeout=self.TIMEOUT,
             # Redirects are followed manually in get()/_ensure_robots() so
@@ -206,6 +233,34 @@ class LocatorHttp:
 
     def __exit__(self, *exc_info: object) -> None:
         self.close()
+
+    # -- run-level blocking (strict mode, issue #310) ------------------------
+
+    @property
+    def blocked_hosts(self) -> frozenset[str]:
+        """Hosts this instance has blocked earlier in the run.
+
+        Only populated in strict mode (``strict_403=True``): a robots.txt
+        403 or a content 403 marks the host, and every later request to it
+        is refused from this memory without touching the network. Empty in
+        the default mode (per-request semantics, unchanged). Keys are
+        normalised hostnames: lowercased with any port stripped."""
+        return frozenset(self._blocked_hosts)
+
+    def _mark_host_blocked(self, url: str) -> None:
+        """Record ``url``'s host as blocked for the rest of this run.
+
+        No-op outside strict mode: default-mode callers keep per-request
+        behaviour (tests/test_locator.py compatibility).
+
+        The key is the NORMALISED hostname (lowercased, port stripped —
+        ``urlsplit().hostname``, Luna fix round 9): the block is about the
+        HOST that refused, so any port or casing variant of it inherits
+        the refusal."""
+        if self.strict_403:
+            host = urlsplit(url).hostname
+            if host is not None:  # hostnameless URLs are not blocks
+                self._blocked_hosts.add(host)
 
     # -- etiquette primitives ------------------------------------------------
 
@@ -245,6 +300,11 @@ class LocatorHttp:
         * 429, 5xx and network failures: FAIL CLOSED — every path on the
           host is disallowed for the lifetime of this client, so a
           transient outage never silently turns into allow-all scraping.
+
+        Strict mode (issue #310) overrides the 403 case: a robots.txt 403
+        FAILS CLOSED (allow-all would ignore an explicit refusal) and the
+        host is marked blocked for the run, so no content request is made
+        against it at all.
         """
         parts = urlsplit(url)
         host = parts.netloc
@@ -269,7 +329,13 @@ class LocatorHttp:
             parser.parse(resp.text.splitlines())
         except LocatorError as exc:
             status = getattr(exc, "status_code", None)
-            if status is not None and status < 500 and status != 429:
+            strict_robots_refused = self.strict_403 and status == 403
+            if (
+                status is not None
+                and status < 500
+                and status != 429
+                and not strict_robots_refused
+            ):
                 logger.info(
                     "locator: robots.txt for %s returned HTTP %s; allowing all",
                     host,
@@ -285,6 +351,10 @@ class LocatorHttp:
                 )
                 parser = RobotFileParser()
                 parser.parse(["User-agent: *", "Disallow: /"])
+                # Strict mode: also remember the host so later requests
+                # short-circuit. (In default mode the fail-closed parser
+                # above already blocks the host; no run-level memory.)
+                self._mark_host_blocked(url)
         self._robots[host] = parser
 
     def _allowed(self, url: str) -> bool:
@@ -296,7 +366,16 @@ class LocatorHttp:
     # -- request ------------------------------------------------------------
 
     def _fetch(self, url: str, method: str = "GET") -> httpx.Response:
-        """Fetch one URL with pacing, one retry and logging. No robots check."""
+        """Fetch one URL with pacing, one retry and logging. No robots check.
+
+        SSRF guard (Luna FIX, PR #473): when an ``url_validator`` is set,
+        ``url`` is checked BEFORE the first request (and before any retry
+        or throttle slot is spent); a rejected URL raises LocatorBlocked
+        and the network is never touched. ``_fetch`` is the single
+        chokepoint for every request this client makes — content fetches,
+        robots.txt fetches and every redirect hop alike."""
+        if self._url_validator is not None and not self._url_validator(url):
+            raise LocatorBlocked(f"{url}: unapproved host (url_validator)")
         for attempt in range(1, self.MAX_ATTEMPTS + 1):
             self._throttle(url)
             try:
@@ -310,6 +389,9 @@ class LocatorHttp:
 
             self._log(method, url, resp.status_code, len(resp.content))
             if resp.status_code == 403:
+                # Strict mode (issue #310): a 403 refusal — content or
+                # robots.txt — blocks the host for the rest of the run.
+                self._mark_host_blocked(url)
                 raise LocatorBlocked(
                     f"{url}: HTTP 403, upstream refused", status_code=403
                 )
@@ -330,9 +412,34 @@ class LocatorHttp:
         robots.txt if the hop crosses hosts) and its own throttle slot
         before it is fetched, so a redirect to a disallowed path or another
         host cannot bypass the etiquette rules (S2 finding #2).
+
+        SSRF guard (Luna FIX, PR #473): when an ``url_validator`` is set,
+        every hop — the initial URL included — is validated BEFORE its
+        robots.txt fetch, so a redirect to an internal target (localhost,
+        private range, link-local/cloud metadata) is refused and the
+        internal host is never requested at all.
+
+        In strict mode (issue #310), a host blocked earlier in this run
+        (robots 403 or content 403) is refused immediately, before any
+        robots fetch or request — the run-level memory stops further host
+        requests.
         """
         current = url
         for _ in range(self.MAX_REDIRECTS + 1):
+            # Same normalisation as _mark_host_blocked (hostname, lowercased,
+            # port stripped): a refusal of host:443 or HOST blocks every
+            # port and casing variant of that host (Luna fix round 9).
+            if urlsplit(current).hostname in self._blocked_hosts:
+                raise LocatorBlocked(
+                    f"{current}: host blocked earlier in this run (strict mode)"
+                )
+            # SSRF guard (Luna FIX, PR #473): check BEFORE the robots.txt
+            # fetch of this host, so a redirect hop to an internal target
+            # is refused cleanly (and the internal host's robots.txt is
+            # never fetched either). _fetch holds the same check as a
+            # backstop for every request path.
+            if self._url_validator is not None and not self._url_validator(current):
+                raise LocatorBlocked(f"{current}: unapproved host (url_validator)")
             self._ensure_robots(current)
             if not self._allowed(current):
                 raise LocatorBlocked(f"{current}: disallowed by robots.txt")

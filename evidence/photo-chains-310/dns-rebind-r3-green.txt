@@ -1,0 +1,6 @@
+== GREEN run (r3 hardening): full chain suite after fix ==
+date: 2026-12-12T09:15:53Z
+...............................................                          [100%]
+47 passed in 0.25s
+
+full suite (earlier this session): 3724 passed, 471 skipped, 0 failed (uv run --frozen pytest -q tests/)

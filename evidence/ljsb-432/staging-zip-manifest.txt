@@ -1,0 +1,10 @@
+Archive:  /tmp/ljsb-432-staging/2026-12-12.zip
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+     4375  2026-12-12 09:11   archive-info.txt
+        0  2026-12-12 09:11   ljekarna_sb/
+  6583794  2026-12-12 09:11   ljekarna_sb/prices.csv
+   436343  2026-12-12 09:11   ljekarna_sb/products.csv
+      734  2026-12-12 09:11   ljekarna_sb/stores.csv
+---------                     -------
+  7025246                     5 files

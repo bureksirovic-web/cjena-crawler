@@ -1,0 +1,9 @@
+# GREEN: embedded-unit vs JedinicaMjere conflict surfaced — PR #505 Luna FIX continuation, head c3803057 (+ uncommitted fix)
+# command: uv run --frozen pytest tests/test_ljekarna_sb.py::test_unit_price_embedded_unit_conflict_is_surfaced_not_resolved -q
+# date: 2026-12-12T09:52:59+01:00
+
+.                                                                        [100%]
+1 passed in 0.30s
+
+# full adapter file:
+33 passed in 0.59s

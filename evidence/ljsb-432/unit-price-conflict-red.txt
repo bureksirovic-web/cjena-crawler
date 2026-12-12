@@ -1,0 +1,42 @@
+# RED: embedded-unit vs JedinicaMjere conflict not surfaced — PR #505 Luna FIX continuation, head c3803057
+# command: uv run --frozen pytest tests/test_ljekarna_sb.py::test_unit_price_embedded_unit_conflict_is_surfaced_not_resolved -q
+# date: 2026-12-12T09:52:46+01:00
+
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______ test_unit_price_embedded_unit_conflict_is_surfaced_not_resolved ________
+
+caplog = <_pytest.logging.LogCaptureFixture object at 0x7fdf9660fe00>
+
+    def test_unit_price_embedded_unit_conflict_is_surfaced_not_resolved(caplog):
+        """Contract rule 5 (docs/contracts/pack-unit-price.md): when the unit
+        token embedded in CijenaZaJedinicuMjere disagrees with the row's
+        JedinicaMjere, the conflict is logged — visible, never silently
+        resolved — and neither published value is replaced: the number stays
+        the chain's own per-unit figure and the unit stays as published.
+        (Measured 2026-12-12 on the live file: all 730 rows carrying the tag
+        agree with JedinicaMjere, so the check is dormant there.)"""
+        crawler = make_crawler()
+        row = article(
+            "X",
+            "0001176047",
+            "34.47",
+            JedinicaMjere="L",
+            CijenaZaJedinicuMjere="28.89 €/kg",
+        )
+        with caplog.at_level(logging.WARNING):
+            item = parse_one(crawler, xml_doc(row))
+        # Neither published value is silently resolved.
+        assert item.unit_price == Decimal("28.89")
+        assert item.unit == "L"
+        # The conflict is visible: both published tokens appear in the log.
+>       assert "kg" in caplog.text
+E       AssertionError: assert 'kg' in 'WARNING  crawler.store.base:base.py:267 ljekarna_sb: expected column(s) missing, continuing without them: PosebanOblikProdaje, Barkod, EanBarkod, SidrenaCijena, DatumSidreneCijene\n'
+E        +  where 'WARNING  crawler.store.base:base.py:267 ljekarna_sb: expected column(s) missing, continuing without them: PosebanOblikProdaje, Barkod, EanBarkod, SidrenaCijena, DatumSidreneCijene\n' = <_pytest.logging.LogCaptureFixture object at 0x7fdf9660fe00>.text
+
+tests/test_ljekarna_sb.py:209: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  crawler.store.base:base.py:267 ljekarna_sb: expected column(s) missing, continuing without them: PosebanOblikProdaje, Barkod, EanBarkod, SidrenaCijena, DatumSidreneCijene
+=========================== short test summary info ============================
+FAILED tests/test_ljekarna_sb.py::test_unit_price_embedded_unit_conflict_is_surfaced_not_resolved
+1 failed in 0.45s

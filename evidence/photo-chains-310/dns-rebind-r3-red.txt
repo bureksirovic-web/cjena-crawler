@@ -1,0 +1,27 @@
+== RED run (r3 hardening): new IDN + port tests against pre-hardening head 1b5ae94d ==
+date: 2026-12-12T09:15:49Z
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+scripts/photo_store_chains.py:341: in handle_request
+    netloc = f"{host_literal}:{parts.port}" if parts.port else host_literal
+                                               ^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = SplitResult(scheme='https', netloc='weird.example:99999999', path='/z', query='', fragment='')
+
+    @property
+    def port(self):
+        port = self._hostinfo[1]
+        if port is not None:
+            if port.isdigit() and port.isascii():
+                port = int(port)
+            else:
+                raise ValueError(f"Port could not be cast to integer value as {port!r}")
+            if not (0 <= port <= 65535):
+>               raise ValueError("Port out of range 0-65535")
+E               ValueError: Port out of range 0-65535
+
+../../../.local/share/uv/python/cpython-3.13.15-linux-x86_64-gnu/lib/python3.13/urllib/parse.py:184: ValueError
+=========================== short test summary info ============================
+FAILED tests/test_photo_store_chains.py::test_idn_hostname_approved_and_pinned_under_canonical_key
+FAILED tests/test_photo_store_chains.py::test_pinned_transport_out_of_range_port_passes_through
+2 failed, 45 deselected in 0.22s
