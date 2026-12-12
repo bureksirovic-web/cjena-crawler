@@ -334,6 +334,19 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # (tokens 002/004/007/009/010/011/012) and exactly those are crawled.
     # Hand-update after the first full run (#23, #643 pattern).
     "dubrovnik": (7, 11_903, 39_003),
+    # Ljekarne Sv. Kuzma i Damjan (Aromatica)
+    # (bureksirovic-web/necesrazbojnice-crawler#451). The live index
+    # (probed 2026-12-12) publishes exactly one price list per day —
+    # the webshop file (physical-branch coverage is primary per the
+    # parent decision of 2026-12-12, but no physical-branch files are
+    # published; the store is marked webshop coverage, not a fabricated
+    # physical branch). Counts measured on the live file of 2026-12-12:
+    # 299 rows, every row carries a valid positive price (0 dropped by
+    # keep_row); 11 rows publish no sku and are rejected as product_id is
+    # required, leaving 288 products (all skus distinct). Hand-update
+    # after the first full run (#23, #643 pattern); the entry is a
+    # documented lower bound.
+    "aromatica": (1, 288, 288),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
