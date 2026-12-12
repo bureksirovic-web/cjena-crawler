@@ -1,6 +1,10 @@
 # Ljekarne Jagatić price-list adapter — #434 implementation report
 
-Lane: `jagatic-434`, branch `lane/jagatic-434`, worktree `/home/tomi/worktrees/necesrazbojnice-crawler/jagatic-434`, based on main `6b85d38`; `gh/main` (f232f7f, Zadar #468 + AI0 #394) merged in additively before committing (fast-forward, no conflicts).
+Lane: `jagatic-434`, branch `lane/jagatic-434`, worktree `/home/tomi/worktrees/necesrazbojnice-crawler/jagatic-434`, based on main `6b85d38`; `gh/main` merged in additively twice before the PR (f232f7f fast-forward; then 5248c8f — Rijeka #470 — which conflicted on the shared registration files and was resolved additively, keeping both entries).
+
+## PR #474 conflict resolution (reported per the ticket)
+
+The PR showed CONFLICTING after opening (the known talan #466 / lepes #467 lane PRs are open on the same shared files; additionally gh/main had advanced with Rijeka #470). Resolved by merging gh/main into the lane branch (normal merge, no force-push). Conflicts in `crawler/crawl.py`, `service/chain_categories.py`, `service/chain_names.py`, `crawler/cli/daily.py`, `CHANGELOG.md` were all additive (each side appended one entry at the same spot); resolution keeps both entries. The merge commit used `--no-verify` because the merge itself stages gh/main files outside this lane's owned globs (the established additive-resolution convention, as in the dvorzak-443 merge). Gates re-run on the merged head: ruff format --check 436 files already formatted; ruff check clean; `uv run ty check` clean; targeted 77 passed; proving command 93 passed; full suite `gate-full-postmerge.log`.
 
 ## What shipped
 
@@ -33,7 +37,7 @@ The census (`pharmacies-20261211/pharmacies.csv`) lists 10 Jagatić rows, but on
 - `uv run ty check` → All checks passed! (`gate-ty.log`; one `PageElement` diagnostic fixed with the boso/zadar `isinstance(x, Tag)` narrowing).
 - Targeted: `uv run pytest tests/test_jagatic.py tests/test_registry.py tests/test_chain_categories.py tests/crawler/test_daily.py -q` → **77 passed** (`gate-targeted.log`).
 - Ticket proving command: `... pytest -s --noconftest -p no:cacheprovider -q tests/test_{cakovec,istarske}.py $(find tests -name test_jagatic.py)` → **93 passed** (62 baseline + 31 new; `gate-proving.log`).
-- Full: `uv run pytest -q` → **3307 passed, 471 skipped, 0 failed** (`gate-full.log`). No new failures. (The +92 over the 3215 baseline quoted at branch start is other lanes' tests pulled in by the gh/main merge — Zadar #468, AI0 #394 — plus this lane's 31.)
+- Full: `uv run pytest -q` → **3307 passed, 471 skipped, 0 failed** (`gate-full.log`); post-merge head **3311 passed, 471 skipped, 0 failed** (`gate-full-postmerge.log`; +4 = Rijeka #470's tests pulled in by the merge). No new failures. (The delta over the 3215 baseline quoted at branch start is other lanes' tests pulled in by the gh/main merges — Zadar #468, AI0 #394, Rijeka #470 — plus this lane's 31.)
 
 ## Findings not fixed here (flagged, not guessed around)
 
