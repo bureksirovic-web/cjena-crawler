@@ -1,0 +1,30 @@
+# Red-first proof, Luna FIX round 2 (PR #493): the new regression test fails on the pre-fix adapter
+# command: git stash push crawler/store/shibenik.py && uv run pytest -q tests/test_shibenik.py::test_index_page_rejects_userinfo_and_nondefault_port
+# then: git stash pop
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_index_page_rejects_userinfo_and_nondefault_port _____________
+
+crawler = <crawler.store.shibenik.SibenikCrawler object at 0x7f2fe59bfcb0>
+
+    def test_index_page_rejects_userinfo_and_nondefault_port(crawler):
+        # Luna FIX round 2 (PR #493): the host and scheme checks alone let a
+        # link like https://ljekarna-sibenik.hr:8443/... through, so the
+        # crawler would connect to an unexpected service on the chain's own
+        # host. Userinfo and any port other than the default HTTPS port
+        # (443/None) are rejected; :443 stays accepted.
+        bad = [
+            "https://ljekarna-sibenik.hr:8443/cijene/50335865361_CENTRALA_x-SIBENIK_001_ROBA_001_20261211_0700.CSV",
+            "https://user@ljekarna-sibenik.hr/cijene/50335865361_CENTRALA_x-SIBENIK_001_ROBA_001_20261211_0700.CSV",
+            "https://user:pass@ljekarna-sibenik.hr:8443/cijene/50335865361_CENTRALA_x-SIBENIK_001_ROBA_001_20261211_0700.CSV",
+            "https://ljekarna-sibenik.hr:abc/cijene/50335865361_CENTRALA_x-SIBENIK_001_ROBA_001_20261211_0700.CSV",
+        ]
+>       with pytest.raises(ValueError, match="No Ljekarna Šibenik goods file"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE ValueError
+
+tests/test_shibenik.py:257: Failed
+=========================== short test summary info ============================
+FAILED tests/test_shibenik.py::test_index_page_rejects_userinfo_and_nondefault_port
+1 failed in 0.31s
+pytest exit: 1
