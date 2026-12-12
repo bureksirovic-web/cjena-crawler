@@ -174,6 +174,16 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # ChainWriter dedupes by product_id. Hand-update after the first full
     # run (#23, #643 pattern).
     "istarske": (13, 27_033, 131_362),
+    # Ljekarne Skupnjak (bureksirovic-web/necesrazbojnice-crawler#445).
+    # Stores: census-verified — the /cjenici page lists 3 daily goods
+    # files (Varaždin, Supila, Šemovec); the census's 4 pharmacy rows
+    # are 3 distinct addresses (Zagrebačka 13 appears twice). Products
+    # and prices are a minimal floor, not measured counts: this rig
+    # could not resolve ljekarne-skupnjak.hr (no DNS) and the staging
+    # load is deferred, so the only measured products are the 3 rows of
+    # the 2 KB sample of one file. Hand-update after the first full run
+    # (#23, #643 pattern).
+    "skupnjak": (3, 3, 3),
     # Ljekarne Zagrebačke županije (bureksirovic-web/necesrazbojnice-
     # crawler#430). Full-chain counts measured on the live site 2026-12-12
     # (evidence/ljzz-430/scratch_counts_output.txt): all 22 branch CSVs
@@ -193,6 +203,26 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # (the remaining 4 have no linked file; 19 Usluge service lists are excluded
     # by FILE_PATTERN). Hand-update after the first full run (#23, #643 pattern).
     "primapharme": (83, 185_772, 548_088),
+    # Ljekarna Varaždinske županije (bureksirovic-web/necesrazbojnice-
+    # crawler#431). Full-chain counts measured on the live site
+    # 2026-12-12 (evidence/vzz-431/scratch_counts_output.txt): all 20
+    # branch ROBA files for the newest published date (2026-12-11)
+    # downloaded and parsed (63,256 price rows, 0 failed downloads);
+    # products counts distinct product_id (14,485) since ChainWriter
+    # dedupes by product_id. Hand-update after the first full run (#23,
+    # #643 pattern).
+    "vzz": (20, 14_485, 63_256),
+    # Ljekarna Zadar (bureksirovic-web/necesrazbojnice-crawler#433).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/zadar-433/scratch_counts_output.txt): all 9 branch CSVs
+    # linked by the /cjenik page downloaded and parsed (26,345 rows, every
+    # row carries a price, 0 dropped); per-file row counts match the page's
+    # published "Stavaka" counts exactly. products counts distinct
+    # sifra_robe (7,350) since ChainWriter dedupes by product_id. The
+    # census lists 10 pharmacy rows but the page publishes 9 branches (the
+    # two "Brodska ljekarna" mobile lists share the Centar address); all 9
+    # are crawled. Hand-update after the first full run (#23, #643 pattern).
+    "zadar": (9, 7_350, 26_345),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.

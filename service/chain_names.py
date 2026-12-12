@@ -48,6 +48,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "intersport": "Intersport",
     "istarske": "Istarske ljekarne",
     "ljzz": "Ljekarne Zagrebačke županije",
+    "vzz": "Ljekarna Varaždinske županije",
     "jadranka_trgovina": "Jadranka Trgovina",
     "joukhadar": "Ljekarne Joukhadar",
     "jysk": "Jysk",
@@ -75,6 +76,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "roto": "Roto",
     "sdz": "Ljekarna Splitsko-dalmatinske županije",
     "skolska_knjiga": "Školska knjiga",
+    "skupnjak": "Ljekarne Skupnjak",
     "spar": "Spar",
     "sportvision": "Sport Vision",
     "stanic": "Diskont Stanić",
@@ -88,6 +90,7 @@ CHAIN_DISPLAY_NAMES: dict[str, str] = {
     "vasezdravlje": "Ljekarne Vaše zdravlje",
     "vrutak": "Vrutak",
     "zabac": "Žabac",
+    "zadar": "Ljekarna Zadar",
     "zoocity": "ZooCity",
 }
 

@@ -1,0 +1,55 @@
+F.FFF                                                                    [100%]
+=================================== FAILURES ===================================
+_______________________ test_cat_litter_is_not_cat_food ________________________
+
+    def test_cat_litter_is_not_cat_food() -> None:
+        # Finding: "posip za macke" (cat litter) must not classify as ljub.macke
+        # (cat food). New target: ljub.ostalo (other pet supplies, non_food).
+>       assert tx.classify_name("POSIP ZA MACKE") != "ljub.macke"
+E       AssertionError: assert 'ljub.macke' != 'ljub.macke'
+E        +  where 'ljub.macke' = <function classify_name at 0x7f59efa1c860>('POSIP ZA MACKE')
+E        +    where <function classify_name at 0x7f59efa1c860> = tx.classify_name
+
+tests/test_taxonomy.py:754: AssertionError
+____________________ test_dog_litter_is_not_baking_supplies ____________________
+
+    def test_dog_litter_is_not_baking_supplies() -> None:
+        # Latent same-class defect: "posip za pse" (dog litter) hit zac.pecenje
+        # via the bare "posip" inc. Same fix: ljub.ostalo.
+>       assert tx.classify_name("POSIP ZA PSE") != "zac.pecenje"
+E       AssertionError: assert 'zac.pecenje' != 'zac.pecenje'
+E        +  where 'zac.pecenje' = <function classify_name at 0x7f59efa1c860>('POSIP ZA PSE')
+E        +    where <function classify_name at 0x7f59efa1c860> = tx.classify_name
+
+tests/test_taxonomy.py:767: AssertionError
+________________ test_english_cat_litter_lands_in_pet_supplies _________________
+
+    def test_english_cat_litter_lands_in_pet_supplies() -> None:
+        # English "CAT LITTER" was residue (ostalo); it is a pet supply, so it
+        # lands in ljub.ostalo like its Croatian counterparts.
+>       assert tx.classify_name("CAT LITTER") == "ljub.ostalo"
+E       AssertionError: assert 'ostalo' == 'ljub.ostalo'
+E         
+E         - ljub.ostalo
+E         + ostalo
+
+tests/test_taxonomy.py:774: AssertionError
+____________ test_litter_phrases_live_in_ljub_ostalo_not_ljub_macke ____________
+
+    def test_litter_phrases_live_in_ljub_ostalo_not_ljub_macke() -> None:
+        # Data pin (mirrors the bare-"pivo" pin style): the litter phrases are
+        # inc of ljub.ostalo and NOT of ljub.macke.
+        macke = get_leaf("ljub.macke")
+        ostalo = get_leaf("ljub.ostalo")
+        assert macke is not None and ostalo is not None
+>       assert "posip za macke" not in macke.inc
+E       AssertionError: assert 'posip za macke' not in ('hrana za macke', 'macja hrana', 'whiskas', 'felix', 'cat food', 'posip za macke')
+E        +  where ('hrana za macke', 'macja hrana', 'whiskas', 'felix', 'cat food', 'posip za macke') = Leaf(id='ljub.macke', name='Hrana za mačke', parent='ljubimci', unit='kg', inc=('hrana za macke', 'macja hrana', 'whiskas', 'felix', 'cat food', 'posip za macke'), exc=(), flags=frozenset({'non_food'}), inc_and=()).inc
+
+tests/test_taxonomy.py:783: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_taxonomy.py::test_cat_litter_is_not_cat_food - AssertionErr...
+FAILED tests/test_taxonomy.py::test_dog_litter_is_not_baking_supplies - Asser...
+FAILED tests/test_taxonomy.py::test_english_cat_litter_lands_in_pet_supplies
+FAILED tests/test_taxonomy.py::test_litter_phrases_live_in_ljub_ostalo_not_ljub_macke
+4 failed, 1 passed, 70 deselected in 0.43s

@@ -1,0 +1,19 @@
+Live check of the straddle fix (Luna review round 1 on PR #462), run 2026-12-12.
+
+Command:
+  uv run --frozen python -m crawler.cli.crawl staging/vzz --chain vzz --date 2026-12-09
+
+2026-12-09 is the measured straddling date: its section splits 6 links on
+index page 1 and 14 links on index page 2 (evidence/vzz/index.html and
+evidence/vzz/index-page2.html). Before the fix, get_index stopped at the
+first page carrying the date and returned only the 6 page-1 branches.
+
+Result: exit 0. Archive staging/vzz/2026-12-09.zip row counts:
+  vzz/stores.csv   -> 20 rows   (all branches, pages 1+2 merged)
+  vzz/products.csv -> 12874 rows
+  vzz/prices.csv   -> 55852 rows
+
+Regression check on the non-straddling date (EXPECTED unchanged):
+  uv run --frozen python -m crawler.cli.crawl staging/vzz --chain vzz --date 2026-12-11
+  exit 0; 20 stores / 14485 products / 63256 prices — matches EXPECTED
+  in crawler/cli/daily.py.

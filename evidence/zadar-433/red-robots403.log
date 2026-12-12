@@ -1,0 +1,49 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________________________ test_robots_403_blocks_chain _________________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f164d7a8b00>
+
+    def test_robots_403_blocks_chain(monkeypatch):
+        """Regression (Luna review round 1 on PR #468): a robots.txt that the
+        host refuses with 403 is an upstream ban, not a missing file. The
+        fetch must go through the base client (shared request handling,
+        politeness delay, 403-to-CrawlerBlocked) and propagate as
+        CrawlerBlocked instead of silently allowing the crawl to proceed."""
+        crawler = make_crawler()
+    
+        def fake_fetch(url, **kwargs):
+            if url.endswith("/robots.txt"):
+                # What BaseCrawler.fetch_text raises on a 403 (BLOCKED_STATUS).
+                crawler.blocked = True
+                raise CrawlerBlocked(f"zadar: blocked with HTTP 403 on {url}")
+            raise OSError(f"unexpected URL requested: {url}")
+    
+        monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+        with pytest.raises(CrawlerBlocked):
+>           list(crawler.iter_stores(datetime.date(2026, 12, 12)))
+
+tests/test_zadar.py:409: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+crawler/store/zadar.py:475: in iter_stores
+    for url, store, published in self.get_index(date):
+                                 ^^^^^^^^^^^^^^^^^^^^
+crawler/store/zadar.py:375: in get_index
+    content = self.fetch_text(self.INDEX_URL, encodings=["utf-8"])
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+url = 'https://ljekarna-zadar.hr/cjenik/', kwargs = {'encodings': ['utf-8']}
+
+    def fake_fetch(url, **kwargs):
+        if url.endswith("/robots.txt"):
+            # What BaseCrawler.fetch_text raises on a 403 (BLOCKED_STATUS).
+            crawler.blocked = True
+            raise CrawlerBlocked(f"zadar: blocked with HTTP 403 on {url}")
+>       raise OSError(f"unexpected URL requested: {url}")
+E       OSError: unexpected URL requested: https://ljekarna-zadar.hr/cjenik/
+
+tests/test_zadar.py:405: OSError
+=========================== short test summary info ============================
+FAILED tests/test_zadar.py::test_robots_403_blocks_chain - OSError: unexpecte...
+1 failed in 0.40s
