@@ -20,6 +20,7 @@ from crawler.store.eurospin import EurospinCrawler
 from crawler.store.gavranovic import GavranovicCrawler
 from crawler.store.inovine import INovineCrawler
 from crawler.store.jadranka_trgovina import JadrankaTrgovinaCrawler
+from crawler.store.jagatic import JagaticCrawler
 from crawler.store.kaufland import KauflandCrawler
 from crawler.store.konzum import KonzumCrawler
 from crawler.store.ktc import KtcCrawler
@@ -208,6 +209,10 @@ CRAWLERS = {
     # (bureksirovic-web/necesrazbojnice-crawler#433), registered per the
     # chain census of 2026-12-11 with the adapter file in the same change.
     ZadarCrawler.CHAIN: ZadarCrawler,
+    # Ljekarne Jagatić price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#434), registered per the
+    # chain census of 2026-12-06 with the adapter file in the same change.
+    JagaticCrawler.CHAIN: JagaticCrawler,
     # Ljekarna Rijeka price-list adapter
     # (bureksirovic-web/necesrazbojnice-crawler#440), registered with the
     # adapter file in the same change.

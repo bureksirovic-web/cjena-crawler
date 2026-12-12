@@ -1,0 +1,26 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_multiword_city_keeps_every_token_after_the_postcode ___________
+
+crawler = <crawler.store.jagatic.JagaticCrawler object at 0x7fae89ebbcb0>
+
+    def test_multiword_city_keeps_every_token_after_the_postcode(crawler):
+        """A multiword city keeps every token after the postcode, not just the
+        last one: the real Gornja Rijeka stem (evidence/jagatic-434/index.html,
+        href /cjenici/47025616118_prodavaonica_Trg_S._Rubido_3_48268__Gornja_
+        Rijeka_380930609_ROBA_67_20261211_0745.csv) ends in the two tokens
+        "Gornja" and "Rijeka"; the city is their join, and the street and
+        postcode parsing are unchanged by the fix."""
+        stem = "prodavaonica_Trg_S._Rubido_3_48268__Gornja_Rijeka_380930609"
+        store = crawler._make_store(stem, "GORNJA RIJEKA")
+        assert store is not None
+>       assert store.city == "Gornja Rijeka"
+E       AssertionError: assert 'Rijeka' == 'Gornja Rijeka'
+E         
+E         - Gornja Rijeka
+E         + Rijeka
+
+tests/test_jagatic.py:458: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_jagatic.py::test_multiword_city_keeps_every_token_after_the_postcode
+1 failed in 0.31s
