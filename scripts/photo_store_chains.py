@@ -265,9 +265,7 @@ def _image_url(value: object) -> str | None:
     if isinstance(value, str):
         return value.strip() or None
     if isinstance(value, dict):
-        return _string_field(value.get("url")) or _string_field(
-            value.get("contentUrl")
-        )
+        return _string_field(value.get("url")) or _string_field(value.get("contentUrl"))
     if isinstance(value, list):
         for item in value:
             found = _image_url(item)
@@ -466,9 +464,7 @@ def main(argv: list[str] | None = None) -> int:
                     return 2
                 sku_map: dict[str, str] = {str(k): str(v) for k, v in loaded.items()}
             else:
-                sku_map = asyncio.run(
-                    _load_sku_map_from_dsn(args.sku_dsn, args.chain)
-                )
+                sku_map = asyncio.run(_load_sku_map_from_dsn(args.sku_dsn, args.chain))
         except Exception as exc:  # noqa: BLE001 - CLI reports, never aborts
             print(f"ERROR: SKU map lookup failed: {exc}", file=sys.stderr)
             return 1

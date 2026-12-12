@@ -393,8 +393,7 @@ class LocatorHttp:
         for _ in range(self.MAX_REDIRECTS + 1):
             if urlsplit(current).netloc in self._blocked_hosts:
                 raise LocatorBlocked(
-                    f"{current}: host blocked earlier in this run "
-                    f"(strict mode)"
+                    f"{current}: host blocked earlier in this run (strict mode)"
                 )
             self._ensure_robots(current)
             if not self._allowed(current):

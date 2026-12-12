@@ -93,9 +93,7 @@ class FakeDb:
         chain_code = args[0]
         rows: list[dict] = []
         for cp in CHAIN_PRODUCTS:
-            chain = next(
-                (c for c in CHAINS if c["id"] == cp["chain_id"]), None
-            )
+            chain = next((c for c in CHAINS if c["id"] == cp["chain_id"]), None)
             if chain is None or chain["code"] != chain_code:
                 continue
             if cp["product_id"] is None:  # INNER JOIN drops null links
@@ -261,12 +259,12 @@ def test_zoocity_stores_matched_sku_and_never_requests_disallowed_path(
         assert img.size == (80, 60)
 
     # One staging record with the fixture EAN, source and licence.
-    written = asyncio.run(chains.write_staging_rows("postgresql:///staging", result.records))
+    written = asyncio.run(
+        chains.write_staging_rows("postgresql:///staging", result.records)
+    )
     assert written == 1
     upserts = [
-        (sql_, args)
-        for sql_, args in executed
-        if "INSERT INTO product_photo" in sql_
+        (sql_, args) for sql_, args in executed if "INSERT INTO product_photo" in sql_
     ]
     assert len(upserts) == 1
     _sql, args = upserts[0]
@@ -455,9 +453,11 @@ def test_default_mode_robots_403_still_allows_all():
     """Default behaviour (what existing callers and
     tests/test_locator.py::test_robots_403_allows_all expect) is unchanged:
     a robots.txt 403 allows crawling."""
-    http = LocatorHttp(log_path=None, transport=_recording_transport(
-        {"https://example.hr/photo.jpg": _png_bytes()}
-    ), min_interval=0)
+    http = LocatorHttp(
+        log_path=None,
+        transport=_recording_transport({"https://example.hr/photo.jpg": _png_bytes()}),
+        min_interval=0,
+    )
     assert http.strict_403 is False
     resp = http.get("https://example.hr/photo.jpg")
     assert resp.status_code == 200
@@ -474,8 +474,9 @@ def test_default_mode_content_403_does_not_track_host():
             return httpx.Response(200, text="User-agent: *\nDisallow:\n")
         return httpx.Response(403, text="denied")
 
-    http = LocatorHttp(log_path=None, transport=httpx.MockTransport(handler),
-                       min_interval=0)
+    http = LocatorHttp(
+        log_path=None, transport=httpx.MockTransport(handler), min_interval=0
+    )
     with pytest.raises(LocatorBlocked):
         http.get("https://example.hr/first.jpg")
     assert http.blocked_hosts == frozenset()
@@ -509,8 +510,9 @@ def test_redirect_to_disallowed_path_is_blocked():
             )
         return httpx.Response(200, content=_png_bytes())
 
-    http = LocatorHttp(log_path=None, transport=httpx.MockTransport(handler),
-                       min_interval=0)
+    http = LocatorHttp(
+        log_path=None, transport=httpx.MockTransport(handler), min_interval=0
+    )
     with pytest.raises(LocatorBlocked):
         http.get("https://example.hr/moved.jpg")
     # The disallowed target was never fetched.
@@ -574,13 +576,9 @@ def test_cdn_image_gets_independent_robots_check(tmp_path):
     # An ALLOWING CDN serves the image after its own robots request.
     seen_ok: list[str] = []
     http_ok = _strict_http(
-        httpx.MockTransport(
-            make_handler("User-agent: *\nDisallow:\n", seen_ok)
-        )
+        httpx.MockTransport(make_handler("User-agent: *\nDisallow:\n", seen_ok))
     )
-    store_ok = PhotoStore(
-        root=tmp_path / "ok", http=http_ok, allow_tmp_root=True
-    )
+    store_ok = PhotoStore(root=tmp_path / "ok", http=http_ok, allow_tmp_root=True)
     result_ok = chains.run_zoocity(
         http_ok, store_ok, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
     )

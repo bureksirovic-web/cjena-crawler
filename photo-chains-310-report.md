@@ -60,6 +60,13 @@ passed. Wider suite `tests/test_photo_store*.py tests/test_locator*.py`
 - `8e0fb59` test(#310): failing spec for chain photo crawl (16 failed for
   the right reasons first: missing module + missing `strict_403` kwarg)
 - `377b755` feat(#310): chain photo crawl runner + strict LocatorHttp 403 mode
+- `style(#310): ruff format + trailing newline (CI)` — CI build failed
+  on `uv run ruff format --check --diff` (crawler ci.yml:123); the lane ran
+  `ruff check` but not `ruff format`. Formatting-only change to the three
+  owned files (line joins + trailing newline in
+  tests/test_photo_store_chains.py); no logic touched. After the fix:
+  pytest 114 passed, 1 skipped; `ruff check` clean; `ruff format --check`
+  clean (429 files already formatted).
 
 Not pushed (per brief).
 
@@ -90,6 +97,13 @@ Not pushed (per brief).
   /tmp).
 - The guide's proving command used `python -B -m pytest`; this repo has no
   system pytest, so the brief's `uv run --frozen pytest` form was used.
+- **S3 nit (a), recorded for follow-up, no code change:** a sitemap-host
+  robots-403 surfaces as rc=1 "sitemap fetch failed" rather than a counted
+  `blocked` — honest fail-closed behaviour, but the count lands in
+  `failed`; a follow-up could count sitemap-fetch blocks as `blocked`.
+- **S3 nit (b), recorded, no code change:** the shared LocatorHttp logs to
+  `evidence/photo-chains-310/fetch-log.txt`, consistent with locator's own
+  default (`evidence/locator-177`).
 
 ## Exclusions recorded (binding decision 2)
 
