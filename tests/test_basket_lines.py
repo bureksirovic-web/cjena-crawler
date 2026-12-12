@@ -132,6 +132,36 @@ def test_word_whitelist(name, expected):
     assert bl._passes_word_whitelist(name, "mlijeko") is expected
 
 
+# A1-BUCKETS#3 (crawler#309): bucket synonyms — strict whitelist tokens
+# through _QUERY_NAMES only (requiredTokens wiring is deferred).
+@pytest.mark.parametrize(
+    "query,name,expected",
+    [
+        # "mlijeko 2,8" — the fat percentage is a protected token
+        ("mlijeko 2,8", "MILBONA TRAJNO MLIJEKO 2,8% 1L", True),
+        ("mlijeko 2,8", "MLIJEKO 2.8% 1L", True),  # dot-decimal spelling
+        ("mlijeko 2,8", "MLIJEKO 3,2% 1L", False),
+        ("mlijeko 2,8", "MLIJEKO 8,2% 1L", False),  # digits reordered
+        # Fix round (refuter): a bare "28%" must NOT satisfy "2,8" — the
+        # separator is normalised (comma -> dot), not stripped, so "28" != "2.8".
+        ("mlijeko 2,8", "MILBO 28% MLIJEKO", False),
+        # "jaja m" — the size letter is a protected token
+        ("jaja m", "JAJA L 10/1", False),
+        ("jaja m", "JAJA VELIČINA M", True),
+        # "brasno t-550" — the type number is a protected token
+        ("brasno t-550", "BRAŠNO GLATKO 550", True),
+        # Protected-token rule through the existing fallback mechanism: no
+        # "mlijeko bez laktoze" entry exists in _QUERY_NAMES yet (adding one
+        # is out of the verbatim-three scope), so the query's own words are
+        # required in the name — a plain 2,8% milk must not pass.
+        ("mlijeko bez laktoze 2,8", "MLIJEKO 2,8% 1L", False),
+        ("mlijeko bez laktoze 2,8", "MLIJEKO BEZ LAKTOZE 2,8%", True),
+    ],
+)
+def test_word_whitelist_bucket_synonyms(query, name, expected):
+    assert bl._passes_word_whitelist(name, query) is expected
+
+
 def test_accessory_guard():
     # "VRČ ZA MLIJEKO" carries the accessory marker "za" -> demoted for the
     # query "mlijeko" (the marker is not part of the query itself)
