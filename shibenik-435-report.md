@@ -263,4 +263,4 @@ gates re-run again green (full suite 3601 passed, 471 skipped; merge commit
 `51d7cde`). Main moved once more (DUBROVNIK #438, `24a58916`); only
 CHANGELOG.md conflicted (parallel Unreleased insertion), resolved keeping both
 entries; all six gates re-run again green (full suite 3642 passed, 471 skipped;
-merge commit `fc3fd8a`).
+merge commit `51db4c58`).
