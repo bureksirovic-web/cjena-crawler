@@ -107,12 +107,15 @@ class LjekarnaSbCrawler(BaseCrawler):
 
     PRICE_MAP = {
         # "MaloprodajnaCijena" is the retail price. "SidrenaCijena" is the
-        # NN 101/2026 anchor price the chain publishes beside it. The chain
-        # publishes no per-unit price column in the guide's map (the live
-        # file's "CijenaZaJedinicuMjere" tag stays unread; the base falls
-        # unit_price back to the retail price).
+        # NN 101/2026 anchor price the chain publishes beside it.
+        # "CijenaZaJedinicuMjere" is the per-unit price, published as a
+        # combined "price unit" string ("689.40 €/L", measured 730 of 5,724
+        # rows on 2026-12-12); parse_price keeps the numeric part and the
+        # unit itself stays read from "JedinicaMjere" (the Marušić pattern —
+        # every row carrying a unit price also carries the unit tag).
+        # Rows without the tag keep the base fallback unit_price = price.
         "price": ("MaloprodajnaCijena", True),
-        "unit_price": ("", False),
+        "unit_price": ("CijenaZaJedinicuMjere", False),
         "anchor_price": ("SidrenaCijena", False),
     }
 
@@ -159,6 +162,7 @@ class LjekarnaSbCrawler(BaseCrawler):
         "EanBarkod",
         "SidrenaCijena",
         "DatumSidreneCijene",
+        "CijenaZaJedinicuMjere",
     ]
 
     def __init__(self):
@@ -241,6 +245,15 @@ class LjekarnaSbCrawler(BaseCrawler):
         return self._robots.can_fetch(self.USER_AGENT or "*", url)
 
     # --- XML parsing -----------------------------------------------------
+
+    @staticmethod
+    def parse_price(price_str: str | None, required: bool = True):
+        # Unit prices are published as a combined "price unit" string
+        # ("689.40 €/L"); keep the numeric part (the Marušić pattern). The
+        # unit itself is read separately from "JedinicaMjere".
+        if price_str and "/" in price_str:
+            price_str = price_str.split("/", 1)[0]
+        return BaseCrawler.parse_price(price_str, required=required)
 
     def parse_xml_product(self, elem) -> Product:
         # Barcode preference (the #416/istarske/marusic pattern): a valid

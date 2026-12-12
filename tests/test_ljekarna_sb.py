@@ -150,6 +150,58 @@ def test_optional_fields_variant():
     assert item.anchor_price_date == "2025-05-02"
 
 
+def test_unit_price_mapped_from_combined_string():
+    """A row WITH CijenaZaJedinicuMjere gets the numeric part mapped as
+    unit_price (the published value is a combined "price unit" string, e.g.
+    "689.40 €/L" — measured shape on 730 of 5,724 live rows); the unit
+    itself stays read from JedinicaMjere (the Marušić pattern)."""
+    crawler = make_crawler()
+    row = article(
+        "X",
+        "0001176047",
+        "34.47",
+        JedinicaMjere="L",
+        CijenaZaJedinicuMjere="689.40 €/L",
+    )
+    item = parse_one(crawler, xml_doc(row))
+    assert item.unit_price == Decimal("689.40")
+    assert item.unit == "L"
+    assert item.price == Decimal("34.47")
+
+
+def test_unit_price_absent_falls_back_to_price():
+    """A row WITHOUT the tag keeps the base fallback: unit_price equals the
+    retail price (unchanged behavior)."""
+    crawler = make_crawler()
+    row = article("X", "0001176047", "2.35")
+    item = parse_one(crawler, xml_doc(row))
+    assert item.unit_price == item.price == Decimal("2.35")
+
+    # An empty tag behaves the same as an absent one.
+    row = article("X", "0001176047", "2.35", CijenaZaJedinicuMjere="")
+    item = parse_one(crawler, xml_doc(row))
+    assert item.unit_price == item.price == Decimal("2.35")
+
+
+def test_unit_price_parsed_from_feed_not_retail_fallback():
+    """PR #505 Luna FIX: the captured second row publishes the chain's own
+    per-unit price "689.40 €/L" beside a 34.47 retail price (byte-exact
+    live capture, 2026-12-12; the fixture prefix carries the tag).
+    unit_price must be that figure, not the base retail fallback: a
+    packaged row must not show its package price as the unit price
+    (contract rule 2, docs/contracts/pack-unit-price.md)."""
+    prefix = (
+        Path(__file__).parent / "fixtures" / "ljekarna_sb" / "308-artikli-prefix.xml"
+    ).read_bytes()
+    crawler = make_crawler()
+    items = crawler.parse_xml(prefix + b"</Cjenik>")
+    item = items[1]  # the LERB Camelia row: JedinicaMjere "L", "689.40 €/L"
+    assert item.price == Decimal("34.47")
+    assert item.unit == "L"
+    assert item.unit_price == Decimal("689.40")
+    assert item.unit_price != item.price
+
+
 def test_invalid_ean_falls_back_to_barkod():
     """An invalid/empty EanBarkod falls back to the published Barkod."""
     crawler = make_crawler()
@@ -507,6 +559,11 @@ def test_fixture_capture_matches_census_row():
     # The census sample's published fields are corroborated verbatim.
     assert items[0].product == "*Čepići za uši protiv buke a 4kom.-PiC-nema više"
     assert items[0].brand == "PiC"
+    # The captured second row carries the combined unit-price string
+    # "689.40 €/L" and the unit tag "L" (verbatim capture, 2026-12-12).
+    assert items[1].product_id == "0001182332"
+    assert items[1].unit_price == Decimal("689.40")
+    assert items[1].unit == "L"
 
 
 # --- registrations and enrichment -------------------------------------------
