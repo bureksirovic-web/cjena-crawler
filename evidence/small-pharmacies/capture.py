@@ -83,10 +83,7 @@ def fetch(client: httpx.Client, url: str, last: dict) -> httpx.Response | None:
         log(f"ERROR {url} -> {type(e).__name__}: {e}")
         return None
     ct = resp.headers.get("content-type", "?")
-    log(
-        f"{resp.status_code} {url} -> {len(resp.content)} bytes "
-        f"(content-type: {ct})"
-    )
+    log(f"{resp.status_code} {url} -> {len(resp.content)} bytes (content-type: {ct})")
     return resp
 
 
@@ -110,9 +107,11 @@ def main() -> int:
                     log(f"SKIP {url}: robots.txt disallows")
                     continue
             elif robots_resp is not None:
-                log(f"robots.txt status {robots_resp.status_code} "
+                log(
+                    f"robots.txt status {robots_resp.status_code} "
                     f"(non-200: treated per RFC 9309 as no rules only "
-                    f"for 404; other codes fail closed)")
+                    f"for 404; other codes fail closed)"
+                )
                 if robots_resp.status_code != 404:
                     log(f"SKIP {url}: robots.txt not safely readable")
                     continue

@@ -45,7 +45,11 @@ for cls, filename, fmt in CASES:
         # attribute supplies published_date.
         content = load_bytes(filename)
         products = crawler.parse_xml_content(content)
-        n_stores, n_products, n_prices = 1, len({p.product_id for p in products}), len(products)
+        n_stores, n_products, n_prices = (
+            1,
+            len({p.product_id for p in products}),
+            len(products),
+        )
         sample = products[0]
         print(
             f"{cls.CHAIN}: rows={len(products)} distinct_ids={n_products} "
