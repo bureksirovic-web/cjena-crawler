@@ -404,6 +404,22 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # (684) since ChainWriter dedupes by product_id. Hand-update after
     # the first full run (#23, #643 pattern).
     "pharmad": (4, 684, 2_736),
+    # Ljekarna Kremić (bureksirovic-web/necesrazbojnice-crawler#446).
+    # Full-chain counts measured on the live site 2026-12-12 via
+    # crawl_chain to a scratch directory
+    # (evidence/impl-446-kremic/scratch_counts_output.txt): the shared
+    # chain-wide price list discovered from the publisher page
+    # (LJEKARNA-KREMIC_ZADAR_3_001_20261117T091918.CSV, published
+    # 2026-11-17) downloaded and parsed; 8,197 rows, every row a
+    # priced "proizvod", 0 dropped. The DECISION ruling covers 3 retail
+    # outlets (Nin, Posedarje, Privlaka; the Zadar V.Novaka 6 sjedište
+    # gets no store row) and all three receive the one shared list, so
+    # 24,591 price rows, 0 blocked. products counts distinct product_id
+    # (8,197) since ChainWriter dedupes by product_id. Documented lower
+    # bound: 1 store, 1 product, 1 price (never derived by multiplying
+    # sample rows by the outlet count — measured live instead).
+    # Hand-update after the first full run (#23, #643 pattern).
+    "kremic": (3, 8_197, 24_591),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.

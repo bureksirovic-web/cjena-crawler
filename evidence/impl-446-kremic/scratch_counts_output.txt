@@ -1,0 +1,17 @@
+2026-12-12 12:16:57,298:crawler.store.kremic:INFO:kremic: loading robots.txt
+2026-12-12 12:16:57,393:httpx:INFO:HTTP Request: GET https://www.ljekarna-kremic.hr/robots.txt "HTTP/1.1 404 Not Found"
+2026-12-12 12:16:57,393:crawler.store.kremic:INFO:kremic: no robots.txt (https://www.ljekarna-kremic.hr/robots.txt); allowing all
+2026-12-12 12:16:58,337:httpx:INFO:HTTP Request: GET https://www.ljekarna-kremic.hr/ljekarna_kremic.html "HTTP/1.1 200 OK"
+2026-12-12 12:16:58,450:crawler.store.kremic:INFO:Downloading price list from https://www.ljekarna-kremic.hr/cjenici/LJEKARNA-KREMIC_ZADAR_3_001_20261117T091918.CSV
+2026-12-12 12:16:58,450:crawler.store.base:INFO:Downloading binary file from https://www.ljekarna-kremic.hr/cjenici/LJEKARNA-KREMIC_ZADAR_3_001_20261117T091918.CSV
+2026-12-12 12:16:59,362:httpx:INFO:HTTP Request: GET https://www.ljekarna-kremic.hr/cjenici/LJEKARNA-KREMIC_ZADAR_3_001_20261117T091918.CSV "HTTP/1.1 200 OK"
+2026-12-12 12:16:59,876:crawler.store.kremic:INFO:Ljekarna Kremić Nin: 8197 products
+2026-12-12 12:17:00,014:crawler.store.kremic:INFO:Ljekarna Kremić Posedarje: 8197 products
+2026-12-12 12:17:00,138:crawler.store.kremic:INFO:Ljekarna Kremić Privlaka: 8197 products
+crawl_chain result: elapsed=3.2s stores=3 products=8197 prices=24591
+count_rows: 3 stores, 8197 products, 24591 prices
+files: ['prices.csv', 'products.csv', 'stores.csv']
+price rows: 24591
+distinct store_ids: ['nin', 'posedarje', 'privlaka']
+distinct product_ids: 8197
+store rows: [('nin', None), ('posedarje', None), ('privlaka', None)]
