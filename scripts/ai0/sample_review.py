@@ -156,7 +156,16 @@ __all__ = [
 #: chain/category data close the code span and inject Markdown, including
 #: a link (Luna finding on #394, head 3067746). Rendering-only: the JSONL
 #: bytes (and thus the approval-bound digest) are unchanged.
-SAMPLE_REVIEW_VERSION = "12"
+#: v13: nested numeric fields are checked against the schema's NUMERIC
+#: constraints (``minimum`` / ``exclusiveMinimum`` / ``maximum`` /
+#: ``exclusiveMaximum``) before retention — an invalid pack quantity or
+#: multipack count (e.g. ``qty=-1``, ``multipack=0``) passes the TYPE
+#: check but is semantically wrong and reached ``publishable``,
+#: misstating the product units. The bounds are declared in
+#: ``scripts/ai0/schema.json`` (the single source of truth), grounded in
+#: validate.py rule 3 (qty > 0; multipack >= 1) (Luna finding on #394,
+#: issue #332).
+SAMPLE_REVIEW_VERSION = "13"
 
 _SCHEMA_PATH = Path(__file__).resolve().parent / "schema.json"
 _SCHEMA_CACHE: dict[str, Any] | None = None
@@ -401,22 +410,76 @@ _JSON_TYPE_CHECKS: dict[str, tuple[type, ...]] = {
 }
 
 
-def _nested_value_ok(sub_key: str, sub_value: Any, types: list[str]) -> bool:
-    """True only when ``sub_value`` satisfies EVERY schema type of the
-    nested field AND its scalar content:
+def _schema_types(sub_schema: Mapping[str, Any]) -> list[str]:
+    """The declared JSON types of a sub-schema as a list (``"string"``
+    and ``["string", "null"]`` both supported); an absent/unknown ``type``
+    yields an empty list (fail-closed: nothing matches)."""
+    types = sub_schema.get("type")
+    if isinstance(types, list):
+        return list(types)
+    return [types] if isinstance(types, str) else []
+
+
+def _numeric_bounds_ok(value: object, sub_schema: Mapping[str, Any]) -> bool:
+    """Luna finding on #394 (issue #332): a nested numeric value must
+    ALSO satisfy every numeric constraint the schema declares — the TYPE
+    alone is not a bound. ``qty=-1`` passes the ``number`` type but is
+    semantically wrong and would reach ``publishable``, misstating the
+    product units. The bounds live in ``scripts/ai0/schema.json`` (the
+    single source of truth), grounded in validate.py rule 3: ``qty`` must
+    be positive (``exclusiveMinimum: 0``) and ``multipack`` a positive
+    integer or null (``minimum: 1``). A constraint keyword that is absent
+    imposes no limit; a non-numeric constraint value is ignored (the
+    schema is a trusted repo file); numeric constraints bind numbers only
+    (booleans never count as numbers)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return True  # numeric constraints bind numbers only
+    minimum = sub_schema.get("minimum")
+    if isinstance(minimum, (int, float)) and not isinstance(minimum, bool):
+        if value < minimum:
+            return False
+    exclusive_minimum = sub_schema.get("exclusiveMinimum")
+    if isinstance(exclusive_minimum, (int, float)) and not isinstance(
+        exclusive_minimum, bool
+    ):
+        if value <= exclusive_minimum:
+            return False
+    maximum = sub_schema.get("maximum")
+    if isinstance(maximum, (int, float)) and not isinstance(maximum, bool):
+        if value > maximum:
+            return False
+    exclusive_maximum = sub_schema.get("exclusiveMaximum")
+    if isinstance(exclusive_maximum, (int, float)) and not isinstance(
+        exclusive_maximum, bool
+    ):
+        if value >= exclusive_maximum:
+            return False
+    return True
+
+
+def _nested_value_ok(
+    sub_key: str, sub_value: Any, sub_schema: Mapping[str, Any]
+) -> bool:
+    """True only when ``sub_value`` satisfies EVERY schema constraint of
+    the nested field AND its scalar content:
 
     - type: the value is an instance of at least one listed JSON type
       (``null`` is its own type; booleans never count as numbers);
     - content (numbers): a FINITE number — ``NaN``/``Infinity`` satisfy
       the type but are not valid JSON, so they are rejected before being
       retained (Luna round-8 finding on #394);
+    - content (numbers): every numeric constraint the sub-schema declares
+      (``minimum`` / ``exclusiveMinimum`` / ``maximum`` /
+      ``exclusiveMaximum``) — an out-of-range value (``qty=-1``,
+      ``multipack=0``) is rejected before retention (Luna finding on
+      #394, issue #332);
     - content (strings): a single token (≤3 words, the contract rule 9
       token rule — a sentence is not publishable) and, for ``unit``, a
       member of the closed unit set {kg, l, kom} (validate.py rule 3).
     """
     if sub_value is None:
-        return "null" in types
-    for json_type in types:
+        return "null" in _schema_types(sub_schema)
+    for json_type in _schema_types(sub_schema):
         py_types = _JSON_TYPE_CHECKS.get(json_type)
         if py_types is None:
             continue  # "null" handled above; unknown types fail-closed
@@ -429,6 +492,13 @@ def _nested_value_ok(sub_key: str, sub_value: Any, types: list[str]) -> bool:
             # Infinity, which no strict parser accepts. Reject it here so it
             # is never retained in the packet / publishable data.
             if json_type in ("number", "integer") and not math.isfinite(sub_value):
+                return False
+            # Luna finding on #394 (issue #332): enforce the schema's
+            # numeric constraints (minimum/exclusiveMinimum/maximum/
+            # exclusiveMaximum) before the value is retained.
+            if json_type in ("number", "integer") and not _numeric_bounds_ok(
+                sub_value, sub_schema
+            ):
                 return False
             if json_type == "string":
                 # The shared token rule (contract rule 9), then the
@@ -545,7 +615,10 @@ def _project_publishable(proposal: Mapping[str, Any] | None) -> dict[str, Any]:
     ``pack``/``variant`` keep only their schema.json keys WHOSE VALUES
     satisfy the schema type AND the scalar content rules (Luna finding
     on #394, head 052e906 — a malformed quantity or prose in an allowed
-    key is dropped, not copied through); list fields keep only entries
+    key is dropped, not copied through) AND the schema's numeric
+    constraints (Luna finding on #394, issue #332 — ``qty=-1`` or
+    ``multipack=0`` passes the type check but is out of range and is
+    dropped, not copied through); list fields keep only entries
     passing the field's token/vocabulary rules (Luna finding on #394,
     head f6ac0be) — and ``branch_names`` entries must additionally be in
     the approved branch registry :data:`APPROVED_BRANCHES` (Luna finding
@@ -572,10 +645,12 @@ def _project_publishable(proposal: Mapping[str, Any] | None) -> dict[str, Any]:
                 sub_schema = properties.get(sub)
                 if sub_schema is None:
                     continue  # unapproved nested key
-                types = sub_schema.get("type")
-                if not isinstance(types, list):
-                    types = [types] if isinstance(types, str) else []
-                if _nested_value_ok(sub, sub_value, types):
+                # Luna finding on #394 (issue #332): the FULL sub-schema is
+                # passed so the projection enforces the schema's numeric
+                # constraints (minimum/exclusiveMinimum/maximum/
+                # exclusiveMaximum) as well as the type — the schema is the
+                # single source of truth and is actually applied.
+                if _nested_value_ok(sub, sub_value, sub_schema):
                     kept[sub] = sub_value
             projected[key] = kept
         elif key in _LIST_FIELDS:

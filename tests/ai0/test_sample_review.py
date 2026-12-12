@@ -294,6 +294,58 @@ def test_packet_drops_nonfinite_numbers() -> None:
     json.loads(packet.jsonl, parse_constant=_reject_constant)
 
 
+def test_packet_drops_out_of_range_pack_numbers() -> None:
+    """Luna finding on #394 (issue #332): the projection checked nested
+    values' TYPES but skipped the schema's NUMERIC constraints, so an
+    invalid pack quantity or multipack count (``qty=-1``, ``multipack=0``)
+    passed the type check and reached ``publishable``, misstating the
+    product units. ``scripts/ai0/schema.json`` now declares the validate.py
+    rule 3 bounds — ``qty`` must be POSITIVE (``exclusiveMinimum: 0``) and
+    ``multipack`` a positive integer or null (``minimum: 1``) — and the
+    projection enforces them before retention (fail-closed): out-of-range
+    values are dropped; in-range values and nulls are kept."""
+    # qty=-1 (negative), multipack=0 (validate.py: "multipack must be a
+    # positive integer or null") — both must drop; the valid unit stays.
+    proposal = {
+        "pack": {"qty": -1, "unit": "l", "multipack": 0},
+        "variant": {},
+    }
+    entry = make_entry("konzum", "mliječni proizvodi", 0.95, "x-neg", proposal=proposal)
+    packet = make_packet([entry], rate=1.0, seed=5)
+    pub = json.loads(packet.jsonl)["publishable"]
+    assert "qty" not in pub["pack"]  # qty=-1 dropped, not retained
+    assert "multipack" not in pub["pack"]  # multipack=0 dropped, not retained
+    assert pub["pack"] == {"unit": "l"}
+
+    # qty=0 is dropped too — the bound is qty > 0, not qty >= 0
+    # (validate.py rule 3: "qty must be positive").
+    proposal0 = {
+        "pack": {"qty": 0, "unit": "l", "multipack": None},
+        "variant": {},
+    }
+    entry0 = make_entry(
+        "konzum", "mliječni proizvodi", 0.95, "x-zero", proposal=proposal0
+    )
+    packet0 = make_packet([entry0], rate=1.0, seed=5)
+    pub0 = json.loads(packet0.jsonl)["publishable"]
+    assert "qty" not in pub0["pack"]  # qty=0 dropped (bound: qty > 0)
+    assert pub0["pack"] == {"unit": "l", "multipack": None}
+
+    # Positive control — in-range fixture-grounded values are NOT
+    # regressed: qty 1.5 and multipack 6 (the existing well-typed fixture
+    # values) and nulls stay.
+    proposal_ok = {
+        "pack": {"qty": 1.5, "unit": "kg", "multipack": 6},
+        "variant": {},
+    }
+    entry_ok = make_entry(
+        "konzum", "mliječni proizvodi", 0.95, "x-ok", proposal=proposal_ok
+    )
+    packet_ok = make_packet([entry_ok], rate=1.0, seed=5)
+    pub_ok = json.loads(packet_ok.jsonl)["publishable"]
+    assert pub_ok["pack"] == {"qty": 1.5, "unit": "kg", "multipack": 6}
+
+
 @pytest.mark.parametrize("raw_name", [float("nan"), float("inf"), -float("inf")])
 def test_packet_rejects_non_string_raw_name(raw_name: object) -> None:
     """Luna round-9 finding on #394 (head aba507c): raw review context
