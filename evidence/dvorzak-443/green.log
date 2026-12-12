@@ -1,0 +1,42 @@
+GREEN run 2026-12-12T01:50:30+01:00
+branch: lane/dvorzak-443
+HEAD at start of green run: 5127d8fee3cdbd6f0bf6b3a0da2f7b5e3e658e27 (lane changes uncommitted in the working tree)
+
+=== uv run pytest tests/test_dvorzak.py -v ===
+configfile: pyproject.toml
+plugins: anyio-4.14.2, platformdirs-4.14.9
+collecting ... collected 16 items
+
+tests/test_dvorzak.py::test_chain_and_index_url PASSED                   [  6%]
+tests/test_dvorzak.py::test_polite_throttle_and_chain_id_rules PASSED    [ 12%]
+tests/test_dvorzak.py::test_precko_xml_product PASSED                    [ 18%]
+tests/test_dvorzak.py::test_anchor_price_and_iso_timestamp_normalized PASSED [ 25%]
+tests/test_dvorzak.py::test_unit_price_falls_back_to_price PASSED        [ 31%]
+tests/test_dvorzak.py::test_published_barcode_is_valid_ean_and_kept PASSED [ 37%]
+tests/test_dvorzak.py::test_invalid_barcode_synthesized_from_chain_id PASSED [ 43%]
+tests/test_dvorzak.py::test_missing_required_tag_abandons_file PASSED    [ 50%]
+tests/test_dvorzak.py::test_parse_store_from_filename PASSED             [ 56%]
+tests/test_dvorzak.py::test_percent_encoded_path_is_decodable PASSED     [ 62%]
+tests/test_dvorzak.py::test_parse_store_rejects_unknown_filename_shape PASSED [ 68%]
+tests/test_dvorzak.py::test_parse_index_selects_requested_date_latest_per_branch PASSED [ 75%]
+tests/test_dvorzak.py::test_parse_index_raises_when_date_not_published PASSED [ 81%]
+tests/test_dvorzak.py::test_iter_stores_yields_store_with_products_and_provenance PASSED [ 87%]
+tests/test_dvorzak.py::test_iter_stores_failed_download_skips_file_not_chain PASSED [ 93%]
+tests/test_dvorzak.py::test_registration_and_service_entries PASSED      [100%]
+
+============================== 16 passed in 0.34s ==============================
+
+=== uv run ruff check ===
+All checks passed!
+=== uv run ruff format --check ===
+406 files already formatted
+=== uv run ty check ===
+All checks passed!
+
+=== uv run pytest -q (full suite) ===
+    _validate_phone("call-me-maybe")
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_towns_117_fix.py::test_fixed_csv_is_a_pure_reorder_of_the_original
+1 failed, 2893 passed, 470 skipped, 5 warnings in 152.79s (0:02:32)

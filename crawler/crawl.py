@@ -57,6 +57,7 @@ from crawler.store.bigbang import BigBangCrawler
 from crawler.store.cakovec import CakovecCrawler
 from crawler.store.centar_tehnike import CentarTehnikeCrawler
 from crawler.store.deichmann import DeichmannCrawler
+from crawler.store.dvorzak import DvorzakCrawler
 from crawler.store.ekupi import EkupiCrawler
 from crawler.store.emmezeta import EmmezetaCrawler
 from crawler.store.europa92 import Europa92Crawler
@@ -182,6 +183,9 @@ CRAWLERS = {
     # registered per cjena-hr#663 pattern; the adapter file merges with
     # this change.
     IstarskeCrawler.CHAIN: IstarskeCrawler,
+    # Ljekarne Dvoržak price-list adapter
+    # (bureksirovic-web/necesrazbojnice-crawler#443).
+    DvorzakCrawler.CHAIN: DvorzakCrawler,
     # Ljekarne LEPEŠ pharmacy price-list adapter
     # (bureksirovic-web/necesrazbojnice-crawler#448), registered per
     # cjena-hr#663 pattern; the adapter file merges with this change.
