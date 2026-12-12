@@ -315,10 +315,29 @@ def run_zoocity(
     — the binding decision on #310: one client enforces robots, pacing,
     retries and run-level 403 host blocking for page fetches AND image
     downloads alike. ``limit`` caps the run at ``limit`` collected photos
-    (stored + cached); None means no cap.
+    (stored + cached); None means no cap. A non-positive limit returns an
+    EMPTY result WITHOUT any network request (Luna finding 2: the cap was
+    checked inside the loop, so ``--limit 0`` still fetched the sitemap).
+
+    A robots-blocked sitemap host is counted ``blocked`` and the run ends
+    cleanly (Luna finding 1: the block used to propagate as rc=1 "failed"
+    with blocked=0); a sitemap fetch error counts ``failed``. Both are
+    reported on stderr — never silently swallowed.
     """
     result = ChainRunResult()
-    for url in iter_product_urls(http, sitemap_url):
+    if limit is not None and limit <= 0:
+        return result
+    try:
+        product_urls = iter_product_urls(http, sitemap_url)
+    except LocatorBlocked as exc:
+        result.blocked += 1
+        print(f"  sitemap blocked ({exc})", file=sys.stderr)
+        return result
+    except LocatorError as exc:
+        result.failed += 1
+        print(f"  sitemap fetch failed ({exc})", file=sys.stderr)
+        return result
+    for url in product_urls:
         if limit is not None and result.stored + result.cached >= limit:
             break
         try:

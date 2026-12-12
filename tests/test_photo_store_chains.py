@@ -745,3 +745,103 @@ def test_main_rejects_unknown_chain():
 
     rc = chains.main(["--chain", "spar", "--dry-db"])
     assert rc == 2
+
+
+# ---------------------------------------------------------------------------
+# Luna BLOCK findings on PR #473 (head 4c5038b)
+# ---------------------------------------------------------------------------
+
+
+def test_strict_sitemap_host_robots_403_counts_blocked(tmp_path):
+    """Luna finding 1: a robots-403 sitemap host in strict mode is counted
+    blocked (not rc=1 failed). run_zoocity returns cleanly with
+    blocked=1, stored=0 — the block is never silently swallowed."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(str(request.url))
+        if request.url.path == "/robots.txt":
+            return httpx.Response(403, text="denied")
+        return httpx.Response(200, text="<urlset></urlset>")
+
+    http = _strict_http(httpx.MockTransport(handler))
+    store = _store(tmp_path, http)
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert result.blocked == 1
+    assert result.stored == 0
+    assert result.failed == 0
+    # Only robots.txt was requested; the sitemap itself was never fetched.
+    assert seen == ["https://www.zoocity.hr/robots.txt"]
+
+
+def test_main_sitemap_host_robots_403_exits_cleanly(tmp_path, monkeypatch):
+    """Luna finding 1 (CLI level): the same block through main() exits 0
+    with the block visible in the output — not a crash and not rc=1."""
+    from scripts import photo_store_chains as chains
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(403, text="denied")
+        return httpx.Response(200, text="<urlset></urlset>")
+
+    monkeypatch.setattr(
+        chains,
+        "LocatorHttp",
+        lambda **kwargs: LocatorHttp(
+            log_path=None,
+            transport=httpx.MockTransport(handler),
+            min_interval=0,
+            strict_403=True,
+        ),
+    )
+    sku_file = tmp_path / "sku-map.json"
+    sku_file.write_text(json.dumps({SKU: EAN}))
+    rc = chains.main(
+        [
+            "--root",
+            str(tmp_path / "photos"),
+            "--allow-tmp-root",
+            "--sku-map-file",
+            str(sku_file),
+            "--dry-db",
+        ]
+    )
+    assert rc == 0
+    assert not (tmp_path / "photos" / "zoocity").exists()
+
+
+def test_zero_limit_skips_sitemap_fetch(tmp_path):
+    """Luna finding 2: a non-positive limit returns an empty result WITHOUT
+    any network request — the sitemap is never fetched."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": ZOOCITY_PAGE_A,
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    for bad_limit in (0, -1):
+        result = chains.run_zoocity(
+            http,
+            store,
+            {SKU: EAN},
+            "https://www.zoocity.hr/sitemap.xml",
+            limit=bad_limit,
+        )
+        assert result.stored == 0
+        assert result.cached == 0
+        assert result.blocked == 0
+        assert result.failed == 0
+        assert result.records == []
+    # Zero requests of any kind: the sitemap was never fetched.
+    assert seen == []

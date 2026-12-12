@@ -67,6 +67,17 @@ passed. Wider suite `tests/test_photo_store*.py tests/test_locator*.py`
   tests/test_photo_store_chains.py); no logic touched. After the fix:
   pytest 114 passed, 1 skipped; `ruff check` clean; `ruff format --check`
   clean (429 files already formatted).
+- `fix(#310): count sitemap block; reject non-positive limit (Luna)` —
+  Luna BLOCK verdict on PR #473 (head 4c5038b), two findings, both fixed
+  in scripts/photo_store_chains.py only (locator.py untouched):
+  (1) a robots-blocked sitemap host is now counted `blocked` and the run
+  ends cleanly (block printed on stderr), instead of propagating as rc=1
+  "failed" with blocked=0; (2) a non-positive `limit` returns an empty
+  result WITHOUT any network request. New tests:
+  test_strict_sitemap_host_robots_403_counts_blocked,
+  test_main_sitemap_host_robots_403_exits_cleanly,
+  test_zero_limit_skips_sitemap_fetch. After the fix: pytest 117 passed,
+  1 skipped; `ruff check` clean; `ruff format --check` clean.
 
 Not pushed (per brief).
 
@@ -97,10 +108,10 @@ Not pushed (per brief).
   /tmp).
 - The guide's proving command used `python -B -m pytest`; this repo has no
   system pytest, so the brief's `uv run --frozen pytest` form was used.
-- **S3 nit (a), recorded for follow-up, no code change:** a sitemap-host
-  robots-403 surfaces as rc=1 "sitemap fetch failed" rather than a counted
-  `blocked` — honest fail-closed behaviour, but the count lands in
-  `failed`; a follow-up could count sitemap-fetch blocks as `blocked`.
+- **S3 nit (a), now FIXED by the Luna fix commit above:** a sitemap-host
+  robots-403 used to surface as rc=1 "sitemap fetch failed" rather than a
+  counted `blocked` (honest fail-closed, but the count landed in
+  `failed`); run_zoocity now counts it as `blocked` and exits cleanly.
 - **S3 nit (b), recorded, no code change:** the shared LocatorHttp logs to
   `evidence/photo-chains-310/fetch-log.txt`, consistent with locator's own
   default (`evidence/locator-177`).
