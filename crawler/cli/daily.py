@@ -234,6 +234,15 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # no feed); all 6 are crawled. Hand-update after the first full run
     # (#23, #643 pattern).
     "ljekarna_rijeka": (6, 36_846, 111_810),
+    # Ljekarna Fett (bureksirovic-web/necesrazbojnice-crawler#450). Counts
+    # measured on the live chain-wide CSV 2026-12-12
+    # (evidence/fett-450/price-list-current.csv): 2,633 data rows, one
+    # 0.00 "GRATIS" row not for sale (2,632 kept); products counts distinct
+    # Šifra (2,632, no duplicates) since ChainWriter dedupes by product_id;
+    # prices is 2 stores × 2,632 (the DECISION: one chain-wide list serves
+    # both physical stores, fetched once per run). Staging load deferred to
+    # the first production run; hand-update after it (#23, #643 pattern).
+    "fett": (2, 2_632, 5_264),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
