@@ -230,7 +230,9 @@ def parse_zoocity_product(
     dict; relative URLs are resolved against ``base_url``.
 
     Extraction order: the JSON-LD ``Product`` block first (the guide's
-    binding fixture is the contract), then the live inline shape for
+    binding fixture is the contract; the sku and image must come from the
+    SAME ``Product`` object — Luna finding 2, PR #473), then the live
+    inline shape for
     pages that publish NO JSON-LD (Luna finding, PR #473): the sku from
     inline ``x-magento-init`` / dataLayer JSON (``item_id`` / ``sku``
     fields) and the image from the ``og:image`` meta (falling back to the
@@ -248,11 +250,16 @@ def parse_zoocity_product(
             # Malformed JSON-LD: skip this block, keep scanning.
             continue
         for obj in _product_objects(data):
-            if sku is None:
-                sku = _string_field(obj.get("sku"))
-            if image is None:
-                image = _image_url(obj.get("image"))
-            if sku is not None and image is not None:
+            # Pair from the SAME object only (Luna finding 2, PR #473):
+            # combining a sku from one Product object with an image from
+            # another would store the wrong product's photo under a
+            # matched EAN. Objects missing either field are skipped and
+            # the scan continues; if no object carries both, the inline
+            # fallback below applies uniformly.
+            obj_sku = _string_field(obj.get("sku"))
+            obj_image = _image_url(obj.get("image"))
+            if obj_sku is not None and obj_image is not None:
+                sku, image = obj_sku, obj_image
                 break
         if sku is not None and image is not None:
             break

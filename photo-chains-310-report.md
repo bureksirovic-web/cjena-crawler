@@ -89,7 +89,7 @@ for the lane that owns CHANGELOG.md (the original feature entry above
 plus the live-inline fix of the addendum below, as one entry):
 
 ```
-- feat(#310): chain product-photo runner for zoocity (PR #473) — robots-checked sitemap crawl + strict LocatorHttp; stores matched photos keyed by the chain's own EAN via the shared PhotoStore (original + 320 px thumbnail, resumable, staging rows); read-only chain-scoped SKU→EAN map (string keys, leading zeros survive). parse_zoocity_product extracts sku+image from JSON-LD Product blocks and — after a live probe on 2026-12-12 showed real zoocity.hr product pages publish NO application/ld+json block (Luna finding, PR #473) — also from the live inline shape (x-magento-init/dataLayer item_id/sku JSON, og:image meta; malformed inline JSON skipped fail-soft), so the runner is no longer a no-op against live. Red-first proven on 66d3c935: 2 new tests failed 'assert None == FTN980' before the fix, 22 passed after; ruff/ty clean.
+- feat(#310): chain product-photo runner for zoocity (PR #473) — robots-checked sitemap crawl + strict LocatorHttp; stores matched photos keyed by the chain's own EAN via the shared PhotoStore (original + 320 px thumbnail, resumable, staging rows); read-only chain-scoped SKU→EAN map (string keys, leading zeros survive). parse_zoocity_product extracts sku+image from JSON-LD Product blocks and — after a live probe on 2026-12-12 showed real zoocity.hr product pages publish NO application/ld+json block (Luna finding, PR #473) — also from the live inline shape (x-magento-init/dataLayer item_id/sku JSON, og:image meta; malformed inline JSON skipped fail-soft), so the runner is no longer a no-op against live. Red-first proven on 66d3c935: 2 new tests failed 'assert None == FTN980' before the fix, 22 passed after; ruff/ty clean. sku+image are paired only within the SAME JSON-LD Product object (Luna finding 2, PR #473), so a split-object page can never store a foreign photo under a matched EAN.
 ```
 
 ## Deviations / surprises
@@ -311,6 +311,52 @@ fingerprints, never the key value, so it adds no finding of its own.
 - `uv run --frozen pytest -q tests/test_photo_store_chains.py tests/test_photo_store.py tests/test_locator.py` → **119 passed, 1 skipped** (the pre-existing "no local postgres reachable" gate, identical to baseline).
 - `uv run --frozen ruff check` → All checks passed.
 - `uv run --frozen ruff format --check scripts/photo_store_chains.py tests/test_photo_store_chains.py` → 2 files already formatted.
+
+## Blockers
+
+None.
+
+---
+
+# Fix round 2 (2026-12-12, PR #473): Luna VERDICT FIX — JSON-LD cross-object pairing
+
+## The finding
+
+`scripts/photo_store_chains.py` (`parse_zoocity_product`, JSON-LD loop):
+the loop accumulated `sku` and `image` INDEPENDENTLY across `Product`
+objects — a sku taken from object A could be paired with an image from
+object B when either object was missing a field. That can store the wrong
+product's photo under a matched EAN.
+
+## The fix
+
+The loop now extracts the sku and the image from the SAME `Product`
+object and accepts the pair only when that one object carries BOTH a
+usable sku and a usable image; objects missing either field are skipped
+and the scan continues. If no object carries both, the live inline
+fallback applies uniformly (unchanged). The guide's binding contract is
+intact: gtin/EAN matching via the chain-scoped SKU map, `source='zoocity'`,
+licence `proprietary (chain website; display only)` — untouched.
+
+## Regression tests (red-first proven)
+
+- `test_jsonld_split_objects_never_pair`: object A has sku but no image,
+  object B has image but no sku (`@graph` with two Product objects). The
+  runner must NOT pair them: stored=0, unmatched=1, failed=0, the foreign
+  image URL is never requested. RED against the unfixed code (old loop
+  paired across objects and stored), GREEN after.
+- `test_jsonld_single_object_pairs_and_stores`: one Product object with
+  both fields pairs and stores normally (stored=1) — contract unchanged.
+
+## Checks
+
+- `uv run --frozen pytest -q tests/test_photo_store_chains.py` → **24
+  passed** (22 existing + 2 new).
+- `uv run --frozen pytest -q tests/test_photo_store.py tests/test_locator.py`
+  → 97 passed, 1 skipped (pre-existing postgres gate; no regressions).
+- `uv run --frozen ruff check` → All checks passed.
+- `uv run --frozen ruff format --check scripts/photo_store_chains.py tests/test_photo_store_chains.py`
+  → 2 files already formatted.
 
 ## Blockers
 

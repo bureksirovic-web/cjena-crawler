@@ -24,6 +24,9 @@ Coverage map (ticket acceptance criteria):
 * missing image / malformed metadata skips safely
                                   -> test_missing_image_skips /
                                      test_malformed_jsonld_skips_safely
+* sku+image must pair from the SAME JSON-LD Product object
+  (Luna finding 2, PR #473)       -> test_jsonld_split_objects_never_pair /
+                                     test_jsonld_single_object_pairs_and_stores
 * live pages carry NO JSON-LD Product block (Luna finding, PR #473):
   sku + image must come from the live inline shape
                                   -> test_live_fixture_extracts_sku_and_image /
@@ -910,3 +913,73 @@ def test_malformed_inline_json_skips_and_keeps_scanning():
     sku, image = parse_zoocity_product(html)
     assert sku == LIVE_SKU
     assert image is None
+
+
+# Luna finding 2 on PR #473: the JSON-LD loop used to combine a sku from
+# one Product object with an image from another, storing the wrong
+# product's photo under a matched EAN.
+# ---------------------------------------------------------------------------
+
+
+def test_jsonld_split_objects_never_pair(tmp_path):
+    """Object A carries a sku but NO image, object B carries an image but
+    NO sku: the runner must NOT pair them across objects (that would store
+    object B's photo under object A's matched EAN). The page counts as
+    unmatched; nothing is stored and the foreign image URL is never
+    requested."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            "<html><head>"
+            '<script type="application/ld+json">'
+            '{"@graph":['
+            '{"@type":"Product","sku":"00123"},'
+            '{"@type":"Product","image":"https://www.zoocity.hr/b.jpg"}'
+            "]}"
+            "</script></head></html>"
+        ),
+        "https://www.zoocity.hr/b.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert (result.stored, result.unmatched, result.failed) == (0, 1, 0)
+    assert "https://www.zoocity.hr/b.jpg" not in seen
+    assert not (tmp_path / "zoocity").exists()
+
+
+def test_jsonld_single_object_pairs_and_stores(tmp_path):
+    """The positive side of the same fix: ONE Product object carrying both
+    sku and image pairs normally and stores (the guide's binding contract
+    is unchanged)."""
+    from scripts import photo_store_chains as chains
+
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            "<html><head>"
+            '<script type="application/ld+json">'
+            '{"@type":"Product","sku":"00123",'
+            '"image":"https://www.zoocity.hr/a.jpg"}'
+            "</script></head></html>"
+        ),
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert (result.stored, result.unmatched, result.failed) == (1, 0, 0)
+    assert (tmp_path / "zoocity" / f"{EAN}.jpg").is_file()
