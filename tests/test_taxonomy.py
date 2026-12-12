@@ -786,3 +786,40 @@ def test_litter_phrases_live_in_ljub_ostalo_not_ljub_macke() -> None:
     assert "cat litter" in ostalo.inc
     # The catch-all residue bucket stays untouched by this fix.
     assert tx.classify_name("NEPOSTOJECI PROIZVOD XYZ") == "ostalo"
+
+
+# ---------------------------------------------------------------------------
+# Owner-ruling defense pin (PR #414, head 62588031, issue #403): Luna's
+# VERDICT flagged "ostalo is returned for food intents" as finding 1; the
+# orchestrator verified it is a FALSE POSITIVE. Owner ruling (crawler#403):
+# ostalo is GATE-EXEMPT in CLASSIFICATION — the "never shown for food
+# intents" note governs the DISPLAY layer, not classification. Recorded in
+# contract line 8 (docs/contracts/categories.md, "Catch-all" bullet) and in
+# the classify_name docstring (service/taxonomy.py lines 518-519). The
+# pre-existing pin test_no_match_returns_catch_all_ostalo_regardless_of_gate
+# (round-10 ruling 1) covers HRANA / KOZMETIKA / no-category; the test below
+# is the EXPLICIT regression pin of the ruling across every food-side coarse
+# category (singular and ";"-compound forms included).
+# ---------------------------------------------------------------------------
+
+
+def test_ostalo_is_gate_exempt_in_classification_under_food_categories() -> None:
+    # Owner ruling (crawler#403): when no leaf matches, classify_name returns
+    # the catch-all `ostalo` GATE-EXEMPT — a food-side category rejects a
+    # non-matching product to `ostalo`, never to None. Contract line 8:
+    # ostalo is the designated residue bucket, not a wrong leaf.
+    name = "NEPOSTOJECI PROIZVOD XYZ"  # matches no leaf's inc
+    for cats in (
+        ("HRANA",),
+        ("SVJEŽI ODJEL",),  # singular form is food-side (contract hard gate)
+        ("SVJEŽI ODJELI",),
+        ("PIĆE",),
+        ("HLAĐENO I SMRZNUTO",),
+        ("HRANA;Hrana;PAKIRANA HRANA I PIĆE",),  # raw ";"-compound form
+    ):
+        assert tx.classify_name(name, cats) == "ostalo", (
+            f"ostalo must be returned gate-exempt under {cats!r}"
+        )
+    # The residue is a real committed leaf id, never None.
+    assert get_leaf("ostalo") is not None
+    assert tx.classify_name(name, ("HRANA",)) is not None
