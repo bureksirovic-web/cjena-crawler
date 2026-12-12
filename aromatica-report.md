@@ -12,9 +12,13 @@ advanced once more mid-lane to `961c583c` — Ljekarna Šibenik #435/#493 — so
 the branch was merged with gh/main (merge commit `f85324f9`; only CHANGELOG.md
 conflicted, resolved keeping both sides' entries newest-first; the Šibenik
 files came in byte-identical to main, verified by `git diff gh/main` showing
-only this lane's 11 owned files). Head after the merge: `f85324f9`. The branch
-merges cleanly (`MERGEABLE`); fast-forward push, no force; PR opened from this
-branch with "Fixes bureksirovic-web/necesrazbojnice-crawler#451").
+only this lane's 11 owned files). Main advanced twice more mid-lane:
+`4844099f` — Ljekarna Salus #436/#499 — merged as `7487d3d9` (only
+CHANGELOG.md conflicted, resolved keeping both sides' entries), then
+`4752ea25` — a Salus gitleaks CI re-pin — merged as `83c78ab` with no
+conflicts. Head after the final merge: `83c78ab`. The branch merges cleanly;
+fast-forward pushes, no force; PR opened from this branch with
+"Fixes bureksirovic-web/necesrazbojnice-crawler#451").
 
 ## What was built
 
@@ -199,7 +203,10 @@ webshop store.
   (before the rebase) was 3577 passed, 471 skipped — the same 3542 + 35
   reconciliation. After the second main sync (Šibenik merge `f85324f9`) the
   full suite was re-run: **3677 passed, 471 skipped, 0 failed** (339 s) =
-  3643 + Šibenik's 34 tests (#435). Unrelated failures: none.
+  3643 + Šibenik's 34 tests (#435). After the third sync (Salus merge
+  `7487d3d9` + gitleaks re-pin `83c78ab`) the full suite was re-run again:
+  **3724 passed, 471 skipped, 0 failed** (355 s) = 3677 + Salus's 47 tests
+  (#436). Unrelated failures: none.
 
 ## Checks (all green before commit)
 
