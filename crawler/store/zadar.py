@@ -169,6 +169,11 @@ class ZadarCrawler(BaseCrawler):
     # date is published per row: left None rather than guessed.
     ANCHOR_PRICE_DATE = None
 
+    def __init__(self):
+        super().__init__()
+        self._robots: RobotFileParser | None = None
+        self._robots_loaded = False
+
     # The price-list table of the page; its rows are the branches.
     TABLE_SELECTOR = "table.lj-cjenik-tablica"
 
@@ -382,29 +387,36 @@ class ZadarCrawler(BaseCrawler):
             raise CrawlerBlocked(f"{self.CHAIN}: {e}") from e
 
     def _ensure_robots(self) -> None:
-        """Fetch robots.txt once; an unreachable one publishes no rules."""
-        if getattr(self, "_robots", None) is not None:
+        """
+        Fetch and parse robots.txt once for this run.
+
+        A robots.txt that cannot be fetched publishes no rules and all
+        requests proceed; a 403 on it is an upstream refusal and
+        propagates as CrawlerBlocked (Luna review round 1 on PR #468: the
+        fetch goes through the base client — shared request handling and
+        politeness delay — so the 403-to-CrawlerBlocked behavior applies
+        instead of being swallowed by a broad exception handler).
+        """
+        if self._robots_loaded:
             return
-        rp = RobotFileParser()
-        rp.set_url(f"{self.BASE_URL}/robots.txt")
+        self._robots_loaded = True
+        url = f"{self.BASE_URL}/robots.txt"
         try:
-            rp.read()
+            text = self.fetch_text(url)
+        except CrawlerBlocked:
+            raise
         except Exception as e:
-            # No robots.txt (404/network) publishes no rules; the price
-            # lists are public downloads (NN 132/2026), so the crawl
-            # proceeds. A 403 here is a block, not a missing file.
-            if isinstance(e, CrawlerBlocked):
-                raise
-            logger.info(
-                f"{self.CHAIN}: robots.txt unavailable, no rules to respect: {e}"
-            )
-        self._robots = rp
+            logger.warning(f"{self.CHAIN}: robots.txt unavailable, allowing all: {e}")
+            return
+        parser = RobotFileParser()
+        parser.parse(text.splitlines())
+        self._robots = parser
 
     def _robots_allow(self, url: str) -> bool:
-        robots = getattr(self, "_robots", None)
-        if robots is None:
+        """Whether robots.txt (once loaded) allows this URL."""
+        if self._robots is None:
             return True
-        return robots.can_fetch("*", url)
+        return self._robots.can_fetch(self.USER_AGENT or "*", url)
 
     def parse_csv_row(self, row: dict) -> Product:
         """

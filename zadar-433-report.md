@@ -2,6 +2,10 @@
 
 Lane: `zadar-433`, branch `lane/zadar-433`, worktree `/home/tomi/worktrees/necesrazbojnice-crawler/zadar-433`, based on main `c8aca92`.
 
+## Luna review round 1 (PR #468) — FIX applied
+
+Finding: `_ensure_robots` fetched robots.txt via `RobotFileParser.read()` (urllib), bypassing `BaseCrawler.fetch_text`'s shared request handling and its 403-to-`CrawlerBlocked` behavior; the broad exception handler then swallowed an ordinary robots 403 and let the crawl proceed. Fix (Skupnjak convention): `_ensure_robots` now fetches robots.txt through `self.fetch_text` (shared client, politeness delay, `BLOCKED_STATUS` 403 → `CrawlerBlocked`), re-raises `CrawlerBlocked` and logs-and-allows only for other errors; `_robots_loaded` flag added in `__init__`; `_robots_allow` uses `self.USER_AGENT or "*"`. Red-first regression test `test_robots_403_blocks_chain` (confirmed red against the pre-fix head: `evidence/zadar-433/red-robots403.log`, `OSError: unexpected URL requested` — the old code never called `fetch_text`); now green. Side effect fixed: the old `rp.read()` actually hit the network during the offline test run (verified: with sockets blocked it returned an empty parser with `can_fetch` False for everything — every test URL would have been "disallowed" in a real run); the base-client fetch removes that. Gates after the fix: ruff clean, targeted 66 passed, full suite **3185 passed / 471 skipped / 0 failed** (`gate-*-round2.log`).
+
 ## What shipped
 
 - `crawler/store/zadar.py` — new `ZadarCrawler` (CHAIN `zadar`), Skupnjak-shaped: robots.txt gate (`RobotFileParser`), `REQUEST_DELAY = 1.0` (ticket: ≥1 s between requests), CSV feeds only (XML links rejected), link validation (https, exactly `ljekarna-zadar.hr`, path pattern `/cjenik/feed/proizvodi-<digits>-latest.csv`; traversal/foreign-host/non-feed rejected), fail-closed via `CrawlerBlocked` + `blocked` flag.

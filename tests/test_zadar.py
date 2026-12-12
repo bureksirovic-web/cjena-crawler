@@ -389,6 +389,27 @@ def test_robots_disallow_blocks_chain(monkeypatch):
     assert crawler.blocked is True
 
 
+def test_robots_403_blocks_chain(monkeypatch):
+    """Regression (Luna review round 1 on PR #468): a robots.txt that the
+    host refuses with 403 is an upstream ban, not a missing file. The
+    fetch must go through the base client (shared request handling,
+    politeness delay, 403-to-CrawlerBlocked) and propagate as
+    CrawlerBlocked instead of silently allowing the crawl to proceed."""
+    crawler = make_crawler()
+
+    def fake_fetch(url, **kwargs):
+        if url.endswith("/robots.txt"):
+            # What BaseCrawler.fetch_text raises on a 403 (BLOCKED_STATUS).
+            crawler.blocked = True
+            raise CrawlerBlocked(f"zadar: blocked with HTTP 403 on {url}")
+        raise OSError(f"unexpected URL requested: {url}")
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+    with pytest.raises(CrawlerBlocked):
+        list(crawler.iter_stores(datetime.date(2026, 12, 12)))
+    assert crawler.blocked is True
+
+
 def test_robots_missing_allows_all(monkeypatch):
     """A robots.txt that cannot be fetched publishes no rules: the crawl
     proceeds (the price lists are public downloads, NN 132/2026)."""
