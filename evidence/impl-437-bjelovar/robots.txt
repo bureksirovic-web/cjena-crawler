@@ -1,0 +1,17 @@
+User-agent: *
+Disallow: /*lista-zelja/
+Disallow: /*?add-to-cart=
+Disallow: /*kosarica/
+Disallow: /*placanje/
+Disallow: /*moj-racun/
+Disallow: /*?s=
+Disallow: /*?remove_item=
+Disallow: /*?orderby=
+Disallow: /*?min_price=
+Disallow: /oznaka-proizvoda/
+Disallow: /feed/
+Disallow: /*/feed/
+Disallow: /trgovina/page/
+Disallow: /*?product-page=
+
+Sitemap: https://ljekarna-bjelovar.hr/sitemap_index.xml

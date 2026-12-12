@@ -1,0 +1,17 @@
+# census-branches.txt — evidence for crawler#437 branch count (fix round)
+# source 1: /home/tomi/Research/jobs/2026-12-06-cjena-hr/pharmacies-20261211/pharmacies.csv (public census, hzzo2023; retrieved 2026-12-11)
+#   the 8 rows whose owner is 'Ljekarna "Bjelovar" Bjelovar' (file lines 10-17),
+#   verbatim, header included.
+name,owner,form,status,address,postcode,place,town_id,town,municipality,county,lat,lon,sources,osm_id,website,crawled,crawler_module,price_list_status,price_list_url,price_list_format
+Gradska ljekarna Bjelovar,"Ljekarna ""Bjelovar"" Bjelovar",sjedište,ustanova,Preradovićeva 4,43000,Bjelovar,277,Bjelovar,Bjelovar,Bjelovarsko-bilogorska županija,45.896667,16.841495,hzzo2023;osm;qwen-match,n2123548704,,,,new_machine_readable,https://ljekarna-bjelovar.hr/sidrena-cijena-robe.csv,csv
+,"Ljekarna ""Bjelovar"" Bjelovar",ljekarnička jedinica,ustanova,Preradovićeva 4,43000,Bjelovar,277,Bjelovar,Bjelovar,Bjelovarsko-bilogorska županija,,,hzzo2023,,,,,new_machine_readable,https://ljekarna-bjelovar.hr/sidrena-cijena-robe.csv,csv
+Ljekarna 3,"Ljekarna ""Bjelovar"" Bjelovar",ljekarnička jedinica,ustanova,Borisa Papandopula 26,43000,Bjelovar,277,Bjelovar,Bjelovar,Bjelovarsko-bilogorska županija,45.911895,16.863645,hzzo2023;osm,n2761839688,,,,new_machine_readable,https://ljekarna-bjelovar.hr/sidrena-cijena-robe.csv,csv
+,"Ljekarna ""Bjelovar"" Bjelovar",ljek. depo,ustanova,V.Paljetka 1,43000,Bjelovar,277,Bjelovar,Bjelovar,Bjelovarsko-bilogorska županija,,,hzzo2023,,,,,new_machine_readable,https://ljekarna-bjelovar.hr/sidrena-cijena-robe.csv,csv
+Ljekarna Bjelovar,"Ljekarna ""Bjelovar"" Bjelovar",ljek. depo,ustanova,Vlahovca 6,43271,Velika Pisanica,5844,Velika Pisanica,Velika Pisanica,Bjelovarsko-bilogorska županija,45.800457,17.065606,hzzo2023;osm,n13019316334,,,,new_machine_readable,https://ljekarna-bjelovar.hr/sidrena-cijena-robe.csv,csv
+ZU Ljekarna Bjelovar,"Ljekarna ""Bjelovar"" Bjelovar",ljek. depo,ustanova,Fazinac 4,43203,Kapela,2337,Kapela,Kapela,Bjelovarsko-bilogorska županija,45.988553,16.852120,hzzo2023;osm,a2601288492,,,,new_machine_readable,https://ljekarna-bjelovar.hr/sidrena-cijena-robe.csv,csv
+ZU Ljekarna Bjelovar,"Ljekarna ""Bjelovar"" Bjelovar",ljekarnička jedinica,ustanova,Trg S.Radića bb,43272,Nova Rača,3767,Nova Rača,Nova Rača,Bjelovarsko-bilogorska županija,45.798398,16.952144,hzzo2023;osm,n11148362220,,,,new_machine_readable,https://ljekarna-bjelovar.hr/sidrena-cijena-robe.csv,csv
+,"Ljekarna ""Bjelovar"" Bjelovar",ljekarnička jedinica,ustanova,A.Šenoe 12,43000,Bjelovar,277,Bjelovar,Bjelovar,Bjelovarsko-bilogorska županija,,,hzzo2023,,,,,new_machine_readable,https://ljekarna-bjelovar.hr/sidrena-cijena-robe.csv,csv
+# ---
+# source 2: /home/tomi/Research/jobs/2026-12-06-cjena-hr/pharmacies-20261211/price_list_sources.csv — the ljekarna-bjelovar.hr row, verbatim.
+host,owners,pharmacies_in_census,format,example_url,sample_first_line
+ljekarna-bjelovar.hr,"Ljekarna ""Bjelovar"" Bjelovar | Gradska ljekarna Bjelovar",8,csv,https://ljekarna-bjelovar.hr/sidrena-cijena-robe.csv,"naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;poseban_oblik;cijena_jedinice_mjere;barkod;ean_barkod;bazna_cijena"
