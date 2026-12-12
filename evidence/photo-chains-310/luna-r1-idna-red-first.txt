@@ -1,0 +1,45 @@
+......................................................F.......           [100%]
+=================================== FAILURES ===================================
+______________ test_contract2_idna_host_pin_key_matches_transport ______________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f34505902f0>
+
+    def test_contract2_idna_host_pin_key_matches_transport(monkeypatch):
+        """Regression (Luna FIX round 1, cr#522): the guard's cache key and the
+        transport's lookup key must use ONE canonical IDNA form. ``faß.de`` is
+        the proof: Python's builtin IDNA-2003 codec maps it to ``fass.de`` while
+        httpx/idna (IDNA 2008) puts ``xn--fa-hia.de`` on the wire. If the two
+        disagree, the guard caches one key and the transport misses it, so the
+        hostname is re-resolved at connect time — reopening the DNS-rebinding
+        window contract 2 exists to close. The cached key must equal exactly what
+        the transport resolves."""
+        import socket
+    
+        from crawler.store import locator
+    
+        locator._VALIDATED_ADDRESSES.clear()
+    
+        def stub(*args, **kwargs):
+            return [
+                (
+                    socket.AF_INET,
+                    socket.SOCK_STREAM,
+                    socket.IPPROTO_TCP,
+                    "",
+                    ("93.184.216.34", 0),
+                )
+            ]
+    
+        monkeypatch.setattr(socket, "getaddrinfo", stub)
+    
+        # The canonical IDNA form must match what httpx puts on the wire.
+>       assert locator.normalize_host("faß.de") == "xn--fa-hia.de"
+E       AssertionError: assert 'fass.de' == 'xn--fa-hia.de'
+E         
+E         - xn--fa-hia.de
+E         + fass.de
+
+tests/test_photo_store_chains.py:2105: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_photo_store_chains.py::test_contract2_idna_host_pin_key_matches_transport
+1 failed, 61 passed in 0.37s

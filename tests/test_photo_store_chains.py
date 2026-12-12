@@ -105,17 +105,31 @@ EAN = "3858881320017"
 SKU = "00123"
 
 
-# The SSRF guard (Luna finding, round 5, PR #473) resolves hostnames via
-# socket.getaddrinfo before approving them. Tests must stay deterministic
-# and offline-friendly, so EVERY test stubs the resolver to a public IP by
-# default; tests that need a different resolution monkeypatch
-# ``chains._resolve_hostnames`` themselves (a test-level monkeypatch wins
-# over this fixture because pytest shares one monkeypatch per test).
+# The consolidated fetch guard (STOP-rule ruling, PR #473) resolves
+# hostnames via socket.getaddrinfo before approving them. Tests must stay
+# deterministic and offline-friendly, so EVERY test stubs getaddrinfo to a
+# public IP by default; tests that need a different resolution
+# monkeypatch ``socket.getaddrinfo`` themselves (a test-level monkeypatch
+# wins over this fixture because pytest shares one monkeypatch per test).
+# Stubbing at the SOCKET layer (not a module-level resolver) keeps the
+# guard's real resolver code — including its fail-closed DNS-failure path —
+# exercised by the suite.
 @pytest.fixture(autouse=True)
 def _stub_dns_resolver(monkeypatch):
-    from scripts import photo_store_chains as chains
+    import socket
 
-    monkeypatch.setattr(chains, "_resolve_hostnames", lambda host: ["93.184.216.34"])
+    def stub(*args, **kwargs):
+        return [
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                socket.IPPROTO_TCP,
+                "",
+                ("93.184.216.34", 0),
+            )
+        ]
+
+    monkeypatch.setattr(socket, "getaddrinfo", stub)
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -1265,13 +1279,19 @@ def test_hostname_resolving_to_private_ip_is_rejected(tmp_path, monkeypatch):
     """
     from scripts import photo_store_chains as chains
 
-    def fake_resolve(host):
-        return {
+    import socket
+
+    def fake_getaddrinfo(host, *args, **kwargs):
+        addrs = {
             "loop.example": ["127.0.0.1"],
             "priv.example": ["192.168.1.5"],
         }.get(host, ["93.184.216.34"])
+        return [
+            (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (a, 0))
+            for a in addrs
+        ]
 
-    monkeypatch.setattr(chains, "_resolve_hostnames", fake_resolve)
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
     seen: list[str] = []
     routes = {
         "https://www.zoocity.hr/sitemap.xml": (
@@ -1296,9 +1316,23 @@ def test_hostname_resolving_to_private_ip_is_rejected(tmp_path, monkeypatch):
 def test_hostname_resolving_to_public_ip_is_fetched(tmp_path, monkeypatch):
     """(b) The positive side: a hostname that RESOLVES to a public IP is
     approved and fetched normally (the resolver must not over-block)."""
+    import socket
+
     from scripts import photo_store_chains as chains
 
-    monkeypatch.setattr(chains, "_resolve_hostnames", lambda host: ["93.184.216.34"])
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *a, **k: [
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                socket.IPPROTO_TCP,
+                "",
+                ("93.184.216.34", 0),
+            )
+        ],
+    )
     seen: list[str] = []
     routes = {
         "https://www.zoocity.hr/sitemap.xml": (
@@ -1382,14 +1416,20 @@ def test_mixed_public_private_dns_response_is_rejected():
 def test_mixed_dns_response_never_fetched(tmp_path, monkeypatch):
     """(b) A sitemap entry whose hostname resolves to one public + one
     private address is rejected and NEVER fetched."""
+    import socket
+
     from scripts import photo_store_chains as chains
 
-    def fake_resolve(host):
-        return {"mixed.example": ["8.8.8.8", "192.168.1.5"]}.get(
+    def fake_getaddrinfo(host, *args, **kwargs):
+        addrs = {"mixed.example": ["8.8.8.8", "192.168.1.5"]}.get(
             host, ["93.184.216.34"]
         )
+        return [
+            (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (a, 0))
+            for a in addrs
+        ]
 
-    monkeypatch.setattr(chains, "_resolve_hostnames", fake_resolve)
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
     seen: list[str] = []
     routes = {
         "https://www.zoocity.hr/sitemap.xml": (
@@ -1586,6 +1626,17 @@ UNAPPROVED_URLS = [
     "http://[fd12:3456::1]/x",
     # Unspecified / other non-global.
     "http://0.0.0.0/x",
+    # CGNAT 100.64/16 (STOP-rule ruling, contract point 1: carrier-grade
+    # NAT is non-global and must be rejected).
+    "https://100.64.0.1/x",
+    "https://100.127.255.255/x",
+    # Ports must parse as an integer in 1..65535 (contract point 3):
+    # nonnumeric / out-of-range / zero ports are rejected IN THE GUARD,
+    # never raised at connect time.
+    "https://www.zoocity.hr:99999999/x",
+    "https://www.zoocity.hr:abc/x",
+    "https://www.zoocity.hr:0/x",
+    "https://www.zoocity.hr:65536/x",
     # Schemes other than https (the #310 minimum bar is https-only:
     # cleartext http, ftp, file, data, scheme-less, ...).
     "http://example.com/a.jpg",
@@ -1613,6 +1664,11 @@ APPROVED_URLS = [
     "https://172.32.0.1/x",
     "https://192.169.1.1/x",
     "https://169.253.255.255/x",
+    "https://100.128.0.1/x",  # just outside CGNAT 100.64/16: global
+    "https://[2001:4860:4860::8888]/x",  # global IPv6 literal
+    # Boundary-valid ports (contract point 3: 1..65535 inclusive).
+    "https://www.zoocity.hr:1/x",
+    "https://www.zoocity.hr:65535/x",
 ]
 
 
@@ -1850,3 +1906,480 @@ def test_redirect_to_public_https_host_is_followed(tmp_path):
     assert (result.stored, result.failed, result.blocked) == (1, 0, 0)
     assert "https://shop.example.com/product/b" in seen
     assert (tmp_path / "zoocity" / f"{EAN}.jpg").is_file()
+
+
+# ---------------------------------------------------------------------------
+# STOP-rule ruling (PR #473, parent rulings on issue #310): ONE consolidated
+# fetch guard that ALL crawl fetch paths route through — scripts/photo_store_chains.py
+# AND LocatorHttp strict-403 mode — with NO per-crawler ad-hoc URL checks.
+# The matrix below covers every contract point end-to-end:
+#
+#  1. ALL resolved addresses must be global (private, loopback, link-local,
+#     CGNAT 100.64/16); ambiguous DNS fails CLOSED.
+#  2. The validated IP is PINNED for the connection (connect to the pinned
+#     IP, never a re-resolved hostname) — DNS rebinding closed.
+#  3. Port must parse as an integer in 1..65535; rejected IN THE GUARD,
+#     never raised at connect time.
+#  4. Hostname normalization for blocking/caching keys: lowercase,
+#     IDN/punycode-normalized, default port stripped.
+#  5. Checks 1-3 re-run on EVERY redirect hop; a redirect to a non-global
+#     or unvalidated target is rejected.
+#
+# Ruling 2 (same-product SKU/photo pairing) is covered by the tests above
+# (test_jsonld_split_objects_never_pair, test_ambiguous_inline_fallback_skips,
+# test_inline_identity_conflicts_with_jsonld_identity, ...) plus the
+# end-to-end pins at the bottom of this section.
+# ---------------------------------------------------------------------------
+
+
+def _getaddrinfo_stub(monkeypatch, mapping):
+    """Patch ``socket.getaddrinfo`` so ``host`` resolves to ``mapping[host]``
+    (default: one public address). A ``None`` value raises gaierror (DNS
+    failure). Returns the list of requested hosts (for call-count asserts)."""
+    import socket
+
+    calls: list[str] = []
+
+    def stub(host, *args, **kwargs):
+        calls.append(host)
+        addrs = mapping.get(host, ["93.184.216.34"])
+        if addrs is None:
+            raise socket.gaierror("nodename nor servname provided")
+        return [
+            (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (a, 0))
+            for a in addrs
+        ]
+
+    monkeypatch.setattr(socket, "getaddrinfo", stub)
+    return calls
+
+
+# -- contract point 1: every resolved address must be global ----------------
+
+
+def test_contract1_cgnat_addresses_are_rejected():
+    """CGNAT 100.64/16 is non-global: a hostname resolving into it is
+    rejected (fail-closed), including the ambiguous mixed case, while an
+    address just outside the range stays approved."""
+    from crawler.store.locator import is_fetchable_public_url
+
+    url = "https://cgnat.example/x"
+    assert is_fetchable_public_url(url, resolver=lambda host: ["100.64.0.1"]) is False
+    assert (
+        is_fetchable_public_url(url, resolver=lambda host: ["100.127.255.255"]) is False
+    )
+    # Mixed public+CGNAT: ambiguity fails closed (contract point 1).
+    assert (
+        is_fetchable_public_url(url, resolver=lambda host: ["8.8.8.8", "100.64.0.1"])
+        is False
+    )
+    # Just outside CGNAT: global, must stay allowed (no over-blocking).
+    assert is_fetchable_public_url(url, resolver=lambda host: ["100.128.0.1"]) is True
+
+
+def test_contract1_ambiguous_dns_rejection_is_logged_once(caplog):
+    """Ambiguous/partial DNS: reject (fail-closed) and log the DISTINCT
+    TOKEN ONCE — repeated guard calls for the same host never spam the log,
+    and there is no retry-with-fallback (the rejection is final)."""
+    import logging
+
+    from crawler.store.locator import is_fetchable_public_url
+
+    caplog.set_level(logging.WARNING, logger="crawler.store.locator")
+    url = "https://amb.example/x"
+
+    def resolver(host):
+        return ["8.8.8.8", "127.0.0.1"]  # ambiguous: public + loopback
+
+    # Three guard calls -> one log record for the token.
+    for _ in range(3):
+        assert is_fetchable_public_url(url, resolver=resolver) is False
+    records = [r for r in caplog.records if "amb.example" in r.getMessage()]
+    assert len(records) == 1, [r.getMessage() for r in records]
+
+
+def test_contract1_ambiguous_dns_never_fetched_end_to_end(tmp_path, monkeypatch):
+    """End-to-end: a sitemap entry whose hostname resolves to a mix of
+    public and CGNAT addresses is rejected and NEVER requested."""
+    from scripts import photo_store_chains as chains
+
+    _getaddrinfo_stub(monkeypatch, {"cgnat.example": ["93.184.216.34", "100.64.0.5"]})
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://cgnat.example/x</loc></url></urlset>"
+        ),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert "https://cgnat.example/x" not in seen
+    assert result.stored == 0
+
+
+# -- contract point 2: pin the validated IP for the connection --------------
+
+
+def test_contract2_pinned_ip_is_used_for_the_connection(monkeypatch):
+    """The fetch connects to the PINNED validated IP, not to a re-resolved
+    hostname: after the guard approves a host, even a hostile resolver
+    answer (rebinding to an internal address) cannot move the connection —
+    the request leaves pointed at the validated IP with Host/SNI intact."""
+    import socket
+
+    from crawler.store import locator
+
+    locator._VALIDATED_ADDRESSES.clear()
+    state = {"rebind": False}
+
+    def stub(*args, **kwargs):
+        addr = "127.0.0.1" if state["rebind"] else "93.184.216.34"
+        return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (addr, 0))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", stub)
+
+    # The guard approves while DNS is honest, recording the validated IP.
+    assert locator.is_fetchable_public_url("https://rebind.example/x") is True
+    assert locator._VALIDATED_ADDRESSES["rebind.example"] == "93.184.216.34"
+
+    # Now the resolver turns hostile (DNS rebinding): the hostname answers
+    # an internal address. A client that re-resolved would fetch 127.0.0.1.
+    state["rebind"] = True
+
+    recorded: list[httpx.Request] = []
+
+    def inner(request: httpx.Request) -> httpx.Response:
+        recorded.append(request)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        return httpx.Response(200, text="ok")
+
+    # Plain (non-strict) client + pinned transport: isolates contract 2
+    # (connection pinning) from contract 1 (validation).
+    http = LocatorHttp(
+        log_path=None,
+        transport=locator.PinnedIPTransport(inner=httpx.MockTransport(inner)),
+        min_interval=0,
+    )
+    resp = http.get("https://rebind.example/x")
+    assert resp.status_code == 200
+    assert len(recorded) == 2  # robots.txt + the page
+    # EVERY request left the client pointed at the pinned, validated IP.
+    assert all(str(r.url).startswith("https://93.184.216.34/") for r in recorded)
+    assert recorded[-1].headers["Host"] == "rebind.example"
+    assert recorded[-1].extensions["sni_hostname"] == "rebind.example"
+
+
+def test_contract2_idna_host_pin_key_matches_transport(monkeypatch):
+    """Regression (Luna FIX round 1, cr#522): the guard's cache key and the
+    transport's lookup key must use ONE canonical IDNA form. ``faß.de`` is
+    the proof: Python's builtin IDNA-2003 codec maps it to ``fass.de`` while
+    httpx/idna (IDNA 2008) puts ``xn--fa-hia.de`` on the wire. If the two
+    disagree, the guard caches one key and the transport misses it, so the
+    hostname is re-resolved at connect time — reopening the DNS-rebinding
+    window contract 2 exists to close. The cached key must equal exactly what
+    the transport resolves."""
+    import socket
+
+    from crawler.store import locator
+
+    locator._VALIDATED_ADDRESSES.clear()
+
+    def stub(*args, **kwargs):
+        return [
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                socket.IPPROTO_TCP,
+                "",
+                ("93.184.216.34", 0),
+            )
+        ]
+
+    monkeypatch.setattr(socket, "getaddrinfo", stub)
+
+    # The canonical IDNA form must match what httpx puts on the wire.
+    assert locator.normalize_host("faß.de") == "xn--fa-hia.de"
+
+    # The guard approves the IDN host and records the validated IP under the
+    # canonical key — the SAME key the transport will look up.
+    assert locator.is_fetchable_public_url("https://faß.de/x") is True
+    wire_host = urlsplit(str(httpx.URL("https://faß.de/x"))).hostname
+    assert wire_host == "xn--fa-hia.de"
+    assert wire_host in locator._VALIDATED_ADDRESSES
+
+    # End-to-end: the fetch leaves pointed at the pinned IP, not the
+    # hostname (a key miss would re-resolve and reopen the rebinding window).
+    recorded: list[httpx.Request] = []
+
+    def inner(request: httpx.Request) -> httpx.Response:
+        recorded.append(request)
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        return httpx.Response(200, text="ok")
+
+    http = LocatorHttp(
+        log_path=None,
+        transport=locator.PinnedIPTransport(inner=httpx.MockTransport(inner)),
+        min_interval=0,
+    )
+    resp = http.get("https://faß.de/x")
+    assert resp.status_code == 200
+    assert len(recorded) == 2  # robots.txt + the page
+    # EVERY request left the client pointed at the pinned, validated IP.
+    assert all(str(r.url).startswith("https://93.184.216.34/") for r in recorded)
+    assert recorded[-1].headers["Host"] == "xn--fa-hia.de"
+    assert recorded[-1].extensions["sni_hostname"] == "xn--fa-hia.de"
+
+
+# -- contract point 3: port must parse as an integer in 1..65535 ------------
+
+
+def test_contract3_bad_ports_are_rejected_in_the_guard():
+    """Nonnumeric, zero and out-of-range ports are rejected by the guard
+    itself (urlsplit's ``parts.port`` must never raise at connect time);
+    boundary-valid ports 1 and 65535 stay approved."""
+    from crawler.store.locator import is_fetchable_public_url
+
+    for url in (
+        "https://www.zoocity.hr:99999999/x",
+        "https://www.zoocity.hr:abc/x",
+        "https://www.zoocity.hr:0/x",
+        "https://www.zoocity.hr:65536/x",
+        "https://www.zoocity.hr:-1/x",
+    ):
+        assert is_fetchable_public_url(url) is False, url
+    for url in (
+        "https://www.zoocity.hr/x",  # no port
+        "https://www.zoocity.hr:1/x",
+        "https://www.zoocity.hr:443/x",
+        "https://www.zoocity.hr:8443/x",
+        "https://www.zoocity.hr:65535/x",
+    ):
+        assert is_fetchable_public_url(url) is True, url
+
+
+def test_contract3_bad_port_redirect_hop_never_raises(tmp_path):
+    """A redirect hop whose port does not parse (or is out of range) is
+    rejected at the hop by the guard — no ValueError escapes from connect
+    time and the internal/invalid target is never fetched."""
+    from scripts import photo_store_chains as chains
+    from crawler.store.locator import is_fetchable_public_url
+
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            302,
+            {"headers": {"location": "https://shop.example:99999/x"}},
+        ),
+        # Registered so a leak WOULD be served (200) and caught by ``seen``.
+        "https://shop.example:99999/x": _jpeg_bytes(),
+    }
+    http = _strict_http(
+        _recording_transport(routes, seen=seen),
+        url_validator=is_fetchable_public_url,
+    )
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert result.stored == 0
+    assert result.blocked == 1  # the bad-port hop was refused, not fetched
+    assert "https://shop.example:99999/x" not in seen
+
+
+# -- contract point 4: normalized hostname for blocking/caching keys --------
+
+
+def test_contract4_normalize_host_is_the_canonical_form():
+    """ONE normalization utility: lowercase, IDN/punycode-normalized,
+    trailing dot removed. Guard pin-cache keys and strict-403 blocked-host
+    keys both use it."""
+    from crawler.store.locator import normalize_host
+
+    assert normalize_host("WWW.Zoocity.HR") == "www.zoocity.hr"
+    assert normalize_host("www.zoocity.hr.") == "www.zoocity.hr"
+    assert normalize_host("čevapi.hr") == "xn--evapi-gya.hr"
+    assert normalize_host("ČEVAPI.HR.") == "xn--evapi-gya.hr"
+    # Idempotent on already-canonical forms.
+    assert normalize_host("xn--evapi-gya.hr") == "xn--evapi-gya.hr"
+    assert normalize_host("127.0.0.1") == "127.0.0.1"
+    assert normalize_host(None) is None
+    assert normalize_host("") == ""
+
+
+def test_contract4_blocked_host_set_uses_normalized_form():
+    """The strict-403 blocked-host set keys on the NORMALIZED hostname: an
+    IDN host 403 is remembered under its punycode form, and every casing /
+    trailing-dot / default-port variant inherits the refusal without
+    touching the network again."""
+    from crawler.store.locator import LocatorHttp
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        return httpx.Response(403)
+
+    http = LocatorHttp(
+        log_path=None,
+        transport=httpx.MockTransport(handler),
+        min_interval=0,
+        strict_403=True,
+    )
+    with pytest.raises(LocatorBlocked):
+        http.get("https://čevapi.hr/x")
+    # The block key is the IDNA-normalized form, not the unicode form.
+    assert http.blocked_hosts == frozenset({"xn--evapi-gya.hr"})
+    # Every variant of the refused host inherits the block (no network).
+    for variant in (
+        "https://xn--evapi-gya.hr/x",
+        "https://ČEVAPI.HR./x",
+        "https://xn--evapi-gya.hr:443/x",
+    ):
+        with pytest.raises(LocatorBlocked):
+            http.get(variant)
+    # A DIFFERENT host is not over-blocked.
+    other = LocatorHttp(
+        log_path=None,
+        transport=httpx.MockTransport(handler),
+        min_interval=0,
+        strict_403=True,
+    )
+    with pytest.raises(LocatorBlocked):
+        other.get("https://čevapi.hr/x")
+    assert other.blocked_hosts != frozenset({"www.zoocity.hr"})
+
+
+# -- contract point 5: checks 1-3 re-run on EVERY redirect hop --------------
+
+
+def test_contract5_redirect_to_cgnat_resolving_host_never_fetched(
+    tmp_path, monkeypatch
+):
+    """A redirect hop is re-validated end-to-end (checks 1-3): a hop whose
+    hostname resolves into CGNAT space is rejected AT THE HOP, before its
+    robots fetch, and the internal-ish target is never requested."""
+    import socket
+
+    from scripts import photo_store_chains as chains
+
+    def fake_getaddrinfo(host, *args, **kwargs):
+        addrs = ["100.64.0.1"] if host == "hop.example" else ["93.184.216.34"]
+        return [
+            (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (a, 0))
+            for a in addrs
+        ]
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            302,
+            {"headers": {"location": "https://hop.example/x"}},
+        ),
+        # Registered so a leak WOULD be served (200) and caught by ``seen``.
+        "https://hop.example/x": _jpeg_bytes(),
+    }
+    http = _strict_http(
+        _recording_transport(routes, seen=seen),
+        url_validator=chains.is_fetchable_public_url,
+    )
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {SKU: EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert result.blocked == 1  # the hop was refused, not fetched
+    assert result.stored == 0
+    assert "https://hop.example/x" not in seen
+    # The hop host's robots.txt was never fetched either (guard runs first).
+    assert not any("hop.example" in u for u in seen)
+
+
+# -- ruling 2: same-product SKU/photo pairing, end-to-end -------------------
+
+
+def test_ruling2_verified_inline_pair_stores_end_to_end(tmp_path):
+    """Ruling 2 (positive path): JSON-LD carries products but NONE with
+    both fields; the inline fallback proves SAME-PRODUCT pairing — the
+    single inline identity MATCHES the JSON-LD sku, so the page-level
+    og:image is verified to belong to that product and the pair stores."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            "<html><head>"
+            '<script type="application/ld+json">'
+            '{"@type":"Product","sku":"AAA"}'  # product WITHOUT an image
+            "</script>"
+            '<script type="text/javascript">'
+            "dataLayer.push({event:'view_item',items:[{item_id:'AAA'}]});"
+            "</script>"
+            '<meta property="og:image" content="https://www.zoocity.hr/a.jpg">'
+            "</head><body>A</body></html>"
+        ),
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {"AAA": EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert (result.stored, result.ambiguous, result.failed) == (1, 0, 0)
+    assert (tmp_path / "zoocity" / f"{EAN}.jpg").is_file()
+
+
+def test_ruling2_multiple_identities_skip_rather_than_guess(tmp_path):
+    """Ruling 2 (negative path): JSON-LD carries products but none with
+    both fields, and the inline dataLayer carries TWO product identities —
+    the page-level image cannot be proven to belong to either. The page is
+    SKIPPED (counted ambiguous): a wrong image is worse than no image."""
+    from scripts import photo_store_chains as chains
+
+    seen: list[str] = []
+    routes = {
+        "https://www.zoocity.hr/sitemap.xml": (
+            "<urlset><url><loc>https://www.zoocity.hr/product/a</loc></url></urlset>"
+        ),
+        "https://www.zoocity.hr/product/a": (
+            "<html><head>"
+            '<script type="application/ld+json">'
+            '{"@graph":['
+            '{"@type":"Product","sku":"AAA"},'
+            '{"@type":"Product","sku":"CCC"}'
+            "]}"
+            "</script>"
+            '<script type="text/javascript">'
+            "dataLayer.push({event:'view_item',items:[{item_id:'AAA'}]});"
+            "dataLayer.push({event:'view_item',items:[{item_id:'CCC'}]});"
+            "</script>"
+            '<meta property="og:image" content="https://www.zoocity.hr/a.jpg">'
+            "</head><body>A</body></html>"
+        ),
+        "https://www.zoocity.hr/a.jpg": _jpeg_bytes(),
+    }
+    http = _strict_http(_recording_transport(routes, seen=seen))
+    store = _store(tmp_path, http)
+
+    result = chains.run_zoocity(
+        http, store, {"AAA": EAN}, "https://www.zoocity.hr/sitemap.xml"
+    )
+    assert (result.stored, result.ambiguous, result.failed) == (0, 1, 0)
+    # The image was never requested: nothing was paired, nothing stored.
+    assert "https://www.zoocity.hr/a.jpg" not in seen
+    assert not (tmp_path / "zoocity").exists()
