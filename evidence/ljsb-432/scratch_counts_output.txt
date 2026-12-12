@@ -1,0 +1,3 @@
+CrawlResult: elapsed=2.7s stores=10 products=5724 prices=57240
+count_rows: 10 stores, 5724 products, 57240 prices
+MEASURED 2026-12-12: stores=10 products=5724 prices=57240

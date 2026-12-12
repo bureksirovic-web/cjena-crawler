@@ -1,0 +1,84 @@
+F.FF                                                                     [100%]
+=================================== FAILURES ===================================
+_________________ test_unit_price_mapped_from_combined_string __________________
+
+    def test_unit_price_mapped_from_combined_string():
+        """A row WITH CijenaZaJedinicuMjere gets the numeric part mapped as
+        unit_price (the published value is a combined "price unit" string, e.g.
+        "689.40 €/L" — measured shape on 730 of 5,724 live rows); the unit
+        itself stays read from JedinicaMjere (the Marušić pattern)."""
+        crawler = make_crawler()
+        row = article(
+            "X",
+            "0001176047",
+            "34.47",
+            JedinicaMjere="L",
+            CijenaZaJedinicuMjere="689.40 €/L",
+        )
+        item = parse_one(crawler, xml_doc(row))
+>       assert item.unit_price == Decimal("689.40")
+E       AssertionError: assert Decimal('34.47') == Decimal('689.40')
+E        +  where Decimal('34.47') = Product(product='X', product_id='0001176047', brand='Test', quantity='', unit='L', price=Decimal('34.47'), unit_price=...ing=None, initial_price=None, date_added=None, source_file=None, source_row=None, published_date=None, source_url=None).unit_price
+E        +  and   Decimal('689.40') = Decimal('689.40')
+
+tests/test_ljekarna_sb.py:167: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  crawler.store.base:base.py:267 ljekarna_sb: expected column(s) missing, continuing without them: PosebanOblikProdaje, Barkod, EanBarkod, SidrenaCijena, DatumSidreneCijene
+_____________ test_unit_price_parsed_from_feed_not_retail_fallback _____________
+
+    def test_unit_price_parsed_from_feed_not_retail_fallback():
+        """PR #505 Luna FIX: the captured second row publishes the chain's own
+        per-unit price "689.40 €/L" beside a 34.47 retail price (byte-exact
+        live capture, 2026-12-12; the fixture prefix carries the tag).
+        unit_price must be that figure, not the base retail fallback: a
+        packaged row must not show its package price as the unit price
+        (contract rule 2, docs/contracts/pack-unit-price.md)."""
+        prefix = (
+            Path(__file__).parent / "fixtures" / "ljekarna_sb" / "308-artikli-prefix.xml"
+        ).read_bytes()
+        crawler = make_crawler()
+        items = crawler.parse_xml(prefix + b"</Cjenik>")
+        item = items[1]  # the LERB Camelia row: JedinicaMjere "L", "689.40 €/L"
+        assert item.price == Decimal("34.47")
+        assert item.unit == "L"
+>       assert item.unit_price == Decimal("689.40")
+E       AssertionError: assert Decimal('34.47') == Decimal('689.40')
+E        +  where Decimal('34.47') = Product(product='*LERB Camelia EDP a 50ml(nema više)', product_id='0001182332', brand='Lerbolario', quantity='', unit=...ing=None, initial_price=None, date_added=None, source_file=None, source_row=None, published_date=None, source_url=None).unit_price
+E        +  and   Decimal('689.40') = Decimal('689.40')
+
+tests/test_ljekarna_sb.py:201: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  crawler.store.base:base.py:267 ljekarna_sb: expected column(s) missing, continuing without them: JedinicaMjere
+___________________ test_fixture_capture_matches_census_row ____________________
+
+    def test_fixture_capture_matches_census_row():
+        """The byte-exact capture prefix parses; its first row is the
+        census-corroborated row. The prefix is a truncated document (no closing
+        root tag), so the test appends it."""
+        prefix = (
+            Path(__file__).parent / "fixtures" / "ljekarna_sb" / "308-artikli-prefix.xml"
+        ).read_bytes()
+        crawler = make_crawler()
+        items = crawler.parse_xml(prefix + b"</Cjenik>")
+        assert len(items) == 5
+        assert items[0].product_id == "0001176047"
+        assert items[0].price == Decimal("2.35")
+        # The census sample's published fields are corroborated verbatim.
+        assert items[0].product == "*Čepići za uši protiv buke a 4kom.-PiC-nema više"
+        assert items[0].brand == "PiC"
+        # The captured second row carries the combined unit-price string
+        # "689.40 €/L" and the unit tag "L" (verbatim capture, 2026-12-12).
+        assert items[1].product_id == "0001182332"
+>       assert items[1].unit_price == Decimal("689.40")
+E       AssertionError: assert Decimal('34.47') == Decimal('689.40')
+E        +  where Decimal('34.47') = Product(product='*LERB Camelia EDP a 50ml(nema više)', product_id='0001182332', brand='Lerbolario', quantity='', unit=...ing=None, initial_price=None, date_added=None, source_file=None, source_row=None, published_date=None, source_url=None).unit_price
+E        +  and   Decimal('689.40') = Decimal('689.40')
+
+tests/test_ljekarna_sb.py:565: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  crawler.store.base:base.py:267 ljekarna_sb: expected column(s) missing, continuing without them: JedinicaMjere
+=========================== short test summary info ============================
+FAILED tests/test_ljekarna_sb.py::test_unit_price_mapped_from_combined_string
+FAILED tests/test_ljekarna_sb.py::test_unit_price_parsed_from_feed_not_retail_fallback
+FAILED tests/test_ljekarna_sb.py::test_fixture_capture_matches_census_row - A...
+3 failed, 1 passed in 0.41s

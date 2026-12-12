@@ -78,6 +78,7 @@ from crawler.store.aromatica import AromaticaCrawler
 from crawler.store.links import LinksCrawler
 from crawler.store.lepes import LepesCrawler
 from crawler.store.ljekarna_rijeka import LjekarnaRijekaCrawler
+from crawler.store.ljekarna_sb import LjekarnaSbCrawler
 from crawler.store.ljekarna_sdz import LjekarnaSdzCrawler
 from crawler.store.ljekarnesmz import LjekarnesmzCrawler
 from crawler.store.ljekarne_srce import LjekarneSrceCrawler
@@ -266,12 +267,15 @@ CRAWLERS = {
     # per the chain census of 2026-12-11 with the adapter file in the
     # same change.
     DubrovnikCrawler.CHAIN: DubrovnikCrawler,
+    # (bureksirovic-web/necesrazbojnice-crawler#432). One host publishes
+    # one shared XML catalogue for all outlets; registered per the chain
+    # census of 2026-12-11 with the adapter file in the same change.
+    LjekarnaSbCrawler.CHAIN: LjekarnaSbCrawler,
     # Ljekarne Sv. Kuzma i Damjan (Aromatica) price-list adapter
     # (bureksirovic-web/necesrazbojnice-crawler#451), registered per the
     # chain census of 2026-12-11 with the adapter file in the same change.
     AromaticaCrawler.CHAIN: AromaticaCrawler,
     # Ljekarne Diabpharm price-list adapter
-    # (bureksirovic-web/necesrazbojnice-crawler#452). One shared CSV for
     # all retail units; registered per the chain census of 2026-12-11
     # with the adapter file, the two verified store rows in
     # enrichment/stores.csv and the measured EXPECTED counts in the same
