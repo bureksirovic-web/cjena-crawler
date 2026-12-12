@@ -874,3 +874,12 @@ Evidence: evidence/photo-chains-310/luna-r9-hostname-normalization.txt
 ### Blockers
 
 None.
+
+### Addendum — ty fix (same lane, head 0c4986f)
+
+CI build was red on `ty`: `urlsplit(url).hostname` is `str | None` but
+`_blocked_hosts` is `set[str]`. Fixed the write site to guard
+`if host is not None` (a hostnameless URL is not a block); the check site
+membership test is unaffected. `uv run --frozen ty check` → All checks
+passed; chain suite 50 passed; ruff check/format green. Committed as
+"fix(#310): handle None hostname in strict-403 block set (ty)".
