@@ -451,3 +451,88 @@ def test_missing_staging_pointer_still_extracts_from_cached_html(tmp_path):
     assert len(coll.candidates) == 1
     assert coll.candidates[0].image_url == IMG_A
     assert coll.candidates[0].image_source == "jsonld"
+
+
+# ---------------------------------------------------------------------------
+# Luna FIX round (PR #483): malformed image URLs must not become failed
+# candidates — validate with urlsplit (http/https + hostname) and fall
+# through to the next usable source.
+# ---------------------------------------------------------------------------
+
+
+def test_is_valid_image_url_rejects_malformed():
+    assert not kp.is_valid_image_url("httpx://nope")
+    assert not kp.is_valid_image_url("http")
+    assert not kp.is_valid_image_url("https:///no-host")
+    assert not kp.is_valid_image_url("ftp://img.example/a.jpg")
+    assert not kp.is_valid_image_url("//img.example/a.jpg")
+    assert not kp.is_valid_image_url("")
+    assert kp.is_valid_image_url("http://img.example/a.jpg")
+    assert kp.is_valid_image_url("https://img.example/a.jpg")
+
+
+def test_malformed_jsonld_image_falls_back_to_og_image(tmp_path):
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    # JSON-LD image malformed ("httpx://nope") -> og:image is used instead.
+    bad = _product_jsonld(sku="E", gtin13=EAN_A, image="httpx://nope")
+    _write_cached_page(
+        cache_dir, URL_A, bad + f'<meta property="og:image" content="{IMG_B}">'
+    )
+    # All page image sources malformed -> no candidate for that EAN.
+    _write_cached_page(
+        cache_dir, URL_D, _product_jsonld(sku="F", gtin13=EAN_D, image="http")
+    )
+
+    coll = kp.collect_candidates(cache_dir, {}, {})
+    assert [c.ean for c in coll.candidates] == [EAN_A]
+    assert coll.candidates[0].image_url == IMG_B
+    assert coll.candidates[0].image_source == "og_image"
+    # with_image_url counts only pages with a USABLE page image.
+    assert coll.with_image_url == 1
+
+
+def test_malformed_staging_pointer_falls_back_to_page_image(tmp_path):
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    _write_cached_page(cache_dir, URL_A, _html_a())
+    # Staging pointer malformed -> the page's JSON-LD image wins instead.
+    coll = kp.collect_candidates(cache_dir, {}, {EAN_A: "httpx://nope"})
+    assert len(coll.candidates) == 1
+    assert coll.candidates[0].image_url == IMG_A
+    assert coll.candidates[0].image_source == "jsonld"
+
+
+def test_fetch_photos_skips_invalid_url_without_get(tmp_path):
+    """A directly-constructed candidate with a malformed URL is reported
+    (invalid_image_url) and never requested."""
+    gets: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:\n")
+        gets.append(str(request.url))
+        return httpx.Response(200, content=_jpeg_bytes())
+
+    photo_root = tmp_path / "photos"
+    http = LocatorHttp(
+        log_path=None, transport=httpx.MockTransport(handler), min_interval=0
+    )
+    store = kp.PhotoStore(photo_root, http=http, allow_tmp_root=True)
+    candidates = [
+        kp.Candidate(
+            ean=EAN_A,
+            image_url="httpx://nope",
+            image_source="jsonld",
+            page_url=URL_A,
+            match_method="page_ean",
+        )
+    ]
+    records, downloaded, failed = kp.fetch_photos(store, candidates)
+    assert records == []
+    assert downloaded == 0
+    assert len(failed) == 1
+    assert failed[0][3] == "invalid_image_url"
+    assert gets == []  # no image GET at all
+    store.close()
+    http.close()

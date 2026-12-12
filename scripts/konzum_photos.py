@@ -158,11 +158,27 @@ def iter_cached_pages(cache_dir: Path):
         yield url, html
 
 
+def is_valid_image_url(url: str) -> bool:
+    """True only for an http(s) URL WITH a hostname (Luna FIX, PR #483).
+
+    The old check was ``value.startswith("http")``, which also accepts
+    malformed strings like ``"httpx://nope"`` or a bare ``"http"``; those
+    became failed candidates instead of falling through to the next usable
+    image source. Parsed with :func:`urlsplit`: the scheme must be exactly
+    ``http`` or ``https`` and the URL must carry a hostname.
+    """
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and bool(parts.hostname)
+
+
 def extract_og_image(html: str) -> str | None:
-    """First ``og:image`` meta content that looks like an http(s) URL."""
+    """First ``og:image`` meta content that is a valid http(s) URL."""
     for m in _OG_IMAGE_RE.finditer(html):
         value = (m.group(1) or m.group(2) or "").strip()
-        if value.startswith("http"):
+        if is_valid_image_url(value):
             return value
     return None
 
@@ -200,12 +216,16 @@ def collect_candidates(
     """One photo candidate per distinct valid EAN found on cached pages.
 
     Image URL priority (binding): staging ``product_info.image_url``, then
-    the JSON-LD ``image``, then the HTML ``og:image``. EAN resolution is
-    the facts crawler's :func:`konzum_facts.match_ean` reused unchanged: a
-    check-digit-valid page EAN wins over a conflicting sku; invalid
+    the JSON-LD ``image``, then the HTML ``og:image``. A malformed URL in
+    any source (per :func:`is_valid_image_url`) falls through to the next
+    usable source instead of becoming a failed candidate. EAN resolution
+    is the facts crawler's :func:`konzum_facts.match_ean` reused unchanged:
+    a check-digit-valid page EAN wins over a conflicting sku; invalid
     checksums are rejected (sku fallback only). Duplicate EAN candidates
     collapse to ONE candidate (the highest image priority wins; ties keep
     the first page in sorted order), so one original is stored per EAN.
+    ``with_image_url`` counts pages with at least one USABLE (valid) page
+    image URL.
     """
     best: dict[str, Candidate] = {}
     pages = 0
@@ -218,17 +238,19 @@ def collect_candidates(
         if ean:
             matched_eans.add(ean)
         page_image = parsed.get("image_url")
+        if page_image is not None and not is_valid_image_url(str(page_image)):
+            page_image = None  # malformed JSON-LD image: try og:image
         if page_image:
             source = "jsonld"
         else:
-            og = extract_og_image(html)
+            og = extract_og_image(html)  # already validated inside
             page_image, source = og, ("og_image" if og else None)
         if page_image:
             with_image_url += 1
         if not ean or not page_image or source is None:
             continue
         staged = staging_image_urls.get(ean)
-        if staged and str(staged).startswith("http"):
+        if staged and is_valid_image_url(str(staged)):
             image_url, image_source = staged, "staging"
         else:
             image_url, image_source = page_image, source
@@ -275,6 +297,14 @@ def fetch_photos(
     failed: list[tuple[str, str, str, str]] = []
     blocked_hosts: set[str] = set()
     for cand in candidates:
+        if not is_valid_image_url(cand.image_url):
+            # Malformed URL (e.g. "httpx://nope"): reported, never fetched.
+            try:
+                bad_host = urlsplit(cand.image_url).netloc or ""
+            except ValueError:
+                bad_host = ""
+            failed.append((bad_host, cand.ean, cand.image_url, "invalid_image_url"))
+            continue
         host = urlsplit(cand.image_url).netloc
         if host in blocked_hosts:
             failed.append((host, cand.ean, cand.image_url, "host_blocked_by_robots"))

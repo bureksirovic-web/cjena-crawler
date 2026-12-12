@@ -137,7 +137,7 @@ run summary.
 must add it under Unreleased)
 
 ```
-- Konzum product photos from the existing facts cache (bureksirovic-web/necesrazbojnice-crawler#307, epic #306): new `scripts/konzum_photos.py` downloads chain product photos for tracked products using ONLY the product pages already cached by `scripts/konzum_facts.py` (never fetches a product page or the sitemap), resolving EANs with the facts crawler's own match rules (valid page EAN wins, invalid checksums rejected, sku fallback via chain_products) and storing via the shared `PhotoStore` helper (source `konzum`, robots-gated, ≤1 req/s, `force=False`, one original per EAN); image-URL priority staging `product_info.image_url` → JSON-LD → `og:image`; writes staging rows only (`write_staging_rows` + `PHOTO_UPSERT_SQL`, never prod); coverage = distinct valid Konzum EANs with `chain_prices` across ≥2 chains vs. stored Konzum photos, N/A on an empty denominator. Tests `tests/test_konzum_photos.py` (8) run fully offline/mocked. (Fixes bureksirovic-web/necesrazbojnice-crawler#307.)
+- Konzum product photos from the existing facts cache (bureksirovic-web/necesrazbojnice-crawler#307, epic #306): new `scripts/konzum_photos.py` downloads chain product photos for tracked products using ONLY the product pages already cached by `scripts/konzum_facts.py` (never fetches a product page or the sitemap), resolving EANs with the facts crawler's own match rules (valid page EAN wins, invalid checksums rejected, sku fallback via chain_products) and storing via the shared `PhotoStore` helper (source `konzum`, robots-gated, ≤1 req/s, `force=False`, one original per EAN); image-URL priority staging `product_info.image_url` → JSON-LD → `og:image`; writes staging rows only (`write_staging_rows` + `PHOTO_UPSERT_SQL`, never prod); coverage = distinct valid Konzum EANs with `chain_prices` across ≥2 chains vs. stored Konzum photos, N/A on an empty denominator. Tests `tests/test_konzum_photos.py` (12, incl. 4 malformed-URL regression tests from the Luna FIX round) run fully offline/mocked. (Fixes bureksirovic-web/necesrazbojnice-crawler#307.)
 ```
 
 ## Deviations from the guide
@@ -157,3 +157,26 @@ must add it under Unreleased)
 - Read-only live DB unreachable from this rig (credential decrypt needs interactive
   sudo): coverage denominator cannot be measured live → N/A; sku map comes from the
   fresh cache snapshot. Recorded above; not a blocker for the mocked contract.
+
+## Fix round (Luna VERDICT: FIX on head 0356624, PR #483)
+
+Finding 1 (scripts/konzum_photos.py, `extract_og_image`): the old check
+`value.startswith("http")` accepted malformed strings like `"httpx://nope"` or a
+bare `"http"`, which became failed candidates instead of falling through to a
+usable source.
+
+Fix: new `is_valid_image_url()` parses with `urlsplit()` and accepts only scheme
+`http`/`https` WITH a hostname. Applied at every image-URL entry point:
+- `extract_og_image()` — validates each `og:image` candidate;
+- `collect_candidates()` — a malformed JSON-LD `image` falls through to `og:image`;
+  a malformed staging `product_info.image_url` falls through to the page image;
+  `with_image_url` now counts pages with a USABLE page image;
+- `fetch_photos()` — a directly-constructed malformed candidate is reported as
+  `invalid_image_url` and never requested (no GET).
+
+Regression tests added (4): `test_is_valid_image_url_rejects_malformed`,
+`test_malformed_jsonld_image_falls_back_to_og_image`,
+`test_malformed_staging_pointer_falls_back_to_page_image`,
+`test_fetch_photos_skips_invalid_url_without_get`. Suite: 89 passed, 1 skipped
+(pre-existing DB-provision skip); `ruff check`, `ruff format --check`, `ty check`
+clean on the touched files.
