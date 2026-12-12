@@ -1,0 +1,42 @@
+top10k rows total:              10000
+rows joined to an OFF product:   4061 (40.6%)
+rows with non-empty tags:        2505 (25.1%)
+
+OFF-map coverage (the issue #405 metric):
+  tagged rows assigned via off:  321 (12.8% of tagged; 3.2% of 10k)
+
+Tagged rows overall:
+  assigned (off or rule):        674 (26.9% of tagged)
+    via off:                     321
+    via rule:                    353
+  quarantined:                   1831 (73.1% of tagged)
+    unmapped_off: 1579
+    no_match: 165
+    off_rule_conflict: 52
+    retailer_conflict: 24
+    ambiguous_rule: 10
+    ambiguous_off: 1
+
+Untagged rows assigned by rules: 3914 (52.2% of untagged)
+
+True unmapped_off drivers (tags neither mapped nor known ancestors):
+  en:sweetened-beverages: 54
+  en:candy-chocolate-bars: 49
+  en:wafers: 36
+  en:chewing-gums: 33
+  en:stuffed-wafers: 30
+  en:tomato-sauces: 27
+  en:sugar-free-chewing-gum: 27
+  en:incorrect-product-type: 26
+  en:non-food-products: 26
+  en:canned-vegetables: 26
+  en:gummi-candies: 25
+  en:viennoiseries: 22
+  en:sweet-pastries-and-pies: 22
+  en:filled-chocolates: 21
+  en:Groceries: 21
+  en:open-beauty-facts: 20
+  fr:pates-a-tartiner: 18
+  en:cereal-flakes: 18
+  en:croissants: 18
+  en:spreadable-fats: 17
