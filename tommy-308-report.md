@@ -402,8 +402,8 @@ are never over-blocked.
 - Green: after the fix both tests pass. Evidence:
   `evidence/tommy-308/ssrf-port-green.txt` (2 passed, exit 0).
 - Targeted file: `uv run --frozen pytest -q tests/test_tommy_photos.py` →
-  **34 passed**.
-- Full suite: `uv run --frozen pytest -q` → **3314 passed, 471 skipped,
+  **36 passed**.
+- Full suite: `uv run --frozen pytest -q` → **3316 passed, 471 skipped,
   0 failed** (exit 0).
 - Lint: `uv run --frozen ruff check scripts/tommy_photos.py
   tests/test_tommy_photos.py` → All checks passed; `ruff format --check` →
