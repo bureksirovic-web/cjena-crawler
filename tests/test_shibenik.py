@@ -446,6 +446,37 @@ def test_robots_missing_allows_all(monkeypatch):
     assert len(stores) == 1
 
 
+def test_robots_fetch_failure_is_retryable(monkeypatch):
+    """Luna r1 for #435 (the vukovic pattern, PR #477): a transient
+    robots.txt fetch failure must not lock out later runs on the same
+    instance. The "loaded" flag is only set after a successful fetch and
+    parse, so the next _ensure_robots call re-attempts the fetch instead
+    of proceeding fail-open forever on a cached failure."""
+    crawler = SibenikCrawler()
+    attempts = []
+
+    def fake_fetch(url, **kwargs):
+        if url.endswith("/robots.txt"):
+            attempts.append(url)
+            if len(attempts) == 1:
+                raise OSError("connection refused")  # transient failure
+            return robots_ok()  # the retry succeeds
+        raise OSError(f"unexpected URL requested: {url}")
+
+    monkeypatch.setattr(crawler, "fetch_text", fake_fetch)
+
+    # First call: transient failure -> fail-open (no exception raised,
+    # all requests proceed), but the flag stays False.
+    crawler._ensure_robots()
+    assert crawler._robots_loaded is False
+    assert len(attempts) == 1
+
+    # Second call: re-attempts the fetch; now it succeeds and loads.
+    crawler._ensure_robots()
+    assert len(attempts) == 2
+    assert crawler._robots_loaded is True
+
+
 # --- iter_stores -----------------------------------------------------------
 
 

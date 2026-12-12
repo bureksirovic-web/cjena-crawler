@@ -200,10 +200,15 @@ class SibenikCrawler(BaseCrawler):
         cannot be fetched publishes no rules and all requests proceed;
         a 403 on it is an upstream refusal and propagates as
         CrawlerBlocked.
+
+        A failed fetch stays retryable (the vukovic pattern, PR #477):
+        the "loaded" flag is set only after a successful fetch and
+        parse, so a later call on the same instance re-attempts
+        robots.txt instead of proceeding fail-open forever on a cached
+        failure.
         """
         if self._robots_loaded:
             return
-        self._robots_loaded = True
         url = urljoin(self.BASE_URL, "/robots.txt")
         try:
             text = self.fetch_text(url)
@@ -228,6 +233,9 @@ class SibenikCrawler(BaseCrawler):
                 self._raw_disallows.append(value)
             elif key.lower() == "allow" and value:
                 self._raw_allows.append(value)
+        # Set only after a successful fetch AND parse: a failed fetch
+        # above returns early and stays retryable (the vukovic pattern).
+        self._robots_loaded = True
 
     def _robots_allow(self, url: str) -> bool:
         """
