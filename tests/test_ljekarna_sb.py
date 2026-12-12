@@ -17,6 +17,7 @@ of the live capture (2026-12-12, HTTP 200): the first five <Artikl> rows.
 
 import csv
 import datetime
+import logging
 from decimal import Decimal
 from pathlib import Path
 
@@ -181,6 +182,48 @@ def test_unit_price_absent_falls_back_to_price():
     row = article("X", "0001176047", "2.35", CijenaZaJedinicuMjere="")
     item = parse_one(crawler, xml_doc(row))
     assert item.unit_price == item.price == Decimal("2.35")
+
+
+def test_unit_price_embedded_unit_conflict_is_surfaced_not_resolved(caplog):
+    """Contract rule 5 (docs/contracts/pack-unit-price.md): when the unit
+    token embedded in CijenaZaJedinicuMjere disagrees with the row's
+    JedinicaMjere, the conflict is logged — visible, never silently
+    resolved — and neither published value is replaced: the number stays
+    the chain's own per-unit figure and the unit stays as published.
+    (Measured 2026-12-12 on the live file: all 730 rows carrying the tag
+    agree with JedinicaMjere, so the check is dormant there.)"""
+    crawler = make_crawler()
+    row = article(
+        "X",
+        "0001176047",
+        "34.47",
+        JedinicaMjere="L",
+        CijenaZaJedinicuMjere="28.89 €/kg",
+    )
+    with caplog.at_level(logging.WARNING):
+        item = parse_one(crawler, xml_doc(row))
+    # Neither published value is silently resolved.
+    assert item.unit_price == Decimal("28.89")
+    assert item.unit == "L"
+    # The conflict is visible: both published tokens appear in the log.
+    assert "kg" in caplog.text
+    assert "L" in caplog.text
+
+    # An agreeing row (case-insensitive: the live feed publishes both
+    # "L" and "l") logs no conflict.
+    caplog.clear()
+    row = article(
+        "X",
+        "0001176047",
+        "34.47",
+        JedinicaMjere="l",
+        CijenaZaJedinicuMjere="28.89 €/L",
+    )
+    with caplog.at_level(logging.WARNING):
+        item = parse_one(crawler, xml_doc(row))
+    assert item.unit_price == Decimal("28.89")
+    assert item.unit == "l"
+    assert "conflict" not in caplog.text.lower()
 
 
 def test_unit_price_parsed_from_feed_not_retail_fallback():

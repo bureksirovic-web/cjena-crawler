@@ -276,6 +276,26 @@ class LjekarnaSbCrawler(BaseCrawler):
         elif chosen:
             etree.SubElement(elem, "Barkod").text = chosen
 
+        # Contract rule 5 (docs/contracts/pack-unit-price.md): the per-unit
+        # price carries its own unit token ("689.40 €/L"). When that token
+        # disagrees with the row's JedinicaMjere the conflict is logged —
+        # visible, never silently resolved — and neither published value is
+        # replaced: the number stays the chain's own per-unit figure and
+        # the unit stays as published in JedinicaMjere. (Measured
+        # 2026-12-12 on the live file: all 730 rows carrying the tag agree,
+        # so the check is dormant there.)
+        unit_price_text = self._xml_text(elem, ["CijenaZaJedinicuMjere"]).strip()
+        if "/" in unit_price_text:
+            embedded_unit = unit_price_text.split("/", 1)[1].strip()
+            row_unit = self._xml_text(elem, ["JedinicaMjere"]).strip()
+            if embedded_unit and row_unit and embedded_unit.lower() != row_unit.lower():
+                logger.warning(
+                    f"{self.CHAIN}: row "
+                    f"{self._xml_text(elem, ['SifraArtikla']).strip()}: unit "
+                    f"price embeds {embedded_unit!r} but JedinicaMjere is "
+                    f"{row_unit!r}; conflict logged, neither value resolved"
+                )
+
         return super().parse_xml_product(elem)
 
     def fix_product_data(self, data: dict) -> dict:

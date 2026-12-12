@@ -34,7 +34,7 @@
   `crawler/cli/daily.py` EXPECTED.
 - `enrichment/stores.csv`: rows 10675–10684 (codes 01–10), above the
   checked maximum 10674; revalidate after any rebase.
-- `tests/test_ljekarna_sb.py` — 32 offline tests; HTTP mocked; fixture rows
+- `tests/test_ljekarna_sb.py` — 33 offline tests; HTTP mocked; fixture rows
   verbatim from the live capture plus the guide's synthetic optional-field
   variant; `tests/fixtures/ljekarna_sb/308-artikli-prefix.xml` is a
   byte-exact prefix of the live capture (first five rows).
@@ -69,7 +69,7 @@ Full query log: `evidence/ljsb-432/geocoding-provenance.txt`.
 - RED (written first): `evidence/ljsb-432/pytest-red.txt` — collection
   `ModuleNotFoundError: No module named 'crawler.store.ljekarna_sb'` before
   the adapter existed.
-- GREEN: `uv run pytest tests/test_ljekarna_sb.py -q` → 32 passed
+- GREEN: `uv run pytest tests/test_ljekarna_sb.py -q` → 33 passed
   (`evidence/ljsb-432/pytest-green.txt`).
 - Full suite: `uv run pytest -q` → 3671 passed, 471 skipped.
 - `uv run ruff check` clean; `uv run ruff format --check` clean (461 files);
@@ -85,6 +85,23 @@ from `JedinicaMjere` (the Marušić pattern). Rows without the tag keep the base
 `unit_price` = price fallback. Tests: `test_unit_price_mapped_from_combined_string`,
 `test_unit_price_absent_falls_back_to_price`, and the fixture test now pins the
 captured second row's unit price.
+
+Rule 5 of `docs/contracts/pack-unit-price.md` (conflicts visible, never
+silently resolved) is honoured for the embedded unit: when the unit token
+inside `CijenaZaJedinicuMjere` ("€/L") disagrees with the row's
+`JedinicaMjere`, `parse_xml_product` logs a warning naming both published
+tokens and the row's `SifraArtikla`; neither published value is replaced —
+the number stays the chain's own per-unit figure and the unit stays as
+published. Measured 2026-12-12 on the full live capture: all 730 rows
+carrying the tag agree with `JedinicaMjere` (case-insensitive; the feed
+publishes both "L" and "l"), so the check is dormant on the live file.
+Red-first: `test_unit_price_embedded_unit_conflict_is_surfaced_not_resolved`
+failed at c3803057 (`assert 'kg' in caplog.text` — no warning existed;
+`evidence/ljsb-432/unit-price-conflict-red.txt`) and passes after the fix
+(`evidence/ljsb-432/unit-price-conflict-green.txt`; the agreeing-row half of
+the same test pins that no conflict warning is logged). The full live
+capture re-validates offline: 5,724 rows parsed, all 730 tagged rows carry
+the parsed `unit_price`, zero conflict warnings.
 
 ## Deviations
 
