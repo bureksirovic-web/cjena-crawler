@@ -1,0 +1,42 @@
+Građevinska apoteka SKU category audit — DECISION ruling 3 (issue #453, 2026-12-12)
+
+Ruling: 'load ONLY pharmaceutical/OTC SKUs into pharmacy coverage;
+construction-supply SKUs are out of scope unless they are pharmacy
+products. The lane must verify SKU categories against the price-list
+file and exclude non-pharmacy items.'
+
+Source: https://gradjevinska-apoteka.hr/sidrena-cijena.xml
+Captured 2026-12-12 08:02 CET (evidence/small-pharmacies/gradjevinska-apoteka.hr.xml,
+generated attribute: 2026-12-11T23:06:09+00:00). 292 <proizvod> elements.
+
+Category column published by the file: <vrsta> values = ['proizvod'] (uniform).
+The file publishes NO pharmacy/construction category split, so the
+verification is name-based (vocabulary below) plus product-page spot checks.
+
+Name scan against the conservative pharmacy/OTC vocabulary used by
+the adapter (PHARMACY_NAME_KEYWORDS in crawler/store/small_pharmacies.py;
+diacritic-folded substring match):
+  -> 0 of 292 rows match: NONE
+
+Composition of the 292 published SKUs (all vrsta=proizvod):
+  - SIKA / ORSO / MAPEI-family adhesives, sealants, waterproofing
+    (SIKA ESTRIPLAST, SIKAFLEX, ORSOFIX, ORSOBAND, BUTYLBAND, MAPEBAND...)
+  - SAN MARCO decorative paints/plasters (dozens of colour variants)
+  - BERNERfix mounting adhesives, KÖSTER waterproofing
+  - pool maintenance chemicals (IVAPool, ORSOSAN, DRACO GARD,
+    ALGICID, KLOR GRANULAT, ORSO ANTIFRIZ)
+  - insecticides/pest control (COMBAT 444)
+  - LEISTER welding tools and nozzles
+  - decorative tools (tampone, špature, valjci, kisti)
+  - 17 unnamed rows ('Infinita', 'Adrion', ...): wall sculptures from
+    the Momentum collection — spot-checked product page
+    https://gradjevinska-apoteka.hr/infinita-momentum/ :
+    og:description 'Infinita – zidna skulptura (kolekcija Momentum)
+    autora Arnelija Mrkića' — art, not pharmacy products.
+
+VERDICT: 0 of 292 published SKUs are pharmaceutical/OTC. Under
+ruling 3 nothing loads today. The adapter's pharmacy filter is armed
+(documented keyword vocabulary), so pharmaceutical SKUs load as soon
+as the chain publishes them; until then the store yields no items and
+the chain fails closed (CrawlerBlocked on empty results, per the
+issue's edge-case list).

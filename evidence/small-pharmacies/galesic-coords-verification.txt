@@ -1,0 +1,61 @@
+Galešić coordinate verification — DECISION ruling 4 (issue #453, 2026-12-12)
+
+Ruling: "Galešić coordinates: verify independently (the census row has
+empty coords) before assigning prices; fail closed if unconfirmed. Never
+fabricate coordinates (#93)."
+
+Census row (pharmacies.csv): name empty, owner "Ljekarna Branka Galešić,
+mr.pharm.", form "ljekarna", status "privatna ljekarna", address
+"Zagrebačka 104", postcode 10340, place Vrbovec, sources "hzzo2023",
+lat/lon EMPTY. No OSM source in the census row.
+
+Independent verification attempts (2026-12-12):
+
+1. hzzo registry (registers/hzzo.csv — the authoritative Croatian health
+   insurance registry of contracted pharmacies, an independent source from
+   the census):
+   "Zagreb*,"Ljekarna Branka Galešić, mr.pharm.",privatna ljekarna,ljekarna,
+   10340,Vrbovec,Zagrebačka,104" — the branch EXISTS and its ADDRESS is
+   confirmed (Zagrebačka 104, 10340 Vrbovec). The registry carries no
+   coordinates.
+
+2. Public OSM Nominatim (UA "cjena-crawler/small-pharmacies-453 (research)"):
+   - "Ljekarna Galešić Vrbovec" -> 0 results (no pharmacy node in Vrbovec).
+   - Overpass API, healthcare=pharmacy within the Vrbovec bbox
+     (45.85,16.38,45.91,16.46) -> 0 elements. OSM maps NO pharmacy in
+     Vrbovec at all.
+   - Structured query street="Zagrebačka ulica" city=Vrbovec
+     housenumber=104 -> Nominatim ignores the house number (no address
+     interpolation data) and returns the street centroid; four OSM way
+     segments named "Zagrebačka ulica" exist in the Grad Vrbovec area:
+       way 770736079  Bubanj/Naselje Jug, Vrbovec, 10340   45.8845609 16.4049309
+       way 107185317  Bubanj/Marija Jurić Zagorka, Vrbovec 45.8877292 16.4166834
+       way 257908731  Đurište/Martinska Ves, Grad Vrbovec  45.8796663 16.3929112
+       way 770736078  Sajmište/Celine, Grad Vrbovec, 10340  45.8858923 16.4114777
+     No source says which segment (or point) carries house number 104.
+
+3. Self-hosted Nominatim (geocoder_client.py, 127.0.0.1:8220, Geofabrik
+   extract): "Zagrebačka 104, Vrbovec" -> quality "town" (the town
+   centroid 45.8856479 16.4181159); "Zagrebačka ulica 104, Vrbovec" ->
+   quality "street" (way 257908731, the Martinska Ves segment). No
+   house-number-level ("exact") result.
+
+4. ljekarne.hr (the chain's own portal): HTML pages are behind a Cloudflare
+   challenge (403 "Just a moment..." on /, /kontakt, /arhiva-cjenika/);
+   only the price-list CSV path itself serves (200). No store page with
+   coordinates is reachable from the rig.
+
+VERDICT (fail closed, #93):
+- The branch's existence and address are CONFIRMED by an independent
+  authoritative source (hzzo registry), so the webshop-to-branch price
+  attribution (ruling 1) is valid and prices ARE assigned.
+- The coordinate POINT is NOT confirmable at house-number level from any
+  source (census empty, hzzo has no coords, OSM has no node and no address
+  interpolation). The town centroid offered by the geocoder is REFUSED
+  (#93: "no centroids, no interpolation").
+- Therefore the store is registered with lat=None, lon=None (fail closed
+  on coordinates), and the coordinate enrichment is deferred to #464 with
+  this file as the documented prerequisite: a house-number-level source
+  for "Zagrebačka 104, 10340 Vrbovec" (e.g. the pharmacy's own site once
+  reachable, or a manual survey) must confirm the point before any
+  coordinate is assigned.

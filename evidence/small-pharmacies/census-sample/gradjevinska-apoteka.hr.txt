@@ -1,0 +1,11 @@
+# index: https://gradjevinska-apoteka.hr/sidrena-cijena.xml
+# file: https://gradjevinska-apoteka.hr/sidrena-cijena.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<cjenik generated="2026-12-10T23:06:16+00:00" count="292" shop="https://gradjevinska-apoteka.hr/">
+	<proizvod>
+		<id>310</id>
+		<vrsta>proizvod</vrsta>
+		<naziv>SIKA ESTRIPLAST</naziv>
+		<sku>06eb61b839a0</sku>
+		<marka></marka>
+		<url>https://gradjevinska-apot

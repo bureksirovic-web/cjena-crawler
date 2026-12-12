@@ -1,0 +1,5 @@
+# index: https://ljekarne.hr/arhiva-cjenika/73235937606_internet-trgovina_ljekarne-hr_1_ROBA_17_20261204_0652.csv?download=1
+# file: https://ljekarne.hr/arhiva-cjenika/73235937606_internet-trgovina_ljekarne-hr_1_ROBA_17_20261204_0652.csv?download=1
+naziv;sifra;marka;neto_kolicina;jedinica_mjere;maloprodajna_cijena;posebni_oblik_prodaje;naziv_posebnog_oblika;cijena_za_jedinicu_mjere;barkod;ean_barkod;bazna_cijena
+"AURAXOL LinaKaps EVITA 60 kapsula";1102347;;60;kom;11.50;NE;;0.19;;;11.50
+"Bioandina Premium Mix 60 kapsula";1102375;;60;kom;20.90;N

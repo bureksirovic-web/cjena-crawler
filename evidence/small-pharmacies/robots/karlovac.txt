@@ -1,0 +1,27 @@
+﻿User-agent: *
+Disallow: /api/
+# Disallow: /custom/
+# Disallow: /data/
+Disallow: /semantic/
+
+# Pretraga
+Disallow: /search/
+Disallow: /*?search=*
+Disallow: /*&search=*
+
+# Kombinacije filtera, brandova, cijena i sortiranja (beskonačno mnogo URL-ova istog sadržaja)
+Disallow: /shop/*/brand/
+Disallow: /shop/*/filter/
+Disallow: /*brands=
+Disallow: /*filters=
+Disallow: /*prices=
+Disallow: /*sort=
+Disallow: /*meta=
+
+# Proizvod s kontekstom liste (product/naziv/id/tags=...); osnovni URL product/naziv/id je u sitemapu
+Disallow: /product/*/*/
+
+# Napomena: nema "Allow" redaka za /shop, /ws_shop.cshtml i sl. Sve je ionako dopušteno, a Google
+# primjenjuje najduže pravilo, pa bi npr. "Allow: /ws_shop.cshtml" poništio "Disallow: /*brands=".
+
+Crawl-delay: 10

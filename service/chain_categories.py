@@ -127,6 +127,17 @@ CHAIN_CATEGORIES: dict[str, str] = {
     "krizevci": "pharmacy",
     "salus": "pharmacy",
     "dubrovnik": "pharmacy",
+    # Nine single-site pharmacies batched in one shared module
+    # (bureksirovic-web/necesrazbojnice-crawler#453).
+    "biofarm": "pharmacy",
+    "dajkovic": "pharmacy",
+    "plantak": "pharmacy",
+    "galesic": "pharmacy",
+    "kemig4u": "pharmacy",
+    "elbi_medikal": "pharmacy",
+    "natura": "pharmacy",
+    "gradjevinska_apoteka": "pharmacy",
+    "karlovac_svarca": "pharmacy",
     "aromatica": "pharmacy",
     # Ljekarne Diabpharm (bureksirovic-web/necesrazbojnice-crawler#452):
     # one shared CSV for all retail units; the census's third Zagreb row

@@ -1,0 +1,15 @@
+User-agent: Googlebot
+Disallow:
+User-agent: yahoo-slurp
+Disallow:
+User-agent: ltx71 - (http://ltx71.com/)
+Disallow: /
+User-agent: ltx71
+Disallow: /
+User-agent: *
+Disallow: /*add-to-cart=*
+Disallow: /cart/
+Disallow: /checkout/
+Disallow: /my-account/
+Disallow: /kosarica/
+Disallow: /naplata/

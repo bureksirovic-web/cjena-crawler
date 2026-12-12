@@ -1,0 +1,11 @@
+# index: https://elbi-medikal.hr/sidrena-cijena-robe.xml
+# file: https://elbi-medikal.hr/sidrena-cijena-robe.xml
+<?xml version="1.0" encoding="UTF-8"?>
+<cjenik generated="2026-12-08T09:47:32+00:00" count="778" shop="https://elbi-medikal.hr/">
+	<proizvod>
+		<naziv>Citrofit - 30 ml</naziv>
+		<sifra></sifra>
+		<marka></marka>
+		<neto_kolicina></neto_kolicina>
+		<jedinica_mjere></jedinica_mjere>
+		<maloprodajna_ci

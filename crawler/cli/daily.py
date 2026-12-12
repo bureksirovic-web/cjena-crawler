@@ -375,6 +375,23 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # (tokens 002/004/007/009/010/011/012) and exactly those are crawled.
     # Hand-update after the first full run (#23, #643 pattern).
     "dubrovnik": (7, 11_903, 39_003),
+    # Nine single-site pharmacies batched in one shared module
+    # (bureksirovic-web/necesrazbojnice-crawler#453). Lower bounds from
+    # the adapter lane's evidence run of 2026-12-12
+    # (evidence/small-pharmacies/ captures, parsed by the adapters; see
+    # smoke-parse.py): every chain publishes one site-wide list, so each
+    # is one store; products counts distinct product_id (ChainWriter
+    # dedupes by product_id), prices counts kept price rows. Hand-update
+    # after the first full run (#23, #643 pattern).
+    "biofarm": (1, 610, 610),
+    "dajkovic": (1, 1_451, 1_451),
+    "plantak": (1, 5_495, 7_001),
+    "galesic": (1, 5_615, 5_615),
+    "kemig4u": (1, 1_113, 1_113),
+    "elbi_medikal": (1, 775, 778),
+    "natura": (1, 51, 51),
+    "gradjevinska_apoteka": (1, 289, 289),
+    "karlovac_svarca": (1, 2_816, 2_816),
     # Ljekarne Sv. Kuzma i Damjan (Aromatica)
     # (bureksirovic-web/necesrazbojnice-crawler#451). The live index
     # (probed 2026-12-12) publishes exactly one price list per day —

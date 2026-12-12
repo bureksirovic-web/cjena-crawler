@@ -1,0 +1,45 @@
+=== www.biofarm.hr
+200 https://www.biofarm.hr/robots.txt -> 112 bytes (content-type: text/plain)
+robots.txt parsed; can_fetch('https://www.biofarm.hr/sidrena-cijena-robe.xml') = True
+200 https://www.biofarm.hr/sidrena-cijena-robe.xml -> 262742 bytes (content-type: text/html; charset=UTF-8)
+saved biofarm.hr.xml
+=== www.ljekarna-dajkovic.hr
+200 https://www.ljekarna-dajkovic.hr/robots.txt -> 1347 bytes (content-type: text/plain)
+robots.txt parsed; can_fetch('https://www.ljekarna-dajkovic.hr/hr/cjenik') = True
+200 https://www.ljekarna-dajkovic.hr/hr/cjenik -> 98839 bytes (content-type: text/csv; charset=utf-8)
+saved ljekarna-dajkovic.hr.csv
+=== ljekarne-plantak.hr
+200 https://ljekarne-plantak.hr/robots.txt -> 127 bytes (content-type: text/plain; charset=utf-8)
+robots.txt parsed; can_fetch('https://ljekarne-plantak.hr/sidrena-cijena.xml') = True
+200 https://ljekarne-plantak.hr/sidrena-cijena.xml -> 2922962 bytes (content-type: application/xml; charset=utf-8)
+saved ljekarne-plantak.hr.xml
+=== ljekarne.hr
+200 https://ljekarne.hr/robots.txt -> 597 bytes (content-type: text/plain; charset=UTF-8)
+robots.txt parsed; can_fetch('https://ljekarne.hr/arhiva-cjenika/73235937606_internet-trgovina_ljekarne-hr_1_ROBA_17_20261204_0652.csv?download=1') = True
+200 https://ljekarne.hr/arhiva-cjenika/73235937606_internet-trgovina_ljekarne-hr_1_ROBA_17_20261204_0652.csv?download=1 -> 466796 bytes (content-type: text/csv; charset=utf-8)
+saved ljekarne.hr.galesic.csv
+=== kemig4u.hr
+200 https://kemig4u.hr/robots.txt -> 438 bytes (content-type: text/plain; charset=utf-8)
+robots.txt parsed; can_fetch('https://kemig4u.hr/wp-content/uploads/kemig-cjenici/aktualni-cjenik-2026-12-11.csv') = True
+200 https://kemig4u.hr/wp-content/uploads/kemig-cjenici/aktualni-cjenik-2026-12-11.csv -> 118711 bytes (content-type: application/octet-stream)
+saved kemig4u.hr.csv
+=== elbi-medikal.hr
+200 https://elbi-medikal.hr/robots.txt -> 303 bytes (content-type: text/plain; charset=UTF-8)
+robots.txt parsed; can_fetch('https://elbi-medikal.hr/sidrena-cijena-robe.xml') = True
+200 https://elbi-medikal.hr/sidrena-cijena-robe.xml -> 311552 bytes (content-type: application/xml; charset=utf-8)
+saved elbi-medikal.hr.xml
+=== ljekarnanatura.hr
+200 https://ljekarnanatura.hr/robots.txt -> 445 bytes (content-type: text/plain; charset=utf-8)
+robots.txt parsed; can_fetch('https://ljekarnanatura.hr/sidrena-cijena-robe.csv') = True
+200 https://ljekarnanatura.hr/sidrena-cijena-robe.csv -> 5231 bytes (content-type: text/csv; charset=utf-8)
+saved ljekarnanatura.hr.csv
+=== gradjevinska-apoteka.hr
+200 https://gradjevinska-apoteka.hr/robots.txt -> 451 bytes (content-type: text/plain; charset=utf-8)
+robots.txt parsed; can_fetch('https://gradjevinska-apoteka.hr/sidrena-cijena.xml') = True
+200 https://gradjevinska-apoteka.hr/sidrena-cijena.xml -> 180645 bytes (content-type: application/xml; charset=utf-8)
+saved gradjevinska-apoteka.hr.xml
+=== karlovackaljekarna.hr
+200 https://karlovackaljekarna.hr/robots.txt -> 760 bytes (content-type: text/plain)
+robots.txt parsed; can_fetch('https://karlovackaljekarna.hr/data/cjenici/webshop_Kralja%20Tomislava%2019-a%20Karlovac_WS_27_11.12.2026_02-45.csv') = True
+200 https://karlovackaljekarna.hr/data/cjenici/webshop_Kralja%20Tomislava%2019-a%20Karlovac_WS_27_11.12.2026_02-45.csv -> 273190 bytes (content-type: text/csv; charset=utf-8)
+saved karlovackaljekarna.hr.csv
