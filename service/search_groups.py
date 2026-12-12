@@ -84,6 +84,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
+from collections.abc import Mapping
 from typing import Any
 
 # ---------------------------------------------------------------------------
@@ -308,6 +309,13 @@ def _resolve_brand(product: dict[str, Any]) -> tuple[str | None, list[str]]:
     direct = _normalize_brand(product.get("brand"))
     votes: Counter[str] = Counter()
     for chain in product.get("chains") or []:
+        if not isinstance(chain, Mapping):
+            # A non-mapping chain entry (bare string, test-helper shape)
+            # carries no brand to vote on — it attests nothing (issue #469,
+            # guide edge case 4: _chain_listing_names accepts bare strings).
+            # Any Mapping votes, not just ``dict`` (Luna finding, PR #471):
+            # production may hand us Mapping subclasses or proxies.
+            continue
         normalized = _normalize_brand(chain.get("brand"))
         if normalized is not None:
             votes[normalized] += 1
@@ -386,8 +394,21 @@ def _unit_family(unit: str | None) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _is_wholesale(folded_name: str) -> bool:
-    return "gastro" in _tokens(folded_name)
+def _is_wholesale(folded_name: str, chains: Any = None) -> bool:
+    """True when the row is wholesale (GASTRO): product name OR any chain
+    listing name carries the "gastro" token (issue #469, option (a) FIX).
+
+    Scanning the chain listings mirrors ``classify_kava_leaf``, which already
+    folds ``[folded] + _chain_listing_names(chains)`` into its evidence set;
+    name-only detection let a row whose chain listing marks it wholesale
+    (e.g. "TRGOVINA NA VELIKO GASTRO") but whose own name lacks the token
+    leak into a retail card. Existing helpers only — ``_chain_listing_names``
+    (skips unnamed listings, accepts bare strings) and ``_tokens``; no new
+    vocabulary. Rows with no chains keep name-only detection.
+    """
+    if "gastro" in _tokens(folded_name):
+        return True
+    return any("gastro" in _tokens(listing) for listing in _chain_listing_names(chains))
 
 
 def group_search_cards(products: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -429,7 +450,7 @@ def group_search_cards(products: list[dict[str, Any]]) -> list[dict[str, Any]]:
             brand,
             _variant_of(folded_name),
             _unit_family(product.get("unit")),
-            _is_wholesale(folded_name),
+            _is_wholesale(folded_name, product.get("chains")),
         )
         bucket = buckets.setdefault(
             key,

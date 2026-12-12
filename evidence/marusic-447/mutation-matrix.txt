@@ -1,0 +1,35 @@
+======================================================================
+CAUGHT             | unit-price '/' split removed
+                   |   1 failed in 0.25s
+CAUGHT             | foreign-host guard removed
+                   |   1 failed in 0.27s
+CAUGHT             | path-traversal guard removed
+                   |   1 failed in 0.29s
+CAUGHT             | usluge (services) guard removed
+                   |   1 failed in 0.28s
+CAUGHT             | future-date filter removed
+                   |   1 failed in 0.26s
+CAUGHT             | www robots 403 not fail-closed
+                   |   1 failed in 0.24s
+CAUGHT             | s3 missing-object 403 tolerance removed
+                   |   1 failed in 0.27s
+CAUGHT             | s3 robots disallow ignored
+                   |   1 failed in 3.23s
+CAUGHT             | EanBarkod preference removed
+                   |   1 failed in 0.25s
+CAUGHT             | barkod passthrough removed
+                   |   1 failed in 0.27s
+CAUGHT             | invalid-GTIN synthesis disabled
+                   |   1 failed in 0.25s
+CAUGHT             | sale-flag -> special_price removed
+                   |   1 failed in 0.25s
+CAUGHT             | per-row anchor date ignored
+                   |   1 failed in 0.27s
+CAUGHT             | download failure not marked blocked
+                   |   1 failed in 0.27s
+CAUGHT             | empty file not marked blocked
+                   |   1 failed in 0.24s
+CAUGHT             | robots unreachable allowed
+                   |   1 failed in 0.24s
+======================================================================
+16/16 mutants caught

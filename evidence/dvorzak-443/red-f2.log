@@ -1,0 +1,9 @@
+# RED — F2 (PR #485 review, S2-2): foreign-host guard SURVIVES mutation with the CURRENT test
+# Date: 2026-12-12T06:20:20+01:00
+# Mutant: _is_chain_url weakened to 'return True' (host check removed).
+# Current off-chain test link has a MALFORMED filename (SOME_10000_SOMEHRVATSKA breaks
+# FILE_PATTERN), so FILE_PATTERN rejects it before the host check runs: the mutant SURVIVES.
+# Command: uv run pytest tests/test_dvorzak.py -q -o addopts=
+
+........................                                                 [100%]
+24 passed in 0.44s

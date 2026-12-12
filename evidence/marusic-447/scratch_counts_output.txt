@@ -1,0 +1,8 @@
+marusic: expected column(s) missing, continuing without them: JedinicaMjere, CijenaZaJedinicuMjere, EanBarkod, PosebanOblikProdajeNaziv
+marusic: skipping invalid row: Missing required field: product_id (expected <SifraArtikla>)
+marusic: skipping invalid row: Missing required field: product_id (expected <SifraArtikla>)
+marusic: expected column(s) missing, continuing without them: JedinicaMjere, CijenaZaJedinicuMjere, EanBarkod, PosebanOblikProdajeNaziv
+stage: /home/tomi/.local/state/dsh-tmp/marusic-447-stage-2zrnxpco
+n_stores=2 n_products=14397 n_prices=16338
+55844543736_Ljekarna_IV-Maksimirsko-naselje-21-Zagreb_01_Roba_001_20261212_0622.xml: rows=10604 empty_sifra=2 status=200
+55844543736_Ljekarna_Fallerovo-%C5%A1etali%C5%A1te-44-Zagreb_02_Roba_001_20261212_0614.xml: rows=5736 empty_sifra=0 status=200

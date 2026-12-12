@@ -1,0 +1,17 @@
+HTTP/2 200 
+date: Sat, 12 Dec 2026 06:13:52 GMT
+content-type: text/html; charset=utf-8
+server: cloudflare
+x-request-id: 536c7fc6cb41b8f22ceea2ac8846e316
+set-cookie: disable_dpt=1; path=/; SameSite=None; Secure; expires=Sun, 12 Dec 2027 13:02:38 GMT
+set-cookie: cmslog=1ecbab7a38566f3b2aacab16f130244c8fbfa0e0~6b1ce6204058e6-93297459; path=/; SameSite=None; Secure; HttpOnly; expires=Mon, 11 Jan 2027 07:13:52 GMT
+x-frame-options: SAMEORIGIN
+vary: Accept-Encoding
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+x-xss-protection: 1; mode=block
+x-content-type-options: nosniff
+strict-transport-security: max-age=31536000
+cf-cache-status: DYNAMIC
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=jCQ0phs%2FHau5o49LiSMslkk5YBaA96aukZZXckI3ryiHNHYrtVrNZH3Qm7qRmzdhpCqQZDL1kTXkKS2Jmeo881SWeQPznb1IUgL0DOgVCt3VodkWormiCpE%2FX7WONH8e2I5n"}]}
+cf-ray: a68a95e96d429af0-ZAG
+

@@ -174,6 +174,30 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # ChainWriter dedupes by product_id. Hand-update after the first full
     # run (#23, #643 pattern).
     "istarske": (13, 27_033, 131_362),
+    # Ljekarne Dvoržak (bureksirovic-web/necesrazbojnice-crawler#443).
+    # Lower bound from the offline 2 KB sample (evidence/dvorzak/: 1 store
+    # file, 1 product, 1 price); the census counts 5 pharmacies as
+    # reconciliation candidates and reports them unmatched until the
+    # chain's own files are read. This rig has no DNS for
+    # ljekarne-dvorzak.hr, so full-chain priced coverage is unmeasured.
+    # Hand-update after the first full run (#23, #643 pattern).
+    "dvorzak": (1, 1, 1),
+    # Ljekarne LEPEŠ (bureksirovic-web/necesrazbojnice-crawler#448). The
+    # census (2026-12-11) records 3 pharmacy rows at 2 addresses — a
+    # duplicate HQ row plus 2 dispensing units — so 2 stores are the
+    # verified dispensing locations. Product/price counts are lower bounds
+    # from the census sample (evidence/lepes/sample.csv, a truncated range
+    # fetch — 300 bytes stored of the 2 KB requested, cut mid-row);
+    # hand-update after the first full run establishes a
+    # baseline (#23, #643 pattern).
+    "lepes": (2, 2, 2),
+    # Ljekarne Talan (bureksirovic-web/necesrazbojnice-crawler#449). The
+    # rig cannot resolve the host (no DNS), so no full-chain counts could
+    # be measured; 0 = not documented, ungated until the first full run
+    # establishes a baseline (#23 pattern). The census (2026-12-11) records
+    # 3 pharmacy records at 2 distinct addresses, which is the expected
+    # upper bound of stores after address deduplication.
+    "talan": (0, 0, 0),
     # Ljekarne Skupnjak (bureksirovic-web/necesrazbojnice-crawler#445).
     # Stores: census-verified — the /cjenici page lists 3 daily goods
     # files (Varaždin, Supila, Šemovec); the census's 4 pharmacy rows
@@ -223,6 +247,19 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # two "Brodska ljekarna" mobile lists share the Centar address); all 9
     # are crawled. Hand-update after the first full run (#23, #643 pattern).
     "zadar": (9, 7_350, 26_345),
+    # Ljekarne Jagatić (bureksirovic-web/necesrazbojnice-crawler#434).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/jagatic-434/scratch_counts_output.txt): all 10 branch CSVs
+    # linked by the /cjenik page downloaded and parsed (74,180 rows, every
+    # row carries a price, 0 dropped; each branch publishes the same
+    # 7,418-row catalog). products counts distinct sifra (7,417) since
+    # ChainWriter dedupes by product_id (one duplicate sifra, C039337).
+    # The census lists 10 pharmacy rows but one is a duplicate
+    # sjedište/jedinica pair (A.Mihanovića 1 ×2 → 9 distinct addresses),
+    # and the page publishes 10 physical branches (Bedenica has no census
+    # row); all 10 are crawled. Hand-update after the first full run (#23,
+    # #643 pattern).
+    "jagatic": (10, 7_417, 74_180),
     # Ljekarna Rijeka (bureksirovic-web/necesrazbojnice-crawler#440).
     # Full-chain counts measured on the live site 2026-12-12
     # (evidence/rijeka-440/scratch_counts_output.txt): all 6 branch XML
@@ -234,6 +271,92 @@ EXPECTED: dict[str, tuple[int, int, int]] = {
     # no feed); all 6 are crawled. Hand-update after the first full run
     # (#23, #643 pattern).
     "ljekarna_rijeka": (6, 36_846, 111_810),
+    # Ljekarne Vuković (bureksirovic-web/necesrazbojnice-crawler#444).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/vukovic-444/scratch_counts_output.txt): both verified
+    # priced branch files (makarska.csv 5,363 rows, tucepi.csv 2,631 rows)
+    # downloaded and parsed (7,994 price rows, every row carries a valid
+    # positive price, 0 dropped); products counts distinct product_id
+    # (5,711) since ChainWriter dedupes by product_id. The census lists 4
+    # pharmacy rows for the chain but exactly two branches have verified
+    # price lists; exactly those two are crawled. Hand-update after the
+    # first full run (#23, #643 pattern).
+    "vukovic": (2, 5_711, 7_994),
+    # Ljekarna Šibenik (bureksirovic-web/necesrazbojnice-crawler#435).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/shibenik-435/scratch_counts_output.txt): all 8 branch
+    # goods files linked by the /cjenici/ index page downloaded and
+    # parsed (85,907 price rows kept; each branch publishes its own
+    # catalog, from 5,639 rows at Varoš to 15,701 at Baldekin). products
+    # counts distinct sifra (23,909) since ChainWriter dedupes by
+    # product_id. The census lists 9 pharmacy rows but one is a duplicate
+    # (the unnamed S. Radića 56A row repeats the Baldekin address), and
+    # the site publishes exactly 8 physical branches; all 8 are crawled.
+    # Hand-update after the first full run (#23, #643 pattern).
+    "shibenik": (8, 23_909, 85_907),
+    # Ljekarna Marušić (bureksirovic-web/necesrazbojnice-crawler#447).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/marusic-447/scratch_counts_output.txt): both verified
+    # priced branch files (store 01 Ravnice 10,604 rows, store 02
+    # Ljubljanica 5,736 rows) downloaded and parsed (16,338 price rows;
+    # 2 rows dropped for an empty SifraArtikla, the publisher's own gap —
+    # yesterday's capture shows the same row without an internal code).
+    # products counts distinct product_id (14,397) since ChainWriter
+    # dedupes by product_id. The census lists 4 pharmacy rows for the
+    # chain but exactly two branches publish price lists (one OIB,
+    # 55844543736); exactly those two are crawled. Hand-update after the
+    # first full run (#23, #643 pattern).
+    "marusic": (2, 14_397, 16_338),
+    # Ljekarna Krapinsko-zagorske županije
+    # (bureksirovic-web/necesrazbojnice-crawler#441). Full-chain counts
+    # measured on the live site 2026-12-12
+    # (evidence/krapina-441/scratch_counts_output.txt): all 6 branch ROBA
+    # files for the newest published date (2026-12-11) downloaded and
+    # parsed (42,190 price rows; the single rejected row is a genuine
+    # 0.00 "not for sale" row, IGLE MEDFINE PLUS 32G 4MM A100); products
+    # counts distinct product_id (14,859) since ChainWriter dedupes by
+    # product_id. The census (2026-12-11) lists 6 pharmacy rows in Desinić,
+    # Hum na Sutli, Krapina, Sveti Križ Začretje and Zabok; the live index
+    # publishes 6 locations (the sixth, Krapinske Toplice, is not among the
+    # census towns) and all 6 are crawled. Hand-update after the first full
+    # run (#23, #643 pattern).
+    "krapina": (6, 14_859, 42_190),
+    # Ljekarna Križevci / Ljekarne ŠAMUGA (bureksirovic-web/necesrazbojnice-
+    # crawler#439). Full-chain counts measured on the live site 2026-12-12
+    # (evidence/krizevci-439/scratch_counts_output.txt): all 3 store files
+    # the /objava-cjenika/ index publishes for the newest published date
+    # (2026-12-09) downloaded and parsed (14,376 price rows; one 0.00
+    # not-for-sale row in store 002 dropped by keep_row, 0 failed
+    # downloads); products counts distinct product_id (8,269) since
+    # ChainWriter dedupes by product_id. The census lists 7 pharmacy rows
+    # but the site publishes 3 store files under one OIB (50560357007);
+    # all 3 are crawled. Hand-update after the first full run (#23, #643
+    # pattern).
+    "krizevci": (3, 8_269, 14_376),
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/salus-436/scratch_counts_output.txt): all 9 goods files
+    # the /cjenici-poslovnica/ index publishes for the newest published
+    # date (2026-12-11; the 2026-12-12 files are generated at 08:00 and
+    # were not up yet at measurement time) downloaded and parsed (131,286
+    # price rows, 0 dropped by keep_row, 0 failed downloads); products
+    # counts distinct product_id (38,459) since ChainWriter dedupes by
+    # product_id. The census lists 9 pharmacy rows; the site publishes 9
+    # goods files (8 pharmacies + the central warehouse, branch 999).
+    # Hand-update after the first full run (#23, #643 pattern).
+    "salus": (9, 38_459, 131_286),
+    # Ljekarna Dubrovnik (bureksirovic-web/necesrazbojnice-crawler#438).
+    # Full-chain counts measured on the live site 2026-12-12
+    # (evidence/dubrovnik-438/scratch_counts_output.txt): all 7 store files
+    # the /cjenici/ index publishes for the newest published date
+    # (2026-12-12) downloaded and parsed (39,003 price rows after
+    # (store_id, product_id) dedupe; 4 zero/missing-price rows in stores
+    # 007/009/011 dropped by keep_row, 0 failed downloads); products
+    # counts distinct product_id (11,903) since ChainWriter dedupes by
+    # product_id. The census lists 7 pharmacy rows but the census↔store
+    # identity map is not 1:1 verifiable; the site publishes 7 store files
+    # (tokens 002/004/007/009/010/011/012) and exactly those are crawled.
+    # Hand-update after the first full run (#23, #643 pattern).
+    "dubrovnik": (7, 11_903, 39_003),
 }
 
 # Crawler processes run from here, so `-m crawler.cli.crawl` resolves.
