@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Cjenik xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+  <Artikal>
+    <Barkod>3838702109977</Barkod>
+    <DatumSidreneCijene>2026-09-10T00:00:00</DatumSidreneCijene>
+    <ID>5</ID>
+    <JedinicaMjere>par</JedinicaMjere>
+    <MPC>60.750000000</MPC>
+    <Naziv>KOP.KLOMPE 2202 br.37 BIJELE</Naziv>
+    <Raspolozivo>Ne</Raspolozivo>
+    <SidrenaMPC>60.75000</SidrenaMPC>
+  </Artikal>
+</Cjenik>
