@@ -369,7 +369,10 @@ class KremicCrawler(BaseCrawler):
         found: list[str] = []
         seen: set[str] = set()
         for anchor in soup.select("a[href]"):
-            href = (anchor.get("href") or "").strip()
+            raw = anchor.get("href")
+            if not isinstance(raw, str):
+                continue
+            href = raw.strip()
             if not href:
                 continue
             path = urlsplit(href).path
