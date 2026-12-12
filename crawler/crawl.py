@@ -255,6 +255,7 @@ CRAWLERS = {
     DubrovnikCrawler.CHAIN: DubrovnikCrawler,
 }
 
+
 def get_chains() -> List[str]:
     """
     Get the list of retail chains from the crawlers.
