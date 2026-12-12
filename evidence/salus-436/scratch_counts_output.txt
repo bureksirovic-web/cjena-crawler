@@ -1,0 +1,22 @@
+salus: index unusable for 2026-12-12: No price list found for 2026-12-12
+Traceback (most recent call last):
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/salus-436/crawler/store/salus.py", line 708, in iter_stores
+    entries = self.get_index(date)
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/salus-436/crawler/store/salus.py", line 388, in get_index
+    return self.parse_index(content, date)
+           ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/home/tomi/worktrees/necesrazbojnice-crawler/salus-436/crawler/store/salus.py", line 515, in parse_index
+    raise ValueError(f"No price list found for {date}")
+ValueError: No price list found for 2026-12-12
+2026-12-12: no goods files (salus: chain incomplete — no price lists for 2026-12-12); stepping back
+measured date: 2026-12-11
+007: rows=9122 name='LJEKARNA KUĆAN' city='KUCAN GORNJI' zip='42000'
+100: rows=20930 name='SPECIJALIZIRANA TRG GREEN PARK' city='DONJI KNEGINEC' zip='42204'
+999: rows=9432 name='CENTRALNO SKLADIŠTE' city='TURCIN' zip='42204'
+001: rows=6593 name='LJEKARNA TURČIN' city='TURCIN' zip='42204'
+002: rows=11981 name='LJEKARNA BERETINEC' city='BERETINEC' zip='42201'
+003: rows=9807 name='LJEKARNA VARAŽDIN' city='VARAZDIN' zip='42000'
+005: rows=27261 name='LJEKARNA POS VARAZDIN' city='VARAZDIN' zip='42000'
+004: rows=16803 name='LJEKARNA SRAČINEC' city='SRACINEC' zip='42209'
+006: rows=19357 name='LJEKARNA POREČ' city='POREC' zip='52440'
+n_stores=9 n_products(distinct sifra)=38459 n_prices(rows kept)=131286
