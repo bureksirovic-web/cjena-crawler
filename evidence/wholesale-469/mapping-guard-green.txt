@@ -1,0 +1,15 @@
+# GREEN evidence — issue #469 / PR #471 Luna finding, lane wholesale-469
+# Base: 2b2a126d + guard fix (isinstance(chain, dict) -> isinstance(chain, Mapping) in _resolve_brand)
+# Command 1: uv run pytest tests/test_search_groups_410.py::test_non_dict_mapping_chain_brand_is_voted_on -q
+# Result 1: 1 passed (was red at mapping-guard-red-first.txt)
+# Command 2: uv run pytest tests/test_search_groups_410.py -q
+# Result 2: 33 passed (32 pre-existing + 1 new regression test)
+# Command 3: uv run ruff check / ruff format --check on touched files
+
+.                                                                        [100%]
+1 passed in 0.04s
+
+33 passed in 0.41s
+
+All checks passed!
+2 files already formatted

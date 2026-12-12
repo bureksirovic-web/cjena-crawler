@@ -97,3 +97,43 @@ uv run pytest -q                                        # 3278 passed, 471 skipp
 uv run ruff check service/search_groups.py tests/test_search_groups_410.py
 uv run ruff format --check service/search_groups.py tests/test_search_groups_410.py
 ```
+
+---
+
+## Addendum 2026-12-12 — PR #471 Luna finding: brand guard must accept any Mapping
+
+**Finding (verified real).** Luna on PR #471: `_resolve_brand` skipped every
+non-`dict` chain entry via `isinstance(chain, dict)`. A production mapping that
+is not a `dict` (e.g. a `collections.abc.Mapping` subclass or
+`types.MappingProxyType`) carrying `{"brand": "ACME", ...}` had its brand vote
+silently discarded (brand=None, candidates=[]), so products could be split into
+incorrect cards. The sibling `_chain_listing_names` uses the same `dict`/`str`
+guards; for consistency the BRAND guard accepts any Mapping.
+
+**Red-first proof.** Regression test
+`tests/test_search_groups_410.py::test_non_dict_mapping_chain_brand_is_voted_on`
+was added against the UNMODIFIED `2b2a126d` and run first:
+`AssertionError: assert (None, []) == ('acme', ['acme'])` — red confirmed.
+Evidence: `evidence/wholesale-469/mapping-guard-red-first.txt`.
+
+**Fix.** In `_resolve_brand`, the guard changed from `isinstance(chain, dict)`
+to `isinstance(chain, Mapping)` (`from collections.abc import Mapping`). A bare
+string is still NOT a Mapping, so it is still correctly skipped (carries no
+brand) — the documented behaviour is preserved; the comment now reads
+"non-mapping" and notes that any Mapping votes (Luna finding, PR #471).
+`_chain_listing_names` (bare-string acceptance) and all other behaviour are
+UNCHANGED. No new Croatian strings in code.
+
+**Green proof.** The new test passes and the whole file is green: 33 passed
+(32 pre-existing + 1 new). `uv run ruff check` and `uv run ruff format --check`
+on the touched files: all clean. Evidence:
+`evidence/wholesale-469/mapping-guard-green.txt`.
+
+**Prove commands (addendum).**
+
+```
+uv run pytest tests/test_search_groups_410.py::test_non_dict_mapping_chain_brand_is_voted_on -q   # 1 passed (was red before the guard change)
+uv run pytest tests/test_search_groups_410.py -q                                                  # 33 passed
+uv run ruff check service/search_groups.py tests/test_search_groups_410.py                        # All checks passed
+uv run ruff format --check service/search_groups.py tests/test_search_groups_410.py               # 2 files already formatted
+```

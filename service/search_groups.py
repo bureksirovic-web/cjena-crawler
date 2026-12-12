@@ -84,6 +84,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
+from collections.abc import Mapping
 from typing import Any
 
 # ---------------------------------------------------------------------------
@@ -308,10 +309,12 @@ def _resolve_brand(product: dict[str, Any]) -> tuple[str | None, list[str]]:
     direct = _normalize_brand(product.get("brand"))
     votes: Counter[str] = Counter()
     for chain in product.get("chains") or []:
-        if not isinstance(chain, dict):
+        if not isinstance(chain, Mapping):
             # A non-mapping chain entry (bare string, test-helper shape)
             # carries no brand to vote on — it attests nothing (issue #469,
             # guide edge case 4: _chain_listing_names accepts bare strings).
+            # Any Mapping votes, not just ``dict`` (Luna finding, PR #471):
+            # production may hand us Mapping subclasses or proxies.
             continue
         normalized = _normalize_brand(chain.get("brand"))
         if normalized is not None:

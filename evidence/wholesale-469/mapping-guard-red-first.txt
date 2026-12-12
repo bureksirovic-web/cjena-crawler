@@ -1,0 +1,53 @@
+# RED-FIRST evidence — issue #469 / PR #471 Luna finding, lane wholesale-469
+# Base: 2b2a126d (merge gh/main into lane/wholesale-469; UNMODIFIED service/search_groups.py — git diff empty)
+# Command: uv run pytest tests/test_search_groups_410.py::test_non_dict_mapping_chain_brand_is_voted_on -q
+# Result: 1 failed (red confirmed BEFORE the guard change)
+# Failure: AssertionError: assert (None, []) == ('acme', ['acme'])
+# — a collections.abc.Mapping subclass and a MappingProxyType chain entry with
+#   brand=ACME are dropped by the isinstance(chain, dict) guard: brand=None, candidates=[].
+
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________ test_non_dict_mapping_chain_brand_is_voted_on _________________
+
+    def test_non_dict_mapping_chain_brand_is_voted_on():
+        # Luna finding on PR #471 (issue #469): the brand guard used to skip every
+        # non-``dict`` chain entry, so a production mapping that is not a ``dict``
+        # (e.g. a ``collections.abc.Mapping`` subclass or a ``MappingProxyType``)
+        # had its brand vote silently discarded and products could be split into
+        # incorrect cards. ANY Mapping must be voted on; a bare string is NOT a
+        # Mapping and still attests nothing (documented behaviour preserved).
+        class FrozenBrand(collections.abc.Mapping):
+            def __init__(self, data):
+                self._data = data
+    
+            def __getitem__(self, key):
+                return self._data[key]
+    
+            def __iter__(self):
+                return iter(self._data)
+    
+            def __len__(self):
+                return len(self._data)
+    
+        product = {
+            "name": "Kava ACME 250 g",
+            "brand": None,
+            "chains": [
+                FrozenBrand({"chain": "x", "brand": "ACME"}),
+                types.MappingProxyType({"chain": "y", "brand": "ACME"}),
+                "bare-string-test-helper",  # not a Mapping: still skipped
+            ],
+        }
+        # Both Mapping-shaped votes count (majority "acme"); the bare string is
+        # skipped, so it never appears among the candidates.
+>       assert _resolve_brand(product) == ("acme", ["acme"])
+E       AssertionError: assert (None, []) == ('acme', ['acme'])
+E         
+E         At index 0 diff: None != 'acme'
+E         Use -v to get more diff
+
+tests/test_search_groups_410.py:900: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_search_groups_410.py::test_non_dict_mapping_chain_brand_is_voted_on
+1 failed in 0.06s

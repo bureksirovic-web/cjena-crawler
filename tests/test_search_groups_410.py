@@ -25,17 +25,24 @@ listings); the soup and the SONAX spray get no leaf.
 from __future__ import annotations
 
 import asyncio
+import collections.abc
 import copy
 import datetime as dt
 import hashlib
 import json
+import types
 
 import pytest
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from service.search_groups import brand_key, classify_kava_leaf, group_search_cards
+from service.search_groups import (
+    _resolve_brand,
+    brand_key,
+    classify_kava_leaf,
+    group_search_cards,
+)
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "kava_djakovo_410.json"
 
@@ -857,6 +864,40 @@ def test_brand_key_prefers_chain_majority():
     )
     assert brand_key(row) == "gloria"
     assert brand_key(_row("b", "y", chain_brands=(("x", "NO BRAND"),))) is None
+
+
+def test_non_dict_mapping_chain_brand_is_voted_on():
+    # Luna finding on PR #471 (issue #469): the brand guard used to skip every
+    # non-``dict`` chain entry, so a production mapping that is not a ``dict``
+    # (e.g. a ``collections.abc.Mapping`` subclass or a ``MappingProxyType``)
+    # had its brand vote silently discarded and products could be split into
+    # incorrect cards. ANY Mapping must be voted on; a bare string is NOT a
+    # Mapping and still attests nothing (documented behaviour preserved).
+    class FrozenBrand(collections.abc.Mapping):
+        def __init__(self, data):
+            self._data = data
+
+        def __getitem__(self, key):
+            return self._data[key]
+
+        def __iter__(self):
+            return iter(self._data)
+
+        def __len__(self):
+            return len(self._data)
+
+    product = {
+        "name": "Kava ACME 250 g",
+        "brand": None,
+        "chains": [
+            FrozenBrand({"chain": "x", "brand": "ACME"}),
+            types.MappingProxyType({"chain": "y", "brand": "ACME"}),
+            "bare-string-test-helper",  # not a Mapping: still skipped
+        ],
+    }
+    # Both Mapping-shaped votes count (majority "acme"); the bare string is
+    # skipped, so it never appears among the candidates.
+    assert _resolve_brand(product) == ("acme", ["acme"])
 
 
 # ---------------------------------------------------------------------------
